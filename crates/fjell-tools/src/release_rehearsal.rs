@@ -33,12 +33,11 @@ pub(crate) const COVERS: &[Cover] = &[
     },
     Cover {
         criterion: 4,
-        // `cargo xtask test-all --no-qemu` runs six tiers (`test_all::FIXED_TIER_IDS`); Gates 1, 2 and 3 are three of them. The 0.50 text said the
-        // runner covers criterion 4 "in full"; counting the tiers against the gates showed it does not.
-        partly: Some(
-            "the host-bins, proptest and repro-check tiers (`cargo xtask test-all --no-qemu` runs all six; Gates 1-3 run host-lib, unsafe-audit and mmio-audit)",
-        ),
-        by: "Gates 1, 2 and 3",
+        // Gate 15 runs `cargo xtask test-all --no-qemu` itself -- all six host tiers (`test_all::FIXED_TIER_IDS`). Until 0.51 the runner ran
+        // three of them through Gates 1-3 and the cycle text said "in full": counting the tiers against the gates showed it did not, and the
+        // architect ruled the gap closed rather than stated. Gates 1-3 stay (they are the v1 tag gates and cost a double run of three tiers).
+        partly: None,
+        by: "Gate 15 (`cargo xtask test-all --no-qemu`)",
     },
     Cover {
         criterion: 6,
@@ -378,6 +377,14 @@ pub fn cmd_release_rehearsal(_args: &[String]) -> ExitCode {
         (ok, format!("`cd docs && mdbook build` ({})", version.trim()))
     }));
 
+    // Gate 15 — exit criterion 4 in full: the six host tiers, exactly as the cycle document names the command. The exit status is the verdict.
+    // (A double run of the host-lib, unsafe-audit and mmio-audit tiers that Gates 1-3 also run: accepted, because the alternative was a
+    // criterion the runner printed as covered while it ran three of six tiers.)
+    gates.push(run_gate("15", "Host tiers (test-all --no-qemu)", || {
+        let (ok, _out) = sh_status(&["cargo", "run", "-q", "-p", "fjell-tools", "--", "test-all", "--no-qemu"]);
+        (ok, "cargo xtask test-all --no-qemu (exit criterion 4: host-lib, host-bins, proptest, unsafe-audit, mmio-audit, repro-check)".into())
+    }));
+
     // ── Matrix ────────────────────────────────────────────────────────────────
     println!("\n=== Gate matrix ===");
     let mut all_pass = true;
@@ -665,9 +672,12 @@ mod coverage_tests {
             "{b}"
         );
         assert!(
-            b.contains("4 Host tiers (PARTLY")
-                && b.contains("NOT run: the host-bins, proptest and repro-check"),
-            "{b}"
+            b.contains("4 Host tiers (by Gate 15"),
+            "criterion 4 is covered in full by Gate 15: {b}"
+        );
+        assert!(
+            !b.contains("PARTLY"),
+            "nothing is covered partly any more: {b}"
         );
         let more = cycle_doc().replacen(
             "| 12 |",
@@ -724,22 +734,50 @@ mod coverage_tests {
             }
         }
         assert!(
-            named >= 4,
-            "the test saw only {named} gate names in COVERS (3; 1, 2, 3): it is not reading them"
+            named >= 2,
+            "the test saw only {named} gate names in COVERS (Gate 13 and Gate 15): it is not reading them"
         );
     }
 
-    /// Criterion 4 is `cargo xtask test-all --no-qemu`, which is `test_all::FIXED_TIER_IDS`; Gates 1-3 are three of its six. The `partly` text
-    /// is a count, and a count a person types is the thing that drifts, so this holds it to the tier list.
+    /// **Criterion 4 is the whole host tier set, and Gate 15 runs exactly the command the cycle document names for it.** The document's
+    /// evidence cell and the gate's argv are two statements of one command, held equal here; and `--no-qemu` skips only the QEMU tiers, so
+    /// what remains is `test_all::FIXED_TIER_IDS` -- the six the 0.50 text over-claimed three of. Only the runner's *code* is searched (as in
+    /// `every_gate_a_cover_names_is_run_by_the_runner`): this module's assertions contain the strings they look for.
     #[test]
-    fn criterion_4_is_partly_covered_because_three_of_six_tiers_are_gates() {
+    fn criterion_4_is_the_whole_host_tier_set_and_gate_15_runs_the_command_the_document_names() {
+        let table = fjell_consistency_check::exit_criteria::criteria_table(&cycle_doc()).unwrap();
+        let (_, _, runner) = table.iter().find(|(n, _, _)| *n == 4).expect("criterion 4");
+        assert!(
+            runner.contains("Gate 15"),
+            "the document must name the gate that covers criterion 4: {runner:?}"
+        );
+        let evidence = cycle_doc()
+            .lines()
+            .find(|l| l.trim_start().starts_with("| 4 |"))
+            .unwrap()
+            .to_string();
+        assert!(
+            evidence.contains("test-all --no-qemu"),
+            "the document's evidence for criterion 4 is `test-all --no-qemu`: {evidence}"
+        );
+        let code = include_str!("release_rehearsal.rs")
+            .split("#[cfg(test)]\nmod coverage_tests")
+            .next()
+            .unwrap();
+        assert!(
+            code.contains("\"test-all\"") && code.contains("\"--no-qemu\""),
+            "Gate 15's argv must be that command"
+        );
+        assert!(
+            COVERS
+                .iter()
+                .any(|c| c.criterion == 4 && c.partly.is_none()),
+            "criterion 4 is covered in full"
+        );
         assert_eq!(
             crate::test_all::FIXED_TIER_IDS.len(),
             6,
-            "the `partly` text for criterion 4 names the tiers the runner leaves out; update both"
+            "the six host tiers: a seventh must be named in the cycle document too"
         );
-        for tier in ["01b-host-bins", "02-proptest", "03b-repro-check"] {
-            assert!(crate::test_all::FIXED_TIER_IDS.contains(&tier), "{tier}");
-        }
     }
 }

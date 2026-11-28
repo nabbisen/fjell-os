@@ -10163,6 +10163,50 @@ which is history removes the disagreement instead of detecting it, and needs no 
   criteria-outside-the-runner question: a code change after a verification run is what this cut has
   already had to do once.
 
+## E-140 — the release record's exit-criteria table was dropped from two records, and one of them hid an unmet criterion
+
+- **Found 2026-11-28 by the architect**, while scoping 0.51 and checking whether 0.50 was closed — not
+  by a gate, because no gate read a record's exit-criteria section until this milestone added one.
+- **RFC:** none
+  No RFC is over-claiming: a release record omitted a required part and the requirement is right.
+- **Claim.** `docs/src/releasing/v0-release-cycle.md`'s *Required artifacts per release* says a release
+  record contains **"the exit-criteria table above, with real command output for each row"**.
+- **Tree / what actually happened.** Measured over every record:
+
+  | Records | Exit-criteria rows |
+  |---|---|
+  | 0.40.0 – 0.42.0 | 11 (before criterion 12 existed) |
+  | **0.43.0 – 0.48.0** | **12 — six consecutive records following the rule** |
+  | **0.49.0, 0.50.0** | **0 — prose naming three criteria** |
+
+  **Both of the empty ones are the architect's.** The format was carried for six releases and dropped
+  two cuts before it was needed.
+- **Why it is not bookkeeping.** `releases/0.50.0.md` says *"All twelve are met. The ones worth
+  naming:"* and then names three. A reader has the project's word that twelve criteria passed and the
+  evidence for three — and **in that record's case one of the nine unshown was not met**, which is
+  **E-139**: `cargo fmt --all --check`, exit criterion 3, was never run, and the first `0.50.0` tag
+  named a tree CI refused to publish. **A table demanding real output for row 3 could not have left it
+  silently unrun.** The format that would have prevented E-139 existed and had been abandoned.
+- **The owner's second bar, in the document that exists to satisfy the first.** *"A page that reads as
+  a claim"* is on the owner's list of defects rather than polish, and this cycle's own justification for
+  the record is that **"a tag without a record is a claim without evidence"**. A record that asserts
+  twelve and evidences three is that failure inside the instrument built to prevent it.
+- **Not correctable in place.** `releases/0.49.0.md` and `releases/0.50.0.md` are **released records and
+  this project does not rewrite them** — the rule governing E-126, E-133, E-136 and E-137. **Nor may
+  they be back-filled:** a table of figures reconstructed after the cut is the opposite of *"real
+  command output for each row"*, and would be the same defect wearing the right shape.
+- **Whose error.** **The architect's**, in the document the architect alone writes, and the **fourth**
+  release record of mine to be wrong about its own subject (E-126, E-136, E-137). All four were found
+  by reading a record against the tree or the procedure rather than by any instrument.
+- **Status:** **CLOSED** (architect, 2026-11-28). The format is restored at the 0.51 cut and
+  **`release-records` now judges it**: a record at or above a **derived** floor (`0.43.0`, the first to
+  carry the table) must have one evidenced row per exit criterion, **the criteria read from the cycle
+  document's own table rather than a count typed into the checker** — so a thirteenth criterion turns it
+  red until a record carries thirteen. Shown red first against the real records with no exemption, where
+  **exactly `0.49.0` and `0.50.0` fail and nothing else**; both are then named exemptions citing this
+  entry, each going stale the day its record carries the table — which it never will, so the exemptions
+  are permanent and say why.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -10344,3 +10388,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-137 **`releases/0.49.0.md` records exit criterion 9 with one CI run where the criterion requires two** — the section names push `45843432462`, says *"not a dispatch"*, reports `miri` and `fuzz-run` as *"skipped by design"*, and names **no dispatch run**; the exit-criteria entry only says *"see Tag and publish"*. Those two jobs are skipped on push and read only in the dispatched run, so they were **not read for the release commit** — or were read and left out, which the tree cannot distinguish and which does not change the finding. The three cuts before it each name both runs (0.48.0's row: *"`miri` and all six `fuzz-run` targets are in that 52"*). **The E-043 family**: the dispatch step exists because 0.31.0 shipped while every scheduled fuzz run had failed for three months. The architect's, who ran the cut and wrote the record — the third of mine wrong about its own subject. Not correctable in place. **Remedy in the live documents**: the cycle document now classifies jobs *correctness-gating* vs *publishing* (`ci-pages` alone) and says which run each is read from, and `release-records` judges the criterion-9 **section** for a push **and** a dispatch id above a derived `0.32.0` floor — section-scoped and label-based because a document-scoped count **passes this very record** (three long numbers, two of them a `release`-workflow run and a Pages artifact id; the architect specified the weaker form first and tested it). 0.49.0 is exempt by name and the exemption goes stale | 0.50 | CLOSED |
 | E-138 **a negative-test fixture fills the 64-entry device-mapping table on every boot and can make two production services fail, in a release-gated tier** — `neg-test`'s `test_mmio_unmap` pins the table's bound by reaching it (`while n < 96 { sys_mmio_map }` until `NoMemory`, then unmapping all) with **no `sys_yield` in the loop**. That is not confined to the fixture: `trap_dispatch` calls `schedule_next` **unconditionally after every trap**, `UserEcall` included, and `handle_timer` requests a yield — so the scheduler is consulted between every pair of maps, and a task picked inside the window meets 64 of 64. **The exposures are asymmetric**: `driver-virtio-net` degrades honestly (measured once under a print-only patch: *"read 5 of 8 transports, last error code -30"*, `NoMemory`), while **`storaged` exits** (`no blk`, `sys_exit(1)`), taking `TEST:M8:PASS` with it — so a gated tier can fail for a reason that is not the code under test. 0.50's descending scan narrowed the window from eight syscalls to one, by accident. **Not fixed here**: bounding the fill would destroy its purpose (reaching the bound *is* the assertion); the remedy is `init`'s sequencing. The architect's by approval at 0.49 stage 2 — the capacity question was asked of the table and never of the machine. Found by measuring a baseline boot and reported, not banked | 0.51 | ACCEPTED (v1.0 limitation) |
 | E-139 **exit criterion 3 was not performed at the 0.50.0 cut, so the first tag named a tree that could not pass CI** — the procedure lists it as **criterion 3, `cargo fmt --all --check` exit 0**, among the twelve required before the tag. It was red from `3b2248a` on (**93 diffs, 19 files**) and survived three review stages, a pre-cut pass, a 38-tier `test-all`, a 12-gate `release-rehearsal` and 34 subchecks, because **none of them runs it**: `release-rehearsal` has no `fmt` step and criterion 3 is a criterion, not a gate. The first tag's CI concluded `failure`, `release-preflight` **precondition 7 refused**, `create the Release` was **skipped**, and nothing was published — the mechanism working. **The architect's commit message `72c2c9d` then claimed no exit criterion covers `fmt`, which is false — it is criterion 3** — the fourth absence this milestone asserted from a search that did not cover the place the thing was, and a commit message is not rewritten. The reformat changed **no compiled output** (33 artefacts bit-identical, no prebuilt moved), so the tier results stood. CLOSED: the tree is clean, the tag moved on the owner's authorization, and the exit-criteria table now says per row what `release-rehearsal` does and does not cover. **Folding criterion 3 into the runner is 0.51's** | 0.50 | CLOSED |
+| E-140 **the release record's exit-criteria table was dropped from two records, and one of them hid an unmet criterion** — the cycle's *Required artifacts* says a record carries *"the exit-criteria table above, with real command output for each row"*. Measured: **11 rows for 0.40.0–0.42.0, 12 for 0.43.0–0.48.0 (six consecutive), and 0 for 0.49.0 and 0.50.0** — prose naming three criteria. Both empty ones are the architect's. **`releases/0.50.0.md` says "All twelve are met" and evidences three, and one of the nine unshown was not met** (E-139, `cargo fmt --all --check` unrun, the first tag refused by CI). A table demanding real output for row 3 could not have left it unrun: **the format that would have prevented E-139 had been abandoned two cuts earlier.** The owner's second bar, inside the instrument built to satisfy the first, whose own justification is that a tag without a record is a claim without evidence. Not correctable in place and **not back-fillable** — reconstructed figures are not real command output. The fourth release record of mine wrong about its own subject. CLOSED: the format is restored and `release-records` judges it against the cycle document's own criteria list, red first on exactly those two records | 0.51 | CLOSED |

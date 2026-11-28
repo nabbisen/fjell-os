@@ -50,10 +50,12 @@ column below is the same claim in the document, and a test holds the two equal i
 column says the runner runs and the code does not, or the reverse, fails). **This paragraph states no count**: the
 one it used to carry (*"three of twelve"*) was a figure a person typed, and it was already wrong about criterion 4.
 
-**Criterion 4 is covered only partly, and that is stated rather than rounded up.** Its evidence is `cargo xtask test-all
+**Criterion 4 was covered only partly until 0.51, and is now covered in full.** Its evidence is `cargo xtask test-all
 --no-qemu`, which runs **six** tiers; the runner's Gates 1, 2 and 3 run three of them (host-lib, unsafe-audit,
-mmio-audit). The host-bins, proptest and repro-check tiers are `test-all`'s, run by a person. *(The 0.50 text said the
-runner covers criterion 4 "in full"; counting the tiers against the gates is what showed it does not.)*
+mmio-audit), so the 0.50 text -- *"in full"* -- over-claimed the row above the one that bit. **Gate 15 now runs the
+command itself** (all six tiers), at the price of running three of them twice; a test holds the document's evidence
+cell and the gate's argv to the same command. *The block the runner prints still lists what it does not cover: that is
+the thing that would have stopped E-139, and it stays whatever the gates are.*
 
 *Added 2026-11-27 at the 0.50.0 cut, where **criterion 3 was simply not run**: `cargo fmt --all
 --check` had been red since that milestone's first line, every gate and tier was green, and CI found
@@ -65,7 +67,7 @@ from 0.51.*
 | 1 | Workspace resolves | `cargo metadata --no-deps` exit 0 | by hand |
 | 2 | Build clean | `cargo xtask build`, warning count recorded | by hand |
 | 3 | Formatting | `cargo fmt --all --check` exit 0 | by `release-rehearsal` (Gate 13) |
-| 4 | Host tiers | `cargo xtask test-all --no-qemu` | **partly** by `release-rehearsal` (Gates 1-3: three of the six tiers); host-bins, proptest and repro-check by hand |
+| 4 | Host tiers | `cargo xtask test-all --no-qemu` | by `release-rehearsal` (Gate 15) |
 | 5 | QEMU tiers | `cargo xtask test-all` | by `test-all` when QEMU is present |
 | 6 | Mechanical gates | `cargo xtask release-rehearsal`, full gate table recorded | **is** `release-rehearsal` |
 | 7 | CHANGELOG entry | present, version and date correct | by hand (`release-records` checks the pairing, not the content) |

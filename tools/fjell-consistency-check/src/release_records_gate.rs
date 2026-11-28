@@ -134,18 +134,18 @@ const CRITERION_9_EXEMPTIONS: &[Exemption<'static>] = &[Exemption {
 /// **Records at or above the derived floor that do not carry the exit-criteria table, by version and reason** (0.51 small item B). The
 /// same shape as `CRITERION_9_EXEMPTIONS`: hand-written, a reason each, a stale entry fails. Released records are not rewritten, so the
 /// two that dropped the table are named here and not back-filled -- figures reconstructed afterwards are the opposite of the rule's
-/// purpose. **The erratum that records this is the architect's to file and is not cited here until it exists**: a gate must not assert a
-/// register entry that is not in the register.
+/// purpose. **E-140 records this** (filed at the 0.51 stage-1 review, and cited here only once it existed: a gate must not assert a
+/// register entry that is not in the register).
 const EXIT_CRITERIA_EXEMPTIONS: &[TableExemption<'static>] = &[
     TableExemption {
         version: "0.49.0",
-        reason: "its `## Exit criteria` section is prose naming three criteria and carries no table; a released record is not rewritten and a \
+        reason: "its `## Exit criteria` section is prose naming three criteria and carries no table (E-140); a released record is not rewritten and a \
                  table reconstructed afterwards is the opposite of what the rule is for. Goes stale -- and the gate fails -- the day the record carries the table",
     },
     TableExemption {
         version: "0.50.0",
         reason: "its `## Exit criteria` section is prose beginning \"All twelve are met. The ones worth naming:\" and naming three, and carries no table \
-                 -- the project's word for twelve and the evidence for three, one of the nine unshown (criterion 3) not met. A released record is not \
-                 rewritten. Goes stale -- and the gate fails -- the day the record carries the table",
+                 -- the project's word for twelve and the evidence for three, one of the nine unshown (criterion 3) not met (E-139, E-140). A released \
+                 record is not rewritten. Goes stale -- and the gate fails -- the day the record carries the table",
     },
 ];
