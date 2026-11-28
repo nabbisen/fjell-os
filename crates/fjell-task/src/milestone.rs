@@ -40,14 +40,13 @@ pub fn done_by_image(table: &TaskTable, image_id: ImageId) -> bool {
 #[cfg(test)]
 mod milestone_marker_tests {
     use super::*;
-    use crate::AddressSpaceId;
     use crate::tcb::{Task, TaskTable};
     use fjell_abi::task::TaskId;
 
     /// A minimal, host-constructible task: only `image_id` and `state`
     /// matter for these checks, so the rest are throwaway values.
     fn task_with(image_id: ImageId, state: TaskState) -> Task {
-        let mut t = Task::new(TaskId::new(0, 0), 0, AddressSpaceId(0), 0, 0);
+        let mut t = Task::new(TaskId::new(0, 0), 0, 0, 0);
         t.image_id = image_id;
         t.state = state;
         t

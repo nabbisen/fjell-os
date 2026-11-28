@@ -45,10 +45,19 @@
 #![no_main]
 mod rt;
 
-use fjell_abi::service::{BOOTCTL_HEALTH_SEND_SLOT, ImageId, TaskLifecycle};
+use fjell_abi::service::{
+    BOOTCTL_HEALTH_SEND_SLOT, ImageId, SERVICE_MANAGER_CLOCK_SLOT,
+    SERVICE_MANAGER_TASK_CREATE_SLOT_BASE,
+};
+use fjell_abi::spawn::RESTARTABLE;
+use fjell_cap::CapHandle;
+use fjell_service_api::restart::{
+    RestartPolicy, RestartRefusal, RestartState, TaskVerdict, task_verdict,
+};
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{
-    ipc_sender_image_id, sys_debug_writeln, sys_ipc_recv_msg, sys_ipc_send, sys_task_kill,
+    ipc_sender_image_id, sys_clock_now_ns, sys_debug_write, sys_debug_writeln, sys_ipc_recv_msg,
+    sys_ipc_send, sys_ipc_send_words, sys_task_kill, sys_task_spawn_leased, sys_task_start,
     sys_task_status, sys_yield,
 };
 
@@ -121,11 +130,23 @@ fn check_fault_and_report(e: &mut ServiceEntry, health_failed_sent: &mut bool) -
     if e.task_handle == 0 || e.fault_emitted {
         return false;
     }
-    let Ok(lc) = sys_task_status(SLOT_TASK_CONTROL, e.task_handle) else {
-        return false;
-    };
-    if lc != TaskLifecycle::Faulted as u8 {
-        return false;
+    // RFC-0.51-001 D7: a restart answers a **fault**, and only a fault. An exit is by design (drivers); a handle that names nothing
+    // that `service-manager` did not itself destroy means someone else ended the task *on purpose* -- recorded once and left.
+    match task_verdict(sys_task_status(SLOT_TASK_CONTROL, e.task_handle)) {
+        TaskVerdict::Faulted => {}
+        TaskVerdict::GoneUnexpectedly => {
+            if e.restartable.is_some() && !e.gone_noted {
+                e.gone_noted = true;
+                sys_debug_write("service-manager: image ");
+                put_dec(e.image_id as u64);
+                sys_debug_writeln(
+                    "'s task is gone and service-manager did not destroy it: ended by someone else on purpose, NOT restarting",
+                );
+            }
+            e.task_handle = 0;
+            return false;
+        }
+        TaskVerdict::Alive | TaskVerdict::Exited | TaskVerdict::Unknown => return false,
     }
     e.fault_emitted = true;
     sys_debug_writeln(M::SVC_FAULT);
@@ -139,7 +160,8 @@ fn check_fault_and_report(e: &mut ServiceEntry, health_failed_sent: &mut bool) -
     // RFC-0.49-001 D1: **read, report, destroy** -- in that order. The verdict was read above (`sys_task_status`) and reported
     // above, so destroying the task loses nothing; and a faulted task that is never destroyed holds its slot for the rest of
     // the boot. `service-manager` is the one `TASK_KILL` holder that is also the one component watching every required service.
-    // (Destroying is not restarting: `service-manager` holds no `TaskCreate`, and nothing here spawns anything.)
+    // RFC-0.51-001: destroying is no longer the end of the story for an image on the manifest -- `service-manager` now holds an
+    // image-scoped `TaskCreate` for exactly those images, and restarts them (below) under a budget and a cooldown.
     if sys_task_kill(SLOT_TASK_CONTROL, e.task_handle).is_ok() {
         sys_debug_writeln(M::SVC_FAULTED_TASK_DESTROYED);
         if sys_task_status(SLOT_TASK_CONTROL, e.task_handle)
@@ -148,8 +170,141 @@ fn check_fault_and_report(e: &mut ServiceEntry, health_failed_sent: &mut bool) -
             sys_debug_writeln(M::SVC_DESTROYED_HANDLE_NAMES_NOTHING);
         }
         e.task_handle = 0; // never poll a destroyed task's handle again
+        if e.restartable.is_some() && !e.abandoned {
+            attempt_restart(e);
+        }
     }
     true
+}
+
+/// Restart `e`'s service if the policy and the kernel allow it, and **say which limit refused when they do not** (RFC-0.51-001 D10-D12).
+///
+/// The old task was destroyed first, so its boot lease is revoked and the spawn quota (counted from `Active` boot leases this task owns)
+/// has room: the kernel prints the count before and after at every spawn. **Does not preempt `BOOT_HEALTH_FAILED`** (D9, ruled): the
+/// verdict was sent at the first fault by `check_fault_and_report`, and the restart is reported to `bootctl` *beside* it.
+fn attempt_restart(e: &mut ServiceEntry) {
+    let Some(idx) = e.restartable else { return };
+    let clock = CapHandle::new(SERVICE_MANAGER_CLOCK_SLOT as u16, 0);
+    let Ok(now) = sys_clock_now_ns(clock) else {
+        // No clock, no cooldown: refuse to restart blind rather than spin the supervisor.
+        sys_debug_writeln("service-manager: cannot read the clock; not restarting");
+        e.abandoned = true;
+        return;
+    };
+    if let Err(refusal) = e.restart.decide(&POLICY, now) {
+        refuse(e, refusal);
+        return;
+    }
+    let slot = SERVICE_MANAGER_TASK_CREATE_SLOT_BASE + idx as u32;
+    match sys_task_spawn_leased(slot, ImageId(e.image_id)) {
+        Ok((handle, _boot_lease)) => {
+            // `init` registers a required service before it runs; here the same: record the handle before starting it.
+            e.task_handle = handle;
+            e.fault_emitted = false;
+            e.restart_deferred = false;
+            e.restart.record(&POLICY, now);
+            let _ = sys_task_start(SLOT_TASK_CONTROL, handle, 0, 0);
+            sys_debug_write("service-manager: restarted image ");
+            put_dec(e.image_id as u64);
+            sys_debug_write(" as task ");
+            put_dec(handle as u64);
+            sys_debug_write(" (restart ");
+            put_dec(e.restart.restarts as u64);
+            sys_debug_write(" of budget ");
+            put_dec(POLICY.budget as u64);
+            sys_debug_write("; cooldown ");
+            put_dec(POLICY.cooldown_ns);
+            sys_debug_writeln(" ns; reason: faulted)");
+            // Beside the verdict, never in place of it: the count to `bootctl` (D9/D11c). Word 0: the image. Word 1: restart | budget << 16.
+            let _ = sys_ipc_send_words(
+                BOOTCTL_HEALTH_SEND_SLOT,
+                tags::BOOT_SERVICE_RESTARTED,
+                e.image_id as usize,
+                (e.restart.restarts as usize) | ((POLICY.budget as usize) << 16),
+            );
+        }
+        Err(err) => match RestartRefusal::from_spawn_error(err) {
+            Some(refusal) => refuse(e, refusal),
+            None => {
+                // Not a limit: a bad image, a missing capability. Say so, and stop -- retrying changes nothing.
+                sys_debug_write("service-manager: cannot restart image ");
+                put_dec(e.image_id as u64);
+                sys_debug_write(": the kernel refused the spawn (error ");
+                put_dec((-(err as isize)) as u64);
+                sys_debug_writeln(")");
+                e.abandoned = true;
+            }
+        },
+    }
+}
+
+/// Say **which limit** stopped a restart, by its own value and sentence; defer it if it can succeed later, abandon the service if not.
+fn refuse(e: &mut ServiceEntry, refusal: RestartRefusal) {
+    sys_debug_write("service-manager: not restarting image ");
+    put_dec(e.image_id as u64);
+    sys_debug_write(": ");
+    sys_debug_write(refusal.message());
+    sys_debug_write(" (refusal ");
+    put_dec(refusal.code() as u64);
+    if let RestartRefusal::CooldownPending { remaining_ns } = refusal {
+        sys_debug_write("; ");
+        put_dec(remaining_ns);
+        sys_debug_write(" ns remain");
+    }
+    sys_debug_writeln(if refusal.retryable() {
+        "; will retry)"
+    } else {
+        "; abandoned: an operator must act)"
+    });
+    if refusal.retryable() {
+        e.restart_deferred = true;
+    } else {
+        e.restart_deferred = false;
+        e.abandoned = true;
+    }
+}
+
+impl ServiceEntry {
+    fn new(image_id: u16, task_handle: usize, ready: bool, required: bool) -> Self {
+        ServiceEntry {
+            image_id,
+            task_handle,
+            ready,
+            timed_out: false,
+            fault_emitted: false,
+            restartable: restart_index(image_id),
+            restart: RestartState::default(),
+            restart_deferred: false,
+            abandoned: false,
+            gone_noted: false,
+            required,
+        }
+    }
+}
+
+/// The restart policy every manifest entry runs under (RFC-0.51-001 D10). One policy, because the manifest holds one fixture; a per-entry
+/// policy is a field the day a second entry has a reason to differ.
+const POLICY: RestartPolicy = RestartPolicy::DEFAULT;
+
+/// Write `n` in decimal to the console (this image has no formatting machinery).
+fn put_dec(mut n: u64) {
+    let mut buf = [0u8; 20];
+    let mut i = buf.len();
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    sys_debug_write(core::str::from_utf8(&buf[i..]).unwrap_or("?"));
+}
+
+/// Index into [`RESTARTABLE`] -- and so the slot offset of this image's scoped `TaskCreate` capability -- or `None` if the image is not on
+/// the manifest. **The kernel enforces the same list**: `service-manager` holds a `TaskCreate` for exactly these images and no other.
+fn restart_index(image_id: u16) -> Option<usize> {
+    RESTARTABLE.iter().position(|(i, _)| i.0 == image_id)
 }
 
 struct ServiceEntry {
@@ -158,6 +313,16 @@ struct ServiceEntry {
     ready: bool,
     timed_out: bool,
     fault_emitted: bool,
+    /// RFC-0.51-001: `Some(i)` if this image is on the restart manifest (`RESTARTABLE[i]`); the capability for it is slot `BASE + i`.
+    restartable: Option<usize>,
+    /// What this service's restarts have been (budget, cooldown, the stable-period reset).
+    restart: RestartState,
+    /// A restart was refused for a **retryable** reason (cooldown, quota) and is to be tried again at the next periodic check.
+    restart_deferred: bool,
+    /// The budget is spent, or the refusal is not retryable: no further restart is attempted, and an operator must act.
+    abandoned: bool,
+    /// The "someone else ended this task" case has been said once.
+    gone_noted: bool,
     /// RFC-0.33-001 D9: set only by `SM_REGISTER_REQUIRED`, never by a bare
     /// `SERVICE_READY`. Only required entries are evaluated for `bootctl`'s
     /// health verdict.
@@ -227,14 +392,12 @@ pub extern "C" fn service_main() -> ! {
                         if !found {
                             for slot in services.iter_mut() {
                                 if slot.is_none() {
-                                    *slot = Some(ServiceEntry {
-                                        image_id: target_img,
-                                        task_handle: target_handle,
-                                        ready: false,
-                                        timed_out: false,
-                                        fault_emitted: false,
-                                        required: true,
-                                    });
+                                    *slot = Some(ServiceEntry::new(
+                                        target_img,
+                                        target_handle,
+                                        false,
+                                        true,
+                                    ));
                                     break;
                                 }
                             }
@@ -245,16 +408,40 @@ pub extern "C" fn service_main() -> ! {
                         // comment for why this is a burst and not the loop's
                         // normal state. svc-fault yields once then faults, so
                         // this is generous, not tight.
-                        for _ in 0..REGISTER_POLL_BUDGET {
-                            sys_yield();
-                            let done = services
-                                .iter_mut()
+                        //
+                        // RFC-0.51-001: **a restart keeps the watch going.** The loop around this burst blocks in `recv`, so a
+                        // fault that happens after the burst ends is not seen until some message arrives -- and a restarted task
+                        // that faults again would sit unnoticed. So while the entry has a restart in flight (a new task to watch, or
+                        // a retryable refusal to retry), the burst runs again, with a fresh budget per restart; it ends when the
+                        // entry is healthy-so-far, abandoned, or not restartable. **Bounded**: a restart consumes the policy's
+                        // budget, so at most `budget + 1` rounds, each at most `REGISTER_POLL_BUDGET` yields.
+                        for _round in 0..=(POLICY.budget as usize + 1) {
+                            for _ in 0..REGISTER_POLL_BUDGET {
+                                sys_yield();
+                                let done = services
+                                    .iter_mut()
+                                    .flatten()
+                                    .find(|e| e.image_id == target_img)
+                                    .is_some_and(|e| {
+                                        if e.restart_deferred && !e.abandoned {
+                                            attempt_restart(e);
+                                        }
+                                        check_fault_and_report(e, &mut health_failed_sent)
+                                    });
+                                if done {
+                                    break;
+                                }
+                            }
+                            let keep_watching = services
+                                .iter()
                                 .flatten()
                                 .find(|e| e.image_id == target_img)
                                 .is_some_and(|e| {
-                                    check_fault_and_report(e, &mut health_failed_sent)
+                                    !e.abandoned
+                                        && e.restartable.is_some()
+                                        && (e.task_handle != 0 || e.restart_deferred)
                                 });
-                            if done {
+                            if !keep_watching {
                                 break;
                             }
                         }
@@ -288,14 +475,7 @@ pub extern "C" fn service_main() -> ! {
                         // New service sent READY — track it.
                         for slot in services.iter_mut() {
                             if slot.is_none() {
-                                *slot = Some(ServiceEntry {
-                                    image_id: sender_img,
-                                    task_handle: 0,
-                                    ready: true,
-                                    timed_out: false,
-                                    fault_emitted: false,
-                                    required: false,
-                                });
+                                *slot = Some(ServiceEntry::new(sender_img, 0, true, false));
                                 n_ready += 1;
                                 break;
                             }
@@ -366,6 +546,10 @@ pub extern "C" fn service_main() -> ! {
                         sys_debug_writeln(M::SVC_START_TIMEOUT);
                     }
                     check_fault_and_report(e, &mut health_failed_sent);
+                    // RFC-0.51-001: a restart refused for a retryable reason (cooldown, quota) is tried again here.
+                    if e.restart_deferred && !e.abandoned {
+                        attempt_restart(e);
+                    }
                 }
             }
         }

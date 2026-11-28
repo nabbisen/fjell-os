@@ -7,7 +7,7 @@ use crate::mm::address::{PhysFrame, VirtAddr};
 use crate::mm::error::MmError;
 use crate::mm::frame_alloc::{FrameAllocator, FrameOwner};
 use crate::mm::region::VmRegionKind;
-use crate::mm::vspace::{AddressSpace, AddressSpaceId, VmPerms};
+use crate::mm::vspace::{AddressSpace, VmPerms};
 use crate::task::image::{SERVICE_BASE_VA, SERVICE_STACK_TOP, image_bytes};
 use crate::task::scheduler::PRIORITY_USER;
 use crate::task::tcb::{Task, TaskState};
@@ -86,14 +86,8 @@ pub fn spawn(
     // SAFETY: category=kernel-global-mutable single hart; the syscall handler that called us holds no reference to the
     // lease table, and this reference is dropped before `spawn_with_lease` takes its own.
     let boot_lease = unsafe { crate::get_lease_table() }.create_boot(spawner)?;
-    let free_before = fa.free_count();
     match spawn_with_lease(image_id, table, sched, kernel_root, fa, boot_lease) {
-        Ok(tid) => {
-            if let Some(t) = table.get_mut(tid) {
-                t.frames_taken = free_before.saturating_sub(fa.free_count()) as u32;
-            }
-            Ok((tid, boot_lease))
-        }
+        Ok(tid) => Ok((tid, boot_lease)),
         Err(e) => {
             // SAFETY: category=kernel-global-mutable as above; the failed spawn took no reference.
             let _ = unsafe { crate::get_lease_table() }.revoke(boot_lease);
@@ -117,16 +111,17 @@ fn spawn_with_lease(
     // RFC-0.49-001 R3: the slot's REAL generation, so the TCB, the frame-owner tags and the inserted id agree even when the
     // slot has been used before.
     let tid = TaskId::new(tid_index, tid_generation);
-    let asp_id = AddressSpaceId(tid_index);
 
     // Allocate root page table. `alloc_frame`'s only error is `OutOfMemory`
     // (RFC-0.34-002 D11: unlike `map_page`, it has no second failure kind to
     // discard), so `NoMemory` already says the whole truth here and at every
     // other `alloc_frame` call in this function.
+    // RFC-0.51-001 D4: the root is the task's, tagged with its whole id, so `destroy` -- and `rollback_spawn` for a spawn that
+    // fails midway -- can free it with the intermediates `AddressSpace::map_page` tags the same way.
     let root_f = fa
-        .alloc_frame(FrameOwner::KernelPageTable)
+        .alloc_frame(FrameOwner::UserPageTable { task: tid })
         .map_err(|_| SysError::NoMemory)?;
-    let mut aspace = AddressSpace::new(asp_id, root_f);
+    let mut aspace = AddressSpace::new(tid, root_f);
     aspace.clone_kernel_half(kernel_root);
 
     // Map UART for kernel debug output from trap handler.
@@ -284,13 +279,7 @@ fn spawn_with_lease(
         .map_err(|_| SysError::NoMemory)?;
 
     // Build TCB.
-    let mut t = Task::new(
-        tid,
-        PRIORITY_USER,
-        asp_id,
-        kstack_f.pa() + 4096,
-        SERVICE_STACK_TOP,
-    );
+    let mut t = Task::new(tid, PRIORITY_USER, kstack_f.pa() + 4096, SERVICE_STACK_TOP);
     t.satp_root_pfn = root_f.pfn as usize;
     t.trap_frame.sepc = SERVICE_BASE_VA;
     t.trap_frame.gpr[2] = SERVICE_STACK_TOP;
@@ -309,6 +298,10 @@ fn spawn_with_lease(
         // SAFETY: category=kernel-global-mutable single-hart; no concurrent access.
         let (_, _, ct, _) = unsafe { crate::get_kernel_state() };
         if let Some(cs) = ct.cspace_mut(ins_id.index as usize) {
+            // RFC-0.51-001: a spawn into a REUSED task slot starts its CSpace at generation 0, so the images' raw slot numbers reach the
+            // capabilities granted below. (`destroy` resets the old occupant's CSpace, bumping every slot's generation; without this,
+            // every handle the new occupant used was refused `GenerationMismatch` -- see `begin_incarnation`.)
+            cs.begin_incarnation();
             // Slot 0: IPC endpoint.
             // Private endpoint assignments (init holds caps to these):
             //   (no shared object: RFC-0.41-002 removed the `_ => 0` default.
@@ -853,6 +846,42 @@ fn spawn_with_lease(
                         rights: CapRights(
                             CapRights::LEASE_REVOKE.0 | CapRights::LEASE_REVOKE_ANY.0,
                         ),
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        parent: None,
+                        lease: None,
+                    },
+                );
+            }
+            // RFC-0.51-001 D8/D10: `service-manager`'s restart authority -- **the capability set is the manifest.** One `TaskCreate` per
+            // entry of `fjell_abi::spawn::RESTARTABLE`, each `scope: Object(image)` with `TASK_CREATE` and nothing else, written out here
+            // and not drawn from `ALL_NON_META`; so a compromised `service-manager` can spawn the images it was given a capability for
+            // and no other (the funnel refuses the rest: `PermissionDenied`). Plus a `Clock` capability (`CLOCK_READ`, by name) for the
+            // cooldown, which is a duration and not a count of scheduler turns.
+            if image_id == fjell_abi::service::ImageId::SERVICE_MANAGER {
+                for (i, (restartable, _reason)) in fjell_abi::spawn::RESTARTABLE.iter().enumerate()
+                {
+                    cs.grant(
+                        fjell_abi::service::SERVICE_MANAGER_TASK_CREATE_SLOT_BASE as usize + i,
+                        Capability {
+                            kind: CapKind::TaskCreate,
+                            object_id: 0,
+                            rights: CapRights::TASK_CREATE,
+                            badge: 0,
+                            scope: ObjectScope::Object(restartable.0 as u32),
+                            state: CapState::Active,
+                            parent: None,
+                            lease: None,
+                        },
+                    );
+                }
+                cs.grant(
+                    fjell_abi::service::SERVICE_MANAGER_CLOCK_SLOT as usize,
+                    Capability {
+                        kind: CapKind::Clock,
+                        object_id: 0,
+                        rights: CapRights::CLOCK_READ,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,

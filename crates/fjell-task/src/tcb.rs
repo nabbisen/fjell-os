@@ -1,6 +1,5 @@
 //! Task Control Block types, and the task table (moved from `crates/fjell-kernel/src/task/tcb.rs`, RFC-0.50-001).
 
-use crate::AddressSpaceId;
 use fjell_abi::task::TaskId;
 
 // ── Register indices ──────────────────────────────────────────────────────────
@@ -151,7 +150,6 @@ pub struct Task {
     pub id: TaskId,
     pub priority: u8,
     pub state: TaskState,
-    pub address_space: AddressSpaceId,
     /// Sv39 satp PFN for this task's root page table.
     pub satp_root_pfn: usize,
     pub kernel_context: KernelContext,
@@ -168,25 +166,15 @@ pub struct Task {
     /// exits or faults** -- without that, a lease owned by the spawner would outlive its subject and every service restart
     /// would consume a slot for ever. `None` only for `init`, which is built directly in `main.rs` and is excepted by name.
     pub boot_lease: Option<fjell_abi::lease::LeaseId>,
-    /// RFC-0.49-001 D4: frames `spawn()` took for this task (user pages, kernel stack, **page tables**). Destroy frees all
-    /// but the page tables, and prints the difference, so the deferred leak is a number in the log and not a claim.
-    pub frames_taken: u32,
 }
 
 impl Task {
-    pub fn new(
-        id: TaskId,
-        priority: u8,
-        address_space: AddressSpaceId,
-        kernel_stack_top: usize,
-        user_stack_top: usize,
-    ) -> Self {
+    pub fn new(id: TaskId, priority: u8, kernel_stack_top: usize, user_stack_top: usize) -> Self {
         use crate::DEVICE_VMA_BASE;
         Task {
             id,
             priority,
             state: TaskState::Created,
-            address_space,
             satp_root_pfn: 0,
             kernel_context: KernelContext::zero(),
             trap_frame: TrapFrame::zero(),
@@ -196,7 +184,6 @@ impl Task {
             dev_vma_next: DEVICE_VMA_BASE,
             image_id: fjell_abi::service::ImageId(0xFFFF), // set by spawn
             boot_lease: None,                              // set by spawn
-            frames_taken: 0,                               // set by spawn
         }
     }
 }
@@ -335,7 +322,7 @@ mod tests {
     use super::*;
 
     fn task() -> Task {
-        Task::new(TaskId::new(0, 0), 0, AddressSpaceId(0), 0, 0)
+        Task::new(TaskId::new(0, 0), 0, 0, 0)
     }
 
     #[test]

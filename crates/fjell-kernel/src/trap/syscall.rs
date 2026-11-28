@@ -452,22 +452,71 @@ pub fn sys_task_spawn(
     use fjell_abi::service::ImageId;
     // RFC 048: require TaskCreate capability via handle in a0.
     let cap_h = fjell_cap::handle::CapHandle(tf.gpr[REG_A0] as u32);
+    let image_id = ImageId(tf.gpr[REG_A1] as u16);
+    // RFC-0.51-001 D8: the **image is the scope**. This used to pass `None`, and the funnel does not consult a capability's scope when
+    // none is requested -- so every `TaskCreate` holder could spawn every image (`neg-test`, with `LEASE_REVOKE_ANY` and a `Reboot`
+    // capability, included). `init` and `neg-test` hold `Any`, which satisfies every image (pinned by a test in `fjell-cap`);
+    // `service-manager` holds one `Object(image)` per restartable image and nothing else.
+    let req_scope = fjell_cap::rights::ObjectScope::Object(image_id.0 as u32);
     if let Err(e) = require_cap_on_ct(
         ct,
         tidx,
         cap_h,
         fjell_cap::CapKind::TaskCreate,
         fjell_cap::CapRights::TASK_CREATE,
-        None,
+        Some(&req_scope),
     ) {
         tf.gpr[REG_A0] = e as isize as usize;
         return;
     }
-    let image_id = ImageId(tf.gpr[REG_A1] as u16);
     // SAFETY: category=raw-pointer-deref `fa` is the kernel frame allocator's static pointer, passed down by `dispatch_task_spawn`; single hart; no concurrent access.
     let fa_ref = unsafe { &mut *fa };
     // RFC-0.48-001: the new task's boot lease is owned by the caller -- the spawner -- who is told its id.
     let spawner = crate::trap::dispatch::current_task_id();
+    // RFC-0.51-001 D8: the spawn quota, **before** the boot lease is created or a frame is taken. Keyed by the *spawner's image*; the
+    // count is the `Active` boot leases it owns, which the death path revokes, so it falls when a child dies. A holder whose image has
+    // no entry is refused (fail-closed; `capability-topology` fails the tree that grants `TaskCreate` to one).
+    {
+        use fjell_abi::spawn::{SpawnBound, spawn_allowed, spawn_bound};
+        let spawner_image = table.get(spawner).map(|t| t.image_id);
+        // SAFETY: category=kernel-global-mutable lease table single-threaded; the reference is dropped before `spawn` takes its own.
+        let live = unsafe { crate::get_lease_table() }.live_boot_children(spawner);
+        match spawner_image.and_then(spawn_bound) {
+            None => {
+                crate::kprintln!(
+                    "kernel: task spawn refused for task#{}: its image has no spawn-quota entry (a TaskCreate holder must have one)",
+                    spawner.index
+                );
+                tf.gpr[REG_A0] = SysError::PermissionDenied as isize as usize;
+                return;
+            }
+            Some(bound) if !spawn_allowed(live, bound) => {
+                crate::kprintln!(
+                    "kernel: task spawn refused for task#{}: this spawner is at its share (error -47); it has {} live children, its bound is {:?}",
+                    spawner.index,
+                    live,
+                    bound
+                );
+                tf.gpr[REG_A0] = SysError::TaskQuotaExceeded as isize as usize;
+                return;
+            }
+            Some(SpawnBound::TableOnly) => {}
+            Some(SpawnBound::Max(max)) => {
+                // RFC-0.51-001 D8/N1: for a **bounded** spawner, say what the count was and what the allocator had, at every spawn. The
+                // count is read from the lease table, which the death path revokes from -- so across a restart loop the "before" figure
+                // returns to 0 each cycle (shown, not argued), and the allocator's free count is the same at the first cycle and the
+                // last (the profile requires it: `expect_steady`).
+                crate::kprintln!(
+                    "kernel: bounded spawn by task#{}: {} live children before, {} of {} after; allocator free frames {}",
+                    spawner.index,
+                    live,
+                    live + 1,
+                    max,
+                    fa_ref.free_count()
+                );
+            }
+        }
+    }
     match spawn(image_id, table, sched, kernel_root, fa_ref, spawner) {
         Ok((tid, boot_lease)) => {
             // RFC 010: encode (index, generation) into a single u32 handle.
@@ -1270,6 +1319,8 @@ pub fn sys_mmio_map(tf: &mut TrapFrame) {
                     f,
                     VmPerms::R | VmPerms::W | VmPerms::U,
                     fa,
+                    // RFC-0.51-001 D3: a task's tables **grow after spawn**, here -- tagged to the caller so `destroy` frees them.
+                    crate::mm::frame_alloc::FrameOwner::UserPageTable { task: task_id },
                 )
             };
             if result.is_err() {
@@ -1305,6 +1356,7 @@ pub fn sys_mmio_map(tf: &mut TrapFrame) {
     unsafe {
         crate::arch::riscv64::csr::sfence_vma();
     }
+    audit_runtime_tables("sys_mmio_map", task_id, root_pfn, fa);
     tf.gpr[REG_A0] = 0;
     tf.gpr[REG_A1] = device_va_base; // RFC 051: VA in device range, not PA
 }
@@ -1802,6 +1854,8 @@ pub fn sys_dma_alloc(tf: &mut TrapFrame) {
             frame,
             VmPerms::R | VmPerms::W | VmPerms::U,
             fa,
+            // RFC-0.51-001 D3: the DMA region is mapped into the **caller's** root at runtime; the tables this creates are the caller's.
+            FrameOwner::UserPageTable { task: task_id },
         )
     };
     if let Err(e) = mapped {
@@ -1836,9 +1890,33 @@ pub fn sys_dma_alloc(tf: &mut TrapFrame) {
         return;
     }
 
+    audit_runtime_tables("sys_dma_alloc", task_id, root_pfn, fa);
     tf.gpr[REG_A0] = 0;
     tf.gpr[REG_A1] = user_va_start;
     tf.gpr[12] = first_pa;
+}
+
+/// RFC-0.51-001 D6: after a path that **grows a task's page tables at runtime** (`sys_mmio_map`, `sys_dma_alloc`), walk the caller's
+/// tree and **say so if any table in it is not tagged to the caller**. Silent when the tags are right -- so a profile that forbids the
+/// words below is evidence the tag reached this path, in a boot where the path ran and **no task has to be destroyed**. (`destroy`'s
+/// own count needs a destroyed task that exercised the path; the only callers of `sys_dma_alloc` are `neg-test` and `storaged`, and
+/// neither is destroyed in a boot.)
+fn audit_runtime_tables(
+    path: &str,
+    task_id: fjell_abi::task::TaskId,
+    root_pfn: usize,
+    fa: &crate::mm::frame_alloc::FrameAllocator<'_>,
+) {
+    let a = crate::mm::page_table::audit_tables(root_pfn, task_id, fa);
+    if a.untagged != 0 || a.unmanaged != 0 {
+        crate::kprintln!(
+            "kernel: {}: {} page-table frame(s) of task#{} are not tagged to it ({} unmanaged) -- destroy would retain them",
+            path,
+            a.untagged,
+            task_id.index,
+            a.unmanaged
+        );
+    }
 }
 
 /// `sys_dma_revoke(a0=cap_handle, a1=device_pa) -> a0=status` — RFC 052.

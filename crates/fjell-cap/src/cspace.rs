@@ -95,6 +95,22 @@ impl CSpace {
         Ok(())
     }
 
+    /// Start a new occupant's CSpace at **generation 0** in every slot (RFC-0.51-001): the state of a never-used slot, and the only state
+    /// the images' raw slot numbers (generation-0 handles) are valid for. Call it **once, after [`CSpace::reset`] and before the
+    /// grant section** of a spawn into a reused task slot. A no-op on a fresh CSpace.
+    ///
+    /// Only meaningful on an **empty** space -- it moves no capability, and a slot still holding one keeps its generation, so
+    /// [`CSpace::finish_grants`] still refuses a space that holds something nobody granted. See the test
+    /// `a_new_incarnations_grants_are_addressable_by_the_raw_slot_numbers_its_image_uses` for what this fixes and why the protection
+    /// it removes (a *dead* predecessor's handles) was one no live task could exercise.
+    pub fn begin_incarnation(&mut self) {
+        for s in self.slots.iter_mut() {
+            if s.cap.is_none() {
+                s.generation = 0;
+            }
+        }
+    }
+
     /// Empty every slot, **bumping each slot's generation** (RFC-0.49-001 D4). Used when a task's slot is destroyed so the
     /// next occupant starts with no capability of its predecessor's, and a handle the predecessor held -- or handed to
     /// anyone -- names nothing. Also clears the grant record.
@@ -494,6 +510,47 @@ mod grant_tests {
             cs.get(h0).is_err(),
             "a stale handle must not reach the new occupant's capability"
         );
+    }
+
+    /// RFC-0.51-001 (found while building the restart path, and as the cause of an intermittent `WRONG_ERROR` in `svc`/`policy`/
+    /// `semantic`): **a task spawned into a REUSED task slot could not use any capability it was granted.** `destroy` resets the old
+    /// occupant's CSpace, bumping every slot's generation; the new occupant's grants land in slots whose generation is now `>= 1`, but
+    /// every service addresses its capabilities by the **raw slot number** the image was built with -- a handle whose generation is
+    /// `0` -- so every call through one was refused `GenerationMismatch` (-42). Intermittent because whether a spawn lands on a reused
+    /// slot depends on whether an earlier destroy had happened yet. **It would have made every restart a task that cannot act.**
+    ///
+    /// `begin_incarnation` starts the new occupant's CSpace at generation 0 -- the state a never-used slot is in, which is the only
+    /// state the images' raw slot numbers are valid for. The predecessor's handles cannot be used by anyone (it is dead; a handle is
+    /// meaningful only in its own CSpace; the kernel's per-index structures are purged by `destroy`), so what the bump protected
+    /// between incarnations was nothing a live task could exercise. Within an incarnation the generation still moves on every
+    /// `cap_delete`/`cap_revoke`, so a stale handle from *this* task's own earlier use of a slot is still refused.
+    #[test]
+    fn a_new_incarnations_grants_are_addressable_by_the_raw_slot_numbers_its_image_uses() {
+        // the defect, as the kernel stood: reset (bump), then grant -> the raw gen-0 handle does not reach it
+        let mut cs = CSpace::new();
+        cs.grant(5, cap());
+        cs.reset();
+        cs.grant(5, cap());
+        assert_eq!(cs.finish_grants(), Ok(()));
+        assert!(
+            cs.slot_by_handle(CapHandle::new(5, 0)).is_err(),
+            "without `begin_incarnation` the new occupant's own raw handle is refused (GenerationMismatch through the funnel)"
+        );
+        // the fix: the same sequence with `begin_incarnation` between reset and grants
+        let mut cs = CSpace::new();
+        cs.grant(5, cap());
+        cs.reset();
+        cs.begin_incarnation();
+        cs.grant(5, cap());
+        assert_eq!(cs.finish_grants(), Ok(()));
+        assert!(
+            cs.slot_by_handle(CapHandle::new(5, 0)).is_ok(),
+            "the raw slot number reaches the capability the kernel just granted into it"
+        );
+        // ...and within this incarnation, deleting and re-installing still moves the generation: the old handle is stale again
+        cs.delete(CapHandle::new(5, 0)).unwrap();
+        cs.grant(5, cap());
+        assert!(cs.slot_by_handle(CapHandle::new(5, 0)).is_err());
     }
 
     #[test]

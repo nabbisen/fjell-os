@@ -157,6 +157,15 @@ impl ImageId {
 /// `spawn.rs`) — replacing its previous accidental default to object 0.
 pub const SERVICE_MANAGER_EP_OBJECT: u32 = 10;
 
+/// `service-manager`'s `Clock` capability slot (RFC-0.51-001 D10): the cooldown is read in nanoseconds from the clock, not counted in
+/// yields. Granted by name (`CLOCK_READ`), never through a blanket.
+pub const SERVICE_MANAGER_CLOCK_SLOT: u32 = 3;
+
+/// First of `service-manager`'s image-scoped `TaskCreate` slots (RFC-0.51-001 D8): **one per entry of
+/// [`crate::spawn::RESTARTABLE`], in order**, slot `BASE + index`, each `scope: Object(image)` and `TASK_CREATE` only. The capability set
+/// *is* the restart manifest -- the kernel enforces it, and `service-manager`'s own list can only narrow it.
+pub const SERVICE_MANAGER_TASK_CREATE_SLOT_BASE: u32 = 30;
+
 /// The CSpace slot installed, unconditionally, in every spawned service's
 /// own CSpace, pointing at `SERVICE_MANAGER_EP_OBJECT` with SEND rights
 /// only. Every announcer sends readiness through this slot — never

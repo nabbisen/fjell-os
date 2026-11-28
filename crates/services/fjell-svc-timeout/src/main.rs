@@ -17,7 +17,27 @@ mod rt;
 
 use fjell_abi::error::SysError;
 use fjell_abi::service::SERVICE_READY_SEND_SLOT;
-use fjell_syscall::{sys_debug_writeln, sys_ipc_send, sys_yield};
+use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_ipc_send, sys_yield};
+
+/// `-NN` for a `SysError` code, without `core::fmt` (this image has none).
+fn put_code(code: isize) {
+    let mut buf = [0u8; 8];
+    let mut n = code.unsigned_abs();
+    let mut i = buf.len();
+    loop {
+        i -= 1;
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    if code < 0 {
+        sys_debug_write("-");
+    }
+    // ASCII digits written above, so this never takes the fallback; checked, not `unsafe`, so the unsafe-site audit has nothing to say.
+    sys_debug_write(core::str::from_utf8(&buf[i..]).unwrap_or("?"));
+}
 
 /// A tag whose word count (bits 16..23) is 255: the kernel refuses it as `MsgTooLong` once the capability is accepted.
 const INVALID_TAG: usize = 0xFF << 16;
@@ -35,8 +55,15 @@ pub extern "C" fn service_main() -> ! {
                 }
                 // The funnel accepted the capability and the (deliberately invalid) message was refused: alive.
                 Err(SysError::MsgTooLong) => {}
-                // Anything else means the probe is not testing what it says it tests.
-                _ => {
+                // Anything else means the probe is not testing what it says it tests. **Say which error it was** (RFC-0.51-001, found
+                // while chasing an intermittent `WRONG_ERROR` here): the bare marker named a failure and no cause.
+                other => {
+                    sys_debug_write("svc-timeout: probe got ");
+                    match other {
+                        Ok(()) => sys_debug_write("Ok"),
+                        Err(e) => put_code(e as isize),
+                    }
+                    sys_debug_writeln("");
                     sys_debug_writeln("NEG:HARNESS:WRONG_ERROR");
                     reported = true;
                 }

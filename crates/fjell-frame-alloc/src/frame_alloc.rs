@@ -36,6 +36,13 @@ pub enum FrameOwner {
     UserStack {
         task: TaskId,
     },
+    /// A page-table frame allocated **on behalf of `task`** -- its root, and every intermediate level created while mapping into it
+    /// (RFC-0.51-001 D1). The owner is the **whole `TaskId`**, index and generation, like every sibling class: with the index alone a
+    /// reused slot's destroy would free its predecessor's tables. `KernelPageTable` is the kernel's own and carries no task, so a
+    /// task-tagged free **cannot reach a boot-time table at all**.
+    UserPageTable {
+        task: TaskId,
+    },
     /// A page `sys_dma_alloc` gave `task` for device I/O (RFC-0.39-003 follow-up).
     /// It used to be recorded as `UserStack`, the same label a task's *actual
     /// stack* frame carries, so an ownership check could not tell the two apart
@@ -221,13 +228,13 @@ impl<'a> FrameAllocator<'a> {
             .map(|(pfn, _)| (pfn << 12) as usize)
     }
 
-    /// Free every frame tagged as one of `task`'s **user** frames -- `UserText`, `UserData` or `UserStack` -- and return how
-    /// many were freed (RFC-0.49-001 D4). The match is on the **whole `TaskId`**, index *and generation*, so the frames of a
+    /// Free every frame tagged as one of `task`'s **user** frames -- `UserText`, `UserData`, `UserStack` or **`UserPageTable`**
+    /// (RFC-0.51-001 D1; the tables were deferred at 0.49) -- and return how many were freed (RFC-0.49-001 D4). The match is on the **whole `TaskId`**, index *and generation*, so the frames of a
     /// slot's previous occupant are never confused with the current one's.
     ///
     /// Deliberately **not** freed: `Dma` (released through the DMA table, which zeroizes and verifies), `KernelStack` and
-    /// `KernelPageTable` (they carry no task; the caller frees the stack by address and the page tables are deferred --
-    /// RFC-0.49-001 D4). Returns 0 if the allocator has no owner array.
+    /// `KernelPageTable` (they carry no task; the caller frees the stack by address, and the kernel's own tables are never freed).
+    /// Returns 0 if the allocator has no owner array.
     pub fn free_user_frames_of(&mut self, task: TaskId) -> u64 {
         let mut freed = 0u64;
         let count = self.frame_count;
@@ -235,7 +242,8 @@ impl<'a> FrameAllocator<'a> {
             let mine = match self.owner.as_deref().map(|o| o[off as usize]) {
                 Some(FrameOwner::UserText { task: t })
                 | Some(FrameOwner::UserData { task: t })
-                | Some(FrameOwner::UserStack { task: t }) => t == task,
+                | Some(FrameOwner::UserStack { task: t })
+                | Some(FrameOwner::UserPageTable { task: t }) => t == task,
                 _ => false,
             };
             if mine && self.is_used(off) {
@@ -706,6 +714,51 @@ mod tests {
             0,
             "a second call finds nothing: no double free"
         );
+    }
+
+    /// RFC-0.51-001 R1/N2: a task's page tables are freed with its other frames -- by the **whole id**, so a slot reused at
+    /// generation + 1 does not free (or get freed by) its predecessor's tables -- and a kernel-owned table is **unreachable** by
+    /// any task id.
+    #[test]
+    fn a_tasks_page_tables_are_freed_by_the_whole_id_and_a_boot_table_by_no_id() {
+        let mut fa = owned_alloc(64);
+        let old = TaskId::new(5, 0);
+        let new = TaskId::new(5, 1);
+        let boot_root = fa.alloc_frame(FrameOwner::KernelPageTable).unwrap();
+        for _ in 0..3 {
+            fa.alloc_frame(FrameOwner::UserPageTable { task: old })
+                .unwrap();
+        }
+        fa.alloc_frame(FrameOwner::UserStack { task: old }).unwrap();
+        let successors = [
+            fa.alloc_frame(FrameOwner::UserPageTable { task: new })
+                .unwrap(),
+            fa.alloc_frame(FrameOwner::UserPageTable { task: new })
+                .unwrap(),
+        ];
+        assert_eq!(
+            fa.free_user_frames_of(old),
+            4,
+            "3 tables + 1 stack, and not the successor's"
+        );
+        for f in successors {
+            assert_eq!(
+                fa.owner_of(f),
+                Some(FrameOwner::UserPageTable { task: new })
+            );
+        }
+        assert_eq!(
+            fa.free_user_frames_of(new),
+            2,
+            "the successor's tables, by its own id"
+        );
+        // the kernel's root is not reachable by ANY task id, whatever its index or generation
+        for idx in 0..40u16 {
+            for generation in 0..3u16 {
+                fa.free_user_frames_of(TaskId::new(idx, generation));
+            }
+        }
+        assert_eq!(fa.owner_of(boot_root), Some(FrameOwner::KernelPageTable));
     }
 
     #[test]

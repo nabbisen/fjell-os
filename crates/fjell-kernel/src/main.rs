@@ -35,7 +35,7 @@ use mm::{
     boot_alloc::BootAllocator,
     frame_alloc::{FRAME_SIZE, FrameAllocator, FrameOwner},
     region::VmRegionKind,
-    vspace::{AddressSpace, AddressSpaceId, VmPerms},
+    vspace::{AddressSpace, VmPerms},
 };
 use platform::qemu_virt::{MMIO_REGION_COUNT, MMIO_REGIONS, RAM_BASE, RAM_END, mmio_region_table};
 use task::{
@@ -926,8 +926,15 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
         };
         // SAFETY: category=page-table-mutation kernel_root valid; sfence inside enable_sv39.
         unsafe {
-            mm::page_table::map_page(kernel_root.pa(), VirtAddr(va), f, perms, fa!())
-                .expect("kernel map");
+            mm::page_table::map_page(
+                kernel_root.pa(),
+                VirtAddr(va),
+                f,
+                perms,
+                fa!(),
+                FrameOwner::KernelPageTable,
+            )
+            .expect("kernel map");
         }
         va += 4096;
     }
@@ -941,6 +948,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
             uart_f,
             VmPerms::R | VmPerms::W,
             fa!(),
+            FrameOwner::KernelPageTable,
         )
         .expect("uart map");
     }
@@ -958,6 +966,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     f,
                     VmPerms::R | VmPerms::W,
                     fa!(),
+                    FrameOwner::KernelPageTable,
                 );
             }
         }
@@ -1173,13 +1182,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
     // Idle task — no capabilities needed.
     // SAFETY: category=linker-symbol a linker-provided symbol; only its address is taken, it is never read or written.
     let idle_ksp = unsafe { &__stack_top as *const u8 as usize };
-    let mut idle = Task::new(
-        TaskId::new(0, 0),
-        PRIORITY_IDLE,
-        AddressSpaceId(0),
-        idle_ksp,
-        0,
-    );
+    let mut idle = Task::new(TaskId::new(0, 0), PRIORITY_IDLE, idle_ksp, 0);
     idle.state = TaskState::Runnable;
     let idle_id = table.insert(idle).expect("idle insert");
     sched.set_idle(idle_id);
@@ -1196,12 +1199,14 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
 
         let init_bytes = image_bytes(ImageId::INIT).expect("init image missing");
         let tid = TaskId::new(1, 0);
-        let asp_id = AddressSpaceId(1);
 
+        // RFC-0.51-001 D4: init's root is a **per-task** table (the id is known here: slot 1, generation 0), tagged to it. `init`
+        // exits in every boot and is never destroyed, so these tables are retained for the life of the boot -- which is why the
+        // word "retained" survives in `destroy`'s line.
         let root_f = fa!()
-            .alloc_frame(FrameOwner::KernelPageTable)
+            .alloc_frame(FrameOwner::UserPageTable { task: tid })
             .expect("init root");
-        let mut aspace = AddressSpace::new(asp_id, root_f);
+        let mut aspace = AddressSpace::new(tid, root_f);
         aspace.clone_kernel_half(kernel_root);
 
         let uart_f = PhysFrame::from_pa(0x1000_0000).unwrap();
@@ -1353,13 +1358,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
             .alloc_frame(FrameOwner::KernelStack)
             .expect("init kstack");
 
-        let mut t = Task::new(
-            tid,
-            PRIORITY_USER,
-            asp_id,
-            kstack_f.pa() + 4096,
-            SERVICE_STACK_TOP,
-        );
+        let mut t = Task::new(tid, PRIORITY_USER, kstack_f.pa() + 4096, SERVICE_STACK_TOP);
         t.satp_root_pfn = root_f.pfn as usize;
         t.trap_frame.sepc = SERVICE_BASE_VA;
         t.trap_frame.gpr[2] = SERVICE_STACK_TOP; // sp
@@ -1689,7 +1688,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
     // Choose the first task and enter user mode.
     // From this point on, all scheduling is handled in trap_dispatch.
     let first_id = sched.choose_next();
-    sched.set_current(first_id);
+    task::scheduler::dispatch_to(sched, first_id);
     let first_satp = if let Some(t) = table.get_mut(first_id) {
         t.state = TaskState::Running;
         t.accounting.run_count += 1;

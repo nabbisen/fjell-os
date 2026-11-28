@@ -57,6 +57,11 @@ impl LeaseTable {
         self.0.owner(id)
     }
 
+    /// How many live children `owner` has spawned: its `Active` boot leases (RFC-0.51-001 D8). Read-only, so it needs no wake.
+    pub fn live_boot_children(&self, owner: TaskId) -> usize {
+        self.0.live_boot_children(owner)
+    }
+
     pub fn check_active(&self, id: LeaseId, bound_epoch: LeaseEpoch) -> Result<(), SysError> {
         self.0.check_active(id, bound_epoch)
     }

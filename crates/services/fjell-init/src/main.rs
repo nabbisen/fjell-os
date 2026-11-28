@@ -7,7 +7,6 @@
 #![no_main]
 mod rt;
 
-use fjell_abi::error::SysError;
 use fjell_abi::service::ImageId;
 // RFC 048: init's pre-installed TaskCreate/TaskControl/LeaseAdmin cap slots.
 const INIT_SLOT_TASK_CREATE: u32 = 28;
@@ -571,19 +570,9 @@ fn spawn(img: ImageId, label: &str) -> usize {
             sys_debug_write("init: cannot spawn image ");
             debug_dec(img.0 as u32);
             sys_debug_write(": ");
-            sys_debug_write(match e {
-                SysError::TaskTableFull => {
-                    "the task table is full (raise MAX_TASKS and its dependents)"
-                }
-                SysError::NoMemory => {
-                    "out of memory (no frame for a page table, a text, stack or kernel-stack page)"
-                }
-                // RFC-0.34-002 D11: spawn's own kernel-only mappings (UART, PLIC,
-                // the reset device) can now report this distinctly from NoMemory.
-                SysError::AlreadyMapped => "a kernel mapping spawn needs was already present",
-                SysError::InvalidCap => "no such image, or no capability to spawn",
-                _ => "the kernel refused it",
-            });
+            // RFC-0.51-001 D12: the sentence lives in `fjell_abi::spawn` (one tested function, every limit its own words) -- a hand-written
+            // `match` here sent the new `TaskQuotaExceeded` into `_` and said nothing.
+            sys_debug_write(fjell_abi::spawn::spawn_refusal_reason(e));
             sys_debug_write(" (error ");
             debug_dec((-(e as isize)) as u32);
             sys_debug_writeln(")");

@@ -9,3 +9,15 @@ a[cont]
 svc-fault: last words before the fault[cut]
 NEG:SVC:FAULTED_TASK_DESTROYED:PASS
 NEG:SVC:DESTROYED_HANDLE_NAMES_NOTHING:PASS
+service-manager: restarted image 22 as task 
+(restart 1 of budget 3; cooldown 10000000 ns; reason: faulted)
+(restart 3 of budget 3; cooldown 10000000 ns; reason: faulted)
+bootctl: service-manager restarted image 22: restart 3 of budget 3 (reported beside the health verdict; it does not change it)
+0 live children before, 1 of 2 after
+of them page-table; 0 page-table frame(s) retained;
+service-manager: not restarting image 22: the restart budget is spent (the service could not be kept healthy) (refusal 1; abandoned: an operator must act)
+bootctl: health FAILED on the last confirmed slot; no fallback, not resetting => service-manager: not restarting image 22 => service-manager: restarted image 22 as task     [observed: the required line occurs between the begin and end lines]
+(refusal 3    [absent: no console line may contain this text]
+(refusal 4    [absent: no console line may contain this text]
+(refusal 5    [absent: no console line may contain this text]
+kernel: bounded spawn by => allocator free frames     [steady: at least two such lines, the number after the second text equal in every one]

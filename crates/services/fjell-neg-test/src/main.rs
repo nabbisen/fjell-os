@@ -1757,6 +1757,12 @@ fn test_audit_overflow_is_reported() {
 fn test_svc_start_timeout() {
     const READY_WAIT_YIELDS: u32 = 20;
 
+    // RFC-0.51-001: make the child land in a **reused** task slot, on purpose. Spawn one and destroy it; the next spawn takes the slot it
+    // frees. (Whether an earlier destroy had already happened used to be luck, and a task in a reused slot could use none of its
+    // capabilities -- an intermittent `WRONG_ERROR` in three profiles.) The marker below says the reuse happened.
+    if let Ok((dummy, _)) = sys_task_spawn_leased(SLOT_TASK_CREATE, ImageId::SVC_TIMEOUT) {
+        let _ = sys_task_kill(SLOT_TASK_CONTROL, dummy);
+    }
     // Spawn the timeout-test service. RFC-0.48-001: the kernel also hands back the new task's **boot lease**, which this
     // task now owns (it asked for the spawn), and which every capability the child was granted is bound to.
     let (handle, boot_lease) = match sys_task_spawn_leased(SLOT_TASK_CREATE, ImageId::SVC_TIMEOUT) {
@@ -1766,6 +1772,8 @@ fn test_svc_start_timeout() {
             return;
         }
     };
+    // handle = index | generation << 16: a generation other than 0 means the slot has been used before.
+    check((handle >> 16) != 0, M::SVC_CHILD_IN_REUSED_SLOT);
     if sys_task_start(SLOT_TASK_CONTROL, handle, 0, 0).is_err() {
         setup_failed("svc_timeout: start");
         return;

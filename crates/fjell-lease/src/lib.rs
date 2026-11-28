@@ -203,6 +203,20 @@ impl LeaseTable {
         self.allocate(owner, true)
     }
 
+    /// How many **live children** `owner` has spawned: the `Active` boot leases it owns (RFC-0.51-001 D8).
+    ///
+    /// **Self-maintaining, which is why the spawn quota counts this and not a counter.** A boot lease is created at spawn and
+    /// revoked by the death path when its subject exits, faults or is destroyed, so the count falls without anyone decrementing
+    /// anything -- and a counter that a missed path forgets to decrement would starve the spawner for ever. It counts **boot**
+    /// leases only (a plain `sys_lease_create` lease is not a child) and **by owner** (a dead owner's children stop being counted
+    /// against nobody: the quota is its spawner's).
+    pub fn live_boot_children(&self, owner: TaskId) -> usize {
+        self.slots
+            .iter()
+            .filter(|s| s.state == LeaseState::Active && s.boot && s.owner == owner)
+            .count()
+    }
+
     /// The allocation both entries share: a never-used slot, else the longest-revoked reclaimable one.
     fn allocate(&mut self, owner: TaskId, boot: bool) -> Result<LeaseId, SysError> {
         use fjell_abi::lease::{Alloc, SlotKind, SlotView, lease_alloc};
@@ -526,6 +540,33 @@ mod tests {
             "the boot lease belongs to its subject's lifetime, not its owner's"
         );
         assert!(lt.check_active(plain, plain_ep).is_err());
+    }
+
+    /// RFC-0.51-001 D8: the spawn quota's count. Boot leases only, by owner, and **it falls when a child's lease is revoked** -- which
+    /// is what the death path does -- with nothing decremented by hand.
+    #[test]
+    fn live_boot_children_counts_active_boot_leases_by_owner_and_falls_on_revoke() {
+        let mut lt = LeaseTable::new();
+        let a = TaskId::new(4, 0);
+        let b = TaskId::new(5, 0);
+        assert_eq!(lt.live_boot_children(a), 0);
+        let c1 = lt.create_boot(a).unwrap();
+        let _c2 = lt.create_boot(a).unwrap();
+        let _c3 = lt.create_boot(a).unwrap();
+        let _other = lt.create_boot(b).unwrap();
+        let _plain = lt.create(a, 0).unwrap(); // a plain lease is not a child
+        assert_eq!(
+            lt.live_boot_children(a),
+            3,
+            "three boot leases; not the plain one, not b's"
+        );
+        assert_eq!(lt.live_boot_children(b), 1);
+        // the subject of c1 dies: the death path revokes its boot lease, and the count FALLS with no one decrementing it
+        lt.revoke(c1).unwrap();
+        assert_eq!(lt.live_boot_children(a), 2);
+        // the OWNER dying does not end its children's leases (`revoke_owned_by` skips boot leases): they still count
+        lt.revoke_owned_by(a);
+        assert_eq!(lt.live_boot_children(a), 2);
     }
 
     /// `revoke` reports what the caller must wake; it does not do the waking, and it says when the slot was retired.

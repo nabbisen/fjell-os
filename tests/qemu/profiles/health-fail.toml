@@ -44,9 +44,40 @@ expected_markers = [
     "[cont]TAIL-END",
     "svc-fault: last words before the fault[cut]",
     # RFC-0.49-001 D1: read, report, DESTROY. `service-manager` read the verdict, reported it to bootctl, then destroyed the
-    # faulted task (`sys_task_kill`), and the handle it held then named nothing. It holds no `TaskCreate`: this is reclamation,
-    # not restart.
+    # faulted task (`sys_task_kill`), and the handle it held then named nothing.
+    #
+    # RFC-0.51-001 (D7-D13) -- and THEN restarts it, which is what this profile now also shows. `svc-fault` is on the restart manifest
+    # (`fjell_abi::spawn::RESTARTABLE`), and **it is a test fixture: this profile is the restart path's only consumer in 0.51**; choosing a
+    # production service to restart is a separate decision with a prerequisite (an audit of what is safe to run twice). The loop below is
+    # the exhaustion loop the RFC asked for: the fixture faults every time, so it is restarted until its **budget (3)** is spent, and then
+    # abandoned by name. What each requirement here establishes:
+    #   * the VERDICT WAS NOT PREEMPTED (D9, the owner-ruled safety property): `bootctl: health FAILED` is printed BEFORE the first restart
+    #     (expect_observed below), and the restarts are reported to `bootctl` beside it, which says they do not change it;
+    #   * the SPAWN QUOTA's count is read back: `0 live children before, 1 of 2 after` at EVERY cycle -- the count fell to 0 when the
+    #     previous task was destroyed, with nothing decrementing it (the death path revokes the boot lease the count reads);
+    #   * NO LEAK across cycles: `expect_steady` requires the allocator's free-frame count the kernel prints at each spawn to be EQUAL at the
+    #     first cycle and the last, and "0 page-table frame(s) retained" is the measured figure at every destroy;
+    #   * the budget's exhaustion is a NAMED refusal (refusal 1, the budget), and NONE of the other four limits (quota 3, table 4, memory 5)
+    #     appears -- `NoMemory` never does.
     "NEG:SVC:FAULTED_TASK_DESTROYED:PASS",
     "NEG:SVC:DESTROYED_HANDLE_NAMES_NOTHING:PASS",
+    "service-manager: restarted image 22 as task ",
+    "(restart 1 of budget 3; cooldown 10000000 ns; reason: faulted)",
+    "(restart 3 of budget 3; cooldown 10000000 ns; reason: faulted)",
+    "bootctl: service-manager restarted image 22: restart 3 of budget 3 (reported beside the health verdict; it does not change it)",
+    "0 live children before, 1 of 2 after",
+    "of them page-table; 0 page-table frame(s) retained;",
+    "service-manager: not restarting image 22: the restart budget is spent (the service could not be kept healthy) (refusal 1; abandoned: an operator must act)",
+]
+expect_steady = [
+    "kernel: bounded spawn by => allocator free frames ",
+]
+expect_observed = [
+    "bootctl: health FAILED on the last confirmed slot; no fallback, not resetting => service-manager: not restarting image 22 => service-manager: restarted image 22 as task ",
+]
+expect_absent = [
+    "(refusal 3",
+    "(refusal 4",
+    "(refusal 5",
 ]
 extra_args = []

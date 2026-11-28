@@ -27,6 +27,9 @@ expected_markers = [
   # RFC-0.48-001: a task's boot lease is revoked by its spawner (no LEASE_REVOKE_ANY), and the child -- probing its one
   # boot capability through the funnel without delivering anything -- sees LeaseRevoked.
   "NEG:BOOTLEASE:OWNER_REVOKE_OK:PASS",
+  # RFC-0.51-001: ...and the child that probed was in a REUSED task slot (certain, not by luck), which a CSpace left at a bumped generation
+  # made unable to use any capability: the probe returned GenerationMismatch (-42) and the line below was never printed.
+  "NEG:SVC:TIMEOUT_CHILD_IN_REUSED_SLOT:PASS",
   "NEG:BOOTLEASE:CHILD_SEND_REFUSED_LEASE_REVOKED:PASS",
   # ... and a boot lease the spawner never revoked ends when its subject faults (the kernel does it).
   "NEG:BOOTLEASE:ENDS_WITH_SUBJECT_FAULT:PASS",

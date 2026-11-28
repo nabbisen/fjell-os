@@ -388,7 +388,7 @@ fn schedule_next(current_tf: *mut TrapFrame) -> *mut TrapFrame {
 
     // Pick next task.
     let next_id = sched.choose_next();
-    sched.set_current(next_id);
+    crate::task::scheduler::dispatch_to(sched, next_id);
 
     // Idle: wfi until next interrupt.
     let is_idle = table

@@ -57,3 +57,4 @@ capability-protected in the production ABI (M3+).
 | -44 | `LeaseQuotaExceeded` | The caller already owns the maximum number of `Active` leases — *this owner* is at its share; retryable after revoking one of its own |
 | -45 | `MmioQuotaExceeded` | The caller already holds the maximum number of device mappings — *this owner* is at its share; retryable after unmapping one of its own (RFC-0.51-002) |
 | -46 | `MmioTableFull` | The device-mapping table has no free entry for anyone — *the system* is out; not retryable by this caller (RFC-0.51-002) |
+| -47 | `TaskQuotaExceeded` | The spawner already has the maximum live children its image is allowed — *this spawner* is at its share; retryable after one of its children exits (RFC-0.51-001) |

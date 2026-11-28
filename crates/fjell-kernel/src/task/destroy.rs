@@ -42,7 +42,7 @@ fn destroy_inner(target: TaskId, caller: Option<TaskId>) -> Result<u64, SysError
     // SAFETY: category=kernel-global-mutable single-hart; no concurrent access.
     let (table, sched, ct, et) = unsafe { crate::get_kernel_state() };
     // Copy out what is needed and drop the borrow: the revocation below reaches back into the task table.
-    let (was_live, boot_lease, kstack_top, image_id, frames_taken, was_clean_exit) =
+    let (was_live, boot_lease, kstack_top, image_id, root_pfn, was_clean_exit) =
         match table.get(target) {
             None => return Err(SysError::InvalidCap),
             Some(t) => (
@@ -50,7 +50,7 @@ fn destroy_inner(target: TaskId, caller: Option<TaskId>) -> Result<u64, SysError
                 t.boot_lease,
                 t.kernel_stack_top,
                 t.image_id,
-                t.frames_taken,
+                t.satp_root_pfn,
                 matches!(t.state, TaskState::Exited(0)),
             ),
         };
@@ -132,6 +132,11 @@ fn destroy_inner(target: TaskId, caller: Option<TaskId>) -> Result<u64, SysError
     // 4. Frames.
     // SAFETY: category=kernel-global-mutable frame allocator, single hart.
     let fa = unsafe { &mut *crate::fa_static_ptr() };
+    // RFC-0.51-001 D6: **measure** the page-table frames this task's tree reaches that the free below will NOT take, before freeing --
+    // a read-only walk of its own tree (never the shared kernel entry). The old "retained" figure was `frames_taken - frames_freed`
+    // (a `Task` field, since deleted: written once by `spawn`, read only here), so a table made later (`sys_mmio_map`, `sys_dma_alloc`) was in neither number and a missed
+    // runtime path could not show.
+    let audit = crate::mm::page_table::audit_tables(root_pfn, target, fa);
     let mut frames_freed = fa.free_user_frames_of(target);
     // The kernel stack carries no task tag, so it is freed by address -- and only if the allocator agrees it is one.
     if kstack_top >= 4096 {
@@ -159,13 +164,13 @@ fn destroy_inner(target: TaskId, caller: Option<TaskId>) -> Result<u64, SysError
     };
     match caller {
         Some(c) => crate::kprintln!(
-            "[task#{} image={}]: destroyed by task#{} ({} of {} frames freed, {} page-table frame(s) retained; was blocked in {} endpoint queue(s); {}{})",
+            "[task#{} image={}]: destroyed by task#{} ({} frames freed, {} of them page-table; {} page-table frame(s) retained; was blocked in {} endpoint queue(s); {}{})",
             index,
             image_id.0,
             c.index,
             frames_freed,
-            frames_taken,
-            (frames_taken as u64).saturating_sub(frames_freed),
+            audit.tagged,
+            audit.untagged + audit.unmanaged,
             was_queued_in,
             if residual == 0 {
                 "no queue or reply edge names the slot"

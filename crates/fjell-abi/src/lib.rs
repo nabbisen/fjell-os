@@ -9,5 +9,6 @@ pub mod error;
 pub mod lease;
 pub mod mmio;
 pub mod service;
+pub mod spawn;
 pub mod syscall;
 pub mod task;

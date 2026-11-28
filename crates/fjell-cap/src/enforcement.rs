@@ -384,6 +384,68 @@ mod tests {
         .unwrap();
     }
 
+    /// RFC-0.51-001 D8 -- **pinned, not assumed.** `sys_task_spawn` presents `Object(image_id)`; `init` and `neg-test` hold `Any` and a
+    /// future `service-manager` holds one `Object(image)` capability per restartable image. Three things must stay true, and the second
+    /// is the one the whole boot leans on (a regression in `is_satisfied_by` would stop `init` spawning anything):
+    ///   1. an `Any` `TaskCreate` capability satisfies a spawn of **any** image;
+    ///   2. an `Object(a)` capability satisfies a spawn of image `a` **and not** of image `b` (`ScopeMismatch`, which the funnel
+    ///      surfaces as `PermissionDenied`);
+    ///   3. **a request that names no scope does not consult the capability's scope at all** -- a scoped capability is accepted. That is
+    ///      the defect RFC-0.51-001 finding 3 names: `sys_task_spawn` passed `None`, so a scoped `TaskCreate` was inert and *any*
+    ///      holder could spawn *any* image. (An earlier draft of this test asserted the opposite -- that a scoped capability refuses a
+    ///      scope-less request -- and was wrong: it failed on first run. The scope only bites if the call site presents one.)
+    #[test]
+    fn a_task_create_capability_is_scoped_by_image_and_any_satisfies_every_image() {
+        let mut cs = CSpace::new();
+        let any = cs
+            .install_root_scoped(
+                CapKind::TaskCreate,
+                0,
+                CapRights::TASK_CREATE,
+                ObjectScope::Any,
+            )
+            .unwrap();
+        let only_a = cs
+            .install_root_scoped(
+                CapKind::TaskCreate,
+                0,
+                CapRights::TASK_CREATE,
+                ObjectScope::Object(22),
+            )
+            .unwrap();
+        let spawn_of = |h, image: u32| {
+            let req = ObjectScope::Object(image);
+            require_cap(
+                &cs,
+                h,
+                CapKind::TaskCreate,
+                CapRights::TASK_CREATE,
+                Some(&req),
+                &NoLease,
+            )
+        };
+        // 1. Any: every image
+        assert!(spawn_of(any, 22).is_ok());
+        assert!(spawn_of(any, 20).is_ok());
+        assert!(spawn_of(any, 0).is_ok());
+        // 2. Object(22): exactly that image
+        assert!(spawn_of(only_a, 22).is_ok());
+        assert_eq!(spawn_of(only_a, 20).unwrap_err(), CapError::ScopeMismatch);
+        assert_eq!(spawn_of(only_a, 4).unwrap_err(), CapError::ScopeMismatch);
+        // 3. a request naming no scope never looks at the capability's: the scope is inert unless the call site presents one
+        assert!(
+            require_cap(
+                &cs,
+                only_a,
+                CapKind::TaskCreate,
+                CapRights::TASK_CREATE,
+                None,
+                &NoLease
+            )
+            .is_ok()
+        );
+    }
+
     // ── Step 7: lease revoked ─────────────────────────────────────────────────
 
     #[test]

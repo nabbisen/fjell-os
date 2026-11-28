@@ -12,13 +12,14 @@
 //! touches a CSR.
 #![no_std]
 
+// The scheduler's tests use `std` collections; a test build is the one place that is fine.
+#[cfg(test)]
+extern crate std;
+
 pub mod milestone;
 pub mod ready_queue;
+pub mod scheduler;
 pub mod tcb;
-
-/// Unique identifier for an address space. (Moved with the TCB, which carries one; `mm::vspace` re-exports it.)
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct AddressSpaceId(pub u16);
 
 /// Base of the per-task device VMA window (RFC 051): `0x7000_0000..0x8000_0000`.
 ///

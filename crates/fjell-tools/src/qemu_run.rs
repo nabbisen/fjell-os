@@ -185,6 +185,12 @@ pub struct Profile {
     /// and a profile that has `expect_absent` but no required marker at all (a run that never
     /// booted would pass it). See [`judge_absent`]. Empty for every other profile.
     pub expect_absent: Vec<String>,
+    /// RFC-0.51-001 N1: `"<line contains> => <number follows this>"`. **Every line containing the first text must carry the same
+    /// integer after the second**, and there must be **at least two** such lines (a single line is not a comparison, and a profile
+    /// whose run never produced them fails rather than passes over nothing). The restart loop's exhaustion evidence: the allocator's
+    /// free-frame count is **equal at cycle 1 and cycle N** -- a leak per cycle moves it, and no tag, count or retained figure the
+    /// kernel prints about itself could say so. See [`judge_steady`]. Empty for every other profile.
+    pub expect_steady: Vec<String>,
 }
 
 impl Profile {
@@ -228,6 +234,7 @@ impl Profile {
             expect_scoped: vec![],
             expect_equal: vec![],
             expect_absent: vec![],
+            expect_steady: vec![],
         }
     }
 }
@@ -774,6 +781,11 @@ pub fn run_profile(p: &Profile) -> ExitCode {
             "\n{text}    [absent: no console line may contain this text]"
         ));
     }
+    for spec in &p.expect_steady {
+        expected_text.push_str(&format!(
+            "\n{spec}    [steady: at least two such lines, the number after the second text equal in every one]"
+        ));
+    }
     for spec in &p.expect_scoped {
         expected_text.push_str(&format!(
             "\n{spec}    [scoped: every such record names its task (or null) and carries a tick]"
@@ -852,6 +864,7 @@ pub fn run_profile(p: &Profile) -> ExitCode {
         && p.expect_scoped.is_empty()
         && p.expect_equal.is_empty()
         && p.expect_absent.is_empty()
+        && p.expect_steady.is_empty()
     {
         art.write_summary(
             "result-summary.txt",
@@ -1083,6 +1096,25 @@ pub fn run_profile(p: &Profile) -> ExitCode {
         }
         let _ = fs::write(run_dir.join("absent.txt"), record);
     }
+    // RFC-0.51-001 N1: a count the kernel printed at every cycle must be the same at the first and the last.
+    if !p.expect_steady.is_empty() {
+        let text = String::from_utf8_lossy(&combined);
+        let mut record = String::new();
+        for spec in &p.expect_steady {
+            match judge_steady(&text, spec) {
+                Ok(note) => {
+                    println!("[xtask] steady: `{spec}`: {note} ✓");
+                    record.push_str(&format!("steady: {spec}: {note}\n"));
+                }
+                Err(why) => {
+                    eprintln!("[xtask] steadiness check FAILED — {why}");
+                    record.push_str(&format!("steady: {spec}: FAILED {why}\n"));
+                    all_ok = false;
+                }
+            }
+        }
+        let _ = fs::write(run_dir.join("steady.txt"), record);
+    }
     // RFC-0.41-001: what a test did must reach the trail (in time), and the trail
     // must account for a burst it overflowed.
     if !p.expect_echoed.is_empty()
@@ -1201,6 +1233,10 @@ pub fn run_profile(p: &Profile) -> ExitCode {
         "kernel: DMA region",
         "kernel: free of DMA frame",
         "kernel: sys_dma_alloc for task",
+        // RFC-0.51-001 D6: a task's page tables grow at runtime on two paths (`sys_mmio_map`, `sys_dma_alloc`); after each the kernel
+        // walks the caller's tree and says this **only if** a table in it is not tagged to the caller -- i.e. a path was given the wrong
+        // owner. Silent when right, so its absence in a boot where the path ran is the evidence, and **no task has to be destroyed**.
+        " are not tagged to it (",
         "kernel panic",
         "panicked at",
     ];
@@ -1441,6 +1477,7 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
     let mut expect_scoped_v: Vec<String> = Vec::new();
     let mut expect_equal_v: Vec<String> = Vec::new();
     let mut expect_absent_v: Vec<String> = Vec::new();
+    let mut expect_steady_v: Vec<String> = Vec::new();
 
     let mut lines = src.lines().enumerate().peekable();
     while let Some((idx, raw)) = lines.next() {
@@ -1535,6 +1572,7 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
             "expect_scoped" => expect_scoped_v = array_items(&path, k, idx, v)?,
             "expect_equal" => expect_equal_v = array_items(&path, k, idx, v)?,
             "expect_absent" => expect_absent_v = array_items(&path, k, idx, v)?,
+            "expect_steady" => expect_steady_v = array_items(&path, k, idx, v)?,
             _ => {} // forward-compatibility: ignore unknown keys
         }
     }
@@ -1631,7 +1669,71 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
         expect_scoped: expect_scoped_v,
         expect_equal: expect_equal_v,
         expect_absent: expect_absent_v,
+        expect_steady: expect_steady_v,
     })
+}
+
+/// RFC-0.51-001 N1: the `expect_steady` judge. `spec` is `"<A> => <B>"`; **every line containing `A` carries the same non-negative
+/// integer immediately after the first `B` in it**, and there are at least two such lines.
+///
+/// `Err` says which: a malformed spec, fewer than two lines (*evidence that never appeared is a failure, not a pass*), a matching line
+/// with no number after `B`, or the first line whose value differs from the first line's -- with both numbers, because the numbers are
+/// the evidence. It compares what the **console** printed; nothing is recomputed on the host.
+pub fn judge_steady(text: &str, spec: &str) -> Result<String, String> {
+    let Some((a, b)) = spec.split_once(" => ") else {
+        return Err(format!(
+            "bad expect_steady `{spec}`: expected `<line contains> => <number follows this>`"
+        ));
+    };
+    let (a, b) = (a.trim(), b);
+    if a.is_empty() || b.trim().is_empty() {
+        return Err(format!(
+            "bad expect_steady `{spec}`: both sides must be non-empty"
+        ));
+    }
+    let mut first: Option<(usize, u64)> = None;
+    let mut n = 0usize;
+    for (i, line) in text.lines().enumerate() {
+        if !line.contains(a) {
+            continue;
+        }
+        let Some(at) = line.find(b) else {
+            return Err(format!(
+                "line {} contains `{a}` but not `{b}`: `{}`",
+                i + 1,
+                line.trim()
+            ));
+        };
+        let digits: String = line[at + b.len()..]
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        let Ok(v) = digits.parse::<u64>() else {
+            return Err(format!(
+                "line {}: no number after `{b}`: `{}`",
+                i + 1,
+                line.trim()
+            ));
+        };
+        n += 1;
+        match first {
+            None => first = Some((i + 1, v)),
+            Some((l0, v0)) if v != v0 => {
+                return Err(format!(
+                    "not steady: line {l0} says {v0} and line {} says {v} (`{}`)",
+                    i + 1,
+                    line.trim()
+                ));
+            }
+            Some(_) => {}
+        }
+    }
+    match first {
+        Some((_, v)) if n >= 2 => Ok(format!("{n} lines, every one {v}")),
+        _ => Err(format!(
+            "fewer than two lines contain `{a}` ({n} found): one line is not a comparison, and a run that never produced them has shown nothing"
+        )),
+    }
 }
 
 fn parse_bool(v: &str) -> Result<bool, String> {
@@ -2560,6 +2662,73 @@ mod discover_tests {
                 "{bad}"
             );
         }
+    }
+
+    // ── RFC-0.51-001 N1: expect_steady ────────────────────────────────────────
+    const CYCLES: &str = "kernel: bounded spawn by task#4: 0 live children before, 1 of 2 after; allocator free frames 30573\nnoise\nkernel: bounded spawn by task#4: 0 live children before, 1 of 2 after; allocator free frames 30573\nkernel: bounded spawn by task#4: 0 live children before, 1 of 2 after; allocator free frames 30573\n";
+    const SPEC: &str = "kernel: bounded spawn by => allocator free frames ";
+
+    #[test]
+    fn judge_steady_accepts_equal_counts_across_cycles() {
+        assert_eq!(
+            judge_steady(CYCLES, SPEC).unwrap(),
+            "3 lines, every one 30573"
+        );
+    }
+
+    /// A leak of one frame per cycle is exactly what it exists to see: the count moves.
+    #[test]
+    fn judge_steady_refuses_a_count_that_moves_and_names_both_numbers() {
+        let leaky = CYCLES
+            .replacen("30573", "30567", 1)
+            .replacen("30573", "30567", 1);
+        // lines: 30567, 30567, 30573 -> the third differs from the first
+        let e = judge_steady(&leaky, SPEC).unwrap_err();
+        assert!(
+            e.contains("not steady") && e.contains("30567") && e.contains("30573"),
+            "{e}"
+        );
+        let mut drifting = String::new();
+        for v in [30573u64, 30572, 30571] {
+            drifting.push_str(&format!(
+                "kernel: bounded spawn by task#4: allocator free frames {v}\n"
+            ));
+        }
+        assert!(judge_steady(&drifting, SPEC).is_err());
+    }
+
+    #[test]
+    fn judge_steady_needs_two_lines_and_a_number_and_a_well_formed_spec() {
+        let one = "kernel: bounded spawn by task#4: allocator free frames 5\n";
+        assert!(
+            judge_steady(one, SPEC)
+                .unwrap_err()
+                .contains("fewer than two")
+        );
+        assert!(
+            judge_steady("", SPEC)
+                .unwrap_err()
+                .contains("fewer than two"),
+            "no line at all is a failure, not a pass"
+        );
+        let no_number = "kernel: bounded spawn by x: allocator free frames lots\nkernel: bounded spawn by y: allocator free frames 5\n";
+        assert!(
+            judge_steady(no_number, SPEC)
+                .unwrap_err()
+                .contains("no number")
+        );
+        let missing_b = "kernel: bounded spawn by x\n";
+        assert!(
+            judge_steady(missing_b, SPEC)
+                .unwrap_err()
+                .contains("not `allocator free frames `")
+        );
+        assert!(
+            judge_steady(CYCLES, "no separator")
+                .unwrap_err()
+                .contains("bad expect_steady")
+        );
+        assert!(judge_steady(CYCLES, " => b").is_err());
     }
 
     // ── RFC-0.45-001 D3: expect_absent ─────────────────────────────────────────

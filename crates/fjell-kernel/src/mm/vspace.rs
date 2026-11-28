@@ -1,10 +1,12 @@
 //! Address space abstraction: `VmPerms`, `VmRegion`, `AddressSpace`.
 #![allow(dead_code)]
 
+use fjell_abi::task::TaskId;
+
 use super::{
     address::{PhysFrame, VirtAddr},
     error::MmError,
-    frame_alloc::FrameAllocator,
+    frame_alloc::{FrameAllocator, FrameOwner},
     page_table,
     region::VmRegionKind,
 };
@@ -59,15 +61,15 @@ pub struct VmRegion {
 /// Maximum number of `VmRegion` entries per address space.
 pub const MAX_VM_REGIONS: usize = 16;
 
-/// Unique identifier for an address space. (Defined in `fjell-task` with the TCB that carries one -- RFC-0.50-001.)
-pub use fjell_task::AddressSpaceId;
-
 /// A Sv39 virtual address space.
 ///
 /// Owns the root page-table frame.  Region metadata is tracked inline
 /// without heap allocation.
 pub struct AddressSpace {
-    pub id: AddressSpaceId,
+    /// The task this address space belongs to -- the **whole `TaskId`**. Every page-table frame mapped into it is tagged
+    /// `UserPageTable { task: owner }` (RFC-0.51-001 D2), so `destroy` can free them. (It replaces `AddressSpaceId`, which was written
+    /// and never read, and carried no generation.)
+    pub owner: TaskId,
     pub root: PhysFrame,
     pub asid: u16, // 0 for M2 (ASID allocator deferred)
     regions_len: usize,
@@ -76,14 +78,14 @@ pub struct AddressSpace {
 
 impl AddressSpace {
     /// Create a new, empty address space backed by `root_frame`.
-    pub fn new(id: AddressSpaceId, root_frame: PhysFrame) -> Self {
+    pub fn new(owner: TaskId, root_frame: PhysFrame) -> Self {
         // Zero the root page table.
         // SAFETY: category=phys-id-map-assumption root_frame is freshly allocated and 4-KiB aligned.
         unsafe {
             core::ptr::write_bytes(root_frame.pa() as *mut u8, 0, 4096);
         }
         AddressSpace {
-            id,
+            owner,
             root: root_frame,
             asid: 0,
             regions_len: 0,
@@ -117,7 +119,14 @@ impl AddressSpace {
         // SAFETY: category=page-table-mutation root.pa() is a valid Sv39 root page table.
         // sfence.vma is called by the caller after all maps are done.
         unsafe {
-            page_table::map_page(self.root.pa(), va, frame, perms, fa)?;
+            page_table::map_page(
+                self.root.pa(),
+                va,
+                frame,
+                perms,
+                fa,
+                FrameOwner::UserPageTable { task: self.owner },
+            )?;
         }
 
         if self.regions_len < MAX_VM_REGIONS {

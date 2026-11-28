@@ -72,6 +72,11 @@ pub enum SysError {
     /// [`SysError::LeaseTableFull`] and [`SysError::TaskTableFull`], and distinct from [`SysError::NoMemory`], which is now only the
     /// frame allocator being out. Not retryable by this caller: other holders must release.
     MmioTableFull = -46,
+    /// The spawner already has the maximum number of **live children** its image is allowed (RFC-0.51-001 D8): *this spawner* is at
+    /// its share. Retryable after one of its children exits -- the count is the `Active` boot leases it owns, which the death path
+    /// revokes. Distinct from [`SysError::TaskTableFull`] (the **system** has no free task slot; not retryable by this caller) and
+    /// from [`SysError::NoMemory`] (the allocator is out).
+    TaskQuotaExceeded = -47,
 }
 
 impl SysError {
@@ -105,6 +110,7 @@ impl SysError {
             -44 => Self::LeaseQuotaExceeded,
             -45 => Self::MmioQuotaExceeded,
             -46 => Self::MmioTableFull,
+            -47 => Self::TaskQuotaExceeded,
             _ => Self::InternalError,
         }
     }

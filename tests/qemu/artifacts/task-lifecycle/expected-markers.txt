@@ -15,4 +15,4 @@ NEG:TASK:BLOCKED_TASK_KILLED:PASS
 NEG:TASK:TABLE_FULL_REFUSED:PASS
 NEG:TASK:EXHAUSTION_SURVIVED_REUSE:PASS
 was blocked in 1 endpoint queue(s); no queue or reply edge names the slot
-(18 of 24 frames freed, 6 page-table frame(s) retained;
+(24 frames freed, 6 of them page-table; 0 page-table frame(s) retained;

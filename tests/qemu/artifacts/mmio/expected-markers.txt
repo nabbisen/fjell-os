@@ -10,6 +10,7 @@ NEG:MMIO:UNMAP_NEVER_MAPPED_REFUSED:PASS
 NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS
 NEG:MMIO:PEER_COMPLETED_WHILE_OWNER_AT_QUOTA:PASS
 : this owner is at its share (error -45); it holds 16 of 16, the table has 
+8 of them page-table; 0 page-table frame(s) retained;
 NEG:MMIO:MAP_SUCCEEDS_AGAIN_AFTER_UNMAP:PASS
 (unchanged)
 NEG:MMIO:QUOTA_HELD_PEER_BEGINS => NEG:MMIO:QUOTA_HELD_PEER_ENDS => driver-virtio-net: no virtio-net device found (scanned 8 transports)    [observed: the required line occurs between the begin and end lines]

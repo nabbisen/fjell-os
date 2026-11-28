@@ -4,6 +4,8 @@
 
 #![no_std]
 
+pub mod restart;
+
 pub mod tags {
     pub const SERVICE_READY: usize = 0x001;
     pub const SERVICE_HEARTBEAT: usize = 0x002;
@@ -73,6 +75,12 @@ pub mod tags {
     /// generic refuse (`usize::MAX`), not this tag — this is a check, not a
     /// status word.
     pub const BOOT_ACTIVE_SLOT_WRITE_REJECTED: usize = 0x077;
+    /// RFC-0.51-001 D9/D11: `service-manager` tells `bootctl` that it **restarted** a required service. Sent **beside** the health verdict, never
+    /// in place of it: a restart that succeeds must not preempt `BOOT_HEALTH_FAILED` (a service that restarts cleanly and is still broken would
+    /// silently disable A/B rollback, which is the last recoverable step the system has). Word 0: the image id. Word 1: the restart number
+    /// within the current window. Word 2: the budget. `bootctl` records and prints it; it decides nothing on it. Accepted only from
+    /// `service-manager`, by the kernel-attested sender identity.
+    pub const BOOT_SERVICE_RESTARTED: usize = 0x078;
     pub const BOOT_SHUTDOWN: usize = 0x07F;
 
     // ── RFC v0.3-002 / RFC-0.35-001 R7: verifyd protocol ──────────────────────
@@ -882,6 +890,12 @@ pub mod negative_markers {
     /// line, `NEG:BOOTLEASE:CHILD_SEND_REFUSED_LEASE_REVOKED:PASS`, is printed by `svc-timeout`, which depends on no
     /// service-api constants, and is the evidence its boot capability stopped working.)
     pub const BOOTLEASE_OWNER_REVOKE_OK: &str = "NEG:BOOTLEASE:OWNER_REVOKE_OK:PASS";
+    /// RFC-0.51-001: the `svc-timeout` child was spawned into a **reused** task slot (its handle's generation is not 0): `neg-test`
+    /// spawns and destroys one first, so the next spawn takes that slot. Before 0.51 a task in a reused slot could use none of its
+    /// capabilities (`GenerationMismatch` on every handle), which made the child's probe -- and the three profiles that boot it --
+    /// fail intermittently, whenever an earlier destroy happened to precede the spawn. With this marker the reuse is **certain**, so the
+    /// child's `CHILD_SEND_REFUSED_LEASE_REVOKED` line is evidence it used its capability *from a reused slot*, every boot.
+    pub const SVC_CHILD_IN_REUSED_SLOT: &str = "NEG:SVC:TIMEOUT_CHILD_IN_REUSED_SLOT:PASS";
     /// RFC-0.48-001 R4: a task's boot lease is revoked **by the kernel when the task ends** (here: faults), though its owner
     /// -- the spawner -- never revoked it. Without it a lease owned by the spawner outlives its subject and every restart
     /// consumes a slot.

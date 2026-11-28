@@ -18,7 +18,8 @@ use crate::arch::riscv64::pte::{PTE_R, PTE_U, PTE_W, PTE_X, Pte, sv39_decode_va}
 
 /// Map a single 4 KiB page.
 ///
-/// Allocates intermediate page-table pages as needed.
+/// Allocates intermediate page-table pages as needed, **each tagged `table_owner`** (RFC-0.51-001 D3): `UserPageTable { task }`
+/// for a task's own tables, `KernelPageTable` for the kernel's. It is a parameter, not a constant, because the same walk serves both.
 ///
 /// # Safety
 /// - `root_pa` must point to a valid, 4-KiB-aligned root page table.
@@ -32,6 +33,7 @@ pub unsafe fn map_page(
     frame: PhysFrame,
     perms: VmPerms,
     fa: &mut FrameAllocator<'_>,
+    table_owner: FrameOwner,
 ) -> Result<(), MmError> {
     let flags = perms_to_pte_flags(perms);
     let (vpn2, vpn1, vpn0, _) = sv39_decode_va(va.0);
@@ -41,11 +43,11 @@ pub unsafe fn map_page(
     unsafe {
         let l2 = root_pa as *mut Pte;
         let pte2 = &mut *l2.add(vpn2);
-        let l1_pa = ensure_next_level(pte2, fa)?;
+        let l1_pa = ensure_next_level(pte2, fa, table_owner)?;
 
         let l1 = l1_pa as *mut Pte;
         let pte1 = &mut *l1.add(vpn1);
-        let l0_pa = ensure_next_level(pte1, fa)?;
+        let l0_pa = ensure_next_level(pte1, fa, table_owner)?;
 
         let l0 = l0_pa as *mut Pte;
         let pte0 = &mut *l0.add(vpn0);
@@ -72,6 +74,7 @@ pub unsafe fn remap_page(
     frame: PhysFrame,
     perms: VmPerms,
     fa: &mut FrameAllocator<'_>,
+    table_owner: FrameOwner,
 ) -> Result<(), MmError> {
     let flags = perms_to_pte_flags(perms);
     let (vpn2, vpn1, vpn0, _) = sv39_decode_va(va.0);
@@ -79,10 +82,10 @@ pub unsafe fn remap_page(
     unsafe {
         let l2 = root_pa as *mut Pte;
         let pte2 = &mut *l2.add(vpn2);
-        let l1_pa = ensure_next_level(pte2, fa)?;
+        let l1_pa = ensure_next_level(pte2, fa, table_owner)?;
         let l1 = l1_pa as *mut Pte;
         let pte1 = &mut *l1.add(vpn1);
-        let l0_pa = ensure_next_level(pte1, fa)?;
+        let l0_pa = ensure_next_level(pte1, fa, table_owner)?;
         let l0 = l0_pa as *mut Pte;
         let pte0 = &mut *l0.add(vpn0);
         *pte0 = Pte::leaf(frame.pfn, flags); // overwrite unconditionally
@@ -191,6 +194,34 @@ pub unsafe fn clone_kernel_half(target_root_pa: usize, kernel_root_pa: usize) {
     }
 }
 
+/// Audit the tables under `root_pfn` for `task` (RFC-0.51-001 D6): a **read-only** walk, see [`fjell_frame_alloc::table_audit`]. The one
+/// instrument `destroy` (before it frees) and the two runtime map paths (after they grow a tree) both use, so a path cannot be
+/// measured by a different rule from the one that frees.
+pub fn audit_tables(
+    root_pfn: usize,
+    task: fjell_abi::task::TaskId,
+    fa: &FrameAllocator<'_>,
+) -> fjell_frame_alloc::table_audit::TableAudit {
+    if root_pfn == 0 {
+        return Default::default();
+    }
+    fjell_frame_alloc::table_audit::audit_task_tables(
+        root_pfn << 12,
+        task,
+        |pa| {
+            crate::mm::address::PhysFrame::from_pa(pa)
+                .ok()
+                .and_then(|f| fa.owner_of(f))
+        },
+        |table_pa, idx| {
+            // SAFETY: category=raw-pointer-deref read-only; `audit_task_tables` reads a table only after the allocator has said it manages the frame.
+            // A plain read, not `read_volatile`: this is ordinary RAM (a page table the kernel itself wrote), not a device register, and
+            // a `read_volatile` here would be classified as an MMIO site by `mmio-audit` -- which it is not.
+            unsafe { core::ptr::read((table_pa as *const u64).add(idx)) }
+        },
+    )
+}
+
 // ── helpers ───────────────────────────────────────────────────────────────────
 
 /// Ensure `pte` points to a next-level page table, allocating one if absent.
@@ -200,11 +231,18 @@ pub unsafe fn clone_kernel_half(target_root_pa: usize, kernel_root_pa: usize) {
 /// # Safety
 /// `pte` must be a valid pointer to an entry in a live page table.
 // SAFETY: category=page-table-mutation physical address is within the kernel heap; alignment is guaranteed by the frame allocator.
-unsafe fn ensure_next_level(pte: &mut Pte, fa: &mut FrameAllocator<'_>) -> Result<usize, MmError> {
+unsafe fn ensure_next_level(
+    pte: &mut Pte,
+    fa: &mut FrameAllocator<'_>,
+    table_owner: FrameOwner,
+) -> Result<usize, MmError> {
     if pte.is_valid() {
         Ok(pte.phys_addr())
     } else {
-        let frame = fa.alloc_frame(FrameOwner::KernelPageTable)?;
+        // RFC-0.51-001 D3: the owner is the **caller's**, not a constant -- this function serves the kernel's own root (boot) and every
+        // task's, and cannot tell which from a root address and an allocator. A missed caller leaves a *retained* frame, never a
+        // corrupted one.
+        let frame = fa.alloc_frame(table_owner)?;
         let pa = frame.pa();
         // Zero the new page-table page.
         // SAFETY: category=raw-pointer-deref `pa` is freshly allocated, 4-KiB aligned, and owned.

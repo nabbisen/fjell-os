@@ -674,6 +674,75 @@ fn rights_expr_confers(expr: &str, right: &str) -> Option<bool> {
     Some(conferred && !subtracted)
 }
 
+/// RFC-0.51-001 D8: `service-manager`'s restart authority is **image-scoped**. The grant (the one that uses
+/// `SERVICE_MANAGER_TASK_CREATE_SLOT_BASE`) must carry `scope: ObjectScope::Object(..)`; with `ObjectScope::Any` it would be a blanket
+/// `TaskCreate` and the capability set would no longer be the manifest -- which nothing at a boot shows (a supervisor with `Any` restarts its
+/// one fixture just the same). `Err` says what was found; an absent grant is an error (a gate that finds nothing checked nothing).
+pub fn service_manager_task_create_is_scoped(spawn_src: &str) -> Result<usize, String> {
+    let lines: Vec<&str> = spawn_src.lines().collect();
+    let mut found = 0usize;
+    for (i, l) in lines.iter().enumerate() {
+        let t = l.trim_start();
+        if t.starts_with("//") || !t.contains("SERVICE_MANAGER_TASK_CREATE_SLOT_BASE") {
+            continue;
+        }
+        let scope = lines
+            .iter()
+            .skip(i + 1)
+            .take(14)
+            .map(|l| l.trim_start())
+            .find(|l| l.starts_with("scope:"));
+        match scope {
+            Some(sc) if sc.starts_with("scope: ObjectScope::Object(") => found += 1,
+            Some(sc) => {
+                return Err(format!(
+                    "service-manager's TaskCreate grant (line {}) is `{}` -- it must be `ObjectScope::Object(<image>)`, or the capability set is a blanket and not the restart manifest",
+                    i + 1,
+                    sc.trim_end_matches(',')
+                ));
+            }
+            None => {
+                return Err(format!(
+                    "service-manager's TaskCreate grant (line {}) has no `scope:` within 14 lines",
+                    i + 1
+                ));
+            }
+        }
+    }
+    if found == 0 {
+        return Err("no `SERVICE_MANAGER_TASK_CREATE_SLOT_BASE` grant found in task/spawn.rs: a gate that counts zero grants has counted nothing".to_string());
+    }
+    Ok(found)
+}
+
+/// The `ImageId::<X>` names listed in `SPAWN_BOUNDS` (the spawn-quota table, RFC-0.51-001 D8), read from `fjell-abi/src/spawn.rs`'s own
+/// text -- the table the kernel consults. Only the text **between** `SPAWN_BOUNDS` and its closing `];` is read, so the manifest above it
+/// (whose entries are restartable, not spawners) and the tests below it are not counted.
+pub fn spawn_quota_images(spawn_rs: &str) -> Vec<String> {
+    let Some(start) = spawn_rs.find("pub const SPAWN_BOUNDS") else {
+        return Vec::new();
+    };
+    let body = &spawn_rs[start..];
+    let end = body.find("];").unwrap_or(body.len());
+    let mut out: Vec<String> = Vec::new();
+    for line in body[..end].lines() {
+        let t = line.trim_start();
+        if t.starts_with("//") {
+            continue;
+        }
+        if let Some(i) = t.find("ImageId::") {
+            let name: String = t[i + "ImageId::".len()..]
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if !name.is_empty() && !out.contains(&name) {
+                out.push(name);
+            }
+        }
+    }
+    out
+}
+
 /// Every site, in `spawn.rs` and `main.rs`, that grants a `kind` capability **conferring `right`** -- by name **or through
 /// `ALL_NON_META`** -- attributed to the nearest preceding `ImageId::<X>` (`main.rs`'s `init` installs carry none and are
 /// `INIT`). `Err` lists every holder outside `allowed`, a `kind` grant whose rights this cannot evaluate (fail-closed), and an
@@ -938,10 +1007,52 @@ pub fn check() -> ExitCode {
         }
     };
 
+    // RFC-0.51-001 D8: every holder of `TaskCreate` has an entry in the spawn-quota table, and the allowed set is exactly the table's
+    // own. A `TaskCreate` holder with no entry is refused at runtime (fail-closed) -- this fails the tree that grants it one, before any
+    // boot does.
+    let spawn_quota_note = match (
+        &main_for_holders,
+        read_file(NAME, "crates/fjell-abi/src/spawn.rs"),
+    ) {
+        (Some(m), Some(table)) => {
+            let listed = spawn_quota_images(&table);
+            let allowed: Vec<&str> = listed.iter().map(String::as_str).collect();
+            match effective_right_holders(&spawn_src, m, "TASK_CREATE", "TaskCreate", &allowed) {
+                Ok(h) => format!(
+                    "; `TASK_CREATE` is conferred on a `TaskCreate` capability at {} site(s) -- {} -- each with a spawn-quota entry ({})",
+                    h.len(),
+                    h.join(", "),
+                    listed.join(", ")
+                ),
+                Err(why) => {
+                    ok = false;
+                    for w in why {
+                        eprintln!("{NAME}: FAIL — spawn quota — {w}");
+                    }
+                    String::new()
+                }
+            }
+        }
+        _ => {
+            ok = false;
+            eprintln!("{NAME}: FAIL — crates/fjell-abi/src/spawn.rs or main.rs could not be read");
+            String::new()
+        }
+    };
+
+    let scoped_note = match service_manager_task_create_is_scoped(&spawn_src) {
+        Ok(n) => format!("; service-manager's {n} `TaskCreate` grant site(s) are image-scoped"),
+        Err(why) => {
+            ok = false;
+            eprintln!("{NAME}: FAIL — restart authority — {why}");
+            String::new()
+        }
+    };
+
     if ok {
         println!(
             "{NAME}: PASS ({installed} installed, {waived} waived to a named line, \
-             {} checked{zero_note}{holders_note}{blanket_note})",
+             {} checked{zero_note}{holders_note}{blanket_note}{spawn_quota_note}{scoped_note})",
             discovered.len()
         );
         ExitCode::SUCCESS
@@ -954,6 +1065,61 @@ pub fn check() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scoped_service_manager_grant_passes_and_an_unscoped_or_absent_one_does_not() {
+        let scoped = "cs.grant(\n  fjell_abi::service::SERVICE_MANAGER_TASK_CREATE_SLOT_BASE as usize + i,\n  Capability {\n    kind: CapKind::TaskCreate,\n    rights: CapRights::TASK_CREATE,\n    scope: ObjectScope::Object(restartable.0 as u32),\n  },\n);\n";
+        assert_eq!(service_manager_task_create_is_scoped(scoped), Ok(1));
+        let any = scoped.replace(
+            "ObjectScope::Object(restartable.0 as u32)",
+            "ObjectScope::Any",
+        );
+        assert!(
+            service_manager_task_create_is_scoped(&any)
+                .unwrap_err()
+                .contains("blanket")
+        );
+        assert!(
+            service_manager_task_create_is_scoped("fn nothing() {}")
+                .unwrap_err()
+                .contains("counted nothing")
+        );
+        let commented = scoped
+            .lines()
+            .map(|l| format!("// {l}\n"))
+            .collect::<String>();
+        assert!(
+            service_manager_task_create_is_scoped(&commented).is_err(),
+            "a grant in a comment is not a grant"
+        );
+    }
+
+    #[test]
+    fn the_spawn_quota_table_is_read_between_its_own_brackets() {
+        let src = "pub const RESTARTABLE: &[(ImageId, &str)] = &[(ImageId::SVC_FAULT, \"x\")];\n\
+                   pub const SPAWN_BOUNDS: &[(ImageId, SpawnBound)] = &[\n    (ImageId::INIT, A),\n    // (ImageId::GHOST, B),\n    (ImageId::SERVICE_MANAGER, C),\n];\n\
+                   fn t() { let _ = ImageId::NEG_TEST; }\n";
+        assert_eq!(spawn_quota_images(src), vec!["INIT", "SERVICE_MANAGER"]);
+        assert!(spawn_quota_images("nothing").is_empty());
+    }
+
+    #[test]
+    fn a_task_create_holder_with_no_quota_entry_is_refused_by_the_holder_count() {
+        let spawn = "if image_id == fjell_abi::service::ImageId::SERVICE_MANAGER {\n  cs.grant(Capability {\n    kind: CapKind::TaskCreate,\n    rights: CapRights::TASK_CREATE,\n  })\n}\nif image_id == fjell_abi::service::ImageId::STORAGED {\n  cs.grant(Capability {\n    kind: CapKind::TaskCreate,\n    rights: CapRights::TASK_CREATE,\n  })\n}\n";
+        let main = "// init\n";
+        let listed = ["SERVICE_MANAGER"];
+        let err =
+            effective_right_holders(spawn, main, "TASK_CREATE", "TaskCreate", &listed).unwrap_err();
+        assert!(err.iter().any(|e| e.contains("STORAGED")), "{err:?}");
+        let ok = effective_right_holders(
+            spawn,
+            main,
+            "TASK_CREATE",
+            "TaskCreate",
+            &["SERVICE_MANAGER", "STORAGED"],
+        );
+        assert!(ok.is_ok());
+    }
 
     #[test]
     fn by_name_right_holders_counts_the_holders_and_refuses_a_second() {
