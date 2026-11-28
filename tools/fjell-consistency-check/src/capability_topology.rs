@@ -577,52 +577,161 @@ pub fn by_name_right_holders(
     }
 }
 
-// ── RFC-0.49-001 D2: effective holders THROUGH the blanket aggregate ───────────────────────────────────────────────────
+// ── RFC-0.51-003: every grant names the rights it confers ────────────────────────────────────────────────────────────────
+//
+// Until 0.51 nineteen grants conferred `ALL_NON_META` -- a mask the lattice computes with (`install.rs`'s ceiling) used as a *grant*, which
+// handed every holder 26 rights of which most were meaningless on its kind and six were checked by nothing at all. This gate used to
+// carry code to see through it (`blanket_expansion`: what the aggregate expands to, and so who effectively held `TASK_KILL`). **That code
+// is deleted: with no blanket there is nothing to expand**, and a re-introduced one is red twice -- by `grant_findings` below, and
+// fail-closed by `rights_expr_confers` (it will not guess what an aggregate confers).
 
-/// The rights `ALL_NON_META` expands to, read from `rights.rs`: `(bit count, names)`. Fail-closed on a definition that is not
-/// the `CapRights((1 << N) - 1)` form this reads.
-pub fn blanket_expansion(rights_src: &str) -> Result<(u32, Vec<String>), String> {
-    let def = rights_src
-        .lines()
-        .find(|l| l.contains("pub const ALL_NON_META") && l.contains("CapRights("))
-        .ok_or("rights.rs has no `pub const ALL_NON_META: Self = CapRights(..)`")?;
-    let n: u32 = def
-        .split("1 <<")
-        .nth(1)
-        .and_then(|t| t.trim_start().split(|c: char| !c.is_ascii_digit()).next())
-        .and_then(|d| d.parse().ok())
-        .ok_or_else(|| {
-            format!(
-                "`ALL_NON_META` is not `CapRights((1 << N) - 1)`: {}",
-                def.trim()
-            )
-        })?;
-    let mut names = Vec::new();
-    for l in rights_src.lines() {
-        let t = l.trim();
-        if let Some(rest) = t.strip_prefix("pub const ") {
-            if let (Some((name, tail)), true) =
-                (rest.split_once(':'), t.contains("= CapRights(1 <<"))
-            {
-                let bit: Option<u32> = tail
-                    .split("1 <<")
-                    .nth(1)
-                    .and_then(|x| x.trim_start().split(|c: char| !c.is_ascii_digit()).next())
-                    .and_then(|d| d.parse().ok());
-                if bit.is_some_and(|b| b < n) {
-                    names.push(name.trim().to_string());
+/// The rights **no kernel code checks** (RFC-0.51-003 D4): conferring one is conferring nothing, and the day a check for one is written
+/// the grant that needs it must name it. They stay in the lattice (retiring a bit is an ABI change); they are not granted.
+pub const DEAD_RIGHTS: [&str; 6] = ["READ", "WRITE", "EXECUTE", "DROP", "DMA_USE", "BOOT_READ"];
+
+/// One capability grant in `spawn.rs` / `main.rs`: where, of what kind, to whom, and the `rights:` expression as written.
+#[derive(Debug, Clone)]
+pub struct GrantSite {
+    pub file: &'static str,
+    pub line: usize,
+    pub kind: String,
+    pub who: String,
+    pub expr: String,
+}
+
+/// Every `Capability { kind: CapKind::<K>, ... rights: <expr>, ... }` literal, attributed to the nearest preceding `ImageId::<X>` (`main.rs`'s
+/// `init` grants carry none and are `INIT`). Comments are skipped.
+pub fn grant_sites(spawn_src: &str, main_src: &str) -> Vec<GrantSite> {
+    let mut out = Vec::new();
+    for (file, src, default_image) in [
+        ("task/spawn.rs", spawn_src, None),
+        ("main.rs (init's spawn path)", main_src, Some("INIT")),
+    ] {
+        let mut last_image: Option<String> = default_image.map(str::to_string);
+        let lines: Vec<&str> = src.lines().collect();
+        for (idx, raw) in lines.iter().enumerate() {
+            let t = raw.trim_start();
+            if t.starts_with("//") {
+                continue;
+            }
+            if let Some(i) = t.find("ImageId::") {
+                let name: String = t[i + "ImageId::".len()..]
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if !name.is_empty() {
+                    last_image = Some(name);
                 }
             }
+            let Some(rest) = t.strip_prefix("kind: CapKind::") else {
+                continue;
+            };
+            let kind: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if kind.is_empty() || !rest[kind.len()..].starts_with(',') {
+                continue;
+            }
+            // the `rights:` expression is the text after `rights:` up to the `,` that ends it at nesting depth 0
+            let mut expr = String::new();
+            let mut depth = 0i32;
+            let mut found = false;
+            'scan: for l in lines.iter().skip(idx + 1).take(12) {
+                let lt = l.trim_start();
+                if lt.starts_with("//") {
+                    continue;
+                }
+                let text = if found {
+                    Some(lt)
+                } else {
+                    lt.strip_prefix("rights:").inspect(|_| found = true)
+                };
+                if let Some(text) = text {
+                    for ch in text.chars() {
+                        match ch {
+                            '(' | '[' | '{' => depth += 1,
+                            ')' | ']' | '}' => depth -= 1,
+                            ',' if depth == 0 => break 'scan,
+                            _ => {}
+                        }
+                        expr.push(ch);
+                    }
+                    expr.push(' ');
+                }
+            }
+            out.push(GrantSite {
+                file,
+                line: idx + 1,
+                kind,
+                who: last_image.clone().unwrap_or_else(|| "?".to_string()),
+                expr: expr.trim().to_string(),
+            });
         }
     }
-    if names.len() as u32 != n {
-        return Err(format!(
-            "`ALL_NON_META` is bits 0..{n} but `rights.rs` names {} single-bit rights below bit {n}: the expansion cannot be \
-             listed completely",
-            names.len()
-        ));
+    out
+}
+
+/// The identifiers `CapRights::<NAME>` an expression names, in order.
+fn named_rights(expr: &str) -> Vec<String> {
+    let mut v = Vec::new();
+    let mut rest = expr;
+    while let Some(i) = rest.find("CapRights::") {
+        let after = &rest[i + "CapRights::".len()..];
+        let name: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        rest = &after[name.len()..];
+        if !name.is_empty() {
+            v.push(name);
+        }
     }
-    Ok((n, names))
+    v
+}
+
+/// RFC-0.51-003 D2/D4: judge every grant. **No grant names an aggregate** (`ALL_NON_META`, `ALL_DEFINED`); **none confers a right no
+/// kernel code checks** ([`DEAD_RIGHTS`]); and **`REBOOT` is conferred on a `Reboot` capability and on no other kind** (the one check,
+/// `sys_platform_reboot`, asks a `Reboot` capability -- conferring it on an `Endpoint` was conferring nothing, 18 times). `Ok(n)` is the
+/// number of sites judged; zero sites is an error (a gate that finds no grants checked nothing).
+pub fn grant_findings(sites: &[GrantSite]) -> Result<usize, Vec<String>> {
+    if sites.is_empty() {
+        return Err(vec![
+            "no `Capability { kind: CapKind::.. }` grants found in spawn.rs / main.rs: a gate that counts zero grants has counted nothing"
+                .to_string(),
+        ]);
+    }
+    let mut problems = Vec::new();
+    for g in sites {
+        let names = named_rights(&g.expr);
+        for agg in ["ALL_NON_META", "ALL_DEFINED"] {
+            if names.iter().any(|n| n == agg) {
+                problems.push(format!(
+                    "{} line {}: a `{}` grant to {} confers the aggregate `{agg}` -- a mask, never a grant: name the rights this holder exercises",
+                    g.file, g.line, g.kind, g.who
+                ));
+            }
+        }
+        for dead in DEAD_RIGHTS {
+            if names.iter().any(|n| n == dead) {
+                problems.push(format!(
+                    "{} line {}: a `{}` grant to {} confers `{dead}`, which no kernel code checks",
+                    g.file, g.line, g.kind, g.who
+                ));
+            }
+        }
+        if g.kind != "Reboot" && names.iter().any(|n| n == "REBOOT") {
+            problems.push(format!(
+                "{} line {}: a `{}` grant to {} confers `REBOOT`; only a `Reboot` capability is ever asked for it",
+                g.file, g.line, g.kind, g.who
+            ));
+        }
+    }
+    if problems.is_empty() {
+        Ok(sites.len())
+    } else {
+        Err(problems)
+    }
 }
 
 /// Does the `rights:` expression `expr` of a capability grant confer `right`? `Some(true/false)`, or `None` if the expression
@@ -642,10 +751,9 @@ fn rights_expr_confers(expr: &str, right: &str) -> Option<bool> {
                 .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
                 .collect();
             let negated = e[..i].ends_with('!');
-            if name == "ALL_NON_META" {
-                if !negated {
-                    conferred = true;
-                }
+            if name == "ALL_NON_META" || name == "ALL_DEFINED" {
+                // RFC-0.51-003: no grant is an aggregate any more, and this will not guess what one confers (`grant_findings` names it).
+                return None;
             } else if name == right {
                 if negated {
                     subtracted = true;
@@ -743,15 +851,9 @@ pub fn spawn_quota_images(spawn_rs: &str) -> Vec<String> {
     out
 }
 
-/// Every site, in `spawn.rs` and `main.rs`, that grants a `kind` capability **conferring `right`** -- by name **or through
-/// `ALL_NON_META`** -- attributed to the nearest preceding `ImageId::<X>` (`main.rs`'s `init` installs carry none and are
-/// `INIT`). `Err` lists every holder outside `allowed`, a `kind` grant whose rights this cannot evaluate (fail-closed), and an
-/// absent right (a gate that counts zero holders counted nothing).
-///
-/// This is the second counting mode `by_name_right_holders` cannot be: **`TASK_KILL` is bit 15 and `ALL_NON_META` is
-/// `(1 << 26) - 1`**, so three `TaskControl` grants carried a kill right for an operation nobody could perform, and a search
-/// for the right's *name* found none of them (RFC-0.49-001, finding 1). A right is consulted against its kind --
-/// `sys_task_kill` asks `TaskControl` -- so a blanket grant of another kind carries the bit inertly and is not counted.
+/// Every site, in `spawn.rs` and `main.rs`, that grants a `kind` capability **conferring `right`**, attributed to the nearest preceding
+/// `ImageId::<X>` (`main.rs`'s `init` installs carry none and are `INIT`). `Err` lists every holder outside `allowed`, a `kind` grant whose
+/// rights this cannot evaluate (fail-closed -- an aggregate is one), and an absent right (a gate that counts zero holders counted nothing).
 pub fn effective_right_holders(
     spawn_src: &str,
     main_src: &str,
@@ -761,78 +863,18 @@ pub fn effective_right_holders(
 ) -> Result<Vec<String>, Vec<String>> {
     let mut holders: Vec<String> = Vec::new();
     let mut problems: Vec<String> = Vec::new();
-    for (file, src, default_image) in [
-        ("task/spawn.rs", spawn_src, None),
-        ("main.rs (init's spawn path)", main_src, Some("INIT")),
-    ] {
-        let mut last_image: Option<String> = default_image.map(str::to_string);
-        // walk the text once, tracking the nearest preceding `ImageId::X` and each `kind: CapKind::<kind>,` grant
-        let lines: Vec<&str> = src.lines().collect();
-        let mut idx = 0;
-        while idx < lines.len() {
-            let t = lines[idx].trim_start();
-            if t.starts_with("//") {
-                idx += 1;
-                continue;
-            }
-            if let Some(i) = t.find("ImageId::") {
-                let name: String = t[i + "ImageId::".len()..]
-                    .chars()
-                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                    .collect();
-                if !name.is_empty() {
-                    last_image = Some(name);
-                }
-            }
-            if t.starts_with(&format!("kind: CapKind::{kind},")) {
-                // the `rights:` expression is the text after `rights:` up to the `,` that ends it at nesting depth 0
-                let mut expr = String::new();
-                let mut depth = 0i32;
-                let mut found = false;
-                'scan: for l in lines.iter().skip(idx + 1).take(12) {
-                    let lt = l.trim_start();
-                    if lt.starts_with("//") {
-                        continue;
-                    }
-                    if !found {
-                        if let Some(r) = lt.strip_prefix("rights:") {
-                            found = true;
-                            for ch in r.chars() {
-                                match ch {
-                                    '(' | '[' | '{' => depth += 1,
-                                    ')' | ']' | '}' => depth -= 1,
-                                    ',' if depth == 0 => break 'scan,
-                                    _ => {}
-                                }
-                                expr.push(ch);
-                            }
-                            expr.push(' ');
-                        }
-                    } else {
-                        for ch in lt.chars() {
-                            match ch {
-                                '(' | '[' | '{' => depth += 1,
-                                ')' | ']' | '}' => depth -= 1,
-                                ',' if depth == 0 => break 'scan,
-                                _ => {}
-                            }
-                            expr.push(ch);
-                        }
-                        expr.push(' ');
-                    }
-                }
-                let who = last_image.clone().unwrap_or_else(|| "?".to_string());
-                match rights_expr_confers(&expr, right) {
-                    Some(true) => holders.push(format!("{who} ({file})")),
-                    Some(false) => {}
-                    None => problems.push(format!(
-                        "a `{kind}` grant to {who} in {file} has rights `{}` that this check cannot evaluate: it will not guess \
-                         whether it confers `{right}`",
-                        expr.trim()
-                    )),
-                }
-            }
-            idx += 1;
+    for g in grant_sites(spawn_src, main_src)
+        .into_iter()
+        .filter(|g| g.kind == kind)
+    {
+        match rights_expr_confers(&g.expr, right) {
+            Some(true) => holders.push(format!("{} ({})", g.who, g.file)),
+            Some(false) => {}
+            None => problems.push(format!(
+                "a `{kind}` grant to {} in {} has rights `{}` that this check cannot evaluate: it will not guess \
+                 whether it confers `{right}`",
+                g.who, g.file, g.expr
+            )),
         }
     }
     if holders.is_empty() && problems.is_empty() {
@@ -958,27 +1000,25 @@ pub fn check() -> ExitCode {
         }
     };
 
-    // RFC-0.49-001 D2: the blanket aggregate is a default grant, so a right inside it is conferred on every blanket holder the
-    // day it is defined. Print what `ALL_NON_META` expands to, and count the effective holders of the kill right through it.
-    let rights_for_blanket = read_file(NAME, "crates/fjell-cap/src/rights.rs");
-    let blanket_note = match (&rights_for_blanket, &main_for_holders) {
-        (Some(r), Some(m)) => {
-            let expansion = match blanket_expansion(r) {
-                Ok((n, names)) => {
-                    println!(
-                        "{NAME}: ALL_NON_META is a default grant: bits 0..{n} = {} rights: {}",
-                        names.len(),
-                        names.join(", ")
-                    );
-                    format!("{n} bits")
-                }
+    // RFC-0.51-003: no grant is an aggregate, none confers a right nothing checks, `REBOOT` only on a `Reboot` capability. And the
+    // effective holders of the kill right are counted by name (there is nothing to see through any more).
+    let blanket_note = match &main_for_holders {
+        Some(m) => {
+            let sites = grant_sites(&spawn_src, m);
+            let findings = match grant_findings(&sites) {
+                Ok(n) => format!(
+                    "; {n} grant sites each name their rights (no aggregate; none of {} unchecked rights; `REBOOT` only on `Reboot`)",
+                    DEAD_RIGHTS.len()
+                ),
                 Err(why) => {
                     ok = false;
-                    eprintln!("{NAME}: FAIL — {why}");
+                    for w in why {
+                        eprintln!("{NAME}: FAIL — {w}");
+                    }
                     String::new()
                 }
             };
-            match effective_right_holders(
+            let kill = match effective_right_holders(
                 &spawn_src,
                 m,
                 "TASK_KILL",
@@ -986,8 +1026,7 @@ pub fn check() -> ExitCode {
                 &["SERVICE_MANAGER", "NEG_TEST"],
             ) {
                 Ok(h) => format!(
-                    "; `TASK_KILL` is conferred on a `TaskControl` capability at {} site(s) -- {} -- counted through `ALL_NON_META` \
-                     ({expansion}), allowed {{SERVICE_MANAGER, NEG_TEST}}",
+                    "; `TASK_KILL` is conferred on a `TaskControl` capability at {} site(s) -- {} -- allowed {{SERVICE_MANAGER, NEG_TEST}}",
                     h.len(),
                     h.join(", ")
                 ),
@@ -998,11 +1037,12 @@ pub fn check() -> ExitCode {
                     }
                     String::new()
                 }
-            }
+            };
+            format!("{findings}{kill}")
         }
-        _ => {
+        None => {
             ok = false;
-            eprintln!("{NAME}: FAIL — rights.rs or main.rs could not be read");
+            eprintln!("{NAME}: FAIL — main.rs could not be read");
             String::new()
         }
     };
@@ -1590,57 +1630,131 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
         )
     }
 
-    #[test]
-    fn a_blanket_grant_confers_the_right_without_ever_naming_it() {
-        // the finding: a search for the NAME `TASK_KILL` finds nothing here, and the holder is real
-        let spawn = grant("SERVICE_MANAGER", "TaskControl", "CapRights::ALL_NON_META");
-        assert!(!spawn.contains("TASK_KILL"));
-        let h =
-            effective_right_holders(&spawn, "", "TASK_KILL", "TaskControl", &["SERVICE_MANAGER"])
-                .unwrap();
-        assert_eq!(h, vec!["SERVICE_MANAGER (task/spawn.rs)".to_string()]);
-        // ... and the by-name counter, asked the same question, counts nobody
-        assert!(by_name_right_holders(&spawn, "", "TASK_KILL", "SERVICE_MANAGER").is_err());
+    // ── RFC-0.51-003: every grant names its rights ───────────────────────────────────────────────────────────────────────
+
+    fn sites(rows: &[(&str, &str, &str)]) -> Vec<GrantSite> {
+        let spawn: String = rows.iter().map(|(i, k, r)| grant(i, k, r)).collect();
+        grant_sites(&spawn, "")
     }
 
     #[test]
-    fn a_subtraction_removes_the_right_and_a_third_blanket_holder_is_red() {
-        let main = "let cs = x;\ncs.grant(\n 29,\n Capability {\n  kind: CapKind::TaskControl,\n  rights: CapRights(CapRights::ALL_NON_META.0 & !CapRights::TASK_KILL.0),\n  badge: 0,\n },\n);\n";
-        let spawn = format!(
-            "{}{}",
-            grant("SERVICE_MANAGER", "TaskControl", "CapRights::ALL_NON_META"),
-            grant("NEG_TEST", "TaskControl", "CapRights::ALL_NON_META")
+    fn grants_that_name_what_they_confer_pass() {
+        let s = sites(&[
+            (
+                "NEG_TEST",
+                "Endpoint",
+                "CapRights::SEND | CapRights::RECV | CapRights::CALL",
+            ),
+            ("NEG_TEST", "Reboot", "CapRights::REBOOT | CapRights::MINT"),
+            (
+                "SERVICE_MANAGER",
+                "TaskControl",
+                "CapRights::TASK_START | CapRights::TASK_STATUS | CapRights::TASK_KILL",
+            ),
+        ]);
+        assert_eq!(s.len(), 3);
+        assert_eq!(grant_findings(&s), Ok(3));
+    }
+
+    /// The defect this line removes: a mask used as a grant. Red by name, with the site.
+    #[test]
+    fn a_reintroduced_aggregate_grant_is_red_and_the_holder_count_will_not_guess_through_it() {
+        let s = sites(&[("NEG_TEST", "Endpoint", "CapRights::ALL_NON_META")]);
+        let e = grant_findings(&s).unwrap_err();
+        assert!(
+            e.iter().any(|w| w.contains("ALL_NON_META")
+                && w.contains("a mask, never a grant")
+                && w.contains("NEG_TEST")),
+            "{e:?}"
         );
-        let ok = effective_right_holders(
-            &spawn,
-            main,
-            "TASK_KILL",
-            "TaskControl",
-            &["SERVICE_MANAGER", "NEG_TEST"],
-        )
-        .unwrap();
+        // partial aggregates are the same defect (`ALL_NON_META | LEASE_BIND`, `ALL_NON_META & !TASK_KILL`)
+        for expr in [
+            "CapRights::ALL_NON_META | CapRights::LEASE_BIND",
+            "CapRights(CapRights::ALL_NON_META.0 & !CapRights::TASK_KILL.0)",
+            "CapRights::ALL_DEFINED",
+        ] {
+            assert!(
+                grant_findings(&sites(&[("INIT", "TaskControl", expr)])).is_err(),
+                "{expr}"
+            );
+        }
+        // and the by-right counter fails closed rather than counting (or not counting) through an aggregate
+        let spawn = grant("SERVICE_MANAGER", "TaskControl", "CapRights::ALL_NON_META");
+        let e =
+            effective_right_holders(&spawn, "", "TASK_KILL", "TaskControl", &["SERVICE_MANAGER"])
+                .unwrap_err();
+        assert!(e.iter().any(|w| w.contains("will not guess")), "{e:?}");
+    }
+
+    #[test]
+    fn each_of_the_six_unchecked_rights_is_red_wherever_it_is_conferred() {
+        for dead in DEAD_RIGHTS {
+            let s = sites(&[(
+                "PROXY_TEXT",
+                "Endpoint",
+                &format!("CapRights::SEND | CapRights::{dead}"),
+            )]);
+            let e = grant_findings(&s).unwrap_err();
+            assert!(
+                e.iter()
+                    .any(|w| w.contains(dead) && w.contains("no kernel code checks")),
+                "{dead}: {e:?}"
+            );
+        }
+        // a name that merely CONTAINS one is not one (`READ` vs `THREAD`-like names, `DMA_USE` vs `DMA_USER`)
         assert_eq!(
-            ok.len(),
-            2,
-            "init's grant subtracts the right, so it is not a holder: {ok:?}"
+            grant_findings(&sites(&[("X", "Endpoint", "CapRights::READ_ONLY_THING")])),
+            Ok(1)
         );
-        let three = format!(
-            "{spawn}{}",
-            grant("CAP_BROKER", "TaskControl", "CapRights::ALL_NON_META")
-        );
-        let e = effective_right_holders(
-            &three,
-            main,
-            "TASK_KILL",
-            "TaskControl",
-            &["SERVICE_MANAGER", "NEG_TEST"],
-        )
+    }
+
+    #[test]
+    fn reboot_is_conferred_on_a_reboot_capability_and_on_nothing_else() {
+        assert!(grant_findings(&sites(&[("BOOTCTL", "Reboot", "CapRights::REBOOT")])).is_ok());
+        let e = grant_findings(&sites(&[(
+            "CAP_BROKER",
+            "Endpoint",
+            "CapRights::SEND | CapRights::REBOOT",
+        )]))
         .unwrap_err();
         assert!(
-            e.iter().any(
-                |w| w.contains("CAP_BROKER") && w.contains("only SERVICE_MANAGER and NEG_TEST")
-            ),
+            e.iter()
+                .any(|w| w.contains("CAP_BROKER") && w.contains("only a `Reboot` capability")),
             "{e:?}"
+        );
+    }
+
+    #[test]
+    fn no_grants_at_all_is_an_error_not_a_pass() {
+        assert!(grant_findings(&[]).unwrap_err()[0].contains("counted nothing"));
+        assert!(grant_sites("fn nothing() {}", "fn nothing() {}").is_empty());
+    }
+
+    #[test]
+    fn a_comment_is_not_a_grant_and_the_real_tree_passes() {
+        let s = sites(&[("A", "Endpoint", "CapRights::SEND")]);
+        let commented: String = grant("A", "Endpoint", "CapRights::ALL_NON_META")
+            .lines()
+            .map(|l| format!("// {l}\n"))
+            .collect();
+        assert_eq!(grant_sites(&commented, "").len(), 0);
+        assert_eq!(s.len(), 1);
+        // the real files
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let spawn =
+            std::fs::read_to_string(root.join("crates/fjell-kernel/src/task/spawn.rs")).unwrap();
+        let main = std::fs::read_to_string(root.join("crates/fjell-kernel/src/main.rs")).unwrap();
+        let real = grant_sites(&spawn, &main);
+        assert!(
+            real.len() > 40,
+            "the tree has dozens of grants: found {}",
+            real.len()
+        );
+        assert_eq!(
+            grant_findings(&real),
+            Ok(real.len()),
+            "{:#?}",
+            grant_findings(&real)
         );
     }
 
@@ -1653,8 +1767,12 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
                 "TaskControl",
                 "CapRights::TASK_STATUS | CapRights::TASK_KILL"
             ),
-            // the bit rides on an Endpoint blanket too, inertly: no operation asks an Endpoint for TASK_KILL
-            grant("CAP_BROKER", "Endpoint", "CapRights::ALL_NON_META")
+            // a right on another kind is not a holder of this right on this kind
+            grant(
+                "CAP_BROKER",
+                "Endpoint",
+                "CapRights::SEND | CapRights::RECV"
+            )
         );
         let h =
             effective_right_holders(&spawn, "", "TASK_KILL", "TaskControl", &["NEG_TEST"]).unwrap();
@@ -1675,30 +1793,6 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
         let e = effective_right_holders(&none, "", "TASK_KILL", "TaskControl", &["NEG_TEST"])
             .unwrap_err();
         assert!(e.iter().any(|w| w.contains("counted nothing")), "{e:?}");
-    }
-
-    #[test]
-    fn the_blanket_expansion_is_read_from_the_real_rights_file_and_must_be_complete() {
-        let rights = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../crates/fjell-cap/src/rights.rs"),
-        )
-        .unwrap();
-        let (n, names) = blanket_expansion(&rights).unwrap();
-        assert_eq!(n, 26);
-        assert_eq!(names.len(), 26);
-        assert!(
-            names.contains(&"TASK_KILL".to_string()),
-            "the finding: the blanket contains the kill right"
-        );
-        assert!(
-            !names.contains(&"CAP_INSTALL".to_string()),
-            "bit 26 is outside it"
-        );
-        // a definition this does not understand is an error, not an empty list
-        assert!(blanket_expansion("pub const ALL_NON_META: Self = CapRights(0xFFFF);").is_err());
-        // and an expansion that names fewer rights than bits cannot be listed completely
-        assert!(blanket_expansion("pub const A: Self = CapRights(1 << 0);\npub const ALL_NON_META: Self = CapRights((1 << 3) - 1);").is_err());
     }
 
     #[test]

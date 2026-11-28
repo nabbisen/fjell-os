@@ -49,6 +49,13 @@ const SLOT_TASK_CREATE: u32 = 5; // TaskCreate cap (used by sys_task_spawn)
 const SLOT_TASK_CONTROL: u32 = 6; // TaskControl cap (used by sys_task_start/status)
 const SLOT_SAMPLE_EP: u32 = 7; // Endpoint cap to sample-service (object 6, RFC 042)
 const SLOT_REBOOT: u32 = 16; // Reboot cap, full rights (RFC-0.33-001 D15)
+// RFC-0.51-003 / E-129: four **non-endpoint** capabilities that carry `RECV` on purpose, so that the *kind* check is the only thing that can
+// refuse a receive on them. (The test used to use the four real management capabilities, which carried `RECV` only because their grants
+// were `ALL_NON_META`; a grant now names what it confers, so the real ones carry none and the right check would refuse first.)
+const SLOT_RECV_FIXTURE_LEASE_ADMIN: u32 = 44;
+const SLOT_RECV_FIXTURE_TASK_CREATE: u32 = 45;
+const SLOT_RECV_FIXTURE_TASK_CONTROL: u32 = 46;
+const SLOT_RECV_FIXTURE_REBOOT: u32 = 47;
 const SLOT_REBOOT_NARROW: u32 = 17; // scratch: the Reboot cap minted down to no REBOOT right
 const SLOT_IRQ: u32 = 9; // Interrupt cap, IRQ_ACK only, no IRQ_BIND (RFC-0.25-001)
 /// A slot nothing grants and no test uses (0.43 small item 1): `neg-test` holds **no** `Clock`
@@ -164,9 +171,13 @@ fn harness_cspace_check() {
 ///
 /// RFC 031 step 4 (rights check): cap.rights.contains(RECV) is false → denied.
 fn test_cap_rights_denied() {
-    // Mint slot OWN_EP into SLOT_SCRATCH_B with RECV bit cleared.
-    // RECV = 1<<4 = 16.  ALL_RIGHTS ^ RECV clears it.
-    let no_recv_rights: u64 = ((1u64 << 26) - 1) ^ (1 << 4);
+    // Mint slot OWN_EP into SLOT_SCRATCH_B with the RECV bit cleared: **what the slot holds, minus RECV** (RFC-0.51-003: this used to be
+    // `((1 << 26) - 1) ^ RECV`, which only worked because the grant was every ordinary right).
+    let Some(held_ep) = held_rights(SLOT_OWN_EP) else {
+        setup_failed("rights_denied: inspect the scratch endpoint");
+        return;
+    };
+    let no_recv_rights: u64 = held_ep & !fjell_cap::CapRights::RECV.0;
     match sys_cap_mint(CapHandle(SLOT_OWN_EP), SLOT_SCRATCH_B, no_recv_rights) {
         Ok(_) => {
             // Try to recv on a cap without RECV right → PermissionDenied.
@@ -200,8 +211,8 @@ fn test_irq_bind_without_right() {
 /// the absence of authority is the point. Three refusals:
 ///   * a slot holding nothing -> `SlotEmpty` (RFC-0.47-001: **one** error map; this used to be
 ///     `InvalidCap` here while `sys_cap_inspect` said `SlotEmpty` for the same slot);
-///   * `SLOT_OWN_EP`, an `Endpoint` granted `ALL_NON_META` -- every ordinary right and still
-///     not the clock -> `WrongType`. A blanket grant does not confer it.
+///   * `SLOT_OWN_EP`, an `Endpoint` granted every endpoint right (RFC-0.51-003: written out, no longer `ALL_NON_META`) and still
+///     not the clock -> `WrongType`. No grant confers it.
 ///   * `SLOT_CLOCK_NO_RIGHT`, a `Clock` capability holding **no rights** -> `PermissionDenied`:
 ///     the right kind without `CLOCK_READ`, so it is the rights check that refuses (0.44 small
 ///     item C; before it, weakening the required right to `NONE` left this case green).
@@ -544,13 +555,17 @@ fn test_cap_bind_lease_without_authority() {
     // here: every earlier user of it drops it again.
     // It keeps LEASE_BIND (RFC-0.42-001 R1), so the refusal below is specifically for
     // the missing LEASE_CREATE and not for the right the aggregate does not carry.
-    let without_create = (fjell_cap::CapRights::ALL_NON_META.0
-        | fjell_cap::CapRights::LEASE_BIND.0)
-        & !fjell_cap::CapRights::LEASE_CREATE.0;
+    let Some(held_lease_admin) = held_rights(SLOT_LEASE_ADMIN) else {
+        setup_failed("bind_lease_authority: inspect LeaseAdmin");
+        let _ = _sys_cap_drop(copied);
+        return;
+    };
+    let without_create = held_lease_admin & !fjell_cap::CapRights::LEASE_CREATE.0;
     let narrow = match sys_cap_mint(CapHandle(SLOT_LEASE_ADMIN), SLOT_NARROW_CAP, without_create) {
         Ok(h) => h,
-        Err(_) => {
+        Err(e) => {
             setup_failed("bind_lease_authority: mint LeaseAdmin without LEASE_CREATE");
+            debug_err(e);
             let _ = _sys_cap_drop(copied);
             return;
         }
@@ -558,7 +573,7 @@ fn test_cap_bind_lease_without_authority() {
     // RFC-0.42-001 R1: and one that has LEASE_CREATE but lacks LEASE_BIND (the
     // aggregates carry the first and not the second). Between them the two narrow
     // capabilities hold both rights -- one each.
-    let create_only = fjell_cap::CapRights::ALL_NON_META.0;
+    let create_only = held_lease_admin & !fjell_cap::CapRights::LEASE_BIND.0;
     let narrow_bind_less =
         match sys_cap_mint(CapHandle(SLOT_LEASE_ADMIN), SLOT_SCRATCH_C, create_only) {
             Ok(h) => h,
@@ -797,8 +812,21 @@ fn debug_u(mut n: usize) {
 /// expected marker stays absent (failing the profile), and this diagnostic
 /// identifies which scenario could not establish its preconditions.
 fn setup_failed(scenario: &str) {
-    sys_debug_writeln("NEG:HARNESS:SETUP_FAILED");
+    // One line, marker **and** scenario: they were two writes, and another task's output could land between them, leaving a forbidden
+    // marker with no name (found while narrowing grants, RFC-0.51-003 -- three failures could not be attributed). The kernel buffers a
+    // task's bytes until the newline, so this reaches the console whole. The harness still matches on the marker substring.
+    sys_debug_write("NEG:HARNESS:SETUP_FAILED: ");
     sys_debug_writeln(scenario);
+}
+
+/// The rights `slot`'s capability **actually holds**, as the kernel reports them (`sys_cap_inspect`). RFC-0.51-003: the scenarios that
+/// mint a narrowed copy used to subtract from `ALL_NON_META`, which only worked because the grant *was* `ALL_NON_META`. A grant now names
+/// its rights, so a scenario derives its narrowing from what the slot holds -- and a grant that loses a right the scenario needs fails
+/// here, by name, instead of passing on an assumption.
+fn held_rights(slot: u32) -> Option<u64> {
+    sys_cap_inspect(CapHandle(slot))
+        .ok()
+        .map(|(_, rights, _)| rights)
 }
 
 /// Print a SysError discriminant as a decimal line (no alloc, no fmt).
@@ -2436,7 +2464,11 @@ fn test_right_is_checked_before_the_lease() {
         ),
     ];
     for (missing, op, marker) in cases {
-        let rights = R(R::ALL_NON_META.0 & !missing.0);
+        let Some(held_ep) = held_rights(SLOT_OWN_EP) else {
+            setup_failed("right_before_lease: inspect the scratch endpoint");
+            return;
+        };
+        let rights = R(held_ep & !missing.0);
         let Some(h) = revoked_cap_with(rights, marker) else {
             return;
         };
@@ -2447,8 +2479,9 @@ fn test_right_is_checked_before_the_lease() {
 
 /// CAP: **`ipc_recv` and `ipc_try_recv` refuse a capability that is not an `Endpoint`** (E-129).
 ///
-/// `neg-test` holds a `LeaseAdmin` (slot 4), a `TaskCreate` (5), a `TaskControl` (6) and a `Reboot` (16), all
-/// granted `ALL_NON_META` -- which includes `RECV` -- with `object_id` 0. Before RFC-0.47-001 the receive
+/// `neg-test` holds four fixture capabilities -- a `LeaseAdmin` (slot 44), a `TaskCreate` (45), a `TaskControl` (46) and a `Reboot` (47) --
+/// each granted **`RECV` and nothing else**, with `object_id` 0 (RFC-0.51-003: they stand in for the real management capabilities, which
+/// were granted `ALL_NON_META` -- which includes `RECV` -- until their grants named what they confer, and so carry no `RECV` now). Before RFC-0.47-001 the receive
 /// paths read the capability's `object_id` without looking at its kind, so each of these polled **endpoint 0**
 /// (`WouldBlock` on a real boot, four of four). The marker is emitted only if every one of the eight calls
 /// (`try_recv` and `recv`, four capabilities) is exactly `WrongType`; `recv` is only attempted once `try_recv`
@@ -2457,10 +2490,10 @@ fn test_recv_refuses_a_non_endpoint_capability() {
     use fjell_abi::error::SysError;
     let mut all = true;
     for slot in [
-        SLOT_LEASE_ADMIN,
-        SLOT_TASK_CREATE,
-        SLOT_TASK_CONTROL,
-        SLOT_REBOOT,
+        SLOT_RECV_FIXTURE_LEASE_ADMIN,
+        SLOT_RECV_FIXTURE_TASK_CREATE,
+        SLOT_RECV_FIXTURE_TASK_CONTROL,
+        SLOT_RECV_FIXTURE_REBOOT,
     ] {
         // `try_recv` first, and the blocking `recv` only once `try_recv` has refused: a kernel that accepts a
         // non-endpoint capability makes `recv` block on endpoint 0, and that must fail as a missing marker
@@ -2556,11 +2589,13 @@ fn test_release_checks_no_authority_and_the_map_is_one() {
 // that only because the harness passes `-no-reboot`.
 
 fn test_reboot() {
-    // Without the right: mint the full capability down to one with no REBOOT.
+    // Without the right: mint the full capability down to one with no REBOOT. The grant is `REBOOT | MINT` (RFC-0.51-003: it used to be
+    // every ordinary right, so this asked for `SEND`, a right a `Reboot` capability never needed); what is left when `REBOOT` is taken away
+    // is `MINT`, which is exactly "a `Reboot` capability that cannot reboot".
     match sys_cap_mint(
         CapHandle(SLOT_REBOOT),
         SLOT_REBOOT_NARROW,
-        fjell_cap::CapRights::SEND.0 as u64,
+        fjell_cap::CapRights::MINT.0 as u64,
     ) {
         Ok(narrow) => check_err(
             sys_reboot(narrow, 0),

@@ -1398,7 +1398,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                 Capability {
                     kind: CapKind::TaskCreate,
                     object_id: 0,
-                    rights: CapRights::ALL_NON_META,
+                    rights: CapRights::TASK_CREATE,
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
@@ -1416,7 +1416,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                 Capability {
                     kind: CapKind::TaskControl,
                     object_id: 0,
-                    rights: CapRights(CapRights::ALL_NON_META.0 & !CapRights::TASK_KILL.0),
+                    rights: CapRights::TASK_START | CapRights::TASK_STATUS,
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
@@ -1430,7 +1430,10 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                 Capability {
                     kind: CapKind::LeaseAdmin,
                     object_id: 0,
-                    rights: CapRights::ALL_NON_META | CapRights::LEASE_BIND,
+                    rights: CapRights::LEASE_CREATE
+                        | CapRights::LEASE_REVOKE
+                        | CapRights::LEASE_INSPECT
+                        | CapRights::LEASE_BIND,
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
@@ -1452,7 +1455,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                 Capability {
                     kind: CapKind::Endpoint,
                     object_id: 5,
-                    rights: CapRights::ALL_NON_META,
+                    rights: CapRights::CALL,
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
@@ -1591,7 +1594,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                 Capability {
                     kind: CapKind::Endpoint,
                     object_id: 9,
-                    rights: CapRights::ALL_NON_META,
+                    rights: CapRights::RECV,
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
@@ -1666,7 +1669,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     Capability {
                         kind: CapKind::MmioRegion,
                         object_id: i as u32,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::MMIO_MAP,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,

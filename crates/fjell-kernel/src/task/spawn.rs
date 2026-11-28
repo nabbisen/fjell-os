@@ -381,7 +381,14 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: ep_obj,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::SEND
+                            | CapRights::RECV
+                            | CapRights::CALL
+                            | CapRights::REPLY
+                            | CapRights::COPY
+                            | CapRights::MINT
+                            | CapRights::REVOKE
+                            | CapRights::INSPECT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -640,7 +647,7 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::DmaRegion,
                         object_id: 0,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::DMA_ALLOC | CapRights::DMA_REVOKE,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -727,7 +734,14 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: 6,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::SEND
+                            | CapRights::RECV
+                            | CapRights::CALL
+                            | CapRights::REPLY
+                            | CapRights::COPY
+                            | CapRights::MINT
+                            | CapRights::REVOKE
+                            | CapRights::INSPECT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -778,7 +792,12 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::LeaseAdmin,
                         object_id: 0,
-                        rights: CapRights::ALL_NON_META | CapRights::LEASE_BIND,
+                        rights: CapRights::LEASE_CREATE
+                            | CapRights::LEASE_REVOKE
+                            | CapRights::LEASE_INSPECT
+                            | CapRights::LEASE_BIND
+                            | CapRights::COPY
+                            | CapRights::MINT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -795,7 +814,14 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: 5,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::SEND
+                            | CapRights::RECV
+                            | CapRights::CALL
+                            | CapRights::REPLY
+                            | CapRights::COPY
+                            | CapRights::MINT
+                            | CapRights::REVOKE
+                            | CapRights::INSPECT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -812,7 +838,14 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::LeaseAdmin,
                         object_id: 0,
-                        rights: CapRights::ALL_NON_META | CapRights::LEASE_BIND,
+                        rights: CapRights::LEASE_CREATE
+                            | CapRights::LEASE_REVOKE
+                            | CapRights::LEASE_INSPECT
+                            | CapRights::LEASE_BIND
+                            // the generic capability operations `neg-test`'s scenarios apply to this slot: it mints narrowed copies of it
+                            // (`MINT`) and reads back what it holds (`INSPECT`, which `held_rights` uses).
+                            | CapRights::MINT
+                            | CapRights::INSPECT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -903,7 +936,7 @@ fn spawn_with_lease(
             // log, which is what surfaced this. Same shape as NEG_TEST's
             // grant below — unscoped, because service-manager watches
             // tasks it did not spawn itself.
-            // **`TASK_KILL` is held here on purpose** (RFC-0.49-001 D1/D2): `ALL_NON_META` contains it, and `service-manager`
+            // **`TASK_KILL` is held here on purpose, and named** (RFC-0.49-001 D1/D2; RFC-0.51-003 wrote the list out): `service-manager`
             // is the destroyer -- it reads a task's verdict with `sys_task_status`, reports it, then destroys the task.
             // `capability-topology` counts this site as a holder; the allowed set is {SERVICE_MANAGER, NEG_TEST}.
             if image_id == fjell_abi::service::ImageId::SERVICE_MANAGER {
@@ -912,7 +945,9 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::TaskControl,
                         object_id: 0,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::TASK_START
+                            | CapRights::TASK_STATUS
+                            | CapRights::TASK_KILL,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -939,6 +974,66 @@ fn spawn_with_lease(
                     },
                 );
             }
+            // Slots 44-47: four fixture capabilities for NEG_TEST's E-129 scenario (`test_recv_refuses_a_non_endpoint_capability`): one each of
+            // `LeaseAdmin`, `TaskCreate`, `TaskControl` and `Reboot`, granted **`RECV` and nothing else**. The scenario asserts that a receive on
+            // a non-`Endpoint` capability is refused `WrongType` -- the *kind* check -- and it can only show that if the right check passes first.
+            // It used the real management capabilities for that, which carried `RECV` only because their grants were `ALL_NON_META`; now that a
+            // grant names what it confers they carry none, and the right check would refuse before the kind check was ever reached. Fixtures,
+            // for `neg-test` only (the audited exception), conferring nothing any syscall but the receive under test asks for.
+            if image_id == fjell_abi::service::ImageId::NEG_TEST {
+                cs.grant(
+                    44,
+                    Capability {
+                        kind: CapKind::LeaseAdmin,
+                        object_id: 0,
+                        rights: CapRights::RECV,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        parent: None,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    45,
+                    Capability {
+                        kind: CapKind::TaskCreate,
+                        object_id: 0,
+                        rights: CapRights::RECV,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        parent: None,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    46,
+                    Capability {
+                        kind: CapKind::TaskControl,
+                        object_id: 0,
+                        rights: CapRights::RECV,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        parent: None,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    47,
+                    Capability {
+                        kind: CapKind::Reboot,
+                        object_id: 0,
+                        rights: CapRights::RECV,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        parent: None,
+                        lease: None,
+                    },
+                );
+            }
             // Slot 16: Reboot for NEG_TEST (RFC-0.33-001 D15, the fifth kernel
             // touch the second mid-line ruling approved and nothing else).
             // The reset mechanism -- dispatch arm, capability check, MMIO
@@ -954,7 +1049,7 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Reboot,
                         object_id: 0,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::REBOOT | CapRights::MINT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -971,7 +1066,7 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::TaskCreate,
                         object_id: 0,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::TASK_CREATE,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -979,14 +1074,17 @@ fn spawn_with_lease(
                         lease: None,
                     },
                 );
-                // `TASK_KILL` is in `ALL_NON_META` and is held here by name, so the suite can show the kill right at work
+                // `TASK_KILL` is held here by name, so the suite can show the kill right at work
                 // (RFC-0.49-001 D2): the second of the two allowed holders, a fixture, counted by `capability-topology`.
                 cs.grant(
                     6,
                     Capability {
                         kind: CapKind::TaskControl,
                         object_id: 0,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::TASK_START
+                            | CapRights::TASK_STATUS
+                            | CapRights::TASK_KILL
+                            | CapRights::MINT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -1004,7 +1102,14 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: 7,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::SEND
+                            | CapRights::RECV
+                            | CapRights::CALL
+                            | CapRights::REPLY
+                            | CapRights::COPY
+                            | CapRights::MINT
+                            | CapRights::REVOKE
+                            | CapRights::INSPECT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -1061,7 +1166,7 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: 7,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::CALL,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -1103,7 +1208,7 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: 7,
-                        rights: CapRights::ALL_NON_META,
+                        rights: CapRights::CALL,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
