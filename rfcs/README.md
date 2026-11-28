@@ -569,9 +569,20 @@ a fresh clone.
 
 ---
 
-## Proposed (proposed/) — none
+## Proposed (proposed/) — 4 RFCs
 
-Nothing is proposed. `proposed/README.md` keeps the folder in a fresh clone.
+0.51's three lines and its small items, **drafted by the implementer for the architect's review; nothing in the three lines is implemented**
+(small items A and B are, and are described in -004). Each states the decisions it asks the architect to make rather than makes them.
+Handoff: `.git-exclude/handoff/handoff-0.51.md`; scope: `.git-exclude/handoff/scope-0.51.md`.
+
+| RFC | Title | Tracks |
+|-----|-------|--------|
+| 0.51-001 | [A task the system can bring back — the frames, the restart, and the bound, as one design](./proposed/RFC-0.51-001-a-task-the-system-can-bring-back.md) | RFC-0.49-001 D4 (the page-table frames) and D6 (the quota); the third `TaskCreate` holder |
+| 0.51-002 | [No one task can take the mapping table from everyone else — a per-owner quota with its own refusal](./proposed/RFC-0.51-002-no-one-task-can-take-the-mapping-table-from-everyone-else.md) | **E-138** (`v1-limitations.md` row 31) |
+| 0.51-003 | [A boot grant names the rights it confers — nineteen sites, no default set](./proposed/RFC-0.51-003-a-boot-grant-names-the-rights-it-confers.md) | `ALL_NON_META` as a grant; `DELEGATE_ONLY` (decided) |
+| 0.51-004 | [The small items said plainly — criterion 3 in the runner, a runner that says what it leaves out, the CI census, and a release record that carries its table](./proposed/RFC-0.51-004-the-small-items-said-plainly.md) | **E-139** (small item A, implemented); small item B (implemented); C folded into -001; D untouched |
+
+`proposed/README.md` keeps the folder in a fresh clone.
 
 ---
 
