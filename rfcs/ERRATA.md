@@ -10207,6 +10207,51 @@ which is history removes the disagreement instead of detecting it, and needs no 
   entry, each going stale the day its record carries the table — which it never will, so the exemptions
   are permanent and say why.
 
+## E-141 — the generation bump 0.49 put on a destroyed task's CSpace made a reused slot unusable, and the property justifying it was one nothing could exercise
+
+- **Found 2026-11-28 by the implementer**, while building 0.51's restart path, after chasing an
+  **intermittent** `NEG:HARNESS:WRONG_ERROR` that was already in the tree. Found only by making
+  `svc-timeout` print the error it received.
+- **RFC:** **RFC-0.49-001** (D4/D5), whose text is `Implemented (0.49.0)`.
+- **Claim.** RFC-0.49-001 D4 bumps **every** slot's generation when a task's CSpace is reset on
+  destroy, so that *"a stale handle must not reach the new occupant's capability"*. `destroy`'s own
+  comment carries it: *"every slot generation bumped (so a stale handle names nothing, and the next
+  occupant's grants are not refused by `install_raw` against the predecessor's capabilities)"*.
+- **Tree / what actually happens.** **A `CapHandle` is `(generation << 16) | slot`** (`handle.rs:23`)
+  and **every service image addresses its capabilities by the raw slot number its image was built
+  with** — a generation-**0** handle. After a destroy, the slot's generation is no longer 0, so the
+  next occupant's grants land at a non-zero generation and **every call the new task makes through one
+  of its own handles is refused `GenerationMismatch (−42)`**. **A task spawned into a reused slot could
+  use none of its capabilities** — and since a restart reuses the destroyed task's slot, **no restart
+  could ever have worked.** Whether a service was affected depended on whether a destroy had happened
+  before it spawned, which is why the symptom was intermittent.
+- **The protection it was justified by is one nothing can exercise.** A handle is meaningful **only in
+  the CSpace of the task that presents it**; the only holder of handles into a destroyed task's CSpace
+  is that task, which no longer exists, and the kernel's per-index structures (endpoint queues, reply
+  edges, waiters, IRQ lines) are **purged by `destroy`** in the same pass. So between incarnations the
+  bump protected against nothing. **Within an incarnation it is live and is kept:** the generation still
+  moves on every `cap_delete`/`cap_revoke`, so a task's own stale handle to a slot it has released and
+  that has been re-granted is still refused.
+- **Fixed by RFC-0.51-001:** `CSpace::begin_incarnation()` at the start of a spawn's grant section
+  returns **empty** slots to generation 0 — the state a never-used slot is in, which is the state the
+  images' raw slot numbers are valid for. A slot still holding a capability keeps its generation.
+- **Shown both ways, deterministically.** A host test asserts the defect and the fix in one function
+  (`cspace.rs`: reset-then-grant leaves the raw gen-0 handle refused; the same sequence with
+  `begin_incarnation` between reaches it). At a boot, `neg-test` now spawns and destroys one
+  `svc-timeout` first **so the real one is certain to land on a reused slot**: with the fix the `svc`
+  profile is green; **with the call removed it is red every time** (`svc-timeout: probe got -42`).
+- **Whose error.** **The architect's.** I wrote D4 and D5, reviewed the implementation over four
+  stages, and the justifying property was mine. **The evidence was in the tree across two cuts** — an
+  intermittent negative-tier failure — and I did not chase it; 0.50's `qemu-records` discloses that it
+  does **not** check whether a recorded profile's content is current, which is the gap that let an
+  intermittent red sit unexplained. *(The three `FAIL` summaries the implementer found were in the
+  working tree, not committed: no released artefact carried them, and the only committed `FAIL` is
+  `store`'s, which is declared NOT-GATED. The defect was real; its committed footprint was not.)*
+- **Status:** **CLOSED** by **RFC-0.51-001** (architect, 2026-11-28). RFC-0.49-001 keeps
+  `Implemented (0.49.0)` — its mechanism shipped and worked as written; what was wrong is the property
+  the mechanism was justified by, and this entry is where that is recorded, with D4's stale-handle
+  sentence **narrowed to within an incarnation**.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -10389,3 +10434,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-138 **a negative-test fixture fills the 64-entry device-mapping table on every boot and can make two production services fail, in a release-gated tier** — `neg-test`'s `test_mmio_unmap` pins the table's bound by reaching it (`while n < 96 { sys_mmio_map }` until `NoMemory`, then unmapping all) with **no `sys_yield` in the loop**. That is not confined to the fixture: `trap_dispatch` calls `schedule_next` **unconditionally after every trap**, `UserEcall` included, and `handle_timer` requests a yield — so the scheduler is consulted between every pair of maps, and a task picked inside the window meets 64 of 64. **The exposures are asymmetric**: `driver-virtio-net` degrades honestly (measured once under a print-only patch: *"read 5 of 8 transports, last error code -30"*, `NoMemory`), while **`storaged` exits** (`no blk`, `sys_exit(1)`), taking `TEST:M8:PASS` with it — so a gated tier can fail for a reason that is not the code under test. 0.50's descending scan narrowed the window from eight syscalls to one, by accident. **Not fixed here**: bounding the fill would destroy its purpose (reaching the bound *is* the assertion); the remedy is `init`'s sequencing. The architect's by approval at 0.49 stage 2 — the capacity question was asked of the table and never of the machine. Found by measuring a baseline boot and reported, not banked | 0.51 | ACCEPTED (v1.0 limitation) |
 | E-139 **exit criterion 3 was not performed at the 0.50.0 cut, so the first tag named a tree that could not pass CI** — the procedure lists it as **criterion 3, `cargo fmt --all --check` exit 0**, among the twelve required before the tag. It was red from `3b2248a` on (**93 diffs, 19 files**) and survived three review stages, a pre-cut pass, a 38-tier `test-all`, a 12-gate `release-rehearsal` and 34 subchecks, because **none of them runs it**: `release-rehearsal` has no `fmt` step and criterion 3 is a criterion, not a gate. The first tag's CI concluded `failure`, `release-preflight` **precondition 7 refused**, `create the Release` was **skipped**, and nothing was published — the mechanism working. **The architect's commit message `72c2c9d` then claimed no exit criterion covers `fmt`, which is false — it is criterion 3** — the fourth absence this milestone asserted from a search that did not cover the place the thing was, and a commit message is not rewritten. The reformat changed **no compiled output** (33 artefacts bit-identical, no prebuilt moved), so the tier results stood. CLOSED: the tree is clean, the tag moved on the owner's authorization, and the exit-criteria table now says per row what `release-rehearsal` does and does not cover. **Folding criterion 3 into the runner is 0.51's** | 0.50 | CLOSED |
 | E-140 **the release record's exit-criteria table was dropped from two records, and one of them hid an unmet criterion** — the cycle's *Required artifacts* says a record carries *"the exit-criteria table above, with real command output for each row"*. Measured: **11 rows for 0.40.0–0.42.0, 12 for 0.43.0–0.48.0 (six consecutive), and 0 for 0.49.0 and 0.50.0** — prose naming three criteria. Both empty ones are the architect's. **`releases/0.50.0.md` says "All twelve are met" and evidences three, and one of the nine unshown was not met** (E-139, `cargo fmt --all --check` unrun, the first tag refused by CI). A table demanding real output for row 3 could not have left it unrun: **the format that would have prevented E-139 had been abandoned two cuts earlier.** The owner's second bar, inside the instrument built to satisfy the first, whose own justification is that a tag without a record is a claim without evidence. Not correctable in place and **not back-fillable** — reconstructed figures are not real command output. The fourth release record of mine wrong about its own subject. CLOSED: the format is restored and `release-records` judges it against the cycle document's own criteria list, red first on exactly those two records | 0.51 | CLOSED |
+| E-141 **the generation bump 0.49 put on a destroyed task's CSpace made a reused slot unusable, and the property justifying it was one nothing could exercise** — a `CapHandle` packs the generation above the slot index and every image addresses its capabilities by the **raw slot number**, a generation-0 handle; after a destroy the next occupant's grants land at a non-zero generation, so **every call a task made through its own handle was refused `GenerationMismatch (−42)`**. A task spawned into a reused slot could use **none** of its capabilities, and since a restart reuses the destroyed slot, **no restart could ever have worked**; the symptom was intermittent because it depended on whether a destroy had happened first. **The protection D4 cited is unexercisable**: a handle is meaningful only in its own task's CSpace, the only holder is the dead predecessor, and the per-index structures are purged by `destroy` — while **within** an incarnation the bump stays live and is kept. Fixed by `CSpace::begin_incarnation()`, shown both ways by a host test and by a boot made deterministic (`neg-test` destroys one `svc-timeout` first; red every time with the call removed). **The architect's**: I wrote D4 and D5 and reviewed four stages, and the intermittent red sat in the tree across two cuts unchased | RFC-0.51-001 | CLOSED |

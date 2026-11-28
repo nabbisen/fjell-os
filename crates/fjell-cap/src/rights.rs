@@ -124,8 +124,8 @@ impl CapRights {
     /// Bits 0..=25: every right below [`Self::CAP_INSTALL`]. **A mask, never a grant** (RFC-0.51-003): it is the lattice's non-meta
     /// bound -- `install.rs`'s envelope is `installer_rights & ALL_NON_META` -- and **no capability is granted it**. Until 0.51
     /// nineteen grants were ("use for ordinary service grants"), which conferred 26 rights on holders for which most were meaningless
-    /// on their kind and six (`READ`, `WRITE`, `EXECUTE`, `DROP`, `DMA_USE`, `BOOT_READ`) were checked by nothing; every grant now
-    /// names the rights it confers, and `capability-topology` fails one that names this. Formerly named `ALL`.
+    /// on their kind and seven (`READ`, `WRITE`, `EXECUTE`, `DROP`, `DMA_USE`, `BOOT_READ`, `REPLY`) were checked by nothing; every grant now
+    /// names the rights it confers, and `capability-topology` fails one that names this or one of those seven. Formerly named `ALL`.
     ///
     /// **What it excludes, exactly** — the name says "non-meta" and only `CAP_INSTALL` (bit 26)
     /// is a meta-right, so read the list rather than the name: it also excludes

@@ -170,6 +170,10 @@ fn check_fault_and_report(e: &mut ServiceEntry, health_failed_sent: &mut bool) -
             sys_debug_writeln(M::SVC_DESTROYED_HANDLE_NAMES_NOTHING);
         }
         e.task_handle = 0; // never poll a destroyed task's handle again
+        // RFC-0.51-001 D13: when the service stopped existing. Read here -- *after* the kill, before anything else -- so the restart line
+        // can say how long the endpoint had no owner (destroy to start). Nothing else uses it.
+        e.destroyed_at_ns =
+            sys_clock_now_ns(CapHandle::new(SERVICE_MANAGER_CLOCK_SLOT as u16, 0)).ok();
         if e.restartable.is_some() && !e.abandoned {
             attempt_restart(e);
         }
@@ -204,6 +208,13 @@ fn attempt_restart(e: &mut ServiceEntry) {
             e.restart_deferred = false;
             e.restart.record(&POLICY, now);
             let _ = sys_task_start(SLOT_TASK_CONTROL, handle, 0, 0);
+            // RFC-0.51-001 D13: the window in which the service's endpoint had **no owner** -- destroy to start. A *lower bound* on what a
+            // sender re-resolving the endpoint could see (the successor still has to run to its first `recv`), and it includes any
+            // cooldown wait. Printed, not pinned: it is a host-dependent duration.
+            let down_ns = match (e.destroyed_at_ns.take(), sys_clock_now_ns(clock)) {
+                (Some(t0), Ok(t1)) => Some(t1.saturating_sub(t0)),
+                _ => None,
+            };
             sys_debug_write("service-manager: restarted image ");
             put_dec(e.image_id as u64);
             sys_debug_write(" as task ");
@@ -214,7 +225,14 @@ fn attempt_restart(e: &mut ServiceEntry) {
             put_dec(POLICY.budget as u64);
             sys_debug_write("; cooldown ");
             put_dec(POLICY.cooldown_ns);
-            sys_debug_writeln(" ns; reason: faulted)");
+            sys_debug_write(" ns; reason: faulted; down ");
+            match down_ns {
+                Some(n) => {
+                    put_dec(n);
+                    sys_debug_writeln(" ns from destroy to start)");
+                }
+                None => sys_debug_writeln("unknown: no clock)"),
+            }
             // Beside the verdict, never in place of it: the count to `bootctl` (D9/D11c). Word 0: the image. Word 1: restart | budget << 16.
             let _ = sys_ipc_send_words(
                 BOOTCTL_HEALTH_SEND_SLOT,
@@ -277,6 +295,7 @@ impl ServiceEntry {
             restart_deferred: false,
             abandoned: false,
             gone_noted: false,
+            destroyed_at_ns: None,
             required,
         }
     }
@@ -323,6 +342,8 @@ struct ServiceEntry {
     abandoned: bool,
     /// The "someone else ended this task" case has been said once.
     gone_noted: bool,
+    /// Clock reading taken when `service-manager` destroyed this service's faulted task; `None` until then and after a restart consumes it.
+    destroyed_at_ns: Option<u64>,
     /// RFC-0.33-001 D9: set only by `SM_REGISTER_REQUIRED`, never by a bare
     /// `SERVICE_READY`. Only required entries are evaluated for `bootctl`'s
     /// health verdict.

@@ -10,8 +10,8 @@ svc-fault: last words before the fault[cut]
 NEG:SVC:FAULTED_TASK_DESTROYED:PASS
 NEG:SVC:DESTROYED_HANDLE_NAMES_NOTHING:PASS
 service-manager: restarted image 22 as task 
-(restart 1 of budget 3; cooldown 10000000 ns; reason: faulted)
-(restart 3 of budget 3; cooldown 10000000 ns; reason: faulted)
+(restart 1 of budget 3; cooldown 10000000 ns; reason: faulted; down 
+(restart 3 of budget 3; cooldown 10000000 ns; reason: faulted; down 
 bootctl: service-manager restarted image 22: restart 3 of budget 3 (reported beside the health verdict; it does not change it)
 0 live children before, 1 of 2 after
 of them page-table; 0 page-table frame(s) retained;

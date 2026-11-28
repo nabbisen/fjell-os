@@ -384,7 +384,6 @@ fn spawn_with_lease(
                         rights: CapRights::SEND
                             | CapRights::RECV
                             | CapRights::CALL
-                            | CapRights::REPLY
                             | CapRights::COPY
                             | CapRights::MINT
                             | CapRights::REVOKE
@@ -737,7 +736,6 @@ fn spawn_with_lease(
                         rights: CapRights::SEND
                             | CapRights::RECV
                             | CapRights::CALL
-                            | CapRights::REPLY
                             | CapRights::COPY
                             | CapRights::MINT
                             | CapRights::REVOKE
@@ -817,7 +815,6 @@ fn spawn_with_lease(
                         rights: CapRights::SEND
                             | CapRights::RECV
                             | CapRights::CALL
-                            | CapRights::REPLY
                             | CapRights::COPY
                             | CapRights::MINT
                             | CapRights::REVOKE
@@ -1105,7 +1102,6 @@ fn spawn_with_lease(
                         rights: CapRights::SEND
                             | CapRights::RECV
                             | CapRights::CALL
-                            | CapRights::REPLY
                             | CapRights::COPY
                             | CapRights::MINT
                             | CapRights::REVOKE

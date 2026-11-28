@@ -587,7 +587,54 @@ pub fn by_name_right_holders(
 
 /// The rights **no kernel code checks** (RFC-0.51-003 D4): conferring one is conferring nothing, and the day a check for one is written
 /// the grant that needs it must name it. They stay in the lattice (retiring a bit is an ABI change); they are not granted.
-pub const DEAD_RIGHTS: [&str; 6] = ["READ", "WRITE", "EXECUTE", "DROP", "DMA_USE", "BOOT_READ"];
+///
+/// **This is a maintained list, and the gate says so rather than looking like a derivation.** It is the six RFC-0.51-003 named plus
+/// **`REPLY`** (stage-2 review, ruling 2: referenced only by `install.rs`'s mask -- no check reads it -- and leaving a seventh unchecked
+/// right conferred immediately after removing six for being unchecked would make the rule "these six" and not "rights nothing checks").
+/// A new right nobody checks is **not** caught by this gate until someone adds it here; **deriving the set from the tree** (a right with
+/// no `require_cap*` reference outside the lattice) is the honest fix and is **0.52's**, not 0.51's.
+pub const DEAD_RIGHTS: [&str; 7] = [
+    "READ",
+    "WRITE",
+    "EXECUTE",
+    "DROP",
+    "DMA_USE",
+    "BOOT_READ",
+    "REPLY",
+];
+
+/// A **fixture** capability: a non-`Endpoint` grant that carries `RECV` on purpose (RFC-0.51-003 / E-129). `RECV` is meaningless on every
+/// such kind -- only an `Endpoint` is received on -- so a grant of one is either a mistake or a fixture, and a fixture says why.
+pub struct RecvFixture {
+    pub image: &'static str,
+    pub kind: &'static str,
+    pub reason: &'static str,
+}
+
+/// The classified exceptions, in the pattern `WAIVERS` and `effective_right_holders`' allowed sets already use: named, with a reason, and
+/// held in **both directions** (`recv_fixture_findings`: an unclassified grant fails, and so does an entry with no grant behind it).
+pub const RECV_FIXTURES: [RecvFixture; 4] = [
+    RecvFixture {
+        image: "NEG_TEST",
+        kind: "LeaseAdmin",
+        reason: "E-129: the receive-on-a-non-endpoint scenario asserts the KIND check refuses (WrongType); it can only show that if the right check passes first, so the capability carries RECV and nothing else",
+    },
+    RecvFixture {
+        image: "NEG_TEST",
+        kind: "TaskCreate",
+        reason: "E-129: as above, for the TaskCreate kind",
+    },
+    RecvFixture {
+        image: "NEG_TEST",
+        kind: "TaskControl",
+        reason: "E-129: as above, for the TaskControl kind",
+    },
+    RecvFixture {
+        image: "NEG_TEST",
+        kind: "Reboot",
+        reason: "E-129: as above, for the Reboot kind",
+    },
+];
 
 /// One capability grant in `spawn.rs` / `main.rs`: where, of what kind, to whom, and the `rights:` expression as written.
 #[derive(Debug, Clone)]
@@ -670,6 +717,52 @@ pub fn grant_sites(spawn_src: &str, main_src: &str) -> Vec<GrantSite> {
         }
     }
     out
+}
+
+/// RFC-0.51-003 / stage-2 review ruling 5: **`RECV` on a non-`Endpoint` capability is a classified fixture or a failure.** Every such
+/// grant must match a [`RECV_FIXTURES`] entry (image and kind) **and confer `RECV` and nothing else**; every entry must be backed by
+/// exactly one grant (a stale entry is a failure -- a waiver that has been satisfied is not a waiver with new text). `Ok(n)` is the
+/// number of fixture grants found.
+pub fn recv_fixture_findings(sites: &[GrantSite]) -> Result<usize, Vec<String>> {
+    let mut problems = Vec::new();
+    let mut seen = [0usize; RECV_FIXTURES.len()];
+    for g in sites.iter().filter(|g| g.kind != "Endpoint") {
+        let names = named_rights(&g.expr);
+        if !names.iter().any(|n| n == "RECV") {
+            continue;
+        }
+        match RECV_FIXTURES
+            .iter()
+            .position(|f| f.image == g.who && f.kind == g.kind)
+        {
+            None => problems.push(format!(
+                "{} line {}: a `{}` grant to {} confers `RECV`, which only an `Endpoint` is ever received on, and it is not a classified fixture (RECV_FIXTURES)",
+                g.file, g.line, g.kind, g.who
+            )),
+            Some(i) => {
+                seen[i] += 1;
+                if names != ["RECV"] {
+                    problems.push(format!(
+                        "{} line {}: the `{}` fixture for {} must confer `RECV` and nothing else, found `{}`",
+                        g.file, g.line, g.kind, g.who, g.expr
+                    ));
+                }
+            }
+        }
+    }
+    for (f, n) in RECV_FIXTURES.iter().zip(seen) {
+        if n != 1 {
+            problems.push(format!(
+                "RECV_FIXTURES names a `{}` fixture for {} ({}) but {n} such grants exist: a classification with no grant behind it, or two, is stale",
+                f.kind, f.image, f.reason
+            ));
+        }
+    }
+    if problems.is_empty() {
+        Ok(RECV_FIXTURES.len())
+    } else {
+        Err(problems)
+    }
 }
 
 /// The identifiers `CapRights::<NAME>` an expression names, in order.
@@ -1018,6 +1111,19 @@ pub fn check() -> ExitCode {
                     String::new()
                 }
             };
+            // Stage-2 review ruling 5: `RECV` on a non-`Endpoint` capability is a classified fixture, with its reason, or a failure.
+            let fixtures = match recv_fixture_findings(&sites) {
+                Ok(n) => format!(
+                    "; {n} `RECV`-only fixture capabilities on non-endpoint kinds, each classified with its reason (E-129)"
+                ),
+                Err(why) => {
+                    ok = false;
+                    for w in why {
+                        eprintln!("{NAME}: FAIL — {w}");
+                    }
+                    String::new()
+                }
+            };
             let kill = match effective_right_holders(
                 &spawn_src,
                 m,
@@ -1038,7 +1144,7 @@ pub fn check() -> ExitCode {
                     String::new()
                 }
             };
-            format!("{findings}{kill}")
+            format!("{findings}{fixtures}{kill}")
         }
         None => {
             ok = false;
@@ -1687,7 +1793,11 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
     }
 
     #[test]
-    fn each_of_the_six_unchecked_rights_is_red_wherever_it_is_conferred() {
+    fn each_unchecked_right_is_red_wherever_it_is_conferred_and_reply_is_one() {
+        assert!(
+            DEAD_RIGHTS.contains(&"REPLY"),
+            "stage-2 review ruling 2: REPLY is conferred by no grant"
+        );
         for dead in DEAD_RIGHTS {
             let s = sites(&[(
                 "PROXY_TEXT",
@@ -1724,6 +1834,70 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
         );
     }
 
+    // ── stage-2 review ruling 5: RECV on a non-endpoint capability is a classified fixture ─────────────────────────────────
+
+    fn fixture_rows() -> Vec<(&'static str, &'static str, &'static str)> {
+        RECV_FIXTURES
+            .iter()
+            .map(|f| (f.image, f.kind, "CapRights::RECV"))
+            .collect()
+    }
+
+    #[test]
+    fn the_four_classified_fixtures_pass_and_each_has_a_reason() {
+        let s = sites(&fixture_rows());
+        assert_eq!(recv_fixture_findings(&s), Ok(4));
+        assert!(RECV_FIXTURES.iter().all(|f| !f.reason.is_empty()));
+    }
+
+    #[test]
+    fn an_unclassified_recv_on_a_non_endpoint_capability_is_red_and_an_endpoint_is_not_judged() {
+        let mut rows = fixture_rows();
+        rows.push((
+            "SERVICE_MANAGER",
+            "TaskControl",
+            "CapRights::TASK_START | CapRights::RECV",
+        ));
+        let e = recv_fixture_findings(&sites(&rows)).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|w| w.contains("SERVICE_MANAGER") && w.contains("not a classified fixture")),
+            "{e:?}"
+        );
+        // RECV on an Endpoint is the ordinary case and is no business of this check
+        let mut ok = fixture_rows();
+        ok.push((
+            "CAP_BROKER",
+            "Endpoint",
+            "CapRights::SEND | CapRights::RECV",
+        ));
+        assert_eq!(recv_fixture_findings(&sites(&ok)), Ok(4));
+    }
+
+    #[test]
+    fn a_fixture_that_confers_more_than_recv_or_has_no_grant_behind_it_is_red() {
+        let mut rows = fixture_rows();
+        rows[0].2 = "CapRights::RECV | CapRights::LEASE_CREATE";
+        let e = recv_fixture_findings(&sites(&rows)).unwrap_err();
+        assert!(
+            e.iter().any(|w| w.contains("RECV` and nothing else")),
+            "{e:?}"
+        );
+        // a classification whose grant was deleted is stale
+        let three = &fixture_rows()[1..];
+        let e = recv_fixture_findings(&sites(three)).unwrap_err();
+        assert!(e.iter().any(|w| w.contains("stale")), "{e:?}");
+        // and a duplicate is stale too
+        let mut dup = fixture_rows();
+        dup.push(dup[0]);
+        assert!(
+            recv_fixture_findings(&sites(&dup))
+                .unwrap_err()
+                .iter()
+                .any(|w| w.contains("2 such grants"))
+        );
+    }
+
     #[test]
     fn no_grants_at_all_is_an_error_not_a_pass() {
         assert!(grant_findings(&[]).unwrap_err()[0].contains("counted nothing"));
@@ -1755,6 +1929,12 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
             Ok(real.len()),
             "{:#?}",
             grant_findings(&real)
+        );
+        assert_eq!(
+            recv_fixture_findings(&real),
+            Ok(4),
+            "{:#?}",
+            recv_fixture_findings(&real)
         );
     }
 
