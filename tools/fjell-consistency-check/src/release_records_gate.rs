@@ -2,6 +2,7 @@
 //! `fjell_consistency_check::release_records::evaluate`, in the library, where its tests are.
 
 use fjell_consistency_check::criterion9::{self, Exemption};
+use fjell_consistency_check::exit_criteria::{self, Exemption as TableExemption};
 use fjell_consistency_check::release_records::{
     Inputs, WORKFLOW_PATH, evaluate, is_bare_tag, workspace_version,
 };
@@ -41,14 +42,20 @@ pub fn check() -> ExitCode {
     records.sort();
     // 0.50 small item C: criterion 9 names two runs. Judged beside the structure checks and reported in the same line.
     let c9 = criterion9::evaluate(&records, CRITERION_9_EXEMPTIONS, Some(ws.as_str()));
+    // 0.51 small item B: a record carries one evidenced row per exit criterion, the criteria being the cycle document's own table.
+    let Some(cycle) = crate::read_file(NAME, "docs/src/releasing/v0-release-cycle.md") else {
+        return ExitCode::FAILURE;
+    };
+    let ec = exit_criteria::evaluate(&records, &cycle, EXIT_CRITERIA_EXEMPTIONS);
     match evaluate(&Inputs {
         records: &records,
         changelog: &changelog,
         workspace_version: &ws,
         workflow: &workflow,
     }) {
-        Ok(r) if c9.is_ok() => {
+        Ok(r) if c9.is_ok() && ec.is_ok() => {
             let c = c9.as_ref().unwrap();
+            let e = ec.as_ref().unwrap();
             println!(
                 "{NAME}: PASS ({} release records, each with a CHANGELOG section; {} released sections from the derived floor {} each with a record; \
                  {WORKFLOW_PATH} triggers on exactly the bare tag filter, holds `contents: write` once in a job that needs `verify`, and pins every \
@@ -73,6 +80,22 @@ pub fn check() -> ExitCode {
                 c.below_floor.len(),
                 c.below_floor.last().map(String::as_str).unwrap_or("?"),
             );
+            println!(
+                "{NAME}: exit criteria -- the cycle document lists {} criteria; of the {} records at or above the derived floor {} (the first to carry every \
+                 row with an evidence cell), {} carry the whole table and {} are exempt by name: {}; the {} below it are not asked. NOT covered: that an \
+                 evidence cell is true or is real command output, or that a row's command was run -- a machine can see an empty cell, not a made-up one",
+                e.criteria,
+                e.records - e.below_floor,
+                e.floor,
+                e.carrying,
+                e.exempt.len(),
+                e.exempt
+                    .iter()
+                    .map(|(v, why)| format!("{v} ({why})"))
+                    .collect::<Vec<_>>()
+                    .join("; "),
+                e.below_floor,
+            );
             ExitCode::SUCCESS
         }
         r => {
@@ -85,6 +108,11 @@ pub fn check() -> ExitCode {
             if let Err(problems) = &c9 {
                 for p in problems {
                     eprintln!("  criterion 9: {p}");
+                }
+            }
+            if let Err(problems) = &ec {
+                for p in problems {
+                    eprintln!("  exit criteria: {p}");
                 }
             }
             ExitCode::FAILURE
@@ -102,3 +130,22 @@ const CRITERION_9_EXEMPTIONS: &[Exemption<'static>] = &[Exemption {
              cannot distinguish them. A released record is not rewritten: the gap is E-137 (CLOSED as a record), and this \
              exemption goes stale -- and the gate fails -- the day the record names both runs",
 }];
+
+/// **Records at or above the derived floor that do not carry the exit-criteria table, by version and reason** (0.51 small item B). The
+/// same shape as `CRITERION_9_EXEMPTIONS`: hand-written, a reason each, a stale entry fails. Released records are not rewritten, so the
+/// two that dropped the table are named here and not back-filled -- figures reconstructed afterwards are the opposite of the rule's
+/// purpose. **The erratum that records this is the architect's to file and is not cited here until it exists**: a gate must not assert a
+/// register entry that is not in the register.
+const EXIT_CRITERIA_EXEMPTIONS: &[TableExemption<'static>] = &[
+    TableExemption {
+        version: "0.49.0",
+        reason: "its `## Exit criteria` section is prose naming three criteria and carries no table; a released record is not rewritten and a \
+                 table reconstructed afterwards is the opposite of what the rule is for. Goes stale -- and the gate fails -- the day the record carries the table",
+    },
+    TableExemption {
+        version: "0.50.0",
+        reason: "its `## Exit criteria` section is prose beginning \"All twelve are met. The ones worth naming:\" and naming three, and carries no table \
+                 -- the project's word for twelve and the evidence for three, one of the nine unshown (criterion 3) not met. A released record is not \
+                 rewritten. Goes stale -- and the gate fails -- the day the record carries the table",
+    },
+];

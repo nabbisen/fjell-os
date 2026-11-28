@@ -42,23 +42,30 @@ All four must hold before beginning:
 
 ## Exit criteria — all required before the tag
 
-**Which of these `release-rehearsal` covers, and which it does not (E-139).** The runner runs the
-twelve **gates**; these are twelve **criteria**, and the two sets are not the same. It covers
-**three** of them: **4** and **6** in full, and **5** when QEMU is present. It does **not** run the
-other **nine** — 1, 2, 3, 7, 8, 9, 10, 11 and 12 — which are commands or reads a person performs.
-**A green gate table is three of twelve**, and the `Runner` column below says so per row rather than
-leaving it to be inferred.
+**Which of these `release-rehearsal` covers, and which it does not (E-139).** The runner runs *gates*; these are
+*criteria*, and the two sets are not the same. **A green gate table is not the cut verified.** The runner now says so
+itself: beside its matrix it prints *"What this run covers"* -- the criteria it ran, and **every criterion it did not,
+by number and name, derived from this table** -- and its closing line reads *"NOT THE CUT VERIFIED"*. The `Runner`
+column below is the same claim in the document, and a test holds the two equal in both directions (a criterion the
+column says the runner runs and the code does not, or the reverse, fails). **This paragraph states no count**: the
+one it used to carry (*"three of twelve"*) was a figure a person typed, and it was already wrong about criterion 4.
+
+**Criterion 4 is covered only partly, and that is stated rather than rounded up.** Its evidence is `cargo xtask test-all
+--no-qemu`, which runs **six** tiers; the runner's Gates 1, 2 and 3 run three of them (host-lib, unsafe-audit,
+mmio-audit). The host-bins, proptest and repro-check tiers are `test-all`'s, run by a person. *(The 0.50 text said the
+runner covers criterion 4 "in full"; counting the tiers against the gates is what showed it does not.)*
 
 *Added 2026-11-27 at the 0.50.0 cut, where **criterion 3 was simply not run**: `cargo fmt --all
 --check` had been red since that milestone's first line, every gate and tier was green, and CI found
-it after the tag was pushed — which refused the release, correctly. **E-139.***
+it after the tag was pushed -- which refused the release, correctly. **E-139.** Criterion 3 is Gate 13 of the runner
+from 0.51.*
 
 | # | Criterion | Evidence | Runner |
 |---|---|---|---|
 | 1 | Workspace resolves | `cargo metadata --no-deps` exit 0 | by hand |
 | 2 | Build clean | `cargo xtask build`, warning count recorded | by hand |
-| 3 | Formatting | `cargo fmt --all --check` exit 0 | **by hand — no gate runs this** |
-| 4 | Host tiers | `cargo xtask test-all --no-qemu` | by `release-rehearsal` (Gate 1) |
+| 3 | Formatting | `cargo fmt --all --check` exit 0 | by `release-rehearsal` (Gate 13) |
+| 4 | Host tiers | `cargo xtask test-all --no-qemu` | **partly** by `release-rehearsal` (Gates 1-3: three of the six tiers); host-bins, proptest and repro-check by hand |
 | 5 | QEMU tiers | `cargo xtask test-all` | by `test-all` when QEMU is present |
 | 6 | Mechanical gates | `cargo xtask release-rehearsal`, full gate table recorded | **is** `release-rehearsal` |
 | 7 | CHANGELOG entry | present, version and date correct | by hand (`release-records` checks the pairing, not the content) |
@@ -67,6 +74,41 @@ it after the tag was pushed — which refused the release, correctly. **E-139.**
 | 10 | Toolchain currency | `rustup check` vs `rust-toolchain.toml`; pin, current stable and the gap recorded; >3 minor versions behind blocks the tag | by hand (needs the network) |
 | 11 | Advisories read | the release commit's `dependency-advisories` job: run id, conclusion, packages checked per lockfile, and the advisory database's commit and date — no more than 7 days old at the cut; the advisory register's count, from Gate 12 | by hand (needs the network) |
 | 12 | Action currency read | every `uses:` pin in `.github/workflows/` compared against its action's current major upstream; each pin, the current major and the gap recorded. **A pin whose runtime upstream has removed blocks the tag**; one merely behind is recorded and does not. Currency needs the network, so this is a criterion and not a subcheck — and it is the only thing that looks (E-113) | by hand (needs the network) |
+
+### CI jobs — where each is read
+
+*The census behind E-139, kept equal to `.github/workflows/ci.yml` by the `ci-census` subcheck of `consistency-check`: a job
+added to `ci.yml` and not classified here fails Gate 12, so the gap between what CI runs and what a cut runs is a stated
+boundary and not a discovery at the next cut.* Each job is one of: **gate** (a `release-rehearsal` gate runs the same thing),
+**tier** (a `test-all` tier does), **by hand, local** (a person runs it under an exit criterion), **can be local** (*no local run
+today, and one could be -- an open item, listed by the check on every run, never a pass*), or **criterion 9** (cannot run locally:
+it needs the network, a nightly toolchain, minutes of budget, or it publishes -- so it is **read from the CI run**). A `gate` or
+`tier` counterpart is verified against the runners' sources. Whether a local command is *equivalent* to its CI job is a judgement
+the table does not make for you.
+
+| Job | Class | Local counterpart, or why none |
+|---|---|---|
+| `ci-format` | gate | `Gate 13` (`cargo fmt --all --check`; exit criterion 3) |
+| `ci-check` | can be local | `cargo check` over a **hand-written `-p` list** in `ci.yml` (22 crates, three of them bare-metal crates checked for the host). A gate must *derive* that list, not copy it -- Gate 1 once held a second copy of its command and went red alone (0.45.0 cut) -- so folding it in is a design change, not a line. 0.4 s warm |
+| `ci-cross-check` | by hand, local | `cargo xtask build` (exit criterion 2) builds the same kernel and services for `riscv64gc-unknown-none-elf` |
+| `ci-test-lib` | tier | `01-host-lib` (also `Gate 1`) |
+| `ci-cross-check-services` | by hand, local | `cargo xtask build` (exit criterion 2) |
+| `ci-docs` | gate | `Gate 14` (`cd docs && mdbook build`) |
+| `ci-dependency-advisories` | criterion 9 | reads the network and a database no more than 7 days old; exit criterion 11 |
+| `ci-pages` | criterion 9 | **publishes** (`pages: write`); the one *publishing* job, recorded rather than blocking (above) |
+| `ci-qemu-smoke` | tier | `smoke tiers` |
+| `ci-negative-matrix` | tier | `negative tiers` (it only derives the category list the next job fans out over) |
+| `ci-qemu-negative` | tier | `negative tiers` |
+| `ci-proptest` | tier | `02-proptest` |
+| `ci-unsafe-audit` | tier | `03-unsafe-audit` (also `Gate 2`) |
+| `ci-host-bins` | tier | `01b-host-bins` |
+| `ci-repro-check` | tier | `03b-repro-check` |
+| `ci-arm64-check` | can be local | `cargo check -p fjell-arch-arm64 --target aarch64-unknown-none -Z build-std`: the `aarch64-unknown-none` target is **not installed** by `rust-toolchain.toml` (`targets` lists only `riscv64gc-unknown-none-elf`), so a local run first needs the target added there |
+| `ci-qemu-v07` | tier | `smoke tiers` |
+| `ci-fuzz-build` | criterion 9 | needs a nightly toolchain; runs on schedule and on dispatch |
+| `ci-fuzz-run` | criterion 9 | needs a nightly toolchain and 300 s of fuzzing per target; skipped on push |
+| `ci-miri` | criterion 9 | needs a nightly toolchain; skipped on push |
+| `ci-verus` | gate | `Gate 10` (`verus-check --release-required`; the job runs `--all-pilot`) |
 
 **Criterion 8 includes re-opening two documents by hand, not just running a
 gate.** [`docs/src/releasing/v1-limitations.md`](./v1-limitations.md)

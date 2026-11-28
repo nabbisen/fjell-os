@@ -47,6 +47,8 @@
 //!     `Allow` rights, evaluated rather than text-matched (0.46 small item C)
 //!   - `syscall-doc` — the Syscall Reference's table and `kernel.md`'s group table agree with `SyscallNumber`: a row naming no variant,
 //!     a variant no row names, a wrong number, an alias that is not a wrapper or reaches another syscall (RFC-0.50-002)
+//!   - `ci-census` — every `ci.yml` job is classified in the cycle document's census (a gate, a tier, by hand, can-be-local, or read at
+//!     criterion 9), and a `gate`/`tier` counterpart is verified against the runners' sources (0.51 small item A, E-139)
 //!   - `service-table` — `services.md`'s service table names every program under `crates/services/` and `crates/drivers/`, and only those
 //!     (a set comparison; RFC-0.50-002 D5)
 //!   - `dead-tests` — a bare-metal crate's binary contains no `#[test]`/`#[cfg(test)]`: the host cannot compile one, so it would report
@@ -73,6 +75,7 @@ mod authority_funnel_gate;
 mod book_structure;
 mod bootstrap_leases_gate; // RFC-0.48-001: the subcheck's file-reading half (logic is in the lib) // RFC-0.47-001: the subcheck's file-reading half (logic is in the lib)
 mod capability_topology;
+mod ci_census_gate; // 0.51 small item A: the subcheck's file-reading half (logic is in the lib)
 mod ci_test_jobs;
 mod citation;
 mod closed_erratum_prose; // RFC-0.41-005: prose that still asserts a closed erratum
@@ -190,6 +193,8 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     ("dead-tests", dead_tests_gate::check),
     // RFC-0.50-002 D5: every program under crates/services/ and crates/drivers/ is a row of services.md's table, and every row is a program.
     ("service-table", service_table_gate::check),
+    // 0.51 small item A (E-139): every ci.yml job is classified in the cycle document's census; what has no local counterpart is a stated boundary.
+    ("ci-census", ci_census_gate::check),
 ];
 
 #[cfg(test)]

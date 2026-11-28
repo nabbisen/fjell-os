@@ -1,14 +1,77 @@
 //! Release rehearsal — RFC-v0.16-008.
 //!
 //! Runs the mechanical v1.0 tag gates and prints a PASS/FAIL matrix: gates
-//! 1–8, 10, 11, and 12 (RFC-v0.22-001 added Gate 12). Gate 9 (release-notes
+//! 1–8, 10, 11, and 12 (RFC-v0.22-001 added Gate 12), 13 (formatting) and 14 (the book builds). Gate 9 (release-notes
 //! limitations section) is a human checklist item and is reported as a
 //! manual reminder, not auto-checked.
+//!
+//! **A green matrix is not the cut verified, and the runner says so (0.51 small item A, E-139).** The gates are not the exit criteria:
+//! [`COVERS`] is the one place that says which criteria this runner runs, a test holds it equal to the cycle document's *Runner* column in
+//! both directions, and the block printed beside the matrix names every criterion it does **not** run, by number, from that document.
 //!
 //! This does not apply any tag. The v1.0.0 tag remains owner/architect
 //! gated; this command only produces the evidence that the gates pass.
 
 use std::process::{Command, ExitCode};
+
+/// One exit criterion this runner runs. **The criteria are the cycle document's** (`docs/src/releasing/v0-release-cycle.md`); this is only
+/// which of them the runner covers, and the test `covers_equals_the_cycle_documents_runner_column` fails if the two disagree in either direction.
+pub(crate) struct Cover {
+    pub criterion: u32,
+    /// `None`: the criterion is covered in full. `Some(what)`: **partly**, and `what` is the part this runner does not run.
+    pub partly: Option<&'static str>,
+    /// What runs it, for the printed block.
+    pub by: &'static str,
+}
+
+/// The exit criteria this runner runs. Written next to the gates so that a gate added or removed is edited beside the claim it changes.
+pub(crate) const COVERS: &[Cover] = &[
+    Cover {
+        criterion: 3,
+        partly: None,
+        by: "Gate 13 (`cargo fmt --all --check`)",
+    },
+    Cover {
+        criterion: 4,
+        // `cargo xtask test-all --no-qemu` runs six tiers (`test_all::FIXED_TIER_IDS`); Gates 1, 2 and 3 are three of them. The 0.50 text said the
+        // runner covers criterion 4 "in full"; counting the tiers against the gates showed it does not.
+        partly: Some(
+            "the host-bins, proptest and repro-check tiers (`cargo xtask test-all --no-qemu` runs all six; Gates 1-3 run host-lib, unsafe-audit and mmio-audit)",
+        ),
+        by: "Gates 1, 2 and 3",
+    },
+    Cover {
+        criterion: 6,
+        partly: None,
+        by: "this runner",
+    },
+];
+
+/// The coverage block: what this runner ran, and **what it did not**, by criterion number and name, derived from the cycle document.
+/// `None` when the document's table cannot be read -- the caller must then fail, because a runner that cannot say what it leaves out must not
+/// print a green line.
+pub(crate) fn coverage_block(cycle: &str) -> Option<String> {
+    let table = fjell_consistency_check::exit_criteria::criteria_table(cycle)?;
+    let covered = |n: u32| COVERS.iter().find(|c| c.criterion == n);
+    let mut ran: Vec<String> = Vec::new();
+    let mut not_run: Vec<String> = Vec::new();
+    for (n, name, _) in &table {
+        match covered(*n) {
+            Some(c) => ran.push(match c.partly {
+                None => format!("{n} {name} (by {})", c.by),
+                Some(missing) => format!("{n} {name} (PARTLY, by {}; NOT run: {missing})", c.by),
+            }),
+            None => not_run.push(format!("{n} {name}")),
+        }
+    }
+    Some(format!(
+        "  This runner ran {} of the cycle's {} exit criteria: {}.\n  It did NOT run, and a green matrix says nothing about: {}.\n  Each of those is a command or a read a person performs, with its real output in the release record (docs/src/releasing/v0-release-cycle.md).",
+        ran.len(),
+        table.len(),
+        ran.join("; "),
+        not_run.join("; ")
+    ))
+}
 
 struct Gate {
     id: &'static str,
@@ -290,6 +353,31 @@ pub fn cmd_release_rehearsal(_args: &[String]) -> ExitCode {
         (ok, detail)
     }));
 
+    // Gate 13 — formatting (exit criterion 3, which no gate ran until 0.51: E-139). The exit status is the verdict.
+    gates.push(run_gate("13", "Formatting (cargo fmt --check)", || {
+        let (ok, _out) = sh_status(&["cargo", "fmt", "--all", "--check"]);
+        (ok, "cargo fmt --all --check (exit criterion 3)".into())
+    }));
+
+    // Gate 14 — the book builds (`ci-docs`'s one command). Its tool is the project's pinned mdBook (`docs/MDBOOK.lock`); **a missing mdbook is a
+    // FAIL, not a skip**: a gate that silently does not run reads as a pass, which is the shape this milestone exists to remove.
+    gates.push(run_gate("14", "Book builds (mdbook build)", || {
+        let version = sh(&["mdbook", "--version"]);
+        if version.trim().is_empty() {
+            return (
+                false,
+                "`mdbook` is not installed: install the version in docs/MDBOOK.lock; a missing tool is a failure, not a skip".into(),
+            );
+        }
+        let ok = Command::new("mdbook")
+            .arg("build")
+            .current_dir("docs")
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false);
+        (ok, format!("`cd docs && mdbook build` ({})", version.trim()))
+    }));
+
     // ── Matrix ────────────────────────────────────────────────────────────────
     println!("\n=== Gate matrix ===");
     let mut all_pass = true;
@@ -394,8 +482,25 @@ pub fn cmd_release_rehearsal(_args: &[String]) -> ExitCode {
         g12_names.join(", ")
     );
 
+    // The coverage block, in the same block as the table and on BOTH outcomes: a runner that cannot say what it leaves out does not get to
+    // print a green line (E-139: "ALL MECHANICAL GATES PASS" was read as "the cut is verified" when it was three criteria of twelve).
+    let cycle =
+        std::fs::read_to_string("docs/src/releasing/v0-release-cycle.md").unwrap_or_default();
+    println!("\n=== What this run covers ===");
+    match coverage_block(&cycle) {
+        Some(block) => println!("{block}"),
+        None => {
+            all_pass = false;
+            println!(
+                "  [FAIL] cannot read the exit-criteria table in docs/src/releasing/v0-release-cycle.md, so this run cannot say which criteria it leaves out"
+            );
+        }
+    }
+
     if all_pass {
-        println!("\nRELEASE-REHEARSAL: ALL MECHANICAL GATES PASS");
+        println!(
+            "\nRELEASE-REHEARSAL: ALL MECHANICAL GATES PASS -- NOT THE CUT VERIFIED: \"What this run covers\" above lists the exit criteria it did not run."
+        );
         println!("v1.0.0 tag remains owner/architect-gated (gate 9 + explicit approval).");
         ExitCode::SUCCESS
     } else {
@@ -490,5 +595,151 @@ mod verus_marker_tests {
     fn a_candidate_log_appended_to_an_ordinary_one_adds_nothing() {
         let both = format!("{ORDINARY}{CANDIDATE}");
         assert_eq!(verus_marker_counts(&both), verus_marker_counts(ORDINARY));
+    }
+}
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::*;
+
+    fn cycle_doc() -> String {
+        std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../docs/src/releasing/v0-release-cycle.md"),
+        )
+        .unwrap()
+    }
+
+    /// **The two claims about what the runner covers are one claim, checked.** The cycle document's *Runner* column says which criteria
+    /// `release-rehearsal` runs; [`COVERS`] says it in code. A criterion the document says the runner runs and the code does not (or the
+    /// reverse) is exactly E-139's shape -- a table that reads as coverage while a gate is absent -- so each direction fails, and `partly` in
+    /// code must be `partly` in the document.
+    #[test]
+    fn covers_equals_the_cycle_documents_runner_column() {
+        let table = fjell_consistency_check::exit_criteria::criteria_table(&cycle_doc())
+            .expect("the cycle's table");
+        for (n, name, runner) in &table {
+            let doc_says = runner.contains("release-rehearsal");
+            let code = COVERS.iter().find(|c| c.criterion == *n);
+            assert_eq!(
+                doc_says,
+                code.is_some(),
+                "criterion {n} ({name}): the document's Runner cell is {runner:?} and COVERS says {}",
+                if code.is_some() {
+                    "covered"
+                } else {
+                    "not covered"
+                }
+            );
+            if let Some(c) = code {
+                assert_eq!(
+                    c.partly.is_some(),
+                    runner.to_lowercase().contains("partly"),
+                    "criterion {n}: `partly` must agree between code and document ({runner:?})"
+                );
+            }
+        }
+        for c in COVERS {
+            assert!(
+                table.iter().any(|(n, _, _)| *n == c.criterion),
+                "COVERS names criterion {} and the cycle document has no such row",
+                c.criterion
+            );
+        }
+    }
+
+    /// The block names what was NOT run, by number and name, from the document -- and a criterion added to the document appears in it without
+    /// anyone editing the runner.
+    #[test]
+    fn the_coverage_block_names_every_criterion_it_does_not_run_and_follows_the_document() {
+        let b = coverage_block(&cycle_doc()).unwrap();
+        for n in [1, 2, 5, 7, 8, 9, 10, 11, 12] {
+            assert!(
+                b.contains(&format!("{n} ")),
+                "criterion {n} must be listed as not run: {b}"
+            );
+        }
+        assert!(
+            b.contains("3 Formatting (by Gate 13")
+                && b.contains("6 Mechanical gates (by this runner)"),
+            "{b}"
+        );
+        assert!(
+            b.contains("4 Host tiers (PARTLY")
+                && b.contains("NOT run: the host-bins, proptest and repro-check"),
+            "{b}"
+        );
+        let more = cycle_doc().replacen(
+            "| 12 |",
+            "| 13 | A new criterion | `cmd` | by hand |\n| 12 |",
+            1,
+        );
+        assert!(
+            coverage_block(&more)
+                .unwrap()
+                .contains("13 A new criterion"),
+            "the block is derived, not typed"
+        );
+        assert!(
+            coverage_block("no table here").is_none(),
+            "a runner that cannot read the table must not print a green line"
+        );
+    }
+
+    /// **A claim that a gate covers a criterion must be a gate the runner runs.** `COVERS` says *"Gate 13"* covers criterion 3; nothing else ties
+    /// that sentence to a `run_gate("13", ..)` call, so deleting the gate would leave the document, the table and the printed block all saying
+    /// criterion 3 is covered -- E-139 again, with the lie written down. Each `Gate N` a `Cover` names must be run by the runner's own source.
+    /// **Only the runner's code is searched** (everything before this test module): this module's assertions contain the very strings they look
+    /// for, so scanning the whole file would find them in the test and pass whatever the runner does -- the lesson RFC-0.50-004 names.
+    #[test]
+    fn every_gate_a_cover_names_is_run_by_the_runner() {
+        let code = include_str!("release_rehearsal.rs")
+            .split("#[cfg(test)]\nmod coverage_tests")
+            .next()
+            .unwrap();
+        let mut named = 0;
+        for c in COVERS {
+            let mut words =
+                c.by.split(|ch: char| !ch.is_ascii_alphanumeric())
+                    .peekable();
+            let mut in_gates = false;
+            while let Some(w) = words.next() {
+                if w == "Gate" || w == "Gates" {
+                    in_gates = true;
+                    continue;
+                }
+                if in_gates && !w.is_empty() && w.chars().all(|ch| ch.is_ascii_digit()) {
+                    named += 1;
+                    // `run_gate("N"` only: the text `Gate N ` also appears in `COVERS`'s own `by` strings and in comments, which are in this
+                    // same non-test code, so accepting it would let the claim vouch for itself (the first version did, and stayed GREEN when the
+                    // gate was renamed). Every gate `COVERS` names is run through `run_gate`.
+                    assert!(
+                        code.contains(&format!("run_gate(\"{w}\"")),
+                        "criterion {} is claimed covered by Gate {w}, and the runner's code does not run a Gate {w}",
+                        c.criterion
+                    );
+                } else if !w.is_empty() && !matches!(w, "and" | "cargo" | "fmt" | "all" | "check") {
+                    in_gates = false;
+                }
+            }
+        }
+        assert!(
+            named >= 4,
+            "the test saw only {named} gate names in COVERS (3; 1, 2, 3): it is not reading them"
+        );
+    }
+
+    /// Criterion 4 is `cargo xtask test-all --no-qemu`, which is `test_all::FIXED_TIER_IDS`; Gates 1-3 are three of its six. The `partly` text
+    /// is a count, and a count a person types is the thing that drifts, so this holds it to the tier list.
+    #[test]
+    fn criterion_4_is_partly_covered_because_three_of_six_tiers_are_gates() {
+        assert_eq!(
+            crate::test_all::FIXED_TIER_IDS.len(),
+            6,
+            "the `partly` text for criterion 4 names the tiers the runner leaves out; update both"
+        );
+        for tier in ["01b-host-bins", "02-proptest", "03b-repro-check"] {
+            assert!(crate::test_all::FIXED_TIER_IDS.contains(&tier), "{tier}");
+        }
     }
 }
