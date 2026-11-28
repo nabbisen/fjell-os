@@ -446,6 +446,126 @@ fn check_alias(
     }
 }
 
+// ── the error tables (0.51: RFC-0.51-002 R2) ────────────────────────────────────────────────────────────────────────────────────────────
+//
+// `SysError` is the ABI's other enumerated surface, and its two documented tables had drifted exactly as the syscall tables had: the inventory
+// stopped at `-33` and the reference at `-5` while the enum grew to 29 values -- found when a new pair of codes (`MmioQuotaExceeded`,
+// `MmioTableFull`) had nowhere to be documented *because the table was not complete to begin with*. Each table is held to the enum: every
+// variant, **with its value**, and no row for a variant that does not exist.
+
+/// `Name = value,` lines inside `pub enum SysError { ... }`.
+pub fn parse_error_enum(src: &str) -> Vec<(String, i64)> {
+    let mut in_enum = false;
+    let mut out = Vec::new();
+    for line in src.lines() {
+        let t = line.trim();
+        if !in_enum {
+            if t.starts_with("pub enum SysError") {
+                in_enum = true;
+            }
+            continue;
+        }
+        if t == "}" {
+            break;
+        }
+        if t.starts_with("//") {
+            continue;
+        }
+        if let Some((name, rest)) = t.split_once('=') {
+            let name = name.trim();
+            let value = rest.trim().trim_end_matches(',').trim();
+            if name.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+                && name.chars().all(|c| c.is_ascii_alphanumeric())
+                && let Ok(v) = value.parse::<i64>()
+            {
+                out.push((name.to_string(), v));
+            }
+        }
+    }
+    out
+}
+
+/// `(value, Name)` for each row of an **error table**: the table whose header row is `| Code | Name | ...` or `| Value | Name | ...`. Scoped to
+/// that table because the same documents carry other tables of the same shape (`| 100 | \`IrqBind\` | ... |`, a syscall row).
+pub fn parse_error_rows(doc: &str) -> Vec<(i64, String)> {
+    let mut in_table = false;
+    let mut out = Vec::new();
+    for line in doc.lines() {
+        if !line.trim_start().starts_with('|') {
+            in_table = false;
+            continue;
+        }
+        let c = cells(line);
+        if matches!(c.first().map(String::as_str), Some("Code" | "Value"))
+            && c.get(1).map(String::as_str) == Some("Name")
+        {
+            in_table = true;
+            continue;
+        }
+        if !in_table || c.len() < 3 {
+            continue;
+        }
+        let Ok(v) = c[0].parse::<i64>() else { continue };
+        let name = c[1].trim_matches('`');
+        if c[1] != name && name.chars().next().is_some_and(|x| x.is_ascii_uppercase()) {
+            out.push((v, name.to_string()));
+        }
+    }
+    out
+}
+
+#[derive(Debug)]
+pub struct ErrorReport {
+    pub variants: usize,
+    pub tables: usize,
+}
+
+/// Hold each `(path, text)` table to the enum in `error_rs`.
+pub fn evaluate_errors(error_rs: &str, docs: &[(&str, &str)]) -> Result<ErrorReport, Vec<String>> {
+    let variants = parse_error_enum(error_rs);
+    if variants.is_empty() {
+        return Err(vec![
+            "crates/fjell-abi/src/error.rs: no `SysError` variants found".into(),
+        ]);
+    }
+    let mut problems = Vec::new();
+    for (path, text) in docs {
+        let rows = parse_error_rows(text);
+        if rows.is_empty() {
+            problems.push(format!("{path}: no error-code rows found (`| <value> | `Name` | ... |`): a table that was renamed or removed is a failure, not a pass over nothing"));
+            continue;
+        }
+        let mut seen = BTreeSet::new();
+        for (v, name) in &rows {
+            if !seen.insert(name.as_str()) {
+                problems.push(format!("{path}: `{name}` has two rows"));
+            }
+            match variants.iter().find(|(n, _)| n == name) {
+                None => problems.push(format!("{path}: row `{name}` names no `SysError` variant")),
+                Some((_, ev)) if ev != v => problems.push(format!(
+                    "{path}: row `{name}` says {v} and the enum says {ev}"
+                )),
+                Some(_) => {}
+            }
+        }
+        for (n, v) in &variants {
+            if !seen.contains(n.as_str()) {
+                problems.push(format!(
+                    "{path}: `{n}` ({v}) is a `SysError` variant and no row names it"
+                ));
+            }
+        }
+    }
+    if problems.is_empty() {
+        Ok(ErrorReport {
+            variants: variants.len(),
+            tables: docs.len(),
+        })
+    } else {
+        Err(problems)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -647,6 +767,81 @@ mod tests {
             kernel_doc: &kernel,
             wrappers: &w,
         });
+        assert!(r.is_ok(), "{:#?}", r.err());
+    }
+
+    // ── the error tables ─────────────────────────────────────────────────────────
+    const ERR_RS: &str = "pub enum SysError {\n    /// ok\n    Ok = 0,\n    InvalidArg = -2,\n    NoMemory = -30,\n    MmioTableFull = -46,\n}\n";
+    const ERR_DOC: &str = "| Code | Name | Meaning |\n|---|---|---|\n| 0 | `Ok` | x |\n| -2 | `InvalidArg` | x |\n| -30 | `NoMemory` | x |\n| -46 | `MmioTableFull` | x |\n\n| Number | Syscall | Notes |\n|---|---|---|\n| 0 | `Yield` | a syscall table of the same shape: not an error row |\n";
+
+    #[test]
+    fn a_complete_error_table_passes_and_a_syscall_row_is_not_an_error_row() {
+        let r = evaluate_errors(ERR_RS, &[("a.md", ERR_DOC)]).unwrap();
+        assert_eq!((r.variants, r.tables), (4, 1));
+    }
+
+    #[test]
+    fn a_variant_no_row_names_a_ghost_row_a_wrong_value_and_a_duplicate_each_fail() {
+        let missing = ERR_DOC.replace("| -46 | `MmioTableFull` | x |\n", "");
+        assert!(
+            evaluate_errors(ERR_RS, &[("a.md", &missing)])
+                .unwrap_err()
+                .iter()
+                .any(|e| e
+                    .contains("`MmioTableFull` (-46) is a `SysError` variant and no row names it"))
+        );
+        let ghost = ERR_DOC.replace(
+            "| -46 | `MmioTableFull` | x |\n",
+            "| -46 | `MmioTableFull` | x |\n| -99 | `NoSuchError` | x |\n",
+        );
+        assert!(
+            evaluate_errors(ERR_RS, &[("a.md", &ghost)])
+                .unwrap_err()
+                .iter()
+                .any(|e| e.contains("`NoSuchError` names no `SysError` variant"))
+        );
+        let wrong = ERR_DOC.replace("| -46 |", "| -47 |");
+        assert!(
+            evaluate_errors(ERR_RS, &[("a.md", &wrong)])
+                .unwrap_err()
+                .iter()
+                .any(|e| e.contains("says -47 and the enum says -46"))
+        );
+        let dup = ERR_DOC.replace(
+            "| -2 | `InvalidArg` | x |\n",
+            "| -2 | `InvalidArg` | x |\n| -2 | `InvalidArg` | x |\n",
+        );
+        assert!(
+            evaluate_errors(ERR_RS, &[("a.md", &dup)])
+                .unwrap_err()
+                .iter()
+                .any(|e| e.contains("`InvalidArg` has two rows"))
+        );
+    }
+
+    #[test]
+    fn an_error_table_that_cannot_be_found_is_a_failure_not_a_pass() {
+        assert!(
+            evaluate_errors(ERR_RS, &[("a.md", "# nothing here\n")]).unwrap_err()[0]
+                .contains("no error-code rows found")
+        );
+        assert!(evaluate_errors("pub enum Other {}", &[("a.md", ERR_DOC)]).is_err());
+    }
+
+    #[test]
+    fn the_real_error_tables_agree_with_the_enum() {
+        let (e, inv, refd) = (
+            real("crates/fjell-abi/src/error.rs"),
+            real("docs/src/abi/v0.1-inventory.md"),
+            real("docs/src/reference/syscall-abi.md"),
+        );
+        let r = evaluate_errors(
+            &e,
+            &[
+                ("docs/src/abi/v0.1-inventory.md", &inv),
+                ("docs/src/reference/syscall-abi.md", &refd),
+            ],
+        );
         assert!(r.is_ok(), "{:#?}", r.err());
     }
 }

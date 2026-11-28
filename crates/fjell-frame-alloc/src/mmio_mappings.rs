@@ -14,14 +14,9 @@
 
 use fjell_abi::task::TaskId;
 
-/// Capacity: **64**. *Re-measured after the first boot with 16 failed* (the `net-absent` and `store` profiles went red): the RFC
-/// counted call sites, not calls. `driver-virtio-net` and `storaged` each scanned **all eight virtio transports and mapped every
-/// one**, and `driver-uart` maps one: **up to 17 live mappings in an ordinary boot**, before `neg-test`'s scenario adds its own.
-/// 64 leaves room for a few more drivers; the table is ~40 bytes an entry, 2.5 KiB. *(Since 0.50 -- RFC-0.50-003 -- `storaged`
-/// scans from the highest transport down and releases each one that is not blk, so it holds **one**, and a boot's steady state is
-/// **2** live mappings against the **9** it held before; `driver-virtio-net` exits inside its scan, so the table reclaims its eight
-/// at exit and it is left alone.)*
-pub const MAX_MMIO_MAPPINGS: usize = 64;
+/// The capacity and the per-owner share live in `fjell_abi::mmio` (so services derive their bounds from them, not from a second literal);
+/// this table enforces them. See there for how both numbers were measured.
+pub use fjell_abi::mmio::{MAX_MMIO_MAPPINGS, MAX_MMIO_MAPPINGS_PER_OWNER};
 
 /// One live mapping.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,7 +36,10 @@ pub struct MmioMapping {
 /// Why a reservation was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MmioMapError {
-    /// All [`MAX_MMIO_MAPPINGS`] entries are in use.
+    /// This **owner** already holds [`MAX_MMIO_MAPPINGS_PER_OWNER`] entries (RFC-0.51-002): its own share is spent, whatever the table has
+    /// left. Checked **before** [`MmioMapError::Full`], so an owner at its share *and* a full table is told the thing it can act on.
+    OwnerQuota,
+    /// All [`MAX_MMIO_MAPPINGS`] entries are in use, by anyone: **the system** is out.
     Full,
     /// `(owner, user_va)` is already recorded: a second record for one address would let either unmap the other's.
     Duplicate,
@@ -70,6 +68,11 @@ impl MmioMappingTable {
             .any(|e| e.owner == m.owner && e.user_va == m.user_va)
         {
             return Err(MmioMapError::Duplicate);
+        }
+        // The owner's share, counted on the **whole** `TaskId` (index and generation): a slot's next occupant starts with none, and is not
+        // charged for what its predecessor held (`release_task` clears by the same whole id).
+        if self.held_by(m.owner) >= MAX_MMIO_MAPPINGS_PER_OWNER {
+            return Err(MmioMapError::OwnerQuota);
         }
         let slot = self
             .entries
@@ -105,6 +108,15 @@ impl MmioMappingTable {
             }
         }
         n
+    }
+
+    /// How many entries `owner` holds (the whole `TaskId` is matched).
+    pub fn held_by(&self, owner: TaskId) -> usize {
+        self.entries
+            .iter()
+            .flatten()
+            .filter(|e| e.owner == owner)
+            .count()
     }
 
     /// Entries in use.
@@ -164,15 +176,138 @@ mod tests {
         );
     }
 
+    /// Fill the table with `N` owners at their full share (owner ids start at `first`), returning the owners.
+    fn fill_with_owners<const N: usize>(t: &mut MmioMappingTable, first: u16) -> [TaskId; N] {
+        core::array::from_fn(|o| {
+            let id = TaskId::new(first + o as u16, 0);
+            for k in 0..MAX_MMIO_MAPPINGS_PER_OWNER {
+                t.reserve(m(id, 0x7000_0000 + k * 0x1000)).unwrap();
+            }
+            id
+        })
+    }
+
+    /// **The property E-138 asked for:** a holder at its share is refused `OwnerQuota` **while entries remain**, and a different owner's map
+    /// succeeds at the same instant -- one task cannot take the table from everyone else.
+    #[test]
+    fn a_holder_at_its_share_is_refused_while_entries_remain_and_another_owner_still_maps() {
+        let mut t = MmioMappingTable::new();
+        for k in 0..MAX_MMIO_MAPPINGS_PER_OWNER {
+            t.reserve(m(A, 0x7000_0000 + k * 0x1000)).unwrap();
+        }
+        assert_eq!(t.held_by(A), MAX_MMIO_MAPPINGS_PER_OWNER);
+        assert_eq!(t.reserve(m(A, 0x7100_0000)), Err(MmioMapError::OwnerQuota));
+        assert!(
+            t.used() <= MAX_MMIO_MAPPINGS - 48,
+            "entries remain: {} of {}",
+            t.used(),
+            MAX_MMIO_MAPPINGS
+        );
+        // a different owner is unaffected, at that very instant, and can take a scanner's eight
+        for k in 0..8 {
+            assert!(
+                t.reserve(m(B, 0x7000_0000 + k * 0x1000)).is_ok(),
+                "owner B's map {k}"
+            );
+        }
+        // giving one back restores exactly one of A's share
+        let (i, _) = t.find(A, 0x7000_0000).unwrap();
+        assert!(t.release(i));
+        assert!(t.reserve(m(A, 0x7100_0000)).is_ok());
+        assert_eq!(t.reserve(m(A, 0x7100_1000)), Err(MmioMapError::OwnerQuota));
+    }
+
+    /// **The system-out refusal is reachable only by several owners at their shares** (64 / 16 = four), and it is a *different* value from the
+    /// quota -- the two bounds are independent. This is the proof of `MmioTableFull`: a boot cannot reach it from one fixture.
+    #[test]
+    fn four_owners_at_their_shares_fill_the_table_and_a_fifth_is_refused_full_not_quota() {
+        let mut t = MmioMappingTable::new();
+        let owners: [TaskId; MAX_MMIO_MAPPINGS / MAX_MMIO_MAPPINGS_PER_OWNER] =
+            fill_with_owners(&mut t, 10);
+        assert_eq!(t.used(), MAX_MMIO_MAPPINGS);
+        let fifth = TaskId::new(99, 0);
+        assert_eq!(
+            t.reserve(m(fifth, 0x7000_0000)),
+            Err(MmioMapError::Full),
+            "the system is out, and the fifth holds nothing"
+        );
+        // an owner AT its share on a full table is told its own share first: the thing it can act on
+        assert_eq!(
+            t.reserve(m(owners[0], 0x7200_0000)),
+            Err(MmioMapError::OwnerQuota)
+        );
+        // a release makes room for the fifth, not for an owner still at its share
+        let (i, _) = t.find(owners[1], 0x7000_0000).unwrap();
+        assert!(t.release(i));
+        assert!(t.reserve(m(fifth, 0x7000_0000)).is_ok());
+        assert_eq!(
+            t.reserve(m(TaskId::new(98, 0), 0x7000_0000)),
+            Err(MmioMapError::Full)
+        );
+    }
+
+    /// The quota and the table are independent: an owner at 15 on a table with room is not refused at all; an owner at 15 on a table with
+    /// exactly one entry left still succeeds once, then is refused its share.
+    #[test]
+    fn the_quota_and_the_table_are_independent_bounds() {
+        let mut t = MmioMappingTable::new();
+        let owners: [TaskId; 3] = fill_with_owners(&mut t, 10); // 48 used
+        for k in 0..(MAX_MMIO_MAPPINGS_PER_OWNER - 1) {
+            t.reserve(m(A, 0x7000_0000 + k * 0x1000)).unwrap();
+        } // A holds 15; 63 used
+        assert_eq!(t.used(), MAX_MMIO_MAPPINGS - 1);
+        assert!(
+            t.reserve(m(A, 0x7300_0000)).is_ok(),
+            "15 -> 16 with one entry left"
+        );
+        assert_eq!(
+            t.reserve(m(A, 0x7300_1000)),
+            Err(MmioMapError::OwnerQuota),
+            "16 held, table now full: the share is reported first"
+        );
+        assert_eq!(t.used(), MAX_MMIO_MAPPINGS);
+        assert_eq!(owners.len(), 3);
+    }
+
+    /// The generation case: a slot's next occupant starts with a quota of zero -- it is not charged for what its predecessor held, and not
+    /// credited either.
+    #[test]
+    fn a_reused_slot_starts_with_an_empty_share_and_is_not_charged_for_its_predecessor() {
+        let mut t = MmioMappingTable::new();
+        let old = TaskId::new(5, 0);
+        for k in 0..MAX_MMIO_MAPPINGS_PER_OWNER {
+            t.reserve(m(old, 0x7000_0000 + k * 0x1000)).unwrap();
+        }
+        // the predecessor dies and its entries are released: the successor holds none
+        assert_eq!(t.release_task(old), MAX_MMIO_MAPPINGS_PER_OWNER);
+        let new = TaskId::new(5, 1);
+        assert_eq!(t.held_by(new), 0);
+        for k in 0..MAX_MMIO_MAPPINGS_PER_OWNER {
+            assert!(
+                t.reserve(m(new, 0x7000_0000 + k * 0x1000)).is_ok(),
+                "the successor's own share, map {k}"
+            );
+        }
+        // and when the predecessor's entries were NOT released (a leak), the successor is still charged only for its own
+        let mut t = MmioMappingTable::new();
+        for k in 0..MAX_MMIO_MAPPINGS_PER_OWNER {
+            t.reserve(m(old, 0x7000_0000 + k * 0x1000)).unwrap();
+        }
+        assert_eq!(
+            t.held_by(new),
+            0,
+            "the whole TaskId is counted: a stale entry of the old generation is not the new one's"
+        );
+        assert!(t.reserve(m(new, 0x7000_0000)).is_ok());
+    }
+
     #[test]
     fn a_full_table_refuses_before_anything_is_changed_and_a_release_makes_room() {
         let mut t = MmioMappingTable::new();
-        for k in 0..MAX_MMIO_MAPPINGS {
-            t.reserve(m(A, 0x7000_0000 + k * 0x1000)).unwrap();
-        }
+        let owners: [TaskId; 4] = fill_with_owners(&mut t, 10);
         assert_eq!(t.reserve(m(B, 0x7000_0000)), Err(MmioMapError::Full));
         assert_eq!(t.used(), MAX_MMIO_MAPPINGS);
-        let (i, _) = t.find(A, 0x7000_0000).unwrap();
+        let (i, _) = t.find(owners[0], 0x7000_0000).unwrap();
         assert!(t.release(i));
         assert!(!t.release(i), "releasing twice finds nothing");
         assert!(t.reserve(m(B, 0x7000_0000)).is_ok());

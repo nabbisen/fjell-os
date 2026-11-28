@@ -1,5 +1,17 @@
 # RFC 035 + RFC 005 (v0.2): MmioRegion capability enforcement.
 # Three markers: wrong cap kind, bounds check, RAM-guard check.
+#
+# RFC-0.51-002 (E-138): **no one task can take the mapping table from everyone else.** The fixture maps until refused, and the bound it
+# reaches is now *its own share* (16), refused `MmioQuotaExceeded` -- not the table's 64, which it used to fill, starving whatever production
+# driver was scanning at the time (`driver-virtio-net: cannot scan ... last error code -30`, on CI, on a documentation-only commit).
+# What this profile requires, and why each line is here:
+#   * the quota marker, asserted by EXACT value in the fixture (not NoMemory, not MmioTableFull);
+#   * the kernel's own refusal line saying `it holds 16 of 16` -- the exactness proof from the kernel's side (a quota that fired at 15 or 17
+#     would print another count and this line would be missing), and the count of entries other tasks hold, so a reader sees the refusal came
+#     with entries to spare (corroboration);
+#   * **the demonstration** (`expect_observed`): between the fixture's BEGIN and END lines -- while it holds its full share -- a peer
+#     `driver-virtio-net` must print its scan result, i.e. a production `sys_mmio_map` SUCCEEDED while the fixture was at its share.
+#     `cannot scan` is forbidden everywhere, so a peer (or the boot's own driver) starved by the fixture is red.
 
 name             = "mmio"
 timeout_secs     = 60
@@ -14,12 +26,23 @@ expected_markers = [
   "NEG:MMIO:UNMAP_OK:PASS",
   "NEG:MMIO:UNMAP_TWICE_REFUSED:PASS",
   "NEG:MMIO:UNMAP_NEVER_MAPPED_REFUSED:PASS",
-  "NEG:MMIO:MAP_REFUSED_WHEN_TABLE_FULL:PASS",
+  "NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS",
+  "NEG:MMIO:PEER_COMPLETED_WHILE_OWNER_AT_QUOTA:PASS",
+  ": this owner is at its share (error -45); it holds 16 of 16, the table has ",
   "NEG:MMIO:MAP_SUCCEEDS_AGAIN_AFTER_UNMAP:PASS",
   # and the kernel's own account: a device page never reaches the frame allocator
   "(unchanged)",
 ]
 # RFC-0.49-002: NO unmap may have moved the allocator's free count -- a device page reaching the frame allocator is the
 # defect the "(unchanged)" line exists to catch, and one "(unchanged)" line is not evidence about the others.
-expect_absent    = ["a device page reached the allocator"]
+expect_absent    = [
+  "a device page reached the allocator",
+  # E-138: a scan refused for want of a mapping. With the quota this cannot be the fixture's doing; if it ever appears the interference is back.
+  "driver-virtio-net: cannot scan the virtio-mmio region",
+  # and the two refusals that would mean the fixture reached the TABLE's bound instead of its own share
+  "the table is full (error -46)",
+]
+expect_observed  = [
+  "NEG:MMIO:QUOTA_HELD_PEER_BEGINS => NEG:MMIO:QUOTA_HELD_PEER_ENDS => driver-virtio-net: no virtio-net device found (scanned 8 transports)",
+]
 extra_args       = []

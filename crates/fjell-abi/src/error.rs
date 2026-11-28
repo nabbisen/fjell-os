@@ -61,6 +61,17 @@ pub enum SysError {
     /// The caller already owns the maximum number of `Active` leases (RFC-0.46-001 R-Q): no single owner
     /// can deny the lease table to everyone else. Back off and revoke something of your own.
     LeaseQuotaExceeded = -44,
+    // ── Device-mapping errors (RFC-0.51-002, E-138) ─────────────────────────
+    /// The caller already holds the maximum number of device mappings (`MAX_MMIO_MAPPINGS_PER_OWNER`): **this owner** is at its share,
+    /// so no single task can take the mapping table from everyone else. **Retryable by the caller**, once it unmaps something of its
+    /// own. The sibling of [`SysError::LeaseQuotaExceeded`]; before 0.51 this condition did not exist and a full table answered
+    /// `NoMemory`, which is also what an out-of-frames allocator answers -- so a driver could not tell *the table is full* from
+    /// *you are over your share* from *there is no memory*.
+    MmioQuotaExceeded = -45,
+    /// The device-mapping table has no free entry for anyone (RFC-0.51-002): **the system** is out, not this owner. The sibling of
+    /// [`SysError::LeaseTableFull`] and [`SysError::TaskTableFull`], and distinct from [`SysError::NoMemory`], which is now only the
+    /// frame allocator being out. Not retryable by this caller: other holders must release.
+    MmioTableFull = -46,
 }
 
 impl SysError {
@@ -92,6 +103,8 @@ impl SysError {
             -42 => Self::GenerationMismatch,
             -43 => Self::LeaseTableFull,
             -44 => Self::LeaseQuotaExceeded,
+            -45 => Self::MmioQuotaExceeded,
+            -46 => Self::MmioTableFull,
             _ => Self::InternalError,
         }
     }

@@ -15,6 +15,7 @@
 mod rt;
 
 use core::sync::atomic::{Ordering, fence};
+use fjell_abi::error::SysError;
 use fjell_syscall::{
     sys_clock_now_ns, sys_debug_write, sys_debug_writeln, sys_dma_alloc, sys_exit, sys_mmio_map,
     sys_mmio_unmap, sys_yield,
@@ -220,6 +221,20 @@ fn put_dec64(mut v: u64) {
     for b in &buf[i..] {
         fjell_syscall::sys_debug_write_byte(*b);
     }
+}
+
+/// How many times the scan retries a map the kernel refused for *this task's* share (RFC-0.51-002 D6). Each retry is a `sys_yield`, so
+/// the wait is in scheduler turns, not time; the bound exists so that a leak of our own mappings is a stated failure and not a spin.
+const MAP_QUOTA_RETRIES: u32 = 8;
+
+/// Say **which limit** stopped the scan and exit: the operator reads the reason and the error code, not a bare `no blk`.
+fn no_blk_because(reason: &str, e: SysError) -> ! {
+    sys_debug_write("storaged: no blk (");
+    sys_debug_write(reason);
+    sys_debug_write("; error ");
+    put_dec((-(e as isize)) as u32);
+    sys_debug_writeln(")");
+    sys_exit(1);
 }
 
 /// The one line the scan says (RFC-0.50-003 D3/D4), and, only if a release was refused, a second that says so. The numbers vary, the
@@ -484,13 +499,36 @@ pub extern "C" fn service_main() -> ! {
         let mut found = 0usize;
         let mut found_bus = 0usize;
         for &off in BUS_OFFSETS.iter() {
-            let va = match sys_mmio_map(mmio_cap, off, 0x1000) {
-                Ok(v) if v != 0 => v,
-                // Not mapped, so there is nothing to release: neither a release nor a refusal.
-                _ => {
-                    unmappable += 1;
-                    continue;
+            // RFC-0.51-002 D6 (E-138): **which limit refused decides what to do.** *"You are over your share"* (`MmioQuotaExceeded`) is retryable
+            // -- another map of ours may not have been released yet, and the condition is ours to fix -- so retry a bounded number of times
+            // with a yield between, then exit **naming the reason**. *"The system is out"* (`MmioTableFull`, or `NoMemory` from the allocator)
+            // is not retryable by this task: nothing it can do will help, so it exits at once and says which. Any other refusal means this
+            // one transport is not mappable, and the scan carries on as before.
+            let mut tries = 0u32;
+            let va = loop {
+                match sys_mmio_map(mmio_cap, off, 0x1000) {
+                    Ok(v) if v != 0 => break Some(v),
+                    Err(SysError::MmioQuotaExceeded) if tries < MAP_QUOTA_RETRIES => {
+                        tries += 1;
+                        sys_yield();
+                    }
+                    Err(e @ SysError::MmioQuotaExceeded) => no_blk_because(
+                        "this task is at its device-mapping quota and a retry did not help",
+                        e,
+                    ),
+                    Err(e @ SysError::MmioTableFull) => {
+                        no_blk_because("the device-mapping table is full", e)
+                    }
+                    Err(e @ SysError::NoMemory) => {
+                        no_blk_because("the frame allocator is out of memory", e)
+                    }
+                    // Not mapped, so there is nothing to release: neither a release nor a refusal.
+                    _ => break None,
                 }
+            };
+            let Some(va) = va else {
+                unmappable += 1;
+                continue;
             };
             // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
             let magic = unsafe { rd32(va, 0x000) };

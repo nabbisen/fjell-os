@@ -7,7 +7,12 @@ NEG:MMIO:UNMAP_WITH_AN_ENDPOINT_CAPABILITY_REFUSED:PASS
 NEG:MMIO:UNMAP_OK:PASS
 NEG:MMIO:UNMAP_TWICE_REFUSED:PASS
 NEG:MMIO:UNMAP_NEVER_MAPPED_REFUSED:PASS
-NEG:MMIO:MAP_REFUSED_WHEN_TABLE_FULL:PASS
+NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS
+NEG:MMIO:PEER_COMPLETED_WHILE_OWNER_AT_QUOTA:PASS
+: this owner is at its share (error -45); it holds 16 of 16, the table has 
 NEG:MMIO:MAP_SUCCEEDS_AGAIN_AFTER_UNMAP:PASS
 (unchanged)
+NEG:MMIO:QUOTA_HELD_PEER_BEGINS => NEG:MMIO:QUOTA_HELD_PEER_ENDS => driver-virtio-net: no virtio-net device found (scanned 8 transports)    [observed: the required line occurs between the begin and end lines]
 a device page reached the allocator    [absent: no console line may contain this text]
+driver-virtio-net: cannot scan the virtio-mmio region    [absent: no console line may contain this text]
+the table is full (error -46)    [absent: no console line may contain this text]

@@ -911,8 +911,21 @@ pub mod negative_markers {
     /// A capability of the **wrong kind** (an endpoint) cannot unmap (`WrongType`): the funnel, before the record is read.
     pub const MMIO_UNMAP_WRONG_KIND_REFUSED: &str =
         "NEG:MMIO:UNMAP_WITH_AN_ENDPOINT_CAPABILITY_REFUSED:PASS";
-    /// With the mapping table full, the next `sys_mmio_map` is refused `NoMemory` -- before any PTE is written...
-    pub const MMIO_MAP_TABLE_FULL_REFUSED: &str = "NEG:MMIO:MAP_REFUSED_WHEN_TABLE_FULL:PASS";
+    /// A task mapping until refused is refused **`MmioQuotaExceeded`** -- *this owner is at its share*, not `NoMemory` and not
+    /// `MmioTableFull` (RFC-0.51-002 D3, E-138) -- before any PTE is written. **This marker used to be `..._TABLE_FULL_REFUSED`
+    /// and asserted `NoMemory`: the fixture could only reach the table's bound by filling it, which is the very interference E-138
+    /// is.** It now asserts the *share*; the table-full refusal (`MmioTableFull`) needs four owners at their shares, which no one
+    /// fixture is, so it is proved by a host test in `fjell-frame-alloc` and **no boot marker for it exists**.
+    pub const MMIO_MAP_OWNER_QUOTA_REFUSED: &str = "NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS";
+    /// The fixture is at its share and is about to start a peer task (`driver-virtio-net`). The profile requires the peer's own
+    /// scan line **between** this line and [`MMIO_QUOTA_PEER_END`] (`expect_observed`) -- a production `sys_mmio_map` succeeded
+    /// *while the fixture held its full share*, which is the demonstration (RFC-0.51-002 D5 option P).
+    pub const MMIO_QUOTA_PEER_BEGIN: &str = "NEG:MMIO:QUOTA_HELD_PEER_BEGINS";
+    /// The peer has exited; the fixture still holds its share.
+    pub const MMIO_QUOTA_PEER_END: &str = "NEG:MMIO:QUOTA_HELD_PEER_ENDS";
+    /// The peer ran to a clean exit while the fixture held its full share.
+    pub const MMIO_PEER_COMPLETED_AT_QUOTA: &str =
+        "NEG:MMIO:PEER_COMPLETED_WHILE_OWNER_AT_QUOTA:PASS";
     /// ... and after unmapping what filled it, the same map succeeds again: records are given back.
     pub const MMIO_MAP_TABLE_REUSED: &str = "NEG:MMIO:MAP_SUCCEEDS_AGAIN_AFTER_UNMAP:PASS";
     /// The scenario that unmapped a page and then read through the old address (the `mmio-unmap` profile's last line before the

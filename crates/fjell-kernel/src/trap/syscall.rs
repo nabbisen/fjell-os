@@ -1205,20 +1205,51 @@ pub fn sys_mmio_map(tf: &mut TrapFrame) {
     // record that it had, so nothing could take a mapping back. A full table refuses the map here, with nothing changed; a map
     // that fails below releases the entry again, so there is no mapping without a record and no record without a mapping.
     let page_count = (size_bytes + 4095) / 4096;
-    let record =
-        match crate::mmio_mappings().reserve(fjell_frame_alloc::mmio_mappings::MmioMapping {
+    let record = match crate::mmio_mappings().reserve(
+        fjell_frame_alloc::mmio_mappings::MmioMapping {
             owner: task_id,
             region_id: region_idx as u32,
             user_va: device_va_base,
             pa: phys_addr,
             page_count: page_count.min(u16::MAX as usize) as u16,
-        }) {
-            Ok(i) => i,
-            Err(_) => {
-                tf.gpr[REG_A0] = SysError::NoMemory as isize as usize;
-                return;
-            }
-        };
+        },
+    ) {
+        Ok(i) => i,
+        // RFC-0.51-002 D2 (E-138): **each limit answers with its own value.** Until 0.51 every refusal here was `NoMemory`, which is also
+        // what an out-of-frames allocator answers, so a driver could not tell *the table is full* from *you are over your share* from
+        // *there is no memory* -- the failure `TaskTableFull` and `LeaseTableFull`/`LeaseQuotaExceeded` were added to end elsewhere.
+        Err(e) => {
+            use fjell_frame_alloc::mmio_mappings::MmioMapError;
+            let (code, why) = match e {
+                MmioMapError::OwnerQuota => {
+                    (SysError::MmioQuotaExceeded, "this owner is at its share")
+                }
+                MmioMapError::Full => (SysError::MmioTableFull, "the table is full"),
+                // `(owner, va)` already recorded: the device-window bump allocator never hands out an address twice, so this is
+                // unreachable today, and "already mapped" is what it would mean (it used to be reported as `NoMemory`).
+                MmioMapError::Duplicate => {
+                    (SysError::AlreadyMapped, "that address is already recorded")
+                }
+            };
+            // Corroboration, not the demonstration (RFC-0.51-002 D5): the kernel says which limit and what the table held, so a log
+            // reader sees that a quota refusal came with entries to spare.
+            let held = crate::mmio_mappings().held_by(task_id);
+            let used = crate::mmio_mappings().used();
+            crate::kprintln!(
+                "kernel: MMIO map refused for task#{}: {} (error {}); it holds {} of {}, the table has {} of {} in use ({} held by other tasks)",
+                task_id.index,
+                why,
+                code as isize,
+                held,
+                fjell_frame_alloc::mmio_mappings::MAX_MMIO_MAPPINGS_PER_OWNER,
+                used,
+                fjell_frame_alloc::mmio_mappings::MAX_MMIO_MAPPINGS,
+                used - held
+            );
+            tf.gpr[REG_A0] = code as isize as usize;
+            return;
+        }
+    };
 
     // RFC-v0.7.4-002: check every map result; rollback on failure.
     // SAFETY: category=kernel-global-mutable

@@ -13,6 +13,8 @@ Defined in `crates/fjell-abi/src/lib.rs`.  Calling convention:
 
 ## M2 syscalls
 
+*This is the **M2 subset** (three syscalls). The whole catalogue -- every declared syscall, with its number and wrappers -- is [Syscall Reference](../api/syscalls.md), which the `syscall-doc` subcheck holds equal to `SyscallNumber`.*
+
 | Number | Name | Arguments | Returns |
 |---|---|---|---|
 | 0 | `sys_yield` | — | OK |
@@ -32,3 +34,26 @@ capability-protected in the production ABI (M3+).
 | -3 | `PermissionDenied` | Caller lacks required capability |
 | -4 | `BadState` | Object is in wrong state for this operation |
 | -5 | `InternalError` | Kernel-internal error |
+| -10 | `InvalidCap` | Handle is invalid or its generation was recycled |
+| -11 | `WrongType` | Capability kind mismatch |
+| -12 | `SlotEmpty` | CSpace slot is empty |
+| -13 | `SlotOccupied` | Destination slot already occupied |
+| -14 | `RightsExceed` | `cap_mint` granted more rights than the source holds |
+| -15 | `CapTransferDenied` | Transfer not permitted by the source's rights |
+| -20 | `WouldBlock` | Non-blocking operation would have blocked |
+| -21 | `QueueFull` | Endpoint send or receive queue is full |
+| -22 | `MsgTooLong` | Message exceeds the word or capability limit |
+| -23 | `Canceled` | Waiting endpoint or reply edge was cancelled |
+| -30 | `NoMemory` | The frame allocator is out of physical frames |
+| -31 | `AlreadyMapped` | Virtual address already mapped |
+| -32 | `NotMapped` | Virtual address is not mapped |
+| -33 | `InvalidAddress` | Address is canonical-invalid or in the kernel range |
+| -34 | `NotSupported` | The operation is not supported |
+| -35 | `TaskTableFull` | The task table has no free slot — *the table is full*, as distinct from `NoMemory` (RFC-0.34-002) |
+| -40 | `LeaseRevoked` | The capability's lease has been revoked (epoch mismatch or state `Revoked`) |
+| -41 | `LeaseExpired` | Lease not yet active, or epoch check invalid |
+| -42 | `GenerationMismatch` | Handle generation does not match the slot's current generation |
+| -43 | `LeaseTableFull` | The lease table has no free or reclaimable slot — *the system* is out (RFC-0.46-001) |
+| -44 | `LeaseQuotaExceeded` | The caller already owns the maximum number of `Active` leases — *this owner* is at its share; retryable after revoking one of its own |
+| -45 | `MmioQuotaExceeded` | The caller already holds the maximum number of device mappings — *this owner* is at its share; retryable after unmapping one of its own (RFC-0.51-002) |
+| -46 | `MmioTableFull` | The device-mapping table has no free entry for anyone — *the system* is out; not retryable by this caller (RFC-0.51-002) |

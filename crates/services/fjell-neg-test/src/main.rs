@@ -1883,24 +1883,43 @@ fn test_mmio_unmap() {
         M::MMIO_UNMAP_NEVER_MAPPED_REFUSED,
     );
 
-    // the table's bound: map until the kernel says no, unmap everything that filled it, map again
-    let mut vas = [0usize; 96];
+    // **The owner's share** (RFC-0.51-002 D3, E-138): map until the kernel says no. The bound this reaches is *this task's share* of the
+    // table, `MAX_MMIO_MAPPINGS_PER_OWNER`, not the table's capacity -- so the fixture can no longer take the table from everyone else,
+    // which is the interference E-138 recorded (a production driver's scan refused `-30` while this loop filled all 64). The refusal is
+    // asserted by **exact value**: `MmioQuotaExceeded`, not `NoMemory` (the allocator) and not `MmioTableFull` (the system), and the loop
+    // does not "break on any error": an unexpected value is reported as what it is.
+    let mut vas = [0usize; fjell_abi::mmio::MAX_MMIO_MAPPINGS_PER_OWNER + 4];
     let mut n = 0;
-    let mut refused = false;
+    let mut refusal: Option<SysError> = None;
     while n < vas.len() {
         match sys_mmio_map(virtio, 0, 0x1000) {
             Ok(v) => {
                 vas[n] = v;
                 n += 1;
             }
-            Err(SysError::NoMemory) => {
-                refused = true;
+            Err(e) => {
+                refusal = Some(e);
                 break;
             }
-            Err(_) => break,
         }
     }
-    check(refused && n > 0, M::MMIO_MAP_TABLE_FULL_REFUSED);
+    check(
+        refusal == Some(SysError::MmioQuotaExceeded)
+            && n >= 1
+            && n <= fjell_abi::mmio::MAX_MMIO_MAPPINGS_PER_OWNER,
+        M::MMIO_MAP_OWNER_QUOTA_REFUSED,
+    );
+
+    // **The demonstration** (RFC-0.51-002 D5, option P): *while this task holds its full share*, a different task's `sys_mmio_map` still
+    // succeeds. The peer is a second `driver-virtio-net`, which maps every virtio transport (eight) and prints one line saying whether it
+    // could. The profile requires that line **between** the two markers below (`expect_observed`) and forbids `cannot scan`, so a peer
+    // starved by this fixture -- the E-138 failure -- is red, and a peer that never ran is red too. (The kernel's own refusal line, which
+    // says how many entries other tasks hold, is corroboration of the same thing; it is not the demonstration.)
+    sys_debug_writeln(M::MMIO_QUOTA_PEER_BEGIN);
+    let peer_clean = run_mapping_peer();
+    sys_debug_writeln(M::MMIO_QUOTA_PEER_END);
+    check(peer_clean, M::MMIO_PEER_COMPLETED_AT_QUOTA);
+
     let mut all_unmapped = true;
     for &v in vas.iter().take(n) {
         if sys_mmio_unmap(virtio, v).is_err() {
@@ -1914,6 +1933,37 @@ fn test_mmio_unmap() {
         }
         _ => setup_failed("mmio_unmap: the table was not given back"),
     }
+}
+
+/// Spawn a second `driver-virtio-net`, start it, wait (bounded) for it to **exit**, destroy it, and say whether it exited. What it *printed*
+/// is the profile's to judge; this reports only that it ran to the end while its caller held a full share of the mapping table.
+fn run_mapping_peer() -> bool {
+    /// Bound on the poll: the peer's whole job is eight maps and a print, and a yield is one scheduler turn.
+    const PEER_WAIT_YIELDS: u32 = 200_000;
+    let Ok((handle, _boot_lease)) =
+        sys_task_spawn_leased(SLOT_TASK_CREATE, ImageId::DRIVER_VIRTIO_NET)
+    else {
+        setup_failed("mmio quota peer: spawn");
+        return false;
+    };
+    if sys_task_start(SLOT_TASK_CONTROL, handle, 0, 0).is_err() {
+        setup_failed("mmio quota peer: start");
+        return false;
+    }
+    let mut exited = false;
+    for _ in 0..PEER_WAIT_YIELDS {
+        match sys_task_status(SLOT_TASK_CONTROL, handle) {
+            Ok(lc) if lc == TaskLifecycle::Exited as u8 => {
+                exited = true;
+                break;
+            }
+            Ok(lc) if lc == TaskLifecycle::Faulted as u8 => break,
+            _ => sys_yield(),
+        }
+    }
+    // Housekeeping: free the slot (the spawner holds `TASK_KILL`). A peer that did not finish is destroyed too, so the fixture leaves nothing.
+    let _ = sys_task_kill(SLOT_TASK_CONTROL, handle);
+    exited
 }
 
 /// MMIO: map a device page, read it, **unmap it, and read through the old address** -- which must fault (RFC-0.49-002). Run only
