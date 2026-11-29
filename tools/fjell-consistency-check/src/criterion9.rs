@@ -603,6 +603,23 @@ mod tests {
             "the ten that predate criterion 9 and 0.31.0: {:?}",
             r.below_floor
         );
-        assert_eq!(r.naming_both, 17, "0.32.0 .. 0.48.0");
+        // **Not a literal.** `17` stood here until the 0.51.0 cut, where it went red at `18`: the
+        // count grows by one at **every** version bump, because the record for the version that was
+        // in flight at the previous cut (`0.50.0`, exempt from being asked then) is asked once the
+        // workspace moves past it. A figure a person must bump every milestone is the class E-125
+        // records; assert the **partition** instead, which is true for any number of records:
+        // every record at or above the floor either names both runs, is exempt by name, or is the
+        // version in flight.
+        assert_eq!(
+            r.naming_both + r.exempt.len() + usize::from(r.in_flight.is_some()),
+            r.records - r.below_floor.len(),
+            "every record at or above the floor is named-both, exempt, or in flight: \
+             naming_both={} exempt={} in_flight={:?} records={} below={}",
+            r.naming_both,
+            r.exempt.len(),
+            r.in_flight,
+            r.records,
+            r.below_floor.len()
+        );
     }
 }

@@ -1,6 +1,7 @@
 # RFC-0.51-004: The small items said plainly — criterion 3 in the runner, a runner that says what it leaves out, the CI census, and a release record that carries its table
 
-**Status:** Proposed — drafted by the implementer for the architect's review. **Small items A and B are implemented in the stage-1 commit and described below; C is folded into RFC-0.51-001 and D is untouched.**
+**Status:** Implemented (0.51.0) — accepted 2026-11-30
+**Evidence:** file:tools/fjell-consistency-check/src/ci_census.rs, file:tools/fjell-consistency-check/src/exit_criteria.rs, file:crates/fjell-tools/src/release_rehearsal.rs, test:tools/fjell-consistency-check/src/exit_criteria.rs::the_criteria_are_the_cycle_documents_table_and_nothing_after_it
 **Milestone:** 0.51
 **Tracks.** Handoff small items **A** (E-139's remedy), **B** (the release record's exit-criteria table), **C** (`Scheduler`'s tests — RFC-0.51-001 D14), **D** (`DmaRevoke`, adoption as a rule — not 0.51).
 **Errata:** **E-139** is item A's subject (its remedy). **Item B's erratum is the architect's and, at the time of writing, is not in the register** (`grep '^## E-140' rfcs/ERRATA.md` finds nothing; the handoff names it E-140). **The gate therefore does not cite it**: a check must not assert a register entry that is not there (the architect's own rule at the 0.50 pre-cut). The exemptions say what the gap is, and the one-line change to name the erratum is mine once the number exists.

@@ -5,6 +5,117 @@ Versions follow `MAJOR.MINOR.PATCH` semantics from v1.0.0 onward.
 
 ---
 
+## [0.51.0] — 2026-11-30 — A task the system can bring back
+
+Three lines, four small items. **Accepted limitations fall 7 → 5** — the first fall since they rose
+5 → 7 at 0.49 — and the register stands at **141 entries, 5 accepted, 0 open**: **E-134** and
+**E-138** closed, **E-141** and **E-142** filed and closed. `consistency-check` holds at **35
+subchecks**, `release-rehearsal` grows from 12 gates to **17**, host tests from 1081 / 1810 to
+**1139 / 1884**.
+
+0.49 made a task stoppable and its slot reclaimable, and said plainly that nothing refilled the slot.
+**This release closes that cycle** — the frames come back, a service restarts under a policy, and a
+quota bounds it — and fixes the two things 0.50 found out about its own gate set.
+
+### A task the system can bring back (RFC-0.51-001, closes E-134's residue and E-141)
+
+**The walker two milestones deferred was never needed.** `FrameOwner` carried `task: TaskId` on every
+per-task frame class **except** `KernelPageTable` — the allocator's own doc said so — so the frames are
+now **tagged** and freed by tag, with `table_owner` a *parameter* of `map_page`/`remap_page`/
+`ensure_next_level` so a missed caller is a compile error rather than a silent leak. A boot-time table
+cannot match a task tag, which is why this is the version whose worst case is a faulting task and not a
+dead machine. `AddressSpaceId` — **written and never read** — is deleted rather than given the
+generation the architect proposed for it.
+
+**And the figure the architect had called "pinned by a committed artefact" could not detect what it was
+pinning.** `destroy`'s retained count was `frames_taken − frames_freed`, where `frames_taken` was a
+**spawn-time snapshot** — so a page-table frame allocated later by `sys_mmio_map` or `sys_dma_alloc`
+was in neither term, and a driver that had mapped device memory printed `26 of 24 frames freed, 0
+retained`. It is a read-only walk of the task's own tree now, and **retained is 0 for every destroyed
+task**; a driver that mapped MMIO shows 8 table frames against 6, both freed.
+
+**E-141 — and this is the defect that made 0.49's headline feature unusable.** A `CapHandle` packs the
+generation above the slot index, and every service image addresses its capabilities by the **raw slot
+number**. `destroy` bumped every slot's generation, so a task spawned into a reused slot had its grants
+land at a non-zero generation and **every call through one of its own handles was refused
+`GenerationMismatch`** — meaning **no restart could ever have worked**. The symptom was an
+*intermittent* negative-tier failure that had been in the tree for two cuts. The property that
+justified the bump was the architect's, and it is one nothing can exercise: a handle is meaningful only
+in its own task's CSpace, the only holder is the dead predecessor, and the per-index structures are
+purged by `destroy` in the same pass. Fixed by `begin_incarnation()`, which returns **empty** slots to
+generation 0 — so *within* an incarnation the generation still moves on every `cap_delete`/`cap_revoke`
+and a task's own stale handle is still refused.
+
+**The restart path:** budget 3, a cooldown read from the Clock capability, a 30 s stable reset, and
+**five refusal codes with five messages, host-tested distinct**. The health verdict is **not**
+preempted — the owner's ruling — and the restart is reported to `bootctl` beside it. `Scheduler` was
+extracted to `fjell-task` and tested. **Its only consumer is the `svc-fault` fixture, and the RFC says
+so in those words**: nothing in an ordinary boot is registered as required, and choosing production
+services to restart needs an audit of what is safe to run twice that nobody has done.
+
+### No one task can take the mapping table from everyone else (RFC-0.51-002, closes E-138)
+
+The device-mapping table had a global bound of 64 and **no per-owner quota**, where its sibling the
+lease table has had both since E-110 — and the asymmetric cost was that `driver-virtio-net` degrades
+honestly while **`storaged` exits**, taking `TEST:M8:PASS` with it. **The scope first proposed moving
+the test fixture that exposed it; the owner's design bar rejected that** as a workaround kept in the
+architecture, because the starvation would stay reachable by any task that maps aggressively.
+
+So: a **per-owner quota of 16 of 64**, counted on the whole `TaskId` and checked **before** the
+table-full case, following the lease table's rule **R-Q** — *"so no one task can take the table from
+everyone else."* **And the two limits are now two values:** `MmioQuotaExceeded (−45)`, retryable,
+beside `MmioTableFull (−46)`, the system is out; `NoMemory` means only the allocator. That split was
+already documented twice in `error.rs` and the mapping table was the third table of the shape and the
+only one without it.
+
+**Shown by construction, because absence of a flake is not evidence** — the fault had appeared once in
+thirteen CI runs. A host test refuses a holder at its share **while entries remain**; and in the `mmio`
+profile a peer `driver-virtio-net` completes its scan **between** the hold's begin and end lines.
+
+### A boot grant names the rights it confers (RFC-0.51-003)
+
+All **19** blanket `ALL_NON_META` grants are enumerated; the constant is **a mask, never a grant**, and
+`capability-topology` fails a tree that grants it. **Seven rights that nothing checks** are now
+conferred by none — the architect's scope said three, and `REPLY` was the seventh, found after the
+ruling had named six. `REBOOT` is on `Reboot` capabilities only; it had been on **18 that were not**,
+while `bootctl`'s own grant already named the single right.
+
+**Narrowing broke a test's power, not its setup** — the finding worth keeping. E-129's scenario asserts
+that the *kind* check refuses a receive on a `LeaseAdmin`/`TaskCreate`/`TaskControl`/`Reboot`, and it
+could only show that because the blanket supplied `RECV`: with a named grant the *rights* check refuses
+first and **the scenario would have kept printing a green marker while testing something else.** It now
+uses four classified `RECV`-only fixtures, and four further scenarios derive their narrowing from what
+the slot holds instead of subtracting from the blanket.
+
+**(c) is partial and says so:** four `Endpoint` grants carry their kind's universe rather than a
+per-holder minimum — one serves ~25 images — and the exit is **measure, don't judge**: a funnel trace
+over a boot that runs every image, with the minimal list read off it. `DELEGATE_ONLY`, deferred four
+times, is **decided: not built**, on a tested reason rather than a fifth deferral.
+
+### The small items (RFC-0.51-004) — and the gate set stops over-claiming
+
+**Criterion 3 is Gate 13.** The command whose omission made 0.50's first tag unpublishable is now run
+by the runner, and `mdbook` is **Gate 14**. **Gate 15 runs `test-all --no-qemu`**, closing criterion 4
+— which E-139's own text had claimed the runner covered *in full* while it ran three of that
+criterion's six tiers.
+
+**And the runner stops reading as a claim.** It prints every criterion it did **not** run, by number
+and name, derived from the cycle document at run time, and closes with *"ALL MECHANICAL GATES PASS --
+NOT THE CUT VERIFIED"*. **`ci-census`** classifies all 21 `ci.yml` jobs against the local set and fails
+an unclassified one. **`release-records` now judges the exit-criteria table** against the cycle
+document's own criteria list — shown red first on exactly `0.49.0` and `0.50.0`, the two records written
+without it. **This record is the first to carry the twelve-row table**, so E-140's remedy applies first
+to the record that reports it.
+
+**E-142**, filed and closed here: `releases/0.50.0.md` says its first line *"closes E-134"*, and for
+four days the register said `ACCEPTED` while `v1-limitations.md` row 29 — Gate 9's *"single
+authoritative list"* — described the defect in the present tense and was **false in every clause**. No
+instrument looks: `errata-limitations` only requires an ACCEPTED entry to *have* a row, never that the
+row is true. The architect closed four errata at that cut and not the one that milestone's first line
+was about.
+
+---
+
 ## [0.50.0] — 2026-11-27 — The project's account of itself, checked against itself
 
 Three lines, four small items, **three errata moved** — **E-135 CLOSED**, and **E-137** and **E-138**

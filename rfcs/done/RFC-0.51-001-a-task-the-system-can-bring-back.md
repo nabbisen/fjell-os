@@ -1,6 +1,7 @@
 # RFC-0.51-001: A task the system can bring back — the frames, the restart, and the bound, as one design
 
-**Status:** Proposed — drafted by the implementer for the architect's review; **nothing in this line is implemented**
+**Status:** Implemented (0.51.0) — accepted 2026-11-30
+**Evidence:** marker:health-fail:NEG:SVC:FAULTED_TASK_DESTROYED:PASS, marker:task-lifecycle:NEG:TASK:SLOT_REUSED_GENERATION_ADVANCED:PASS, marker:svc:NEG:SVC:TIMEOUT_CHILD_IN_REUSED_SLOT:PASS, file:crates/fjell-kernel/src/task/destroy.rs, file:crates/fjell-task/src/scheduler.rs, test:crates/fjell-cap/src/cspace.rs::a_new_incarnations_grants_are_addressable_by_the_raw_slot_numbers_its_image_uses, test:crates/fjell-task/src/scheduler.rs::forget_removes_a_queued_task_and_clears_current_only_if_it_is_current
 **Milestone:** 0.51
 **Tracks.** Handoff line 1 (`.git-exclude/handoff/handoff-0.51.md`); RFC-0.49-001 **D4** (the page-table frames it deferred) and **D6** (the quota it declined *"until a third `TaskCreate` holder exists"*).
 **Errata:** none filed by this RFC. Findings 2 and 4 are E-014-class (a model of a mechanism that nothing exercises; an identity that nothing reads) — whether either is an entry is the architect's.

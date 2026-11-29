@@ -1,8 +1,8 @@
 ═══════════════════════════════════════════════════════════════
                     FJELL OS TRUST REPORT
 ═══════════════════════════════════════════════════════════════
-Generated : 2026-11-27 09:36:56 UTC
-Version   : 0.50.0
+Generated : 2026-11-29 23:50:38 UTC
+Version   : 0.51.0
 Mode      : full
 Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-linux-gnu / LLVM 23.1.5
 
@@ -31,34 +31,34 @@ Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   Service binaries in prebuilt/: 33
-    fjell-init.bin (30432 bytes)
+    fjell-init.bin (30600 bytes)
     fjell-configd.bin (464 bytes)
-    fjell-cap-broker.bin (3520 bytes)
+    fjell-cap-broker.bin (3544 bytes)
     fjell-auditd.bin (3684 bytes)
-    fjell-service-manager.bin (2192 bytes)
-    fjell-sample-service.bin (7200 bytes)
-    fjell-neg-test.bin (25512 bytes)
-    fjell-svc-timeout.bin (254 bytes)
+    fjell-service-manager.bin (6192 bytes)
+    fjell-sample-service.bin (7224 bytes)
+    fjell-neg-test.bin (26272 bytes)
+    fjell-svc-timeout.bin (1828 bytes)
     fjell-svc-fault.bin (260 bytes)
     fjell-semantic-stream.bin (25128 bytes)
     fjell-proxy-text.bin (11776 bytes)
     fjell-devmgr.bin (5079 bytes)
     fjell-driver-virtio-blk.bin (54 bytes)
-    fjell-storaged.bin (4304 bytes)
-    fjell-bootctl.bin (924 bytes)
+    fjell-storaged.bin (4704 bytes)
+    fjell-bootctl.bin (2296 bytes)
     fjell-upgraded.bin (4606 bytes)
     fjell-powerd.bin (134 bytes)
     fjell-verifyd.bin (3872 bytes)
     fjell-rootfsd.bin (54 bytes)
     fjell-snapshotd.bin (54 bytes)
     fjell-measuredd.bin (5956 bytes)
-    fjell-attestd.bin (14224 bytes)
+    fjell-attestd.bin (14248 bytes)
     fjell-recoveryd.bin (581 bytes)
     fjell-syncd.bin (3766 bytes)
-    fjell-driver-virtio-net.bin (2392 bytes)
+    fjell-driver-virtio-net.bin (2416 bytes)
     fjell-netd.bin (239 bytes)
     fjell-secure-transportd.bin (1693 bytes)
-    fjell-diagnosticsd.bin (7320 bytes)
+    fjell-diagnosticsd.bin (7344 bytes)
     fjell-fleetd.bin (5676 bytes)
     fjell-driver-uart.bin (690 bytes)
     fjell-proxy-braille.bin (12864 bytes)
@@ -79,8 +79,8 @@ Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-
 §5. UNSAFE SITE INVENTORY
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  total unsafe sites : 360
-  with SAFETY comment: 360
+  total unsafe sites : 362
+  with SAFETY comment: 362
   missing comment    : 0
   Gate verdict      : PASS
 
@@ -88,10 +88,10 @@ Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-
 §6. CI EVIDENCE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  Latest test-all run: 20261127-051849
-  38    QEMU negative: user-copy                            60.1s  PASS
+  Latest test-all run: 20261129-234940
+  38    QEMU negative: user-copy                                   SKIP (skipped via --no-qemu)
   ───────────────────────────────────────────────────────────────────────────
-  Total: 38  |  PASS: 37  |  FAIL: 0  |  SKIP: 0  |  NOT-GATED: 1
+  Total: 38  |  PASS: 6  |  FAIL: 0  |  SKIP: 32  |  NOT-GATED: 0
   
   ✓ ALL REQUIRED TIERS PASSED
 

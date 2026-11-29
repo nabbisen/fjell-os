@@ -1,6 +1,7 @@
 # RFC-0.51-003: A boot grant names the rights it confers — nineteen sites, no default set
 
-**Status:** Proposed — drafted by the implementer for the architect's review; **nothing in this line is implemented**
+**Status:** Implemented (0.51.0) — accepted 2026-11-30
+**Evidence:** file:tools/fjell-consistency-check/src/capability_topology.rs, file:crates/fjell-kernel/src/task/spawn.rs, marker:health-fail:NEG:SVC:FAULTED_TASK_DESTROYED:PASS
 **Milestone:** 0.51
 **Tracks.** Handoff line 3 (`.git-exclude/handoff/handoff-0.51.md`); deferred at 0.47, 0.48, 0.49 and 0.50. **`DELEGATE_ONLY` is decided here (D6), not deferred a fifth time** — and the decision is *not* the one the handoff guessed, for a reason I tested.
 **Errata:** none filed by this RFC.

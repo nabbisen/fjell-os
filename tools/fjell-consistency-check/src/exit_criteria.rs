@@ -529,10 +529,22 @@ mod tests {
             },
         ];
         let r = evaluate(&recs, &cycle, &ex).unwrap();
+        // **Not a literal for `carrying`.** `6` stood here (0.43.0–0.48.0) until the 0.51.0 cut, where
+        // it went red at `7`: **every record from now on carries the table**, so a count of them grows
+        // by one every milestone. That is the figure-a-person-maintains class E-125 records, and it is
+        // the second of these in this pair of checks — `criterion9`'s `naming_both` was the first, red
+        // at the same cut. Assert the **partition**, which holds for any number of records: at or above
+        // the floor, a record either carries the table or is exempt by name.
+        assert_eq!((r.floor.as_str(), r.criteria), ("0.43.0", 12));
         assert_eq!(
-            (r.floor.as_str(), r.criteria, r.carrying),
-            ("0.43.0", 12, 6),
-            "0.43.0 through 0.48.0"
+            r.carrying + ex.len(),
+            r.records - r.below_floor,
+            "at or above the floor, a record either carries the table or is exempt: \
+             carrying={} exempt={} records={} below={}",
+            r.carrying,
+            ex.len(),
+            r.records,
+            r.below_floor
         );
     }
 }

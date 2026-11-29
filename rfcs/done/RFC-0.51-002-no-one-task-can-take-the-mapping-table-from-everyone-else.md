@@ -1,6 +1,7 @@
 # RFC-0.51-002: No one task can take the mapping table from everyone else — a per-owner quota with its own refusal
 
-**Status:** Proposed — drafted by the implementer for the architect's review; **nothing in this line is implemented**
+**Status:** Implemented (0.51.0) — accepted 2026-11-30
+**Evidence:** marker:mmio:NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS, marker:mmio:NEG:MMIO:PEER_COMPLETED_WHILE_OWNER_AT_QUOTA:PASS, file:crates/fjell-frame-alloc/src/mmio_mappings.rs, test:crates/fjell-frame-alloc/src/mmio_mappings.rs::a_holder_at_its_share_is_refused_while_entries_remain_and_another_owner_still_maps, test:crates/fjell-frame-alloc/src/mmio_mappings.rs::four_owners_at_their_shares_fill_the_table_and_a_fifth_is_refused_full_not_quota
 **Milestone:** 0.51
 **Tracks.** Handoff line 2 (`.git-exclude/handoff/handoff-0.51.md`); **E-138 is the subject** (ACCEPTED at 0.50, `v1-limitations.md` row 31). Whether it is ever marked resolved is the architect's, at a cut.
 **Errata:** none filed by this RFC. Finding 3 below (the allocator's `NoMemory` is used for a table-full condition the kernel has a name for elsewhere) is the E-014 class in one error code; whether it is an entry is the architect's.

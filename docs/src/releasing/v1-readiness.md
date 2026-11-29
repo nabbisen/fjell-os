@@ -119,7 +119,7 @@ the distinction is written here rather than left to the tool.*
 
 ---
 
-## Summary at 0.50.0
+## Summary at 0.51.0
 
 | Status | Count |
 |--------|-------|
@@ -388,6 +388,18 @@ an input path decided and this limitations section kept true — both `→ v1.x`
 > milestones inside the v1.0 readiness gate while `readiness-summary` passed — that subcheck
 > compares this table's counts with its rows, and never a row's prose with the tool that owns
 > it. Still the E-014 class, one cell further in.*
+>
+> **Re-taken 2026-11-30, at the 0.51.0 cut.** `readiness-check` still counts **DONE 56 / IN PROGRESS 2 /
+> DEFERRED 3 / OPEN 0**, run rather than copied; 0.51's four RFCs touch no cell, so only the heading and
+> this clause moved. The **Verus row is unchanged at 19** — settled by the owner at the 0.50.0 cut after
+> eight milestones, and this is the first cut since where it needed no argument. *What did move is
+> elsewhere and is recorded there: accepted limitations fall **7 → 5**, the first fall since they rose
+> 5 → 7 at 0.49. **E-138 is CLOSED** by this milestone, and **E-134 is CLOSED** — its work landed at
+> 0.50 and its register status followed four days later, which is **E-142, itself CLOSED at this cut**
+> with `v1-limitations.md` row 29 rewritten to what the closure left. The lesson worth keeping in *this*
+> document: `readiness-summary` compares this table's counts with its own rows, so a sibling list going
+> stale is **not a question it asks** — and saying which questions a check does not ask is the habit
+> E-142 exists to reinforce.*
 
 
 *Corrected 2026-09-24: this line read "v1.0.0 released. Zero OPEN cells. Zero IN
