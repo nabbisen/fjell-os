@@ -1,6 +1,7 @@
 //! RFC-0.48-003 D5: the `release-records` subcheck's file-reading and printing half. The judgement is
 //! `fjell_consistency_check::release_records::evaluate`, in the library, where its tests are.
 
+use fjell_consistency_check::closes_claims;
 use fjell_consistency_check::criterion9::{self, Exemption};
 use fjell_consistency_check::exit_criteria::{self, Exemption as TableExemption};
 use fjell_consistency_check::release_records::{
@@ -47,15 +48,21 @@ pub fn check() -> ExitCode {
         return ExitCode::FAILURE;
     };
     let ec = exit_criteria::evaluate(&records, &cycle, EXIT_CRITERIA_EXEMPTIONS);
+    // 0.52 small item A (E-142's remedy): every `closes E-nnn` a record makes resolves to a CLOSED entry in the register.
+    let Some(errata) = crate::read_file(NAME, "rfcs/ERRATA.md") else {
+        return ExitCode::FAILURE;
+    };
+    let cl = closes_claims::evaluate(&records, &errata);
     match evaluate(&Inputs {
         records: &records,
         changelog: &changelog,
         workspace_version: &ws,
         workflow: &workflow,
     }) {
-        Ok(r) if c9.is_ok() && ec.is_ok() => {
+        Ok(r) if c9.is_ok() && ec.is_ok() && cl.is_ok() => {
             let c = c9.as_ref().unwrap();
             let e = ec.as_ref().unwrap();
+            let k = cl.as_ref().unwrap();
             println!(
                 "{NAME}: PASS ({} release records, each with a CHANGELOG section; {} released sections from the derived floor {} each with a record; \
                  {WORKFLOW_PATH} triggers on exactly the bare tag filter, holds `contents: write` once in a job that needs `verify`, and pins every \
@@ -96,6 +103,12 @@ pub fn check() -> ExitCode {
                     .join("; "),
                 e.below_floor,
             );
+            println!(
+                "{NAME}: closes claims -- {} `closes E-nnn` references read in {} of {} records, each resolving to a CLOSED entry in the register; {} possessive \
+                 (partial) references, e.g. `E-037's consolidation survivor`, read and not judged. NOT covered: a record that closed an erratum without saying \
+                 `closes` (the other direction), and whether a CLOSED entry's closure is itself true",
+                k.references, k.records_with_claims, k.records, k.partial
+            );
             ExitCode::SUCCESS
         }
         r => {
@@ -113,6 +126,11 @@ pub fn check() -> ExitCode {
             if let Err(problems) = &ec {
                 for p in problems {
                     eprintln!("  exit criteria: {p}");
+                }
+            }
+            if let Err(problems) = &cl {
+                for p in problems {
+                    eprintln!("  closes claims: {p}");
                 }
             }
             ExitCode::FAILURE

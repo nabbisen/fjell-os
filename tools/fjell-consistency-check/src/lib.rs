@@ -21,6 +21,7 @@ pub const UNDERIVED_TEST_PACKAGE: &str = "fjell-proptest";
 pub mod authority_funnel;
 pub mod bootstrap_leases; // RFC-0.48-001: every boot grant is bound to a lease, or classified with a reason // RFC-0.47-001: no authority check outside the funnel, and no false SAFETY claim about it
 pub mod ci_census; // 0.51 small item A: every ci.yml job is classified in the cycle document's census
+pub mod closes_claims; // 0.52 small item A (E-142's remedy): a release record's `closes E-nnn` against the register
 pub mod criterion9; // 0.50 small item C: a release record names the push run and the dispatched run criterion 9 reads
 pub mod dead_tests; // RFC-0.50-001 D6 (E-134): a bare-metal crate's binary contains no test
 pub mod errata;
