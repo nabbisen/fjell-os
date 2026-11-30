@@ -604,8 +604,10 @@ dependencies = [
 name = "fjell-consistency-check"
 version = "0.51.0"
 dependencies = [
+ "fjell-mmio-audit",
  "fjell-repo-scope",
  "fjell-rust-scan",
+ "fjell-unsafe-audit",
 ]
 
 [[package]]

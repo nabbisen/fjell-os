@@ -315,16 +315,61 @@ pub fn parse_root_adrs(readme: &str) -> Option<usize> {
         .ok()
 }
 
-/// Judge the two root-README figures this check can **derive**, against counts the caller took from
-/// the documents that own them.
+/// The figure in the root README's prose: `forbid(unsafe_code)` except at **N** audited, classified boundaries.
+pub fn parse_root_unsafe_prose(readme: &str) -> Option<usize> {
+    let flat = readme.split_whitespace().collect::<Vec<_>>().join(" ");
+    let i = flat.find(" audited")?;
+    flat[..i]
+        .rsplit(|c: char| !c.is_ascii_digit())
+        .find(|t| !t.is_empty())?
+        .parse()
+        .ok()
+}
+
+/// The figure in the root README's table row `| Unsafe discipline | N classified sites, … |`.
+pub fn parse_root_unsafe_row(readme: &str) -> Option<usize> {
+    let line = readme
+        .lines()
+        .find(|l| l.trim_start().starts_with("| Unsafe discipline"))?;
+    let i = line.find(" classified sites")?;
+    line[..i]
+        .rsplit(|c: char| !c.is_ascii_digit())
+        .find(|t| !t.is_empty())?
+        .parse()
+        .ok()
+}
+
+/// The figure in the root README's table row `| MMIO discipline | N sites, … |`.
+pub fn parse_root_mmio_row(readme: &str) -> Option<usize> {
+    let line = readme
+        .lines()
+        .find(|l| l.trim_start().starts_with("| MMIO discipline"))?;
+    let i = line.find(" sites")?;
+    line[..i]
+        .rsplit(|c: char| !c.is_ascii_digit())
+        .find(|t| !t.is_empty())?
+        .parse()
+        .ok()
+}
+
+/// The four counts the root README states that this check **derives**, each from the one document or tool that owns it. The two
+/// site counts come from the audit tools' **libraries** (E-146: `fjell_unsafe_audit::total_sites`, `fjell_mmio_audit::total_sites`) --
+/// the same function the tool's binary calls, so there is one computation and no second parser here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Derived {
+    pub threats: usize,
+    pub adrs: usize,
+    pub unsafe_sites: usize,
+    pub mmio_sites: usize,
+}
+
+/// Judge the root-README figures this check **derives**, against counts the caller took from the documents and tools that own them.
 ///
-/// **Why only two, and why the others are named rather than silently skipped.** The root README also
-/// states an `unsafe` site count (**twice**) and an MMIO site count. Both are owned by
-/// `fjell-unsafe-audit` and `fjell-mmio-audit`, which are **`[[bin]]`-only crates with no `[lib]`** —
-/// so this gate cannot ask them, and re-implementing their scans here would be a **second parser for a
-/// figure another tool owns**, which `syscall_table`'s own doc calls "the defect this check exists to
-/// prevent". They are therefore **reported as ungated on every run**: a stated gap, not a silent one.
-/// Giving those two tools a library is a scoped change, not something to bolt onto a subcheck.
+/// **All six figures on the page that state a count are derived now** (E-146): the threats, the ADRs, the `unsafe` site count --
+/// **stated twice, and judged at each place separately, so a mutation of one is named as that one** -- and the MMIO site count, beside
+/// the readiness figures and the `done/` file count that [`judge_root`] holds. Until E-146 the `unsafe` and MMIO counts were *reported
+/// as ungated on every run*, because the tools that own them were `[[bin]]`-only and re-implementing their scans here would have been
+/// a second parser for a figure another tool owns. They have libraries now, and the caller asks them.
 ///
 /// *Added 2026-11-30, after the owner asked whether the new-user guides were kind enough and reading
 /// them found **five wrong figures on the first-contact page** — the `unsafe` count twice (286 against
@@ -332,11 +377,8 @@ pub fn parse_root_adrs(readme: &str) -> Option<usize> {
 /// MMIO count (32 against 43), the ADR count (41 against 43) and the threat count (20 against 23). The
 /// only two figures on that page that were **right** were the two this check already derived. That is
 /// the whole argument for deriving the rest: not an opinion about documentation, a measured result.*
-pub fn judge_root_derived(
-    readme: &str,
-    threats_actual: usize,
-    adrs_actual: usize,
-) -> Result<String, Vec<String>> {
+pub fn judge_root_derived(readme: &str, d: &Derived) -> Result<String, Vec<String>> {
+    let (threats_actual, adrs_actual) = (d.threats, d.adrs);
     let mut problems = Vec::new();
     match parse_root_threats(readme) {
         None => problems.push(format!(
@@ -360,12 +402,46 @@ pub fn judge_root_derived(
         )),
         Some(_) => {}
     }
+    for (what, parsed, actual, owner) in [
+        (
+            "its prose (`… except at N audited, classified boundaries`)",
+            parse_root_unsafe_prose(readme),
+            d.unsafe_sites,
+            "`fjell-unsafe-audit`",
+        ),
+        (
+            "its table (`| Unsafe discipline | N classified sites …`)",
+            parse_root_unsafe_row(readme),
+            d.unsafe_sites,
+            "`fjell-unsafe-audit`",
+        ),
+    ] {
+        match parsed {
+            None => problems.push(format!(
+                "{ROOT_README} states no `unsafe` site count in {what} this check can read; it reads that wording, so a reworded one must be taught to it rather than left unread"
+            )),
+            Some(n) if n != actual => problems.push(format!(
+                "{ROOT_README} says {n} audited `unsafe` sites in {what}, but {owner} counts {actual}"
+            )),
+            Some(_) => {}
+        }
+    }
+    match parse_root_mmio_row(readme) {
+        None => problems.push(format!(
+            "{ROOT_README} states no MMIO site count in its table (`| MMIO discipline | N sites …`) this check can read; it reads that wording"
+        )),
+        Some(n) if n != d.mmio_sites => problems.push(format!(
+            "{ROOT_README} says {n} MMIO sites in its table, but `fjell-mmio-audit` counts {}",
+            d.mmio_sites
+        )),
+        Some(_) => {}
+    }
     if problems.is_empty() {
         Ok(format!(
-            "{ROOT_README}: {threats_actual} in-scope threats and {adrs_actual} architecture decision \
-             records, both derived. NOT derived, because the tools that own them are bin-only and a \
-             second parser here would be the defect: the `unsafe` site count (stated twice) and the \
-             MMIO site count"
+            "{ROOT_README}: {threats_actual} in-scope threats, {adrs_actual} architecture decision records, {} `unsafe` sites (stated twice) \
+             and {} MMIO sites -- all derived (the two site counts from the audit tools' libraries, the function their binaries call); \
+             none is left ungated",
+            d.unsafe_sites, d.mmio_sites
         ))
     } else {
         Err(problems)
@@ -666,8 +742,23 @@ mod root_derived_tests {
     const ADR_LINE: &str =
         "page, including all 41 architecture decision records (31 current and 10";
 
+    const UNSAFE_PROSE: &str = "Written in Rust 2024 edition — `forbid(unsafe_code)` except at 362 audited,\nclassified boundaries (`cargo run -p fjell-unsafe-audit`).";
+    const UNSAFE_ROW: &str = "| Unsafe discipline | 362 classified sites, zero missing SAFETY comments, all with a valid category tag |";
+    const MMIO_ROW: &str = "| MMIO discipline | 43 sites, all classified and annotated |";
+
     fn readme() -> String {
-        format!("# Fjell OS\n\n{ADR_LINE}\n{THREAT_LINE}\n")
+        format!(
+            "# Fjell OS\n\n{UNSAFE_PROSE}\n\n{ADR_LINE}\n{THREAT_LINE}\n\n{UNSAFE_ROW}\n{MMIO_ROW}\n"
+        )
+    }
+
+    fn d(threats: usize, adrs: usize) -> Derived {
+        Derived {
+            threats,
+            adrs,
+            unsafe_sites: 362,
+            mmio_sites: 43,
+        }
     }
 
     #[test]
@@ -678,12 +769,12 @@ mod root_derived_tests {
 
     #[test]
     fn agreeing_figures_pass() {
-        assert!(judge_root_derived(&readme(), 23, 41).is_ok());
+        assert!(judge_root_derived(&readme(), &d(23, 41)).is_ok());
     }
 
     #[test]
     fn a_wrong_threat_count_is_caught_and_named() {
-        let e = judge_root_derived(&readme(), 20, 41).unwrap_err();
+        let e = judge_root_derived(&readme(), &d(20, 41)).unwrap_err();
         assert_eq!(e.len(), 1);
         assert!(e[0].contains("says 23 in-scope threats"), "{:?}", e);
         assert!(e[0].contains("defines 20"), "{:?}", e);
@@ -691,14 +782,17 @@ mod root_derived_tests {
 
     #[test]
     fn a_wrong_adr_count_is_caught() {
-        let e = judge_root_derived(&readme(), 23, 42).unwrap_err();
+        let e = judge_root_derived(&readme(), &d(23, 42)).unwrap_err();
         assert_eq!(e.len(), 1);
         assert!(e[0].contains("architecture decision records"), "{:?}", e);
     }
 
     #[test]
     fn both_wrong_are_both_reported() {
-        assert_eq!(judge_root_derived(&readme(), 1, 2).unwrap_err().len(), 2);
+        assert_eq!(
+            judge_root_derived(&readme(), &d(1, 2)).unwrap_err().len(),
+            2
+        );
     }
 
     #[test]
@@ -706,15 +800,101 @@ mod root_derived_tests {
         // The figure's absence must not read as agreement -- a check that passes when the claim is
         // gone is the "assertion whose evidence it supplies itself" shape this project tracks.
         let no_threats = format!("# Fjell OS\n\n{ADR_LINE}\n");
-        let e = judge_root_derived(&no_threats, 23, 41).unwrap_err();
+        let e = judge_root_derived(&no_threats, &d(23, 41)).unwrap_err();
         assert!(
             e[0].contains("states no `N in-scope threats` figure"),
             "{:?}",
             e
         );
         let no_adrs = format!("# Fjell OS\n\n{THREAT_LINE}\n");
-        let e = judge_root_derived(&no_adrs, 23, 41).unwrap_err();
+        let e = judge_root_derived(&no_adrs, &d(23, 41)).unwrap_err();
         assert!(e[0].contains("architecture decision records"), "{:?}", e);
+    }
+
+    // ── E-146: the `unsafe` count (stated twice) and the MMIO count are derived, each judged where it is stated ──────────────
+
+    #[test]
+    fn the_site_figures_are_read_from_the_places_the_page_states_them() {
+        assert_eq!(parse_root_unsafe_prose(&readme()), Some(362));
+        assert_eq!(parse_root_unsafe_row(&readme()), Some(362));
+        assert_eq!(parse_root_mmio_row(&readme()), Some(43));
+    }
+
+    /// The two statements of the `unsafe` count are judged **separately**: mutating one is named as that one, and the other still passes.
+    #[test]
+    fn a_wrong_unsafe_count_is_named_at_the_place_that_is_wrong_and_only_there() {
+        let prose_wrong = readme().replace("except at 362 audited", "except at 286 audited");
+        let e = judge_root_derived(&prose_wrong, &d(23, 41)).unwrap_err();
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!(
+            e[0].contains("says 286 audited `unsafe` sites in its prose")
+                && e[0].contains("counts 362"),
+            "{e:?}"
+        );
+        let row_wrong = readme().replace("| 362 classified sites", "| 286 classified sites");
+        let e = judge_root_derived(&row_wrong, &d(23, 41)).unwrap_err();
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!(
+            e[0].contains("says 286 audited `unsafe` sites in its table"),
+            "{e:?}"
+        );
+        // both wrong: two problems, one per place
+        let both = prose_wrong.replace("| 362 classified sites", "| 286 classified sites");
+        assert_eq!(judge_root_derived(&both, &d(23, 41)).unwrap_err().len(), 2);
+    }
+
+    #[test]
+    fn a_wrong_mmio_count_is_named() {
+        let wrong = readme().replace("| 43 sites", "| 32 sites");
+        let e = judge_root_derived(&wrong, &d(23, 41)).unwrap_err();
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!(
+            e[0].contains("says 32 MMIO sites") && e[0].contains("`fjell-mmio-audit` counts 43"),
+            "{e:?}"
+        );
+    }
+
+    /// The tools' counts moving is the other direction of the same mutation: the page is right about the OLD tree.
+    #[test]
+    fn a_count_that_moved_in_the_tree_is_a_failure_for_a_page_that_did_not() {
+        let e = judge_root_derived(
+            &readme(),
+            &Derived {
+                threats: 23,
+                adrs: 41,
+                unsafe_sites: 363,
+                mmio_sites: 43,
+            },
+        )
+        .unwrap_err();
+        assert_eq!(e.len(), 2, "both statements of the unsafe count: {e:?}");
+        assert!(e.iter().all(|p| p.contains("counts 363")));
+    }
+
+    #[test]
+    fn a_page_that_dropped_a_site_figure_fails_rather_than_passing_vacuously() {
+        for (cut, what) in [
+            ("except at 362 audited", "in its prose"),
+            ("| Unsafe discipline |", "in its table"),
+            ("| MMIO discipline |", "MMIO site count"),
+        ] {
+            let page = readme().replace(cut, "xx");
+            let e = judge_root_derived(&page, &d(23, 41)).unwrap_err();
+            assert!(
+                e.iter()
+                    .any(|p| p.contains("states no") && p.contains(what)),
+                "{cut}: {e:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_agreeing_page_says_none_is_left_ungated() {
+        let l = judge_root_derived(&readme(), &d(23, 41)).unwrap();
+        assert!(
+            l.contains("none is left ungated") && !l.contains("NOT derived"),
+            "{l}"
+        );
     }
 
     #[test]

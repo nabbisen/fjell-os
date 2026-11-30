@@ -7,8 +7,8 @@
 //! error E-125 recorded against E-025.
 
 use fjell_consistency_check::landing_page::{
-    ADR_DIR, ERRATA_PATH, LANDING_PAGE, READINESS_PATH, ROOT_README, THREAT_MODEL_PATH, adr_pages,
-    gate_count_claims, judge, judge_root, judge_root_derived,
+    ADR_DIR, Derived, ERRATA_PATH, LANDING_PAGE, READINESS_PATH, ROOT_README, THREAT_MODEL_PATH,
+    adr_pages, gate_count_claims, judge, judge_root, judge_root_derived,
 };
 use fjell_consistency_check::readme_counts::count_folders;
 use std::path::Path;
@@ -53,7 +53,24 @@ pub fn check() -> ExitCode {
     };
     let mut problems: Vec<String> = Vec::new();
     let mut lines: Vec<String> = Vec::new();
-    match judge_root_derived(&root, threats_actual, adrs_actual) {
+    // E-146: the two site counts come from the audit tools' LIBRARIES -- the function each binary calls -- not from a parser here.
+    let unsafe_sites = match fjell_unsafe_audit::total_sites(Path::new(".")) {
+        Ok(n) => n,
+        Err(e) => {
+            eprintln!("{NAME}: FAIL — fjell-unsafe-audit could not scan: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mmio_sites = fjell_mmio_audit::total_sites(Path::new("."));
+    match judge_root_derived(
+        &root,
+        &Derived {
+            threats: threats_actual,
+            adrs: adrs_actual,
+            unsafe_sites,
+            mmio_sites,
+        },
+    ) {
         Ok(line) => lines.push(line),
         Err(mut p) => problems.append(&mut p),
     }

@@ -15,57 +15,8 @@
 //! unrecognised argument now exits 2 with the usage; `--help`/`-h` prints
 //! it and exits 0.
 
-mod audit;
-mod exempt;
-
-use audit::{Analysis, Category, Exemption, analyse};
-use std::{
-    env, fs, io,
-    path::{Path, PathBuf},
-    process,
-};
-
-// ── Scope discovery (RFC-0.28-005 D1) ──────────────────────────────────────────
-
-/// This tool audits code, committed or not — uncommitted work is exactly
-/// when an unsafe-site audit should speak up (RFC-0.28-005 §6), so the
-/// walk cannot be "tracked files only." But the boundary still must not be
-/// a hand-maintained name list (E-015's family; that was E-025): a scratch
-/// checkout under `.git-exclude/tmp/` doubled this tool's own count before
-/// this fix, because `.git-exclude` was not one of the three literal names
-/// the old walk skipped.
-///
-/// The derived answer: everything git considers part of this working
-/// copy — tracked files, plus untracked files `.gitignore` does not
-/// exclude. A new, uncommitted `.rs` file is still audited; a scratch
-/// checkout under `.git-exclude/` or `target/` is not — with zero enumerated
-/// name anywhere in this tool. The question "which files count as this
-/// repository" is answered in one place (`fjell-repo-scope`, 0.46 small item B / E-125).
-fn discover_rs_files(root: &Path) -> io::Result<Vec<PathBuf>> {
-    fjell_repo_scope::files_with_extension(root, fjell_repo_scope::Scope::Working, "rs")
-}
-
-/// `[workspace.package] version` from the root `Cargo.toml`; a seeded exemption is refused once the workspace is past its milestone.
-fn workspace_version(root: &Path) -> String {
-    let text = fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
-    let mut in_table = false;
-    for line in text.lines() {
-        let t = line.trim();
-        if t.starts_with('[') {
-            in_table = t == "[workspace.package]";
-            continue;
-        }
-        if in_table && let Some(rest) = t.strip_prefix("version") {
-            return rest
-                .trim_start()
-                .trim_start_matches('=')
-                .trim()
-                .trim_matches('"')
-                .to_string();
-        }
-    }
-    String::new()
-}
+use fjell_unsafe_audit::audit::{Analysis, Category};
+use std::{env, path::PathBuf, process};
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 
@@ -120,25 +71,14 @@ fn main() {
         i += 1;
     }
 
-    let paths = match discover_rs_files(&root) {
-        Ok(f) => f,
+    // The scan is the library's -- one computation, two callers (`landing-page` asks `fjell_unsafe_audit::total_sites`).
+    let a = match fjell_unsafe_audit::scan(&root) {
+        Ok(a) => a,
         Err(e) => {
             eprintln!("fjell-unsafe-audit: {e}");
             process::exit(2);
         }
     };
-    let mut files: Vec<(String, String)> = Vec::new();
-    for f in &paths {
-        match fs::read_to_string(f) {
-            Ok(t) => files.push((f.display().to_string().replace('\\', "/"), t)),
-            Err(e) => {
-                eprintln!("fjell-unsafe-audit: scan error on {}: {e}", f.display());
-                process::exit(2);
-            }
-        }
-    }
-    let exemptions: Vec<Exemption> = exempt::exemptions();
-    let a = analyse(&files, &exemptions, &workspace_version(&root));
 
     let total = a.sites.len();
     let missing = a.sites.iter().filter(|s| s.comment.is_none()).count();

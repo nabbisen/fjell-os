@@ -7,6 +7,10 @@ license.workspace = true
 authors.workspace = true
 publish = false
 
+[lib]
+name = "fjell_mmio_audit"
+path = "src/lib.rs"
+
 [[bin]]
 name = "fjell-mmio-audit"
 path = "src/main.rs"

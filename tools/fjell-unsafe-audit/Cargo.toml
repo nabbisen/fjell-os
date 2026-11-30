@@ -7,6 +7,10 @@ authors.workspace = true
 license.workspace = true
 publish = false
 
+[lib]
+name = "fjell_unsafe_audit"
+path = "src/lib.rs"
+
 [[bin]]
 name = "fjell-unsafe-audit"
 path = "src/main.rs"
