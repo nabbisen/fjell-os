@@ -17,7 +17,7 @@
 //! | 4 | `releases/<v>.md` exists and is non-empty | the **tag's** tree |
 //! | 5 | **withdrawn** (see below) -- the number is left so the others keep the numbers the cycle document and the workflow's output use | -- |
 //! | 6 | no Release already exists for the tag | `gh release view` |
-//! | 7 | CI on the tagged commit concluded `success` (bounded wait; a timeout **fails**) | `gh run list` |
+//! | 7 | CI on the tagged commit concluded `success` -- **read once, never waited for** | `gh run list` |
 //! | 8 | no `v`-prefixed tag exists | `git tag -l 'v*'` |
 //!
 //! **Precondition 5 is withdrawn, and the reason is the architect's.** It asked that the tag be annotated, signed and verifying
@@ -29,6 +29,14 @@
 //! release record. (`gh release create --verify-tag` stays in the workflow; it is *not* a signature check -- it aborts if the tag
 //! does not exist in the remote.) The number is left as a gap that explains itself rather than renumbering the others.
 //!
+//! **Precondition 7 is read once and never waited for (E-144).** It used to poll for up to `RELEASE_CI_WAIT_MINUTES` (30) and fail on a
+//! timeout; push-CI then took 6, 30 and 77 minutes at three cuts, so the bound went stale at the cut where CI passed it, and *raising* it
+//! would have gone stale at the next. **There is no bound now.** `ci` concluding `success` is **ready**; concluding anything else is a
+//! **refusal** (it never publishes); *still running, or no run yet* is **deferred** -- the workflow ends green having published nothing,
+//! and its `workflow_run` trigger runs it again **when `ci` concludes for that commit** ([`resolve_release_tag`] finds the tag from the
+//! commit). *Deferred is not a pass*: [`judge`] returns [`Outcome::Ready`] only when no precondition refuses **and** CI is `Success`
+//! (or the dry run, which says it did not check). If CI never runs for a commit, nothing publishes and the notice says so.
+//!
 //! **What an unobtainable fact means.** In a real run, a fact that could not be read (no network, no `gh`) is a **failure**,
 //! never a pass. `--dry-run` marks the network facts (6, 7) *not checked*, says so, and still fails on everything it can read.
 
@@ -38,17 +46,14 @@ use fjell_consistency_check::release_records::{
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-/// How long the CI precondition waits for a run that has not finished, in minutes. A tunable the owner may change (also the
-/// workflow's `RELEASE_CI_WAIT_MINUTES`); **a timeout fails, it never publishes**.
-pub const DEFAULT_CI_WAIT_MINUTES: u64 = 30;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ci {
     Success,
     /// A run finished and did not succeed (and none succeeded).
     Failed(String),
-    /// Still running when the wait ended, or no run existed: **a timeout is a failure**.
-    TimedOut(String),
+    /// Still running, or no run exists yet: **not a verdict**. [`judge`] turns it into [`Outcome::Deferred`] -- never into ready, and not into
+    /// a refusal either (a run in progress has not said no).
+    Pending(String),
     /// Could not be read.
     Unknown(String),
     NotChecked,
@@ -75,7 +80,8 @@ pub struct Facts {
     pub v_prefixed_tags: Vec<String>,
 }
 
-/// Judge `f`. Returns every failed precondition, each naming itself; empty = every precondition holds.
+/// Judge `f`. Returns every **refused** precondition, each naming itself. **Empty does not mean ready**: a CI run still in progress
+/// ([`Ci::Pending`]) refuses nothing and is not a pass either -- ask [`judge`] for readiness.
 pub fn evaluate(f: &Facts) -> Vec<String> {
     let mut out = Vec::new();
     if !is_bare_tag(&f.tag) {
@@ -123,9 +129,8 @@ pub fn evaluate(f: &Facts) -> Vec<String> {
         Exists::Unknown(e) => out.push(format!("6: could not tell whether a Release exists ({e}); refusing rather than risking a duplicate")),
     }
     match &f.ci {
-        Ci::Success | Ci::NotChecked => {}
+        Ci::Success | Ci::NotChecked | Ci::Pending(_) => {}
         Ci::Failed(e) => out.push(format!("7: CI on the tagged commit did not succeed: {e}")),
-        Ci::TimedOut(e) => out.push(format!("7: CI on the tagged commit did not finish in the allowed wait: {e} (a timeout fails; it never publishes)")),
         Ci::Unknown(e) => out.push(format!("7: could not read CI for the tagged commit: {e}")),
     }
     if !f.v_prefixed_tags.is_empty() {
@@ -137,8 +142,61 @@ pub fn evaluate(f: &Facts) -> Vec<String> {
     out
 }
 
+/// What the release workflow should do with the facts it has read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Outcome {
+    /// Every precondition holds and CI concluded `success` (or this is a dry run, which says it did not check the network facts).
+    Ready,
+    /// Nothing refuses, but CI has not concluded: publish **nothing** now; the `workflow_run` trigger runs this again when it does.
+    Deferred(String),
+    /// At least one precondition refuses. Nothing is published, and the workflow run fails.
+    Refused(Vec<String>),
+}
+
+/// The one place readiness is decided. **A refusal wins over a deferral** (a tag that is wrong stays wrong however CI ends), and
+/// **a deferral is never ready**.
+pub fn judge(f: &Facts) -> Outcome {
+    let refused = evaluate(f);
+    if !refused.is_empty() {
+        return Outcome::Refused(refused);
+    }
+    match &f.ci {
+        Ci::Pending(why) => Outcome::Deferred(why.clone()),
+        Ci::Success | Ci::NotChecked => Outcome::Ready,
+        // `evaluate` refused these; unreachable in practice, and refused (not ready) if it ever were reached.
+        Ci::Failed(e) | Ci::Unknown(e) => {
+            Outcome::Refused(vec![format!("7: CI is not a success: {e}")])
+        }
+    }
+}
+
+/// What a commit's bare release tags mean for a `workflow_run` trigger, which knows a commit and not a tag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Resolved {
+    /// No bare release tag points at the commit: this `ci` run is an ordinary one and there is nothing to release.
+    NoTag,
+    One(String),
+    /// More than one: which is meant is not for a script to guess. Refused.
+    Many(Vec<String>),
+}
+
+/// Pick the release tag from `git tag --points-at <sha>`'s lines: **bare `MAJOR.MINOR.PATCH` only** (a `v`-prefixed tag is not a
+/// release tag here -- precondition 8 refuses its existence separately).
+pub fn resolve_release_tag(tags_at_sha: &[String]) -> Resolved {
+    let bare: Vec<String> = tags_at_sha
+        .iter()
+        .map(|t| t.trim().to_string())
+        .filter(|t| is_bare_tag(t))
+        .collect();
+    match bare.len() {
+        0 => Resolved::NoTag,
+        1 => Resolved::One(bare.into_iter().next().unwrap_or_default()),
+        _ => Resolved::Many(bare),
+    }
+}
+
 /// What CI runs say: `lines` are `status conclusion` pairs from `gh run list`. Success if any run completed `success`; failure
-/// if none did and some completed otherwise; pending if some are still running; **no runs at all is not success**.
+/// if none did and some completed otherwise; **pending** if some are still running; **no runs at all is not success** (pending).
 pub fn decide_ci(lines: &[(String, String)]) -> Ci {
     if lines
         .iter()
@@ -148,10 +206,10 @@ pub fn decide_ci(lines: &[(String, String)]) -> Ci {
     }
     let running = lines.iter().any(|(s, _)| s != "completed");
     if running {
-        return Ci::TimedOut("a run is still in progress".into());
+        return Ci::Pending("a run is still in progress".into());
     }
     if lines.is_empty() {
-        return Ci::TimedOut("no `ci` run exists for that commit yet".into());
+        return Ci::Pending("no `ci` run exists for that commit yet".into());
     }
     Ci::Failed(format!(
         "the run(s) concluded {:?}",
@@ -201,61 +259,51 @@ fn git_show(cwd: &Path, rev: &str, path: &str) -> Option<String> {
     o.ok.then_some(o.stdout)
 }
 
-fn gh_ci(cwd: &Path, sha: &str, wait_minutes: u64) -> Ci {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(wait_minutes * 60);
-    loop {
-        let o = run(
-            cwd,
-            "gh",
-            &[
-                "run",
-                "list",
-                "--workflow",
-                "ci.yml",
-                "--commit",
-                sha,
-                "--event",
-                "push",
-                "--json",
-                "status,conclusion",
-                "--limit",
-                "20",
-                "--jq",
-                ".[] | \"\\(.status) \\(.conclusion)\"",
-            ],
-            &[],
+/// Read CI for `sha` **once**. No loop, no sleep, no deadline: whether CI has finished is the `workflow_run` trigger's business.
+fn gh_ci(cwd: &Path, sha: &str) -> Ci {
+    let o = run(
+        cwd,
+        "gh",
+        &[
+            "run",
+            "list",
+            "--workflow",
+            "ci.yml",
+            "--commit",
+            sha,
+            "--event",
+            "push",
+            "--json",
+            "status,conclusion",
+            "--limit",
+            "20",
+            "--jq",
+            ".[] | \"\\(.status) \\(.conclusion)\"",
+        ],
+        &[],
+    );
+    if !o.ok {
+        return Ci::Unknown(
+            o.stderr
+                .lines()
+                .last()
+                .unwrap_or("gh run list failed")
+                .to_string(),
         );
-        if !o.ok {
-            return Ci::Unknown(
-                o.stderr
-                    .lines()
-                    .last()
-                    .unwrap_or("gh run list failed")
-                    .to_string(),
-            );
-        }
-        let rows: Vec<(String, String)> = o
-            .stdout
-            .lines()
-            .filter_map(|l| {
-                let mut it = l.split_whitespace();
-                Some((it.next()?.to_string(), it.next().unwrap_or("").to_string()))
-            })
-            .collect();
-        match decide_ci(&rows) {
-            Ci::TimedOut(why) => {
-                if std::time::Instant::now() >= deadline {
-                    return Ci::TimedOut(format!("{why}, after {wait_minutes} minute(s)"));
-                }
-                std::thread::sleep(std::time::Duration::from_secs(30));
-            }
-            other => return other,
-        }
     }
+    let rows: Vec<(String, String)> = o
+        .stdout
+        .lines()
+        .filter_map(|l| {
+            let mut it = l.split_whitespace();
+            Some((it.next()?.to_string(), it.next().unwrap_or("").to_string()))
+        })
+        .collect();
+    decide_ci(&rows)
 }
 
 /// Read every fact. `online` = ask GitHub (preconditions 6 and 7); offline they are `NotChecked`.
-pub fn gather(cwd: &Path, tag: &str, main_ref: &str, online: bool, wait_minutes: u64) -> Facts {
+pub fn gather(cwd: &Path, tag: &str, main_ref: &str, online: bool) -> Facts {
     let tag_ref = format!("refs/tags/{tag}");
     let commit = {
         let o = run(
@@ -307,7 +355,7 @@ pub fn gather(cwd: &Path, tag: &str, main_ref: &str, online: bool, wait_minutes:
             )
         };
         let ci = match commit.as_deref() {
-            Some(c) => gh_ci(cwd, c, wait_minutes),
+            Some(c) => gh_ci(cwd, c),
             None => Ci::Unknown("no tagged commit".into()),
         };
         (exists, ci)
@@ -346,41 +394,139 @@ fn repo_slug() -> Option<String> {
     o.ok.then(|| o.stdout.trim().to_string())
 }
 
-/// `release-preflight <tag> [--dry-run] [--main <ref>]`
+/// Append `key=value` to the file `$GITHUB_OUTPUT` names, when there is one (a run under Actions). **Written once, at the end**: a run
+/// that dies before it leaves `ready` unset, and the workflow's `publish` job requires `ready == 'true'`, so an early death fails closed.
+fn write_output(key: &str, value: &str) {
+    if let Ok(path) = std::env::var("GITHUB_OUTPUT") {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(path)
+        {
+            let _ = writeln!(f, "{key}={value}");
+        }
+    }
+}
+
+/// A GitHub Actions annotation line when running under Actions, plain text otherwise.
+fn notice(msg: &str) {
+    if std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true") {
+        println!("::notice title=release deferred::{msg}");
+    } else {
+        println!("{msg}");
+    }
+}
+
+/// `release-preflight <tag> [--dry-run] [--main <ref>]`, or `release-preflight --resolve <sha> [--main <ref>]`.
+///
+/// The second form is the `workflow_run` trigger's: it knows the commit `ci` finished on, not a tag. It finds the bare release tag
+/// pointing there ([`resolve_release_tag`]); no tag is **nothing to do** (an ordinary `ci` run on `main`), and a tag whose Release
+/// already exists is **nothing to do** (it was published; this is a later `ci` run on the same commit). Exit 0 for ready, deferred and
+/// nothing-to-do; **exit 1 only for a refusal**. `ready=true` is written to `$GITHUB_OUTPUT` **only** when [`judge`] says [`Outcome::Ready`].
 pub fn cmd_release_preflight(args: &[String]) -> ExitCode {
-    let Some(tag) = args.first().filter(|a| !a.starts_with("--")) else {
-        eprintln!("usage: cargo xtask release-preflight <tag> [--dry-run] [--main <ref>]");
-        return ExitCode::FAILURE;
-    };
-    let dry = args.iter().any(|a| a == "--dry-run");
     let main_ref = args
         .windows(2)
         .find(|w| w[0] == "--main")
         .map(|w| w[1].clone())
         .unwrap_or_else(|| "origin/main".to_string());
-    let wait = std::env::var("RELEASE_CI_WAIT_MINUTES")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(DEFAULT_CI_WAIT_MINUTES);
-    let facts = gather(&PathBuf::from("."), tag, &main_ref, !dry, wait);
-    let problems = evaluate(&facts);
-    if problems.is_empty() {
-        println!(
-            "release-preflight: PASS for {tag} ({}): bare tag, workspace version, ancestor of {main_ref}, CHANGELOG section, release record{}",
-            if dry { "dry run: no network" } else { "online" },
-            if dry {
-                "; NOT checked in a dry run: that no Release exists, and that CI succeeded"
-            } else {
-                ", no existing Release, CI success, no v-prefixed tag"
-            }
+    let dry = args.iter().any(|a| a == "--dry-run");
+    let resolve = args
+        .windows(2)
+        .find(|w| w[0] == "--resolve")
+        .map(|w| w[1].clone());
+    let usage = || {
+        eprintln!(
+            "usage: cargo xtask release-preflight <tag> [--dry-run] [--main <ref>]\n       cargo xtask release-preflight --resolve <sha> [--main <ref>]"
         );
-        ExitCode::SUCCESS
-    } else {
-        eprintln!("release-preflight: FAIL for {tag} -- nothing will be published");
-        for p in &problems {
-            eprintln!("  precondition {p}");
-        }
         ExitCode::FAILURE
+    };
+    let cwd = PathBuf::from(".");
+    let tag: String = match resolve {
+        Some(sha) => {
+            if dry {
+                eprintln!("release-preflight: --resolve reads GitHub; it has no dry run");
+                return usage();
+            }
+            let o = run(&cwd, "git", &["tag", "--points-at", &sha], &[]);
+            if !o.ok {
+                eprintln!(
+                    "release-preflight: FAIL -- could not list the tags at {sha}: {}",
+                    o.stderr.trim()
+                );
+                write_output("ready", "false");
+                return ExitCode::FAILURE;
+            }
+            let at: Vec<String> = o.stdout.lines().map(str::to_string).collect();
+            match resolve_release_tag(&at) {
+                Resolved::NoTag => {
+                    println!(
+                        "release-preflight: no bare release tag points at {sha}: an ordinary `ci` run, nothing to release"
+                    );
+                    write_output("ready", "false");
+                    write_output("tag", "");
+                    return ExitCode::SUCCESS;
+                }
+                Resolved::Many(tags) => {
+                    eprintln!(
+                        "release-preflight: FAIL -- {} bare release tags point at {sha}: {tags:?}; which is meant is not for a script to guess -- nothing will be published",
+                        tags.len()
+                    );
+                    write_output("ready", "false");
+                    return ExitCode::FAILURE;
+                }
+                Resolved::One(t) => t,
+            }
+        }
+        None => match args.first().filter(|a| !a.starts_with("--")) {
+            Some(t) => t.clone(),
+            None => return usage(),
+        },
+    };
+    let facts = gather(&cwd, &tag, &main_ref, !dry);
+    // A `workflow_run` firing for a commit whose Release already exists is a later `ci` run on a released commit (the weekly schedule runs
+    // on `main`'s tip, which is sometimes a tagged commit): the work is done, and it is not a failure. A tag-push run still refuses it (6).
+    if args.iter().any(|a| a == "--resolve") && facts.release_exists == Exists::Yes {
+        println!(
+            "release-preflight: a Release already exists for {tag}: published already, nothing to do"
+        );
+        write_output("ready", "false");
+        write_output("tag", &tag);
+        return ExitCode::SUCCESS;
+    }
+    match judge(&facts) {
+        Outcome::Ready => {
+            println!(
+                "release-preflight: PASS for {tag} ({}): bare tag, workspace version, ancestor of {main_ref}, CHANGELOG section, release record{}",
+                if dry { "dry run: no network" } else { "online" },
+                if dry {
+                    "; NOT checked in a dry run: that no Release exists, and that CI succeeded"
+                } else {
+                    ", no existing Release, CI success, no v-prefixed tag"
+                }
+            );
+            // `ready=true` is what `publish` trusts, so **only an online run that read every fact writes it**: a dry run deliberately did not
+            // look at GitHub (no Release check, no CI), and "ready" would be a claim it has not earned.
+            write_output("ready", if dry { "false" } else { "true" });
+            write_output("tag", &tag);
+            ExitCode::SUCCESS
+        }
+        Outcome::Deferred(why) => {
+            notice(&format!(
+                "release-preflight: DEFERRED for {tag} -- CI has not concluded ({why}). Nothing is published now; this workflow runs again when `ci` concludes for that commit, and publishes only if every precondition then holds"
+            ));
+            write_output("ready", "false");
+            write_output("tag", &tag);
+            ExitCode::SUCCESS
+        }
+        Outcome::Refused(problems) => {
+            eprintln!("release-preflight: FAIL for {tag} -- nothing will be published");
+            for p in &problems {
+                eprintln!("  precondition {p}");
+            }
+            write_output("ready", "false");
+            ExitCode::FAILURE
+        }
     }
 }
 
@@ -464,7 +610,6 @@ mod tests {
                 Box::new(|f| f.release_exists = Exists::Unknown("no network".into())),
             ),
             ("7", Box::new(|f| f.ci = Ci::Failed("failure".into()))),
-            ("7", Box::new(|f| f.ci = Ci::TimedOut("in progress".into()))),
             ("7", Box::new(|f| f.ci = Ci::Unknown("no gh".into()))),
             (
                 "8",
@@ -514,7 +659,7 @@ mod tests {
     }
 
     #[test]
-    fn ci_is_success_only_on_a_completed_success_and_a_wait_that_ends_fails() {
+    fn ci_is_success_only_on_a_completed_success_and_a_run_in_progress_is_pending_not_failed() {
         let r = |s: &str, c: &str| (s.to_string(), c.to_string());
         assert_eq!(decide_ci(&[r("completed", "success")]), Ci::Success);
         assert_eq!(
@@ -522,10 +667,7 @@ mod tests {
             Ci::Success,
             "a re-run that succeeded counts"
         );
-        assert!(matches!(
-            decide_ci(&[r("in_progress", "")]),
-            Ci::TimedOut(_)
-        ));
+        assert!(matches!(decide_ci(&[r("in_progress", "")]), Ci::Pending(_)));
         assert!(matches!(
             decide_ci(&[r("completed", "failure")]),
             Ci::Failed(_)
@@ -535,9 +677,119 @@ mod tests {
             Ci::Failed(_)
         ));
         assert!(
-            matches!(decide_ci(&[]), Ci::TimedOut(_)),
+            matches!(decide_ci(&[]), Ci::Pending(_)),
             "no run at all is not success"
         );
+    }
+
+    // ── E-144: CI is read once, never waited for ─────────────────────────────────────────────────────────────────────────
+
+    /// The whole decision, as a table. **A deferral is never ready, a refusal wins over a deferral, and only `Success` (or a dry run that
+    /// says it did not look) is ready.**
+    #[test]
+    fn judge_is_ready_only_on_success_deferred_on_pending_and_a_refusal_wins() {
+        assert_eq!(judge(&good()), Outcome::Ready);
+        let mut f = good();
+        f.ci = Ci::NotChecked;
+        f.release_exists = Exists::NotChecked;
+        assert_eq!(
+            judge(&f),
+            Outcome::Ready,
+            "a dry run reads no network fact and says so"
+        );
+        // pending: deferred, and it is NOT ready
+        let mut f = good();
+        f.ci = Ci::Pending("a run is still in progress".into());
+        assert_eq!(
+            judge(&f),
+            Outcome::Deferred("a run is still in progress".into())
+        );
+        assert_ne!(judge(&f), Outcome::Ready);
+        // CI concluded something else: refused, and it names precondition 7
+        let mut f = good();
+        f.ci = Ci::Failed("failure".into());
+        assert!(matches!(judge(&f), Outcome::Refused(p) if p.iter().any(|l| l.starts_with("7:"))));
+        // CI unreadable: refused, never ready, never deferred (an unreadable fact is a failure)
+        let mut f = good();
+        f.ci = Ci::Unknown("no gh".into());
+        assert!(matches!(judge(&f), Outcome::Refused(_)));
+        // a refusal wins over a deferral: a wrong tag stays wrong however CI ends
+        let mut f = good();
+        f.ci = Ci::Pending("running".into());
+        f.workspace_version_at_tag = Some("0.47.0".into());
+        assert!(matches!(judge(&f), Outcome::Refused(p) if p.iter().any(|l| l.starts_with("1:"))));
+        // every refusing precondition, with CI pending, is still a refusal -- never a deferral
+        for m in [
+            (|f: &mut Facts| f.ancestor_of_main = Some(false)) as fn(&mut Facts),
+            |f| f.record_at_tag = None,
+            |f| f.release_exists = Exists::Yes,
+            |f| f.v_prefixed_tags = vec!["v0.47.0".into()],
+        ] {
+            let mut f = good();
+            f.ci = Ci::Pending("running".into());
+            m(&mut f);
+            assert!(matches!(judge(&f), Outcome::Refused(_)), "{:?}", judge(&f));
+        }
+    }
+
+    /// `evaluate` alone must not be mistaken for readiness: it refuses nothing for a pending run.
+    #[test]
+    fn evaluate_refuses_nothing_for_a_pending_run_which_is_why_judge_exists() {
+        let mut f = good();
+        f.ci = Ci::Pending("running".into());
+        assert!(evaluate(&f).is_empty());
+        assert_ne!(judge(&f), Outcome::Ready);
+    }
+
+    #[test]
+    fn a_commit_with_no_bare_tag_has_nothing_to_release_one_resolves_and_two_are_refused() {
+        let v = |xs: &[&str]| xs.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(resolve_release_tag(&[]), Resolved::NoTag);
+        assert_eq!(
+            resolve_release_tag(&v(&["0.52.0"])),
+            Resolved::One("0.52.0".into())
+        );
+        // a v-prefixed or pre-release tag is not a release tag here
+        assert_eq!(
+            resolve_release_tag(&v(&["v0.52.0", "0.2.0-alpha.1", "nightly"])),
+            Resolved::NoTag
+        );
+        assert_eq!(
+            resolve_release_tag(&v(&["v0.52.0", "0.52.0"])),
+            Resolved::One("0.52.0".into()),
+            "a bare tag beside a `v` one is still found (precondition 8 refuses the `v` tag separately)"
+        );
+        assert_eq!(
+            resolve_release_tag(&v(&["0.52.0", "0.52.1"])),
+            Resolved::Many(v(&["0.52.0", "0.52.1"]))
+        );
+    }
+
+    /// **The bound is removed, not merely unused (E-144).** The production half of this file -- everything before the test module, so
+    /// this assertion cannot be satisfied by its own text -- has no sleep, no deadline and no wait constant. A dead constant left behind
+    /// is a figure that will be read as live.
+    #[test]
+    fn the_polling_is_gone_from_the_production_code() {
+        let src = include_str!("release_preflight.rs");
+        let prod = &src[..src.find("#[cfg(test)]").expect("a test module")];
+        for needle in [
+            "sleep(",
+            "Instant",
+            "deadline",
+            "wait_minutes",
+            "DEFAULT_CI_WAIT",
+            "RELEASE_CI_WAIT",
+        ] {
+            // doc comments may *name* the removed constant to say why it is gone; code may not use it
+            let used = prod
+                .lines()
+                .filter(|l| !l.trim_start().starts_with("//"))
+                .any(|l| l.contains(needle));
+            assert!(
+                !used,
+                "`{needle}` is still used in release_preflight.rs's production code"
+            );
+        }
     }
 
     #[test]
@@ -646,7 +898,7 @@ mod tests {
             assert!(o.ok, "{}", o.stderr);
         }
         fn facts(&self, tag: &str) -> Facts {
-            gather(&self.dir, tag, "main", false, 0)
+            gather(&self.dir, tag, "main", false)
         }
     }
 

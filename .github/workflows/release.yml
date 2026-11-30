@@ -6,9 +6,19 @@
 #
 #     cargo xtask release-preflight 0.48.0 --dry-run
 #
-# Shape: two jobs, and `contents: write` exists in exactly one of them -- the last, which runs only if the first passed.
-# `release-records` (Gate 12) judges this file: the filter, the single `contents: write`, `needs: verify`, and that every
-# action is pinned to a commit SHA, because this is the first workflow in the repository whose token can write.
+# Shape: two jobs, and `contents: write` exists in exactly one of them -- the last, which runs only if the first passed **and said it
+# is ready**. `release-records` (Gate 12) judges this file: the tag filter, the `workflow_run` trigger, the single `contents: write`,
+# `needs: verify` with `ready == 'true'`, and that every action is pinned to a commit SHA, because this is the first workflow in the
+# repository whose token can write.
+#
+# **Two triggers, and no wait (E-144).** This workflow used to poll for CI for up to 30 minutes after the tag and fail on a timeout; push-CI
+# then took 6, 30 and 77 minutes at three cuts, so the bound went stale at the first cut that passed it (and a larger one would at the
+# next). It now reads CI **once** and never waits:
+#   * `push: tags` -- the tag arrives. If `ci` has already succeeded for the commit, publish. If it has FAILED, refuse. If it is still
+#     running (or has not started), end green having published nothing: **deferred**, not a pass;
+#   * `workflow_run` on `ci` completing -- finishes the deferred case. It knows a commit, not a tag, so `release-preflight --resolve`
+#     finds the bare release tag pointing at it (none: an ordinary `ci` run, nothing to do) and judges it with the same preconditions.
+# `workflow_run` runs THIS file as it stands on `main`, not the tag's copy: it must be on `main` before a cut's tag is pushed.
 #
 # What it does NOT do: verify the tag's signature (the cut does, with `git tag -v`, before the tag is pushed -- RFC-0.48-003, precondition 5
 # withdrawn); attach the source archive (it is signed after the tag, offline, by Step 12b -- a signature that does not
@@ -23,50 +33,77 @@ on:
     # Bare MAJOR.MINOR.PATCH only. `v0.48.0` does not match -- by design, and silently, which is why the gate fails on a `v*`
     # tag existing and `release-records` judges this very line.
     tags: ['[0-9]+.[0-9]+.[0-9]+']
+  # E-144: when `ci` concludes. Only a push to `main` counts (the job's `if` says so): a pull request, the weekly schedule and a manual
+  # dispatch are `ci` runs too, and none of them is a release.
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
 
 permissions: {}
 
-# Two pushes of one tag must not race into two Releases (the loser fails precondition 6 either way).
+# Two triggers for one commit must not race into two Releases, so the group is the COMMIT (the tag push's `github.sha` is the tagged commit;
+# `workflow_run` carries it as `head_sha`) -- a tag is not known to a `workflow_run` run until `release-preflight --resolve` finds it.
+# The loser queues and then finds the Release already made (precondition 6, or "nothing to do" for a `workflow_run`).
 concurrency:
-  group: release-${{ github.ref_name }}
+  group: release-${{ github.event.workflow_run.head_sha || github.sha }}
   cancel-in-progress: false
-
-env:
-  # How long precondition 7 waits for CI on the tagged commit to finish. A timeout FAILS; it never publishes.
-  RELEASE_CI_WAIT_MINUTES: 30
 
 jobs:
   verify:
     name: verify the tag
+    # A `ci` run that was not a push to `main` is none of this workflow's business.
+    if: github.event_name == 'push' || github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The job no longer waits for CI; this bounds a cargo build and a few git/gh reads, and is not a CI-duration figure.
+    timeout-minutes: 30
     permissions:
       contents: read
       actions: read
+    outputs:
+      # `ready` is `true` ONLY when every precondition holds and CI concluded `success`; anything else -- deferred, nothing to do, refused,
+      # or the step dying before it writes -- leaves it unset or `false`, and `publish` does not run.
+      ready: ${{ steps.preflight.outputs.ready }}
+      tag: ${{ steps.preflight.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # ancestry of main needs the history, and the preconditions read the tag's own tree
+          # the tagged commit: for a tag push, the commit the tag points at; for `workflow_run`, the commit `ci` concluded on
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0 # ancestry of main needs the history, tags are needed to resolve one, and the preconditions read the tag's own tree
       - uses: ./.github/actions/toolchain
-      - name: Judge the tag (every precondition refuses)
+      - name: Judge the tag (every precondition refuses; CI is read once, never waited for)
+        id: preflight
         env:
           GH_TOKEN: ${{ github.token }}
-        run: cargo run -q -p fjell-tools -- release-preflight "$GITHUB_REF_NAME" --main origin/main
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
+            cargo run -q -p fjell-tools -- release-preflight --resolve "$HEAD_SHA" --main origin/main
+          else
+            cargo run -q -p fjell-tools -- release-preflight "$GITHUB_REF_NAME" --main origin/main
+          fi
 
   publish:
     name: create the Release
     needs: verify
+    # Fails closed: an unset, empty or `false` output skips this job.
+    if: needs.verify.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.verify.outputs.tag }} # the tag's own tree: the CHANGELOG section is read from it, as `verify` read the preconditions
       - uses: ./.github/actions/toolchain
       - name: Create the Release from the CHANGELOG section for exactly this version
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify.outputs.tag }}
         run: |
           set -euo pipefail
-          cargo run -q -p fjell-tools -- release-notes "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+          cargo run -q -p fjell-tools -- release-notes "$TAG" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

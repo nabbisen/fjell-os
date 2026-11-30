@@ -18,6 +18,10 @@
 //!    not publish -- silently, which is why the filter itself is judged.
 //! 4. **`contents: write` appears exactly once, in a job that `needs:` the verifying job; the workflow-level permissions are
 //!    empty; and every `uses:` is pinned to a 40-hex commit SHA** (the first workflow whose token can write).
+//! 5. **The wait for CI is gone and the trigger that replaces it is exactly right (E-144).** `workflow_run` is `workflows: [ci]`,
+//!    `types: [completed]`, `branches: [main]`; the verifying job runs only for a *push* (a pull request, the weekly schedule and a manual
+//!    dispatch are `ci` runs too); `publish` runs only if the verifying job's `ready` output is `'true'` (so a *deferred* run, which ends
+//!    green having published nothing, cannot publish); and no CI-wait constant is back.
 //!
 //! **What it does not do:** it does not show the workflow *runs*. The first real fire is the owner's.
 
@@ -226,6 +230,52 @@ fn trigger_tags(workflow: &str) -> Vec<String> {
     out
 }
 
+/// The entries of `key:` inside the `workflow_run:` trigger stanza, as written (`[a, b]` inline or a `- a` block), or `None` if there is no
+/// such stanza or no such key. (E-144.)
+fn workflow_run_list(workflow: &str, key: &str) -> Option<Vec<String>> {
+    let lines: Vec<&str> = workflow.lines().collect();
+    let start = lines.iter().position(|l| l.trim() == "workflow_run:")?;
+    let base = lines[start].len() - lines[start].trim_start().len();
+    let mut out: Option<Vec<String>> = None;
+    let mut in_block = false;
+    for l in &lines[start + 1..] {
+        let t = l.trim();
+        let indent = l.len() - l.trim_start().len();
+        if t.is_empty() || t.starts_with('#') {
+            continue;
+        }
+        if indent <= base {
+            break; // left the stanza
+        }
+        if let Some(rest) = t.strip_prefix(&format!("{key}:")) {
+            let rest = rest.trim();
+            if let Some(inner) = rest.strip_prefix('[') {
+                let inner = inner.trim_end_matches(']');
+                out = Some(
+                    inner
+                        .split(',')
+                        .map(|x| x.trim().trim_matches('\'').trim_matches('"').to_string())
+                        .filter(|x| !x.is_empty())
+                        .collect(),
+                );
+                in_block = false;
+            } else {
+                out = Some(Vec::new());
+                in_block = true;
+            }
+        } else if in_block {
+            if let Some(item) = t.strip_prefix("- ") {
+                if let Some(v) = out.as_mut() {
+                    v.push(item.trim().trim_matches('\'').trim_matches('"').to_string());
+                }
+            } else {
+                in_block = false;
+            }
+        }
+    }
+    out
+}
+
 /// `(job name, body lines)` for each job under `jobs:` (jobs sit at two-space indent).
 fn jobs(workflow: &str) -> Vec<(String, Vec<String>)> {
     let mut out: Vec<(String, Vec<String>)> = Vec::new();
@@ -352,8 +402,50 @@ pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
         }
     }
 
+    // 3b. E-144: no CI wait, and the `workflow_run` trigger that replaced it is exactly right
+    if i.workflow.contains("RELEASE_CI_WAIT") {
+        problems.push(format!(
+            "{WORKFLOW_PATH}: a `RELEASE_CI_WAIT*` constant is back -- the wait for CI was removed, not raised (E-144): a bound goes stale at the cut where CI passes it"
+        ));
+    }
+    for (key, want) in [
+        ("workflows", "ci"),
+        ("types", "completed"),
+        ("branches", "main"),
+    ] {
+        match workflow_run_list(i.workflow, key) {
+            Some(v) if v == [want.to_string()] => {}
+            Some(v) => problems.push(format!(
+                "{WORKFLOW_PATH}: `on.workflow_run.{key}` is {v:?}, but must be exactly [\"{want}\"] (E-144)"
+            )),
+            None => problems.push(format!(
+                "{WORKFLOW_PATH}: no `on.workflow_run.{key}` -- without the `workflow_run` trigger the verify path would have to wait for CI, and the wait is the defect (E-144)"
+            )),
+        }
+    }
+
     // 4. permissions and pins
     let js = jobs(i.workflow);
+    match js.iter().find(|(n, _)| n == VERIFY_JOB) {
+        Some((_, b))
+            if b.iter().any(|l| {
+                let t = l.trim();
+                t.starts_with("if:") && t.contains("github.event.workflow_run.event == 'push'")
+            }) => {}
+        Some(_) => problems.push(format!(
+            "{WORKFLOW_PATH}: `{VERIFY_JOB}` must have an `if:` restricting a `workflow_run` to `ci` runs that were pushes (a pull request, the schedule and a dispatch are `ci` runs too)"
+        )),
+        None => problems.push(format!("{WORKFLOW_PATH}: no `{VERIFY_JOB}` job")),
+    }
+    match js.iter().find(|(n, _)| n == PUBLISH_JOB) {
+        Some((_, b))
+            if b.iter()
+                .any(|l| l.trim() == "if: needs.verify.outputs.ready == 'true'") => {}
+        Some(_) => problems.push(format!(
+            "{WORKFLOW_PATH}: `{PUBLISH_JOB}` must have `if: needs.verify.outputs.ready == 'true'` -- a deferred run ends green having published nothing, and only this keeps it from publishing"
+        )),
+        None => {} // reported below
+    }
     let writers: Vec<&str> = js
         .iter()
         .filter(|(_, b)| b.iter().any(|l| l.contains("contents: write")))
@@ -494,7 +586,7 @@ mod tests {
         assert_eq!(workspace_version("[package]\nversion = \"1.0.0\"\n"), None);
     }
 
-    const WF: &str = "name: release\non:\n  push:\n    tags: ['[0-9]+.[0-9]+.[0-9]+']\npermissions: {}\njobs:\n  verify:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: ./.github/actions/toolchain\n  publish:\n    needs: verify\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n";
+    const WF: &str = "name: release\non:\n  push:\n    tags: ['[0-9]+.[0-9]+.[0-9]+']\n  workflow_run:\n    workflows: [ci]\n    types: [completed]\n    branches: [main]\npermissions: {}\njobs:\n  verify:\n    if: github.event_name == 'push' || github.event.workflow_run.event == 'push'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: read\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n      - uses: ./.github/actions/toolchain\n  publish:\n    needs: verify\n    if: needs.verify.outputs.ready == 'true'\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n";
 
     fn recs() -> Vec<(String, String)> {
         vec![
@@ -630,6 +722,115 @@ mod tests {
             "{:?}",
             run(&recs(), &cl2(), "0.48.0", &wf)
         );
+    }
+
+    // ── E-144: the wait is gone; the `workflow_run` trigger that replaced it is exactly right ──────────────────────────────────
+
+    fn red(wf: &str) -> Vec<String> {
+        run(&recs(), &cl2(), "0.48.0", wf).unwrap_err()
+    }
+
+    #[test]
+    fn removing_the_workflow_run_trigger_is_red_naming_the_defect() {
+        let wf = WF.replace(
+            "  workflow_run:\n    workflows: [ci]\n    types: [completed]\n    branches: [main]\n",
+            "",
+        );
+        let e = red(&wf);
+        assert!(
+            e.iter()
+                .any(|p| p.contains("no `on.workflow_run.workflows`") && p.contains("E-144")),
+            "{e:?}"
+        );
+    }
+
+    #[test]
+    fn each_workflow_run_filter_must_be_exactly_right_and_each_is_judged_alone() {
+        for (from, to, key) in [
+            ("workflows: [ci]", "workflows: [ci, other]", "workflows"),
+            ("workflows: [ci]", "workflows: [build]", "workflows"),
+            ("types: [completed]", "types: [requested]", "types"),
+            (
+                "types: [completed]",
+                "types: [completed, requested]",
+                "types",
+            ),
+            ("branches: [main]", "branches: [main, dev]", "branches"),
+            ("branches: [main]", "branches: ['**']", "branches"),
+        ] {
+            let e = red(&WF.replace(from, to));
+            assert!(
+                e.iter()
+                    .any(|p| p.contains(&format!("on.workflow_run.{key}"))
+                        && p.contains("must be exactly")),
+                "{from} -> {to}: {e:?}"
+            );
+        }
+        // a block-style list is read the same way
+        let block = WF.replace("workflows: [ci]", "workflows:\n      - ci");
+        assert!(
+            run(&recs(), &cl2(), "0.48.0", &block).is_ok(),
+            "block form is the same list"
+        );
+        // a key in a *different* stanza does not count
+        let moved = WF
+            .replace("    branches: [main]\n", "")
+            .replace("permissions: {}", "permissions: {}\nx:\n  branches: [main]");
+        assert!(
+            red(&moved)
+                .iter()
+                .any(|p| p.contains("no `on.workflow_run.branches`"))
+        );
+    }
+
+    #[test]
+    fn a_wait_constant_coming_back_is_red() {
+        let e = red(&WF.replace("jobs:\n", "env:\n  RELEASE_CI_WAIT_MINUTES: 90\njobs:\n"));
+        assert!(
+            e.iter()
+                .any(|p| p.contains("RELEASE_CI_WAIT") && p.contains("removed, not raised")),
+            "{e:?}"
+        );
+    }
+
+    /// A `workflow_run` fires for every `ci` run: pull requests, the schedule, a dispatch. Only a push to main may release.
+    #[test]
+    fn the_verify_job_must_be_restricted_to_pushes() {
+        let e = red(&WF.replace(
+            "    if: github.event_name == 'push' || github.event.workflow_run.event == 'push'\n",
+            "",
+        ));
+        assert!(
+            e.iter().any(|p| p.contains("`verify` must have an `if:`")),
+            "{e:?}"
+        );
+        let e = red(&WF.replace(
+            "workflow_run.event == 'push'",
+            "workflow_run.event == 'schedule'",
+        ));
+        assert!(
+            e.iter().any(|p| p.contains("`verify` must have an `if:`")),
+            "{e:?}"
+        );
+    }
+
+    /// The load-bearing line: a **deferred** run ends green having published nothing, so only this keeps it from publishing.
+    #[test]
+    fn publish_must_require_the_ready_output() {
+        let e = red(&WF.replace("    if: needs.verify.outputs.ready == 'true'\n", ""));
+        assert!(
+            e.iter()
+                .any(|p| p
+                    .contains("`publish` must have `if: needs.verify.outputs.ready == 'true'`")),
+            "{e:?}"
+        );
+        let e = red(&WF.replace("ready == 'true'", "ready != 'false'"));
+        assert!(e.iter().any(|p| p.contains("ready == 'true'")), "{e:?}");
+        let e = red(&WF.replace(
+            "    if: needs.verify.outputs.ready == 'true'\n",
+            "    if: always()\n",
+        ));
+        assert!(!e.is_empty(), "an `always()` publish is a refusal too");
     }
 
     #[test]

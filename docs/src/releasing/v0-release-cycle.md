@@ -357,11 +357,15 @@ softened under time pressure — it must not be.
 
 **Pushing the tag publishes a GitHub Release** (RFC-0.48-003; the owner's rule: the tag *is* the authorization signal, so
 publishing from it bypasses nothing). The workflow `.github/workflows/release.yml` is **two jobs, and `contents: write` exists
-in exactly one of them** — the last, which runs only if the first passed. `verify` runs `cargo xtask release-preflight`, whose
+in exactly one of them** — the last, which runs only if the first passed **and its `ready` output is `true`** (a *deferred* run ends
+green having published nothing, and only that condition keeps it from publishing). The workflow has **two triggers** — the tag push, and
+`ci` concluding on `main` (E-144) — because a tag pushed after CI finished must publish at once, and a tag pushed during CI must not wait. `verify` runs `cargo xtask release-preflight`, whose
 preconditions each **refuse**: the tag is a bare `MAJOR.MINOR.PATCH`; it equals the workspace version **at the tagged commit**;
 that commit is an ancestor of `main`; `CHANGELOG.md` has a non-empty `## [<v>] — ` section and `releases/<v>.md` exists
-(both read from the **tag's** tree, not the checkout of `main`); no Release exists yet; CI on that commit concluded `success` (it waits up to
-`RELEASE_CI_WAIT_MINUTES`, default 30, and **a timeout fails — it never publishes**); and no `v`-prefixed tag exists.
+(both read from the **tag's** tree, not the checkout of `main`); no Release exists yet; CI on that commit concluded `success` (**read once, never waited for** — E-144: a wait bound went stale at the cut where CI
+passed it, so there is none; a run still in progress is **deferred**, the workflow ends green having published nothing, and its
+`workflow_run` trigger runs it again **when `ci` concludes for that commit**; a `ci` that concluded anything but `success` **refuses**, and
+nothing publishes); and no `v`-prefixed tag exists.
 
 **It does not verify the tag's signature** (see *The signature is verified at the cut, not by the workflow*, below). The number
 **5** is deliberately absent from the list: it was a precondition, withdrawn before the first release, and the others keep their
