@@ -16,7 +16,7 @@
 ## Overview
 
 Fjell OS is a capability-based microkernel for high-assurance edge and fleet nodes.
-Written in Rust 2024 edition — `forbid(unsafe_code)` except at 286 audited,
+Written in Rust 2024 edition — `forbid(unsafe_code)` except at 362 audited,
 classified boundaries (`cargo run -p fjell-unsafe-audit`).
 
 Current version: **0.51.0**.
@@ -74,22 +74,23 @@ cargo xtask trust-report --dry-run
 | Trust spine | Ed25519 (RFC 8032), key rotation, replay cache (v0.11) |
 | Attestation | `AttestationRecordV2` — hash chain, signed, nonce-protected |
 | Fleet partition | Reconcile manifests, coordinator-required promotion (v0.13) |
-| Unsafe discipline | 286 classified sites, zero missing SAFETY comments, all with a valid category tag |
-| MMIO discipline | 32 sites, all classified and annotated |
+| Unsafe discipline | 362 classified sites, zero missing SAFETY comments, all with a valid category tag |
+| MMIO discipline | 43 sites, all classified and annotated |
 
 ---
 
 ## More Detail
 
 **The book is published at <https://nabbisen.github.io/fjell-os/>** — every
-page, including all 41 architecture decision records. The links below point
+page, including all 41 architecture decision records (31 current and 10
+superseded). The links below point
 into the repository; the site renders the same pages.
 
 - [Full documentation](docs/src/SUMMARY.md)
 - [v1.0 Identity and Direction](docs/src/identity/v1-direction.md)
 - [v1.0 Readiness Matrix](docs/src/releasing/v1-readiness.md) — 56 DONE, 2 IN PROGRESS, 3 DEFERRED, 0 OPEN
 - [v1.0 Non-Goals](docs/src/releasing/v1-non-goals.md) — 23 explicitly scoped items
-- [Threat Model](docs/src/security/threat-model-v1.md) — 20 in-scope threats
+- [Threat Model](docs/src/security/threat-model-v1.md) — 23 in-scope threats
 - [Trust Report](releases/trust-report.txt)
 - [RFC Process](rfcs/README.md) — 252 files in `done/`
 - [Deployment: StarFive VisionFive 2](docs/src/deployment/starfive-visionfive2.md)

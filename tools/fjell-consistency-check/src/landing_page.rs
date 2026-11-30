@@ -286,6 +286,92 @@ pub fn gate_count_claims(page: &str) -> Vec<String> {
 }
 
 /// The root README's figures against their sources. `done_files` is the folder's real count.
+/// The threat-model and ADR paths the root `README.md` states figures about.
+pub const THREAT_MODEL_PATH: &str = "docs/src/security/threat-model-v1.md";
+/// The directory whose `.md` files the root README counts as architecture decision records.
+pub const ADR_DIR: &str = "docs/src/adr";
+
+/// The figure in `… threat-model-v1.md) — N in-scope threats`, from the line that links it.
+pub fn parse_root_threats(readme: &str) -> Option<usize> {
+    let line = readme.lines().find(|l| l.contains("threat-model-v1.md"))?;
+    let i = line.find(" in-scope threat")?;
+    line[..i]
+        .rsplit(|c: char| !c.is_ascii_digit())
+        .find(|t| !t.is_empty())?
+        .parse()
+        .ok()
+}
+
+/// The figure in `… including all N architecture decision records`.
+pub fn parse_root_adrs(readme: &str) -> Option<usize> {
+    let line = readme
+        .lines()
+        .find(|l| l.contains("architecture decision record"))?;
+    let i = line.find("architecture decision record")?;
+    line[..i]
+        .rsplit(|c: char| !c.is_ascii_digit())
+        .find(|t| !t.is_empty())?
+        .parse()
+        .ok()
+}
+
+/// Judge the two root-README figures this check can **derive**, against counts the caller took from
+/// the documents that own them.
+///
+/// **Why only two, and why the others are named rather than silently skipped.** The root README also
+/// states an `unsafe` site count (**twice**) and an MMIO site count. Both are owned by
+/// `fjell-unsafe-audit` and `fjell-mmio-audit`, which are **`[[bin]]`-only crates with no `[lib]`** —
+/// so this gate cannot ask them, and re-implementing their scans here would be a **second parser for a
+/// figure another tool owns**, which `syscall_table`'s own doc calls "the defect this check exists to
+/// prevent". They are therefore **reported as ungated on every run**: a stated gap, not a silent one.
+/// Giving those two tools a library is a scoped change, not something to bolt onto a subcheck.
+///
+/// *Added 2026-11-30, after the owner asked whether the new-user guides were kind enough and reading
+/// them found **five wrong figures on the first-contact page** — the `unsafe` count twice (286 against
+/// 362, understating the audited surface by 76 on a page that cites the command disproving it), the
+/// MMIO count (32 against 43), the ADR count (41 against 43) and the threat count (20 against 23). The
+/// only two figures on that page that were **right** were the two this check already derived. That is
+/// the whole argument for deriving the rest: not an opinion about documentation, a measured result.*
+pub fn judge_root_derived(
+    readme: &str,
+    threats_actual: usize,
+    adrs_actual: usize,
+) -> Result<String, Vec<String>> {
+    let mut problems = Vec::new();
+    match parse_root_threats(readme) {
+        None => problems.push(format!(
+            "{ROOT_README} states no `N in-scope threats` figure on the line linking \
+             {THREAT_MODEL_PATH}; this check reads that line, so a reworded one must be taught to it \
+             rather than left unread"
+        )),
+        Some(n) if n != threats_actual => problems.push(format!(
+            "{ROOT_README} says {n} in-scope threats, but {THREAT_MODEL_PATH} defines \
+             {threats_actual} (`threat-model` counts the same sections)"
+        )),
+        Some(_) => {}
+    }
+    match parse_root_adrs(readme) {
+        None => problems.push(format!(
+            "{ROOT_README} states no `N architecture decision records` figure; this check reads that \
+             phrase"
+        )),
+        Some(n) if n != adrs_actual => problems.push(format!(
+            "{ROOT_README} says {n} architecture decision records, but {ADR_DIR} holds {adrs_actual}"
+        )),
+        Some(_) => {}
+    }
+    if problems.is_empty() {
+        Ok(format!(
+            "{ROOT_README}: {threats_actual} in-scope threats and {adrs_actual} architecture decision \
+             records, both derived. NOT derived, because the tools that own them are bin-only and a \
+             second parser here would be the defect: the `unsafe` site count (stated twice) and the \
+             MMIO site count"
+        ))
+    } else {
+        Err(problems)
+    }
+}
+
 pub fn judge_root(
     root_readme: &str,
     matrix: &str,
@@ -541,5 +627,111 @@ mod tests {
         );
         let r = judge(&page, &real(ERRATA_PATH));
         assert!(r.is_ok(), "{r:?}");
+    }
+}
+
+/// Every `.md` page under `docs/src/adr`, **at any depth**, except each directory's own `README.md`
+/// index. That is the set `SUMMARY.md` lists, which is what the root README's sentence counts.
+///
+/// **This function exists because its rule is where the mistake was made.** Asked how many
+/// architecture decision records the tree holds, four methods gave four answers: a top-level
+/// `ls *.md` said 32, the same minus `README.md` said 31, `git ls-files 'docs/src/adr/*.md'` said 43
+/// (git's pathspec glob crosses `/`, so it swept `superseded/` **and** counted both `README.md`
+/// indexes), and the page said 41. 41 was right. A reviewer — me — reported the page wrong on the
+/// strength of the 43, which is the project's own recorded lesson that *a text match is a hypothesis,
+/// not a finding*: `git ls-files` with a glob is not the instrument that owns this question. The
+/// counting rule therefore lives here, with a test that pins the nested-`README.md` case, rather than
+/// in the gate's untested file-reading half where I first wrote it.
+pub fn adr_pages(dir: &std::path::Path) -> std::io::Result<usize> {
+    let mut n = 0;
+    for e in std::fs::read_dir(dir)? {
+        let p = e?.path();
+        if p.is_dir() {
+            n += adr_pages(&p)?;
+        } else if p.extension().and_then(|x| x.to_str()) == Some("md")
+            && p.file_name() != Some(std::ffi::OsStr::new("README.md"))
+        {
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+#[cfg(test)]
+mod root_derived_tests {
+    use super::*;
+
+    const THREAT_LINE: &str =
+        "- [Threat Model](docs/src/security/threat-model-v1.md) — 23 in-scope threats";
+    const ADR_LINE: &str =
+        "page, including all 41 architecture decision records (31 current and 10";
+
+    fn readme() -> String {
+        format!("# Fjell OS\n\n{ADR_LINE}\n{THREAT_LINE}\n")
+    }
+
+    #[test]
+    fn reads_both_figures() {
+        assert_eq!(parse_root_threats(&readme()), Some(23));
+        assert_eq!(parse_root_adrs(&readme()), Some(41));
+    }
+
+    #[test]
+    fn agreeing_figures_pass() {
+        assert!(judge_root_derived(&readme(), 23, 41).is_ok());
+    }
+
+    #[test]
+    fn a_wrong_threat_count_is_caught_and_named() {
+        let e = judge_root_derived(&readme(), 20, 41).unwrap_err();
+        assert_eq!(e.len(), 1);
+        assert!(e[0].contains("says 23 in-scope threats"), "{:?}", e);
+        assert!(e[0].contains("defines 20"), "{:?}", e);
+    }
+
+    #[test]
+    fn a_wrong_adr_count_is_caught() {
+        let e = judge_root_derived(&readme(), 23, 42).unwrap_err();
+        assert_eq!(e.len(), 1);
+        assert!(e[0].contains("architecture decision records"), "{:?}", e);
+    }
+
+    #[test]
+    fn both_wrong_are_both_reported() {
+        assert_eq!(judge_root_derived(&readme(), 1, 2).unwrap_err().len(), 2);
+    }
+
+    #[test]
+    fn a_page_that_dropped_a_figure_fails_rather_than_passing_vacuously() {
+        // The figure's absence must not read as agreement -- a check that passes when the claim is
+        // gone is the "assertion whose evidence it supplies itself" shape this project tracks.
+        let no_threats = format!("# Fjell OS\n\n{ADR_LINE}\n");
+        let e = judge_root_derived(&no_threats, 23, 41).unwrap_err();
+        assert!(
+            e[0].contains("states no `N in-scope threats` figure"),
+            "{:?}",
+            e
+        );
+        let no_adrs = format!("# Fjell OS\n\n{THREAT_LINE}\n");
+        let e = judge_root_derived(&no_adrs, 23, 41).unwrap_err();
+        assert!(e[0].contains("architecture decision records"), "{:?}", e);
+    }
+
+    #[test]
+    fn adr_pages_skips_a_nested_readme_index() {
+        // This is the exact error the reviewer made: a glob that counted `superseded/README.md`
+        // as a record and reported the page wrong.
+        let root = std::env::temp_dir().join(format!("fjell-adr-{}", std::process::id()));
+        let sup = root.join("superseded");
+        std::fs::create_dir_all(&sup).unwrap();
+        for f in ["README.md", "0001-a.md", "0002-b.md", "notes.txt"] {
+            std::fs::write(root.join(f), "x").unwrap();
+        }
+        for f in ["README.md", "0003-old.md"] {
+            std::fs::write(sup.join(f), "x").unwrap();
+        }
+        // 0001, 0002, 0003 -- both README.md indexes and the .txt excluded.
+        assert_eq!(adr_pages(&root).unwrap(), 3);
+        std::fs::remove_dir_all(&root).ok();
     }
 }

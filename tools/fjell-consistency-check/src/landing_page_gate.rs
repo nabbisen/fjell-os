@@ -7,7 +7,8 @@
 //! error E-125 recorded against E-025.
 
 use fjell_consistency_check::landing_page::{
-    ERRATA_PATH, LANDING_PAGE, READINESS_PATH, ROOT_README, gate_count_claims, judge, judge_root,
+    ADR_DIR, ERRATA_PATH, LANDING_PAGE, READINESS_PATH, ROOT_README, THREAT_MODEL_PATH, adr_pages,
+    gate_count_claims, judge, judge_root, judge_root_derived,
 };
 use fjell_consistency_check::readme_counts::count_folders;
 use std::path::Path;
@@ -35,8 +36,27 @@ pub fn check() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let Some(threats) = crate::read_file(NAME, THREAT_MODEL_PATH) else {
+        return ExitCode::FAILURE;
+    };
+    let threats_actual = crate::threat_model::sections(&threats).len();
+    // Recursive, and `superseded/` counts: the README's sentence is about pages the book publishes,
+    // and SUMMARY.md lists all of them. Counting only the top level gave 31, a top-level glob gave 43
+    // (that one counts `adr/README.md`, which is the index, not a record), and the page said 41 --
+    // three candidate answers for one sentence, which is why the wording now states the split.
+    let adrs_actual = match adr_pages(Path::new(ADR_DIR)) {
+        Ok(n) => n,
+        Err(e) => {
+            eprintln!("{NAME}: FAIL — cannot count {ADR_DIR}: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let mut problems: Vec<String> = Vec::new();
     let mut lines: Vec<String> = Vec::new();
+    match judge_root_derived(&root, threats_actual, adrs_actual) {
+        Ok(line) => lines.push(line),
+        Err(mut p) => problems.append(&mut p),
+    }
     match judge(&page, &errata) {
         Ok(l) => lines.push(l),
         Err(p) => problems.extend(p),

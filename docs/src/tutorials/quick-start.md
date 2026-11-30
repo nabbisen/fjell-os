@@ -83,6 +83,26 @@ The xtask exits successfully when the `TEST:M8:PASS` marker is matched:
 [xtask] profile `smoke-m8` PASS (1 marker(s) matched) ✓
 ```
 
+## If it does not work
+
+Every symptom below is a message one of these commands really prints; none is
+invented. The [Three-Node Fleet Tutorial](three-node-fleet.md) has carried a
+"Common failures" table since v0.10 and this page carried nothing, so a newcomer
+whose **first** command failed had less help than one whose seventh did.
+
+| What you see | What it means | What to do |
+|---|---|---|
+| `error: ".../library/Cargo.lock" does not exist` | Rust came from `apt`, not rustup — the `-Z build-std` case the Prerequisites explain (**E-041**) | Install via rustup, as above. An apt toolchain cannot be made to work |
+| `[xtask] ERROR: no objcopy found.` | `llvm` is missing | The command prints the fix for your distribution on the next three lines — on Ubuntu, `sudo apt install llvm`. Or point `FJELL_OBJCOPY` at one |
+| `[xtask] cargo build failed` / `[xtask] aborting: service build failed` | A genuine compile error, in the kernel or a service | Read the `cargo` error above the line; it is not a setup problem |
+| `qemu-system-riscv64: command not found` | QEMU's riscv64 emulator is missing | `sudo apt install qemu-system-misc` — the package name does not contain "riscv" |
+| `` [xtask] `TEST:M8:PASS` NOT found in … `` | The kernel booted but did not reach the marker | Read the serial log the command names. If the last line is early boot, it is the kernel; if there is no output at all, it is QEMU |
+| QEMU starts and never returns | You are at the emulator's console | **Ctrl-A, then X.** The launch line says so, and it is the one keystroke this guide cannot do without |
+
+If none of these fits, the serial log is the evidence: every run writes one under
+`tests/qemu/artifacts/<profile>/`, and that file — not the terminal — is what to
+read first, and what to attach if you ask.
+
 ## Where to go next
 
 - Run the **host** tiers, which are fast: `cargo xtask test-all --no-qemu`

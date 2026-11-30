@@ -53,6 +53,14 @@ pub struct Classified {
 /// verified to still be scope-relevant on every run (a stale entry fails).
 pub const CLASSIFIED: &[Classified] = &[
     Classified {
+        path: "tools/fjell-consistency-check/src/landing_page.rs",
+        reason: "`adr_pages` recurses the one fixed folder `docs/src/adr` (two levels in practice: the \
+                 records and `superseded/`), to count the architecture decision records the root README \
+                 states a figure for. It never consults the repository scope because it is not asking a \
+                 question about the repository's source: it counts book pages under a named documentation \
+                 subtree, and `superseded/` must be included because SUMMARY.md publishes those pages too",
+    },
+    Classified {
         path: "crates/fjell-schema/tests/frozen.rs",
         reason: "uses the shared scope for its repository walk; the remaining `read_dir` lists the \
                  immediate sub-folders of the fixed folder `crates/formats` (`is_dir` is the per-entry filter)",

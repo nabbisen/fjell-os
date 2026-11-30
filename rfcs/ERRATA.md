@@ -10419,6 +10419,77 @@ which is history removes the disagreement instead of detecting it, and needs no 
   and have the verify job **trigger on CI completion** for that SHA, which removes the bound instead of
   re-tuning it. The second is the shape that cannot go stale again.
 
+## E-145 — the first-contact page's three derived-elsewhere figures were stale, two of them since the milestone that fixed the instrument producing them
+
+- **Found 2026-11-30 by the architect**, when the owner asked whether the new-user and installation
+  guides were *kind and easy enough* and the architect read the root `README.md` as a stranger would.
+- **RFC:** none
+  the defect is in a published figure, not in an RFC's normative text.
+- **Claim.** `README.md` — the page GitHub shows first, before the book — stated **286** audited,
+  classified `unsafe` boundaries **twice** (the Overview and the Design Notes table), **32** MMIO
+  sites, and **20** in-scope threats.
+- **Measured, each against the tool or document that owns the figure, not against a grep:**
+
+  ```
+  unsafe sites   claimed 286   fjell-unsafe-audit says  362
+  MMIO sites     claimed  32   fjell-mmio-audit   says   43
+  in-scope       claimed  20   threat-model-v1.md has    23  (T1..T23)
+  ```
+
+- **The sharp part is not the staleness, it is when it happened.** Both audit figures went stale at
+  the moment this project **fixed the instrument that produces them**. **E-131** found that
+  `unsafe-audit` could not see 48 of the tree's `unsafe` declarations and closed on 2026-11-24, which
+  *raised* the count from 291 toward today's 362. **E-125** found that `mmio-audit`'s count was a
+  function of the developer's machine — 490 in a working tree holding scratch clones against **41** in
+  a pristine clone of the same commit — and re-scoped the tool to `git ls-files`. Each of those
+  milestones corrected a number and **left the first-contact page stating the pre-correction one.**
+  The Overview's sentence even hands the reader `cargo run -p fjell-unsafe-audit`, **the command that
+  disproves the figure in the same sentence.**
+- **A natural experiment, which is the whole argument for the fix.** That page carries six
+  maintained figures. The **two** a gate already derived — the readiness counts `56 DONE, 2 IN
+  PROGRESS, 3 DEFERRED, 0 OPEN` and `252 files in done/`, both added at 0.48 by `landing-page` — were
+  **both right.** Of the four nothing derived, **three were wrong.** No opinion about documentation
+  discipline is needed; the page measured itself.
+- **The reviewer's own error, recorded because it is the same lesson.** The architect first reported a
+  **fourth** wrong figure, the ADR count, on the strength of
+  `git ls-files 'docs/src/adr/*.md' | wc -l` returning **43** against the page's **41**. That glob
+  crosses `/` in git's pathspec syntax, so it swept `superseded/` **and** counted two `README.md`
+  indexes as records. Four methods gave four answers — 32, 31, 43, 41 — and **41, the page's own
+  figure, was right.** This is `feedback-text-match-is-a-hypothesis` exactly: a glob is not the
+  instrument that owns the question. It was caught by the gate being written at the time, which failed
+  on the architect's own correction before any commit, and the counting rule now lives in the library
+  with a test that pins the nested-`README.md` case.
+- **Fixed, same commit.** The three figures corrected; the ADR sentence now states its split
+  (31 current and 10 superseded) so that *"how many ADRs"* has one answer rather than four; and
+  `landing-page` now **derives** the threat count (from `threat_model::sections`, the parser that
+  already owns it) and the ADR count (`adr_pages`, over the one named subtree). The two audit figures
+  are **not** derived, which is **E-146**.
+
+## E-146 — the landing page's `unsafe` and MMIO figures stay ungated, because the tools that own them are bin-only and a second parser here would be the defect
+
+- **Found 2026-11-30 by the architect**, as the part of E-145 that a correction does not fix.
+- **RFC:** none
+  the gap is in a check's reach, not in an RFC's normative text.
+- **Claim.** E-145 corrected three figures and gated two of them. The `unsafe` site count — stated
+  **twice** on the page — and the MMIO site count are still hand-maintained, so they will drift again,
+  and the history in E-145 shows they drift precisely when the project improves the instrument.
+- **Why they are not gated, stated rather than left silent.** `fjell-unsafe-audit` and
+  `fjell-mmio-audit` are **`[[bin]]`-only crates with no `[lib]` target**, so `landing-page` cannot ask
+  them for a count. The alternatives are both worse than waiting: re-implementing their scans inside
+  the check would be **a second parser for a figure another tool owns**, which is the defect
+  `syscall_table` exists to prevent and which E-125 shows is hard to get right — that tool needed a
+  `git ls-files` scope and one deliberate self-exclusion to be correct at all; and shelling out to the
+  binaries from a subcheck would make a documentation gate depend on a release-length build.
+- **The gate says so on every run**, rather than passing quietly over its own gap:
+  *"NOT derived, because the tools that own them are bin-only and a second parser here would be the
+  defect: the `unsafe` site count (stated twice) and the MMIO site count."* A stated gap, not a silent
+  one.
+- **Status:** **ACCEPTED** (architect, 2026-11-30) as a v1.0 limitation, recorded in
+  `v1-limitations.md` row 33, tracked **0.52**. **The remedy, named rather than left open:** give both
+  tools a `[lib]` target exposing the count their binary already computes, and have `landing-page` ask
+  it — the same shape `threat_model::sections` already provides for the threat figure. That is a
+  scoped change to two tools, not something to bolt onto a subcheck while a cut is being reviewed.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -10605,3 +10676,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-142 **a released record said an erratum was closed while the register and Gate 9's list still described the defect as live** — `releases/0.50.0.md:130` heads a section *"(closes E-134)"*, and for **four days** the register's E-134 entry read `ACCEPTED` with no `Resolution:` bullet while **`v1-limitations.md` row 29, Gate 9's "single authoritative list", was false in every clause**: the command it says does not build exits **0**, the 27 uncompiled tests are **0**, and its host-test counts were two milestones stale. **No instrument looks:** `errata-limitations` only requires an ACCEPTED entry to *have* a row, never that the row is true; `closed-erratum-prose` checks the opposite direction; and nothing compares a record's `closes E-nnn` with the register. **The E-114 family one layer out** — that entry recorded the register's internal agreement being checked by nothing. **The architect's:** at the 0.50.0 cut I closed E-135, filed E-137 and E-138 and rewrote row 30, and did not close the erratum that milestone's first line was about, in a record I wrote both sides of. The fifth record of mine wrong about its own subject. CLOSED: E-134 closed properly and row 29 rewritten; **the check is 0.52's** | 0.51 | CLOSED |
 | E-143 **RUSTSEC-2026-0620 against `curve25519-dalek 4.1.3`, found by the gate at the 0.51.0 cut and patched rather than accepted** — *"Scalar Multiplication Arithmetic Bug in AVX-512 Backend"*, published **2026-11-29**, one day before the cut; the 0.50.0 run three days earlier was green. **Reach read before severity:** every AVX-512 path in 4.1.3 is `cfg(all(curve25519_dalek_backend = "simd", nightly))` and `build.rs` sets that cfg only when the rustc **channel** is Nightly, which a pinned stable 1.100.0 is not and which `RUSTC_BOOTSTRAP=1` does not change — **so the affected code is compiled in no build this project makes**; `ed25519-dalek` is optional behind `fjell-sig-ed25519`'s `sign` feature, **no image declares it**, and the published crates have no third-party dependencies. The cycle's accepted-risk path was available and **not taken**: `ed25519-dalek "2"` → `"3"` resolves curve25519-dalek **5.1.0**, the crate compiles unchanged, 6 host tiers pass, **0 prebuilts moved** (33 artefacts identical), the script passes locally against the same database commit, and the signing path was **run** — `verify-bundle-sig: PASS` with both controls red. The first tag was refused by precondition 7 and moved on the owner's authorization; nothing was published from it. **Criterion 11 did what it was written for.** CLOSED; no limitations row is owed, because that accompanies an ACCEPTED finding | 0.51 | CLOSED |
 | E-144 **the Release workflow waits 30 minutes for a CI run that now takes 77, so every cut's first verify run fails** — run 46346475827 refused with *"precondition 7: CI on the tagged commit did not finish in the allowed wait … after 30 minute(s)"*, and both CI runs on that commit then succeeded. **A timeout, not a verdict.** Stated as a trend and not as contention, because a single observation is what E-133 records the cost of misreading: push-run wall time was **6 min at 0.49.0, 13 and 30 at 0.50.0, and 77 at 0.51.0** (its dispatch run 119) — **the bound was at its limit a cut ago and is now exceeded 2.5×**. It costs nothing published (the refusal writes nothing, precondition 6 refuses to duplicate) and the prescribed re-run worked, Release published 05:23:36Z; what changed is that **a documented recovery for an exceptional case is now a manual step at every cut**. Not fixed here because the bound lives in the workflow, which a tag push reads from the tag's own tree, so changing it needs a **third** tag move. ACCEPTED, row 32, tracked 0.52. **Remedy:** raise the bound from measured runs, or better, **trigger the verify job on CI completion instead of polling** — the shape that cannot go stale again | 0.52 | ACCEPTED (v1.0 limitation) |
+| E-145 **the first-contact page's three derived-elsewhere figures were stale, two since the milestone that fixed the instrument producing them** — `README.md` stated 286 audited `unsafe` boundaries twice against 362, 32 MMIO sites against 43, and 20 in-scope threats against 23; E-131's and E-125's fixes each corrected a number and left the landing page stating the pre-correction one, in a sentence that hands the reader the command disproving it. Of the page's six maintained figures the two a gate already derived were both right and three of the four ungated ones were wrong | 0.52 | CLOSED |
+| E-146 **the landing page's `unsafe` and MMIO figures stay ungated, because the tools that own them are bin-only and a second parser here would be the defect** — `fjell-unsafe-audit` and `fjell-mmio-audit` have no `[lib]`, so `landing-page` cannot ask them; the remedy is to give them one rather than re-implement their scans. The gate reports the gap on every run | 0.52 | ACCEPTED (v1.0 limitation) |
