@@ -10373,6 +10373,52 @@ which is history removes the disagreement instead of detecting it, and needs no 
   **No `v1-limitations.md` row**, because none is owed: the row the cycle requires accompanies an
   **ACCEPTED** finding, and this one is patched.
 
+## E-144 — the Release workflow waits 30 minutes for a CI run that now takes 77, so every cut's first verify run fails
+
+- **Found 2026-11-30 by the architect**, at the 0.51.0 cut, when the release workflow failed on a tag
+  whose CI then concluded **success** on both runs.
+- **RFC:** none
+  No RFC is over-claiming. `RELEASE_CI_WAIT_MINUTES` was a sound bound when it was written and the
+  thing it bounds has outgrown it.
+- **Claim.** `docs/src/releasing/v0-release-cycle.md`, on the workflow's preconditions: *"CI on that
+  commit concluded `success` (it **waits up to `RELEASE_CI_WAIT_MINUTES`, default 30**, and **a timeout
+  fails — it never publishes**)"*.
+- **Tree / what actually happened.** Release-workflow run **46346475827** refused with
+  *"precondition 7: CI on the tagged commit did not finish in the allowed wait: a run is still in
+  progress, after 30 minute(s)"*. Both CI runs on that commit then succeeded — push **46346459354**
+  (49 success, 2 skipped by design) and dispatch **46346524441** (55 success, 1 skipped). **The refusal
+  was a timeout, not a verdict.**
+- **And it is a trend, stated as one because a single observation is what E-133 records the cost of
+  misreading.** Push-run wall time at the last four cuts:
+
+  | Cut | Commit | Push run |
+  |---|---|---|
+  | 0.49.0 | `093ccdf` | **6 min** |
+  | 0.50.0, first tag | `4832229` | 13 min |
+  | 0.50.0 | `f1aae24` | **30 min** |
+  | **0.51.0** | `d8ab653` | **77 min** (its dispatch run: **119 min**) |
+
+  **The bound was exactly at its limit at 0.50.0 and is now exceeded by 2.5×.** So this is not
+  contention on the day: **every cut from here fails its first verify run and needs a manual re-run**,
+  in the one mechanism the project automated precisely so that a tag would publish without a human
+  step.
+- **What it does not cost.** The refusal writes nothing: no Release, no half-state, nothing published —
+  and precondition 6 refuses to duplicate, so **the re-run is safe and is what the cycle already
+  prescribes** (*"Fix the cause and re-run the job"*). The re-run at this cut succeeded: `verify the
+  tag` and `create the Release` both green, Release published `2026-11-30T05:23:36Z`. **What changed is
+  that the failure is now predictable rather than exceptional**, and a documented recovery for an
+  exceptional case is a manual step when the case becomes the rule.
+- **Why it is not fixed at this cut.** `RELEASE_CI_WAIT_MINUTES` lives in the workflow, and a tag-push
+  workflow is read from **the tag's own tree** — so changing it would require moving the tag a **third**
+  time, for a defect whose documented remedy is a re-run that worked. The architect judged a third tag
+  move disproportionate; the owner authorized the second one for a security patch, which is a different
+  weight of reason.
+- **Status:** **ACCEPTED** (architect, 2026-11-30) as a v1.0 limitation, recorded in
+  `v1-limitations.md` row 32, tracked **0.52**. **The remedy, named rather than left open:** either
+  raise the bound with a margin derived from recent runs rather than a guess, or — better — stop polling
+  and have the verify job **trigger on CI completion** for that SHA, which removes the bound instead of
+  re-tuning it. The second is the shape that cannot go stale again.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -10558,3 +10604,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-141 **the generation bump 0.49 put on a destroyed task's CSpace made a reused slot unusable, and the property justifying it was one nothing could exercise** — a `CapHandle` packs the generation above the slot index and every image addresses its capabilities by the **raw slot number**, a generation-0 handle; after a destroy the next occupant's grants land at a non-zero generation, so **every call a task made through its own handle was refused `GenerationMismatch (−42)`**. A task spawned into a reused slot could use **none** of its capabilities, and since a restart reuses the destroyed slot, **no restart could ever have worked**; the symptom was intermittent because it depended on whether a destroy had happened first. **The protection D4 cited is unexercisable**: a handle is meaningful only in its own task's CSpace, the only holder is the dead predecessor, and the per-index structures are purged by `destroy` — while **within** an incarnation the bump stays live and is kept. Fixed by `CSpace::begin_incarnation()`, shown both ways by a host test and by a boot made deterministic (`neg-test` destroys one `svc-timeout` first; red every time with the call removed). **The architect's**: I wrote D4 and D5 and reviewed four stages, and the intermittent red sat in the tree across two cuts unchased | RFC-0.51-001 | CLOSED |
 | E-142 **a released record said an erratum was closed while the register and Gate 9's list still described the defect as live** — `releases/0.50.0.md:130` heads a section *"(closes E-134)"*, and for **four days** the register's E-134 entry read `ACCEPTED` with no `Resolution:` bullet while **`v1-limitations.md` row 29, Gate 9's "single authoritative list", was false in every clause**: the command it says does not build exits **0**, the 27 uncompiled tests are **0**, and its host-test counts were two milestones stale. **No instrument looks:** `errata-limitations` only requires an ACCEPTED entry to *have* a row, never that the row is true; `closed-erratum-prose` checks the opposite direction; and nothing compares a record's `closes E-nnn` with the register. **The E-114 family one layer out** — that entry recorded the register's internal agreement being checked by nothing. **The architect's:** at the 0.50.0 cut I closed E-135, filed E-137 and E-138 and rewrote row 30, and did not close the erratum that milestone's first line was about, in a record I wrote both sides of. The fifth record of mine wrong about its own subject. CLOSED: E-134 closed properly and row 29 rewritten; **the check is 0.52's** | 0.51 | CLOSED |
 | E-143 **RUSTSEC-2026-0620 against `curve25519-dalek 4.1.3`, found by the gate at the 0.51.0 cut and patched rather than accepted** — *"Scalar Multiplication Arithmetic Bug in AVX-512 Backend"*, published **2026-11-29**, one day before the cut; the 0.50.0 run three days earlier was green. **Reach read before severity:** every AVX-512 path in 4.1.3 is `cfg(all(curve25519_dalek_backend = "simd", nightly))` and `build.rs` sets that cfg only when the rustc **channel** is Nightly, which a pinned stable 1.100.0 is not and which `RUSTC_BOOTSTRAP=1` does not change — **so the affected code is compiled in no build this project makes**; `ed25519-dalek` is optional behind `fjell-sig-ed25519`'s `sign` feature, **no image declares it**, and the published crates have no third-party dependencies. The cycle's accepted-risk path was available and **not taken**: `ed25519-dalek "2"` → `"3"` resolves curve25519-dalek **5.1.0**, the crate compiles unchanged, 6 host tiers pass, **0 prebuilts moved** (33 artefacts identical), the script passes locally against the same database commit, and the signing path was **run** — `verify-bundle-sig: PASS` with both controls red. The first tag was refused by precondition 7 and moved on the owner's authorization; nothing was published from it. **Criterion 11 did what it was written for.** CLOSED; no limitations row is owed, because that accompanies an ACCEPTED finding | 0.51 | CLOSED |
+| E-144 **the Release workflow waits 30 minutes for a CI run that now takes 77, so every cut's first verify run fails** — run 46346475827 refused with *"precondition 7: CI on the tagged commit did not finish in the allowed wait … after 30 minute(s)"*, and both CI runs on that commit then succeeded. **A timeout, not a verdict.** Stated as a trend and not as contention, because a single observation is what E-133 records the cost of misreading: push-run wall time was **6 min at 0.49.0, 13 and 30 at 0.50.0, and 77 at 0.51.0** (its dispatch run 119) — **the bound was at its limit a cut ago and is now exceeded 2.5×**. It costs nothing published (the refusal writes nothing, precondition 6 refuses to duplicate) and the prescribed re-run worked, Release published 05:23:36Z; what changed is that **a documented recovery for an exceptional case is now a manual step at every cut**. Not fixed here because the bound lives in the workflow, which a tag push reads from the tag's own tree, so changing it needs a **third** tag move. ACCEPTED, row 32, tracked 0.52. **Remedy:** raise the bound from measured runs, or better, **trigger the verify job on CI completion instead of polling** — the shape that cannot go stale again | 0.52 | ACCEPTED (v1.0 limitation) |
