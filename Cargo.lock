@@ -561,6 +561,7 @@ name = "fjell-cap"
 version = "0.51.0"
 dependencies = [
  "fjell-abi",
+ "fjell-task",
 ]
 
 [[package]]

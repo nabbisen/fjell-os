@@ -16,9 +16,16 @@
 //! naming the slot (as server *and* as caller), the endpoint queue entries, the audit-ring waiter, the interrupt lines, the
 //! ready-queue entry, DMA regions and leases (through the death path), and the slot itself (its generation advances).
 //!
-//! **What it does not free: the dead task's page-table frames** (about 6 per task, derived) -- a walker over a live
-//! structure whose upper half is shared with the kernel, deferred with its reason in RFC-0.49-001 D4. The leak is a stated
-//! bound, not an accident: `destroy` reports it so a test can pin it.
+//! **Its page-table frames are freed too** (RFC-0.51-001 D1-D6): every table frame allocated on a task's behalf is tagged
+//! `UserPageTable { task }`, so the same pass that frees its user pages frees them -- by tag, not by walking a structure whose upper
+//! half is shared with the kernel. (This header said until 0.52 that they were *not* freed, "about 6 per task, a stated bound": that
+//! was 0.49's deferral and 0.51 ended it.) `destroy` **measures** what its tree reaches and the free did not take, and prints it.
+//!
+//! **What is tested where.** The classification this file branches on (`TaskState::is_live` / `exited_cleanly`), the free by whole id,
+//! the table audit, the scheduler's `forget`, the CSpace reset and the slot's generation each have **host tests** in the crate that
+//! owns them, and `fjell-cap/tests/slot_lifecycle.rs` runs the reuse sequence across the two that E-141 broke. **This function itself
+//! -- the order of the steps over the kernel's globals -- is covered only at a boot**, by the `task-lifecycle` profile; a file that
+//! orders effects over `get_kernel_state()` cannot be driven on the host without a seam this milestone did not build.
 
 use crate::task::TaskId;
 use crate::task::tcb::TaskState;
@@ -46,12 +53,12 @@ fn destroy_inner(target: TaskId, caller: Option<TaskId>) -> Result<u64, SysError
         match table.get(target) {
             None => return Err(SysError::InvalidCap),
             Some(t) => (
-                !matches!(t.state, TaskState::Exited(_) | TaskState::Faulted(_)),
+                t.state.is_live(),
                 t.boot_lease,
                 t.kernel_stack_top,
                 t.image_id,
                 t.satp_root_pfn,
-                matches!(t.state, TaskState::Exited(0)),
+                t.state.exited_cleanly(),
             ),
         };
     let index = target.index;

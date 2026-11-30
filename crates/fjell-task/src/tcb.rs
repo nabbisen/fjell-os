@@ -106,6 +106,28 @@ pub enum TaskState {
     Exited(i32),
 }
 
+impl TaskState {
+    /// The task has **ended**: it exited or faulted. Its death path ran when it died, so destroying it releases only the slot
+    /// (RFC-0.49-001 D1) -- and its status stays readable until a `TASK_KILL` holder does.
+    pub fn has_ended(&self) -> bool {
+        matches!(self, TaskState::Exited(_) | TaskState::Faulted(_))
+    }
+
+    /// The task has **not** ended (`Created`, `Runnable`, `Running`, `Blocked`; `Empty` is never returned by a table lookup):
+    /// destroying it must run the death path itself -- DMA, device mappings, leases -- because it never did.
+    /// `task/destroy.rs` branches on exactly this, and **getting it wrong is silent**: a live task treated as ended leaks everything
+    /// the death path would have revoked, and an ended one treated as live runs the death path twice.
+    pub fn is_live(&self) -> bool {
+        !self.has_ended()
+    }
+
+    /// `Exited(0)`: the task ended by `sys_exit(0)`. The kernel's milestone markers ask *"has this image exited cleanly"* and must
+    /// still be able to say yes once the corpse is destroyed (RFC-0.49-001 D1) -- `destroy` says whether that held.
+    pub fn exited_cleanly(&self) -> bool {
+        matches!(self, TaskState::Exited(0))
+    }
+}
+
 /// Reason a task is blocked.
 #[derive(Debug, PartialEq)]
 pub enum BlockReason {
@@ -323,6 +345,46 @@ mod tests {
 
     fn task() -> Task {
         Task::new(TaskId::new(0, 0), 0, 0, 0)
+    }
+
+    /// `task/destroy.rs` (E-141's file, with no test of its own until 0.52) branches on these. **Every state, once**: a state added to the
+    /// enum without a decision here is a compile-time exhaustiveness failure in this test, not a silent default in the kernel.
+    #[test]
+    fn destroy_classifies_every_task_state_live_or_ended_and_clean_or_not() {
+        let faulted = || {
+            TaskState::Faulted(FaultInfo {
+                cause: FaultCause::LoadPageFault,
+                sepc: 0,
+                stval: 0,
+            })
+        };
+        let cases: [(TaskState, bool, bool); 9] = [
+            // (state, has_ended, exited_cleanly)
+            (TaskState::Empty, false, false),
+            (TaskState::Created, false, false),
+            (TaskState::Runnable, false, false),
+            (TaskState::Running, false, false),
+            (TaskState::Blocked(BlockReason::Yield), false, false),
+            (faulted(), true, false),
+            (TaskState::Exited(0), true, true),
+            (TaskState::Exited(1), true, false),
+            (TaskState::Exited(-9), true, false), // the kill code `destroy` leaves a live task in
+        ];
+        for (s, ended, clean) in cases {
+            assert_eq!(s.has_ended(), ended, "{s:?}");
+            assert_eq!(s.is_live(), !ended, "{s:?}");
+            assert_eq!(s.exited_cleanly(), clean, "{s:?}");
+            // exhaustive: adding a variant without deciding it here fails to compile
+            match s {
+                TaskState::Empty
+                | TaskState::Created
+                | TaskState::Runnable
+                | TaskState::Running
+                | TaskState::Blocked(_)
+                | TaskState::Faulted(_)
+                | TaskState::Exited(_) => {}
+            }
+        }
     }
 
     #[test]

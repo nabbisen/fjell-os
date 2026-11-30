@@ -10,3 +10,6 @@ publish = false
 fjell-abi = { path = "../fjell-abi" }
 
 [dev-dependencies]
+# `tests/slot_lifecycle.rs` runs the slot-reuse sequence across the task table and the CSpace (E-141's seam). A test-only edge: nothing in the
+# library depends on `fjell-task`.
+fjell-task = { path = "../fjell-task" }
