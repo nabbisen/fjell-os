@@ -585,23 +585,11 @@ pub fn by_name_right_holders(
 // is deleted: with no blanket there is nothing to expand**, and a re-introduced one is red twice -- by `grant_findings` below, and
 // fail-closed by `rights_expr_confers` (it will not guess what an aggregate confers).
 
-/// The rights **no kernel code checks** (RFC-0.51-003 D4): conferring one is conferring nothing, and the day a check for one is written
-/// the grant that needs it must name it. They stay in the lattice (retiring a bit is an ABI change); they are not granted.
-///
-/// **This is a maintained list, and the gate says so rather than looking like a derivation.** It is the six RFC-0.51-003 named plus
-/// **`REPLY`** (stage-2 review, ruling 2: referenced only by `install.rs`'s mask -- no check reads it -- and leaving a seventh unchecked
-/// right conferred immediately after removing six for being unchecked would make the rule "these six" and not "rights nothing checks").
-/// A new right nobody checks is **not** caught by this gate until someone adds it here; **deriving the set from the tree** (a right with
-/// no `require_cap*` reference outside the lattice) is the honest fix and is **0.52's**, not 0.51's.
-pub const DEAD_RIGHTS: [&str; 7] = [
-    "READ",
-    "WRITE",
-    "EXECUTE",
-    "DROP",
-    "DMA_USE",
-    "BOOT_READ",
-    "REPLY",
-];
+// The rights **no kernel code checks** are no longer a list here (RFC-0.51-003 D4 kept one, and said so: *a maintained list; deriving
+// it is 0.52's*). They are **derived from the tree** by `rights_census` -- a right that appears in no funnel call and no `.contains(` of the
+// kernel's or the capability crate's code -- and this gate fails any grant, and any principal's request, that names one. The first
+// derivation found one the hand list had missed for the project's life: `IRQ_UNBIND`, "authority to call `sys_irq_unbind`", a syscall
+// that does not exist.
 
 /// A **fixture** capability: a non-`Endpoint` grant that carries `RECV` on purpose (RFC-0.51-003 / E-129). `RECV` is meaningless on every
 /// such kind -- only an `Endpoint` is received on -- so a grant of one is either a mistake or a fixture, and a fixture says why.
@@ -784,10 +772,10 @@ fn named_rights(expr: &str) -> Vec<String> {
 }
 
 /// RFC-0.51-003 D2/D4: judge every grant. **No grant names an aggregate** (`ALL_NON_META`, `ALL_DEFINED`); **none confers a right no
-/// kernel code checks** ([`DEAD_RIGHTS`]); and **`REBOOT` is conferred on a `Reboot` capability and on no other kind** (the one check,
+/// kernel code checks** (the derived `unchecked` set); and **`REBOOT` is conferred on a `Reboot` capability and on no other kind** (the one check,
 /// `sys_platform_reboot`, asks a `Reboot` capability -- conferring it on an `Endpoint` was conferring nothing, 18 times). `Ok(n)` is the
 /// number of sites judged; zero sites is an error (a gate that finds no grants checked nothing).
-pub fn grant_findings(sites: &[GrantSite]) -> Result<usize, Vec<String>> {
+pub fn grant_findings(sites: &[GrantSite], unchecked: &[String]) -> Result<usize, Vec<String>> {
     if sites.is_empty() {
         return Err(vec![
             "no `Capability { kind: CapKind::.. }` grants found in spawn.rs / main.rs: a gate that counts zero grants has counted nothing"
@@ -805,7 +793,7 @@ pub fn grant_findings(sites: &[GrantSite]) -> Result<usize, Vec<String>> {
                 ));
             }
         }
-        for dead in DEAD_RIGHTS {
+        for dead in unchecked {
             if names.iter().any(|n| n == dead) {
                 problems.push(format!(
                     "{} line {}: a `{}` grant to {} confers `{dead}`, which no kernel code checks",
@@ -1098,10 +1086,65 @@ pub fn check() -> ExitCode {
     let blanket_note = match &main_for_holders {
         Some(m) => {
             let sites = grant_sites(&spawn_src, m);
-            let findings = match grant_findings(&sites) {
+            // 0.52 small item C: the set of rights nothing checks is DERIVED from the tree (rights_census), over grants and requests.
+            let tree = match fjell_consistency_check::rights_census::read_tree(
+                std::path::Path::new("."),
+            ) {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("{NAME}: FAIL — cannot read the tree for the rights census: {e}");
+                    return ExitCode::FAILURE;
+                }
+            };
+            let counts = fjell_consistency_check::rights_census::check_references(
+                &tree.enforcers,
+                &tree.rights,
+            );
+            let unchecked =
+                fjell_consistency_check::rights_census::unchecked(&tree.rights, &counts);
+            let grant_rows: Vec<(String, usize, String, String, String)> = sites
+                .iter()
+                .map(|g| {
+                    (
+                        g.file.to_string(),
+                        g.line,
+                        g.kind.clone(),
+                        g.who.clone(),
+                        g.expr.clone(),
+                    )
+                })
+                .collect();
+            let census = match fjell_consistency_check::rights_census::judge(
+                &tree.rights,
+                &counts,
+                &grant_rows,
+                &tree.principals,
+                &fjell_consistency_check::rights_census::REQUEST_EXEMPTIONS,
+            ) {
+                Ok(r) => format!(
+                    "; the unchecked-right set is DERIVED: of {} single-bit rights, {} are checked by no funnel call (`{}`), found by reading {} check references across {} enforcer files; no grant confers one ({} grant sites read) and the {} request/mention sites read in {} principal files name one only at the {} classified instance(s)",
+                    r.rights,
+                    r.unchecked.len(),
+                    r.unchecked.join("`, `"),
+                    r.check_references,
+                    tree.enforcers.len(),
+                    r.grant_sites,
+                    r.request_mentions,
+                    r.request_files,
+                    r.exempt_requests
+                ),
+                Err(why) => {
+                    ok = false;
+                    for w in why {
+                        eprintln!("{NAME}: FAIL — unchecked rights — {w}");
+                    }
+                    String::new()
+                }
+            };
+            let findings = match grant_findings(&sites, &unchecked) {
                 Ok(n) => format!(
-                    "; {n} grant sites each name their rights (no aggregate; none of {} unchecked rights; `REBOOT` only on `Reboot`)",
-                    DEAD_RIGHTS.len()
+                    "; {n} grant sites each name their rights (no aggregate; none of the {} unchecked rights; `REBOOT` only on `Reboot`){census}",
+                    unchecked.len()
                 ),
                 Err(why) => {
                     ok = false;
@@ -1211,6 +1254,23 @@ pub fn check() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A fixed fixture set standing in for the derived one (the real derivation is asserted against the real tree below).
+    fn unchecked() -> Vec<String> {
+        [
+            "READ",
+            "WRITE",
+            "EXECUTE",
+            "DROP",
+            "DMA_USE",
+            "BOOT_READ",
+            "REPLY",
+            "IRQ_UNBIND",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+    }
 
     #[test]
     fn a_scoped_service_manager_grant_passes_and_an_unscoped_or_absent_one_does_not() {
@@ -1759,14 +1819,14 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
             ),
         ]);
         assert_eq!(s.len(), 3);
-        assert_eq!(grant_findings(&s), Ok(3));
+        assert_eq!(grant_findings(&s, &unchecked()), Ok(3));
     }
 
     /// The defect this line removes: a mask used as a grant. Red by name, with the site.
     #[test]
     fn a_reintroduced_aggregate_grant_is_red_and_the_holder_count_will_not_guess_through_it() {
         let s = sites(&[("NEG_TEST", "Endpoint", "CapRights::ALL_NON_META")]);
-        let e = grant_findings(&s).unwrap_err();
+        let e = grant_findings(&s, &unchecked()).unwrap_err();
         assert!(
             e.iter().any(|w| w.contains("ALL_NON_META")
                 && w.contains("a mask, never a grant")
@@ -1780,7 +1840,7 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
             "CapRights::ALL_DEFINED",
         ] {
             assert!(
-                grant_findings(&sites(&[("INIT", "TaskControl", expr)])).is_err(),
+                grant_findings(&sites(&[("INIT", "TaskControl", expr)]), &unchecked()).is_err(),
                 "{expr}"
             );
         }
@@ -1793,39 +1853,47 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
     }
 
     #[test]
-    fn each_unchecked_right_is_red_wherever_it_is_conferred_and_reply_is_one() {
-        assert!(
-            DEAD_RIGHTS.contains(&"REPLY"),
-            "stage-2 review ruling 2: REPLY is conferred by no grant"
-        );
-        for dead in DEAD_RIGHTS {
+    fn each_unchecked_right_is_red_wherever_it_is_conferred() {
+        for dead in unchecked() {
             let s = sites(&[(
                 "PROXY_TEXT",
                 "Endpoint",
                 &format!("CapRights::SEND | CapRights::{dead}"),
             )]);
-            let e = grant_findings(&s).unwrap_err();
+            let e = grant_findings(&s, &unchecked()).unwrap_err();
             assert!(
                 e.iter()
-                    .any(|w| w.contains(dead) && w.contains("no kernel code checks")),
+                    .any(|w| w.contains(&dead) && w.contains("no kernel code checks")),
                 "{dead}: {e:?}"
             );
         }
         // a name that merely CONTAINS one is not one (`READ` vs `THREAD`-like names, `DMA_USE` vs `DMA_USER`)
         assert_eq!(
-            grant_findings(&sites(&[("X", "Endpoint", "CapRights::READ_ONLY_THING")])),
+            grant_findings(
+                &sites(&[("X", "Endpoint", "CapRights::READ_ONLY_THING")]),
+                &unchecked()
+            ),
             Ok(1)
         );
     }
 
     #[test]
     fn reboot_is_conferred_on_a_reboot_capability_and_on_nothing_else() {
-        assert!(grant_findings(&sites(&[("BOOTCTL", "Reboot", "CapRights::REBOOT")])).is_ok());
-        let e = grant_findings(&sites(&[(
-            "CAP_BROKER",
-            "Endpoint",
-            "CapRights::SEND | CapRights::REBOOT",
-        )]))
+        assert!(
+            grant_findings(
+                &sites(&[("BOOTCTL", "Reboot", "CapRights::REBOOT")]),
+                &unchecked()
+            )
+            .is_ok()
+        );
+        let e = grant_findings(
+            &sites(&[(
+                "CAP_BROKER",
+                "Endpoint",
+                "CapRights::SEND | CapRights::REBOOT",
+            )]),
+            &unchecked(),
+        )
         .unwrap_err();
         assert!(
             e.iter()
@@ -1900,7 +1968,7 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
 
     #[test]
     fn no_grants_at_all_is_an_error_not_a_pass() {
-        assert!(grant_findings(&[]).unwrap_err()[0].contains("counted nothing"));
+        assert!(grant_findings(&[], &unchecked()).unwrap_err()[0].contains("counted nothing"));
         assert!(grant_sites("fn nothing() {}", "fn nothing() {}").is_empty());
     }
 
@@ -1925,10 +1993,10 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
             real.len()
         );
         assert_eq!(
-            grant_findings(&real),
+            grant_findings(&real, &real_unchecked()),
             Ok(real.len()),
             "{:#?}",
-            grant_findings(&real)
+            grant_findings(&real, &real_unchecked())
         );
         assert_eq!(
             recv_fixture_findings(&real),
@@ -1985,5 +2053,35 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
             "the old spelling still reads"
         );
         assert!(!image_block_installs_slot(spawn, "NEG_TEST", 6));
+    }
+
+    /// The derived set on the real tree: the same read the gate does.
+    fn real_unchecked() -> Vec<String> {
+        let tree = fjell_consistency_check::rights_census::read_tree(std::path::Path::new("../.."))
+            .unwrap();
+        let counts =
+            fjell_consistency_check::rights_census::check_references(&tree.enforcers, &tree.rights);
+        fjell_consistency_check::rights_census::unchecked(&tree.rights, &counts)
+    }
+
+    /// The derivation, run on the real tree, finds the seven the hand list held **and the eighth it had missed**.
+    #[test]
+    fn the_derived_set_on_the_real_tree_holds_the_seven_and_the_one_the_hand_list_missed() {
+        let d = real_unchecked();
+        for r in [
+            "READ",
+            "WRITE",
+            "EXECUTE",
+            "DROP",
+            "DMA_USE",
+            "BOOT_READ",
+            "REPLY",
+            "IRQ_UNBIND",
+        ] {
+            assert!(
+                d.iter().any(|x| x == r),
+                "`{r}` must be derived unchecked: {d:?}"
+            );
+        }
     }
 }

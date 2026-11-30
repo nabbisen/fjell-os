@@ -73,7 +73,10 @@ impl CapRights {
     // Interrupt rights (RFC-0.25-001)
     /// Authority to call `sys_irq_bind` on an `Interrupt` capability.
     pub const IRQ_BIND: Self = CapRights(1 << 27);
-    /// Authority to call `sys_irq_unbind` on an `Interrupt` capability.
+    /// **Reserved; checked by nothing.** This said "authority to call `sys_irq_unbind`" until 0.52, but **no such syscall exists** (`IrqBind`,
+    /// `IrqWait` and `IrqAck` are all there are), so no funnel call reads this right and it is conferred on no one. It stays in the lattice
+    /// (retiring a bit is an ABI change); the day an unbind syscall is written it names this right and the same change adds the check.
+    /// `capability-topology` derives that no grant confers it.
     pub const IRQ_UNBIND: Self = CapRights(1 << 28);
     /// Authority to call `sys_irq_ack` on an `Interrupt` capability.
     pub const IRQ_ACK: Self = CapRights(1 << 29);

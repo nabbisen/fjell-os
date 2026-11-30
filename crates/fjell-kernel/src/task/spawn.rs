@@ -549,15 +549,16 @@ fn spawn_with_lease(
             }
             // Slot 1: Interrupt cap — granted to driver-uart only (RFC-0.25-001).
             // object_id = 10 = UART0's IRQ line on QEMU virt (handoff §2, R6).
+            // **`IRQ_BIND` and `IRQ_ACK` only** (0.52 small item C): this used to confer `IRQ_UNBIND` too, "authority to call `sys_irq_unbind`" --
+            // a syscall that does not exist (`IrqBind`, `IrqWait`, `IrqAck` are all there are), so no check reads the right and the grant
+            // conferred nothing. Found when the set of unchecked rights stopped being a hand-kept list and was derived from the tree.
             if image_id == fjell_abi::service::ImageId::DRIVER_UART {
                 cs.grant(
                     1,
                     Capability {
                         kind: CapKind::Interrupt,
                         object_id: 10,
-                        rights: CapRights(
-                            CapRights::IRQ_BIND.0 | CapRights::IRQ_UNBIND.0 | CapRights::IRQ_ACK.0,
-                        ),
+                        rights: CapRights(CapRights::IRQ_BIND.0 | CapRights::IRQ_ACK.0),
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,

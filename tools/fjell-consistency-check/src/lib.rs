@@ -32,6 +32,7 @@ pub mod readme_counts;
 pub mod release_records; // RFC-0.48-003: a release has a CHANGELOG section and a record; the workflow is the one described
 pub mod rfc_evidence; // RFC-0.45-003: what an `Implemented` RFC cites, and whether it resolves
 pub mod rfc_policy; // RFC-0.47-002: the lifecycle policy's kept rules are written down, and a check can find them missing
+pub mod rights_census; // 0.52 small item C: the set of rights nothing checks, derived from the tree over grants and requests
 pub mod service_table; // RFC-0.50-002 D5: the service table names every program in the tree, and only those
 pub mod status; // shared status-keyword parsing (was a bin module)
 pub mod syscall_doc; // RFC-0.50-002: the published syscall tables are compared with `SyscallNumber`
