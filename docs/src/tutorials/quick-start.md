@@ -26,8 +26,18 @@ rustup toolchain install 1.100.0 \
 sudo apt install lld llvm
 # QEMU with the riscv64 system emulator (package: qemu-system-misc)
 sudo apt install qemu-system-misc
-qemu-system-riscv64 --version   # expect 8.2.x
+qemu-system-riscv64 --version   # any version that runs; see the note below
 ```
+
+**No QEMU version is required, and this guide deliberately does not name one.**
+It used to say *"expect 8.2.x"*, which **failed on a correct installation** once
+distributions moved on — the check made a working setup look broken, which is
+worse than no check. There is no known version floor: CI runs whatever
+`ubuntu-24.04` ships (8.2.x) and this project's own development machine runs
+11.1.3, and the QEMU tiers pass on both. Every run **records** the emulator it
+used, in `tests/qemu/artifacts/<profile>/runs/<id>/run-info.txt`
+(`emulator = QEMU emulator version …`), so the version that produced a result is
+always recoverable from the result. If `qemu-system-riscv64` runs at all, continue.
 
 Once you have cloned the repository, `rust-toolchain.toml` is what decides
 the toolchain: rustup reads it and installs the exact version, components
@@ -75,7 +85,11 @@ The xtask exits successfully when the `TEST:M8:PASS` marker is matched:
 
 ## Where to go next
 
-- Run the full local gate: `cargo xtask test-all` (host tests, property
-  tests, audits, reproducibility, all QEMU smoke and negative tiers).
+- Run the **host** tiers, which are fast: `cargo xtask test-all --no-qemu`
+  (host tests, property tests, audits, reproducibility) — **about 20 seconds.**
+- Run the full local gate only when you want it: `cargo xtask test-all` adds all
+  32 QEMU tiers and takes **about 35 minutes of continuous emulation**, which will
+  keep a laptop's fans up throughout. The QEMU tiers are **99 %** of that time; the
+  host tiers above are the other 1 %. Nothing in this guide needs the full run.
 - Write your first service: [Writing a Service](../sdk/writing-a-service.md).
 - Understand what just booted: [Architecture Overview](../architecture/overview.md).

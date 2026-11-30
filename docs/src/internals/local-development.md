@@ -30,18 +30,32 @@ rustup toolchain install 1.100.0
 rustup target add riscv64gc-unknown-none-elf
 ```
 
+*`rust-src` is not listed here and does not need to be: `rust-toolchain.toml`
+declares it as a component, so rustup installs it the first time you run cargo
+inside the clone. The [Quick Start](../tutorials/quick-start.md) names it
+explicitly and explains the `-Z build-std` error you get without it (**E-041**),
+which is worth reading once.*
+
 ---
 
 ## Install QEMU and the linker
 
-The kernel build requires `ld.lld`; the test harness requires
-`qemu-system-riscv64`. The disk image is created in pure Rust — no
+The kernel build requires `ld.lld` **and an `objcopy`**; the test harness
+requires `qemu-system-riscv64`. The disk image is created in pure Rust — no
 external `qemu-img` is needed.
+
+**`objcopy` is why `llvm` is in the list below**, and it was missing until
+2026-11-30: `cargo xtask build` flattens each service ELF with the first of
+`$FJELL_OBJCOPY`, `llvm-objcopy`, `riscv64-unknown-elf-objcopy`,
+`llvm-objcopy-{18,17,16,15}` that it finds (`crates/fjell-tools/src/qemu.rs`), and
+on a clean Ubuntu 24.04 with only `lld` installed **none of those exists**, so the
+build fails at the first service. The [Quick Start](../tutorials/quick-start.md)
+has always named `llvm`; this page did not, and the two setup lists disagreed.
 
 ### Ubuntu / Debian
 
 ```sh
-sudo apt-get install qemu-system-misc lld
+sudo apt-get install qemu-system-misc lld llvm
 ```
 
 ### Arch Linux

@@ -16,7 +16,9 @@ build → enrol → deploy bundle → measure → verify Trust Report.*
 Verify:
 ```bash
 qemu-system-riscv64 --version | head -1
-# QEMU emulator version 7.x.x
+# Any version that runs. This line used to read "7.x.x" and the Quick Start's
+# read "8.2.x" — two guides, two expectations, neither matching a current
+# install. There is no known version floor; see the Quick Start's note.
 cargo --version
 ```
 

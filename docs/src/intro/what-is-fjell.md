@@ -7,7 +7,9 @@
 In practice that means four things you can rely on:
 
 **Authority is a handle, never an identity.** A service can only do what a
-capability in its capability space allows. There is no ambient authority: no
+[capability](../reference/capability-model.md) in its capability space allows —
+and if that word is new, that link is the place to start: it is the one idea the
+rest of this project is built on. There is no ambient authority: no
 root user, no implicit file access, no default network. Every grant is
 explicit, typed, and traceable to the signed authority that issued it.
 

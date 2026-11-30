@@ -22,7 +22,14 @@ RISC-V has a clean privilege architecture with no legacy baggage. The M/S/U mode
 
 ## Does Fjell run on real hardware?
 
-Not in v0.20. The validated profile is QEMU `virt`. VisionFive 2 is provisional. See [v1.0 limitations](./releasing/v1-limitations.md).
+**No — it has never been booted on physical hardware.** The validated profile is
+QEMU `virt`; the StarFive VisionFive 2 profile is **provisional and unvalidated on
+silicon**. This answer carries no version number on purpose: it read *"Not in
+v0.20"* for thirty-one milestones after v0.20, and a reader could not tell whether
+it still held. The current state is **row 1** of
+[v1.0 limitations](./releasing/v1-limitations.md), which a release gate checks
+against the errata register at every cut — so that row, not this paragraph, is the
+thing that cannot go stale quietly.
 
 ## Why no kernel heap?
 
