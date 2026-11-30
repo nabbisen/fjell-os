@@ -112,3 +112,30 @@ sed -n '160,180p' crates/fjell-cap/src/install.rs                               
 
 > **Derive the set of unchecked rights from the tree, and cover requests as well as grants.** `capability-topology`'s `DEAD_RIGHTS` is a **hard-coded, maintained list** of seven (`READ`, `WRITE`, `EXECUTE`, `DROP`, `DMA_USE`, `BOOT_READ`, `REPLY`): a new right that nothing checks is not caught until someone adds it. Replace it with a derivation — *a right with no `require_cap*` reference outside the lattice*. **The derivation must enumerate requests, not only grants:** a service that *asks the broker for* a right nobody checks confers it exactly as a grant does once the broker's rule admits it (the broker intersects the request with what the matching rule confers, `cap-broker/src/main.rs:488`, so it confers nothing a check reads today — which is why this was left alone). **The known instance is `fjell-sample-service/src/main.rs:111`, which requests `SEND | REPLY`**; it was measured and deliberately left in place at 0.51 (it changes no authority any check consults; it is a service-image change that would cost a rebuild, a baseline re-record and a full tier run for one unchecked bit; and **correcting one request by hand would make a census look complete when it is not** — closing on the instance keeps the cause, E-125's lesson). A tree with that request still in it is the test that the derivation sees requests.
 
+---
+
+## Measured at 0.52 (2026-11-30, small item D) — which rights the `Endpoint` holders actually exercise
+
+*This section is appended to a settled RFC and says so: the measurement answers the question stage 3 left open ("measure, don't judge"), and nothing above it was changed.*
+
+**The handoff's question:** does any holder's granted right exceed what its funnel exercises?
+
+**Method.** A **temporary** trace in the funnel (`require_cap_on_ct`, `require_cap_any_kind_on_ct`): on the first successful check of each `(task, slot, right)` it printed one line. Built into the kernel, booted **twice** — `qemu-test m8` (the smoke profile, which also runs `neg-test`'s default sequence) and `qemu-negative semantic` (the presentation path) — **86 distinct events each**, then **removed and the source restored byte-exact** (`cmp`; the tree was clean afterwards). It was never committed: it is a measurement patch, not an instrument. *What it is not:* the **union over two boots**, not over the 29 profiles. A right unexercised in these boots may be exercised in one not run, so **an absence here is a candidate, never a licence to narrow**.
+
+**Init's 11 `Endpoint` grants (`main.rs`) — the handoff's premise, verified and confirmed.** Six `CALL` (slots 1–6), two `RECV` (7, 8) and three `SEND`. **Every one is exactly what init exercises**: slots 1–6 were exercised as `CALL` and nothing else; slots 7 and 8 as `RECV`. The three `SEND` slots (`INIT_NEG_TEST_SEND_SLOT` 9, `INIT_FLEETD_SEND_SLOT` 10, `SERVICE_READY_SEND_SLOT` 20) are **trigger-driven** (a console byte starts them) and were not exercised in these two boots; init's source uses `sys_ipc_send` / `sys_ipc_send_words` on them, which asks `SEND` and nothing wider. **Nothing to narrow in these 11 — the handoff's expectation held.**
+
+**But "every grant is already minimal" is not true of the grants in `spawn.rs`, and the measurement says where.** The four grants stage 3 left at the kind's seven-right universe (`SEND RECV CALL COPY MINT REVOKE INSPECT`):
+
+| Grant | Holders seen | Exercised in these two boots | Granted − exercised |
+|---|---|---|---|
+| **slot 0, the image's own endpoint** (one site, every image with an `ep_obj` arm) | `CONFIGD`, `CAP_BROKER`, `SERVICE_MANAGER`, `SEMANTIC_STREAM`, `PROXY_TEXT`, `PROXY_BRAILLE`, `STORAGED`, `BOOTCTL`, `VERIFYD`, `MEASUREDD`, `ATTESTD`, `RECOVERYD` — **12 holders** | **`RECV` only**, each | **six rights** (`SEND CALL COPY MINT REVOKE INSPECT`) each |
+| slot 0, the same grant | `SAMPLE_SERVICE` | `CALL COPY RECV SEND` | `MINT REVOKE INSPECT` |
+| slot 0, the same grant | `NEG_TEST` (its own scratch endpoint) | `COPY INSPECT MINT` | `SEND RECV CALL REVOKE` *(here: other profiles' tests use more)* |
+| `neg-test` slot 7 (to `sample-service`) | `NEG_TEST` | `CALL RECV` | five |
+| `neg-test` slot 3 (to `cap-broker`) | `NEG_TEST` | `CALL` | six |
+| `sample-service` slot 3 (to `semantic-stream`) | `SAMPLE_SERVICE` | `CALL` | six |
+
+*(Image ids 24, 25, 26, 31 and 34 are `NETD`, `SECURE_TRANSPORTD`, `DIAGNOSTICSD`, `PROXY_BRAILLE` and `FLEETD`; they are defined in hex, which a decimal search for the constant misses.)* **Already at the single right:** the presentation holders' stream endpoint (`PROXY_TEXT` slot 1, `CALL`) and `init`'s eleven.
+
+**What this says, and what it does not.** *It says:* **twelve of the images holding the slot-0 grant exercise `RECV` and nothing else, and hold six more rights they were seen not to use.** That is a measured basis, not a judgement, for the per-image narrowing stage 3 declined for want of exactly this evidence. *It does not say:* that those six rights are unused by those twelve images **anywhere** — two boots is not the profile set — and it says nothing about the images that hold the grant and were not observed. **No grant was narrowed**, as the handoff asked (*do not narrow a grant to produce a finding*). The decision the measurement supports is the architect's: **either** take the same trace at the cut's full `test-all` (it costs no extra boot — the suite runs anyway — and gives the union over every profile, the evidence a narrower per-image list would need), **or** leave the universe as the accepted state. *The cost of narrowing, if chosen:* the slot-0 grant is one site serving ~25 images, so it becomes a per-image rights table beside `ep_obj` (an enumeration in `spawn.rs` the topology gate would then also judge) — a real structure, not a deletion.
+
