@@ -265,29 +265,66 @@ fn main() -> ExitCode {
 }
 
 fn usage() {
+    // Every arm of the dispatch above must appear here, and nothing here may name a subcommand the
+    // dispatch does not have. `consistency-check xtask-help` holds the two equal, because this list
+    // was hand-maintained and had drifted to 19 of 39 entries: `fleet-demo` was missing while the
+    // root README's own Quick Start told the reader to run it, so the tool denied having the command
+    // its documentation had just recommended. That is the same family as E-025/E-125 -- an explicit
+    // enumeration drifting from reality -- in the operator-facing surface rather than in a gate.
     eprintln!(
         "Usage: cargo xtask <subcommand>
 
-Subcommands:
+Every subcommand this tool dispatches is listed below, and `cargo xtask consistency-check xtask-help`
+holds the list equal to the dispatch: a command that runs is a command you can find here. Most
+subcommands print their own usage, or name the flags they require, when run with no arguments.
+
+Build and boot:
   build-services
   build
   qemu
+  qemu-run --profile <name>
   qemu-test [m1|m2|m3|m4|m5|m6|m7|m8]
   qemu-negative <capability|ipc|mmio|dma|store|upgrade|...>
+  list-negative-categories
   qemu-log-check <log-file> <marker>
-  qemu-run --profile <name>
   boot-loop [--boots N] [--jobs J] [--drive-extra STR] [--kernel PATH] [--out DIR]
-  dev run --svc <name> --kernel <path>  (RFC v0.9-005)
-  dev lint <manifest.toml>
-  rfc promote <version> [--dry-run]  (RFC-0.43-004: step 7 of the cut -- move the milestone's RFCs accepted/ -> done/; never touches the git index)
+  dev run --svc <name> --kernel <path>  (RFC v0.9-005)  |  dev lint <manifest.toml>  |  dev log-check ...
+
+Tests, audits and proofs:
+  test-all [--no-qemu]           run every tier, save logs to tests/runs/
+  host-lib-tests                 the entry point CI's `ci-test-lib` job runs
+  host-bin-tests
+  bench
+  repro-check                    the reproducibility gate (two builds, compared)
+  two-build-check
+  callsite-audit
+  lint-allow-report
+  abi-snapshot
+  schema <dump|check|show <id>>
+  consistency-check [<subcheck>|--all]  declared vs. actual state (RFC-v0.22-001)
+  readiness-check
   verus-check [--candidate] [<target>|--all-pilot|--release-required]  (RFC-v0.17-005; --candidate: RFC-0.43-001 A1, run proofs under a mismatched pin, certifies nothing)
   verus-count                    state the prover's verified counts and the named ids, each with its definition; gates nothing (0.47 item D)
+
+Bundles, keys and the registry:
+  sign-bundle ...
+  verify-bundle-sig ...
+  key <gen|show> [options]
+  publish --bundle <f> --version <v> [--sig <f>] [--notes <s>] [--registry <dir>]
+  install ...
+  toolkit regenerate
+
+Fleet:
+  fleet-demo <up|down|status|verify|build-bundle|deploy>
+
+Release:
+  rfc promote <version> [--dry-run]  (RFC-0.43-004: step 7 of the cut -- move the milestone's RFCs accepted/ -> done/; never touches the git index)
   release-rehearsal              run v1.0 tag gates (RFC-v0.16-008)
   release-preflight <tag> [--dry-run] [--main <ref>]  judge a release tag before a GitHub Release is created from it (RFC-0.48-003)
   release-notes <version>        the Release body: that version's CHANGELOG section + a link to its release record (RFC-0.48-003)
-  consistency-check [<subcheck>|--all]  declared vs. actual state (RFC-v0.22-001)
-  test-all [--no-qemu]           run every tier, save logs to tests/runs/
+  package-release
   trust-report [--dry-run]       RFC 061 §6 six-section trust report
-  evidence promote ...           promote a QEMU log into tests/evidence/ (RFC-0.27-004)"
+  evidence promote ...           promote a QEMU log into tests/evidence/ (RFC-0.27-004)
+  provision-dev"
     );
 }

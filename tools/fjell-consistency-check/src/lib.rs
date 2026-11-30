@@ -36,6 +36,7 @@ pub mod status; // shared status-keyword parsing (was a bin module)
 pub mod syscall_doc; // RFC-0.50-002: the published syscall tables are compared with `SyscallNumber`
 pub mod syscall_table; // `syscall-surface`'s two parsers, shared with `rfc-evidence`
 pub mod toolchain;
+pub mod xtask_help; // E-147: `cargo xtask --help` named 19 of 39 subcommands, `fleet-demo` among the missing
 
 /// The names of every subcheck, in the order Gate 12 reports them.
 ///
@@ -75,6 +76,7 @@ pub const SUBCHECK_NAMES: &[&str] = &[
     "repo-scope",
     "rfc-policy",
     "authority-funnel",
+    "xtask-help",
     "landing-page",
     "bootstrap-leases",
     "release-records",

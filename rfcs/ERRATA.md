@@ -10490,6 +10490,48 @@ which is history removes the disagreement instead of detecting it, and needs no 
   it — the same shape `threat_model::sections` already provides for the threat figure. That is a
   scoped change to two tools, not something to bolt onto a subcheck while a cut is being reviewed.
 
+## E-147 — `cargo xtask --help` named 19 of its 39 subcommands, and the missing twenty included the one the README's own Quick Start tells a reader to run
+
+- **Found 2026-11-30 by the architect**, walking the installation path as a newcomer after the owner
+  authorised doing so. The owner's question was whether the new-user and installation guides were
+  *kind and easy enough*; this is what the walk found, and it is not in a guide.
+- **RFC:** none
+  the defect is in a tool's own help text, not in an RFC's normative text.
+- **Claim.** `cargo xtask --help` prints a hand-written list of subcommands. The dispatch in
+  `crates/fjell-tools/src/main.rs` has **39** arms. The list named **19**.
+- **The twenty it did not name**, every one of which runs: `abi-snapshot`, `bench`,
+  `callsite-audit`, **`fleet-demo`**, `host-bin-tests`, `host-lib-tests`, `install`, `key`,
+  `lint-allow-report`, `list-negative-categories`, `package-release`, `provision-dev`, `publish`,
+  `readiness-check`, `repro-check`, `schema`, `sign-bundle`, `toolkit`, `two-build-check`,
+  `verify-bundle-sig`.
+- **Why `fleet-demo` is the one that matters.** The repository's own `README.md` — the first page
+  GitHub shows — has a *Quick Start* block that tells the reader to run
+  `cargo xtask fleet-demo deploy`, and the whole Three-Node Fleet Tutorial is built on the command. A
+  newcomer who followed that documentation and then did the obvious next thing, asking the tool what
+  it can do, **was told the command did not exist.** Nothing about that is recoverable by reasoning:
+  the reader's choice is to disbelieve the documentation or disbelieve the tool, and both are wrong.
+- **The milder half, stated because it bounds the defect.** Nothing in the list was fake — the check
+  added here tests both directions and found **no** phantom entry. The help under-reported; it never
+  offered a command that cannot run.
+- **This is a family, not an instance, and the family already has a name.** **E-025** wrote it down:
+  *"the skip list is an explicit enumeration that drifts from reality … adding `.git-exclude` to it
+  fixes today's instance and leaves the family intact."* **E-125** then found a fourth member that had
+  survived roughly seventeen milestones. It is also **0.50's theme** — the published description of an
+  interface not matching the interface, which `syscall-doc` holds for the syscall tables — appearing on
+  the **operator-facing** surface, where nothing was checking.
+- **Found only by running the thing.** No gate, no tier and no subcheck reads the help text; the 35
+  subchecks in force at the time all passed on the tree that carried this. It surfaced because the
+  owner authorised walking the installation path and the first step of orienting oneself in a tool is
+  `--help`.
+- **Fixed, same commit.** `usage()` now lists all 39, grouped by purpose, preserving every existing
+  line's wording verbatim and adding the twenty with the argument shapes each command itself reports;
+  it also states that most subcommands print their own usage when run with no arguments, which was
+  verified against `key`, `schema`, `rfc`, `evidence`, `toolkit`, `fleet-demo` and `publish` rather
+  than assumed. **New subcheck `xtask-help`** (36 now) holds the list equal to the dispatch in both
+  directions, fails loudly rather than vacuously if it ever reads no arms at all, and was shown RED on
+  the real tree against the real defect — `fleet-demo` deleted from the help gives
+  *"does not name 1 subcommand(s) the dispatch has … [\"fleet-demo\"]"* — and GREEN on restore.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -10678,3 +10720,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-144 **the Release workflow waits 30 minutes for a CI run that now takes 77, so every cut's first verify run fails** — run 46346475827 refused with *"precondition 7: CI on the tagged commit did not finish in the allowed wait … after 30 minute(s)"*, and both CI runs on that commit then succeeded. **A timeout, not a verdict.** Stated as a trend and not as contention, because a single observation is what E-133 records the cost of misreading: push-run wall time was **6 min at 0.49.0, 13 and 30 at 0.50.0, and 77 at 0.51.0** (its dispatch run 119) — **the bound was at its limit a cut ago and is now exceeded 2.5×**. It costs nothing published (the refusal writes nothing, precondition 6 refuses to duplicate) and the prescribed re-run worked, Release published 05:23:36Z; what changed is that **a documented recovery for an exceptional case is now a manual step at every cut**. Not fixed here because the bound lives in the workflow, which a tag push reads from the tag's own tree, so changing it needs a **third** tag move. ACCEPTED, row 32, tracked 0.52. **Remedy:** raise the bound from measured runs, or better, **trigger the verify job on CI completion instead of polling** — the shape that cannot go stale again | 0.52 | ACCEPTED (v1.0 limitation) |
 | E-145 **the first-contact page's three derived-elsewhere figures were stale, two since the milestone that fixed the instrument producing them** — `README.md` stated 286 audited `unsafe` boundaries twice against 362, 32 MMIO sites against 43, and 20 in-scope threats against 23; E-131's and E-125's fixes each corrected a number and left the landing page stating the pre-correction one, in a sentence that hands the reader the command disproving it. Of the page's six maintained figures the two a gate already derived were both right and three of the four ungated ones were wrong | 0.52 | CLOSED |
 | E-146 **the landing page's `unsafe` and MMIO figures stay ungated, because the tools that own them are bin-only and a second parser here would be the defect** — `fjell-unsafe-audit` and `fjell-mmio-audit` have no `[lib]`, so `landing-page` cannot ask them; the remedy is to give them one rather than re-implement their scans. The gate reports the gap on every run | 0.52 | ACCEPTED (v1.0 limitation) |
+| E-147 **`cargo xtask --help` named 19 of its 39 subcommands, and the missing twenty included the one the README's own Quick Start tells a reader to run** — `fleet-demo` ran fine and the tool denied having it, so a newcomer who followed the documentation had to disbelieve either the docs or the tool. Nothing listed was fake, so the help under-reported rather than lied. E-025's family and 0.50's theme on the operator-facing surface; found by walking the install path, which no gate does. Fixed, and the new `xtask-help` subcheck holds help equal to dispatch both ways | 0.52 | CLOSED |

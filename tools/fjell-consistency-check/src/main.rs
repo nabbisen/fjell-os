@@ -99,6 +99,7 @@ mod rfc_status_folder;
 mod security_advisories;
 mod service_table_gate; // RFC-0.50-002 D5: the subcheck's file-reading half (logic is in the lib)
 mod standards_mapping;
+mod xtask_help_gate; // E-147: the CLI's own help listed 19 of 39 subcommands
 use fjell_consistency_check::status; // shared with the lib (RFC-0.45-003)
 mod syscall_doc_gate; // RFC-0.50-002: the subcheck's file-reading half (logic is in the lib)
 mod syscall_surface;
@@ -180,6 +181,8 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     // RFC-0.47-001: no production authority check outside the funnel; no false SAFETY claim about it.
     ("authority-funnel", authority_funnel_gate::check),
     // 0.48 small item A (E-130): the landing page's accepted/open figures equal the register's.
+    // E-147: every dispatched subcommand is named in `--help`, and `--help` names no other.
+    ("xtask-help", xtask_help_gate::check),
     ("landing-page", landing_page_gate::check),
     // RFC-0.48-001: every boot capability is bound to a lease, or classified with a reason.
     ("bootstrap-leases", bootstrap_leases_gate::check),

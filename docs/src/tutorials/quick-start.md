@@ -59,23 +59,33 @@ cargo xtask qemu-test m8
 ```
 
 The build compiles all service binaries for `riscv64gc-unknown-none-elf`,
-embeds them into the kernel, and boots QEMU `virt`. Early boot output looks
-like this (example from v0.20.0 era):
+embeds them into the kernel, and boots QEMU `virt`. Early boot output looks like
+this — copied from a real run at **0.51.0**, not retyped:
 
 ```text
 Fjell OS kernel started.
 mode: S
 platform: qemu-virt
+mm: device tree at 0x87e00000 (5044 bytes)
 memory: detected (128 MiB)
 mm: boot allocator ready
-mm: frame allocator ready  (32159 free frames)
+mm: kernel image and stack reserved [0x80000000, 0x804c3000)
+mm: device tree reserved
+mm: frame allocator ready  (31035 free frames)
 vm: sv39 enabled
 trap: stvec installed
 M3: capability table initialized
-M3: endpoint table initialized
 ...
 TEST:M8:PASS
 ```
+
+**Your output will differ from that, and differing is not a fault.** The free-frame
+count moves whenever the kernel image's size changes, the addresses depend on the
+build, and lines are added as the kernel gains boot steps — this block carried a
+v0.20.0 example until 0.51 that was three lines short and about 1,100 frames off,
+which is a difference a newcomer could easily read as their own mistake. **Two
+things actually matter:** the first line appears, and the run ends with the marker.
+Everything between them is detail that changes release to release.
 
 The xtask exits successfully when the `TEST:M8:PASS` marker is matched:
 
