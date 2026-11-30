@@ -12,7 +12,7 @@ fjell-keyring = { path = "../fjell-keyring" }
 
 # Ed25519 signing (std, host-side bundle signer). Feature-gated so the
 # no_std verifier path does not pull in std.
-ed25519-dalek = { version = "2", optional = true }
+ed25519-dalek = { version = "3", optional = true }
 getrandom     = { version = "0.2", features = ["std"], optional = true }
 
 [features]

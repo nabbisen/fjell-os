@@ -10319,6 +10319,60 @@ which is history removes the disagreement instead of detecting it, and needs no 
   is a check** — a release record's `closes E-nnn` compared against that entry's status — **and it is
   0.52's**, named in the bank rather than built after a verification run.
 
+## E-143 — RUSTSEC-2026-0620 against `curve25519-dalek 4.1.3`, found by the gate at the 0.51.0 cut and patched rather than accepted
+
+- **Found 2026-11-30 by `ci-dependency-advisories`**, on both CI runs for the first `0.51.0` tag —
+  **mechanically, which is what that criterion is for.** The advisory was published **2026-11-29**; the
+  0.50.0 cut's run three days earlier read database `c9f6c91a…` and was green. An external event, not a
+  change in this tree.
+- **RFC:** none
+  No RFC is over-claiming; a published advisory landed against a crate in `Cargo.lock`.
+- **The finding.** `VULNERABLE RUSTSEC-2026-0620 curve25519-dalek 4.1.3 patched: >=5.1.0`, advisory
+  database `05e4504a7e156a2c313ce29dd5b4c15cd76ce1dc`. Title: *"Scalar Multiplication Arithmetic Bug in
+  AVX-512 Backend"*. The advisory's own words: *"Any user using the AVX-512 backend … could have
+  produced incorrect outputs on computations involving a scalar multiplication on an attacker-chosen
+  Edwards or Ristretto point"*, and *"No other backends are affected: `serial`, `fiat`, and `simd`
+  (AVX2) are all fine."* For `ed25519-dalek` it says the worst case is that *"a valid signature under an
+  attacker-chosen public key would appear as invalid"* — a **false negative**, fail-closed.
+- **Reach, read before severity** (the rule the release cycle states for this criterion). Three bounds,
+  each established by reading rather than reasoning:
+  1. **The affected code was not compiled in any build this project makes.** Every AVX-512 path in
+     `curve25519-dalek 4.1.3` is `#[cfg(all(curve25519_dalek_backend = "simd", nightly))]`
+     (`src/backend/mod.rs:49`, `:56`, `:91`, `:103`), and its `build.rs:38`–`:43` sets that `nightly`
+     cfg **only** when `rustc_version::version_meta().channel == Channel::Nightly`. The toolchain is
+     pinned **stable `1.100.0`**, and CI's toolchain action refuses a rustc that is not the declared
+     channel. **`RUSTC_BOOTSTRAP=1`, which `ci.yml` sets workspace-wide, permits unstable features
+     without changing the reported channel** — so it does not reach this.
+  2. **Nothing shipped links it.** `ed25519-dalek` is an **optional** dependency of
+     `fjell-sig-ed25519`, behind its `sign` feature; **no service or driver image declares it**, and
+     the published crates `fjell-os` and `fjell-abi` have no third-party dependencies at all.
+  3. *The architect's machine does have `avx512ifma` and `avx512vl`, so the CPU gate would have passed.
+     It is the compile gate that does not, which is why the bound is stated as "not compiled" and not
+     as "no capable hardware".*
+- **Patched, not accepted — and this is the disposition worth recording.** The release cycle permits
+  *"an accepted-risk statement under the existing rule: the finding is an erratum, ACCEPTED by the
+  architect, with a limitation in `v1-limitations.md`"*. **That path was available and was not taken**,
+  because a fix existed and was verified: `fjell-sig-ed25519`'s `ed25519-dalek = "2"` → `"3"` resolves
+  **`ed25519-dalek 3.0.0` → `curve25519-dalek 5.1.0`**, at or above the patched version, and the crate
+  **compiles unchanged** — no API migration. Accepting would have left a tag the automation could not
+  publish from (`release-preflight` precondition 7 requires CI success), so acceptance would have been
+  a statement without a release.
+- **Verified before the tag moved, and the signing path run rather than assumed** (E-012's standing
+  rule): all **6** host tiers PASS; **0 prebuilts moved** and `repro-check --skip-build` reports 33
+  artefacts identical, so no image changed and the QEMU tiers' results stood; the project's own
+  `dependency-advisories.sh` run locally against the **same** database commit — **PASS, 257 + 24
+  packages, 0 days old**; and a real sign/verify round-trip with a throwaway key printed
+  `verify-bundle-sig: PASS`, with **both controls** — a wrong public key gave
+  `FAIL — SigVerifyFailed` and one appended byte gave `FAIL — Tampered: bundle digest mismatch`.
+- **What it cost, and what that says about the criterion.** The first `0.51.0` tag was refused by the
+  mechanism (precondition 7) and **moved on the owner's authorization**; nothing was published from it.
+  **Criterion 11 did exactly what RFC-0.32-004 §A wrote it for** — it read what is known to be wrong
+  with the dependencies, on the day, against a database one day old, and it caught an advisory
+  published the day before the cut.
+- **Status:** **CLOSED** (architect, 2026-11-30) by the dependency bump in the 0.51.0 release commit.
+  **No `v1-limitations.md` row**, because none is owed: the row the cycle requires accompanies an
+  **ACCEPTED** finding, and this one is patched.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -10503,3 +10557,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-140 **the release record's exit-criteria table was dropped from two records, and one of them hid an unmet criterion** — the cycle's *Required artifacts* says a record carries *"the exit-criteria table above, with real command output for each row"*. Measured: **11 rows for 0.40.0–0.42.0, 12 for 0.43.0–0.48.0 (six consecutive), and 0 for 0.49.0 and 0.50.0** — prose naming three criteria. Both empty ones are the architect's. **`releases/0.50.0.md` says "All twelve are met" and evidences three, and one of the nine unshown was not met** (E-139, `cargo fmt --all --check` unrun, the first tag refused by CI). A table demanding real output for row 3 could not have left it unrun: **the format that would have prevented E-139 had been abandoned two cuts earlier.** The owner's second bar, inside the instrument built to satisfy the first, whose own justification is that a tag without a record is a claim without evidence. Not correctable in place and **not back-fillable** — reconstructed figures are not real command output. The fourth release record of mine wrong about its own subject. CLOSED: the format is restored and `release-records` judges it against the cycle document's own criteria list, red first on exactly those two records | 0.51 | CLOSED |
 | E-141 **the generation bump 0.49 put on a destroyed task's CSpace made a reused slot unusable, and the property justifying it was one nothing could exercise** — a `CapHandle` packs the generation above the slot index and every image addresses its capabilities by the **raw slot number**, a generation-0 handle; after a destroy the next occupant's grants land at a non-zero generation, so **every call a task made through its own handle was refused `GenerationMismatch (−42)`**. A task spawned into a reused slot could use **none** of its capabilities, and since a restart reuses the destroyed slot, **no restart could ever have worked**; the symptom was intermittent because it depended on whether a destroy had happened first. **The protection D4 cited is unexercisable**: a handle is meaningful only in its own task's CSpace, the only holder is the dead predecessor, and the per-index structures are purged by `destroy` — while **within** an incarnation the bump stays live and is kept. Fixed by `CSpace::begin_incarnation()`, shown both ways by a host test and by a boot made deterministic (`neg-test` destroys one `svc-timeout` first; red every time with the call removed). **The architect's**: I wrote D4 and D5 and reviewed four stages, and the intermittent red sat in the tree across two cuts unchased | RFC-0.51-001 | CLOSED |
 | E-142 **a released record said an erratum was closed while the register and Gate 9's list still described the defect as live** — `releases/0.50.0.md:130` heads a section *"(closes E-134)"*, and for **four days** the register's E-134 entry read `ACCEPTED` with no `Resolution:` bullet while **`v1-limitations.md` row 29, Gate 9's "single authoritative list", was false in every clause**: the command it says does not build exits **0**, the 27 uncompiled tests are **0**, and its host-test counts were two milestones stale. **No instrument looks:** `errata-limitations` only requires an ACCEPTED entry to *have* a row, never that the row is true; `closed-erratum-prose` checks the opposite direction; and nothing compares a record's `closes E-nnn` with the register. **The E-114 family one layer out** — that entry recorded the register's internal agreement being checked by nothing. **The architect's:** at the 0.50.0 cut I closed E-135, filed E-137 and E-138 and rewrote row 30, and did not close the erratum that milestone's first line was about, in a record I wrote both sides of. The fifth record of mine wrong about its own subject. CLOSED: E-134 closed properly and row 29 rewritten; **the check is 0.52's** | 0.51 | CLOSED |
+| E-143 **RUSTSEC-2026-0620 against `curve25519-dalek 4.1.3`, found by the gate at the 0.51.0 cut and patched rather than accepted** — *"Scalar Multiplication Arithmetic Bug in AVX-512 Backend"*, published **2026-11-29**, one day before the cut; the 0.50.0 run three days earlier was green. **Reach read before severity:** every AVX-512 path in 4.1.3 is `cfg(all(curve25519_dalek_backend = "simd", nightly))` and `build.rs` sets that cfg only when the rustc **channel** is Nightly, which a pinned stable 1.100.0 is not and which `RUSTC_BOOTSTRAP=1` does not change — **so the affected code is compiled in no build this project makes**; `ed25519-dalek` is optional behind `fjell-sig-ed25519`'s `sign` feature, **no image declares it**, and the published crates have no third-party dependencies. The cycle's accepted-risk path was available and **not taken**: `ed25519-dalek "2"` → `"3"` resolves curve25519-dalek **5.1.0**, the crate compiles unchanged, 6 host tiers pass, **0 prebuilts moved** (33 artefacts identical), the script passes locally against the same database commit, and the signing path was **run** — `verify-bundle-sig: PASS` with both controls red. The first tag was refused by precondition 7 and moved on the owner's authorization; nothing was published from it. **Criterion 11 did what it was written for.** CLOSED; no limitations row is owed, because that accompanies an ACCEPTED finding | 0.51 | CLOSED |
