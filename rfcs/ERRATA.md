@@ -10431,9 +10431,18 @@ which is history removes the disagreement instead of detecting it, and needs no 
   on `push: branches: [main]` only, so CI for a release commit is always triggered by the **main** push
   — its `workflow_run.head_branch` is `main` and its event is `push`, which is what the filter and the
   job's `if` require — while the weekly schedule and `workflow_dispatch` runs are correctly excluded by
-  that same `if`, so a dispatch cannot trigger a publish. **The residual risk is that no `workflow_run`
-  event has ever reached this workflow**; it is recorded in `v1-limitations.md` row 32 and its first
-  real execution is the 0.52.0 cut's.
+  that same `if`, so a dispatch cannot trigger a publish.
+- **Confirmed on the 0.52.0 tag, which was this path's first real execution — both halves.** CI was
+  still queued when the tag was pushed, so the tag-push run (`46643756681`) **deferred**: green,
+  `create the Release` **skipped**, nothing published, and its log said so — *"DEFERRED … CI has not
+  concluded … this workflow runs again when `ci` concludes for that commit"*. When `ci`
+  (`46643666912`) concluded **success**, the `workflow_run` trigger fired and run `46648522095`
+  published, **with no manual intervention** — where 0.51.0's identical situation expired the old
+  30-minute wait and needed `verify the tag` re-run by hand. The criterion-9 dispatch run created **no
+  `release` run at all**, because it was raised on the tag ref and the trigger is filtered to
+  `branches: [main]` — one level earlier than the job's `if`. **What has still never run is the other
+  order**, where CI has already succeeded before the tag is pushed and the publish should happen on the
+  spot; that is recorded in `v1-limitations.md` row 32.
 
 ## E-145 — the first-contact page's three derived-elsewhere figures were stale, two of them since the milestone that fixed the instrument producing them
 
