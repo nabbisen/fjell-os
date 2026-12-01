@@ -1,21 +1,75 @@
-//! Persistent append-only state store format for Fjell OS M6.
+//! Persistent append-only state store format for Fjell OS M6 -- **and, since 0.53, the one place that reads it back.**
+//!
+//! # Who validates the store, and with what authority (0.53, decided before any validator code)
+//!
+//! **This crate does, and it has none.** [`recovery`] is a pure function of the bytes it is handed: it holds no capability, owns no device,
+//! and **has no write path at all** -- its result is a [`recovery::Recovery`] value and a printable report, never an action. Three
+//! reasons, each of which is a property of the design and not a caveat:
+//!
+//! 1. **A driver must not parse what it transports.** `storaged` moves blocks; a driver that understands the store's structure has been
+//!    given a reason to, and the capability model is meant to mean that the thing holding the device is not the thing deciding what the
+//!    bytes *say*. The validator therefore lives where the format lives, and `storaged` stays ignorant of it.
+//! 2. **Reading is not a new authority.** Whoever calls `storaged` already holds the one endpoint capability that lets it read a sector
+//!    (today that is `init`); validating the sectors it received is computation over bytes it already has. No grant is added.
+//! 3. **A recovery that cannot write cannot destroy.** The unrecoverable worst case -- discarding bytes that could not be parsed -- is
+//!    not *forbidden* here, it is *unexpressible*: the API returns where the usable prefix ends and where the rest begins, and the
+//!    only variant of [`recovery::Verdict`] that permits formatting is `NeverFormatted`, which requires **every byte of both mirrors to
+//!    be zero**. A damaged store is `Unrecoverable`, and the caller is told so.
+//!
+//! The service that *drives* it (today the only client of `storaged` is `init`) is a later choice; this crate is the same either way.
 #![no_std]
+#[cfg(test)]
+extern crate std;
+
+pub mod recovery;
 
 use fjell_canon::{BufSink, Canon};
 
 // ── CRC32 (RFC 008) ───────────────────────────────────────────────────────────
 /// Compute CRC32 (ISO 3309 / Castagnoli, poly 0xEDB88320).
 pub fn crc32(data: &[u8]) -> u32 {
-    let mut crc: u32 = 0xFFFF_FFFF;
-    for &b in data {
-        crc ^= b as u32;
-        for _ in 0..8 {
-            let mask = (crc & 1).wrapping_neg();
-            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
-        }
-    }
-    !crc
+    let mut c = Crc32::new();
+    c.update(data);
+    c.finish()
 }
+
+/// CRC32 as a running state, for a checksum over bytes that arrive in pieces (a record's header, then its payload sector by sector).
+/// [`crc32`] is this over one piece -- one computation, so the two cannot disagree.
+#[derive(Clone, Copy, Debug)]
+pub struct Crc32(u32);
+
+impl Crc32 {
+    pub const fn new() -> Self {
+        Crc32(0xFFFF_FFFF)
+    }
+    pub fn update(&mut self, data: &[u8]) {
+        let mut crc = self.0;
+        for &b in data {
+            crc ^= b as u32;
+            for _ in 0..8 {
+                let mask = (crc & 1).wrapping_neg();
+                crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+            }
+        }
+        self.0 = crc;
+    }
+    pub fn finish(self) -> u32 {
+        !self.0
+    }
+}
+
+impl Default for Crc32 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Bytes in a sector: the unit the store is read and written in.
+pub const SECTOR_BYTES: usize = 512;
+
+/// The largest record (header and payload) a reader will accept. A length above this is not a record's: it is read as damage, and the
+/// scan stops rather than trusting it to size a read. **Chosen at 0.53**; no writer produces anything near it today.
+pub const MAX_RECORD_BYTES: usize = 64 * 1024;
 
 pub const STORE_MAGIC: [u8; 8] = *b"FJSTORE\0";
 pub const RECORD_MAGIC: u32 = 0x464A_4C52; // "FJLR"
@@ -32,6 +86,8 @@ pub const RECORD_MAGIC: u32 = 0x464A_4C52; // "FJLR"
 /// padding whose value nothing defined; the block is now 50 named,
 /// little-endian bytes (`SUPERBLOCK_BYTES`) and the rest of the sector is zero.
 /// Nothing reads a superblock back from disk, so no data is migrated.
+///
+/// 0.53: something does now -- [`StoreSuperblock::decode`] -- and the version did not move, because no byte did.
 pub const STORE_SUPERBLOCK_VERSION: u16 = 3;
 
 pub const LBA_BOOT_CTL_A_START: u64 = 1;
@@ -43,7 +99,7 @@ pub const LBA_SUPERBLOCK_B: u64 = 129;
 pub const LBA_LOG_START: u64 = 193;
 
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StoreSuperblock {
     pub magic: [u8; 8],
     pub version: u16,
@@ -133,10 +189,82 @@ impl StoreSuperblock {
     pub fn is_valid(&self) -> bool {
         self.magic == STORE_MAGIC && crc32(&self.checksum_input()) == self.crc32
     }
+
+    /// **The parse direction** (0.53): the superblock `bytes` hold, or **the first reason they are not one**. The inverse of
+    /// [`Self::encode`] -- the same fields, in the same order, little-endian -- plus the checks a reader needs and a writer does not:
+    /// the magic, the version, the CRC over the covered fields, and the geometry this reader can honour.
+    ///
+    /// Checked in that order, so a block from another format version reports `BadVersion` and not a CRC that was never going to match,
+    /// and the CRC is checked **before** the geometry, so a field is not interpreted until the block that carries it is known whole.
+    /// `bytes` may be a whole sector: only the first [`SUPERBLOCK_BYTES`] are read.
+    pub fn decode(bytes: &[u8]) -> Result<Self, SuperblockFault> {
+        let b = bytes
+            .first_chunk::<SUPERBLOCK_BYTES>()
+            .ok_or(SuperblockFault::Short)?;
+        let mut r = Reader(b, 0);
+        let sb = StoreSuperblock {
+            magic: r.array(),
+            version: r.u16(),
+            generation: r.u64(),
+            sector_size: r.u32(),
+            log_start_lba: r.u64(),
+            log_tail_seq: r.u64(),
+            active_checkpoint_seq: r.u64(),
+            crc32: r.u32(),
+        };
+        if sb.magic != STORE_MAGIC {
+            return Err(SuperblockFault::BadMagic);
+        }
+        if sb.version != STORE_SUPERBLOCK_VERSION {
+            return Err(SuperblockFault::BadVersion { found: sb.version });
+        }
+        if crc32(&sb.checksum_input()) != sb.crc32 {
+            return Err(SuperblockFault::BadCrc);
+        }
+        if sb.sector_size as usize != SECTOR_BYTES || sb.log_start_lba != LBA_LOG_START {
+            return Err(SuperblockFault::BadGeometry);
+        }
+        Ok(sb)
+    }
+}
+
+/// Why a block is not a usable superblock. One reason, the first the checks in [`StoreSuperblock::decode`] found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SuperblockFault {
+    /// Fewer than [`SUPERBLOCK_BYTES`] bytes.
+    Short,
+    BadMagic,
+    BadVersion {
+        found: u16,
+    },
+    BadCrc,
+    /// A well-formed block (the CRC holds) that describes a layout this reader does not use: another sector size, or a log that
+    /// starts elsewhere.
+    BadGeometry,
+}
+
+/// A little-endian cursor over a fixed byte array. Private: the format's fields are read through `decode`, not through this.
+struct Reader<'a, const N: usize>(&'a [u8; N], usize);
+
+impl<const N: usize> Reader<'_, N> {
+    fn array<const K: usize>(&mut self) -> [u8; K] {
+        let out = *self.0[self.1..].first_chunk::<K>().expect("sized by N");
+        self.1 += K;
+        out
+    }
+    fn u16(&mut self) -> u16 {
+        u16::from_le_bytes(self.array())
+    }
+    fn u32(&mut self) -> u32 {
+        u32::from_le_bytes(self.array())
+    }
+    fn u64(&mut self) -> u64 {
+        u64::from_le_bytes(self.array())
+    }
 }
 
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RecordHeader {
     pub magic: u32,
     pub version: u16,
@@ -151,11 +279,19 @@ pub struct RecordHeader {
 /// field offsets rather than assuming it.
 pub const RECORD_HEADER_BYTES: usize = 4 + 2 + 2 + 8 + 4 + 4;
 
+/// The header bytes the record checksum covers: every field before `crc32`, which is last.
+pub const RECORD_HEADER_COVERED_BYTES: usize = RECORD_HEADER_BYTES - 4;
+
 /// On-disk version of `RecordHeader`. **Unchanged by RFC-0.33-003**: unlike
 /// `StoreSuperblock` this header has no padding, so the bytes the serialiser
 /// writes are the bytes the old struct view wrote (checked in the tests by field
 /// offset), and D4's "version moves where bytes moved" does not apply.
-pub const RECORD_HEADER_VERSION: u16 = 1;
+///
+/// **2 (0.53): the `crc32` field is computed.** Through version 1 it was written as `0` and nothing computed or checked it, while the
+/// ADR and the format inventory both said *"CRC32 per record"* -- a record could not be told from a corrupted one. The layout did not
+/// change; the **meaning of four bytes did**, which is what a version is for. A version-1 record is read as `BadVersion`, not as a
+/// record whose checksum happens to be zero. Nothing read one back, so no data is migrated (the 0.33 precedent for the superblock).
+pub const RECORD_HEADER_VERSION: u16 = 2;
 
 impl RecordHeader {
     pub fn new(kind: RecordKind, seq: u64, payload_len: usize) -> Self {
@@ -168,17 +304,68 @@ impl RecordHeader {
             crc32: 0,
         }
     }
+    /// The magic only. **This is not "the record is intact"**: the checksum covers the payload too, so only
+    /// [`recovery`] -- which has the payload -- can say that.
     pub fn is_valid(&self) -> bool {
         self.magic == RECORD_MAGIC
+    }
+
+    /// The running checksum after this header's own covered bytes -- every field before `crc32`, as [`Self::encode`] writes them. A record's
+    /// checksum is this, then the payload.
+    pub fn checksum_start(&self) -> Crc32 {
+        let mut c = Crc32::new();
+        c.update(&self.encode()[..RECORD_HEADER_COVERED_BYTES]);
+        c
+    }
+
+    /// Compute and store the record's checksum: the header's covered bytes, then `payload`. Call after [`Self::new`] and before
+    /// writing. `payload.len()` must be the length `new` was given.
+    pub fn seal(&mut self, payload: &[u8]) {
+        debug_assert_eq!(
+            self.total_len as usize,
+            RECORD_HEADER_BYTES + payload.len(),
+            "sealed with a different payload than the header was made for"
+        );
+        let mut c = self.checksum_start();
+        c.update(payload);
+        self.crc32 = c.finish();
+    }
+
+    /// **The parse direction** for a header: the header `bytes` hold, or the first reason they are not one. Checks the magic, the
+    /// version, that `kind` is one this reader knows, and that `total_len` is a plausible record length. It cannot check the checksum
+    /// (that needs the payload) nor the sequence number (that needs the previous record): [`recovery`] does both.
+    pub fn decode(bytes: &[u8]) -> Result<Self, RecordFault> {
+        let b = bytes
+            .first_chunk::<RECORD_HEADER_BYTES>()
+            .ok_or(RecordFault::Short)?;
+        let mut r = Reader(b, 0);
+        let h = RecordHeader {
+            magic: r.u32(),
+            version: r.u16(),
+            kind: r.u16(),
+            seq: r.u64(),
+            total_len: r.u32(),
+            crc32: r.u32(),
+        };
+        if h.magic != RECORD_MAGIC {
+            return Err(RecordFault::BadMagic);
+        }
+        if h.version != RECORD_HEADER_VERSION {
+            return Err(RecordFault::BadVersion { found: h.version });
+        }
+        if RecordKind::from_u16(h.kind).is_none() {
+            return Err(RecordFault::BadKind { found: h.kind });
+        }
+        if (h.total_len as usize) < RECORD_HEADER_BYTES || h.total_len as usize > MAX_RECORD_BYTES {
+            return Err(RecordFault::BadLength { found: h.total_len });
+        }
+        Ok(h)
     }
 
     /// Every field, named, little-endian, in declaration order. **The function
     /// the header is written from and its frozen schema is generated from.**
     ///
-    /// `crc32` is written as it stands and is `0`: nothing computes a record
-    /// checksum today and `is_valid` checks only the magic. That is a fact about
-    /// the format's design, recorded here rather than papered over, and out of
-    /// this line's scope.
+    /// `crc32` is written as it stands: `0` until [`Self::seal`] computes it (version 2).
     pub fn write_canonical(&self, c: &mut dyn Canon) {
         c.u32("magic", self.magic);
         c.u16("version", self.version);
@@ -211,6 +398,50 @@ pub enum RecordKind {
     UpgradeTransaction = 6,
     BootControlEvent = 7,
     PowerTelemetry = 8,
+}
+
+impl RecordKind {
+    /// The kind a stored `u16` names, or `None` for a number no writer uses.
+    pub fn from_u16(v: u16) -> Option<Self> {
+        Some(match v {
+            1 => RecordKind::AuditEvent,
+            2 => RecordKind::ConfigSnapshot,
+            3 => RecordKind::ServiceState,
+            4 => RecordKind::DeviceInventory,
+            5 => RecordKind::StoreCheckpoint,
+            6 => RecordKind::UpgradeTransaction,
+            7 => RecordKind::BootControlEvent,
+            8 => RecordKind::PowerTelemetry,
+            _ => return None,
+        })
+    }
+}
+
+/// Why a header (or the record it heads) is not usable. The first thing found wrong.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecordFault {
+    /// Fewer than [`RECORD_HEADER_BYTES`] bytes.
+    Short,
+    BadMagic,
+    BadVersion {
+        found: u16,
+    },
+    BadKind {
+        found: u16,
+    },
+    /// `total_len` is below the header's own size or above [`MAX_RECORD_BYTES`].
+    BadLength {
+        found: u32,
+    },
+    /// A readable header, but not the next in the sequence.
+    BadSeq {
+        expected: u64,
+        found: u64,
+    },
+    /// The checksum over the header and payload does not match the one stored.
+    BadCrc,
+    /// The device refused a read the record needed.
+    Unreadable,
 }
 
 #[cfg(test)]

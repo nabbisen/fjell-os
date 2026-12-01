@@ -284,7 +284,8 @@ fn a_disk_structures_header_states_its_on_disk_version() {
     };
     assert_eq!(get("store-superblock"), 3);
     assert_eq!(get("boot-control-block"), 3);
-    assert_eq!(get("record-header"), 1);
+    // 2 at 0.53: the record checksum is computed (the layout is unchanged; the meaning of four bytes moved).
+    assert_eq!(get("record-header"), 2);
 }
 
 // ── RFC-0.34-003 §A: the wire description describes the encoder, and the decoder is checked ──

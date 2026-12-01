@@ -93,3 +93,15 @@ store can corrupt records; CRC32 rejection limits replay of corrupt state.
 - RFC 008 (BCB CRC32), RFC 023 (BCB Mirror Selection Tests)
 - RFC 041 (Persistent Evidence Hardening, v0.2)
 - RFC 044 (Evidence Export Audit, v0.1.3)
+
+---
+
+## Amended at 0.53 — reading the store back
+
+*Appended and dated; nothing above was changed, because it records what was decided and believed at the time. Four of its statements are not what the tree does, and the amendment says which.*
+
+* **"CRC32 is computed on write" was not true of records.** `RecordHeader::crc32` was written as `0` and nothing computed or checked it (a comment in the format crate said so). From `RECORD_HEADER_VERSION` **2** it is computed — over the header's fields before it, then the payload — and a version-1 record reads as `BadVersion`, never as a record whose checksum happens to be zero.
+* **The recovery scanner is no longer a stub.** `fjell_store_format::recovery` reads both mirrors, chooses the valid one with the higher generation, and walks the log. It is a **pure function of the bytes it is handed and has no write path**: a damaged store comes back as a verdict and a report, and the only verdict that permits formatting (`NeverFormatted`) requires both mirror sectors to be entirely zero. The semantics the ADR implied and the writer never had to state are now exact: the superblock's `log_tail_seq` is the **commit point**; records are contiguous from the log start with sequence numbers from 1; a rejected committed record, a torn or uncommitted tail, a rejected mirror and a stale mirror are each named in the report and each left on disk as found.
+* **"Both mirrors are written identically on each checkpoint" has never been true of the writer.** `init` writes mirror A only; mirror B stays blank. Recovery reads a blank mirror as a note, not as damage.
+* **Nothing calls the recovery path at a boot yet.** `init` still **formats unconditionally on every boot** — it overwrites superblock A, the first log sector and superblock A again without reading any of them. Until the boot path reads first and formats only on a `NeverFormatted` verdict, the property *recovery never destroys what it cannot parse* holds of the recovery code and **not of the boot**. That is the remaining half of `v1-limitations.md` row 17.
+

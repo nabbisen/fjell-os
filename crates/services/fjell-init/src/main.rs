@@ -741,7 +741,10 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     sys_debug_writeln("M6: store formatted or recovered");
 
     // base is still valid (RFC 001: t5/t6 correctly saved; no re-read needed).
-    let rec = RecordHeader::new(RecordKind::ServiceState, 1, 0);
+    let mut rec = RecordHeader::new(RecordKind::ServiceState, 1, 0);
+    // 0.53: version 2 of the record header computes its checksum, and the store's reader refuses a record without one -- the writer and the
+    // reader agree on what a record is, or the first thing the reader found would be the writer's own record.
+    rec.seal(&[]);
     let rec_b = rec.encode(); // named fields, no padding (RFC-0.33-003 D5)
     let mut r = [0u8; 512];
     r[..rec_b.len()].copy_from_slice(&rec_b);
