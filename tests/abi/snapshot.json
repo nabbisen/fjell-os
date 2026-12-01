@@ -1,5 +1,5 @@
 [
-  {"count":632},
+  {"count":635},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"enum","name":"BootInfoError","sig":"4828e713cf352839"},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"struct","name":"BootInfo","sig":"c09a16a24cc0fd6e"},
   {"crate":"fjell-abi","module":"boot","impl_type":"BootInfo","kind":"const","name":"ABSENT","sig":"92f7c9a87f60ee14"},
@@ -486,8 +486,11 @@
   {"crate":"fjell-service-api","module":"restart","impl_type":"","kind":"const","name":"DEFAULT_BUDGET","sig":"d343072ab524ad0d"},
   {"crate":"fjell-service-api","module":"restart","impl_type":"","kind":"const","name":"DEFAULT_COOLDOWN_NS","sig":"a9f1d2bce60cef8f"},
   {"crate":"fjell-service-api","module":"restart","impl_type":"","kind":"const","name":"DEFAULT_STABLE_RESET_NS","sig":"0dbf168aba6fc18f"},
+  {"crate":"fjell-service-api","module":"restart","impl_type":"","kind":"enum","name":"Response","sig":"5f9d549ea6d4950d"},
   {"crate":"fjell-service-api","module":"restart","impl_type":"","kind":"enum","name":"RestartRefusal","sig":"a9c479685dab55b2"},
   {"crate":"fjell-service-api","module":"restart","impl_type":"","kind":"enum","name":"TaskVerdict","sig":"9ce0930d314e4753"},
+  {"crate":"fjell-service-api","module":"restart","impl_type":"","kind":"fn","name":"respond","sig":"d7d2afe99b1df75a"},
+  {"crate":"fjell-service-api","module":"restart","impl_type":"","kind":"fn","name":"restarts_after_fault","sig":"aba29c5e10464915"},
   {"crate":"fjell-service-api","module":"restart","impl_type":"","kind":"fn","name":"task_verdict","sig":"79599a362d57388b"},
   {"crate":"fjell-service-api","module":"restart","impl_type":"","kind":"struct","name":"RestartPolicy","sig":"177a12cda9694396"},
   {"crate":"fjell-service-api","module":"restart","impl_type":"","kind":"struct","name":"RestartState","sig":"abd5ba22c424d0cd"},

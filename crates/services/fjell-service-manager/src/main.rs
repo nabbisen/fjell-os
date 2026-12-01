@@ -52,7 +52,8 @@ use fjell_abi::service::{
 use fjell_abi::spawn::RESTARTABLE;
 use fjell_cap::CapHandle;
 use fjell_service_api::restart::{
-    RestartPolicy, RestartRefusal, RestartState, TaskVerdict, task_verdict,
+    Response, RestartPolicy, RestartRefusal, RestartState, respond, restarts_after_fault,
+    task_verdict,
 };
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{
@@ -132,10 +133,15 @@ fn check_fault_and_report(e: &mut ServiceEntry, health_failed_sent: &mut bool) -
     }
     // RFC-0.51-001 D7: a restart answers a **fault**, and only a fault. An exit is by design (drivers); a handle that names nothing
     // that `service-manager` did not itself destroy means someone else ended the task *on purpose* -- recorded once and left.
-    match task_verdict(sys_task_status(SLOT_TASK_CONTROL, e.task_handle)) {
-        TaskVerdict::Faulted => {}
-        TaskVerdict::GoneUnexpectedly => {
-            if e.restartable.is_some() && !e.gone_noted {
+    // 0.53: the decision is `restart::respond`, a pure function with host tests (it had none while it sat here).
+    match respond(
+        task_verdict(sys_task_status(SLOT_TASK_CONTROL, e.task_handle)),
+        e.restartable.is_some(),
+        e.gone_noted,
+    ) {
+        Response::Fault => {}
+        Response::Gone { say } => {
+            if say {
                 e.gone_noted = true;
                 sys_debug_write("service-manager: image ");
                 put_dec(e.image_id as u64);
@@ -146,7 +152,7 @@ fn check_fault_and_report(e: &mut ServiceEntry, health_failed_sent: &mut bool) -
             e.task_handle = 0;
             return false;
         }
-        TaskVerdict::Alive | TaskVerdict::Exited | TaskVerdict::Unknown => return false,
+        Response::Leave => return false,
     }
     e.fault_emitted = true;
     sys_debug_writeln(M::SVC_FAULT);
@@ -174,7 +180,7 @@ fn check_fault_and_report(e: &mut ServiceEntry, health_failed_sent: &mut bool) -
         // can say how long the endpoint had no owner (destroy to start). Nothing else uses it.
         e.destroyed_at_ns =
             sys_clock_now_ns(CapHandle::new(SERVICE_MANAGER_CLOCK_SLOT as u16, 0)).ok();
-        if e.restartable.is_some() && !e.abandoned {
+        if restarts_after_fault(e.restartable.is_some(), e.abandoned) {
             attempt_restart(e);
         }
     }

@@ -55,6 +55,39 @@ pub fn task_verdict(status: Result<u8, SysError>) -> TaskVerdict {
     }
 }
 
+/// What `service-manager` does about one watched entry, given the verdict on its task (0.53, line 2). **A pure function of the verdict and
+/// the entry's state**, so the decision that *a task someone else ended is not restarted* has a host test that fails when it is
+/// broken: it sat inside a `no_std` service binary, where it could neither be mutated nor reached at a boot (the kill right and the
+/// handle are held by disjoint principals, by design -- RFC-0.49-001 D2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Response {
+    /// Nothing to answer: the task is running, or exited by design, or the call proved nothing.
+    Leave,
+    /// A fault: report it, destroy the task, and (see [`restarts_after_fault`]) maybe bring it back.
+    Fault,
+    /// Someone else ended the task on purpose. **Never restarted.** Forget the handle; say so once (`say`), and the caller records that
+    /// it did.
+    Gone { say: bool },
+}
+
+/// The one place that decides what a verdict means for an entry. `restartable`: the entry is on the manifest
+/// ([`fjell_abi::spawn::RESTARTABLE`]); `gone_noted`: the sentence has already been said for it.
+pub const fn respond(verdict: TaskVerdict, restartable: bool, gone_noted: bool) -> Response {
+    match verdict {
+        TaskVerdict::Faulted => Response::Fault,
+        TaskVerdict::GoneUnexpectedly => Response::Gone {
+            say: restartable && !gone_noted,
+        },
+        TaskVerdict::Alive | TaskVerdict::Exited | TaskVerdict::Unknown => Response::Leave,
+    }
+}
+
+/// After a fault was reported and the task destroyed: does `service-manager` try to bring the entry back? Only an entry on the manifest,
+/// and only until it is abandoned.
+pub const fn restarts_after_fault(restartable: bool, abandoned: bool) -> bool {
+    restartable && !abandoned
+}
+
 /// Restarts allowed per manifest entry before it is abandoned. A constant with its reason: three is enough to ride out a transient fault
 /// and few enough that a service that cannot stay up is *reported* within a profile's timeout, not retried for ever.
 pub const DEFAULT_BUDGET: u32 = 3;
@@ -200,6 +233,73 @@ mod tests {
         cooldown_ns: 100,
         stable_reset_ns: 10_000,
     };
+
+    const VERDICTS: [TaskVerdict; 5] = [
+        TaskVerdict::Alive,
+        TaskVerdict::Faulted,
+        TaskVerdict::Exited,
+        TaskVerdict::GoneUnexpectedly,
+        TaskVerdict::Unknown,
+    ];
+
+    /// **The decision that had no RED.** A task someone else ended on purpose is *never* answered like a fault -- not restarted, not
+    /// destroyed, not reported to `bootctl` -- whatever the entry's state. Every state, every verdict.
+    #[test]
+    fn a_task_someone_else_ended_is_never_answered_like_a_fault() {
+        for restartable in [false, true] {
+            for noted in [false, true] {
+                let r = respond(TaskVerdict::GoneUnexpectedly, restartable, noted);
+                assert!(
+                    matches!(r, Response::Gone { .. }),
+                    "restartable={restartable} noted={noted}: {r:?} -- an operator-killed service must not be restarted"
+                );
+            }
+        }
+    }
+
+    /// Only a fault is answered as one; an exit is by design, a live task needs nothing, an unknown status proves nothing.
+    #[test]
+    fn only_a_fault_is_answered_as_a_fault() {
+        for v in VERDICTS {
+            for restartable in [false, true] {
+                for noted in [false, true] {
+                    let is_fault = respond(v, restartable, noted) == Response::Fault;
+                    assert_eq!(is_fault, v == TaskVerdict::Faulted, "{v:?}");
+                }
+            }
+        }
+        for v in [
+            TaskVerdict::Alive,
+            TaskVerdict::Exited,
+            TaskVerdict::Unknown,
+        ] {
+            assert_eq!(respond(v, true, false), Response::Leave, "{v:?}");
+        }
+    }
+
+    /// The sentence is said **once**, and only for an entry that could have been restarted (a driver that is gone is not news).
+    #[test]
+    fn the_operator_kill_sentence_is_said_once_and_only_for_a_restartable_entry() {
+        let g = TaskVerdict::GoneUnexpectedly;
+        assert_eq!(respond(g, true, false), Response::Gone { say: true });
+        assert_eq!(respond(g, true, true), Response::Gone { say: false });
+        assert_eq!(respond(g, false, false), Response::Gone { say: false });
+        assert_eq!(respond(g, false, true), Response::Gone { say: false });
+    }
+
+    #[test]
+    fn a_fault_restarts_only_a_manifest_entry_that_is_not_abandoned() {
+        assert!(restarts_after_fault(true, false));
+        assert!(
+            !restarts_after_fault(true, true),
+            "an abandoned entry is not retried"
+        );
+        assert!(
+            !restarts_after_fault(false, false),
+            "an image off the manifest is destroyed and left"
+        );
+        assert!(!restarts_after_fault(false, true));
+    }
 
     fn all() -> [RestartRefusal; 5] {
         [
