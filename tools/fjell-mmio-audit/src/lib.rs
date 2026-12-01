@@ -310,15 +310,31 @@ mod tests {
                 .unwrap_or(0)
         ));
         fs::create_dir_all(root.join("ignored")).unwrap();
+        // Each git step must carry its own failure text. The bare form was
+        // `assert!(git(&[...]).status.success())`, which discards git's stderr: when the `commit`
+        // step failed on 2026-12-01 it said only `assertion failed: ... .status.success()`, and
+        // diagnosing it took three further probes to establish that the machine was starved (the
+        // test took 120.93 s against the 0.13 s it takes alone) rather than the logic being wrong.
+        // A test that cannot say why it failed makes its own failure mode invisible.
         let git = |args: &[&str]| {
-            Command::new("git")
+            let out = Command::new("git")
                 .arg("-C")
                 .arg(&root)
                 .args(args)
                 .output()
-                .expect("git")
+                .unwrap_or_else(|e| panic!("could not run `git {}`: {e}", args.join(" ")));
+            assert!(
+                out.status.success(),
+                "`git {}` failed in {}: status {:?}\nstdout: {}\nstderr: {}",
+                args.join(" "),
+                root.display(),
+                out.status.code(),
+                String::from_utf8_lossy(&out.stdout).trim(),
+                String::from_utf8_lossy(&out.stderr).trim(),
+            );
+            out
         };
-        assert!(git(&["init", "-q"]).status.success());
+        git(&["init", "-q"]);
         git(&["config", "user.email", "t@example.invalid"]);
         git(&["config", "user.name", "t"]);
         fs::write(root.join(".gitignore"), "/ignored/\n").unwrap();
@@ -326,8 +342,8 @@ mod tests {
         fs::write(root.join("tracked.rs"), body).unwrap();
         fs::write(root.join("untracked.rs"), body).unwrap();
         fs::write(root.join("ignored/skip.rs"), body).unwrap();
-        assert!(git(&["add", ".gitignore", "tracked.rs"]).status.success());
-        assert!(git(&["commit", "-qm", "t"]).status.success());
+        git(&["add", ".gitignore", "tracked.rs"]);
+        git(&["commit", "-qm", "t"]);
 
         let found = discover_rs_files(&root).expect("discover");
         let names: Vec<String> = found

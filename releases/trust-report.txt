@@ -1,8 +1,8 @@
 ═══════════════════════════════════════════════════════════════
                     FJELL OS TRUST REPORT
 ═══════════════════════════════════════════════════════════════
-Generated : 2026-11-29 23:50:38 UTC
-Version   : 0.51.0
+Generated : 2026-12-01 12:09:23 UTC
+Version   : 0.52.0
 Mode      : full
 Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-linux-gnu / LLVM 23.1.5
 
@@ -88,7 +88,7 @@ Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-
 §6. CI EVIDENCE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  Latest test-all run: 20261129-234940
+  Latest test-all run: 20261201-120912
   38    QEMU negative: user-copy                                   SKIP (skipped via --no-qemu)
   ───────────────────────────────────────────────────────────────────────────
   Total: 38  |  PASS: 6  |  FAIL: 0  |  SKIP: 32  |  NOT-GATED: 0

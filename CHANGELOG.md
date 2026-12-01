@@ -5,6 +5,104 @@ Versions follow `MAJOR.MINOR.PATCH` semantics from v1.0.0 onward.
 
 ---
 
+## [0.52.0] — 2026-12-01 — The guides, the figures, and two bounds removed
+
+**No new RFC.** `cargo xtask rfc promote 0.52.0` refuses, correctly: this milestone produced **dated
+appends to a settled RFC** (RFC-0.51-003, items C and D) rather than normative text of its own, and
+nothing in `rfcs/accepted/` names 0.52. The work is **two errata closed by removing the thing they
+described**, four small items, and the first milestone whose subject was a question the owner asked
+about documentation.
+
+**Accepted limitations fall 7 → 5.** The register stands at **146 entries, 5 accepted, 0 open**:
+**E-145**, **E-146** and **E-147** filed, and **E-144**, **E-145**, **E-146** and **E-147** all closed.
+`consistency-check` grows from 35 to **36 subchecks**, host tests from 1139 / 1884 to **1209 / 1936**.
+`v1-limitations.md` holds at **33 rows**, two of them rewritten as what-remains rows.
+
+### The release workflow no longer waits for CI (E-144)
+
+Push CI went **6 → 30 → 77 minutes** across three cuts against a 30-minute wait, so **every cut's first
+verify run failed and had to be re-run by hand.** The bound is **removed, not raised**:
+`RELEASE_CI_WAIT_MINUTES`, its compiled default and the polling loop are deleted, and a host test scans
+only the production half of `release_preflight.rs` — everything before `#[cfg(test)]`, so it cannot be
+satisfied by its own search strings.
+
+`release-preflight` now reads CI **once**: `success` → ready, any other conclusion → **refused**, still
+running or no run yet → **deferred**, having published nothing. `release.yml` gained a second trigger,
+`workflow_run` on `ci` completing with `branches: [main]`, which finishes the deferred case. `publish`
+runs only on `needs.verify.outputs.ready == 'true'`, written only by an **online** `Ready`, so an early
+death leaves it unset: the shape **fails closed**. `ci.yml` fires on `push: branches: [main]` only, so
+CI for a release commit always comes from the main push — which is what the filter requires — while the
+weekly schedule and `workflow_dispatch` runs are excluded, so **a dispatch cannot trigger a publish**
+and criterion 9's dispatch run stays evidence rather than becoming an action.
+
+**This release is that path's first real execution.** It was built and judged entirely from the tree;
+no `workflow_run` event had ever reached it. Recorded as `v1-limitations.md` row 32.
+
+### Every figure on the first-contact page is derived (E-146, E-145)
+
+**The page a stranger meets first had three wrong figures, and the two that were right were the two a
+gate already checked.** `README.md` claimed **286** audited `unsafe` boundaries — twice — against
+**362**; **32** MMIO sites against **43**; **20** in-scope threats against **23**. Both audit figures
+went stale at the moment the project *fixed the instrument producing them*: E-131's fix raised the
+`unsafe` count and E-125's re-scoped the MMIO one, and each milestone left this page quoting the
+pre-correction number, in a sentence that hands the reader the command disproving it.
+
+`landing-page` now derives **all six**: the threat count from the parser that owns it, the
+architecture-decision-record count over one named subtree, and the two site counts from **library
+targets added to `fjell-unsafe-audit` and `fjell-mmio-audit`** — whose binaries now *call* that library
+rather than keeping a copy, because two paths computing one number is how a figure drifts. Both
+binaries' stdout, stderr and exit code were captured across **26 invocations**, six on a scratch
+repository with real findings, to prove the move changed nothing.
+
+### `cargo xtask --help` named 19 of its 39 subcommands (E-147)
+
+**`fleet-demo` was among the twenty missing, while `README.md`'s own Quick Start tells the reader to run
+it** — so a newcomer who followed the documentation and then asked the tool what it could do was told
+the command did not exist. Nothing listed was fake: the help under-reported, it never offered something
+that cannot run. The new **`xtask-help`** subcheck holds the list equal to the dispatch in both
+directions and fails loudly rather than vacuously if it ever reads no arms at all.
+
+### The new-user and installation guides
+
+Six defects, found by reading them as a stranger. The Quick Start's QEMU version check **failed on a
+correct installation** (*"expect 8.2.x"* against 11.1.3 locally and 8.2.x in CI, both passing), and the
+sibling tutorial named a *different* wrong version; the FAQ answered *"does Fjell run on real
+hardware?"* with *"Not in v0.20"*, thirty-one milestones late. Quick Start also gained the **failure
+path it never had** — while the fleet tutorial has carried a *Common failures* table since v0.10, so a
+newcomer whose **first** command failed had less help than one whose seventh did — built only from
+messages the commands really print, including the keystroke the guide cannot do without.
+
+### Four small items
+
+**A release record's `closes E-nnn` is checked against the register** (E-142's remedy): **96 references
+in 24 of 31 records**, each resolving to a CLOSED entry, with five possessive references counted and
+reported rather than judged. **`task/destroy.rs` earns tests** — `destroy_inner` cannot be driven on the
+host and its header now says so, but the classification it branches on is tested over **every** state,
+and a new reuse-sequence test across the task table *and* the CSpace catches **E-141's defect on the
+host for the first time**. **The unchecked-right set is derived**, the hand-written list deleted — and
+the first derivation found **eight, not seven: `IRQ_UNBIND`**, whose own doc names
+`sys_irq_unbind`, *a syscall that does not exist*, removed from the UART grant in passing. **The
+`Endpoint` grants are measured**, by a trace built for two boots and then removed byte-exact:
+**`init`'s 11 are already minimal**, while twelve images holding the slot-0 grant exercise `RECV` and
+nothing else — **no grant was narrowed**, because the instruction was *measure, don't judge*.
+
+### What did not ship, and why
+
+**The operator-kill case.** 0.51 built a task the system can bring back; the other half — a service
+someone else killed **stays** dead, and an operator is told so — **does not ship, and the reason is
+structural rather than a cost.** The kill right and the handle to a supervised service are held by
+**disjoint principals, by design**: `neg-test` holds `TASK_KILL` and no handle; `init` holds the handle
+and explicitly **not** the kill right (*"would have armed `init` to destroy any task the day `TaskKill`
+was dispatched"*, RFC-0.49-001 D2); and `service-manager` holds both but is the one actor whose
+destruction the code deliberately does not count. Every way to bridge that gap either reverses a ruling
+made to prevent it or has `init` confer a task handle on a fixture — which the eight existing profile
+triggers do **not** precedent, since each couriers only an externally injected byte carrying no
+authority. **`service-manager`'s "NOT restarting" decision therefore still has no RED anywhere**: it is
+unexercised at a boot and unmutatable on the host, which is recorded rather than papered over with a
+hollow test, and extracting it is the first item of 0.53.
+
+---
+
 ## [0.51.0] — 2026-11-30 — A task the system can bring back
 
 Three lines, four small items. **Accepted limitations fall 7 → 5** — the first fall since they rose

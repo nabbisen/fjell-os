@@ -119,7 +119,7 @@ the distinction is written here rather than left to the tool.*
 
 ---
 
-## Summary at 0.51.0
+## Summary at 0.52.0
 
 | Status | Count |
 |--------|-------|
@@ -400,6 +400,18 @@ an input path decided and this limitations section kept true — both `→ v1.x`
 > document: `readiness-summary` compares this table's counts with its own rows, so a sibling list going
 > stale is **not a question it asks** — and saying which questions a check does not ask is the habit
 > E-142 exists to reinforce.*
+>
+> **Re-taken 2026-12-01, at the 0.52.0 cut.** `readiness-check` still counts **DONE 56 / IN PROGRESS 2 /
+> DEFERRED 3 / OPEN 0**, run rather than copied, and the **Verus row is unchanged at 19** for a second
+> cut. **0.52 has no RFC at all** — `cargo xtask rfc promote 0.52.0` refuses because `rfcs/accepted/`
+> names no 0.52 milestone, the work having produced dated appends to a settled RFC instead — so there is
+> not even an RFC to check against this matrix, and only the heading and this clause moved. *What moved
+> is elsewhere: accepted limitations fall **7 → 5** again, by **E-144** and **E-146** both being closed
+> through removing the thing they described rather than through argument. The lesson worth keeping in
+> *this* document is the one the cut found in its own neighbour: the dev team's review request named
+> **two** of my documents as stale when **four** were — E-146 and `v1-limitations.md` row 33 had gone
+> stale in the same commit that fixed them — which is the sweep-all-instances error, and the reason this
+> clause states the count it re-ran rather than the count it remembered.*
 
 
 *Corrected 2026-09-24: this line read "v1.0.0 released. Zero OPEN cells. Zero IN
