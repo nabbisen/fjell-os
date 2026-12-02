@@ -119,7 +119,7 @@ the distinction is written here rather than left to the tool.*
 
 ---
 
-## Summary at 0.52.0
+## Summary at 0.53.0
 
 | Status | Count |
 |--------|-------|
@@ -412,6 +412,24 @@ an input path decided and this limitations section kept true — both `→ v1.x`
 > **two** of my documents as stale when **four** were — E-146 and `v1-limitations.md` row 33 had gone
 > stale in the same commit that fixed them — which is the sweep-all-instances error, and the reason this
 > clause states the count it re-ran rather than the count it remembered.*
+>
+> **Re-taken 2026-12-02, at the 0.53.0 cut.** `readiness-check` still counts **DONE 56 / IN PROGRESS 2 /
+> DEFERRED 3 / OPEN 0**, run rather than copied, and the **Verus row is unchanged at 19** for a third cut —
+> `verus-count` re-run, not remembered: release-required prover-verified **19**, all targets **26**. **0.53
+> has no RFC either**, and `cargo xtask rfc promote 0.53.0` refuses in the same words 0.52's did. Two
+> consecutive RFC-less milestones is a governance fact worth stating rather than a coincidence worth
+> repeating twice: the work is now scoped in handoff documents the repository does not carry, so this
+> matrix has nothing of 0.53's to check itself against, and again only the heading and this clause moved.
+> *What moved is elsewhere, and it moved the other way: accepted limitations **rise 5 → 7**, the first rise
+> since 0.49, because this cut accepted **two**: **E-149**, `init` formats the store on every boot without
+> first reading it, so a damaged store is overwritten before the recovery code 0.53 added can examine it;
+> and **E-150**, found at this cut while confirming E-149, where the boot's block-I/O smoke test writes a
+> ramp pattern to **the log's own first sector** — harmless only because E-149 erases it, and **fatal the
+> moment E-149 is fixed alone**. Both were accepted rather than argued closed. The lesson worth keeping in this document: **a matrix whose
+> counts do not move is not evidence that nothing was learned.** 0.53's most consequential finding —
+> **E-148**, three documents describing a store format that existed in none of them — touches no cell here,
+> and a reader who tracked only these four numbers across this cut would see a milestone in which nothing
+> happened.*
 
 
 *Corrected 2026-09-24: this line read "v1.0.0 released. Zero OPEN cells. Zero IN

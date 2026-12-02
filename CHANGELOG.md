@@ -5,6 +5,117 @@ Versions follow `MAJOR.MINOR.PATCH` semantics from v1.0.0 onward.
 
 ---
 
+## [0.53.0] — 2026-12-03 — The store can be read back, and the seven documents that said it always could
+
+**No new RFC, for the second consecutive milestone.** `cargo xtask rfc promote 0.53.0` refuses in the
+same words 0.52's did: nothing in `rfcs/accepted/` names 0.53. The work was scoped in handoff documents
+the repository does not carry, which is a governance fact worth stating rather than repeating silently.
+
+**Accepted limitations rise 5 → 7** — the first rise since 0.49, and the right direction for what was
+found. The register stands at **150 entries, 7 accepted, 0 open**: **E-148**, **E-149**, **E-150** and
+**E-151** filed, **E-148** and **E-151** closed. `v1-limitations.md` grows **33 → 35 rows**.
+`consistency-check` holds at **36 subchecks**; host tests rise from 1209 / 1936 to **1239 / 1971**; the
+ABI snapshot is **purely additive, 632 → 635**.
+
+### The state store can be read back, validated and recovered — by a function that cannot write
+
+`fjell-store-format` gains `recovery` (1,223 lines, 26 new tests). Its input is a `SectorSource` with
+exactly one method, `read_sector`, and **no write of any kind**: the constraint *"recovery must never
+destroy what it cannot parse"* is **unexpressible** in the module rather than merely forbidden in its
+documentation. It verifies the record checksum, selects between the two superblock mirrors by
+generation, ignores a partial tail and recovers the valid prefix, and it answers with one of five
+verdicts — `Healthy`, `Recovered`, `Degraded`, `NeverFormatted`, `Unrecoverable`. Only
+`NeverFormatted` permits a format, and it requires **both mirror sectors to be entirely zero**: one
+stray byte anywhere in either, or one sector the device refused, is `Unrecoverable`. That bound is
+tested exhaustively over all 1,024 mirror offsets rather than sampled.
+
+**`RECORD_HEADER_VERSION` moves 1 → 2 with the byte layout unchanged**, because what changed is the
+*meaning* of four bytes that had always been zero: `RecordHeader::seal` now computes a CRC32 over the
+header's covered fields and the payload, and a version-1 record reads as `BadVersion` rather than as a
+record whose checksum happens to be zero — the refusing reading rather than the trusting one.
+
+### A format specified in seven documents and implemented in none (E-148)
+
+Writing that code against the specification rather than against the four `store` test markers is what
+exposed it. **Seven documents described a store that detected record corruption by CRC32, chose between
+mirrors on read, ignored a partial tail and recovered a prefix. None of it existed.** `RecordHeader::new`
+wrote `crc32: 0`, `is_valid()` compared only the magic, and **no read path for a superblock, record or
+log existed anywhere in the tree.**
+
+The sharpest part is that the tree said so in writing, beside the documents that denied it: the crate's
+own doc comment read *"`crc32` is written as it stands and is `0`"*. **Specification and implementation
+disagreed in prose, in one repository, for eight milestones.** No gate could catch it — the frozen
+schema pins the *layout*, which was correct throughout, and a frozen byte layout says nothing about
+whether a field is computed.
+
+Four of the seven were found by **this cut's criterion-8 re-read, after the erratum had been filed on
+three**, and the most consequential is `docs/src/security/threat-model-v0.1.md`, which asserted under
+the heading *Current enforcement* that the store *"is rejection-checked on recovery"*. A threat model is
+what an auditor reads to learn what protects an asset. Also corrected: the negative-test catalogue's
+STORE section, `tests/qemu/profiles/store.toml`'s header comment — which contradicted
+`not_gated_reason` **five lines below it in the same file** — and two rows of the evidence-export audit
+claiming a *"recovery log"* that has never existed. Every correction is a dated note; no text above it
+was edited away.
+
+### The trust report said "0 passed, 0 failed  [PASS]" (E-151)
+
+Found at this cut, by reading the regenerated `releases/trust-report.txt` **diff** rather than only
+checking that the step exited 0. §6 *CI EVIDENCE* ended with `Host tests   : 0 passed, 0 failed
+[PASS]`, in a project with **1,239 host library tests across 62 targets**, all passing.
+
+The cause is two lines. The tool ran `cargo test --workspace --lib --exclude fjell-proptest` — a copy
+of Gate 1's command **missing its `--features fjell-sxt-crypto/crypto-profile-development`** — so it
+hit that crate's deliberate `compile_error!`, parsed **zero** `test result:` lines, and reported a pass
+because the verdict was `if failed == 0`. **The exit status was never read.** A command that never
+built produced exactly the evidence the verdict was looking for: *an assertion whose evidence the
+assertion itself provides*, in the artefact a reader opens to decide whether to trust the release.
+`0.52.0`'s committed trust report carries the identical three lines.
+
+Gate 6 checks the report has six sections, not that a section is true, so it passed on every cut. The
+tool now asks `cargo_metadata::host_lib_test_argv()` instead of spelling a copy beside it — **one
+computation, two callers**, which is E-146's lesson in a third place — reads `o.status`, and decides
+the line in a pure function that answers `UNKNOWN … no verdict is stated for a run that did not
+happen` when the command failed **or** printed nothing. Mutation-proved in both directions: restoring
+the fail-open guard goes red naming two tests, and re-spelling the argv as a literal goes red naming a
+third, which reads only the file's production half so it cannot pass on its own search string. The line
+now reads **`1239 passed, 0 failed, 62 target(s)  [PASS]`**, equal to what `cargo xtask
+host-lib-tests` reports on its own.
+
+**What remains, and is not filed as an erratum because nothing false is printed:** §6's *"Latest
+test-all run"* means whatever ran last, which at a cut is always the rehearsal's `--no-qemu` run, so
+the trust report shows `PASS: 6 | SKIP: 32` beside a cut whose criterion 5 ran **37 of 38 tiers**. The
+skip count and its reason are both on the page; the weakness is that the artefact shows the weakest
+run it can find. A 0.54 candidate.
+
+### The restart decision is a pure function, with a failure that names it
+
+`fjell-service-api::restart` extracts the service manager's restart decision into `respond` and
+`restarts_after_fault`, both `const fn` over plain values. The behaviour is unchanged and the binary is
+**byte-identical** — proven here by building the pre-bump tree in a scratch worktree and finding every
+committed prebuilt reproduced exactly — so the refactor's purity is a measurement rather than a claim.
+Breaking it deliberately (answering `GoneUnexpectedly` as `Fault`) goes **red naming three tests**,
+including *the operator kill sentence is said once and only for a restartable entry*.
+
+### What this release does not do, stated plainly
+
+**The boot uses none of it.** `init` writes superblock A and the first log sector unconditionally, on
+every boot, without reading them, so a damaged store is overwritten before anything examines it, and
+**mirror B has never been written at all** — the write that looks like the mirror write targets
+mirror A a second time, while the boot-control block eight lines below it correctly writes both. The
+recovery property therefore **holds of the module and fails of the system**, and the recovery report has
+never been printed where an operator could see it. That is **E-149**, accepted, tracked 0.54, with the
+remedy named rather than left open.
+
+Found beside it at this cut: `init` writes a 512-byte ramp pattern to **LBA 193 — the log's own first
+sector** — as a block-I/O smoke test, spelled as a literal rather than the constant, three statements
+before the log's first record is written there. It is invisible today only because E-149 erases it every
+boot, and **fixing E-149 by itself would make it fatal**: an interrupted boot would leave garbage at the
+log head, recovery would correctly refuse to format, and the node could not proceed. That is **E-150**,
+and it makes the two one change rather than two. The `store` tier remains `release_gated = false` with
+all four markers unemitted: in row 17's words, it still could not fail.
+
+---
+
 ## [0.52.0] — 2026-12-01 — The guides, the figures, and two bounds removed
 
 **No new RFC.** `cargo xtask rfc promote 0.52.0` refuses, correctly: this milestone produced **dated

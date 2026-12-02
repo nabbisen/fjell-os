@@ -329,17 +329,18 @@ fn section_6_ci_evidence() -> String {
         s.push_str("  No test-all runs found. Run `cargo xtask test-all --no-qemu` first.\n");
     }
 
-    // Host test count from live run (fast)
+    // Host test count from a live run. **The argv is the one Gate 1 derives**
+    // (`cargo_metadata::host_lib_test_argv`) — one computation with two callers, not a second
+    // copy beside it. The copy that used to stand here omitted
+    // `--features fjell-sxt-crypto/crypto-profile-development`, so the command hit that
+    // crate's deliberate `compile_error!`, printed no `test result:` line at all, and this
+    // section reported **"0 passed, 0 failed  [PASS]"** — a verdict computed from the
+    // *absence* of failures, in the artefact called the trust report (E-151).
     s.push('\n');
     s.push_str("  Live host test count:\n");
-    let out = Command::new("cargo")
-        .args([
-            "test",
-            "--workspace",
-            "--lib",
-            "--exclude",
-            "fjell-proptest",
-        ])
+    let argv = crate::cargo_metadata::host_lib_test_argv();
+    let out = Command::new(&argv[0])
+        .args(&argv[1..])
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output();
@@ -350,23 +351,7 @@ fn section_6_ci_evidence() -> String {
                 String::from_utf8_lossy(&o.stdout),
                 String::from_utf8_lossy(&o.stderr)
             );
-            let mut total = 0usize;
-            let mut failed = 0usize;
-            for line in combined.lines() {
-                if line.contains("test result:") {
-                    if let Some(n) = parse_count(line, "passed") {
-                        total += n;
-                    }
-                    if let Some(n) = parse_count(line, "failed") {
-                        failed += n;
-                    }
-                }
-            }
-            let verdict = if failed == 0 { "PASS" } else { "FAIL" };
-            s.push_str(&format!(
-                "    Host tests   : {} passed, {} failed  [{}]\n",
-                total, failed, verdict
-            ));
+            s.push_str(&host_test_line(o.status.success(), &combined));
         }
         Err(e) => {
             s.push_str(&format!("    (host tests unavailable: {})\n", e));
@@ -378,6 +363,42 @@ fn section_6_ci_evidence() -> String {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+/// The report's host-test line, decided from the run's **own** outcome: its exit status and the
+/// `test result:` lines it printed.
+///
+/// **A verdict is reported only for a run that happened.** A command that failed to build, or that
+/// printed no `test result:` line, yields `UNKNOWN` — never `PASS`. The line this replaced computed
+/// `PASS` as `failed == 0`, which is true of a run that never started, and that is what it reported
+/// for eight milestones (E-151). Pure, so the three cases are tested rather than argued.
+fn host_test_line(exit_ok: bool, combined: &str) -> String {
+    let mut total = 0usize;
+    let mut failed = 0usize;
+    let mut targets = 0usize;
+    for line in combined.lines() {
+        if line.contains("test result:") {
+            targets += 1;
+            if let Some(n) = parse_count(line, "passed") {
+                total += n;
+            }
+            if let Some(n) = parse_count(line, "failed") {
+                failed += n;
+            }
+        }
+    }
+    if !exit_ok || targets == 0 {
+        return format!(
+            "    Host tests   : UNKNOWN — the run did not complete (exit {}, {} `test result:` line(s) read); no verdict is stated for a run that did not happen\n",
+            if exit_ok { "ok" } else { "non-zero" },
+            targets
+        );
+    }
+    let verdict = if failed == 0 { "PASS" } else { "FAIL" };
+    format!(
+        "    Host tests   : {} passed, {} failed, {} target(s)  [{}]\n",
+        total, failed, targets, verdict
+    )
+}
 
 fn latest_run(dir: &Path) -> Option<PathBuf> {
     let mut entries: Vec<_> = fs::read_dir(dir)
@@ -466,6 +487,64 @@ mod tests {
                 n
             );
         }
+    }
+
+    /// E-151: the line that reported `0 passed, 0 failed  [PASS]` for a command that never built.
+    #[test]
+    fn a_run_that_did_not_happen_is_never_a_pass() {
+        let compile_error = "error: `fjell-sxt-crypto` requires a crypto profile\nerror: could not compile `fjell-sxt-crypto`";
+        let line = host_test_line(false, compile_error);
+        assert!(line.contains("UNKNOWN"), "got: {line}");
+        assert!(
+            !line.contains("PASS"),
+            "a failed build must not read as PASS: {line}"
+        );
+    }
+
+    /// Exit 0 with nothing to count is also not a verdict: a filter that matches no target
+    /// leaves `failed == 0`, which is what made the old line fail open.
+    #[test]
+    fn zero_targets_is_unknown_even_when_the_command_succeeded() {
+        let line = host_test_line(true, "    Finished `test` profile\n");
+        assert!(line.contains("UNKNOWN"), "got: {line}");
+        assert!(!line.contains("PASS"), "got: {line}");
+    }
+
+    #[test]
+    fn a_completed_run_is_counted_across_its_targets() {
+        let out = "test result: ok. 27 passed; 0 failed; 0 ignored\ntest result: ok. 56 passed; 0 failed; 0 ignored\n";
+        let line = host_test_line(true, out);
+        assert!(
+            line.contains("83 passed, 0 failed, 2 target(s)"),
+            "got: {line}"
+        );
+        assert!(line.contains("[PASS]"), "got: {line}");
+    }
+
+    #[test]
+    fn a_failure_is_reported_as_one() {
+        let out = "test result: FAILED. 12 passed; 3 failed; 0 ignored\n";
+        let line = host_test_line(true, out);
+        assert!(line.contains("12 passed, 3 failed"), "got: {line}");
+        assert!(line.contains("[FAIL]"), "got: {line}");
+    }
+
+    /// The argv is Gate 1's, not a copy: the omission that caused E-151 was a missing
+    /// `--features`, so this holds the two equal rather than holding a spelling.
+    #[test]
+    fn the_host_test_argv_is_the_one_gate_1_derives() {
+        let argv = crate::cargo_metadata::host_lib_test_argv();
+        let src = include_str!("trust_report.rs");
+        let production = src.split("#[cfg(test)]").next().expect("production half");
+        assert!(
+            production.contains("cargo_metadata::host_lib_test_argv()"),
+            "the report must ask for the derived argv, never spell one out"
+        );
+        assert!(
+            argv.iter()
+                .any(|a| a.contains("crypto-profile-development")),
+            "the derived argv is expected to carry the crypto feature; if that changed, this test's premise did"
+        );
     }
 
     #[test]

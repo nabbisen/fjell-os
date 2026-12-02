@@ -189,12 +189,33 @@ append-only state store.
 
 **Current enforcement (v0.1.2):**
 
-- The store record format includes CRC32 (`BootControlBlock` via
-  RFC 008) and is rejection-checked on recovery (M5).
-- Partial tail records are ignored on recovery.
+- The store record format carries a CRC32 over the header's covered fields
+  and the payload, computed by `RecordHeader::seal` at
+  `RECORD_HEADER_VERSION` **2** (0.53).
+- A pure function, `fjell_store_format::recovery`, verifies that checksum,
+  selects between the two superblock mirrors by generation, ignores a
+  partial tail and recovers the valid prefix. **Nothing in the running
+  system calls it, so the node performs no such rejection** — `init`
+  formats the store on every boot without reading it, and superblock
+  mirror B is never written (**E-149**, tracked 0.54). This is a property
+  of the format crate; it is not an enforcement this boundary provides.
 - The capability required to invoke `storaged`'s store operations is
   tracked in `fjell-service-api` but is a service-level IPC guard,
   not a kernel capability check.
+
+> **Corrected 2026-12-02, at the 0.53.0 cut (E-148).** The two bullets above read
+> *"The store record format includes CRC32 … and is **rejection-checked on
+> recovery** (M5). Partial tail records are ignored on recovery."* **Neither
+> was true of the tree, and neither had been.** `RecordHeader::new` wrote
+> `crc32: 0`, `is_valid()` compared only the magic, and **no read path for a
+> superblock, record or log existed anywhere** until 0.53 — so this document
+> stated an enforcement, under the heading *Current enforcement*, that nothing
+> performed. It is the fourth document found making that claim and the one that
+> matters most: a threat model is read to learn what protects an asset, and this
+> section told a reader the store rejects corruption. E-148 named three
+> documents; the sweep that found them stopped at three, and this is what the
+> cut's criterion-8 re-read caught. The replacement states what the format crate
+> has and what the system does **not** do with it.
 
 **Remaining gap:**
 

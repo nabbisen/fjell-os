@@ -140,8 +140,20 @@ DmaRegion capability ABI lands in v0.2 (RFC 036).
 
 ## Category: STORE
 
-**Enforcement status:** Testable at v0.1.2.  
-Store corruption rejection is part of the M5 + M6 recovery path.
+**Enforcement status:** the four markers below are **specified and unemitted.**
+Nothing in the tree produces any of them, and `tests/qemu/profiles/store.toml`
+says so in its own `not_gated_reason` (`release_gated = false`). The
+`v0.1.x testable` column means a marker *could* be observed at v0.1.x — never
+that it is. 0.53 gave the format crate the record checksum and a pure recovery
+policy; **the boot path does not use them** (E-149), so there is as yet no
+store-corruption rejection for a scenario to watch.
+
+> **Corrected 2026-12-02, at the 0.53.0 cut (E-148).** This block read
+> *"Testable at v0.1.2. Store corruption rejection **is part of** the M5 + M6
+> recovery path."* No recovery path existed to be part of: until 0.53 nothing in
+> the tree read a superblock, a record or the log. The row below each said `Yes`
+> in a column headed *v0.1.x testable*, which was and is accurate — the false
+> sentence was this header, which an eye skims as the section's status.
 
 | Marker | Description | v0.1.x testable |
 |---|---|---|

@@ -10605,6 +10605,28 @@ which is history removes the disagreement instead of detecting it, and needs no 
   now reads as `BadVersion` rather than as a record whose checksum happens to be zero. ADR-0007 carries
   a dated *"Amended at 0.53"* section stating each false claim, appended without editing the text above
   it. **What is not fixed is the boot path: E-149.**
+- **Amended 2026-12-02, at the 0.53.0 cut: the sweep above stopped at three documents and there were
+  seven.** Criterion 8's re-read — *"no doc asserts behaviour the tree does not have"* — found the same
+  false claim in four more places, each written independently of the others:
+
+  | Document | What it said | Why it was false |
+  |---|---|---|
+  | `docs/src/security/threat-model-v0.1.md:191` | under the heading **Current enforcement (v0.1.2)**: *"includes CRC32 … and is **rejection-checked on recovery** (M5). Partial tail records are ignored on recovery"* | nothing read a record to check anything |
+  | `docs/src/internals/negative-tests.md:142` | *"Store corruption rejection **is part of** the M5 + M6 recovery path"* | there was no recovery path to be part of |
+  | `tests/qemu/profiles/store.toml:3`–`:4` | *"the CRC32 / partial-tail rejection **is part of the M5 baseline**"* | **contradicted by `not_gated_reason` five lines below it, in the same file** |
+  | `docs/src/audit/evidence-export-audit-v0.1.md:34`–`:35` | `Partial (CRC32 rejection)` and **`Yes (recovery log)`** across four channels | **no recovery log exists or ever has**; nothing emits one |
+
+  **The threat model is the one that matters.** The first three instances were specifications and test
+  scaffolding; this one is the document an auditor opens to learn what protects the store, and it told
+  them the store rejects corruption, under a heading that says *Current*. All four are corrected in this
+  cut's version-bump commit, each with a dated note stating what it had claimed.
+- **The lesson is mine, not the implementer's.** They found the defect against the specification and
+  reported three documents; I confirmed three and filed the entry on three. **This project's own rule is
+  that retracting a claim means sweeping every instance with a grep** — the rule exists because a
+  correction in four documents once missed a fifth that stayed published for two days (E-142's family) —
+  and the grep that would have found these four (`git grep -i crc32 -- docs/ tests/`) is one command,
+  which I did not run until the cut. **An erratum about documents drifting from the tree, filed from an
+  incomplete sweep of the documents.**
 
 ## E-149 — the boot formats the state store on every boot without reading it, so recovery protects the module and not the system
 
@@ -10631,6 +10653,103 @@ which is history removes the disagreement instead of detecting it, and needs no 
   the call site — prints the report either way, and writes **both** mirrors so ADR-0007's sentence becomes
   true. **This is the prerequisite for 0.54's scenario**, in the implementer's own words: without it *"the
   scenario is destroying the evidence it exists to examine."*
+- **Amended 2026-12-02, at the 0.53.0 cut, having read the boot path line by line rather than by its
+  write count.** Three things are sharper than the entry above, and one of them changes what 0.54 must do:
+  1. **The write that looks like the mirror write is not one.** `init` builds a *second* superblock
+     (`StoreSuperblock::new(2)`, with `log_tail_seq` and `active_checkpoint_seq` set), seals it, prints
+     `M6: checkpoint created` — and writes it to **`LBA_SUPERBLOCK_A` again**. So the store ends every
+     boot with generation 2 in mirror A and **mirror B blank**, and the code that reads like redundancy
+     is an overwrite of the sector it just wrote.
+  2. **The correct shape is already in the same function.** Eight lines further down, the boot-control
+     block *is* written to both `LBA_BOOT_CTL_A_START` and `LBA_BOOT_CTL_B_START`, and prints
+     `M6: boot-control mirror valid`. The remedy for the store is a copy of its neighbour, not a design.
+  3. **`M6: store formatted or recovered` names an outcome the code cannot produce.** That path can only
+     format; *"or recovered"* has never once been true. It is not in any profile's `expected_markers`
+     (only in historical evidence logs, which are not rewritten), so it is free to fix — but it is a
+     service source change, hence a boot mutation, and it is **not** made at a cut. It belongs with the
+     remedy, where the boot can finally do both and the marker must say **which**: an operator reading
+     `formatted or recovered` after a disk fault cannot tell whether their state survived.
+- **A fourth write, not counted above, is now E-150** — the ramp pattern `init` writes to LBA 193 as a
+  block-I/O smoke test, which is the log's first sector. **Fixing this entry alone would activate it**,
+  so the two are one change.
+
+## E-150 — the boot writes a test pattern to the log's first sector, and fixing E-149 alone turns that into an unbootable store
+
+- **Found 2026-12-02 by the architect**, at the 0.53.0 cut, reading `init`'s store path to confirm
+  E-149's claim that mirror B is never written. The claim held; this was beside it.
+- **RFC:** none — a service's boot path.
+- **Claim.** Before it writes anything of the store's, `init` fills a 512-byte buffer with a ramp
+  (`*b = (i & 0xFF) as u8`) and writes it to **LBA 193** to prove the block path works, printing
+  `M6: block write ok`. **LBA 193 is `LBA_LOG_START`** — the sector the log's first record is written to
+  three statements later. The literal is spelled `193`, not the constant, so a reader grepping
+  `LBA_LOG_START` in `init` does not find this write at all.
+- **Why it is invisible today, and exactly how E-149's fix makes it fatal.** Today the ramp is
+  overwritten within the same boot, and a boot that dies in between is erased by the next boot, which
+  reformats unconditionally — **the defect is hidden by the other defect.** Once `init` reads before it
+  formats (E-149's remedy), that same interrupted boot leaves a garbage sector at the log head; the
+  recovery policy reads it, gets `BadMagic` on the first record, and returns a verdict whose
+  `may_format()` is **false**, correctly refusing to destroy what it cannot parse. The node then cannot
+  proceed, and the state it is protecting is a smoke test's leftovers. **A correct fix for E-149,
+  landed by itself, converts a harmless scribble into an unbootable store.**
+- **Status:** **ACCEPTED** (architect, 2026-12-02) as a v1.0 limitation, recorded in `v1-limitations.md`
+  row 35, tracked **0.54**, where it is **not optional**: E-149's remedy and this one are a single
+  change, in that order within one line of work. **The remedy:** prove the block path on a sector the
+  store does not own — or, better, delete the proof. `storaged_write` already returns a status that
+  `init` checks and exits on, three times in the next twenty lines; a separate write whose only purpose
+  is to discover whether writes work is a test the real writes already perform.
+- **Why no gate catches it.** Nothing relates an LBA literal in a service to the format crate's named
+  constants; `consistency-check` holds documents to the tree and the frozen schema pins the layout. The
+  `store` QEMU profile is where a scenario would notice, and it is `release_gated = false` with no
+  emitting scenario — the same blind spot E-148 and E-149 came through.
+
+## E-151 — the trust report's host-test line read "0 passed, 0 failed  [PASS]", because its verdict was computed from the absence of failures
+
+- **Found 2026-12-03 by the architect**, at the 0.53.0 cut, reading the regenerated
+  `releases/trust-report.txt` diff instead of only checking that step 10 exited 0.
+- **RFC:** none — an instrument, and the artefact it writes.
+- **Claim.** §6 *CI EVIDENCE* of the trust report ended with a **Live host test count** whose first
+  line read `Host tests   : 0 passed, 0 failed  [PASS]`. The project has **1,239 host library tests
+  across 62 targets**, every one passing. The artefact named *trust report* reported none of them and
+  called it a pass.
+- **Measured, and the cause is two lines of one function:**
+
+  | What | Value |
+  |---|---|
+  | The command `trust_report.rs` ran | `cargo test --workspace --lib --exclude fjell-proptest` |
+  | What Gate 1 runs | `cargo_metadata::host_lib_test_argv()` — the same, **plus `--features fjell-sxt-crypto/crypto-profile-development`** |
+  | What the project's own command does without that feature | hits `fjell-sxt-crypto`'s deliberate `compile_error!` |
+  | So `test result:` lines parsed | **0** → `total = 0`, `failed = 0` |
+  | The verdict expression | `if failed == 0 { "PASS" }` → **PASS** |
+  | Whether the exit status was examined | **no.** `o.status` was never read; the `Err` arm catches only a failure to *spawn* `cargo` |
+
+- **This is the project's own named lesson, in the artefact least able to afford it:** *an assertion
+  whose evidence the assertion itself provides.* The verdict was computed from the **absence** of
+  failures, and absence is exactly what a command that never built produces. It **failed open**, in
+  the file a reader opens to decide whether to trust the release — and `0.52.0`'s committed
+  `trust-report.txt` carries the identical three lines, so it shipped at least one release and
+  probably every one since the section was written.
+- **Why no gate caught it.** Gate 6 checks the trust report has **six sections**, not that a section
+  is true; it is a structural check, and it passed on every cut. `ci-test-jobs` holds CI's `-p` list
+  to one derived definition, but **nothing held this tool's argv to the one Gate 1 derives** — which
+  is E-146's lesson (*one computation, two callers*) in a third place.
+- **Fixed at this cut.** The tool now asks `cargo_metadata::host_lib_test_argv()` for the argv instead
+  of spelling a copy beside it, **reads `o.status`**, and decides the line in a pure function,
+  `host_test_line`, which reports `UNKNOWN — the run did not complete … no verdict is stated for a
+  run that did not happen` whenever the command failed **or** printed no `test result:` line. Five
+  tests, and the fix is **mutation-proved**: restoring the fail-open guard goes red naming
+  `a_run_that_did_not_happen_is_never_a_pass` and
+  `zero_targets_is_unknown_even_when_the_command_succeeded`; re-spelling the argv as a literal goes
+  red naming `the_host_test_argv_is_the_one_gate_1_derives`, which reads only the production half of
+  the file (everything before `#[cfg(test)]`) so it cannot be satisfied by its own search string. The
+  regenerated line reads **`1239 passed, 0 failed, 62 target(s)  [PASS]`**, equal to what
+  `cargo xtask host-lib-tests` reports independently.
+- **What remains, stated rather than closed quietly.** §6 also prints *"Latest test-all run"*, and
+  *latest* means whatever ran last — which at a cut is always the rehearsal's **Gate 15
+  `--no-qemu`** run, so the trust report's CI evidence shows `PASS: 6 | SKIP: 32` while the cut's own
+  criterion 5 ran **37 of 38 tiers**. Nothing false is printed (the skip count and the reason are
+  both there), so this is **not** filed as a second erratum; it is an evidence-selection weakness in
+  which the artefact shows the weakest run it can find. **0.54 candidate:** cite the newest run that
+  ran the QEMU tiers, or name both runs and label each.
 
 ## Summary
 
@@ -10823,3 +10942,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-147 **`cargo xtask --help` named 19 of its 39 subcommands, and the missing twenty included the one the README's own Quick Start tells a reader to run** — `fleet-demo` ran fine and the tool denied having it, so a newcomer who followed the documentation had to disbelieve either the docs or the tool. Nothing listed was fake, so the help under-reported rather than lied. E-025's family and 0.50's theme on the operator-facing surface; found by walking the install path, which no gate does. Fixed, and the new `xtask-help` subcheck holds help equal to dispatch both ways | 0.52 | CLOSED |
 | E-148 **three documents described a per-record checksum, a read path and mirror redundancy for the state store; none of the three existed** — ADR-0007 said CRC32 was *"computed on write"* while `RecordHeader::new` wrote `crc32: 0` and `is_valid()` compared only the magic; it said recovery chose the higher-generation mirror while **no read path existed anywhere**; it said both mirrors were written identically while `init` has **never** written mirror B; and the inventory claimed partial-tail and prefix recovery, neither of which existed. The crate's own doc comment said the checksum was zero, so specification and implementation disagreed in prose side by side for eight milestones. 0.50's theme in a format specification, and the first instance an auditor would have read as a safety property | 0.53 | CLOSED |
 | E-149 **the boot formats the state store on every boot without reading it, so recovery protects the module and not the system** — 0.53 made *"never destroy what you cannot parse"* unexpressible in `recovery.rs` (no write method; formatting permitted only when both mirrors are entirely zero), but `init` writes superblock A and the first log sector unconditionally, every boot, without reading them, so a damaged store is overwritten before anything looks at it. Mirror B is never written at all. The remedy is named: read first, format only on the verdict's own `may_format()`, print the report either way, write both mirrors | 0.54 | ACCEPTED (v1.0 limitation) |
+| E-150 **the boot writes a test pattern to the log's first sector, and fixing E-149 alone turns that into an unbootable store** — `init` writes a 512-byte ramp to LBA 193 to prove the block path works; LBA 193 is `LBA_LOG_START`, spelled as a literal rather than the constant, and the log's first record is written there three statements later. Today the ramp is overwritten in the same boot and an interrupted boot is erased by the next unconditional format — one defect hiding behind another. Once E-149's remedy makes `init` read first, that interrupted boot leaves garbage at the log head, recovery reads `BadMagic`, `may_format()` is false, and the node correctly refuses to proceed from a smoke test's leftovers. The two are one change | 0.54 | ACCEPTED (v1.0 limitation) |
+| E-151 **the trust report's host-test line read "0 passed, 0 failed  [PASS]", because its verdict was computed from the absence of failures** — `trust_report.rs` ran `cargo test --workspace --lib` without the `--features fjell-sxt-crypto/crypto-profile-development` that Gate 1's derived argv carries, so the command hit a deliberate `compile_error!`, parsed **0** `test result:` lines, and `if failed == 0 { "PASS" }` reported a pass; `o.status` was never read. 1,239 host tests across 62 targets exist and the artefact named *trust report* reported none of them. Gate 6 checks the report has six sections, not that one is true. Fixed at 0.53: the derived argv, the exit status read, and a pure `host_test_line` that answers `UNKNOWN` for a run that did not happen — mutation-proved in both directions | 0.53 | CLOSED |

@@ -1,7 +1,13 @@
 # Negative-test profile: store
 # Tests for RFC-v0.1.x-003 (RFC 026) store corruption/recovery rejection.
-# These are testable at v0.1.x: the store recovery path is in user-space
-# and the CRC32 / partial-tail rejection is part of the M5 baseline.
+# Corrected 2026-12-02 at the 0.53.0 cut (E-148). These two lines read "the
+# store recovery path is in user-space and the CRC32 / partial-tail rejection
+# is part of the M5 baseline" -- which contradicted `not_gated_reason` five
+# lines below, in this same file, for every milestone since the profile was
+# written. There was no recovery path at all until 0.53, and the one 0.53 added
+# is a pure function the boot does not call (E-149). What is true: these four
+# markers are a specification of what a scenario must one day print, and
+# nothing prints them yet.
 
 name             = "store"
 timeout_secs     = 60

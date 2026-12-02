@@ -31,8 +31,8 @@ channel and records gaps.
 | IPC denied | No | No | No | No | No | No rejection audit | RFC 031 + 041 |
 | MMIO denied | No | No | No | No | No | `mmio_map` has no enforcement | RFC 035 + 041 |
 | DMA revoked | Partial | No | No | No | No | No quarantine-state event | RFC 036 + 041 |
-| Store corruption detected | Partial (CRC32 rejection) | Yes (recovery log) | Yes (snapshot field) | Yes (StateNode) | Partial | Dropped count not visible; no explicit "corruption" audit record | RFC 041 |
-| Store recovery completed | No | Yes (recovery log) | Yes | Yes | Partial | Not emitted to audit ring | RFC 041 |
+| Store corruption detected | No | No | No | No | **No** | Nothing detects it: the checksum and the recovery policy exist in `fjell-store-format` as a pure function the boot does not call (E-149), so no channel can carry an event no code produces | RFC 041 |
+| Store recovery completed | No | No | No | No | **No** | No recovery is ever performed, so there is nothing to report; `init` prints `M6: store formatted or recovered` on a path that can only format | RFC 041 |
 | Invalid release rejected | Yes (verifyd) | Yes | No | Yes | Partial | snapshot does not record rejection | RFC 041 |
 | Invalid policy rejected | No | No | No | No | No | cap-broker has no rejection audit | RFC 040 + 041 |
 | Rootfs digest mismatch | Yes (verifyd) | Yes | Yes | Yes | Yes | — | — |
@@ -41,6 +41,15 @@ channel and records gaps.
 | Snapshot created | No | Yes (meta) | n/a | Yes | Partial | Not written to audit ring | RFC 041 |
 | Attestation generated | No | Yes | No | Yes | Partial | Not in audit ring; not in snapshot | RFC 041 |
 | Stale bundle rejected | Yes (verifyd) | Yes | No | Yes | Partial | Not in snapshot | RFC 041 |
+
+> **Corrected 2026-12-02, at the 0.53.0 cut (E-148).** The two store rows above read
+> `Partial (CRC32 rejection)` for the audit channel and **`Yes (recovery log)`** for the
+> store channel, with `Yes` for snapshot and semantic and `Partial` under *Implemented?*.
+> **No recovery log exists, and none ever has** — nothing in any service emits one — and
+> nothing detected store corruption to report, because until 0.53 no read path existed at
+> all. Four `Yes` cells and two `Partial`s, in a document whose stated purpose is to
+> *"record gaps"*: here the gap **was** the row. Both now read `No` across every channel,
+> which is what a reader needs to tell *unbuilt* from *partial*.
 
 ### Additional items
 
