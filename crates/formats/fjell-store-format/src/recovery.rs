@@ -1163,11 +1163,11 @@ mod tests {
     }
 
     /// **The worst case, shut.** One stray byte in either mirror, and the store is not blank: it is unrecoverable, and the report says
-    /// formatting is not permitted -- for every byte position of both mirror sectors.
+    /// formatting is not permitted -- for every byte position of both mirror sectors (all 1,024).
     #[test]
     fn one_stray_byte_anywhere_in_a_mirror_makes_it_unrecoverable_not_blank() {
         for lba in [LBA_SUPERBLOCK_A, LBA_SUPERBLOCK_B] {
-            for off in (0..SECTOR_BYTES).step_by(7).chain([SECTOR_BYTES - 1]) {
+            for off in 0..SECTOR_BYTES {
                 let mut d = Disk::blank();
                 d.sectors[lba as usize][off] = 0x01;
                 let r = recover(&mut d);
