@@ -10568,6 +10568,70 @@ which is history removes the disagreement instead of detecting it, and needs no 
   the real tree against the real defect — `fleet-demo` deleted from the help gives
   *"does not name 1 subcommand(s) the dispatch has … [\"fleet-demo\"]"* — and GREEN on restore.
 
+## E-148 — three documents described a per-record checksum, a read path and mirror redundancy for the state store; none of the three existed
+
+- **Found 2026-12-02 by the implementer**, building 0.53's line 1 against the specification rather than
+  against the four `store` markers — which is the constraint the handoff set, and this is what it caught.
+  Confirmed by the architect at the 0.53 review.
+- **RFC:** none
+  the defect is in published descriptions of a format, not in an RFC's normative text.
+- **Claim.** `docs/src/adr/0007-append-only-state-store.md` and `docs/src/abi/v0.1-inventory.md`
+  described a store that detects record corruption by CRC32, chooses between two superblock mirrors on
+  read, ignores a partial tail and recovers a valid prefix. **None of it was implemented.**
+- **Measured, one claim at a time:**
+
+  | Document | What it said | What the tree had |
+  |---|---|---|
+  | ADR-0007 `:47` | *"CRC32 is computed on write but not yet verified on recovery scan"* | **Neither.** `RecordHeader::new` wrote `crc32: 0`; `is_valid()` compared **only the magic** |
+  | ADR-0007 `:79` | *"Store corruption detection (CRC32 per record)"* | none |
+  | ADR-0007 `:39` | *"CRC32 on read. Recovery chooses the mirror with the higher valid generation"* | **no read path existed anywhere in the tree** — no `from_bytes`, `parse`, `read_*`, `load_*`, `recover_*` or `verify_*` for a superblock, record or log |
+  | ADR-0007 `:71`–`:72` | *"both mirrors are written identically on each checkpoint"* | `init` contains **zero** references to `LBA_SUPERBLOCK_B`. **Mirror B has never been written** |
+  | `v0.1-inventory.md:245` | *"CRC32 per record \| partial tail ignored; prefix recovered"* | three behaviours, none of which existed |
+
+- **The sharpest part: the tree said so, in writing, beside the documents that denied it.** The crate's
+  own doc comment read *"`crc32` is written as it stands and is `0`: nothing computes a record …"*. So
+  the specification and the implementation disagreed **in prose, in the same repository**, and nothing
+  compared them for the eight milestones since the frozen schema was first generated at v0.33.0.
+- **This is 0.50's theme — a published description that does not match the interface — in a format
+  specification, and it is the most consequential instance so far.** E-145 and E-147 were counts on a
+  landing page and a command list. **This one an auditor would have read as a safety property.**
+- **Why no gate caught it.** `syscall-doc` holds the syscall tables to the tree and `landing-page` holds
+  six figures to their sources, but **nothing compares a format's documented behaviour with the code
+  that implements it** — and the one artefact that could have, the frozen schema, pins the *layout*,
+  which was correct throughout. A frozen byte layout says nothing about whether a field is computed.
+- **Fixed at 0.53 (`89bf71c`).** The record checksum exists and is checked; the parse direction and the
+  recovery policy exist as a pure function with **no write path**; `RECORD_HEADER_VERSION` moved **1 →
+  2** because the layout is unchanged and the **meaning of four bytes** changed, so a version-1 record
+  now reads as `BadVersion` rather than as a record whose checksum happens to be zero. ADR-0007 carries
+  a dated *"Amended at 0.53"* section stating each false claim, appended without editing the text above
+  it. **What is not fixed is the boot path: E-149.**
+
+## E-149 — the boot formats the state store on every boot without reading it, so recovery protects the module and not the system
+
+- **Found 2026-12-02 by the implementer**, while building the recovery policy; reported in the 0.53
+  review request as a finding the architect should read. Filed by the architect at that review.
+- **RFC:** none
+  the defect is in a service's boot path.
+- **Claim.** 0.53 made *"never destroy what you cannot parse"* **unexpressible** in `recovery.rs` — its
+  `SectorSource` has a `read_sector` and no write of any kind, and the only verdict permitting a format
+  requires **both mirror sectors to be entirely zero**. **The boot does not use it.** `init` writes
+  superblock A and the first log sector **unconditionally, on every boot, without reading any of them**,
+  so **a damaged store is overwritten before anything looks at it** — and the property now holds of the
+  module while failing of the system.
+- **Measured:** three unconditional `storaged_write` calls in `crates/services/fjell-init/src/main.rs`
+  (LBA 193, `LBA_SUPERBLOCK_A`, `LBA_LOG_START`), no `READ_` tag used anywhere in that path, and the only
+  conditionals are error checks on the write's own result. **Mirror B is never written at all**, which is
+  E-148's fourth row.
+- **Why it was right not to fix it inside 0.53's line.** A boot-path change that formats **less** needs a
+  scenario that proves it formatted less, and that scenario is the half (c)(d) the architect had already
+  offered as 0.54. Changing it without one would replace a known-bad boot with an unproven one.
+- **Status:** **ACCEPTED** (architect, 2026-12-02) as a v1.0 limitation, recorded in `v1-limitations.md`
+  row 34, tracked **0.54**. **The remedy, named rather than left open:** `init` reads both mirrors and the
+  log first, formats **only** when the verdict's own `may_format()` is true — not a fresh test written at
+  the call site — prints the report either way, and writes **both** mirrors so ADR-0007's sentence becomes
+  true. **This is the prerequisite for 0.54's scenario**, in the implementer's own words: without it *"the
+  scenario is destroying the evidence it exists to examine."*
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -10757,3 +10821,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-145 **the first-contact page's three derived-elsewhere figures were stale, two since the milestone that fixed the instrument producing them** — `README.md` stated 286 audited `unsafe` boundaries twice against 362, 32 MMIO sites against 43, and 20 in-scope threats against 23; E-131's and E-125's fixes each corrected a number and left the landing page stating the pre-correction one, in a sentence that hands the reader the command disproving it. Of the page's six maintained figures the two a gate already derived were both right and three of the four ungated ones were wrong | 0.52 | CLOSED |
 | E-146 **the landing page's `unsafe` and MMIO figures stay ungated, because the tools that own them are bin-only and a second parser here would be the defect** — `fjell-unsafe-audit` and `fjell-mmio-audit` have no `[lib]`, so `landing-page` cannot ask them; the remedy is to give them one rather than re-implement their scans. The gate reports the gap on every run | 0.52 | CLOSED |
 | E-147 **`cargo xtask --help` named 19 of its 39 subcommands, and the missing twenty included the one the README's own Quick Start tells a reader to run** — `fleet-demo` ran fine and the tool denied having it, so a newcomer who followed the documentation had to disbelieve either the docs or the tool. Nothing listed was fake, so the help under-reported rather than lied. E-025's family and 0.50's theme on the operator-facing surface; found by walking the install path, which no gate does. Fixed, and the new `xtask-help` subcheck holds help equal to dispatch both ways | 0.52 | CLOSED |
+| E-148 **three documents described a per-record checksum, a read path and mirror redundancy for the state store; none of the three existed** — ADR-0007 said CRC32 was *"computed on write"* while `RecordHeader::new` wrote `crc32: 0` and `is_valid()` compared only the magic; it said recovery chose the higher-generation mirror while **no read path existed anywhere**; it said both mirrors were written identically while `init` has **never** written mirror B; and the inventory claimed partial-tail and prefix recovery, neither of which existed. The crate's own doc comment said the checksum was zero, so specification and implementation disagreed in prose side by side for eight milestones. 0.50's theme in a format specification, and the first instance an auditor would have read as a safety property | 0.53 | CLOSED |
+| E-149 **the boot formats the state store on every boot without reading it, so recovery protects the module and not the system** — 0.53 made *"never destroy what you cannot parse"* unexpressible in `recovery.rs` (no write method; formatting permitted only when both mirrors are entirely zero), but `init` writes superblock A and the first log sector unconditionally, every boot, without reading them, so a damaged store is overwritten before anything looks at it. Mirror B is never written at all. The remedy is named: read first, format only on the verdict's own `may_format()`, print the report either way, write both mirrors | 0.54 | ACCEPTED (v1.0 limitation) |
