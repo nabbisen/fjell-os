@@ -1238,6 +1238,7 @@ dependencies = [
  "fjell-repo-scope",
  "fjell-schema",
  "fjell-sig-ed25519",
+ "fjell-store-format",
  "getrandom 0.2.17",
  "sha2 0.10.9",
 ]

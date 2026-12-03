@@ -20,7 +20,9 @@ land per-RFC:
 ```toml
 name             = "capability"             # required
 kernel           = "target/.../fjell-kernel" # optional, default = built kernel
-disk             = "fjell-disk.img"         # optional
+disk             = "fjell-disk.img"         # optional; recreated blank on every run
+staged_disk      = "uncommitted-tail"       # optional: a case in fjell-tools/src/staged_disk.rs, written into
+                                            # the blank disk and read back before QEMU starts (RFC-0.54-001)
 timeout_secs     = 60                       # optional, default 60
 expected_markers = [                        # optional, default []
     "NEG:CAP:MISSING_RIGHT:PASS",

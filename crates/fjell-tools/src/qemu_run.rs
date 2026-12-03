@@ -29,11 +29,13 @@ pub struct Profile {
     /// Path to the kernel ELF, relative to the workspace root.
     pub kernel: PathBuf,
     /// Path to the disk image to attach. **Deleted and recreated zero-filled (16 MiB) on every
-    /// run**, not created-if-missing: no profile can see a disk state left by a previous run or
-    /// staged from outside the runner. A boot that must find a *damaged* store therefore has to
-    /// have it staged by an earlier boot of the same run (`expect_boots`), which is the only way
-    /// a disk state survives to be read at power-on.
+    /// run**, not created-if-missing: nothing a previous run left survives. If [`Profile::staged_disk`] names a case, the runner then
+    /// writes that case's sectors into the image before QEMU starts; otherwise the machine powers on with a blank disk.
     pub disk: PathBuf,
+    /// RFC-0.54-001 D9: the disk state to power on with, by the name of a case in [`crate::staged_disk`] -- never a path to an image.
+    /// The runner proves what it wrote before it starts QEMU (R14). It adds nothing to the command line. `None` for every other
+    /// profile.
+    pub staged_disk: Option<String>,
     /// Hard timeout in seconds for the `timeout(1)` wrapper.
     pub timeout_secs: u32,
     /// Markers that must appear in the captured serial log for the run
@@ -209,6 +211,7 @@ impl Profile {
             name: format!("smoke-{milestone}"),
             kernel: PathBuf::from(KERNEL_ELF),
             disk: PathBuf::from("fjell-disk.img"),
+            staged_disk: None,
             timeout_secs: 60,
             expected_markers: vec![marker.to_string()],
             extra_args: vec![],
@@ -698,6 +701,29 @@ pub fn run_profile(p: &Profile) -> ExitCode {
         );
     }
 
+    // RFC-0.54-001 D9/R14: the staged state goes into the image now, and is read back and judged before anything boots from it.
+    let staged = match &p.staged_disk {
+        None => None,
+        Some(case) => match crate::staged_disk::stage(&p.disk, case) {
+            Ok(record) => {
+                art.write_summary("staged-disk.txt", record.as_bytes());
+                println!("[xtask] staged disk `{case}`, read back and as declared");
+                Some(record)
+            }
+            Err(why) => {
+                eprintln!(
+                    "[xtask] profile `{}` NOT STARTED: staging refused: {why}",
+                    p.name
+                );
+                art.write_summary(
+                    "result-summary.txt",
+                    format!("FAIL (not started: staging refused)\n{why}\n").as_bytes(),
+                );
+                return ExitCode::FAILURE;
+            }
+        },
+    };
+
     let kernel_str = p.kernel.to_string_lossy().to_string();
     let disk_str = p.disk.to_string_lossy().to_string();
     let drive_arg = format!("file={disk_str},format=raw,if=none,id=hd0");
@@ -853,6 +879,9 @@ pub fn run_profile(p: &Profile) -> ExitCode {
         argv.join(" "),
     );
     let _ = fs::write(run_dir.join("run-info.txt"), run_info.as_bytes());
+    if let Some(record) = &staged {
+        let _ = fs::write(run_dir.join("staged-disk.txt"), record.as_bytes());
+    }
 
     // Empty marker list = placeholder profile (no cases registered) — unless
     // it expects a particular ending or a number of boots, which is itself a case.
@@ -1436,6 +1465,7 @@ fn run_with_stdin_injection(argv: &[String], marker: &[u8], inject_bytes: &[u8])
 ///   expected_markers = ["a", "b", "c"]
 ///   extra_args       = ["-d", "trace:..."]
 ///   pre_blk_args     = ["-netdev", ...]   (RFC-0.50-003 D5: QEMU args placed BEFORE the blk device)
+///   staged_disk      = "<case>"     (RFC-0.54-001: the disk state at power-on, a case in `staged_disk.rs`)
 ///   multi_node       = true|false   (RFC-0.29-001)
 ///   release_gated    = true|false   (RFC-0.29-001; requires not_gated_reason when false)
 ///   not_gated_reason = "string"     (RFC-0.29-001)
@@ -1458,6 +1488,7 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
     let mut name_v = name.to_string();
     let mut kernel_v = PathBuf::from(KERNEL_ELF);
     let mut disk_v = PathBuf::from("fjell-disk.img");
+    let mut staged_disk_v: Option<String> = None;
     let mut timeout_v: u32 = 60;
     let mut markers: Vec<String> = Vec::new();
     let mut pre_blk: Vec<String> = Vec::new();
@@ -1534,6 +1565,7 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
             "name" => name_v = unquote(v),
             "kernel" => kernel_v = PathBuf::from(unquote(v)),
             "disk" => disk_v = PathBuf::from(unquote(v)),
+            "staged_disk" => staged_disk_v = Some(unquote(v)),
             "timeout_secs" => {
                 timeout_v = v
                     .parse::<u32>()
@@ -1588,6 +1620,17 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
              already have open",
             path.display()
         ));
+    }
+
+    // RFC-0.54-001: a case that does not exist is refused at load time, not at the boot.
+    if let Some(case) = &staged_disk_v {
+        if crate::staged_disk::case(case).is_none() {
+            return Err(format!(
+                "{}: staged_disk = {case:?} is not a case; the cases are: {}",
+                path.display(),
+                crate::staged_disk::case_names()
+            ));
+        }
     }
 
     // RFC-0.45-001 D3: an `expect_absent` that cannot work is refused at load time.
@@ -1651,6 +1694,7 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
         name: name_v,
         kernel: kernel_v,
         disk: disk_v,
+        staged_disk: staged_disk_v,
         timeout_secs: timeout_v,
         expected_markers: markers,
         extra_args: extra,
@@ -2022,6 +2066,21 @@ mod array_reader_tests {
 
     fn markers(body: &str) -> Vec<String> {
         load(body).expect("loads").expected_markers
+    }
+
+    /// RFC-0.54-001: a staged disk is named by case. A misspelt one is refused when the profile loads, and a staged profile's QEMU
+    /// command line is the unstaged one's: staging writes the image and adds no argument.
+    #[test]
+    fn a_staged_disk_is_a_known_case_and_adds_nothing_to_the_command_line() {
+        let why = load("staged_disk = \"uncommited-tail\"\n")
+            .err()
+            .expect("refused");
+        assert!(why.contains("is not a case"), "{why}");
+        let plain = load("").expect("loads");
+        let staged = load("staged_disk = \"uncommitted-tail\"\n").expect("loads");
+        assert_eq!(staged.staged_disk.as_deref(), Some("uncommitted-tail"));
+        assert_eq!(plain.staged_disk, None);
+        assert_eq!(base_argv(&plain, "k", "d"), base_argv(&staged, "k", "d"));
     }
 
     /// E-014's originally-filed instance and E-057's bracket half: a `]` inside a

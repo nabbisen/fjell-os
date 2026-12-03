@@ -68,6 +68,7 @@ mod rfc_promote; // RFC-0.43-004 rfc promote (step 7 of the cut)
 mod schema; // RFC-0.33-003: generated .frozen files
 mod sign_bundle;
 mod smoke;
+mod staged_disk; // RFC-0.54-001 D9: the store tiers' disks, staged and proved before QEMU
 mod test_all; // full test-all runner with log bundle
 mod trust_report; // RFC 061 §6 Trust Report
 mod verus_check; // RFC-v0.17-005 verus proof gate // RFC-v0.14-005 --trace/--measure/--gdb    // RFC-v0.14-004 publish/install  // RFC-v0.11-003 bundle signing pipeline   // RFC-v0.10-005 three-node fleet demo        // RFC-v0.10-004 criterion bench runner

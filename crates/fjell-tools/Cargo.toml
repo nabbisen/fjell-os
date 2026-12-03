@@ -30,6 +30,8 @@ aes-gcm             = "0.10"
 # host recomputation of the image-set digest is evidence and not an echo. Already
 # in Cargo.lock (`fjell-repro-check` uses the same version).
 sha2                = "0.10"
+# RFC-0.54-001 R14: a staged disk is written in the store's own format and read back through its recovery policy before the boot.
+fjell-store-format  = { path = "../formats/fjell-store-format" }
 
 [dev-dependencies]
 # RFC-0.38-001 R6: one test checks the host recomputation against the in-tree
