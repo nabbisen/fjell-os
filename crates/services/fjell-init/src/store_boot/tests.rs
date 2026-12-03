@@ -255,10 +255,150 @@ fn a_write_that_fails_while_formatting_is_reported_at_every_step() {
             "write {n}: nothing follows the failure"
         );
         assert!(!out.contains("M6: checkpoint created"), "write {n}: {out}");
+        assert!(!out.contains(said::FORMATTED), "write {n}: {out}");
         assert_eq!(
             out.contains("M6: block write ok"),
             n >= 1,
             "write {n}: {out}"
         );
     }
+}
+
+// ── D4 / R5: one outcome, one text; each marker states something found ──────
+
+/// The lines of `out` that are an outcome or a marker.
+fn claims(out: &str) -> Vec<&str> {
+    out.lines()
+        .filter(|l| l.starts_with("NEG:STORE:") || ALL_SAID.contains(l))
+        .collect()
+}
+
+const ALL_SAID: [&str; 5] = [
+    said::FORMATTED,
+    said::KEPT_HEALTHY,
+    said::KEPT_RECOVERED,
+    said::KEPT_DEGRADED,
+    said::REFUSED,
+];
+
+const ALL_MARKERS: [&str; 5] = [
+    marker::CORRUPT_RECORD_REJECTED,
+    marker::PARTIAL_TAIL_IGNORED,
+    marker::BAD_SUPERBLOCK_MIRROR_REJECTED,
+    marker::VALID_PREFIX_RECOVERED,
+    marker::UNRECOVERABLE_REFUSED,
+];
+
+#[test]
+fn no_outcome_or_marker_text_is_contained_in_another() {
+    let all: Vec<&str> = ALL_SAID.iter().chain(ALL_MARKERS.iter()).copied().collect();
+    for (i, a) in all.iter().enumerate() {
+        for (j, b) in all.iter().enumerate() {
+            assert!(
+                i == j || !a.contains(b),
+                "`{b}` would be satisfied by `{a}`"
+            );
+        }
+    }
+}
+
+/// A record written after the formatted one, committed by both mirrors, so there is a prefix to recover in front of damage.
+fn two_committed_records() -> Rig {
+    let mut r = Rig::formatted();
+    let mut rec = RecordHeader::new(RecordKind::ServiceState, 2, 0);
+    rec.seal(&[]);
+    r.disk.sectors[LOG as usize][24..48].copy_from_slice(&rec.encode());
+    let mut sb = StoreSuperblock::new(3);
+    sb.log_tail_seq = 2;
+    sb.seal();
+    for lba in [A, B] {
+        r.disk.sectors[lba as usize] = sector_of(&sb.encode());
+    }
+    r
+}
+
+#[test]
+fn each_disk_state_says_its_own_outcome_and_only_the_markers_it_earned() {
+    type Case = (&'static str, fn() -> Rig, &'static [&'static str]);
+    let cases: [Case; 8] = [
+        ("blank", Rig::blank, &[said::FORMATTED]),
+        ("healthy", Rig::formatted, &[said::KEPT_HEALTHY]),
+        (
+            "second record corrupt",
+            || {
+                let mut r = two_committed_records();
+                r.flip(LOG, 40);
+                r
+            },
+            &[
+                marker::CORRUPT_RECORD_REJECTED,
+                marker::VALID_PREFIX_RECOVERED,
+                said::KEPT_DEGRADED,
+            ],
+        ),
+        (
+            "only record corrupt: no prefix to claim",
+            || {
+                let mut r = Rig::formatted();
+                r.flip(LOG, 8);
+                r
+            },
+            &[marker::CORRUPT_RECORD_REJECTED, said::KEPT_DEGRADED],
+        ),
+        (
+            "partial tail",
+            || {
+                let mut r = Rig::formatted();
+                r.disk.sectors[LOG as usize][40] = 9;
+                r
+            },
+            &[
+                marker::PARTIAL_TAIL_IGNORED,
+                marker::VALID_PREFIX_RECOVERED,
+                said::KEPT_RECOVERED,
+            ],
+        ),
+        (
+            "bad mirror B",
+            || {
+                let mut r = Rig::formatted();
+                r.flip(B, 20);
+                r
+            },
+            &[marker::BAD_SUPERBLOCK_MIRROR_REJECTED, said::KEPT_DEGRADED],
+        ),
+        (
+            "bad mirror A",
+            || {
+                let mut r = Rig::formatted();
+                r.flip(A, 20);
+                r
+            },
+            &[marker::BAD_SUPERBLOCK_MIRROR_REJECTED, said::KEPT_DEGRADED],
+        ),
+        (
+            "both mirrors bad",
+            || {
+                let mut r = Rig::formatted();
+                r.flip(A, 20);
+                r.flip(B, 20);
+                r
+            },
+            &[marker::UNRECOVERABLE_REFUSED, said::REFUSED],
+        ),
+    ];
+    for (what, make, want) in cases {
+        let (_, out) = make().boot();
+        assert_eq!(claims(&out), want, "{what}:\n{out}");
+    }
+}
+
+/// A store never written with mirror B (every store before 0.54) is healthy, not a "bad mirror".
+#[test]
+fn a_blank_mirror_is_not_a_rejected_one() {
+    let mut r = Rig::formatted();
+    r.disk.sectors[B as usize] = [0; SECTOR_BYTES];
+    let (o, out) = r.boot();
+    assert_eq!(o, Outcome::Kept(Verdict::Healthy), "{out}");
+    assert!(!out.contains("NEG:STORE:"), "{out}");
 }

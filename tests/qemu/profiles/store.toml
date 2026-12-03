@@ -19,9 +19,13 @@ expected_markers = [
 ]
 extra_args       = []
 
-# RFC-0.29-001 D5: this profile has a marker specification but no emitting
-# scenario yet (v1-limitations.md) — running it fails honestly rather than
-# placeholder-passing. It is still derived into scope (D1) and runs like
-# any other category; only its result is excluded from release gating.
+# RFC-0.29-001 D5: not release-gated -- running it fails honestly rather than
+# placeholder-passing. It is still derived into scope (D1) and runs like any
+# other category; only its result is excluded from release gating.
+#
+# 0.54 (RFC-0.54-001 stages 3-4): `init` now reads the store and prints these
+# markers when it finds such a store. What is still missing is the **scenario**:
+# the runner recreates the disk blank on every run, so no boot it starts finds a
+# damaged one, and a blank disk earns none of them.
 release_gated    = false
-not_gated_reason = "no emitting scenario yet; markers are specified but nothing produces them (v1-limitations.md)"
+not_gated_reason = "no scenario yet: init prints these when it finds such a store, but every run starts on a blank disk, which earns none (RFC-0.54-001 stage 5)"

@@ -18,7 +18,9 @@ use fjell_service_api::storaged::{
     READ_ACK, READ_BEGIN, READ_CHUNK, READ_COMMIT, READ_DATA, READ_OK, WRITE_ACK, WRITE_BEGIN,
     WRITE_CHUNK, WRITE_COMMIT, WRITE_OK, begin_words, chunk_words, decode_chunk,
 };
-use fjell_store_format::recovery::{ReadFailed, Recovery, SectorSource, Verdict, recover};
+use fjell_store_format::recovery::{
+    LogEnd, MirrorState, ReadFailed, Recovery, SectorSource, Selection, Verdict, Which, recover,
+};
 use fjell_store_format::{
     LBA_LOG_START, LBA_SUPERBLOCK_A, LBA_SUPERBLOCK_B, RecordHeader, RecordKind, SECTOR_BYTES,
     StoreSuperblock,
@@ -103,6 +105,56 @@ pub enum Outcome {
     WriteFailed,
 }
 
+/// What the console says the boot did to the store (RFC-0.54-001 D4, R5): **one text per outcome**, none contained in another, so a boot
+/// that formatted cannot satisfy an assertion that it recovered.
+pub mod said {
+    pub const FORMATTED: &str = "M6: store was blank; formatted";
+    pub const KEPT_HEALTHY: &str = "M6: existing store kept: healthy";
+    pub const KEPT_RECOVERED: &str = "M6: existing store kept: recovered";
+    pub const KEPT_DEGRADED: &str = "M6: existing store kept: DEGRADED";
+    pub const REFUSED: &str = "M6: store UNREADABLE: not formatted, boot halted";
+}
+
+/// The `store` profile's marker specification (RFC 026; the fifth is RFC-0.54-001 D4's). Each states something recovery **found**.
+pub mod marker {
+    pub const CORRUPT_RECORD_REJECTED: &str = "NEG:STORE:CORRUPT_RECORD_REJECTED:PASS";
+    pub const PARTIAL_TAIL_IGNORED: &str = "NEG:STORE:PARTIAL_TAIL_IGNORED:PASS";
+    pub const BAD_SUPERBLOCK_MIRROR_REJECTED: &str =
+        "NEG:STORE:BAD_SUPERBLOCK_MIRROR_REJECTED:PASS";
+    pub const VALID_PREFIX_RECOVERED: &str = "NEG:STORE:VALID_PREFIX_RECOVERED:PASS";
+    pub const UNRECOVERABLE_REFUSED: &str = "NEG:STORE:UNRECOVERABLE_REFUSED:PASS";
+}
+
+/// The markers for what a **kept** store holds that was not used. A healthy store earns none.
+///
+/// These and `UNRECOVERABLE_REFUSED` are printed only by the arm of [`boot_store`] that **did** keep or refuse, never from the verdict
+/// alone: a marker printed before the decision would still be printed by a boot that then formatted over the damage it names.
+fn found_in_a_kept_store(r: &Recovery) -> impl Iterator<Item = &'static str> {
+    let bad_mirror = match r.selection {
+        Selection::Use { which, .. } => {
+            let other = match which {
+                Which::A => &r.b,
+                Which::B => &r.a,
+            };
+            matches!(other, MirrorState::Rejected(_) | MirrorState::Unreadable)
+        }
+        _ => false,
+    };
+    let end = r.log.map(|l| l.end);
+    let corrupt = matches!(end, Some(LogEnd::CommittedRecordLost { .. }));
+    let tail = matches!(end, Some(LogEnd::UncommittedTail { .. }));
+    // A prefix was *recovered* only where something after it was not: a whole, clean log is just a log.
+    let prefix = r.log.is_some_and(|l| l.records > 0) && (corrupt || tail);
+    [
+        (bad_mirror, marker::BAD_SUPERBLOCK_MIRROR_REJECTED),
+        (corrupt, marker::CORRUPT_RECORD_REJECTED),
+        (tail, marker::PARTIAL_TAIL_IGNORED),
+        (prefix, marker::VALID_PREFIX_RECOVERED),
+    ]
+    .into_iter()
+    .filter_map(|(found, m)| found.then_some(m))
+}
+
 fn sector_of(bytes: &[u8]) -> [u8; SECTOR_BYTES] {
     let mut s = [0u8; SECTOR_BYTES];
     s[..bytes.len()].copy_from_slice(bytes);
@@ -130,8 +182,6 @@ fn format<S: Storaged>(s: &mut S, _permit: FormatPermit, out: &mut dyn Write) ->
     }) {
         return false;
     }
-    let _ = writeln!(out, "M6: store formatted or recovered");
-
     let mut rec = RecordHeader::new(RecordKind::ServiceState, 1, 0);
     rec.seal(&[]);
     if !write_sector(s, LBA_LOG_START, &sector_of(&rec.encode())) {
@@ -147,6 +197,8 @@ fn format<S: Storaged>(s: &mut S, _permit: FormatPermit, out: &mut dyn Write) ->
         return false;
     }
     let _ = writeln!(out, "M6: checkpoint created");
+    // Said only once it is true: a format that fails part-way never claims to have formatted.
+    let _ = writeln!(out, "{}", said::FORMATTED);
     true
 }
 
@@ -164,12 +216,23 @@ pub fn boot_store<S: Storaged>(s: &mut S, out: &mut dyn Write) -> Outcome {
     }
     match recovery.verdict() {
         v @ (Verdict::Healthy | Verdict::Recovered | Verdict::Degraded) => {
-            let _ = writeln!(out, "M6: store formatted or recovered");
+            for m in found_in_a_kept_store(&recovery) {
+                let _ = writeln!(out, "{m}");
+            }
+            let line = match v {
+                Verdict::Healthy => said::KEPT_HEALTHY,
+                Verdict::Recovered => said::KEPT_RECOVERED,
+                _ => said::KEPT_DEGRADED,
+            };
+            let _ = writeln!(out, "{line}");
             Outcome::Kept(v)
         }
         // `NeverFormatted` carries its permit and never reaches here; if that ever stops being true, refusing is the safe answer.
         Verdict::Unrecoverable | Verdict::NeverFormatted => {
-            let _ = writeln!(out, "M6: store UNREADABLE: not formatted, boot halted");
+            // Out before the caller halts: it is the only evidence the halt was deliberate (R3 -- a refusing node and a hung one look
+            // the same from outside).
+            let _ = writeln!(out, "{}", marker::UNRECOVERABLE_REFUSED);
+            let _ = writeln!(out, "{}", said::REFUSED);
             Outcome::Refused
         }
     }
