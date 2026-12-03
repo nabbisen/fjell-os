@@ -309,17 +309,14 @@ mod tests {
             shared.iter().map(|s| s.1).min().unwrap(),
             shared.iter().map(|s| s.1).max().unwrap(),
         );
-        let lib = include_str!("lib.rs");
-        let sources = [
-            ("main.rs", include_str!("main.rs")),
-            // everything before the test module: this test must not be reading itself
-            (
-                "lib.rs",
-                &lib[..lib.find("#[cfg(test)]\nmod tests").expect("tests")],
-            ),
-        ];
-        for (file, src) in sources {
-            assert!(src.contains("Session"), "the control: {file} was read");
+        let sources = crate_sources();
+        let names: std::vec::Vec<&str> = sources.iter().map(|s| s.0.as_str()).collect();
+        // The control: the walk found the crate. A walk that found nothing would pass everything.
+        for known in ["lib.rs", "main.rs", "rt.rs"] {
+            assert!(names.contains(&known), "the walk missed {known}: {names:?}");
+        }
+        for (file, src) in &sources {
+            assert!(!src.is_empty(), "{file} read as empty");
             for (name, value) in consts(src) {
                 let by_name = shared.iter().any(|s| s.0 == name);
                 let by_value = value.is_some_and(|v| (lo..=hi).contains(&v));
@@ -329,5 +326,31 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// **Every `.rs` file under this crate's `src`, found rather than listed** -- a list is one file short the day a module is added.
+    /// Each is cut at its test module, so that this test is not reading itself.
+    fn crate_sources() -> std::vec::Vec<(std::string::String, std::string::String)> {
+        fn walk(
+            root: &std::path::Path,
+            dir: &std::path::Path,
+            out: &mut std::vec::Vec<(std::string::String, std::string::String)>,
+        ) {
+            for entry in std::fs::read_dir(dir).expect("src is readable") {
+                let path = entry.expect("a directory entry").path();
+                if path.is_dir() {
+                    walk(root, &path, out);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let text = std::fs::read_to_string(&path).expect("a source file is readable");
+                    let end = text.find("#[cfg(test)]\nmod tests").unwrap_or(text.len());
+                    let name = path.strip_prefix(root).expect("under src");
+                    out.push((name.to_string_lossy().into_owned(), text[..end].into()));
+                }
+            }
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut out = std::vec::Vec::new();
+        walk(&root, &root, &mut out);
+        out
     }
 }
