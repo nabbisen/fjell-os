@@ -3,14 +3,12 @@
 #![no_std]
 #![no_main]
 // RFC-0.37-002 (closes E-082): re-derived, not inherited -- confirmed real
-// by deleting this allow and building (re-run at 0.50 when `BUS_OFFSETS` stopped being dead: 12, not 13). Covers: the nine v2-only virtio-mmio
-// register offsets (`R_DEV_FEAT_SEL`..`R_QUEUE_DEV_HI`, already commented
-// "unused in v1 mode" -- this driver runs the v1 legacy register set only),
-// plus `OFF_DESC`, `READ_DATA` and `REGION_BASE`, each
-// declared for documentation/future use alongside constants this file does
-// read. Kept crate-level: 12 single-purpose constants scattered through a
-// hardware register map, not a handful of loop-local bindings -- item-level
-// annotation on each would not narrow what it covers, only how it is spelled.
+// by deleting this allow and building (re-run at 0.54, when the local opcode constants went and `READ_DATA` came into use through the
+// shared module: 11, was 12). Covers: the nine v2-only virtio-mmio register offsets (`R_DEV_FEAT_SEL`..`R_QUEUE_DEV_HI`, already commented
+// "unused in v1 mode" -- this driver runs the v1 legacy register set only), plus `OFF_DESC` and `REGION_BASE`, each declared for
+// documentation/future use alongside constants this file does read. Kept crate-level: single-purpose constants scattered through a
+// hardware register map, not a handful of loop-local bindings -- item-level annotation on each would not narrow what it covers, only how
+// it is spelled.
 #![allow(dead_code)]
 mod rt;
 
@@ -75,24 +73,6 @@ const OFF_HEADER: usize = 256; // virtio_blk_req (16 bytes)
 const OFF_DATA: usize = 272; // sector data (512 bytes)
 const OFF_STATUS: usize = 784; // status byte (1 byte)
 
-// ── IPC message tags (from fjell-service-api) ─────────────────────────────────
-// Protocol constants from fjell-service-api::storaged (RFC 019)
-// (RFC-0.28-001: the old private READY tag, 0x200, is gone — readiness now
-// goes through the generic `tags::SERVICE_READY` protocol; see `send_ready`.)
-const WRITE_BEGIN: usize = 0x201;
-const WRITE_CHUNK: usize = 0x202;
-const WRITE_COMMIT: usize = 0x203;
-const WRITE_ACK: usize = 0x204;
-const WRITE_OK: usize = 0x205;
-const WRITE_ERR: usize = 0x206;
-const READ_BEGIN: usize = 0x207;
-const READ_CHUNK: usize = 0x208;
-const READ_COMMIT: usize = 0x209;
-const READ_ACK: usize = 0x20A;
-const READ_DATA: usize = 0x20B;
-const READ_OK: usize = 0x20C;
-const READ_ERR: usize = 0x20D;
-
 // ── Cap slots in storaged's CSpace ───────────────────────────────────────────
 // Slot 0: IPC endpoint (object ID 1, private to init+storaged)
 // Slot 2: DmaRegion cap
@@ -106,7 +86,7 @@ const MMIO_SLOT: u16 = 34;
 const REGION_BASE: usize = 0x1000_1000;
 
 use fjell_cap::CapHandle;
-use fjell_service_api::storaged as storaged_codec;
+use fjell_storaged::{BlockDevice, Reply, SECTOR_BYTES, Session};
 
 // ── MMIO helpers ──────────────────────────────────────────────────────────────
 #[inline(always)]
@@ -462,9 +442,43 @@ fn recv_call() -> (usize, usize, usize, usize, usize) {
     }
 }
 
-fn reply(tag: usize) {
-    // RFC-0.28-002: was a hand-rolled asm block; now the audited wrapper.
-    let _ = fjell_syscall::sys_ipc_reply(tag);
+fn reply(r: Reply) {
+    // The audited four-word wrapper: every register the kernel copies to the caller is one we set (RFC-0.54-001: `READ_DATA` carries the
+    // sector's bytes in them; every other reply carries zeros).
+    let _ = fjell_syscall::sys_ipc_reply4(r.tag, r.words);
+}
+
+/// The virtio-blk device behind the protocol: sectors in and out through the DMA page.
+struct Virtio {
+    mmio: usize,
+    va: usize,
+    pa: usize,
+}
+
+impl BlockDevice for Virtio {
+    fn write_sector(&mut self, lba: u64, data: &[u8; SECTOR_BYTES]) -> bool {
+        // Copy the staged sector into the DMA area before the I/O.
+        // SAFETY: category=raw-pointer-deref `va + OFF_DATA` is the 512-byte data buffer inside this driver's own mapped DMA page; `data` is a distinct 512-byte array.
+        unsafe {
+            core::ptr::copy_nonoverlapping(data.as_ptr(), (self.va + OFF_DATA) as *mut u8, 512);
+        }
+        do_io(self.mmio, self.va, self.pa, lba, true)
+    }
+
+    fn read_sector(&mut self, lba: u64, out: &mut [u8; SECTOR_BYTES]) -> bool {
+        let ok = do_io(self.mmio, self.va, self.pa, lba, false);
+        if ok {
+            // SAFETY: category=raw-pointer-deref `va + OFF_DATA` is the 512-byte data buffer inside this driver's own mapped DMA page; `out` is a distinct 512-byte array.
+            unsafe {
+                core::ptr::copy_nonoverlapping(
+                    (self.va + OFF_DATA) as *const u8,
+                    out.as_mut_ptr(),
+                    512,
+                );
+            }
+        }
+        ok
+    }
 }
 
 // ── service_main ──────────────────────────────────────────────────────────────
@@ -608,75 +622,16 @@ pub extern "C" fn service_main() -> ! {
     send_ready();
     sys_debug_writeln("M6: storaged ready");
 
-    let mut buf = [0u8; 512];
-    let mut chunk_off = 0usize;
-    let mut lba = 0u64;
+    // RFC-0.54-001 D5: what a request means and what is replied is `fjell_storaged::Session`'s, over the opcodes and codec of
+    // `fjell_service_api::storaged` -- the one definition both ends use, and the code the host tests run.
+    let mut session = Session::new();
+    let mut disk = Virtio { mmio, va, pa };
 
     loop {
         // `recv_call` returns (tag, w0, w1, w2, w3): four DATA words. This used to bind the
         // second to `_badge` and throw it away, so every field was read one word late (E-105,
-        // RFC-0.42-003). The words are not unpacked here at all now: the shared decode in
-        // `fjell_service_api::storaged` takes the whole receive, and is tested on the host.
+        // RFC-0.42-003).
         let recv = recv_call();
-        let tag = recv.0 & 0xFFFF;
-        match tag {
-            WRITE_BEGIN => {
-                lba = storaged_codec::decode_begin(recv);
-                chunk_off = 0;
-                // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
-                unsafe {
-                    core::ptr::write_bytes(buf.as_mut_ptr(), 0, 512);
-                }
-                // RFC-0.34-002 D9: a non-printable probe byte removed (see above).
-                reply(WRITE_ACK);
-            }
-            WRITE_CHUNK => {
-                if chunk_off + 32 <= 512 {
-                    let bytes = storaged_codec::decode_chunk(recv);
-                    buf[chunk_off..chunk_off + 32].copy_from_slice(&bytes);
-                    chunk_off += 32;
-                }
-                reply(WRITE_ACK);
-            }
-            WRITE_COMMIT => {
-                // Copy buffered chunk data into DMA area before I/O
-                // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
-                unsafe {
-                    core::ptr::copy_nonoverlapping(buf.as_ptr(), (va + OFF_DATA) as *mut u8, 512);
-                }
-                // RFC-0.34-002 D9: a non-printable probe byte removed (see above).
-                let ok = do_io(mmio, va, pa, lba, true);
-                reply(if ok { WRITE_OK } else { WRITE_ERR });
-            }
-            READ_BEGIN => {
-                // Same shape as WRITE_BEGIN, and it had the same one-word-late binding.
-                lba = storaged_codec::decode_begin(recv);
-                chunk_off = 0;
-                reply(READ_ACK);
-            }
-            READ_COMMIT => {
-                let ok = do_io(mmio, va, pa, lba, false);
-                if ok {
-                    // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
-                    unsafe {
-                        core::ptr::copy_nonoverlapping(
-                            (va + OFF_DATA) as *const u8,
-                            buf.as_mut_ptr(),
-                            512,
-                        );
-                    }
-                    reply(READ_OK);
-                } else {
-                    reply(READ_ERR);
-                }
-            }
-            READ_CHUNK => {
-                chunk_off += 32;
-                reply(READ_CHUNK); // placeholder; READ not used in M7
-            }
-            _ => {
-                reply(0);
-            }
-        }
+        reply(session.handle(recv, &mut disk));
     }
 }

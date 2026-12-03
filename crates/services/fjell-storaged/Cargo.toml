@@ -5,6 +5,9 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 publish = false
+[lib]
+name = "fjell_storaged"
+path = "src/lib.rs"
 [[bin]]
 name = "fjell-storaged"
 path = "src/main.rs"
