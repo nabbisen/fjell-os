@@ -711,17 +711,9 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     let storaged_ep = CapHandle::new(2, 0); // slot 2 = storaged private endpoint (ep id=1)
 
     // RFC 019: virtio I/O is now handled by storaged. Use storaged_write().
-    {
-        let mut sec = [0u8; 512];
-        for (i, b) in sec.iter_mut().enumerate() {
-            *b = (i & 0xFF) as u8;
-        }
-        if !storaged_write(storaged_ep, 193, &sec) {
-            sys_debug_writeln("M6: block I/O error");
-            sys_exit(1);
-        }
-        sys_debug_writeln("M6: block write ok");
-    }
+    // RFC-0.54-001 D6 (E-150): **no rehearsal write.** A 512-byte ramp used to be written to LBA 193 -- the log's first sector -- to find out
+    // whether writes work; every real write below checks its own status, and the ramp destroyed whatever record was there. `M6: block write ok`
+    // now follows the first real write, so it means *a real write succeeded*.
 
     // base is still valid (RFC 001: t5/t6 correctly saved; no re-read needed).
     // Write superblock A (LBA 65)
@@ -738,6 +730,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         sys_debug_writeln("M6: block I/O error");
         sys_exit(1);
     }
+    sys_debug_writeln("M6: block write ok");
     sys_debug_writeln("M6: store formatted or recovered");
 
     // base is still valid (RFC 001: t5/t6 correctly saved; no re-read needed).
