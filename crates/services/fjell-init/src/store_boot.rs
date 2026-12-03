@@ -6,7 +6,7 @@
 //!
 //! | verdict | what the boot does |
 //! |---|---|
-//! | `NeverFormatted` -- the only one whose `may_format()` is true | formats: **both** mirrors, the first record, both mirrors again |
+//! | `NothingToKeep` -- the only one whose `may_format()` is true | formats: **both** mirrors, the first record, both mirrors again |
 //! | `Healthy`, `Recovered`, `Degraded` | **writes nothing of the store's.** What is there, including anything damaged, stays |
 //! | `Unrecoverable` | **refuses** (D1, the owner's ruling): no format, no append, no checkpoint. The caller halts |
 //!
@@ -95,7 +95,7 @@ impl FormatPermit {
 /// How the boot left the store.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// It was blank and now holds a store.
+    /// There was nothing to keep, and it now holds a store.
     Formatted,
     /// A store was there; nothing of it was written. The verdict says what state it is in.
     Kept(Verdict),
@@ -108,7 +108,7 @@ pub enum Outcome {
 /// What the console says the boot did to the store (RFC-0.54-001 D4, R5): **one text per outcome**, none contained in another, so a boot
 /// that formatted cannot satisfy an assertion that it recovered.
 pub mod said {
-    pub const FORMATTED: &str = "M6: store was blank; formatted";
+    pub const FORMATTED: &str = "M6: no store to keep; formatted";
     pub const KEPT_HEALTHY: &str = "M6: existing store kept: healthy";
     pub const KEPT_RECOVERED: &str = "M6: existing store kept: recovered";
     pub const KEPT_DEGRADED: &str = "M6: existing store kept: DEGRADED";
@@ -227,8 +227,8 @@ pub fn boot_store<S: Storaged>(s: &mut S, out: &mut dyn Write) -> Outcome {
             let _ = writeln!(out, "{line}");
             Outcome::Kept(v)
         }
-        // `NeverFormatted` carries its permit and never reaches here; if that ever stops being true, refusing is the safe answer.
-        Verdict::Unrecoverable | Verdict::NeverFormatted => {
+        // `NothingToKeep` carries its permit and never reaches here; if that ever stops being true, refusing is the safe answer.
+        Verdict::Unrecoverable | Verdict::NothingToKeep => {
             // Out before the caller halts: it is the only evidence the halt was deliberate (R3 -- a refusing node and a hung one look
             // the same from outside).
             let _ = writeln!(out, "{}", marker::UNRECOVERABLE_REFUSED);

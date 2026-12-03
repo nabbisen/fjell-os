@@ -148,14 +148,14 @@ fn a_blank_disk_is_formatted_with_both_mirrors_written_each_time() {
     let sb =
         StoreSuperblock::decode(&r.disk.sectors[B as usize]).expect("mirror B is a superblock");
     assert_eq!((sb.generation, sb.log_tail_seq), (2, 1));
-    let blank = out.find("a store that was never formatted").expect("said");
+    let blank = out.find("nothing here to keep").expect("said");
     let wrote = out.find("M6: block write ok").expect("said");
     assert!(blank < wrote, "the report comes before the writing:\n{out}");
 }
 
-/// R1: both mirrors are read before anything is written.
+/// R1: both mirrors **and the log** are read before anything is written.
 #[test]
-fn both_mirrors_are_read_before_anything_is_written() {
+fn both_mirrors_and_the_log_are_read_before_anything_is_written() {
     let mut r = Rig::blank();
     r.boot();
     let first_write = r
@@ -164,7 +164,10 @@ fn both_mirrors_are_read_before_anything_is_written() {
         .iter()
         .position(|i| matches!(i, Io::Write(_)))
         .unwrap();
-    assert_eq!(&r.disk.io[..first_write], [Io::Read(A), Io::Read(B)]);
+    assert_eq!(
+        &r.disk.io[..first_write],
+        [Io::Read(A), Io::Read(B), Io::Read(LOG)]
+    );
 }
 
 #[test]
@@ -320,7 +323,7 @@ fn two_committed_records() -> Rig {
 #[test]
 fn each_disk_state_says_its_own_outcome_and_only_the_markers_it_earned() {
     type Case = (&'static str, fn() -> Rig, &'static [&'static str]);
-    let cases: [Case; 8] = [
+    let cases: [Case; 10] = [
         ("blank", Rig::blank, &[said::FORMATTED]),
         ("healthy", Rig::formatted, &[said::KEPT_HEALTHY]),
         (
@@ -377,6 +380,25 @@ fn each_disk_state_says_its_own_outcome_and_only_the_markers_it_earned() {
             &[marker::BAD_SUPERBLOCK_MIRROR_REJECTED, said::KEPT_DEGRADED],
         ),
         (
+            "mirrors zeroed over a log",
+            || {
+                let mut r = Rig::formatted();
+                r.disk.sectors[A as usize] = [0; SECTOR_BYTES];
+                r.disk.sectors[B as usize] = [0; SECTOR_BYTES];
+                r
+            },
+            &[marker::UNRECOVERABLE_REFUSED, said::REFUSED],
+        ),
+        (
+            "a first format cut short before its log",
+            || {
+                let mut r = Rig::blank();
+                r.disk.sectors[A as usize][..8].copy_from_slice(&[7; 8]);
+                r
+            },
+            &[said::FORMATTED],
+        ),
+        (
             "both mirrors bad",
             || {
                 let mut r = Rig::formatted();
@@ -401,4 +423,28 @@ fn a_blank_mirror_is_not_a_rejected_one() {
     let (o, out) = r.boot();
     assert_eq!(o, Outcome::Kept(Verdict::Healthy), "{out}");
     assert!(!out.contains("NEG:STORE:"), "{out}");
+}
+
+/// **E-153**, at the boot: zeroed mirrors over a log are refused, and every byte of the disk is left.
+#[test]
+fn mirrors_zeroed_over_a_log_are_refused_and_the_log_is_left() {
+    let mut r = Rig::formatted();
+    r.disk.sectors[A as usize] = [0; SECTOR_BYTES];
+    r.disk.sectors[B as usize] = [0; SECTOR_BYTES];
+    r.disk.sectors[LOG as usize][100..108].copy_from_slice(b"EVIDENCE");
+    let before = r.disk.sectors.clone();
+    let (o, out) = r.boot();
+    assert_eq!(o, Outcome::Refused, "{out}");
+    assert_eq!(r.writes(), [] as [u64; 0], "{out}");
+    assert_eq!(r.disk.sectors, before);
+}
+
+/// A first format whose first write was torn is finished by the next boot, not refused for ever.
+#[test]
+fn a_first_format_cut_short_is_finished_by_the_next_boot() {
+    let mut r = Rig::blank();
+    r.disk.sectors[A as usize][..8].copy_from_slice(&[7; 8]);
+    let (o, out) = r.boot();
+    assert_eq!(o, Outcome::Formatted, "{out}");
+    assert_eq!(r.boot().0, Outcome::Kept(Verdict::Healthy));
 }

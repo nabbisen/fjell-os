@@ -25,13 +25,15 @@
 //!
 //! # What it never does
 //!
-//! It never reports a damaged store as formattable: [`Verdict::NeverFormatted`] -- the only verdict for which [`Verdict::may_format`] is
-//! true -- requires **both mirror sectors to be entirely zero**. One stray byte, or one unreadable sector, is [`Verdict::Unrecoverable`].
+//! It never reports a store with something to lose as formattable. [`Verdict::NothingToKeep`] -- the only verdict for which
+//! [`Verdict::may_format`] is true -- requires that **no mirror is valid, no read failed, and the log's first sector is entirely zero**
+//! (RFC-0.54-001 D10). That covers a disk never written and a first format cut short before its log; it does not cover blank or damaged
+//! mirrors over a log that holds anything, nor any sector the device refused: those are [`Verdict::Unrecoverable`].
 //! And every rejection and every ignored region is a line in [`Recovery::report`]: a healthy store and a damaged one do not look alike.
 
 use crate::{
-    Crc32, LBA_SUPERBLOCK_A, LBA_SUPERBLOCK_B, RECORD_HEADER_BYTES, RecordFault, RecordHeader,
-    SECTOR_BYTES, StoreSuperblock, SuperblockFault,
+    Crc32, LBA_LOG_START, LBA_SUPERBLOCK_A, LBA_SUPERBLOCK_B, RECORD_HEADER_BYTES, RecordFault,
+    RecordHeader, SECTOR_BYTES, StoreSuperblock, SuperblockFault,
 };
 use core::fmt;
 
@@ -70,7 +72,7 @@ impl Which {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MirrorState {
     Valid(StoreSuperblock),
-    /// Every byte of the sector is zero: never written.
+    /// Every byte of the sector is zero.
     Blank,
     /// Bytes are there and they are not a valid superblock.
     Rejected(SuperblockFault),
@@ -89,6 +91,16 @@ pub enum Agreement {
     SameGeneration { identical: bool },
 }
 
+/// The log's first sector, looked at only when **no mirror is valid**: whether there is anything here to lose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LogHead {
+    /// Every byte of it is zero.
+    Empty,
+    NotEmpty,
+    /// The device refused the read. Not [`LogHead::Empty`].
+    Unreadable,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Selection {
     Use {
@@ -96,9 +108,9 @@ pub enum Selection {
         sb: StoreSuperblock,
         agreement: Agreement,
     },
-    /// Both mirror sectors are entirely zero.
-    NeverFormatted,
-    /// No mirror is valid and the store is not blank.
+    /// No mirror is valid, no read failed, and the log's first sector is entirely zero.
+    NothingToKeep,
+    /// No mirror is valid, and it is not shown that there is nothing to keep.
     Unrecoverable,
 }
 
@@ -146,23 +158,24 @@ pub enum Verdict {
     Recovered,
     /// Usable, but something is wrong an operator should act on: a mirror rejected, mirrors that disagree, or a committed record lost.
     Degraded,
-    /// Both mirrors are entirely zero. **The only verdict that permits formatting.**
-    NeverFormatted,
-    /// No valid superblock, and the sectors are not blank. **Nothing is to be overwritten.**
+    /// No valid superblock, every needed sector was read, and the log's first sector is entirely zero: there is nothing here to keep.
+    /// **The only verdict that permits formatting.**
+    NothingToKeep,
+    /// No valid superblock, and something to lose or something that could not be read. **Nothing is to be overwritten.**
     Unrecoverable,
 }
 
 impl Verdict {
-    /// Whether a caller may write a fresh store over what is there. True only for [`Verdict::NeverFormatted`].
+    /// Whether a caller may write a fresh store over what is there. True only for [`Verdict::NothingToKeep`].
     pub fn may_format(self) -> bool {
-        self == Verdict::NeverFormatted
+        self == Verdict::NothingToKeep
     }
     pub fn name(self) -> &'static str {
         match self {
             Verdict::Healthy => "HEALTHY",
             Verdict::Recovered => "RECOVERED",
             Verdict::Degraded => "DEGRADED",
-            Verdict::NeverFormatted => "NEVER-FORMATTED",
+            Verdict::NothingToKeep => "NOTHING-TO-KEEP",
             Verdict::Unrecoverable => "UNRECOVERABLE",
         }
     }
@@ -174,15 +187,19 @@ pub struct Recovery {
     pub a: MirrorState,
     pub b: MirrorState,
     pub selection: Selection,
-    /// `None` when no superblock was chosen, so there is no log to read.
+    /// `None` when no superblock was chosen, so there is no log to scan.
     pub log: Option<LogScan>,
+    /// `Some` exactly when no mirror is valid: what the log's first sector held.
+    pub log_head: Option<LogHead>,
 }
 
-/// Read both mirrors, choose one, scan the log it vouches for.
+/// Read both mirrors, choose one, scan the log it vouches for -- or, where neither is valid, look at whether the log holds anything.
 pub fn recover<S: SectorSource>(src: &mut S) -> Recovery {
     let a = read_mirror(src, Which::A);
     let b = read_mirror(src, Which::B);
-    let selection = select(&a, &b);
+    let none_valid = !matches!(a, MirrorState::Valid(_)) && !matches!(b, MirrorState::Valid(_));
+    let log_head = none_valid.then(|| read_log_head(src));
+    let selection = select(&a, &b, log_head);
     let log = match selection {
         Selection::Use { sb, .. } => Some(scan_log(src, &sb)),
         _ => None,
@@ -192,6 +209,19 @@ pub fn recover<S: SectorSource>(src: &mut S) -> Recovery {
         b,
         selection,
         log,
+        log_head,
+    }
+}
+
+fn read_log_head<S: SectorSource>(src: &mut S) -> LogHead {
+    let mut sec = [0u8; SECTOR_BYTES];
+    if src.read_sector(LBA_LOG_START, &mut sec).is_err() {
+        return LogHead::Unreadable;
+    }
+    if sec.iter().all(|&b| b == 0) {
+        LogHead::Empty
+    } else {
+        LogHead::NotEmpty
     }
 }
 
@@ -210,7 +240,8 @@ fn read_mirror<S: SectorSource>(src: &mut S, which: Which) -> MirrorState {
 }
 
 /// Which mirror to trust. **Only a valid mirror is ever chosen**; of two valid ones the higher generation wins, and a tie goes to A.
-pub fn select(a: &MirrorState, b: &MirrorState) -> Selection {
+/// With none valid, `log_head` decides whether there is anything to keep.
+pub fn select(a: &MirrorState, b: &MirrorState, log_head: Option<LogHead>) -> Selection {
     use MirrorState::*;
     match (a, b) {
         (Valid(x), Valid(y)) => {
@@ -246,7 +277,11 @@ pub fn select(a: &MirrorState, b: &MirrorState) -> Selection {
             sb: *y,
             agreement: Agreement::OnlyValid,
         },
-        (Blank, Blank) => Selection::NeverFormatted,
+        // **The whole permission to format is this arm** (RFC-0.54-001 D10, E-153): no mirror valid (the arms above), neither mirror
+        // refused its read, and the log's first sector was read and is entirely zero.
+        (Blank | Rejected(_), Blank | Rejected(_)) if log_head == Some(LogHead::Empty) => {
+            Selection::NothingToKeep
+        }
         _ => Selection::Unrecoverable,
     }
 }
@@ -382,7 +417,7 @@ fn lost(records: u64, bytes: u64, committed: u64, seq: u64, fault: RecordFault) 
 impl Recovery {
     pub fn verdict(&self) -> Verdict {
         match self.selection {
-            Selection::NeverFormatted => Verdict::NeverFormatted,
+            Selection::NothingToKeep => Verdict::NothingToKeep,
             Selection::Unrecoverable => Verdict::Unrecoverable,
             Selection::Use {
                 which, agreement, ..
@@ -451,7 +486,11 @@ impl Recovery {
                     )?,
                     None => writeln!(w, "store: superblock {n}: valid")?,
                 },
-                MirrorState::Blank => writeln!(w, "store: superblock {n}: blank (never written)")?,
+                MirrorState::Blank => writeln!(w, "store: superblock {n}: blank (all zero)")?,
+                // Where there is nothing to keep a caller may write over it, so "left as found" is not this report's to say.
+                MirrorState::Rejected(f) if self.selection == Selection::NothingToKeep => {
+                    writeln!(w, "store: superblock {n}: REJECTED, {f}; not used")?
+                }
                 MirrorState::Rejected(f) => writeln!(
                     w,
                     "store: superblock {n}: REJECTED, {f}; left as found, not used"
@@ -463,14 +502,25 @@ impl Recovery {
             }
         }
         match self.selection {
-            Selection::NeverFormatted => writeln!(
+            Selection::NothingToKeep => writeln!(
                 w,
-                "store: both superblocks are entirely blank: a store that was never formatted"
+                "store: no superblock is valid and the log's first sector is empty: nothing here to keep, formatting is permitted"
             )?,
-            Selection::Unrecoverable => writeln!(
-                w,
-                "store: no superblock is valid and the store is not blank: nothing was modified, and formatting is NOT permitted"
-            )?,
+            Selection::Unrecoverable => {
+                let why = if matches!(self.a, MirrorState::Unreadable)
+                    || matches!(self.b, MirrorState::Unreadable)
+                {
+                    "a superblock sector could not be read"
+                } else if self.log_head == Some(LogHead::Unreadable) {
+                    "the log's first sector could not be read"
+                } else {
+                    "the log's first sector is NOT empty, so there is something here to lose"
+                };
+                writeln!(
+                    w,
+                    "store: no superblock is valid and {why}: nothing was modified, and formatting is NOT permitted"
+                )?
+            }
             Selection::Use { .. } => {}
         }
         if let Some(log) = &self.log {
@@ -556,7 +606,7 @@ impl fmt::Display for RecordFault {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{LBA_LOG_START, RecordKind};
+    use crate::RecordKind;
     use std::string::String;
     use std::vec::Vec;
 
@@ -1114,7 +1164,7 @@ mod tests {
         let r = recover(&mut d);
         assert_eq!(r.verdict(), Verdict::Healthy);
         assert!(
-            text(&r).contains("store: superblock B: blank (never written)"),
+            text(&r).contains("store: superblock B: blank (all zero)"),
             "{}",
             text(&r)
         );
@@ -1149,46 +1199,128 @@ mod tests {
 
     // ── what it never does ───────────────────────────────────────────────────
 
+    /// A disk with anything in the log's first sector: what every store that has been formatted leaves there.
+    fn with_a_log_head() -> Disk {
+        let mut d = Disk::blank();
+        d.put(LBA_LOG_START, &log(1));
+        d
+    }
+
     #[test]
-    fn only_a_wholly_blank_store_may_be_formatted() {
+    fn a_disk_with_nothing_on_it_may_be_formatted() {
         let r = recover(&mut Disk::blank());
-        assert_eq!(r.verdict(), Verdict::NeverFormatted);
+        assert_eq!(r.verdict(), Verdict::NothingToKeep);
         assert!(r.verdict().may_format());
         assert!(r.log.is_none());
-        assert!(
-            text(&r).contains("a store that was never formatted"),
-            "{}",
-            text(&r)
-        );
+        assert_eq!(r.log_head, Some(LogHead::Empty));
     }
 
-    /// **The worst case, shut.** One stray byte in either mirror, and the store is not blank: it is unrecoverable, and the report says
-    /// formatting is not permitted -- for every byte position of both mirror sectors (all 1,024).
+    /// **E-153.** Blank mirrors over a log that holds anything are not a blank disk. Every byte position of the log's first sector.
     #[test]
-    fn one_stray_byte_anywhere_in_a_mirror_makes_it_unrecoverable_not_blank() {
-        for lba in [LBA_SUPERBLOCK_A, LBA_SUPERBLOCK_B] {
-            for off in 0..SECTOR_BYTES {
-                let mut d = Disk::blank();
-                d.sectors[lba as usize][off] = 0x01;
-                let r = recover(&mut d);
-                assert_eq!(r.verdict(), Verdict::Unrecoverable, "lba {lba} byte {off}");
-                assert!(!r.verdict().may_format());
+    fn blank_mirrors_over_a_log_that_holds_anything_may_not_be_formatted() {
+        for off in 0..SECTOR_BYTES {
+            let mut d = Disk::blank();
+            d.sectors[LBA_LOG_START as usize][off] = 0x01;
+            let before = d.snapshot();
+            let r = recover(&mut d);
+            assert_eq!(r.verdict(), Verdict::Unrecoverable, "log byte {off}");
+            assert!(!r.verdict().may_format());
+            assert_eq!(d.snapshot(), before);
+        }
+    }
+
+    /// **The other half of D10: it permits.** A first format cut short before its log -- a torn mirror A, B never written -- holds
+    /// nothing anyone could want back, and refusing it would be refusing for ever.
+    #[test]
+    fn a_first_format_cut_short_before_its_log_may_be_formatted() {
+        let whole = sb(1, 0).encode();
+        for keep in 1..whole.len() {
+            let mut d = Disk::blank();
+            d.put(LBA_SUPERBLOCK_A, &whole[..keep]);
+            let r = recover(&mut d);
+            if matches!(r.a, MirrorState::Valid(_)) {
+                continue; // the cut fell where only zero bytes were left: the superblock landed whole
             }
+            assert_eq!(r.verdict(), Verdict::NothingToKeep, "keep {keep}: {r:?}");
         }
         let mut d = Disk::blank();
-        d.sectors[LBA_SUPERBLOCK_A as usize][3] = 1;
+        d.put(LBA_SUPERBLOCK_A, &whole[..20]);
         let t = text(&recover(&mut d));
+        assert!(t.contains("superblock A: REJECTED"), "{t}");
         assert!(
-            t.contains("nothing was modified, and formatting is NOT permitted"),
-            "{t}"
+            !t.contains("left as found"),
+            "it may be written over, so the report does not promise otherwise:\n{t}"
         );
     }
 
+    /// One stray byte in a mirror: with a log behind it, nothing may be written; with none, there is nothing to keep. All 1,024 mirror
+    /// offsets, both ways.
     #[test]
-    fn a_device_that_refuses_a_read_is_not_a_blank_store() {
+    fn a_stray_byte_in_a_mirror_never_gets_a_log_formatted() {
+        for lba in [LBA_SUPERBLOCK_A, LBA_SUPERBLOCK_B] {
+            for off in 0..SECTOR_BYTES {
+                let mut d = with_a_log_head();
+                d.sectors[lba as usize][off] = 0x01;
+                let v = recover(&mut d).verdict();
+                assert_eq!(v, Verdict::Unrecoverable, "lba {lba} byte {off}");
+                let mut d = Disk::blank();
+                d.sectors[lba as usize][off] = 0x01;
+                let v = recover(&mut d).verdict();
+                assert_eq!(v, Verdict::NothingToKeep, "lba {lba} byte {off}");
+            }
+        }
+    }
+
+    /// A sector the device would not read is not an empty sector -- whichever of the three it is.
+    #[test]
+    fn a_refused_read_is_never_taken_for_emptiness() {
+        for (lba, says) in [
+            (LBA_SUPERBLOCK_A, "a superblock sector could not be read"),
+            (LBA_SUPERBLOCK_B, "a superblock sector could not be read"),
+            (LBA_LOG_START, "the log's first sector could not be read"),
+        ] {
+            let mut d = Disk::blank();
+            d.refuse = Some(lba);
+            let r = recover(&mut d);
+            assert_eq!(r.verdict(), Verdict::Unrecoverable, "refused lba {lba}");
+            let t = text(&r);
+            assert!(t.contains(says), "{t}");
+            assert!(t.contains("formatting is NOT permitted"), "{t}");
+        }
+    }
+
+    /// **R12.** The two states with no valid mirror are told apart in words, and each says what happens next.
+    #[test]
+    fn the_report_says_whether_there_is_anything_to_keep() {
+        let empty = text(&recover(&mut Disk::blank()));
+        let held = text(&recover(&mut with_a_log_head()));
+        let nothing =
+            "the log's first sector is empty: nothing here to keep, formatting is permitted";
+        let something = "the log's first sector is NOT empty, so there is something here to lose: nothing was modified, and formatting is NOT permitted";
+        assert!(
+            empty.contains(nothing) && !empty.contains("NOT permitted"),
+            "{empty}"
+        );
+        assert!(
+            held.contains(something) && !held.contains(nothing),
+            "{held}"
+        );
+        assert!(
+            empty.ends_with("store: verdict: NOTHING-TO-KEEP\n"),
+            "{empty}"
+        );
+        assert!(held.ends_with("store: verdict: UNRECOVERABLE\n"), "{held}");
+    }
+
+    /// A store with a valid mirror is judged by that mirror: the log's head is not consulted for permission.
+    #[test]
+    fn the_log_head_is_looked_at_only_when_no_mirror_is_valid() {
+        let mut d = store(1);
+        assert_eq!(recover(&mut d).log_head, None);
         let mut d = Disk::blank();
-        d.refuse = Some(LBA_SUPERBLOCK_A);
-        assert_eq!(recover(&mut d).verdict(), Verdict::Unrecoverable);
+        d.put(LBA_SUPERBLOCK_B, &sb(2, 0).encode());
+        let r = recover(&mut d);
+        assert_eq!((r.log_head, r.verdict()), (None, Verdict::Healthy));
     }
 
     #[test]
