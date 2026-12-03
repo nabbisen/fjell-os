@@ -16,6 +16,7 @@ const INIT_SLOT_TASK_CONTROL: u32 = 29;
 // (e.g. creating a boot lease that all early services are bound to).
 #[allow(dead_code)]
 const INIT_SLOT_LEASE_ADMIN: u32 = 30;
+use fjell_init::store_boot::{self, Outcome};
 use fjell_rootfs_format::*;
 use fjell_semantic_format::*;
 use fjell_snapshot_format::*;
@@ -71,40 +72,29 @@ fn ipc_call(ep: usize, label: usize, w0: usize, w1: usize, w2: usize, w3: usize)
     reply & 0xFFFF
 }
 
-/// Write a 512-byte sector via storaged IPC (IpcCall protocol).
-///
-/// Each message is a separate IpcCall with 32B payload:
-///   WRITE_BEGIN(lba_lo, lba_hi)   → ACK
-///   WRITE_CHUNK(w0..w3) ×16       → ACK each  (16 × 32B = 512B)
-///   WRITE_COMMIT                   → WRITE_OK or WRITE_ERR
-///
-/// **Every reply is checked** (RFC-0.42-003 R4, E-105). This used to discard the ACK of
-/// `WRITE_BEGIN` and of all sixteen `WRITE_CHUNK`s (`let _ =`) and judge the whole write by
-/// `WRITE_COMMIT`'s reply alone -- a reply that cannot know whether the sector it was told to
-/// write was the one asked for. That is why `storaged` could read every field one word late
-/// for as long as it did without anything noticing. A message that is not acknowledged now
-/// fails the write, and the words are encoded by the same functions `storaged` decodes with.
+/// `storaged`, over its private endpoint: the audited four-word call.
+struct IpcStoraged(u32);
+
+impl store_boot::Storaged for IpcStoraged {
+    fn call(&mut self, label: usize, words: [usize; 4]) -> Option<(usize, [usize; 4])> {
+        sys_ipc_call4(self.0, label, words).ok()
+    }
+}
+
+/// Write a 512-byte sector via storaged. The protocol is `fjell_init::store_boot::write_sector`'s, over the opcodes and codec
+/// `storaged` decodes with; every reply is checked.
 fn storaged_write(ep: fjell_cap::CapHandle, lba: u64, data: &[u8; 512]) -> bool {
-    use storaged_proto::*;
-    let ep = ep.0 as usize;
-    // BEGIN
-    let b = begin_words(lba);
-    if ipc_call(ep, WRITE_BEGIN, b[0], b[1], b[2], b[3]) != WRITE_ACK {
-        return false;
+    store_boot::write_sector(&mut IpcStoraged(ep.0), lba, data)
+}
+
+/// The console, for text that arrives in pieces (the kernel assembles each task's line).
+struct Console;
+
+impl core::fmt::Write for Console {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        sys_debug_write(s);
+        Ok(())
     }
-    // 16 × 32-byte chunks (4 words each)
-    for chunk in 0..16usize {
-        let off = chunk * 32;
-        let mut bytes = [0u8; 32];
-        bytes.copy_from_slice(&data[off..off + 32]);
-        let w = chunk_words(&bytes);
-        if ipc_call(ep, WRITE_CHUNK, w[0], w[1], w[2], w[3]) != WRITE_ACK {
-            return false;
-        }
-    }
-    // COMMIT
-    let reply = ipc_call(ep, WRITE_COMMIT, 0, 0, 0, 0);
-    reply == WRITE_OK
 }
 
 // RFC-0.28-001: `wait_storaged_ready`/`wait_service_ready` used to receive
@@ -715,51 +705,23 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // whether writes work; every real write below checks its own status, and the ramp destroyed whatever record was there. `M6: block write ok`
     // now follows the first real write, so it means *a real write succeeded*.
 
-    // base is still valid (RFC 001: t5/t6 correctly saved; no re-read needed).
-    // Write superblock A (LBA 65)
-    let mut sb = StoreSuperblock::new(1);
-    sb.seal(); // RFC 008: compute CRC32 before writing
-    // RFC-0.33-003 D5 / E-055: the sector is written from the block's
-    // serialisation -- every field, named, no padding -- not from a view of the
-    // struct's memory, which copied the compiler's padding to the disk. The rest
-    // of the sector is an explicit zero fill.
-    let sb_b = sb.encode();
-    let mut s = [0u8; 512];
-    s[..sb_b.len()].copy_from_slice(&sb_b);
-    if !storaged_write(storaged_ep, LBA_SUPERBLOCK_A, &s) {
-        sys_debug_writeln("M6: block I/O error");
-        sys_exit(1);
+    // RFC-0.54-001 (E-149): **the store is read before any of it is written**, and formatted only if what was read permits it. The
+    // decision, the order of the writes and what each outcome says are `fjell_init::store_boot`'s, where host tests run them.
+    match store_boot::boot_store(&mut IpcStoraged(storaged_ep.0), &mut Console) {
+        Outcome::Formatted | Outcome::Kept(_) => {}
+        Outcome::Refused => {
+            // D1 (the owner's ruling): refuse and halt. The report and the refusal line are already out. Block for ever on `init`'s relay
+            // endpoint rather than exit: exiting would revoke the leases `init` holds, and spinning would burn the machine.
+            loop {
+                let _ =
+                    fjell_syscall::sys_ipc_recv_msg(fjell_service_api::ready::INIT_RELAY_RECV_SLOT);
+            }
+        }
+        Outcome::WriteFailed => {
+            sys_debug_writeln("M6: block I/O error");
+            sys_exit(1);
+        }
     }
-    sys_debug_writeln("M6: block write ok");
-    sys_debug_writeln("M6: store formatted or recovered");
-
-    // base is still valid (RFC 001: t5/t6 correctly saved; no re-read needed).
-    let mut rec = RecordHeader::new(RecordKind::ServiceState, 1, 0);
-    // 0.53: version 2 of the record header computes its checksum, and the store's reader refuses a record without one -- the writer and the
-    // reader agree on what a record is, or the first thing the reader found would be the writer's own record.
-    rec.seal(&[]);
-    let rec_b = rec.encode(); // named fields, no padding (RFC-0.33-003 D5)
-    let mut r = [0u8; 512];
-    r[..rec_b.len()].copy_from_slice(&rec_b);
-    if !storaged_write(storaged_ep, LBA_LOG_START, &r) {
-        sys_debug_writeln("M6: block I/O error");
-        sys_exit(1);
-    }
-    sys_debug_writeln("M6: store append ok");
-
-    // base is still valid (RFC 001: t5/t6 correctly saved; no re-read needed).
-    let mut sb2 = StoreSuperblock::new(2);
-    sb2.log_tail_seq = 1;
-    sb2.active_checkpoint_seq = 1;
-    sb2.seal(); // RFC 008
-    let sb2_b = sb2.encode(); // named fields, no padding (RFC-0.33-003 D5)
-    let mut cs = [0u8; 512];
-    cs[..sb2_b.len()].copy_from_slice(&sb2_b);
-    if !storaged_write(storaged_ep, LBA_SUPERBLOCK_A, &cs) {
-        sys_debug_writeln("M6: block I/O error");
-        sys_exit(1);
-    }
-    sys_debug_writeln("M6: checkpoint created");
 
     spawn(ImageId::BOOTCTL, "");
     // base is still valid (RFC 001: t5/t6 correctly saved; no re-read needed).

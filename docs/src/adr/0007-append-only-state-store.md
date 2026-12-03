@@ -105,3 +105,13 @@ store can corrupt records; CRC32 rejection limits replay of corrupt state.
 * **"Both mirrors are written identically on each checkpoint" has never been true of the writer.** `init` writes mirror A only; mirror B stays blank. Recovery reads a blank mirror as a note, not as damage.
 * **Nothing calls the recovery path at a boot yet.** `init` still **formats unconditionally on every boot** — it overwrites superblock A, the first log sector and superblock A again without reading any of them. Until the boot path reads first and formats only on a `NeverFormatted` verdict, the property *recovery never destroys what it cannot parse* holds of the recovery code and **not of the boot**. That is the remaining half of `v1-limitations.md` row 17.
 
+---
+
+## Amended at 0.54 (RFC-0.54-001) — the boot reads the store before it writes it
+
+*Appended and dated. The 0.53 amendment above described the boot as it then was; its last two bullets are no longer true.*
+
+* **`init` reads both mirrors and the log before writing anything of the store's** (`fjell_init::store_boot`, over `storaged`'s read protocol), prints the recovery report, and formats **only** on the verdict whose `may_format()` is true. On a `Healthy`, `Recovered` or `Degraded` store it writes **nothing of the store's**; the first record and the checkpoint belong to creating one. On `Unrecoverable` it refuses: nothing is written and the boot halts (the owner's ruling, RFC-0.54-001 D1).
+* **Both mirrors are now written** at each checkpoint of a format.
+* The read goes through `fjell-storaged`, whose `READ_CHUNK` now returns the sector's bytes.
+

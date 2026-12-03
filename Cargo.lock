@@ -743,6 +743,7 @@ dependencies = [
  "fjell-semantic-format",
  "fjell-service-api",
  "fjell-snapshot-format",
+ "fjell-storaged",
  "fjell-store-format",
  "fjell-syscall",
  "fjell-upgrade-format",

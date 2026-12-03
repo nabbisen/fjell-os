@@ -5,6 +5,9 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 publish = false
+[lib]
+name = "fjell_init"
+path = "src/lib.rs"
 [[bin]]
 name = "fjell-init"
 path = "src/main.rs"
@@ -21,3 +24,6 @@ fjell-rootfs-format   = { path = "../../formats/fjell-rootfs-format" }
 fjell-snapshot-format = { path = "../../formats/fjell-snapshot-format" }
 fjell-measure-format  = { path = "../../formats/fjell-measure-format" }
 fjell-recovery-format = { path = "../../formats/fjell-recovery-format" }
+[dev-dependencies]
+# The other end of the storaged protocol, for the store boot's host tests.
+fjell-storaged = { path = "../fjell-storaged" }

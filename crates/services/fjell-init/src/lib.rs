@@ -1,0 +1,7 @@
+//! What `init` decides that can be decided without a boot: a host test runs it (RFC-0.54-001).
+#![no_std]
+#![forbid(unsafe_code)]
+#[cfg(test)]
+extern crate std;
+
+pub mod store_boot;
