@@ -228,6 +228,12 @@ but not enforced at the kernel level; `upgraded` is a stub.
 >
 > The rest of E-044 is still not closed by this note.
 
+> **Note, 0.54 (RFC-0.54-001).** The boot-control writes the corrections above
+> describe are still unconditional, and now carry one more meaning: a boot that
+> keeps an existing store writes none of the store's, so
+> `M6: boot-control mirror valid` is that boot's only console confirmation that
+> block writes work.
+
 ## Security Boundary Impact
 
 Boot-control write must require a capability (v0.2: RFC 031 + RFC 038). At v0.1.x the barrier is policy-level only.

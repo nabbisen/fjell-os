@@ -193,15 +193,23 @@ append-only state store.
   and the payload, computed by `RecordHeader::seal` at
   `RECORD_HEADER_VERSION` **2** (0.53).
 - Since 0.54 `init` reads both superblock mirrors and the log through
-  `fjell_store_format::recovery` before writing any of the store. It formats
-  only a store whose two mirror sectors are entirely zero; it leaves any other
-  readable store as found; and where no superblock is valid and the store is not
-  blank it **refuses and halts**. Both mirrors are written at a format.
+  `fjell_store_format::recovery` before writing any of the store. With a valid
+  mirror it writes nothing of the store's. With none, it formats **only when
+  there is nothing to keep**: both mirror sectors and the log's first sector
+  were all read, and the log's first sector is entirely zero. Otherwise it
+  **refuses**: `init` stops, writing and spawning nothing further; the machine
+  does not stop. Both mirrors are written at a format.
 - **What this does not provide.** CRC32 detects accidental damage, not
-  tampering. Whoever can zero the two mirror sectors gets the store formatted,
-  log included. Nothing yet replays the log, so a rejected record is reported,
-  not acted on. No boot tier starts on a damaged disk: the evidence is host
-  tests (RFC-0.54-001).
+  tampering. Whoever can make both mirrors invalid **and** zero the log's first
+  sector gets the store formatted. "Invalid" includes a superblock of a version
+  or layout this reader does not know. Nothing yet replays the log, so a
+  rejected record is reported, not acted on.
+- **Nothing repairs a damaged store.** Checkpoints are written only at a format,
+  so a rejected mirror stays rejected and a node can run `DEGRADED`
+  indefinitely, saying so on the console only. If the other mirror then fails,
+  the next boot refuses.
+- Three release-gated tiers (`store`, `store-tail`, `store-refused`) boot a disk
+  the runner damaged before power-on (RFC-0.54-001).
 - The capability required to invoke `storaged`'s store operations is
   tracked in `fjell-service-api` but is a service-level IPC guard,
   not a kernel capability check.

@@ -14,6 +14,7 @@ The coordinator is down         → §3.4  Coordinator loss
 A key is compromised            → §3.5  Key compromise
 The fleet is partitioned        → §3.6  Partition handling
 Audit storage is corrupted      → §3.7  Local audit recovery
+A node refuses its store        → §3.8  State store refused or degraded
 None of the above               → §4    General diagnostic flow
 ```
 
@@ -191,6 +192,32 @@ cargo xtask fleet re-enrol --node <id>
 
 ---
 
+## §3.8 State store refused or degraded (since 0.54)
+
+At every boot `init` prints what it found, as `store:` lines ending in
+`store: verdict: …`.
+
+**A refused node** has a store it will not write over:
+```
+store: verdict: UNRECOVERABLE
+NEG:STORE:UNRECOVERABLE_REFUSED:PASS
+M6: store UNREADABLE: not formatted, boot halted
+```
+**The last line of the log is not the verdict.** Only `init` stops: services
+started before it keep running and keep printing, including lines ending
+`:PASS`. The signature is the refusal line above, **with no**
+`M6: persistent store and upgrade foundation ready` **and no** `TEST:M7` line.
+
+**Recovery:** capture the serial log and take an image of the disk first. Nothing
+in Fjell repairs a store. A node returns to service only on a disk it may
+format, which loses the old store: a blank disk is one.
+
+**A degraded node** boots normally and says
+`M6: existing store kept: DEGRADED`. Nothing repairs it, and it will say so on
+every boot. If its remaining superblock mirror fails, the next boot refuses.
+
+---
+
 ## §4 General diagnostic flow
 
 1. **Collect:** `cargo xtask trust-report`
@@ -212,6 +239,8 @@ cargo xtask fleet re-enrol --node <id>
 | `Partitioned, no coordinator` | §3.4 | Critical | 30 min |
 | `SECURITY.ATTEST_REPLAY_REFUSED` | §3.3+§3.5 | High | per playbook |
 | `CONSISTENCY.SUMMARY_REJECTED` | §3.7 | Low | 1–2 hr |
+| `M6: store UNREADABLE` | §3.8 | High | manual |
+| `M6: existing store kept: DEGRADED` | §3.8 | Medium | no repair path |
 | `FLEET.PARTITION_DETECTED` | §3.6 | Medium | auto |
 
 ---

@@ -142,11 +142,10 @@ DmaRegion capability ABI lands in v0.2 (RFC 036).
 
 **Enforcement status (0.54, RFC-0.54-001):** `init` reads the store before
 writing any of it and prints a marker below when it **finds** such a store.
-**No tier observes any of them:** every profile run starts on a blank disk, which
-earns none, and `tests/qemu/profiles/store.toml` is still
-`release_gated = false`. What stands behind them today is `fjell-init`'s host
-tests. The fifth row is new at 0.54 (D4) and is not yet in that profile's
-`expected_markers`.
+Three release-gated tiers boot a disk the runner damaged before power-on:
+`store` (a rejected mirror and a corrupt second record), `store-tail` (an append
+cut short) and `store-refused` (both mirrors rejected over a log). No single disk
+earns all five.
 
 > **Corrected 2026-12-02, at the 0.53.0 cut (E-148).** This block read
 > *"Testable at v0.1.2. Store corruption rejection **is part of** the M5 + M6
@@ -157,11 +156,11 @@ tests. The fifth row is new at 0.54 (D4) and is not yet in that profile's
 
 | Marker | Description | v0.1.x testable |
 |---|---|---|
-| `NEG:STORE:CORRUPT_RECORD_REJECTED:PASS` | corrupt CRC32 record is skipped on recovery | Yes |
+| `NEG:STORE:CORRUPT_RECORD_REJECTED:PASS` | a corrupt committed record is rejected; it and what follows are kept, not used | Yes |
 | `NEG:STORE:PARTIAL_TAIL_IGNORED:PASS` | partial tail record is not replayed | Yes |
 | `NEG:STORE:BAD_SUPERBLOCK_MIRROR_REJECTED:PASS` | corrupt superblock mirror is not selected | Yes |
 | `NEG:STORE:VALID_PREFIX_RECOVERED:PASS` | valid prefix up to corruption is recovered | Yes |
-| `NEG:STORE:UNRECOVERABLE_REFUSED:PASS` | a store with no valid superblock that is not blank is not formatted; the boot halts | Host tests only |
+| `NEG:STORE:UNRECOVERABLE_REFUSED:PASS` | a store with no valid superblock and something to keep (a non-zero log head, or a refused read) is not formatted; `init` stops | From 0.54 |
 
 ---
 

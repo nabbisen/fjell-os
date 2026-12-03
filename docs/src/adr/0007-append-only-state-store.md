@@ -115,3 +115,14 @@ store can corrupt records; CRC32 rejection limits replay of corrupt state.
 * **Both mirrors are now written** at each checkpoint of a format.
 * The read goes through `fjell-storaged`, whose `READ_CHUNK` now returns the sector's bytes.
 
+---
+
+## Amended at 0.54, second round (RFC-0.54-001 Amendment 1) — when a store may be formatted
+
+*Appended and dated. It replaces the permission rule and the verdict name that the 0.53 amendment above states.*
+
+* **The permission is "nothing here to keep"** (verdict `NothingToKeep`, formerly `NeverFormatted`): no mirror is valid, no read failed, and the log's first sector is entirely zero. Blank mirrors over a log that holds anything are refused (E-153); a first format cut short before its log is finished by the next boot.
+* **A refusal stops `init`, not the machine** (D11). Its signature is the line `M6: store UNREADABLE: not formatted, boot halted`, with no `M6: persistent store and upgrade foundation ready` and no `TEST:M7` line.
+* **Nothing repairs a `Degraded` store.** Both mirrors are written at a format and at no other time.
+* **A kept store prints no `M6: block write ok`**, which follows a store's first write. On every boot after the first, `M6: boot-control mirror valid` is what shows that block writes work.
+

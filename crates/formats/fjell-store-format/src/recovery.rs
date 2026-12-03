@@ -152,7 +152,7 @@ pub struct LogScan {
 /// What recovery makes of the store as a whole.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// Both mirrors agree (or one was never written), the whole committed log checks out, nothing follows it.
+    /// Both mirrors agree (or one is blank), the whole committed log checks out, nothing follows it.
     Healthy,
     /// Usable, and nothing committed was lost, but something was ignored: an uncommitted tail, or a stale mirror.
     Recovered,
