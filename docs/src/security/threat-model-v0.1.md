@@ -192,13 +192,16 @@ append-only state store.
 - The store record format carries a CRC32 over the header's covered fields
   and the payload, computed by `RecordHeader::seal` at
   `RECORD_HEADER_VERSION` **2** (0.53).
-- A pure function, `fjell_store_format::recovery`, verifies that checksum,
-  selects between the two superblock mirrors by generation, ignores a
-  partial tail and recovers the valid prefix. **Nothing in the running
-  system calls it, so the node performs no such rejection** — `init`
-  formats the store on every boot without reading it, and superblock
-  mirror B is never written (**E-149**, tracked 0.54). This is a property
-  of the format crate; it is not an enforcement this boundary provides.
+- Since 0.54 `init` reads both superblock mirrors and the log through
+  `fjell_store_format::recovery` before writing any of the store. It formats
+  only a store whose two mirror sectors are entirely zero; it leaves any other
+  readable store as found; and where no superblock is valid and the store is not
+  blank it **refuses and halts**. Both mirrors are written at a format.
+- **What this does not provide.** CRC32 detects accidental damage, not
+  tampering. Whoever can zero the two mirror sectors gets the store formatted,
+  log included. Nothing yet replays the log, so a rejected record is reported,
+  not acted on. No boot tier starts on a damaged disk: the evidence is host
+  tests (RFC-0.54-001).
 - The capability required to invoke `storaged`'s store operations is
   tracked in `fjell-service-api` but is a service-level IPC guard,
   not a kernel capability check.

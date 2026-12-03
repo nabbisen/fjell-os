@@ -31,8 +31,8 @@ channel and records gaps.
 | IPC denied | No | No | No | No | No | No rejection audit | RFC 031 + 041 |
 | MMIO denied | No | No | No | No | No | `mmio_map` has no enforcement | RFC 035 + 041 |
 | DMA revoked | Partial | No | No | No | No | No quarantine-state event | RFC 036 + 041 |
-| Store corruption detected | No | No | No | No | **No** | Nothing detects it: the checksum and the recovery policy exist in `fjell-store-format` as a pure function the boot does not call (E-149), so no channel can carry an event no code produces | RFC 041 |
-| Store recovery completed | No | No | No | No | **No** | No recovery is ever performed, so there is nothing to report; `init` prints `M6: store formatted or recovered` on a path that can only format | RFC 041 |
+| Store corruption detected | No | No | No | No | **No** | Since 0.54 `init` detects it at boot and says so **on the console only**; none of these four channels carries it | RFC 041 |
+| Store recovery completed | No | No | No | No | **No** | Since 0.54 `init` reports what it recovered **on the console only** (the `store:` lines); nothing is repaired and none of these four channels carries it | RFC 041 |
 | Invalid release rejected | Yes (verifyd) | Yes | No | Yes | Partial | snapshot does not record rejection | RFC 041 |
 | Invalid policy rejected | No | No | No | No | No | cap-broker has no rejection audit | RFC 040 + 041 |
 | Rootfs digest mismatch | Yes (verifyd) | Yes | Yes | Yes | Yes | — | — |

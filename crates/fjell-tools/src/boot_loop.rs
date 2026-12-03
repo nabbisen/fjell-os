@@ -31,11 +31,14 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// `init` prints this when its M6 section (device, storaged, the six block writes, the
+/// `init` prints this when its M6 section (device, storaged, the seven block writes of a blank disk, the
 /// upgrade foundation) has finished.
 const M6_DONE: &str = "M6: persistent store and upgrade foundation ready";
 /// `init`'s own message at each of the guarded block writes; `sys_exit(1)` follows.
 const M6_ERROR: &str = "M6: block I/O error";
+/// `init` refused to format a store it could not read and halted (RFC-0.54-001 D1). A deliberate stop, which without this line would
+/// be counted as a `Timeout` -- a hang. (`fjell_init::store_boot::said::REFUSED`.)
+const M6_REFUSED: &str = "M6: store UNREADABLE: not formatted, boot halted";
 /// What the kernel prints when `init` exits non-zero.
 const M7_FAIL: &str = "TEST:M7:FAIL";
 
@@ -44,7 +47,7 @@ const M7_FAIL: &str = "TEST:M7:FAIL";
 pub enum Verdict {
     /// `init` finished M6.
     Pass,
-    /// `init` reported a block I/O error or the kernel reported the unclean exit.
+    /// `init` reported a block I/O error or refused the store, or the kernel reported the unclean exit.
     Fail,
     /// QEMU's output ended before either (it exited, or rejected an option).
     Eof,
@@ -57,7 +60,7 @@ pub fn classify(text: &str) -> Option<Verdict> {
     if text.contains(M6_DONE) {
         return Some(Verdict::Pass);
     }
-    if text.contains(M6_ERROR) || text.contains(M7_FAIL) {
+    if text.contains(M6_ERROR) || text.contains(M6_REFUSED) || text.contains(M7_FAIL) {
         return Some(Verdict::Fail);
     }
     None
@@ -277,6 +280,19 @@ mod tests {
         );
         assert_eq!(
             classify("TEST:M7:FAIL (init did not exit cleanly)"),
+            Some(Verdict::Fail)
+        );
+    }
+
+    #[test]
+    fn a_refused_store_is_a_fail_not_a_hang() {
+        let said = include_str!("../../services/fjell-init/src/store_boot.rs");
+        assert!(
+            said.contains(&format!("pub const REFUSED: &str = \"{M6_REFUSED}\";")),
+            "init no longer says what this classifier looks for"
+        );
+        assert_eq!(
+            classify(&format!("store: verdict: UNRECOVERABLE\n{M6_REFUSED}\n")),
             Some(Verdict::Fail)
         );
     }

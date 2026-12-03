@@ -140,13 +140,13 @@ DmaRegion capability ABI lands in v0.2 (RFC 036).
 
 ## Category: STORE
 
-**Enforcement status:** the four markers below are **specified and unemitted.**
-Nothing in the tree produces any of them, and `tests/qemu/profiles/store.toml`
-says so in its own `not_gated_reason` (`release_gated = false`). The
-`v0.1.x testable` column means a marker *could* be observed at v0.1.x — never
-that it is. 0.53 gave the format crate the record checksum and a pure recovery
-policy; **the boot path does not use them** (E-149), so there is as yet no
-store-corruption rejection for a scenario to watch.
+**Enforcement status (0.54, RFC-0.54-001):** `init` reads the store before
+writing any of it and prints a marker below when it **finds** such a store.
+**No tier observes any of them:** every profile run starts on a blank disk, which
+earns none, and `tests/qemu/profiles/store.toml` is still
+`release_gated = false`. What stands behind them today is `fjell-init`'s host
+tests. The fifth row is new at 0.54 (D4) and is not yet in that profile's
+`expected_markers`.
 
 > **Corrected 2026-12-02, at the 0.53.0 cut (E-148).** This block read
 > *"Testable at v0.1.2. Store corruption rejection **is part of** the M5 + M6
@@ -161,6 +161,7 @@ store-corruption rejection for a scenario to watch.
 | `NEG:STORE:PARTIAL_TAIL_IGNORED:PASS` | partial tail record is not replayed | Yes |
 | `NEG:STORE:BAD_SUPERBLOCK_MIRROR_REJECTED:PASS` | corrupt superblock mirror is not selected | Yes |
 | `NEG:STORE:VALID_PREFIX_RECOVERED:PASS` | valid prefix up to corruption is recovered | Yes |
+| `NEG:STORE:UNRECOVERABLE_REFUSED:PASS` | a store with no valid superblock that is not blank is not formatted; the boot halts | Host tests only |
 
 ---
 

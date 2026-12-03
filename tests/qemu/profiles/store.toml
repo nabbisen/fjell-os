@@ -5,9 +5,9 @@
 # is part of the M5 baseline" -- which contradicted `not_gated_reason` five
 # lines below, in this same file, for every milestone since the profile was
 # written. There was no recovery path at all until 0.53, and the one 0.53 added
-# is a pure function the boot does not call (E-149). What is true: these four
-# markers are a specification of what a scenario must one day print, and
-# nothing prints them yet.
+# is a pure function the boot does not call (E-149). Since 0.54 (RFC-0.54-001)
+# `init` calls it and prints these markers for the store it finds; no scenario
+# yet gives a boot a damaged one.
 
 name             = "store"
 timeout_secs     = 60
