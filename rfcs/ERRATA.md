@@ -10751,6 +10751,49 @@ which is history removes the disagreement instead of detecting it, and needs no 
   which the artefact shows the weakest run it can find. **0.54 candidate:** cite the newest run that
   ran the QEMU tiers, or name both runs and label each.
 
+## E-152 — a won race in the release workflow is reported as a failed release, because one condition is "nothing to do" on one path and a refusal on the other
+
+- **Found 2026-12-03 by the architect**, at the 0.53.0 cut, when the tag push's own release run went
+  red **after** the Release had already been published correctly by a different run.
+- **RFC:** none — an instrument (`release-preflight`'s precondition 6, and `release.yml`'s concurrency group).
+- **Nothing over-claims here, which is why this entry is about a reported outcome and not a drift.**
+  `release.yml` anticipates the race exactly: *"Two triggers for one commit must not race into two
+  Releases, so the group is the COMMIT … The loser queues and then finds the Release already made
+  (precondition 6, or \"nothing to do\" for a `workflow_run`)."* What no document says is that the
+  first of those two outcomes is **exit 1** — a red workflow run, and a failure notification, for a
+  release that **succeeded**.
+- **Measured at this cut:**
+
+  | Run | Trigger | Outcome |
+  |---|---|---|
+  | `47012096804` | `workflow_run`, CI concluding on `fed3f408` | **success — published the Release** at 01:39:15 UTC |
+  | `47012307756` | the tag push, 86 seconds later | queued behind it on the commit's group, then **`precondition 6: a Release already exists for 0.53.0`**, exit 1 |
+
+- **The asymmetry is two lines of one tool.** `release_preflight.rs:491` answers the identical
+  condition with *"a Release already exists for {tag}: published already, nothing to do"* at **exit
+  0** on the `--resolve` path; `:128` makes it a precondition **failure** on the tag-named path. No
+  document states why the difference is right, and the safety property the refusal exists for — *a
+  re-run must not duplicate or overwrite it* — is delivered by **declining to write**, not by the exit
+  status.
+- **Why this is the ordinary case and not a freak ordering.** Whenever CI concludes shortly before the
+  tag is pushed, that same CI completion has already started a `workflow_run` release run; the
+  commit's concurrency group runs it first; it publishes; and the tag-push run is left to refuse. So
+  the operator's **normal** signal for a healthy release of this shape is a red X — while the one
+  genuinely alarming case, a tag whose version already has a Release **at a different commit**, is
+  reported in the same words and the same colour. The project's rule is that a failure mode invisible
+  to the operator must be made visible; this is the inverse fault, an alarm that fires when nothing is
+  wrong, and its cost is that it teaches the reader to discount the alarm.
+- **E-151's mirror image, filed at the same cut.** One instrument called a run that never happened a
+  **PASS**; this one calls a release that completed a **FAILURE**. Same class — *the reported outcome
+  is not the outcome* — now once in each direction on the release path.
+- **Remedy, for 0.54.** Decide by **commit**, not by existence: a Release for this tag at the tag's
+  **own** commit is *published already, nothing to do* (exit 0, naming the run that made it); a
+  Release for this tag at a **different** commit keeps today's refusal, which is where *must not
+  duplicate or overwrite* actually belongs. Both paths then agree, the refusal keeps the property it
+  was written for, and a red `release` run goes back to meaning a release that did not happen.
+- **Status:** **ACCEPTED** — tracked **0.54**, row 36 of `v1-limitations.md`. Nothing is wrong with
+  what shipped: one Release, correct contents, no duplicate, both crates published.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -10944,3 +10987,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-149 **the boot formats the state store on every boot without reading it, so recovery protects the module and not the system** — 0.53 made *"never destroy what you cannot parse"* unexpressible in `recovery.rs` (no write method; formatting permitted only when both mirrors are entirely zero), but `init` writes superblock A and the first log sector unconditionally, every boot, without reading them, so a damaged store is overwritten before anything looks at it. Mirror B is never written at all. The remedy is named: read first, format only on the verdict's own `may_format()`, print the report either way, write both mirrors | 0.54 | ACCEPTED (v1.0 limitation) |
 | E-150 **the boot writes a test pattern to the log's first sector, and fixing E-149 alone turns that into an unbootable store** — `init` writes a 512-byte ramp to LBA 193 to prove the block path works; LBA 193 is `LBA_LOG_START`, spelled as a literal rather than the constant, and the log's first record is written there three statements later. Today the ramp is overwritten in the same boot and an interrupted boot is erased by the next unconditional format — one defect hiding behind another. Once E-149's remedy makes `init` read first, that interrupted boot leaves garbage at the log head, recovery reads `BadMagic`, `may_format()` is false, and the node correctly refuses to proceed from a smoke test's leftovers. The two are one change | 0.54 | ACCEPTED (v1.0 limitation) |
 | E-151 **the trust report's host-test line read "0 passed, 0 failed  [PASS]", because its verdict was computed from the absence of failures** — `trust_report.rs` ran `cargo test --workspace --lib` without the `--features fjell-sxt-crypto/crypto-profile-development` that Gate 1's derived argv carries, so the command hit a deliberate `compile_error!`, parsed **0** `test result:` lines, and `if failed == 0 { "PASS" }` reported a pass; `o.status` was never read. 1,239 host tests across 62 targets exist and the artefact named *trust report* reported none of them. Gate 6 checks the report has six sections, not that one is true. Fixed at 0.53: the derived argv, the exit status read, and a pure `host_test_line` that answers `UNKNOWN` for a run that did not happen — mutation-proved in both directions | 0.53 | CLOSED |
+| E-152 **a won race in the release workflow is reported as a failed release** — `release.yml` serializes two triggers for one commit on the commit's own concurrency group, and at 0.53.0 the `workflow_run` run published the Release while the tag-push run, queued behind it, exited 1 with *"precondition 6: a Release already exists"*. One Release, correct contents, no duplicate — and a red run with a failure notification for a release that succeeded. The identical condition is *"published already, nothing to do"* at exit 0 on the `--resolve` path (`release_preflight.rs:491`) and a precondition failure on the tag path (`:128`), with no stated reason; the safety property is delivered by declining to write, not by the exit status. E-151's mirror image at the same cut — one instrument called a run that never happened a PASS, this one calls a completed release a FAILURE. Remedy: decide on the tag's commit, so the same commit is *nothing to do* and a different commit keeps the refusal | 0.54 | ACCEPTED (v1.0 limitation) |
