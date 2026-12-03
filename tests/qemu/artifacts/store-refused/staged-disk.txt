@@ -1,0 +1,11 @@
+case = both-mirrors-rejected
+verdict declared by the case = UNRECOVERABLE
+verdict read back from the image = UNRECOVERABLE
+sha256 of sector 65 = e7fdd35045c1ded1794494b77913419e5f9e42582ec8e36b5b8648e62e95f17f
+sha256 of sector 129 = e7fdd35045c1ded1794494b77913419e5f9e42582ec8e36b5b8648e62e95f17f
+sha256 of sector 193 = 54e8759f44af8f257daf8761f013901a45ef4882359201d0c937a6271a1f8211
+what the pre-check read:
+  store: superblock A: REJECTED, checksum mismatch; left as found, not used
+  store: superblock B: REJECTED, checksum mismatch; left as found, not used
+  store: no superblock is valid and the log's first sector is NOT empty, so there is something here to lose: nothing was modified, and formatting is NOT permitted
+  store: verdict: UNRECOVERABLE

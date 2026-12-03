@@ -1,0 +1,4 @@
+NEG:STORE:UNRECOVERABLE_REFUSED:PASS
+M6: store UNREADABLE: not formatted, boot halted
+M6: persistent store and upgrade foundation ready    [absent: no console line may contain this text]
+TEST:M7    [absent: no console line may contain this text]

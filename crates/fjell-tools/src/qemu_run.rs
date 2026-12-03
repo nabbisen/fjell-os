@@ -68,11 +68,10 @@ pub struct Profile {
     /// RFC-0.29-001 D5: `true` unless the profile's own `.toml` says
     /// otherwise. A category can be swept into derived scope (D1) while
     /// still being explicitly excluded from what a release blocks on —
-    /// `store` has marker specifications but no emitting scenario yet
-    /// (`v1-limitations.md`), and is expected to run and fail honestly
-    /// rather than being silently skipped. (`upgrade` was the other half of
-    /// this comment until RFC-0.35-001 gave it a real emitting scenario and
-    /// set this `true`.) The loader requires `not_gated_reason` whenever
+    /// such a category runs and fails honestly rather than being silently
+    /// skipped. No profile in the tree opts out today (`upgrade` stopped at
+    /// RFC-0.35-001, `store` at RFC-0.54-001, each when it got a scenario
+    /// that could fail). The loader requires `not_gated_reason` whenever
     /// this is `false` — there is no way to opt out without also saying
     /// why, in the one file a reader checking this category will already
     /// have open.
@@ -481,7 +480,7 @@ impl ArtifactDir {
     /// therefore not written, therefore never committed, therefore absent.** Keying on being gated lets a gated profile write
     /// its own first copy, which a human then commits -- the files exist because the mechanism wrote them, never because anyone
     /// seeded them. Keying on *already committed* as well keeps the one case the new rule alone would regress: a profile that
-    /// is **not** gated but whose files are tracked (`store`) keeps being refreshed in place rather than silently going stale.
+    /// is **not** gated but whose files are tracked keeps being refreshed in place rather than silently going stale.
     ///
     /// The file-presence sample is taken *before* creating anything, and on `expected-markers.txt` rather than on the
     /// directory: the directory is the wrong test, because this run creates it, so a second run of the same ungated milestone
@@ -1810,10 +1809,10 @@ pub struct CategoryInfo {
 /// a structural exclusion that does not grow as new single-QEMU profiles
 /// are added, unlike a name a person must remember to list.
 ///
-/// Every remaining profile is included, gated or not (D5): `store` and
-/// `upgrade` are swept in like any other category, distinguished only by
-/// their own `release_gated = false` — the derivation does not special-
-/// case them by name.
+/// Every remaining profile is included, gated or not (D5): one with
+/// `release_gated = false` is swept in like any other category,
+/// distinguished only by that field — the derivation does not special-
+/// case anything by name.
 pub fn discover_negative_categories() -> Result<Vec<CategoryInfo>, String> {
     discover_negative_categories_at(Path::new("."))
 }
@@ -2381,7 +2380,7 @@ mod discover_tests {
     }
 
     #[test]
-    fn discover_negative_categories_excludes_fleet_demo_includes_store_upgrade() {
+    fn discover_negative_categories_excludes_fleet_demo_and_includes_the_store_tiers_gated() {
         let cats = discover_negative_categories_at(&test_workspace_root())
             .expect("discover should succeed against the real tree");
         let names: Vec<&str> = cats.iter().map(|c| c.name.as_str()).collect();
@@ -2389,11 +2388,12 @@ mod discover_tests {
             !names.contains(&"fleet-demo"),
             "fleet-demo is multi_node, must be excluded"
         );
-        assert!(names.contains(&"store"));
         assert!(names.contains(&"upgrade"));
-        let store = cats.iter().find(|c| c.name == "store").unwrap();
-        assert!(!store.release_gated);
-        assert!(store.not_gated_reason.is_some());
+        // RFC-0.54-001 R15: all three can fail, so all three block a release.
+        for name in ["store", "store-tail", "store-refused"] {
+            let c = cats.iter().find(|c| c.name == name).expect(name);
+            assert!(c.release_gated && c.not_gated_reason.is_none(), "{name}");
+        }
     }
 
     #[test]
@@ -2489,7 +2489,7 @@ mod discover_tests {
         second.write_summary("result-summary.txt", b"FAIL\n");
         assert!(!dir.join("result-summary.txt").exists());
 
-        // A profile that is not gated but whose summaries are already committed (`store`) keeps being refreshed in place.
+        // A profile that is not gated but whose summaries are already committed keeps being refreshed in place.
         fs::write(dir.join("expected-markers.txt"), b"TEST:X:PASS").unwrap();
         let third = ArtifactDir::for_run(&name, false);
         assert!(third.writes_summaries);

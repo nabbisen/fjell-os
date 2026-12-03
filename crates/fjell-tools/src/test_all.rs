@@ -21,10 +21,8 @@
 //!
 //! Tiers 4 and 5 are skipped when `--no-qemu` is passed or when
 //! `qemu-system-riscv64` is not on `PATH`. A category not release-gated
-//! (`store` today — RFC-0.29-001 D5; `upgrade` was the other half of this
-//! comment until RFC-0.35-001 gave it a real emitting scenario) still runs
-//! in tier 5; its result is reported but excluded from the tier's pass/fail
-//! count.
+//! (RFC-0.29-001 D5; none today) still runs in tier 5; its result is
+//! reported but excluded from the tier's pass/fail count.
 //!
 //! ## Output layout
 //!
@@ -227,7 +225,7 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
     // RFC-0.29-001 R3/§6: the negative categories are derived from
     // `tests/qemu/profiles/*.toml`, not enumerated here — see
     // `qemu_run::discover_negative_categories`'s own doc-comment for why
-    // `fleet-demo` is excluded and `store`/`upgrade` are not.
+    // `fleet-demo` is excluded and a profile that is not release-gated is not.
     let neg_categories = match qemu_run::discover_negative_categories() {
         Ok(cats) => cats,
         Err(e) => {
@@ -327,8 +325,8 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
     // ── Write summary ────────────────────────────────────────────────────────
     // A tier counts toward PASS/FAIL only if it neither skipped (never ran)
     // nor opted out of release gating (RFC-0.29-001 D5: ran for real, but
-    // its outcome — `store` today — is a known, disclosed gap, not a
-    // regression to block a release on).
+    // its outcome is a known, disclosed gap, not a regression to block a
+    // release on).
     fn counts_toward_gate(r: &TierResult) -> bool {
         r.skip_note.is_none() && r.not_gated_reason.is_none()
     }

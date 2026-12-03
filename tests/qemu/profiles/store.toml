@@ -1,31 +1,23 @@
-# Negative-test profile: store
-# Tests for RFC-v0.1.x-003 (RFC 026) store corruption/recovery rejection.
-# Corrected 2026-12-02 at the 0.53.0 cut (E-148). These two lines read "the
-# store recovery path is in user-space and the CRC32 / partial-tail rejection
-# is part of the M5 baseline" -- which contradicted `not_gated_reason` five
-# lines below, in this same file, for every milestone since the profile was
-# written. There was no recovery path at all until 0.53, and the one 0.53 added
-# is a pure function the boot does not call (E-149). Since 0.54 (RFC-0.54-001)
-# `init` calls it and prints these markers for the store it finds; no scenario
-# yet gives a boot a damaged one.
+# Negative-test profile: store (RFC-v0.1.x-003 / RFC 026; gated since 0.54, RFC-0.54-001 D9, R15).
+#
+# The runner powers the machine on with a store already damaged: superblock mirror B
+# rejected, and the second of two committed records corrupt. `init` must select
+# mirror A, reject the record, recover the one before it, say so, and keep the store.
+#
+# With `store-tail` and `store-refused` this covers the five NEG:STORE markers. No
+# single disk can earn all five: it has one superblock selection and one end of one log.
+# A host test (fjell-tools `staged_disk`) holds each of the three profiles' NEG:STORE
+# markers to exactly what init's own logic prints for that disk.
 
 name             = "store"
 timeout_secs     = 60
+staged_disk      = "rejected-mirror-corrupt-record"
 expected_markers = [
-    "NEG:STORE:CORRUPT_RECORD_REJECTED:PASS",
-    "NEG:STORE:PARTIAL_TAIL_IGNORED:PASS",
     "NEG:STORE:BAD_SUPERBLOCK_MIRROR_REJECTED:PASS",
+    "NEG:STORE:CORRUPT_RECORD_REJECTED:PASS",
     "NEG:STORE:VALID_PREFIX_RECOVERED:PASS",
+    "M6: existing store kept: DEGRADED",
+    "M6: persistent store and upgrade foundation ready",
 ]
 extra_args       = []
-
-# RFC-0.29-001 D5: not release-gated -- running it fails honestly rather than
-# placeholder-passing. It is still derived into scope (D1) and runs like any
-# other category; only its result is excluded from release gating.
-#
-# 0.54 (RFC-0.54-001 stages 3-4): `init` now reads the store and prints these
-# markers when it finds such a store. What is still missing is the **scenario**:
-# the runner recreates the disk blank on every run, so no boot it starts finds a
-# damaged one, and a blank disk earns none of them.
-release_gated    = false
-not_gated_reason = "no scenario yet: init prints these when it finds such a store, but every run starts on a blank disk, which earns none (RFC-0.54-001 stage 5)"
+release_gated    = true

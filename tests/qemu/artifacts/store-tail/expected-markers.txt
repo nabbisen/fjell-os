@@ -1,0 +1,4 @@
+NEG:STORE:PARTIAL_TAIL_IGNORED:PASS
+NEG:STORE:VALID_PREFIX_RECOVERED:PASS
+M6: existing store kept: recovered
+M6: persistent store and upgrade foundation ready

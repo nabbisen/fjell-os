@@ -1,0 +1,11 @@
+case = uncommitted-tail
+verdict declared by the case = RECOVERED
+verdict read back from the image = RECOVERED
+sha256 of sector 65 = debc850269971e532428ad5c14f290807ddbc93a3261f3a6c0ccfb711cd01140
+sha256 of sector 129 = debc850269971e532428ad5c14f290807ddbc93a3261f3a6c0ccfb711cd01140
+sha256 of sector 193 = 4ab18cdef0cca3726048e85599c35535ed979a5600be7fb969a61c1558f588db
+what the pre-check read:
+  store: superblock A: valid, generation 2, selected
+  store: superblock B: valid, generation 2, same as A (identical); not used
+  store: log: 1 record(s) recovered (seq 1..1); after the commit point (seq 1) the bytes at 29 are not a record, checksum mismatch: ignored, left as found
+  store: verdict: RECOVERED

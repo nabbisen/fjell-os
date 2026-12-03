@@ -1,11 +1,15 @@
 use super::*;
+use crate::qemu_run::load_profile;
+use fjell_init::store_boot::{Storaged, boot_store, marker};
+use fjell_storaged::{BlockDevice, Session};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 /// A blank image as the runner makes one, gone again when the test ends.
-pub(crate) struct Blank(pub PathBuf);
+struct Blank(PathBuf);
 
 impl Blank {
-    pub(crate) fn new(tag: &str) -> Self {
+    fn new(tag: &str) -> Self {
         let path =
             std::env::temp_dir().join(format!("fjell-staged-{}-{tag}.img", std::process::id()));
         File::create(&path)
@@ -67,4 +71,100 @@ fn an_unknown_case_or_a_missing_image_is_refused() {
 fn the_record_of_a_case_is_the_same_every_time() {
     let (a, b) = (Blank::new("same-a"), Blank::new("same-b"));
     assert_eq!(stage(&a.0, CASES[0].name), stage(&b.0, CASES[0].name));
+}
+
+/// A staged image in memory, behind `storaged`'s own session.
+struct Node {
+    session: Session,
+    disk: Ram,
+}
+
+struct Ram(Vec<Sector>);
+
+impl BlockDevice for Ram {
+    fn write_sector(&mut self, lba: u64, data: &Sector) -> bool {
+        self.0[lba as usize] = *data;
+        true
+    }
+    fn read_sector(&mut self, lba: u64, out: &mut Sector) -> bool {
+        *out = self.0[lba as usize];
+        true
+    }
+}
+
+impl Storaged for Node {
+    fn call(&mut self, label: usize, w: [usize; 4]) -> Option<(usize, [usize; 4])> {
+        let r = self
+            .session
+            .handle((label | (4 << 16), w[0], w[1], w[2], w[3]), &mut self.disk);
+        Some((r.tag, r.words))
+    }
+}
+
+/// What `init`'s store logic prints over the image a case stages.
+fn printed_over(case: &str) -> String {
+    let image = Blank::new(&format!("boot-{case}"));
+    stage(&image.0, case).unwrap();
+    let bytes = std::fs::read(&image.0).unwrap();
+    let sectors = bytes
+        .chunks_exact(SECTOR_BYTES)
+        .map(|c| c.try_into().unwrap())
+        .collect();
+    let mut node = Node {
+        session: Session::new(),
+        disk: Ram(sectors),
+    };
+    let mut out = String::new();
+    boot_store(&mut node, &mut out);
+    out
+}
+
+/// **R15.** Every staged profile is gated and asserts exactly the `NEG:STORE` markers its own disk earns, and between them they assert
+/// all five. A profile that listed fewer would let a marker go missing unnoticed; one that listed another's could not pass.
+#[test]
+fn each_staged_profile_asserts_exactly_what_its_disk_earns_and_together_all_five() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut asserted = BTreeSet::new();
+    let mut staged = Vec::new();
+    for entry in std::fs::read_dir(root.join("tests/qemu/profiles")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "toml") {
+            continue;
+        }
+        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        let p = load_profile(&root, &name).unwrap();
+        let Some(case) = &p.staged_disk else {
+            continue;
+        };
+        assert!(p.release_gated, "{name} is staged and not gated");
+        let out = printed_over(case);
+        let earned: BTreeSet<&str> = out
+            .lines()
+            .filter(|l| l.starts_with("NEG:STORE:"))
+            .collect();
+        let listed: BTreeSet<&str> = p
+            .expected_markers
+            .iter()
+            .map(String::as_str)
+            .filter(|m| m.starts_with("NEG:STORE:"))
+            .collect();
+        assert_eq!(listed, earned, "{name} (case {case}):\n{out}");
+        for m in &p.expected_markers {
+            if m.starts_with("M6: existing store") || m.starts_with("M6: store ") {
+                assert!(out.lines().any(|l| l == m), "{name} asserts `{m}`:\n{out}");
+            }
+        }
+        asserted.extend(listed.into_iter().map(String::from));
+        staged.push(name);
+    }
+    let all: BTreeSet<String> = [
+        marker::BAD_SUPERBLOCK_MIRROR_REJECTED,
+        marker::CORRUPT_RECORD_REJECTED,
+        marker::PARTIAL_TAIL_IGNORED,
+        marker::VALID_PREFIX_RECOVERED,
+        marker::UNRECOVERABLE_REFUSED,
+    ]
+    .map(String::from)
+    .into();
+    assert_eq!(asserted, all, "from {staged:?}");
 }

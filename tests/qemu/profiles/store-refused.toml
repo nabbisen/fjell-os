@@ -1,0 +1,22 @@
+# Negative-test profile: store-refused (RFC-0.54-001 D1, D9, D11, R15).
+#
+# The runner powers the machine on with both superblock mirrors rejected over a log
+# that holds a record. `init` must format nothing, say why, and stop.
+#
+# A refused node's signature (D11) is the refusal line **and the absence** of the M6
+# completion line and of any TEST:M7 line: the machine does not stop, so services
+# started before M6 keep printing their own PASS lines. The run ends at its timeout.
+
+name             = "store-refused"
+timeout_secs     = 60
+staged_disk      = "both-mirrors-rejected"
+expected_markers = [
+    "NEG:STORE:UNRECOVERABLE_REFUSED:PASS",
+    "M6: store UNREADABLE: not formatted, boot halted",
+]
+expect_absent    = [
+    "M6: persistent store and upgrade foundation ready",
+    "TEST:M7",
+]
+extra_args       = []
+release_gated    = true

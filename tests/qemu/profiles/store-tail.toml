@@ -1,0 +1,17 @@
+# Negative-test profile: store-tail (RFC-0.54-001 D9, R15).
+#
+# The runner powers the machine on with one committed record followed by an append
+# that was cut short. `init` must ignore the tail, recover the committed record, say
+# so, and keep the store.
+
+name             = "store-tail"
+timeout_secs     = 60
+staged_disk      = "uncommitted-tail"
+expected_markers = [
+    "NEG:STORE:PARTIAL_TAIL_IGNORED:PASS",
+    "NEG:STORE:VALID_PREFIX_RECOVERED:PASS",
+    "M6: existing store kept: recovered",
+    "M6: persistent store and upgrade foundation ready",
+]
+extra_args       = []
+release_gated    = true

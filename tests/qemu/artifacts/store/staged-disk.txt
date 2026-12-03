@@ -1,0 +1,11 @@
+case = rejected-mirror-corrupt-record
+verdict declared by the case = DEGRADED
+verdict read back from the image = DEGRADED
+sha256 of sector 65 = ca8d0d2232238de14ba43cfa8f51f2e737d31e0c8830e05d4c36f1ecda09e0f9
+sha256 of sector 129 = 29a0959f02f2f995b11c34705561e8f1f1973cb6577aec90b3013a2d82fd83db
+sha256 of sector 193 = bb142870c7be76391a89c5152def518a96e40150d10a50fc3c24da210d21bc21
+what the pre-check read:
+  store: superblock A: valid, generation 2, selected
+  store: superblock B: REJECTED, checksum mismatch; left as found, not used
+  store: log: 1 valid record(s) recovered (seq 1..1); record 2 (committed) REJECTED at byte 29, checksum mismatch; it and all that follows are left as found, not used
+  store: verdict: DEGRADED

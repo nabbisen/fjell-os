@@ -37,3 +37,6 @@ fjell-store-format  = { path = "../formats/fjell-store-format" }
 # RFC-0.38-001 R6: one test checks the host recomputation against the in-tree
 # implementation on the real prebuilt images. Test-only.
 fjell-measure-format = { path = "../formats/fjell-measure-format" }
+# RFC-0.54-001 R15: one test holds each staged profile's markers to what the boot logic itself prints for that disk. Test-only.
+fjell-init           = { path = "../services/fjell-init" }
+fjell-storaged       = { path = "../services/fjell-storaged" }

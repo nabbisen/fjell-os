@@ -21,7 +21,7 @@
 //!
 //! * **release-gated and single-node, or a smoke profile `test-all` runs** -- must have a record. A missing one fails, and says
 //!   the remedy is to *run it* (the writer produces the files) and not to write them.
-//! * **`release_gated = false`** (`store`) -- a record is optional: the profile runs and fails honestly, and `ArtifactDir` keeps a
+//! * **`release_gated = false`** (`store` until 0.54; none today) -- a record is optional: the profile runs and fails honestly, and `ArtifactDir` keeps a
 //!   committed record refreshed. Its absence is not a failure; its presence is not an orphan.
 //! * **`multi_node`** (`fleet-demo`) -- must have a record **or a named waiver with a reason**, so that its absence is *visible in
 //!   the gate's own output* and not a gap by construction. A waiver for a profile that has since gained a record, is not
