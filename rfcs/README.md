@@ -572,8 +572,9 @@ Signed off by the owner; implementation may begin; not yet shipped.
 
 ### 0.54 — The store the boot can finally read (owner authorisation, 2026-12-03)
 
-0.53 built a recovery policy that cannot destroy what it cannot parse, and the boot
-used none of it. This line closes that gap, and its five parts have **one correct
+0.53 built a recovery policy with no way to write, and the boot used none of it --
+and the permission it hands out turned out to be wider than the property that was
+claimed of it (**E-153**, found at this line's review). This line closes that gap, and its five parts have **one correct
 order**: the block-path smoke write stops aiming at the log head and `storaged`
 returns the bytes it reads **before** the boot starts reading, because landing the
 boot change alone turns a harmless scribble into a node that refuses to boot
@@ -586,9 +587,17 @@ accepted and named — a node with an unreadable store will not come up by itsel
 because the alternative destroys the only copy of the evidence at the moment someone
 needs it.
 
+**Stages 1-4 landed and were reviewed 2026-12-03; stage 5 did not.** `R8 as written cannot be
+satisfied` -- one powered-on disk yields one selection and one log end, so no number of boots of one
+disk prints all five markers -- and the implementer escalated instead of building something that
+appeared to meet it. **Amendment 1** overturns D7: staging a damaged disk is the **runner's** work,
+before QEMU starts, because the two-boot shape needed something inside the shipped image with the
+authority to destroy the store on command. It also narrows the permission to format to *nothing here
+to keep* (**E-153**), and says what D1's *"halts"* means: `init` stops, the machine does not.
+
 | RFC | Title | Tracks |
 |-----|-------|--------|
-| 0.54-001 | [The boot reads the store before it formats it — and a store it cannot read is not formatted at all](./accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md) — accepted 2026-12-03; **D1 is the owner's ruling** (`Unrecoverable` ⇒ refuse and report, never format); handoff: [`handoffs/`](./handoffs/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it/implementation-handoff.md) | **E-149** and **E-150**, one change in one order; the `store` tier release-gated for the first time |
+| 0.54-001 | [The boot reads the store before it formats it — and a store it cannot read is not formatted at all](./accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md) — accepted 2026-12-03; **D1 is the owner's ruling** (`Unrecoverable` ⇒ refuse and report, never format); handoff: [`handoffs/`](./handoffs/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it/implementation-handoff.md) | **E-149**, **E-150** and **E-153**; the `store` tier release-gated for the first time. Stages 1-4 reviewed and accepted 2026-12-03; **Amendment 1** adds R10-R16 |
 
 ---
 

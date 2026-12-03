@@ -10794,6 +10794,54 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Status:** **ACCEPTED** — tracked **0.54**, row 36 of `v1-limitations.md`. Nothing is wrong with
   what shipped: one Release, correct contents, no duplicate, both crates published.
 
+## E-153 — `may_format()` permits formatting a disk whose log the policy never read, so 0.53's property holds of the code and not of the permission it hands out
+
+- **Found 2026-12-03 by the dev team**, as finding 1 of the RFC-0.54-001 implementation review, and
+  confirmed by the architect at that review. **It is not a defect in that implementation**: it is
+  0.53's rule, which the implementation obeyed exactly as specified, and the implementation is what
+  made it observable.
+- **RFC:** none — the claim is in **E-149's own amendment** (above), `v1-limitations.md` **row 34**
+  and `rfcs/README.md`'s 0.54 narrative, not in an RFC's normative text.
+- **The claim, and the half of it that is false.** All three say 0.53 built a recovery policy that
+  **cannot destroy what it cannot parse**. Of the *code* that is true, and unexpressible otherwise:
+  `SectorSource` has one method, `read_sector`, and no write of any kind, which RFC-0.54-001 D3 keeps
+  so. It is false of the **permission**. `Selection::NeverFormatted` is *"both mirror sectors are
+  entirely zero"* (`recovery.rs:249`); `Verdict::NeverFormatted` is the only verdict whose
+  `may_format()` is true; and `recover()` scans the log **only** under `Selection::Use`
+  (`recovery.rs:186-188`). So on a disk whose two mirror sectors are zero the log is **never read**,
+  `may_format()` is **true**, and a caller that obeys the permission writes over records the policy
+  never looked at. The property the three documents assert of 0.53 does not hold of any caller,
+  however obedient.
+- **Measured, at a real boot**, on RFC-0.54-001 stage 4's kernel (the review's evidence,
+  `manual-boots/zero-mirrors.log` and `.summary.txt`): a blank disk was formatted, the eight bytes
+  `EVIDENCE` were placed in the log's first sector, both mirror sectors were zeroed, and the machine
+  was powered on again. The boot read `store: superblock A: blank (never written)`,
+  `store: superblock B: blank (never written)`, `store: verdict: NEVER-FORMATTED`, formatted, and the
+  eight bytes read back as `00 00 00 00 00 00 00 00`.
+- **A second consequence, same rule.** `recovery.rs` reaches `Selection::Unrecoverable` for *any*
+  mirror pair with no valid member that is not both-zero — including **mirror A torn, mirror B blank,
+  log empty**, which is a first format interrupted before it completed. Nothing parseable is on that
+  disk and nothing committed is lost, yet the node refuses for ever once the boot obeys the verdict
+  (RFC-0.54-001 D1). Here the rule's conservatism is the unrecoverable outcome, not the safe one.
+- **Why it was invisible until now.** Before this line `init` formatted on **every** boot without
+  reading anything (**E-149**), so no caller ever consulted the permission and the gap had no
+  consequence to observe. Making the boot obey the verdict is what turned the rule into the system's
+  behaviour — which is why this entry is filed at the review of the change that fixes E-149 and not
+  against it.
+- **What this is not.** Not a tampering defence and not claimed as one: CRC32 detects accidental
+  damage. Whoever can zero two sectors can still get a store formatted — the remedy below narrows
+  that to *whoever can zero two sectors **and** the log's first sector*, and the threat model says so
+  in those terms (`docs/src/security/threat-model-v0.1.md`, 0.54).
+- **Remedy** — RFC-0.54-001 **Amendment 1, D10**: formatting is permitted when **no mirror is valid,
+  no read failed, and the log's first sector is entirely zero** — *nothing here to keep* rather than
+  *both mirrors are zero*. One rule, read in one place, that fixes both consequences above: it refuses
+  the blank-mirrors-over-a-log disk and permits the interrupted first format. A format writes both
+  mirrors before it writes the log, so no state a completed or interrupted 0.54 format can leave is
+  newly refused by it.
+- **Status:** **OPEN** — tracked **RFC-0.54-001**, to be closed inside 0.54, before the cut. It is
+  deliberately **not** ACCEPTED: the remedy is a condition in one function, and a disk whose log is
+  readable is exactly the state D1 exists to protect.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -10988,3 +11036,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-150 **the boot writes a test pattern to the log's first sector, and fixing E-149 alone turns that into an unbootable store** — `init` writes a 512-byte ramp to LBA 193 to prove the block path works; LBA 193 is `LBA_LOG_START`, spelled as a literal rather than the constant, and the log's first record is written there three statements later. Today the ramp is overwritten in the same boot and an interrupted boot is erased by the next unconditional format — one defect hiding behind another. Once E-149's remedy makes `init` read first, that interrupted boot leaves garbage at the log head, recovery reads `BadMagic`, `may_format()` is false, and the node correctly refuses to proceed from a smoke test's leftovers. The two are one change | RFC-0.54-001 | ACCEPTED (v1.0 limitation) |
 | E-151 **the trust report's host-test line read "0 passed, 0 failed  [PASS]", because its verdict was computed from the absence of failures** — `trust_report.rs` ran `cargo test --workspace --lib` without the `--features fjell-sxt-crypto/crypto-profile-development` that Gate 1's derived argv carries, so the command hit a deliberate `compile_error!`, parsed **0** `test result:` lines, and `if failed == 0 { "PASS" }` reported a pass; `o.status` was never read. 1,239 host tests across 62 targets exist and the artefact named *trust report* reported none of them. Gate 6 checks the report has six sections, not that one is true. Fixed at 0.53: the derived argv, the exit status read, and a pure `host_test_line` that answers `UNKNOWN` for a run that did not happen — mutation-proved in both directions | 0.53 | CLOSED |
 | E-152 **a won race in the release workflow is reported as a failed release** — `release.yml` serializes two triggers for one commit on the commit's own concurrency group, and at 0.53.0 the `workflow_run` run published the Release while the tag-push run, queued behind it, exited 1 with *"precondition 6: a Release already exists"*. One Release, correct contents, no duplicate — and a red run with a failure notification for a release that succeeded. The identical condition is *"published already, nothing to do"* at exit 0 on the `--resolve` path (`release_preflight.rs:491`) and a precondition failure on the tag path (`:128`), with no stated reason; the safety property is delivered by declining to write, not by the exit status. E-151's mirror image at the same cut — one instrument called a run that never happened a PASS, this one calls a completed release a FAILURE. Remedy: decide on the tag's commit, so the same commit is *nothing to do* and a different commit keeps the refusal | 0.54 | ACCEPTED (v1.0 limitation) |
+| E-153 **`may_format()` permits formatting a disk whose log the policy never read** — 0.53's `Selection::NeverFormatted` is *"both mirror sectors are entirely zero"* and `recover()` reads the log only when a superblock is selected, so on a zero-mirror disk the log is never read, `may_format()` is true, and an obedient caller overwrites records nothing parsed. Measured at a boot: eight bytes at the log head read back as zero. The same rule refuses a first format interrupted before it completed, where nothing parseable is on the disk at all. Found at RFC-0.54-001's review, in 0.53's rule and not in that implementation; the remedy is Amendment 1 D10 — format only when no mirror is valid, no read failed, **and** the log's first sector is entirely zero | RFC-0.54-001 | OPEN |

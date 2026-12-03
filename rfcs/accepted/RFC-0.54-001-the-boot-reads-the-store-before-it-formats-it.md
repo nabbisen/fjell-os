@@ -4,7 +4,7 @@
 **Evidence:** file:crates/formats/fjell-store-format/src/lib.rs, file:crates/services/fjell-init/src/main.rs, file:crates/services/fjell-storaged/src/main.rs, file:tests/qemu/profiles/store.toml, marker:store:NEG:STORE:VALID_PREFIX_RECOVERED:PASS
 **Milestone:** 0.54
 **Tracks.** Scope `.git-exclude/handoff/scope-0.54.md` line 1 (a)–(e), authorised 2026-12-03. Closes **E-149** and **E-150**, both ACCEPTED at 0.53 as rows 34 and 35 of `v1-limitations.md`. **D1 is the owner's ruling, made 2026-12-03**, not a recommendation this RFC is still asking for.
-**Errata:** closes E-149 and E-150 if its requirements are met.
+**Errata:** closes E-149, E-150 and E-153 if its requirements are met.
 **Touches (proposed):** `crates/services/fjell-init/src/main.rs` (the store block, ~lines 714–800); `crates/services/fjell-storaged/src/main.rs` (the read reply path, and the thirteen duplicated opcodes at 82–94); `tests/qemu/profiles/store.toml` (markers, `expect_boots`, `release_gated`); a new boot scenario. **No ABI item changes** — `abi-snapshot` must not move, and it is the control.
 **Not in this RFC:** a `seed_disk` profile field; a write method on `SectorSource`; any new named rights set; E-144's remaining publish order; narrowing the slot-0 grant.
 
@@ -131,3 +131,180 @@ grep -n 'expect_boots\|boot_banner\|per_boot_markers' tests/qemu/profiles/reboot
 # the exit code is judged only under expect_shutdown
 sed -n '930,955p' crates/fjell-tools/src/qemu_run.rs
 ```
+
+---
+
+## Amendment 1 — the tier's disk is staged by the runner, and the permission to format is narrowed
+
+**Added 2026-12-03 by the architect, at this line's implementation review (stages 1–4,
+`b9d1439`…`db01856`). Stages 1–4 are accepted. Stage 5 is not: `R8 as I wrote it cannot be
+satisfied`, and the implementer was right to stop at it and escalate rather than build something that
+appeared to meet it. Of what follows, §1–§3 are consequences of requirements and decisions I wrote;
+§4 is a defect in 0.53's rule (E-153); nothing here is a defect in the implementation under review.**
+
+### 1. R8 cannot be satisfied by any number of boots of one disk — the arithmetic
+
+One powered-on disk yields **one `Selection` and one `LogEnd`**, and the five markers do not fit in
+one of those:
+
+* `UNRECOVERABLE_REFUSED` requires that **no** superblock was selected; the other four require that
+  one was. It excludes all four, and the boot that prints it **halts**, so it cannot be followed by
+  another staging step inside the same run.
+* `CORRUPT_RECORD_REJECTED` is `LogEnd::CommittedRecordLost`; `PARTIAL_TAIL_IGNORED` is
+  `LogEnd::UncommittedTail`. A scan ends once, so they are mutually exclusive.
+* `VALID_PREFIX_RECOVERED` requires one of those two, plus a recovered record in front of it.
+
+So the most any single boot can print is **three** (bad mirror + one of the two log ends + valid
+prefix). `store_boot::tests::each_disk_state_says_its_own_outcome_and_only_the_markers_it_earned`
+asserts the exact marker set of eight disk states and is the measurement of this, not an argument
+about it. **R8's "two boots, all five markers" was never reachable.** I wrote it without doing this
+arithmetic, having just established that the state (c) exists for is only reachable across a reset.
+
+### 2. D7 is overturned: staging the disk is the runner's work, not a guest's
+
+D7 said boot 1 stages a damaged store and boot 2 powers on into it, and refused a profile field
+because *"two existing fields already say it"*. That weighed the wrong cost. What the two-boot shape
+actually requires is **something inside the guest with the authority to damage the store on command**
+— and the implementer's escalation names the choice I left unmade: `init` holds the `storaged`
+endpoint and no `Reboot` capability, `neg-test` holds `Reboot` (kernel slot 16, RFC-0.33-001 D15).
+Either answer is worse than the field:
+
+* **A console byte that makes production `init` damage the store** puts a store-destroying trigger in
+  the shipped image, reachable from the serial line. That is the permanent structural cost the design
+  bar weighs against a smaller diff, and it is the kind of trigger whose worst case is unrecoverable.
+* **Giving `neg-test` store-write authority** puts it in the same image (`init` spawns `NEG_TEST`
+  unconditionally at M4) and widens a service that already holds `Reboot` and `LEASE_REVOKE_ANY`.
+
+A harness that writes bytes into a disk file **before QEMU starts** creates no authority anywhere.
+`pre_blk_args` is the precedent and it is mine: at RFC-0.50-003 D5 I ruled that when the runner
+genuinely cannot express a machine state, an **additive** profile field plus a test that every
+existing command line stays byte-identical is the shape to use. This is that case. The staged disk is
+also the *stronger* evidence: the machine powers on with a store already damaged, which is exactly
+the state (c) exists for, instead of inheriting one from a boot of its own.
+
+**D9 — the runner stages the disk.** The profile declares which disk state it wants by name; the
+runner writes those sectors into the image it already creates, before QEMU starts. Profiles stay
+**single-boot**; `expect_boots` is not used for this. `seed_disk`'s refusal in "What this RFC does not
+do" is **withdrawn**, and so is the sentence I added to `Profile::disk`'s doc comment at `1af5a40`
+claiming an earlier boot of the same run is *"the only way a disk state survives to be read at
+power-on"* — it was true of the runner as it stood and false as a general claim, which is the kind of
+sentence that outlives the code it describes.
+
+**D9's own control is free.** Each profile asserts the markers its state earns and no others; if the
+staging silently does nothing, every one of them fails for want of its markers. No extra profile, and
+no profile-level `forbidden_markers` (E-111 refused that, and it stays refused).
+
+### 3. What R3's "halts" means — the question the implementer was right not to answer alone
+
+**D11 — "halts" is `init` stopping, and not the machine stopping.** `init` prints the report and the
+refusal marker, writes nothing, spawns nothing further, and blocks. Services started **before** M6
+keep running and keep printing, and the kernel re-prints earlier milestone `…:PASS` lines on every
+task exit (`check_smoke_pass`, `trap/dispatch.rs:560`) — on a refused boot as on a healthy one. **The
+signature of a refused node is therefore the refusal line plus the absence of
+`M6: persistent store and upgrade foundation ready` and of any `TEST:M7:*` line at all**, and that
+has to be written down where an operator looks, because the last line of the log is not the verdict.
+
+Both ways of stopping the machine are **refused**, and for reasons, not for scope:
+
+* **A `Reboot` capability for `init`** — `PlatformReboot` is a *reset*. A node whose store is
+  unreadable would reset into the same unreadable store for ever, erasing the console evidence D1
+  exists to preserve. The worst case of that trigger is unrecoverable.
+* **`sys_exit`** — the kernel then prints `TEST:M7:FAIL (init did not exit cleanly)`
+  (`trap/dispatch.rs:585`). A deliberate, reported refusal described as an unclean exit is a
+  wrong-but-passing message, which this project counts as a defect rather than a cosmetic.
+
+What the blocking recv **does** give, and what the implementer said was unmeasured: an empty receive
+reaches `block(tasks, sched, cur_id)` (`cap/syscall.rs:784`), so the task is descheduled and a refused
+node burns no CPU. That is answered by the mechanism, not by a measurement. The one gap is its error
+arm — `Err` returns immediately, and a `loop` around it would spin hot, which is the failure the
+comment beside it says it avoids (R16).
+
+### 4. D10 — formatting is permitted when there is nothing to keep, not when both mirrors are zero
+
+This is **E-153**, 0.53's rule and not this implementation's: `may_format()` is true for a disk whose
+log the policy never read, and the implementer measured it destroying eight bytes of a real log at a
+real boot. The same rule refuses, for ever, a first format interrupted before it completed — a disk
+with nothing parseable on it at all.
+
+**The permission becomes one condition with one reading: no mirror is valid, no read failed, and the
+log's first sector is entirely zero.** *Nothing here to keep.* It refuses the zero-mirror disk whose
+log is not empty, and permits the interrupted first format. Because a format writes **both** mirrors
+before it writes the log (R4), no state a 0.54 format can leave — completed or cut short — is newly
+refused by it; and every store written before 0.54 has a non-blank log head, so a legacy store with a
+damaged superblock still refuses, which is correct.
+
+It stays **one** computation in **one** place (D2 is unchanged: no blankness test at the call site,
+and the boot still asks the verdict). The policy stays read-only (D3 unchanged).
+
+### 5. The requirements this adds
+
+**R10.** `recovery` reads the log's first sector whenever **no mirror is valid**, and `may_format()`
+is true only when no mirror is valid, **no read failed**, and that sector is entirely zero. The
+condition exists once; the call site gains no test of its own.
+
+**R11.** The verdict's name, and the outcome text, are **true of every state they cover**.
+`NeverFormatted` is not, once the verdict also covers an interrupted first format — rename it, and
+`said::FORMATTED`'s *"store was blank"* with it. Sweep every document, comment and marker list that
+names the old word; a claim retracted in four places and left in a fifth is this project's own
+recorded mistake.
+
+**R12.** The report distinguishes the two no-valid-mirror states in words: the log's first sector
+empty (nothing to keep, formatting) from not empty (something here to lose, refusing). R5's "one text
+per outcome" extends to this.
+
+**R13.** The `store` tier's disk is staged by the **runner**, before QEMU starts, from a case the
+profile names. Single-boot profiles; `expect_boots` unused here; `Profile::disk`'s doc comment
+corrected to describe what the runner does rather than what is possible.
+
+**R14.** **The staging is proved, not assumed.** Before QEMU starts, the runner reads the staged image
+back through `fjell_store_format::recovery` and refuses to start unless the verdict is the one the
+profile's case names; the staged sectors' digests and that verdict are written into the run's artefact
+directory. A staging bug then fails before the boot, by name, instead of arriving as a missing marker.
+
+**R15.** Staged profiles cover **all five markers** between them, each asserting exactly the markers
+its own disk state earns, each `release_gated = true` with `not_gated_reason` removed. Three states
+suffice — rejected mirror with a corrupt second record; a tail after the commit point; both mirrors
+rejected — and the implementer's names (`store`, `store-tail`, `store-refused`) are good ones. **The
+cost is stated and accepted:** three profiles that wait out their timeout in place of today's one,
+about two minutes added to a `test-all` that takes thirty-five.
+
+**R16.** The refusal's halt cannot spin: if the receive `init` blocks on returns an error, `init`
+stops rather than retrying it in a loop.
+
+**Negative cases, replacing case 4.** Case 4 ("remove boot 1's damage staging") becomes **remove the
+runner's staging step** → every staged profile loses its markers together. And **case 1 is now owed at
+the tier, not only on the host**: breaking `may_format()`'s gate must make a **gated** profile lose
+`UNRECOVERABLE_REFUSED`. That is what *"the tier is not done until at least one disk state makes a
+marker absent when the policy is broken"* asks for, and until D9 it was not askable.
+
+### 6. Findings accepted with no change required
+
+* **A kept store prints no `M6: block write ok`** — correct, and D6's *"the operator's only positive
+  confirmation of the block path"* is true only of a first boot. On every later boot
+  `M6: boot-control mirror valid` is what shows the block path works. Record that where D6 is read.
+* **Nothing repairs a `Degraded` store**, and a second mirror failure then refuses the boot. Out of
+  scope, and it must be **said**: a node can run Degraded indefinitely with no repair path, which is a
+  failure mode invisible to whoever operates it.
+* **The boot-control block is written every boot and read by nothing** — already recorded, dated, in
+  ADR-0009's own correction block (*"and nothing reads one back"*). Not re-filed here, and not in this
+  RFC's scope.
+* **Choices made where this RFC was silent** — nothing of a kept store written; `VALID_PREFIX_RECOVERED`
+  only where a prefix survived something that did not; a blank mirror B is not a rejected one; markers
+  printed by the arm that kept or refused rather than from the verdict beforehand. All four are right,
+  and the last is the one that matters most: a marker printed before the decision would be printed by a
+  boot that then formatted over the damage it named.
+
+### 7. What this amendment does not do
+
+* **It does not reopen D1.** The owner ruled; refuse-and-report stands, and D11 only says what
+  "halts" means.
+* **No `seed_disk`-shaped field that takes a path to a disk image.** The profile names a **case**; a
+  committed 16 MiB image, or a hex blob nobody reads, is not evidence of anything.
+* **No store-write authority anywhere in the guest**, for a test or otherwise.
+* **No repair of a `Degraded` store**, and no log replay. Both are later work, and §6 says so out loud.
+
+### 8. When E-149, E-150 and E-153 close
+
+Not before R10–R16. E-149's own remedy text and `v1-limitations.md` row 34 both name the `store`
+tier's inability to fail as part of the limitation, so the tier is not beside the fix — it is half of
+it. E-153 is 0.53's rule, found here, and closes with D10.

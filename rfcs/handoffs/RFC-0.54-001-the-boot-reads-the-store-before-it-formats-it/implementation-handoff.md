@@ -105,3 +105,82 @@ The review request must carry, as output rather than assertion:
 When the line is complete, hand the architect **one path**: the review request document, with everything above linked from inside it. Not a list of files.
 
 If any stage cannot meet its evidence, say so in the review request with the output that shows it. **A stage honestly reported as incomplete is worth more than five stages asserted as done** — and on this line, an unproven boot path is the one thing the milestone cannot ship.
+
+---
+
+# Round 2 — added 2026-12-03 by the architect, after reviewing stages 1–4
+
+**Read [Amendment 1](../../accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md#amendment-1--the-tiers-disk-is-staged-by-the-runner-and-the-permission-to-format-is-narrowed) in the RFC first.** It holds the decisions; this section holds the work. Where they differ, the RFC wins.
+
+## R2.0 What was reviewed, and what stands
+
+**Stages 1–4 are accepted as implemented.** Verified independently at `db01856`, by running the instruments rather than reading the report: host lib **1257** in 64 targets and bins **1972** (your figures exactly, and the 13 `store_boot::tests` plus `a_refused_store_is_a_fail_not_a_hang` all present in the run log); `consistency-check` **36 subchecks PASS**; `abi-snapshot` **635 items, 0 moved** (R9); `cargo fmt --all --check` clean; `repro-check --skip-build` PASS, 33 identical; every stage that rebuilt a prebuilt re-recorded its baseline in the same commit. The five commits are **not pushed**, and I have not pushed them.
+
+Four things in this work are better than what I asked for, and they should not be undone while you change the code around them:
+
+* The far end of `store_boot`'s tests is **`storaged`'s own `Session`**, not a fake of it.
+* `storaged_declares_no_protocol_opcode_of_its_own` catches a duplicate **by value as well as by name**, carries two controls, and excludes its own test module from the text it scans.
+* `a_refused_store_is_a_fail_not_a_hang` ties the classifier's literal to `init`'s source across crates. That is the E-105 shape closed before it opened.
+* `each_disk_state_says_its_own_outcome_and_only_the_markers_it_earned` asserts the **exact** marker set of eight disk states, so it is a negative test in both directions.
+
+**You were right to stop at R8 and right not to choose who stages.** Both are in Amendment 1 as decisions; neither was yours to make.
+
+## R2.1 The escalation, answered
+
+R8 was unsatisfiable. **D7 is overturned: the runner stages the disk, before QEMU starts** (D9). Profiles stay single-boot. Nothing in the guest gains authority to damage a store — which is the whole reason the field is now preferred to the two-boot shape, and the answer to the question you left open.
+
+Your recommendation (three two-boot profiles) was the right shape with the wrong stager, and your own `boot_disk.py` / `damage.py` were already the right one. **Your profile names are kept:** `store`, `store-tail`, `store-refused`.
+
+## R2.2 The order for this round
+
+| # | What | Requirements | Prebuilt |
+|---|---|---|---|
+| 6 | The permission: *nothing here to keep* — read the log's first sector when no mirror is valid; rename the verdict and the formatted text so both are true of every state they cover; the report says which of the two states it found | R10, R11, R12, E-153 | `fjell-init.bin` (policy is a host crate, but the boot's text changes) |
+| 7 | The halt cannot spin | R16 | `fjell-init.bin` |
+| 8 | The runner stages the disk, and proves it did | R13, R14 | none — host tool only |
+| 9 | Three gated profiles, five markers | R15 | none |
+| 10 | Documents catch up: the threat model's own wording of what the permission now requires; the `Degraded`-is-never-repaired disclosure; ADR-0007/0009 where D6's "only positive confirmation" is read | R11's sweep | none |
+
+Stage 6 before 8: a profile whose expected verdict comes from the old rule would have to be written twice.
+
+## R2.3 Traps in this round
+
+1. **The verdict rename is a sweep, not an edit.** `NEVER-FORMATTED` is in prose, in comments, in `v1-limitations.md`, in your own evidence summaries, and in the threat model. Historical serial logs under `tests/qemu/artifacts/` are **records: do not rewrite them.** Everything else that *asserts* the old word must change. This project has already shipped a retraction that missed its fifth instance.
+2. **`may_format()` must not grow a second reader.** The condition is one expression in `recovery`. If the boot ends up asking "is the log head blank?" anywhere, D2 is broken and E-146's family has a new member.
+3. **The staged image must not be built by the thing it tests.** R14 exists so a staging bug fails *before* QEMU with a name. Write the sectors, read them back through `recovery`, compare the verdict to the one the profile's case declares, and record both the sector digests and the verdict in the artefact directory. If the pre-check and the boot can only ever agree, you have built a mirror, not a test — the thing that must still be able to disagree is the **boot**, which is why mutation 1 is now owed at the tier.
+4. **One QEMU command line, unchanged.** Staging writes to the image file; it adds no QEMU argument. The committed `qemu-command.txt` of every existing profile must stay byte-identical, and the new profiles' must contain nothing new but their own names.
+5. **A refusing profile never prints `M6: persistent store and upgrade foundation ready`** and never produces a `TEST:M7:*` line. It will run to its timeout and the wrapper will exit 124. That is normal for a profile without `expect_shutdown` — do not add one, and do not treat 124 as the failure.
+
+## R2.4 Mutations owed this round
+
+Host rows, each a named RED with its message, as last round:
+
+1. `may_format()` accepts a zero-mirror disk whose log head is **not** zero → the test that measures E-153's own case goes red.
+2. `may_format()` refuses the **interrupted first format** (mirror A rejected, B blank, log head zero) → red. This is the half of D10 that *permits* rather than refuses, and it needs its own test or D10 is only half built.
+3. A read failure treated as a blank sector → red. Unreadable is not zero, and that must not be reachable by one changed condition.
+4. The report's two no-valid-mirror texts collapsed into one → red (R12).
+5. The staging step removed from the runner → **all three profiles lose their markers together** (the replacement for case 4).
+6. `may_format()`'s gate broken at the call → **a gated profile loses `UNRECOVERABLE_REFUSED`** (case 1, now owed at the tier and not only on the host). Run the one profile, not the suite — `run-cost-policy.md` rule 5.
+7. The halt's error arm made to retry → red, or state plainly that it cannot be reached from a host test and show instead that the code has no retry.
+
+A compile error is **INVALID**, not RED. A GREEN row is information: report it.
+
+## R2.5 Also fixed in passing, please
+
+* **`storaged_declares_no_protocol_opcode_of_its_own` scans two hard-coded files**, `main.rs` and `lib.rs`, in a crate that has three (`mod rt;`). An opcode declared in `rt.rs`, or in a module added later, passes. Enumerate the crate's own sources instead, with a control on the count found. An explicit list that drifts from the tree is E-025's and E-125's family, and this one is one file short already.
+
+## R2.6 What I have already done, so you do not
+
+* **E-153** is filed (OPEN, tracked to this RFC), with your `zero-mirrors` boot as its measurement.
+* `v1-limitations.md` rows **34** and **35** now say what landed at 0.54 and what remains; row 34's headline claim is corrected to what 0.53 actually built.
+* `rfcs/README.md`'s 0.54 narrative and Accepted row, and the landing page's open-errata count (**8 accepted, 1 open** — `landing-page` checks this figure against the register).
+* `consistency-check` **36 subchecks PASS** and `doc-links` **974 links** after all of it.
+
+**ERRATA, the CHANGELOG and the RFC's status at the cut remain mine.** E-149, E-150 and E-153 close when R10–R16 are met, not before.
+
+## R2.7 The review request for this round
+
+Same rule: **one path**, everything linked from inside it. Add to §5's list:
+
+7. **The staged disks** — for each profile, the case it names, the sector digests the runner recorded, and the verdict the pre-check derived, from the artefact directory.
+8. **The tier losing a marker** — mutation 6's run, which is the first time in this project's history that a `store`-tier marker can go absent because the policy was broken.
