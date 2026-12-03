@@ -566,10 +566,14 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — none
+## Accepted (accepted/) — 1 file
 
-Nothing is accepted and awaiting a cut. `accepted/README.md` keeps the folder in
-a fresh clone.
+* **RFC-0.54-001** — *The boot reads the store before it formats it, and a store
+  it cannot read is not formatted at all.* Accepted 2026-12-03. Closes **E-149**
+  and **E-150**, which are one change in one order. **D1 is the owner's ruling:**
+  an `Unrecoverable` verdict means refuse and report, never format.
+
+`accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
