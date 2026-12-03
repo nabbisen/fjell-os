@@ -566,14 +566,29 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — 1 file
+## Accepted (accepted/) — 1 RFC
 
-* **RFC-0.54-001** — *The boot reads the store before it formats it, and a store
-  it cannot read is not formatted at all.* Accepted 2026-12-03. Closes **E-149**
-  and **E-150**, which are one change in one order. **D1 is the owner's ruling:**
-  an `Unrecoverable` verdict means refuse and report, never format.
+Signed off by the owner; implementation may begin; not yet shipped.
 
-`accepted/README.md` keeps the folder in a fresh clone when this list is empty.
+### 0.54 — The store the boot can finally read (owner authorisation, 2026-12-03)
+
+0.53 built a recovery policy that cannot destroy what it cannot parse, and the boot
+used none of it. This line closes that gap, and its five parts have **one correct
+order**: the block-path smoke write stops aiming at the log head and `storaged`
+returns the bytes it reads **before** the boot starts reading, because landing the
+boot change alone turns a harmless scribble into a node that refuses to boot
+(**E-149** and **E-150**, one change in one order). It ends with the `store` tier
+**release-gated for the first time** — a tier that has never been able to fail.
+
+**The owner's ruling, made 2026-12-03, is D1:** a store the node cannot read is
+**not formatted**; the node reports what it found and stops. The operational cost is
+accepted and named — a node with an unreadable store will not come up by itself —
+because the alternative destroys the only copy of the evidence at the moment someone
+needs it.
+
+| RFC | Title | Tracks |
+|-----|-------|--------|
+| 0.54-001 | [The boot reads the store before it formats it — and a store it cannot read is not formatted at all](./accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md) — accepted 2026-12-03; **D1 is the owner's ruling** (`Unrecoverable` ⇒ refuse and report, never format); handoff: [`handoffs/`](./handoffs/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it/implementation-handoff.md) | **E-149** and **E-150**, one change in one order; the `store` tier release-gated for the first time |
 
 ---
 
