@@ -710,12 +710,14 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     match store_boot::boot_store(&mut IpcStoraged(storaged_ep.0), &mut Console) {
         Outcome::Formatted | Outcome::Kept(_) => {}
         Outcome::Refused => {
-            // D1 (the owner's ruling): refuse and halt. The report and the refusal line are already out. Block for ever on `init`'s relay
-            // endpoint rather than exit: exiting would revoke the leases `init` holds, and spinning would burn the machine.
-            loop {
-                let _ =
-                    fjell_syscall::sys_ipc_recv_msg(fjell_service_api::ready::INIT_RELAY_RECV_SLOT);
-            }
+            // D1 (the owner's ruling): refuse and halt. The report and the refusal line are already out. Block on `init`'s relay endpoint
+            // rather than exit (D11): the kernel would report a deliberate refusal as an unclean exit, and exiting revokes the leases
+            // `init` holds. Only if that receive itself fails does `init` exit -- which then *is* unclean -- rather than spin (R16).
+            let _ = store_boot::halt(|| {
+                fjell_syscall::sys_ipc_recv_msg(fjell_service_api::ready::INIT_RELAY_RECV_SLOT)
+            });
+            sys_debug_writeln("M6: the refusal halt's receive failed; init exits");
+            sys_exit(1);
         }
         Outcome::WriteFailed => {
             sys_debug_writeln("M6: block I/O error");

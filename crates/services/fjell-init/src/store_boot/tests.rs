@@ -448,3 +448,18 @@ fn a_first_format_cut_short_is_finished_by_the_next_boot() {
     assert_eq!(o, Outcome::Formatted, "{out}");
     assert_eq!(r.boot().0, Outcome::Kept(Verdict::Healthy));
 }
+
+/// **R16.** The halt waits as long as its receive answers, and a receive that fails is asked once, never again.
+#[test]
+fn the_halt_never_asks_a_failed_receive_again() {
+    let mut calls = 0;
+    let why = halt(|| {
+        calls += 1;
+        match calls {
+            1..=3 => Ok(()),
+            4 => Err("the endpoint is gone"),
+            _ => panic!("the halt asked again after an error: that loop would spin"),
+        }
+    });
+    assert_eq!((why, calls), ("the endpoint is gone", 4));
+}

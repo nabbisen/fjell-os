@@ -202,6 +202,18 @@ fn format<S: Storaged>(s: &mut S, _permit: FormatPermit, out: &mut dyn Write) ->
     true
 }
 
+/// **The halt after a refusal** (D11, R16): block on `recv` for as long as it answers, and return the first time it does not.
+///
+/// `init` stops; the machine does not. A receive with nothing to take deschedules the task, so waiting costs nothing. A receive that
+/// **fails** returns at once, and asking again would spin: the error is handed to the caller, which must not call this again.
+pub fn halt<M, E>(mut recv: impl FnMut() -> Result<M, E>) -> E {
+    loop {
+        if let Err(e) = recv() {
+            return e;
+        }
+    }
+}
+
 /// Read the store, say what was found, and format it only if the verdict permits.
 pub fn boot_store<S: Storaged>(s: &mut S, out: &mut dyn Write) -> Outcome {
     let recovery = recover(&mut ReadOnly(s));
