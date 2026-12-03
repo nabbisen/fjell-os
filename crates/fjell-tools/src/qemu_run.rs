@@ -28,7 +28,11 @@ pub struct Profile {
     pub name: String,
     /// Path to the kernel ELF, relative to the workspace root.
     pub kernel: PathBuf,
-    /// Path to the disk image to attach (created if missing).
+    /// Path to the disk image to attach. **Deleted and recreated zero-filled (16 MiB) on every
+    /// run**, not created-if-missing: no profile can see a disk state left by a previous run or
+    /// staged from outside the runner. A boot that must find a *damaged* store therefore has to
+    /// have it staged by an earlier boot of the same run (`expect_boots`), which is the only way
+    /// a disk state survives to be read at power-on.
     pub disk: PathBuf,
     /// Hard timeout in seconds for the `timeout(1)` wrapper.
     pub timeout_secs: u32,
