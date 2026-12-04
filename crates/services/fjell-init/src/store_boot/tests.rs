@@ -154,6 +154,20 @@ fn a_blank_disk_is_formatted_with_both_mirrors_written_each_time() {
     assert!(blank < wrote, "the report comes before the writing:\n{out}");
 }
 
+/// **R18, at the outcome line too.** The tests elsewhere reach this text through `said::FORMATTED`, so its words are pinned here:
+/// what a formatting boot says it found is that it could recover nothing, not that there was nothing on the disk.
+#[test]
+fn a_formatting_boot_claims_no_more_than_was_read() {
+    let (_, out) = Rig::blank().boot();
+    assert!(
+        out.contains("M6: nothing recoverable; formatted\n"),
+        "{out}"
+    );
+    for overstated in ["nothing here", "nothing to keep", "no store to keep"] {
+        assert!(!out.contains(overstated), "`{overstated}` in:\n{out}");
+    }
+}
+
 /// R1: both mirrors **and the log** are read before anything is written.
 #[test]
 fn both_mirrors_and_the_log_are_read_before_anything_is_written() {

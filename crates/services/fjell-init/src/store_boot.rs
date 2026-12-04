@@ -108,7 +108,7 @@ pub enum Outcome {
 /// What the console says the boot did to the store (RFC-0.54-001 D4, R5): **one text per outcome**, none contained in another, so a boot
 /// that formatted cannot satisfy an assertion that it recovered.
 pub mod said {
-    pub const FORMATTED: &str = "M6: no store to keep; formatted";
+    pub const FORMATTED: &str = "M6: nothing recoverable; formatted";
     pub const KEPT_HEALTHY: &str = "M6: existing store kept: healthy";
     pub const KEPT_RECOVERED: &str = "M6: existing store kept: recovered";
     pub const KEPT_DEGRADED: &str = "M6: existing store kept: DEGRADED";
