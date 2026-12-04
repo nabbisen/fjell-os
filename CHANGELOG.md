@@ -12,8 +12,8 @@ test-all` reports 40 tiers and 0 NOT-GATED** — 40 PASS, 0 FAIL, 0 SKIP, run `2
 RFC-0.54-001 is Implemented. The errata register
 stands at **153 entries, 147 closed, 6 accepted, 0 open**: **E-149**, **E-150** and **E-153** closed,
 and **E-154** filed and closed at this cut. Accepted limitations fall **8 → 6**; `v1-limitations.md`
-keeps its 35 rows, with rows 34 and 35 rewritten to the bounds that remain rather than deleted. Host
-tests rise from 1239 / 1971 to **1269 / 1986**; `consistency-check` holds at **36 subchecks**; the ABI
+keeps all **36** of its rows, with rows 34 and 35 rewritten to the bounds that remain rather than
+deleted. Host tests rise from 1239 / 1971 to **1269 / 1986**; `consistency-check` holds at **36 subchecks**; the ABI
 snapshot is **unmoved at 635** — Added, Removed and Changed sig all 0.
 
 ### The boot reads the store before it writes it, and a store it cannot read is not formatted
@@ -90,7 +90,7 @@ The implementer also declined to write a comment the architect had worded, becau
 sentences false; a false safety claim beside the one decision in this system that destroys data is the
 exact defect class this line spent five rounds removing.
 
-### A record that counted the commit it was written in (E-154)
+### Two records that stated figures they had not measured (E-154, E-155)
 
 The handoff's closing line said *"Twenty-one commits are unpushed, sixteen yours and five mine."* The
 range held **22** — 17 and 5 — and the figure was unreachable by construction, because it was written
@@ -100,6 +100,17 @@ the architect's record. The figure is **removed rather than corrected**: the lin
 `git rev-list --count origin/main..HEAD`, because a number that goes stale the moment it is written is
 not made safe by being right once. No gate sees this class and none should — `consistency-check` holds
 documents to the tree, and a gate whose answer needs `git fetch` fails when the network does.
+
+**And this entry itself carried the same defect, found while writing the release record (E-155).** The
+paragraph above read *"`v1-limitations.md` keeps its 35 rows"*; the table has **36**. The figure was
+quoted from `releases/0.53.0.md`'s figure table, which says **35 rows** — correct for the 0.53.0 **tag**
+and made stale **eighteen minutes** later by 0.53.0's own tag-and-publish commit `aac36ee` — tag made
+10:31:15 JST, that commit 10:49:54 — which added row 36 for E-152 and, by the rule that a released
+record is not back-filled, correctly left that table alone.
+**So a released record's figure table is a snapshot of one commit, and quoting it at a later cut is
+wrong by construction** — the no-back-fill rule guarantees it. Corrected here to the count measured at
+the release commit; the structural lesson is in E-155, and the register and limitations counts stated
+above are the **release commit's**, which is why they are not restated for the tagged tree.
 
 ### What this release does not do, stated plainly
 

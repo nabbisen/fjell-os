@@ -10927,6 +10927,45 @@ which is history removes the disagreement instead of detecting it, and needs no 
   — the owner commits for both parties, so no `git shortlog` can divide it. A number that goes stale
   the moment it is written is not made safe by being right once.
 
+## E-155 — a CHANGELOG entry stated a row count it had quoted from a released record's figure table, which that record's own tag commit had moved
+
+- **Found 2026-12-05 (00:0x JST) by the architect**, while writing `releases/0.54.0.md` and measuring every figure
+  the 0.54.0 CHANGELOG entry states rather than carrying them across. Before the 0.54.0 tag.
+- **RFC:** none — the architect's own release-cycle work.
+- **Claim.** The `## [0.54.0]` entry committed at `c856cb9` read
+  *"`v1-limitations.md` keeps its 35 rows"*. At that same commit the table holds **36** numbered rows,
+  1–36. The figure was **wrong when written**, not made wrong afterwards.
+- **Mechanism, and it is structural rather than careless.** The 35 was quoted from
+  `releases/0.53.0.md`'s *measured figures* table, which states `v1-limitations.md` | **35 rows**. That
+  was true of the 0.53.0 tag — `git show 0.53.0:docs/src/releasing/v1-limitations.md` counts 35 — and
+  became false **eighteen minutes later**, when 0.53.0's own tag-and-publish commit `aac36ee` (tag made
+  2026-12-03 10:31:15 JST, commit 10:49:54) added **row 36** for E-152. That commit deliberately did
+  **not** back-fill 0.53.0's figure table, and says so in its own last paragraph: *"a released record is
+  not back-filled"*. **So the rule that keeps a released record honest is exactly what makes its figure
+  table unsafe to quote at a later cut.** A released record's figures are a snapshot of one commit; any
+  cut that carries one forward instead of re-measuring is wrong whenever the follow-up commit moved it,
+  and the follow-up commit moves something by definition — it is the commit that records the tag.
+- **Third occurrence in two days of one habit: a figure stated without running the instrument that owns
+  it.** E-136 (a record claiming an empty tag-to-HEAD diff, in the lines that filled it), E-154 (a
+  handoff counting a range from inside the commit that extended it), and this. The first two are
+  self-referential; this one is not — it is a figure about a *different* document, which is why the
+  earlier two lessons did not catch it. The common cause is narrower and more useful than
+  *"self-reference"*: **a derived figure was copied from prose instead of taken from the file it
+  describes.** `grep -cE '^\| [0-9]+ ' docs/src/releasing/v1-limitations.md` is one command.
+- **Why no gate catches it.** `errata-limitations` holds the register's ACCEPTED entries to the rows
+  that cite them, and `landing-page` holds the crates.io page's *accepted* and *open* figures to the
+  register's Summary table — neither reads a row **count**, and nothing reads the CHANGELOG's prose at
+  all. A `landing-page`-shaped subcheck could hold any `N rows` claim about `v1-limitations.md` equal to
+  the table, in the two documents where that phrase is a derived figure rather than history; that is a
+  tool candidate for the dev team, not a rule invented here. **Caught by the one instrument this class
+  has: re-measuring at the tree before repeating a number.**
+- **Resolution:** **CLOSED** by the commit that files it (architect, 2026-12-05 JST, before the 0.54.0 tag).
+  The CHANGELOG entry now states **36**, measured at `c856cb9`, and its E-154 subsection — retitled
+  *"Two records that stated figures they had not measured"* — records this one beside it. The entry's
+  register and limitations figures are left as the **release commit** measured them, and now say so,
+  because this erratum is filed in the follow-up commit and back-filling them would be the defect
+  `aac36ee` correctly declined to commit.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -11123,3 +11162,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-152 **a won race in the release workflow is reported as a failed release** — `release.yml` serializes two triggers for one commit on the commit's own concurrency group, and at 0.53.0 the `workflow_run` run published the Release while the tag-push run, queued behind it, exited 1 with *"precondition 6: a Release already exists"*. One Release, correct contents, no duplicate — and a red run with a failure notification for a release that succeeded. The identical condition is *"published already, nothing to do"* at exit 0 on the `--resolve` path (`release_preflight.rs:491`) and a precondition failure on the tag path (`:128`), with no stated reason; the safety property is delivered by declining to write, not by the exit status. E-151's mirror image at the same cut — one instrument called a run that never happened a PASS, this one calls a completed release a FAILURE. Remedy: decide on the tag's commit, so the same commit is *nothing to do* and a different commit keeps the refusal | 0.54 | ACCEPTED (v1.0 limitation) |
 | E-153 **`may_format()` permits formatting a disk whose log the policy never read** — 0.53's `Selection::NeverFormatted` is *"both mirror sectors are entirely zero"* and `recover()` reads the log only when a superblock is selected, so on a zero-mirror disk the log is never read, `may_format()` is true, and an obedient caller overwrites records nothing parsed. Measured at a boot: eight bytes at the log head read back as zero. The same rule refuses a first format interrupted before it completed, where nothing parseable is on the disk at all. Found at RFC-0.54-001's review, in 0.53's rule and not in that implementation; the remedy is Amendment 1 D10 — format only when no mirror is valid, no read failed, **and** the log's first sector is entirely zero — narrowed by Amendment 2 D12: **and** no mirror declares a version or layout this reader does not use, which R19 holds with a test over that decision's own source after the implementer measured that an exhaustive match holds it only until someone writes a catch-all. **CLOSED 2026-12-04, at the round-5 review:** R19 is built and eleven mutations of that decision are RED by it alone, including the two that remove the function with its behaviour unchanged | RFC-0.54-001 | CLOSED |
 | E-154 **a handoff stated an unpushed-commit count that the commit writing it had already changed** — Round 6.1 of RFC-0.54-001's handoff ended *"Twenty-one commits are unpushed, sixteen yours and five mine"*; the range held **22**, **17** the implementer's and **5** the architect's, the count of theirs having skipped the one commit with no stage label — and the total was unreachable by construction, because the sentence was written in the tree that became the twenty-second commit. Found by the implementer, who reported it rather than editing the architect's record. **Second occurrence of E-136's class** — a record stating a figure about a range its own commit moves — in a document by the author of that rule. **No gate sees it and none should:** `consistency-check` holds documents to the tree, this is a claim about the tree's relation to a remote, and a gate that needs `git fetch` fails when the network does. **CLOSED 2026-12-04 by the commit that files it:** the figure is removed rather than corrected — the line names `git rev-list --count origin/main..HEAD`, and the split is read from subject lines because the owner commits for both parties, so no `git shortlog` can divide the range | 0.54 | CLOSED |
+| E-155 **a CHANGELOG entry stated a row count quoted from a released record's figure table, which that record's own tag commit had moved** — the `## [0.54.0]` entry said *"`v1-limitations.md` keeps its 35 rows"*; the table holds **36**, and did at the same commit. The 35 was carried across from `releases/0.53.0.md`'s measured-figures table, true of the 0.53.0 tag and false eighteen minutes later when that release's own tag-and-publish commit `aac36ee` added row 36 for E-152 and — correctly — did not back-fill the table it had just invalidated. **The no-back-fill rule is what makes a released record's figure table unsafe to quote at a later cut**, so this is not E-136's self-reference but its neighbour: a derived figure copied from prose instead of measured at the file it describes, which is one `grep -c`. Third occurrence in two days, after E-136 and E-154. No subcheck reads a row count or the CHANGELOG's prose; a `landing-page`-shaped check over `N rows` claims is a tool candidate. **CLOSED 2026-12-05 by the commit that files it, before the tag:** the figure is re-measured at the release commit and the entry now says which commit its register and limitations figures belong to | 0.54 | CLOSED |
