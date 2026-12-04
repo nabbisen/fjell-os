@@ -112,7 +112,8 @@ pub enum Selection {
     },
     /// No mirror is valid or declares another version or layout, no read failed, and the log's first sector is entirely zero.
     NothingToKeep,
-    /// No mirror is valid, and it is not shown that there is nothing to keep.
+    /// No mirror is valid, and formatting is not permitted: another version or layout is declared, a read failed, or the log's first
+    /// sector holds something.
     Unrecoverable,
 }
 
@@ -509,7 +510,7 @@ impl Recovery {
                     None => writeln!(w, "store: superblock {n}: valid")?,
                 },
                 MirrorState::Blank => writeln!(w, "store: superblock {n}: blank (all zero)")?,
-                // Where there is nothing to keep a caller may write over it, so "left as found" is not this report's to say.
+                // Where formatting is permitted a caller may write over it, so "left as found" is not this report's to say.
                 MirrorState::Rejected(f) if self.selection == Selection::NothingToKeep => {
                     writeln!(w, "store: superblock {n}: REJECTED, {f}; not used")?
                 }
@@ -524,9 +525,11 @@ impl Recovery {
             }
         }
         match self.selection {
+            // **What was checked, and no more** (RFC-0.54-001 R18). That the disk is empty was not established -- only the two
+            // mirrors and one sector of log were read -- and this line is what justifies writing over it.
             Selection::NothingToKeep => writeln!(
                 w,
-                "store: no superblock is valid and the log's first sector is empty: nothing here to keep, formatting is permitted"
+                "store: no superblock is usable or declares another layout, and the log's first sector is empty: this boot can recover nothing, formatting is permitted"
             )?,
             Selection::Unrecoverable => {
                 let why = if matches!(self.a, MirrorState::Unreadable)
@@ -1371,7 +1374,7 @@ mod tests {
         }
     }
 
-    /// One stray byte in a mirror: with a log behind it, nothing may be written; with none, there is nothing to keep. All 1,024 mirror
+    /// One stray byte in a mirror: with a log behind it, nothing may be written; with none, it may be formatted. All 1,024 mirror
     /// offsets, both ways.
     #[test]
     fn a_stray_byte_in_a_mirror_never_gets_a_log_formatted() {
@@ -1407,18 +1410,21 @@ mod tests {
         }
     }
 
-    /// **R12.** The two states with no valid mirror are told apart in words, and each says what happens next.
+    /// **R12 and R18.** The two states with no valid mirror are told apart in words, each says what happens next, and the line that
+    /// permits writing claims what was checked: not that there is nothing on the disk.
     #[test]
-    fn the_report_says_whether_there_is_anything_to_keep() {
+    fn the_report_says_what_was_checked_before_it_permits_or_refuses() {
         let empty = text(&recover(&mut Disk::blank()));
         let held = text(&recover(&mut with_a_log_head()));
-        let nothing =
-            "the log's first sector is empty: nothing here to keep, formatting is permitted";
+        let nothing = "store: no superblock is usable or declares another layout, and the log's first sector is empty: this boot can recover nothing, formatting is permitted\n";
         let something = "the log's first sector is NOT empty, so there is something here to lose: nothing was modified, and formatting is NOT permitted";
         assert!(
             empty.contains(nothing) && !empty.contains("NOT permitted"),
             "{empty}"
         );
+        for overstated in ["nothing here", "nothing to keep", "blank disk"] {
+            assert!(!empty.contains(overstated), "`{overstated}` in:\n{empty}");
+        }
         assert!(
             held.contains(something) && !held.contains(nothing),
             "{held}"

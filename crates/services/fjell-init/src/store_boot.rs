@@ -95,7 +95,7 @@ impl FormatPermit {
 /// How the boot left the store.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// There was nothing to keep, and it now holds a store.
+    /// Formatting was permitted, and it now holds a store.
     Formatted,
     /// A store was there; nothing of it was written. The verdict says what state it is in.
     Kept(Verdict),

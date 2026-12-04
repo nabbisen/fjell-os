@@ -149,7 +149,7 @@ fn a_blank_disk_is_formatted_with_both_mirrors_written_each_time() {
     let sb =
         StoreSuperblock::decode(&r.disk.sectors[B as usize]).expect("mirror B is a superblock");
     assert_eq!((sb.generation, sb.log_tail_seq), (2, 1));
-    let blank = out.find("nothing here to keep").expect("said");
+    let blank = out.find("this boot can recover nothing").expect("said");
     let wrote = out.find("M6: block write ok").expect("said");
     assert!(blank < wrote, "the report comes before the writing:\n{out}");
 }
