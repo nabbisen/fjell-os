@@ -3,6 +3,7 @@
 
 use super::*;
 use fjell_storaged::{BlockDevice, Session};
+use fjell_store_format::SUPERBLOCK_BYTES;
 use std::string::String;
 use std::vec::Vec;
 
@@ -323,7 +324,19 @@ fn two_committed_records() -> Rig {
 #[test]
 fn each_disk_state_says_its_own_outcome_and_only_the_markers_it_earned() {
     type Case = (&'static str, fn() -> Rig, &'static [&'static str]);
-    let cases: [Case; 10] = [
+    let cases: [Case; 11] = [
+        (
+            "a superblock of another version over an empty log head",
+            || {
+                let mut r = Rig::blank();
+                let mut sb = StoreSuperblock::new(1);
+                sb.version += 1;
+                sb.seal();
+                r.disk.sectors[A as usize][..SUPERBLOCK_BYTES].copy_from_slice(&sb.encode());
+                r
+            },
+            &[marker::UNRECOVERABLE_REFUSED, said::REFUSED],
+        ),
         ("blank", Rig::blank, &[said::FORMATTED]),
         ("healthy", Rig::formatted, &[said::KEPT_HEALTHY]),
         (

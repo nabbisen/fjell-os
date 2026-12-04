@@ -13,8 +13,9 @@
 //!    (today that is `init`); validating the sectors it received is computation over bytes it already has. No grant is added.
 //! 3. **A recovery that cannot write cannot destroy.** The unrecoverable worst case -- discarding bytes that could not be parsed -- is
 //!    not *forbidden* here, it is *unexpressible*: the API returns where the usable prefix ends and where the rest begins, and the
-//!    only variant of [`recovery::Verdict`] that permits formatting is `NothingToKeep`: **no mirror valid, no read failed, and every
-//!    byte of the log's first sector zero**. A damaged store with anything in that sector is `Unrecoverable`, and the caller is told so.
+//!    only variant of [`recovery::Verdict`] that permits formatting is `NothingToKeep`: **no mirror valid or declaring another version
+//!    or layout, no read failed, and every byte of the log's first sector zero**. A damaged store with anything in that sector is
+//!    `Unrecoverable`, as is one written for another version or layout, and the caller is told so.
 //!
 //! The service that *drives* it (today the only client of `storaged` is `init`) is a later choice; this crate is the same either way.
 #![no_std]

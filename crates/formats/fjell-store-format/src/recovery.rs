@@ -26,9 +26,11 @@
 //! # What it never does
 //!
 //! It never reports a store with something to lose as formattable. [`Verdict::NothingToKeep`] -- the only verdict for which
-//! [`Verdict::may_format`] is true -- requires that **no mirror is valid, no read failed, and the log's first sector is entirely zero**
-//! (RFC-0.54-001 D10). That covers a disk never written and a first format cut short before its log; it does not cover blank or damaged
-//! mirrors over a log that holds anything, nor any sector the device refused: those are [`Verdict::Unrecoverable`].
+//! [`Verdict::may_format`] is true -- requires that **no mirror is valid, no mirror declares a version or layout this reader does not
+//! use, no read failed, and the log's first sector is entirely zero** (RFC-0.54-001 D10, D12). That covers a disk never written and a
+//! first format cut short before its log; it does not cover blank or damaged mirrors over a log that holds anything, a superblock
+//! written for another version or geometry (whose log is not where this reader looks), nor any sector the device refused: those are
+//! [`Verdict::Unrecoverable`].
 //! And every rejection and every ignored region is a line in [`Recovery::report`]: a healthy store and a damaged one do not look alike.
 
 use crate::{
@@ -108,7 +110,7 @@ pub enum Selection {
         sb: StoreSuperblock,
         agreement: Agreement,
     },
-    /// No mirror is valid, no read failed, and the log's first sector is entirely zero.
+    /// No mirror is valid or declares another version or layout, no read failed, and the log's first sector is entirely zero.
     NothingToKeep,
     /// No mirror is valid, and it is not shown that there is nothing to keep.
     Unrecoverable,
@@ -158,8 +160,8 @@ pub enum Verdict {
     Recovered,
     /// Usable, but something is wrong an operator should act on: a mirror rejected, mirrors that disagree, or a committed record lost.
     Degraded,
-    /// No valid superblock, every needed sector was read, and the log's first sector is entirely zero: there is nothing here to keep.
-    /// **The only verdict that permits formatting.**
+    /// No valid superblock and none declaring another version or layout, every needed sector was read, and the log's first sector is
+    /// entirely zero. **The only verdict that permits formatting.**
     NothingToKeep,
     /// No valid superblock, and something to lose or something that could not be read. **Nothing is to be overwritten.**
     Unrecoverable,
@@ -239,6 +241,22 @@ fn read_mirror<S: SectorSource>(src: &mut S, which: Which) -> MirrorState {
     }
 }
 
+/// **D12 (RFC-0.54-001 R17).** Whether a mirror declares a store version or layout this reader does not use. Where one does, that
+/// store's log is not known to be where this reader looks, so finding this reader's log sector empty says nothing about what it holds.
+/// **Neither match has a wildcard arm**: a state or a fault added later does not compile until it is decided here.
+fn declares_another_layout(m: &MirrorState) -> bool {
+    match m {
+        MirrorState::Rejected(f) => match f {
+            // The project's magic with another version; or a block whose checksum holds and which names another geometry.
+            SuperblockFault::BadVersion { .. } | SuperblockFault::BadGeometry => true,
+            // Not a store superblock at all, or this reader's own magic and version, damaged.
+            SuperblockFault::Short | SuperblockFault::BadMagic | SuperblockFault::BadCrc => false,
+        },
+        // An unreadable mirror declares nothing that was seen; [`select`] never permits a format over one.
+        MirrorState::Valid(_) | MirrorState::Blank | MirrorState::Unreadable => false,
+    }
+}
+
 /// Which mirror to trust. **Only a valid mirror is ever chosen**; of two valid ones the higher generation wins, and a tie goes to A.
 /// With none valid, `log_head` decides whether there is anything to keep.
 pub fn select(a: &MirrorState, b: &MirrorState, log_head: Option<LogHead>) -> Selection {
@@ -277,9 +295,13 @@ pub fn select(a: &MirrorState, b: &MirrorState, log_head: Option<LogHead>) -> Se
             sb: *y,
             agreement: Agreement::OnlyValid,
         },
-        // **The whole permission to format is this arm** (RFC-0.54-001 D10, E-153): no mirror valid (the arms above), neither mirror
-        // refused its read, and the log's first sector was read and is entirely zero.
-        (Blank | Rejected(_), Blank | Rejected(_)) if log_head == Some(LogHead::Empty) => {
+        // **The whole permission to format is this arm** (RFC-0.54-001 D10 and D12, E-153): no mirror valid (the arms above), neither
+        // mirror refused its read or declares another layout, and the log's first sector was read and is entirely zero.
+        (Blank | Rejected(_), Blank | Rejected(_))
+            if !declares_another_layout(a)
+                && !declares_another_layout(b)
+                && log_head == Some(LogHead::Empty) =>
+        {
             Selection::NothingToKeep
         }
         _ => Selection::Unrecoverable,
@@ -511,6 +533,8 @@ impl Recovery {
                     || matches!(self.b, MirrorState::Unreadable)
                 {
                     "a superblock sector could not be read"
+                } else if declares_another_layout(&self.a) || declares_another_layout(&self.b) {
+                    "one declares a version or layout this reader does not use"
                 } else if self.log_head == Some(LogHead::Unreadable) {
                     "the log's first sector could not be read"
                 } else {
@@ -606,7 +630,7 @@ impl fmt::Display for RecordFault {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::RecordKind;
+    use crate::{RecordKind, STORE_SUPERBLOCK_VERSION};
     use std::string::String;
     use std::vec::Vec;
 
@@ -1231,6 +1255,10 @@ mod tests {
 
     /// **The other half of D10: it permits.** A first format cut short before its log -- a torn mirror A, B never written -- holds
     /// nothing anyone could want back, and refusing it would be refusing for ever.
+    ///
+    /// **Except two cuts (D12).** The magic ends in a zero byte, so keeping 7 or 8 bytes leaves the whole magic and a version of 0,
+    /// which is a version this reader does not use. The format has no meaning for "version 0" and none is invented here. (A sector
+    /// write is atomic at this device, so neither is a state a torn format produces.)
     #[test]
     fn a_first_format_cut_short_before_its_log_may_be_formatted() {
         let whole = sb(1, 0).encode();
@@ -1238,10 +1266,16 @@ mod tests {
             let mut d = Disk::blank();
             d.put(LBA_SUPERBLOCK_A, &whole[..keep]);
             let r = recover(&mut d);
-            if matches!(r.a, MirrorState::Valid(_)) {
-                continue; // the cut fell where only zero bytes were left: the superblock landed whole
-            }
-            assert_eq!(r.verdict(), Verdict::NothingToKeep, "keep {keep}: {r:?}");
+            let (fault, verdict) = match keep {
+                1..=6 => (SuperblockFault::BadMagic, Verdict::NothingToKeep),
+                7..=8 => (
+                    SuperblockFault::BadVersion { found: 0 },
+                    Verdict::Unrecoverable,
+                ),
+                _ => (SuperblockFault::BadCrc, Verdict::NothingToKeep),
+            };
+            assert_eq!(r.a, MirrorState::Rejected(fault), "keep {keep}");
+            assert_eq!(r.verdict(), verdict, "keep {keep}: {r:?}");
         }
         let mut d = Disk::blank();
         d.put(LBA_SUPERBLOCK_A, &whole[..20]);
@@ -1251,6 +1285,90 @@ mod tests {
             !t.contains("left as found"),
             "it may be written over, so the report does not promise otherwise:\n{t}"
         );
+    }
+
+    /// Mirrors written for another layout, in A, in B, in both, and beside a damaged mirror of this reader's own -- over a log head
+    /// that is empty, which is the whole point: their logs are somewhere else.
+    fn refused_whatever_the_other_mirror_holds(foreign: StoreSuperblock) {
+        let foreign = foreign.encode();
+        let mut damaged = sb(1, 0).encode();
+        damaged[20] ^= 0xFF;
+        let blank: &[u8] = &[];
+        for (a, b) in [
+            (&foreign[..], blank),
+            (blank, &foreign[..]),
+            (&foreign[..], &foreign[..]),
+            (&foreign[..], &damaged[..]),
+            (&damaged[..], &foreign[..]),
+        ] {
+            let mut d = Disk::blank();
+            d.put(LBA_SUPERBLOCK_A, a);
+            d.put(LBA_SUPERBLOCK_B, b);
+            let r = recover(&mut d);
+            assert_eq!(r.log_head, Some(LogHead::Empty));
+            assert_eq!(r.verdict(), Verdict::Unrecoverable, "{r:?}");
+            assert!(!r.verdict().may_format());
+            let t = text(&r);
+            assert!(
+                t.contains("one declares a version or layout this reader does not use: nothing was modified, and formatting is NOT permitted"),
+                "{t}"
+            );
+            assert!(!t.contains("NOT empty"), "the log head is empty:\n{t}");
+        }
+    }
+
+    /// **E-153, its second instance (D12).** A superblock whose checksum holds and which names another sector size or another log
+    /// start is a store, and this reader's empty log sector says nothing about it.
+    #[test]
+    fn another_geometry_over_an_empty_log_head_is_not_formatted() {
+        let mut elsewhere = sb(5, 9);
+        elsewhere.log_start_lba = 300;
+        elsewhere.seal();
+        let mut larger = sb(5, 9);
+        larger.sector_size = 4096;
+        larger.seal();
+        for foreign in [elsewhere, larger] {
+            assert_eq!(
+                StoreSuperblock::decode(&foreign.encode()),
+                Err(SuperblockFault::BadGeometry)
+            );
+            refused_whatever_the_other_mirror_holds(foreign);
+        }
+    }
+
+    /// **D12.** The same for this project's magic at a version this reader does not use, older or newer.
+    #[test]
+    fn another_version_over_an_empty_log_head_is_not_formatted() {
+        for version in [STORE_SUPERBLOCK_VERSION - 1, STORE_SUPERBLOCK_VERSION + 1] {
+            let mut foreign = sb(5, 9);
+            foreign.version = version;
+            foreign.seal();
+            assert_eq!(
+                StoreSuperblock::decode(&foreign.encode()),
+                Err(SuperblockFault::BadVersion { found: version })
+            );
+            refused_whatever_the_other_mirror_holds(foreign);
+        }
+    }
+
+    /// **D12's table.** Through [`select`] itself, because `Short` cannot come out of a whole sector.
+    #[test]
+    fn each_superblock_fault_either_claims_a_layout_or_does_not() {
+        for (fault, expected) in [
+            (SuperblockFault::Short, Selection::NothingToKeep),
+            (SuperblockFault::BadMagic, Selection::NothingToKeep),
+            (SuperblockFault::BadCrc, Selection::NothingToKeep),
+            (
+                SuperblockFault::BadVersion { found: 9 },
+                Selection::Unrecoverable,
+            ),
+            (SuperblockFault::BadGeometry, Selection::Unrecoverable),
+        ] {
+            let m = MirrorState::Rejected(fault);
+            for (a, b) in [(m, MirrorState::Blank), (MirrorState::Blank, m)] {
+                assert_eq!(select(&a, &b, Some(LogHead::Empty)), expected, "{fault:?}");
+            }
+        }
     }
 
     /// One stray byte in a mirror: with a log behind it, nothing may be written; with none, there is nothing to keep. All 1,024 mirror
