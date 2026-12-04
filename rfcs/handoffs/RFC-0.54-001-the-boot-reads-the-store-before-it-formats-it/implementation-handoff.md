@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.54-001
 
-**Governing RFC:** [RFC-0.54-001](../../accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md)
+**Governing RFC:** [RFC-0.54-001](../../done/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md)
 **Milestone:** 0.54
-**Status:** inherited from the governing RFC (Accepted, 2026-12-03)
+**Status:** inherited from the governing RFC (Implemented, 0.54.0)
 **Audience:** implementation model
 
 This handoff directs execution. It does not redefine the RFC. If you find a
@@ -110,7 +110,7 @@ If any stage cannot meet its evidence, say so in the review request with the out
 
 # Round 2 — added 2026-12-03 by the architect, after reviewing stages 1–4
 
-**Read [Amendment 1](../../accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md#amendment-1--the-tiers-disk-is-staged-by-the-runner-and-the-permission-to-format-is-narrowed) in the RFC first.** It holds the decisions; this section holds the work. Where they differ, the RFC wins.
+**Read [Amendment 1](../../done/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md#amendment-1--the-tiers-disk-is-staged-by-the-runner-and-the-permission-to-format-is-narrowed) in the RFC first.** It holds the decisions; this section holds the work. Where they differ, the RFC wins.
 
 ## R2.0 What was reviewed, and what stands
 
@@ -189,7 +189,7 @@ Same rule: **one path**, everything linked from inside it. Add to §5's list:
 
 # Round 3 — added 2026-12-04 by the architect, after reviewing stages 6–10
 
-**Read [Amendment 2](../../accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md#amendment-2--a-superblock-this-reader-does-not-understand-is-not-nothing) first.** One decision, two requirements, and the milestone is done.
+**Read [Amendment 2](../../done/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md#amendment-2--a-superblock-this-reader-does-not-understand-is-not-nothing) first.** One decision, two requirements, and the milestone is done.
 
 ## R3.0 What stands
 

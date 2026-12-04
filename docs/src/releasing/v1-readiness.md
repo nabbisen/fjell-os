@@ -119,7 +119,7 @@ the distinction is written here rather than left to the tool.*
 
 ---
 
-## Summary at 0.53.0
+## Summary at 0.54.0
 
 | Status | Count |
 |--------|-------|
@@ -430,6 +430,23 @@ an input path decided and this limitations section kept true — both `→ v1.x`
 > **E-148**, three documents describing a store format that existed in none of them — touches no cell here,
 > and a reader who tracked only these four numbers across this cut would see a milestone in which nothing
 > happened.*
+>
+> **Re-taken 2026-12-04, at the 0.54.0 cut.** `readiness-check` counts **DONE 56 / IN PROGRESS 2 /
+> DEFERRED 3 / OPEN 0** for a fourth consecutive cut, run rather than copied, and `verus-count` is
+> **unchanged at 19** release-required prover-verified items (26 across all targets) for a fourth. **0.54
+> does have an RFC** — the first since 0.51 — so unlike the previous two cuts this matrix had something
+> of the milestone's to check itself against, and it still did not move: RFC-0.54-001 is a boot path, a
+> recovery policy and three test tiers, and no cell here asks about any of them.
+> *What moved is elsewhere: accepted limitations fall **8 → 6** and the register's one OPEN entry is
+> closed (**E-149**, **E-150**, **E-153**), with **E-154** filed and closed at the cut itself.*
+> **The lesson worth keeping in this document is about this document's own test rows.** Line 65 reads
+> *"QEMU negative tier (≥ 9 categories, fail-closed, 27 real markers) — **DONE**"*, and it has read DONE
+> since v0.20.0. For that entire time the `store` tier was `release_gated = false` with every one of its
+> markers unemitted — **a tier that could not fail, sitting inside a row that counts categories and
+> markers and never asks whether a gate can go red.** This milestone's substance is exactly that
+> conversion: 40 tiers, **0 NOT-GATED**, for the first time. The matrix recorded none of it, because a
+> threshold met is not the same question as a claim that can be falsified, and only the first is counted
+> here.
 
 
 *Corrected 2026-09-24: this line read "v1.0.0 released. Zero OPEN cells. Zero IN

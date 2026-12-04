@@ -23,9 +23,9 @@ enforces that each RFC's Status field matches its folder.
 
 ---
 
-## Implemented (done/) — 252 files
+## Implemented (done/) — 253 files
 
-251 RFCs plus `v0.7.x-index.md`, an overview page for the v0.7.x patch set
+252 RFCs plus `v0.7.x-index.md`, an overview page for the v0.7.x patch set
 below — it is not itself an RFC and carries no Status field.
 
 ### v0.1.0 — M0–M8 prototype (000–025, 048–059)
@@ -563,62 +563,14 @@ mid-milestone and blocked the cut.
 | 0.51-002 | [No one task can take the mapping table from everyone else — a per-owner quota with its own refusal](./done/RFC-0.51-002-no-one-task-can-take-the-mapping-table-from-everyone-else.md) — **closed E-138** by the structure rather than by moving the test the owner's bar rejected moving: the device-mapping table has a **per-owner quota of 16 of 64**, counted on the whole `TaskId` and checked **before** table-full, following the lease table's **R-Q** — *"so no one task can take the table from everyone else"* — which is how E-110 was closed in the sibling table. **The two limits are two values**: `MmioQuotaExceeded (−45)` retryable beside `MmioTableFull (−46)`, the split `error.rs` had documented twice and this table was the only one of three without. **Shown by construction, because absence of a flake is not evidence** (one failure in thirteen CI runs): a host test refuses a holder at its share **while entries remain**, and in the `mmio` profile a peer `driver-virtio-net` completes its scan **between** the hold's begin and end lines. Both documented error tables were **20 and 6 of 29** and are now complete and **held to the enum by `syscall-doc`** | 0.51.0 |
 | 0.51-003 | [A boot grant names the rights it confers — nineteen sites, no default set](./done/RFC-0.51-003-a-boot-grant-names-the-rights-it-confers.md) — **a boot grant names the rights it confers.** All **19** blanket `ALL_NON_META` grants enumerated; the constant is *a mask, never a grant* and `capability-topology` fails a tree that grants it. **Seven rights nothing checks** are conferred by none — the architect said three, and `REPLY` was the seventh, found and removed after the ruling named six. `REBOOT` is on `Reboot` capabilities only; it had been on **18 that were not**, while `bootctl`'s own grant already named the single right. **Narrowing broke a test's power, not its setup:** E-129's scenario could only show the *kind* check because the blanket supplied `RECV`, so it now uses four classified `RECV`-only fixtures and four more scenarios derive their narrowing from what the slot holds. **(c) is partial and says so:** four `Endpoint` grants carry the kind's universe, not a per-holder minimum, and the exit is **measure, don't judge** — a funnel trace over a boot that runs every image | 0.51.0 |
 | 0.51-004 | [The small items said plainly — criterion 3 in the runner, a runner that says what it leaves out, the CI census, and a release record that carries its table](./done/RFC-0.51-004-the-small-items-said-plainly.md) — **closed E-139 and E-140's remedies and filed E-142.** Criterion 3 is **Gate 13** and `mdbook` **Gate 14**, so the command whose omission made a tag unpublishable is now run by the runner; **Gate 15 runs `test-all --no-qemu`**, closing criterion 4, which E-139's own text had claimed covered *in full* when the runner ran three of its six tiers. **The runner stops over-claiming**: it prints every criterion it did **not** run, derived from the cycle document at run time, and closes with *"ALL MECHANICAL GATES PASS -- NOT THE CUT VERIFIED"*. **`ci-census`** classifies all 21 `ci.yml` jobs and keeps the classification equal to the file. And **`release-records` now judges the exit-criteria table** against the cycle document's own criteria list — red first on exactly `0.49.0` and `0.50.0`, the two records the architect wrote without it | 0.51.0 |
+| 0.54-001 | [The boot reads the store before it formats it — and a store it cannot read is not formatted at all](./done/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md) — **closed E-149, E-150 and E-153**, and the property 0.53 made unexpressible in a module now holds of the system: `init` reads both superblock mirrors and the log **before it writes anything of the store's**, prints the recovery report either way, formats only on a `FormatPermit` the verdict itself issues — a token `format()` cannot be called without — and writes **both** mirrors, so ADR-0007's *"both mirrors are written identically on each checkpoint"* is true for the first time. **D1 is the owner's ruling**: a store the node cannot read is **not** formatted; the node reports what it found and stops, and the operational cost is accepted by name. **The `store` tier is release-gated for the first time**, with `store-tail` and `store-refused` beside it — the runner damages each disk before power-on and **proves it through the policy before the boot**, because the two-boot shape the architect designed needed something inside the shipped image with the authority to destroy the store on command (**D7 overturned by D9**, on the architect's own `pre_blk_args` precedent). **Three of the architect's requirements were wrong, and the implementer refused each rather than appearing to satisfy it:** R8 was unsatisfiable arithmetic — one powered-on disk yields one verdict and one log end, so no number of boots of it prints five markers; **D10** would have formatted over a store whose version or geometry this reader does not know, whose log is not where this reader looks (**D12**); and **R17 was wrong in the direction that matters** — the exhaustive match holds the *refusing* direction, while a catch-all repeating today's answers passes 43 + 17 tests with no warning and formats over the next fault variant added. **R19** replaces that claim with a check: a host test reads the decision's own source and refuses a catch-all **by name**, with eleven mutations red by it and no other test. The permitting verdict is renamed to what it means (`NothingToKeep`, not `NeverFormatted`) and narrowed to *nothing this boot can recover*; and the boot says which of five things it did, in place of `M6: store formatted or recovered` — a marker naming an outcome that path could not produce and that had never once been true | 0.54.0 |
 
 ---
 
-## Accepted (accepted/) — 1 RFC
+## Accepted (accepted/) — none
 
-Signed off by the owner; implementation may begin; not yet shipped.
-
-### 0.54 — The store the boot can finally read (owner authorisation, 2026-12-03)
-
-0.53 built a recovery policy with no way to write, and the boot used none of it --
-and the permission it hands out turned out to be wider than the property that was
-claimed of it (**E-153**, found at this line's review). This line closes that gap, and its five parts have **one correct
-order**: the block-path smoke write stops aiming at the log head and `storaged`
-returns the bytes it reads **before** the boot starts reading, because landing the
-boot change alone turns a harmless scribble into a node that refuses to boot
-(**E-149** and **E-150**, one change in one order). It ends with the `store` tier
-**release-gated for the first time** — a tier that has never been able to fail.
-
-**The owner's ruling, made 2026-12-03, is D1:** a store the node cannot read is
-**not formatted**; the node reports what it found and stops. The operational cost is
-accepted and named — a node with an unreadable store will not come up by itself —
-because the alternative destroys the only copy of the evidence at the moment someone
-needs it.
-
-**Stages 1-4 landed and were reviewed 2026-12-03; stage 5 did not.** `R8 as written cannot be
-satisfied` -- one powered-on disk yields one selection and one log end, so no number of boots of one
-disk prints all five markers -- and the implementer escalated instead of building something that
-appeared to meet it. **Amendment 1** overturns D7: staging a damaged disk is the **runner's** work,
-before QEMU starts, because the two-boot shape needed something inside the shipped image with the
-authority to destroy the store on command. It also narrows the permission to format to *nothing here
-to keep* (**E-153**), and says what D1's *"halts"* means: `init` stops, the machine does not.
-
-**Stages 6-10 landed and were reviewed 2026-12-04.** The `store` tier is **release-gated for the
-first time**, with `store-tail` and `store-refused` beside it, each booting a disk the runner damaged
-before power-on and proved before the boot; breaking the policy now makes a gated tier lose a marker,
-which this project has never been able to show. **Amendment 2** closes the last hole in D10, again
-mine: a superblock of a version or geometry this reader does not know is a store, not nothing, and its
-log is not where this reader would look for it.
-
-**Rounds 4 and 5 were reviewed 2026-12-04, and the second corrected me.** R17 said the compiler held
-the dangerous half of that decision and that only the safe half was left to review. The implementer
-measured the opposite: a catch-all written in place of the **permitting** group repeats today's
-answers -- 43 + 17 tests pass, no warning -- and a fault variant added afterwards is formatted over.
-The exhaustive match holds the *refusing* direction; the destructive one was held by nothing. **R19**
-is the replacement: a host test reads that function's own source and refuses a catch-all by name, with
-controls for the function being renamed or removed, and eleven mutations are red by it and by no other
-test. The implementer also declined to write the comment I had worded, which would have left a false
-safety claim beside the one decision in this system that destroys data. **The line's work is now
-complete and E-149, E-150 and E-153 are CLOSED**, with `v1-limitations.md` rows 34 and 35 rewritten to
-the bounds that remain: nothing but the boot writes the store, a node that cannot read its store does
-not boot and nothing in the image can clear it, and only a formatting boot proves the block path. The
-RFC's status moves at the cut.
-
-| RFC | Title | Tracks |
-|-----|-------|--------|
-| 0.54-001 | [The boot reads the store before it formats it — and a store it cannot read is not formatted at all](./accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md) — accepted 2026-12-03; **D1 is the owner's ruling** (`Unrecoverable` ⇒ refuse and report, never format); handoff: [`handoffs/`](./handoffs/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it/implementation-handoff.md) | **E-149**, **E-150** and **E-153**; the `store` tier release-gated for the first time. Stages 1-4 reviewed 2026-12-03 (**Amendment 1**, R10-R16); stages 6-10 reviewed 2026-12-04 (**Amendment 2**, R17-R18); rounds 4-5 reviewed 2026-12-04 (R19 replaces R17's claim, which was wrong in the destructive direction). All three errata **CLOSED** 2026-12-04 |
+Nothing is accepted and awaiting a cut. `accepted/README.md` keeps the folder in
+a fresh clone.
 
 ---
 

@@ -5,6 +5,124 @@ Versions follow `MAJOR.MINOR.PATCH` semantics from v1.0.0 onward.
 
 ---
 
+## [0.54.0] — 2026-12-04 — The boot reads the store before it formats it, and three of the architect's requirements were wrong
+
+**One RFC, five review rounds, and the first release in this project's history where `cargo xtask
+test-all` reports 40 tiers and 0 NOT-GATED** — 40 PASS, 0 FAIL, 0 SKIP, run `20261204-124650`.
+RFC-0.54-001 is Implemented. The errata register
+stands at **153 entries, 147 closed, 6 accepted, 0 open**: **E-149**, **E-150** and **E-153** closed,
+and **E-154** filed and closed at this cut. Accepted limitations fall **8 → 6**; `v1-limitations.md`
+keeps its 35 rows, with rows 34 and 35 rewritten to the bounds that remain rather than deleted. Host
+tests rise from 1239 / 1971 to **1269 / 1986**; `consistency-check` holds at **36 subchecks**; the ABI
+snapshot is **unmoved at 635** — Added, Removed and Changed sig all 0.
+
+### The boot reads the store before it writes it, and a store it cannot read is not formatted
+
+`init`'s store path moved into `store_boot.rs`, where it can be tested on the host, and it now reads
+**both** superblock mirrors and the log through `fjell_store_format::recovery` **before it writes
+anything of the store's**. The recovery report — one line per rejection, one per ignored region, ending
+in a verdict — is printed either way, so for the first time it is printed where an operator can see it.
+Formatting requires a `FormatPermit`, a token issued only by the verdict's own `may_format()` and
+**impossible to call `format()` without**: not a fresh test at the call site that could drift from the
+policy it is supposed to obey. Each superblock the boot commits is written to **both** mirrors, A then
+B, which makes ADR-0007's *"both mirrors are written identically on each checkpoint"* true for the first
+time since it was written.
+
+**D1 is the owner's ruling, and it is the expensive answer:** a store the node cannot read is **not
+formatted**. The node reports what it found and stops. `M6: store formatted or recovered` — a marker
+naming an outcome that code path could not produce, and that had never once been true — is replaced by
+five lines that each say which thing happened: `nothing recoverable; formatted`, `existing store kept:
+healthy`, `… recovered`, `… DEGRADED`, and `store UNREADABLE: not formatted, boot halted`.
+
+### Three release-gated tiers, over disks damaged before the machine is powered on
+
+The `store` tier had never been able to fail: `release_gated = false`, with all four of its markers
+unemitted since it was written. It is now **three release-gated tiers** — `store`, `store-tail` and
+`store-refused` — and the damage is staged by the **runner**, outside the shipped image, before QEMU
+starts. `fjell-tools`' new `staged_disk` writes each case's bytes, then **reads the image back through
+the recovery policy and refuses to start the run** unless the verdict is the one the case is named for,
+recording every staged sector's sha256 in `staged-disk.txt`. A host test discovers the profiles from
+the tree and holds each one's `NEG:STORE` markers equal — as a set, in both directions — to what the
+boot prints over that same staged image.
+
+**This is what makes the milestone's claim falsifiable.** Breaking `may_format()`'s gate at the call
+site makes a *gated* tier lose `UNRECOVERABLE_REFUSED`, its refusal line and both absence checks —
+a question this project could not ask before, because nothing it shipped read a store at a boot.
+
+### Formatting is permitted only when there is nothing *this boot* can recover
+
+0.53's permitting verdict was `NeverFormatted`, defined as *both mirror sectors entirely zero* — and
+`recover()` reads the log only when a superblock is selected, so on a zero-mirror disk **the log was
+never read at all** and the permission was handed out over bytes nothing had looked at (**E-153**,
+found at this line's review and measured at a boot: eight bytes at the log head read back as zero).
+It is renamed `NothingToKeep` and narrowed twice: no mirror valid, no read failed, **the log's first
+sector entirely zero**, and — the hole the implementer found in the architect's own fix — **no mirror
+rejected for a version or a geometry this reader does not use**. A `BadVersion` or `BadGeometry`
+superblock is a store, not nothing; its log is not where this reader looks, so finding *this* reader's
+log head empty says nothing whatever about what it holds.
+
+The report's permitting line says only what was checked: *"no superblock is usable or declares another
+layout, and the log's first sector is empty: this boot can recover nothing, formatting is permitted"* —
+not *"the disk is empty"*, which is a different and unproven claim.
+
+### Three of the architect's own requirements were wrong, and the implementer refused each
+
+Stated plainly, because the review record is the product here as much as the code is:
+
+- **R8 was unsatisfiable arithmetic.** One powered-on disk yields one `Selection` and one `LogEnd`, so
+  no number of boots of one disk can print five markers. The implementer escalated rather than building
+  something that appeared to meet it.
+- **D7 weighed the wrong cost.** The two-boot shape it specified needed something *inside the shipped
+  image* with the authority to destroy the store on command. **D9** overturns it — the runner stages the
+  disk — on the architect's own `pre_blk_args` precedent from RFC-0.50-003.
+- **R17 was wrong in the direction that matters.** It claimed the compiler held the dangerous half of the
+  foreign-layout decision and that only the safe half was left to review. Measured, the opposite: a
+  catch-all written in place of the **permitting** group repeats today's answers — **43 + 17 tests pass,
+  no warning** — and a fault variant added afterwards is formatted over. The exhaustive match holds the
+  *refusing* direction; the destructive one was held by nothing.
+
+**R19** replaces that claim with a check rather than a sentence: a host test reads
+`declares_another_layout`'s own source — cut at the test module, comments stripped, the signature
+required to be found exactly once — and refuses any arm, or any alternative of an `|`, that does not
+name a variant of the type it matches. **Eleven mutations are red by that test and by no other**,
+including the two that delete the function with its behaviour unchanged, which fail on its controls.
+The implementer also declined to write a comment the architect had worded, because R19 made two of its
+sentences false; a false safety claim beside the one decision in this system that destroys data is the
+exact defect class this line spent five rounds removing.
+
+### A record that counted the commit it was written in (E-154)
+
+The handoff's closing line said *"Twenty-one commits are unpushed, sixteen yours and five mine."* The
+range held **22** — 17 and 5 — and the figure was unreachable by construction, because it was written
+in the working tree that became the twenty-second commit. **Second occurrence of E-136's class**, in a
+document by the author of E-136's own rule. Found by the implementer, who reported it instead of editing
+the architect's record. The figure is **removed rather than corrected**: the line now names
+`git rev-list --count origin/main..HEAD`, because a number that goes stale the moment it is written is
+not made safe by being right once. No gate sees this class and none should — `consistency-check` holds
+documents to the tree, and a gate whose answer needs `git fetch` fails when the network does.
+
+### What this release does not do, stated plainly
+
+**No service state flows through the store.** The boot path is the only writer of a record in the tree,
+and the log holds exactly the one `ServiceState` record a format writes. The store is read, protected
+and reported on; no behaviour yet depends on its bytes.
+
+**A node that cannot read its store does not boot, and nothing in the image can clear it.** Refusing is
+the property, not a defect — but `init` then halts (the machine stays up; `init` stops), and the shipped
+image deliberately carries no authority to format a store on purpose. The only thing that can write a
+damaged disk is the test runner, from outside the image. An operator holding one has a correct refusal
+and **no supported next step**. That is now said on the crates.io landing page as well as here.
+
+**`Degraded` proceeds.** A store with a rejected record keeps its valid prefix and boots; what follows
+the rejection is left as found and ignored, and nothing compacts, re-reads or reports it afterwards.
+
+**The block path is proven only by a write the boot was going to make anyway.** The 512-byte ramp
+written to the log's own first sector is deleted rather than relocated, so `M6: block write ok` now
+follows the first real write — which means a boot that *keeps* its store prints nothing at all about
+block I/O.
+
+---
+
 ## [0.53.0] — 2026-12-03 — The store can be read back, and the seven documents that said it always could
 
 **No new RFC, for the second consecutive milestone.** `cargo xtask rfc promote 0.53.0` refuses in the

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/nabbisen/fjell-os/0.53.0/assets/logo.png" alt="Fjell OS" width="180">
+  <img src="https://raw.githubusercontent.com/nabbisen/fjell-os/0.54.0/assets/logo.png" alt="Fjell OS" width="180">
 </p>
 
 # Fjell OS
@@ -39,6 +39,17 @@ StarFive VisionFive 2 profile is provisional and unvalidated on silicon.
 Neither this crate nor `fjell-abi` is yet intended as a stable dependency for
 outside consumers. They are published so the project is findable and its ABI
 surface inspectable.
+
+**New at 0.54, and worth knowing before you put state on a node:** the boot now
+reads the state store before it writes anything to it, and **refuses to format a
+store it cannot parse** — it reports what it found, by line, and stops. That is
+the safe answer to a damaged disk, and it has a cost this page would rather state
+than let you discover: **nothing in Fjell repairs a store**, and the shipped image
+carries no authority to destroy one on command, so a node in that state does not
+come up by itself. It returns to service only on a disk it may format — which
+loses the old store. The playbook, including what the refusal looks like in a
+serial log, is
+[§3.8 of the recovery guide](https://github.com/nabbisen/fjell-os/blob/main/docs/src/operations/recovery-guide.md).
 
 ## What the project is for
 

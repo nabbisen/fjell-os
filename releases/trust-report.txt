@@ -1,8 +1,8 @@
 ═══════════════════════════════════════════════════════════════
                     FJELL OS TRUST REPORT
 ═══════════════════════════════════════════════════════════════
-Generated : 2026-12-02 22:27:03 UTC
-Version   : 0.53.0
+Generated : 2026-12-04 13:26:01 UTC
+Version   : 0.54.0
 Mode      : full
 Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-linux-gnu / LLVM 23.1.5
 
@@ -31,7 +31,7 @@ Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   Service binaries in prebuilt/: 33
-    fjell-init.bin (30672 bytes)
+    fjell-init.bin (43264 bytes)
     fjell-configd.bin (464 bytes)
     fjell-cap-broker.bin (3544 bytes)
     fjell-auditd.bin (3684 bytes)
@@ -44,7 +44,7 @@ Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-
     fjell-proxy-text.bin (11776 bytes)
     fjell-devmgr.bin (5079 bytes)
     fjell-driver-virtio-blk.bin (54 bytes)
-    fjell-storaged.bin (4704 bytes)
+    fjell-storaged.bin (5208 bytes)
     fjell-bootctl.bin (2296 bytes)
     fjell-upgraded.bin (4606 bytes)
     fjell-powerd.bin (134 bytes)
@@ -79,8 +79,8 @@ Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-
 §5. UNSAFE SITE INVENTORY
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  total unsafe sites : 362
-  with SAFETY comment: 362
+  total unsafe sites : 361
+  with SAFETY comment: 361
   missing comment    : 0
   Gate verdict      : PASS
 
@@ -88,15 +88,15 @@ Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-
 §6. CI EVIDENCE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  Latest test-all run: 20261202-222623
-  38    QEMU negative: user-copy                                   SKIP (skipped via --no-qemu)
+  Latest test-all run: 20261204-132539
+  40    QEMU negative: user-copy                                   SKIP (skipped via --no-qemu)
   ───────────────────────────────────────────────────────────────────────────
-  Total: 38  |  PASS: 6  |  FAIL: 0  |  SKIP: 32  |  NOT-GATED: 0
+  Total: 40  |  PASS: 6  |  FAIL: 0  |  SKIP: 34  |  NOT-GATED: 0
   
   ✓ ALL REQUIRED TIERS PASSED
 
   Live host test count:
-    Host tests   : 1239 passed, 0 failed, 62 target(s)  [PASS]
+    Host tests   : 1269 passed, 0 failed, 64 target(s)  [PASS]
     Proptest     : 10 properties × 1000 cases
     QEMU smoke   : see last test-all run for live verdicts
 

@@ -1,6 +1,6 @@
 # RFC-0.54-001: The boot reads the store before it formats it — and a store it cannot read is not formatted at all
 
-**Status:** Accepted — accepted 2026-12-03
+**Status:** Implemented (0.54.0) — accepted 2026-12-03
 **Evidence:** file:crates/formats/fjell-store-format/src/lib.rs, file:crates/services/fjell-init/src/main.rs, file:crates/services/fjell-storaged/src/main.rs, file:tests/qemu/profiles/store.toml, marker:store:NEG:STORE:VALID_PREFIX_RECOVERED:PASS
 **Milestone:** 0.54
 **Tracks.** Scope `.git-exclude/handoff/scope-0.54.md` line 1 (a)–(e), authorised 2026-12-03. Closes **E-149** and **E-150**, both ACCEPTED at 0.53 as rows 34 and 35 of `v1-limitations.md`. **D1 is the owner's ruling, made 2026-12-03**, not a recommendation this RFC is still asking for.
