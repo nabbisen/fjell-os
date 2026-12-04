@@ -126,3 +126,13 @@ store can corrupt records; CRC32 rejection limits replay of corrupt state.
 * **Nothing repairs a `Degraded` store.** Both mirrors are written at a format and at no other time.
 * **A kept store prints no `M6: block write ok`**, which follows a store's first write. On every boot after the first, `M6: boot-control mirror valid` is what shows that block writes work.
 
+---
+
+## Amended at 0.54, third round (RFC-0.54-001 Amendment 2) — another version or layout is not nothing
+
+*Appended and dated. It narrows the permission the second-round amendment above states.*
+
+* **`NothingToKeep` also requires that no mirror declares a version or layout this reader does not use** (D12). Such a store's log is not known to start where this reader looks, so an empty sector there says nothing about it. A superblock with this project's magic and another version, or with a good checksum and another geometry, is `Unrecoverable`. A blank sector, a sector without the magic, and this reader's own superblock with a failed checksum declare nothing.
+* **The magic ends in a zero byte**, so a superblock cut after 7 or 8 bytes reads as version 0 and is refused. The format gives version 0 no meaning. A sector write is atomic at this device.
+* **The permitting line claims what was checked:** this boot can recover nothing. It does not claim the disk is empty.
+

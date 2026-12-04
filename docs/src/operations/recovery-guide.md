@@ -203,6 +203,10 @@ store: verdict: UNRECOVERABLE
 NEG:STORE:UNRECOVERABLE_REFUSED:PASS
 M6: store UNREADABLE: not formatted, boot halted
 ```
+The `store:` line above the verdict says why. Where it reads *one declares a
+version or layout this reader does not use*, the disk was written for another
+version of the store: this build neither reads nor writes it.
+
 **The last line of the log is not the verdict.** Only `init` stops: services
 started before it keep running and keep printing, including lines ending
 `:PASS`. The signature is the refusal line above, **with no**

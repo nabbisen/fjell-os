@@ -160,7 +160,7 @@ earns all five.
 | `NEG:STORE:PARTIAL_TAIL_IGNORED:PASS` | partial tail record is not replayed | Yes |
 | `NEG:STORE:BAD_SUPERBLOCK_MIRROR_REJECTED:PASS` | corrupt superblock mirror is not selected | Yes |
 | `NEG:STORE:VALID_PREFIX_RECOVERED:PASS` | valid prefix up to corruption is recovered | Yes |
-| `NEG:STORE:UNRECOVERABLE_REFUSED:PASS` | a store with no valid superblock and something to keep (a non-zero log head, or a refused read) is not formatted; `init` stops | From 0.54 |
+| `NEG:STORE:UNRECOVERABLE_REFUSED:PASS` | a store with no valid superblock that may not be formatted (a mirror declaring another version or layout, a non-zero log head, or a refused read) is left as it is; `init` stops | From 0.54 |
 
 ---
 

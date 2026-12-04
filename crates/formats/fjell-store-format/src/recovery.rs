@@ -93,7 +93,7 @@ pub enum Agreement {
     SameGeneration { identical: bool },
 }
 
-/// The log's first sector, looked at only when **no mirror is valid**: whether there is anything here to lose.
+/// This reader's first log sector, looked at only when **no mirror is valid**. It says nothing about a log at another geometry.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogHead {
     /// Every byte of it is zero.
@@ -164,7 +164,7 @@ pub enum Verdict {
     /// No valid superblock and none declaring another version or layout, every needed sector was read, and the log's first sector is
     /// entirely zero. **The only verdict that permits formatting.**
     NothingToKeep,
-    /// No valid superblock, and something to lose or something that could not be read. **Nothing is to be overwritten.**
+    /// No valid superblock; and another layout declared, something to lose, or a sector unread. **Nothing is to be overwritten.**
     Unrecoverable,
 }
 
