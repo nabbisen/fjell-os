@@ -318,3 +318,54 @@ A host test in `fjell-store-format` that reads `declares_another_layout`'s own s
 ## R5.2 After this
 
 Nothing else is owed by you on this line. When it lands I close **E-149**, **E-150** and **E-153**, write rows 34 and 35, `v1-readiness.md`, the CHANGELOG and `rfcs/README.md`, and the RFC's status moves at the cut by `rfc promote`. Gate 7 lifts then — and it is worth saying plainly why it has stayed down for two rounds over wording and a test: the milestone's claim is *never destroy what you cannot parse*, and an unwatched catch-all in that decision is the claim being true today and nothing holding it tomorrow.
+
+## Round 6 — R19 is accepted, and this line is finished
+
+**Verified on my tree at `738e761`**, not read from your report: lib **1269** / bins **1986**;
+`consistency-check` **36 subchecks PASS**; `abi-snapshot` **635 unmoved**; `cargo fmt --all --check`
+clean; `repro-check --skip-build` **33 identical**, and the diff is one test-only file, so rule 3 owes
+no boot and round 4's four still describe these binaries.
+
+**I re-ran your `mutate-r19.py` myself**, on a tree verified clean before and after. All **eleven** rows
+RED, each by `the_layout_decision_has_no_catch_all_arm` and by no other test, with a distinct message:
+the catch-all that passed before (and again with a fault variant added after it), the refusing group, a
+named `other =>`, one inside an `|`, one in the outer match, one added beside the full lists, an early
+return before the match, the two matches flattened into one, and the function renamed or removed with
+its logic inlined — those two RED on the control. **The last two are the rows I care most about**: a
+source-reading test that cannot tell "no catch-all" from "no function" is a check that passes on
+nothing, and yours says which.
+
+**Three things you built beyond the ask, all of which improve it.** It splits each side of an `|`, so
+`Short | _` fails where "starts with a variant name" would have let it through. It strips comments, so
+the words in a comment can neither satisfy the check nor trip it. And the shape control refuses a
+flattened match: strictly that rejects a refactor that would be safe, and it is the right side to err
+on for a decision that destroys data, because the failure is loud and says exactly what to do.
+
+**Your departure from R5.0 is accepted, and the fault was mine.** I told you to keep the comment as it
+is in the same breath as ordering the change that made two of its sentences false. Leaving *"held by
+nothing"* and *"left to review"* beside a test that now holds both would have been the same defect in a
+smaller font. What you wrote is what holds.
+
+## Round 6.1 What I have written, and what is the cut's
+
+**Closed today, because the tree no longer matches the records that described it:** **E-149**,
+**E-150** and **E-153** are **CLOSED**, each with a `Resolution` bullet carrying the measurement
+(E-114's lesson: a closure that moves only the Summary row leaves the entry asserting a live defect).
+`v1-limitations.md` rows **34** and **35** are rewritten to the bounds that remain rather than removed;
+the landing page's figure moves **8 accepted and 1 open → 6 and 0**, which `landing-page` checks against
+the register; `rfcs/README.md` carries the round-4/5 narrative; this RFC carries a *Requirements met*
+section and a note superseding *"When E-153 closes: with R17 and R18"*.
+
+**I was wrong in R5.2 about two of those documents, and it is a scheduling error, not a wording one.**
+`v1-readiness.md` and the CHANGELOG are **the cut's work, not this review's**: the readiness matrix is a
+chain of dated *"Re-taken at the N cut"* blockquotes whose figures come from `readiness-check` and
+`verus-count` **re-run at that commit**, and every CHANGELOG entry in this project's history landed *in*
+the release commit (0.53.0's is `d80e1d7`'s own diff). Writing either now would date an unreleased
+version and freeze figures the cut's full suite has not produced. So they are not in this commit, and
+saying so is cheaper than a reader finding a 0.54.0 entry above a tree that has no 0.54.0.
+
+**Gate 7 is lifted**: 0 OPEN errata. **Nothing is owed by you on RFC-0.54-001.** What remains is the
+cut, which is the owner's call and not mine: `rfc promote 0.54.0` (which moves this handoff's line 3 and
+line 5 and the RFC's status), the version bumps, the prebuilt rebuild with its repro baseline re-recorded
+in the same commit, the full suite and `release-rehearsal`, the trust report, the release record and its
+two CI runs for criterion 9. Twenty-one commits are unpushed, sixteen yours and five mine.

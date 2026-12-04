@@ -425,3 +425,21 @@ invented a fifty-first cut. The implementer caught it. Re-measured with `seal()`
 
 With R17 and R18. Its entry carries this second instance, so the register records both halves of one
 rule rather than closing on the half that was found first.
+
+**Superseded 2026-12-04, at the round-5 review: with R17, R18 *and R19*.** R17 as written was the
+claim R19 replaces, so closing on R17 alone would have closed this entry on a sentence the
+implementer had already measured false. The condition is the check, not the wording.
+
+## Requirements met — closed 2026-12-04, at the round-5 review
+
+Every requirement of this RFC and of both amendments is met in the tree, and **E-149**, **E-150** and
+**E-153** are **CLOSED** in `rfcs/ERRATA.md`, each with the measurement that closed it. The record of
+what was verified, round by round, is the handoff; what a reader should expect of the shipped system
+is `v1-limitations.md` rows 34 and 35, rewritten to the three bounds that remain: nothing but the boot
+writes a record, a node that cannot read its store does not boot and the image carries no authority to
+clear it, and only a formatting boot proves the block path.
+
+**What this RFC does not claim.** The status line above still reads **Accepted**; it moves to
+*Implemented* at the cut, by `cargo xtask rfc promote`, which is also where the release record,
+`v1-readiness.md`'s next re-taking and the CHANGELOG entry are written — each from instruments re-run
+at that commit rather than from this review's figures.

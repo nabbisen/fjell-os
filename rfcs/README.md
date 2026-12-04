@@ -602,9 +602,23 @@ which this project has never been able to show. **Amendment 2** closes the last 
 mine: a superblock of a version or geometry this reader does not know is a store, not nothing, and its
 log is not where this reader would look for it.
 
+**Rounds 4 and 5 were reviewed 2026-12-04, and the second corrected me.** R17 said the compiler held
+the dangerous half of that decision and that only the safe half was left to review. The implementer
+measured the opposite: a catch-all written in place of the **permitting** group repeats today's
+answers -- 43 + 17 tests pass, no warning -- and a fault variant added afterwards is formatted over.
+The exhaustive match holds the *refusing* direction; the destructive one was held by nothing. **R19**
+is the replacement: a host test reads that function's own source and refuses a catch-all by name, with
+controls for the function being renamed or removed, and eleven mutations are red by it and by no other
+test. The implementer also declined to write the comment I had worded, which would have left a false
+safety claim beside the one decision in this system that destroys data. **The line's work is now
+complete and E-149, E-150 and E-153 are CLOSED**, with `v1-limitations.md` rows 34 and 35 rewritten to
+the bounds that remain: nothing but the boot writes the store, a node that cannot read its store does
+not boot and nothing in the image can clear it, and only a formatting boot proves the block path. The
+RFC's status moves at the cut.
+
 | RFC | Title | Tracks |
 |-----|-------|--------|
-| 0.54-001 | [The boot reads the store before it formats it — and a store it cannot read is not formatted at all](./accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md) — accepted 2026-12-03; **D1 is the owner's ruling** (`Unrecoverable` ⇒ refuse and report, never format); handoff: [`handoffs/`](./handoffs/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it/implementation-handoff.md) | **E-149**, **E-150** and **E-153**; the `store` tier release-gated for the first time. Stages 1-4 reviewed 2026-12-03 (**Amendment 1**, R10-R16); stages 6-10 reviewed 2026-12-04 (**Amendment 2**, R17-R18) |
+| 0.54-001 | [The boot reads the store before it formats it — and a store it cannot read is not formatted at all](./accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md) — accepted 2026-12-03; **D1 is the owner's ruling** (`Unrecoverable` ⇒ refuse and report, never format); handoff: [`handoffs/`](./handoffs/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it/implementation-handoff.md) | **E-149**, **E-150** and **E-153**; the `store` tier release-gated for the first time. Stages 1-4 reviewed 2026-12-03 (**Amendment 1**, R10-R16); stages 6-10 reviewed 2026-12-04 (**Amendment 2**, R17-R18); rounds 4-5 reviewed 2026-12-04 (R19 replaces R17's claim, which was wrong in the destructive direction). All three errata **CLOSED** 2026-12-04 |
 
 ---
 
