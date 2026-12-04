@@ -10814,6 +10814,16 @@ which is history removes the disagreement instead of detecting it, and needs no 
   was written for, and a red `release` run goes back to meaning a release that did not happen.
 - **Status:** **ACCEPTED** — tracked **0.54**, row 36 of `v1-limitations.md`. Nothing is wrong with
   what shipped: one Release, correct contents, no duplicate, both crates published.
+- **Event, 0.54.0 tag (2026-12-05 JST): the race did not fire, and this is the condition under which
+  it does not.** The defect is unfixed and the status is unchanged — but at this tag the two triggers
+  were never concurrent. CI concluded on the tagged commit `fafc0176` at 2026-12-04 15:17:59 UTC; the
+  `workflow_run` release run it started (`47363287190`) ran **25 seconds** and ended green with
+  `create the Release` **skipped**, E-144's tagless path; the tag was pushed **7 h 18 m 51 s later**, at
+  22:36:50 UTC. With nothing in the concurrency group to queue behind, the tag-push run
+  (**`47439709939`**, 57 seconds) judged the tag online — *"no existing Release, CI success"* — and
+  **published on the spot**, green. So the race needs the tag push to fall **inside** one release-run
+  duration of CI's conclusion, which is seconds, not minutes; 0.53.0 hit it at 83 seconds. Recorded
+  here because the remedy is still owed and an operator needs to know when to expect the false red.
 
 ## E-153 — `may_format()` permits formatting a disk whose log the policy never read, so 0.53's property holds of the code and not of the permission it hands out
 
