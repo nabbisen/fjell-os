@@ -280,3 +280,41 @@ Mutations owed: the new outcome text reverted (RED), and R4.3's case removed (RE
 ## R4.5 What I do when it lands
 
 **E-149**, **E-150** and **E-153** to CLOSED; rows 34 and 35; `v1-readiness.md`; the CHANGELOG; `rfcs/README.md`; the RFC's status at the cut. Gate 7 fails today on E-153 alone and that is correct — it is my hand to lift, and I am not lifting it while one of E-153's own texts still carries the claim R18 retracted. This project has shipped a retraction that missed its fifth instance once; that is the whole reason this round exists instead of a close.
+
+---
+
+# Round 5 — added 2026-12-04 by the architect, after reviewing round 4
+
+**Round 4's three items are accepted**, and verified at `148d545` on my own tree: lib **1268**, bins **1985**, `consistency-check` **36 subchecks**, `abi-snapshot` **635 unmoved**, `fmt` clean, `repro-check --skip-build` 33 identical, and the sweep's only surviving instance of the old words is the new test's own forbidden list — which is the right place for them. `smoke m7` prints `M6: nothing recoverable; formatted` at line 207 of its serial log, and the three store profiles pass.
+
+Two things you did that I did not ask for and that improve the work: the pinning test **forbids the three overstated phrases** rather than only asserting the new one, and every case in the outcome table now also asserts that a store which was kept or refused **was not written**. The second closes a gap I had left open since round 1.
+
+**Not running the full suite or `release-rehearsal` at this tip is correct.** R4.4 asked for four boots and `run-cost-policy.md` rule 3 asks for no more; the cut's own criterion 5 covers this tree.
+
+## R5.0 Your correction stands, and R17 was wrong in the direction that matters
+
+**I reproduced it on my tree with your `wildcard.py`, which restored it clean:** a catch-all in place of the **permitting** group gives 43 + 17 passes with no warning, and a fault variant added afterwards comes back `NothingToKeep` over an empty log head — formatted over. So the compile error holds only while both matches stay exhaustive, and the unheld direction is the destructive one, not the safe one. My R4.2 had it backwards.
+
+**You were right to refuse to write the sentence I worded.** Writing it would have put a false safety claim in a comment beside the one decision in this system that destroys data — the exact defect class this milestone has spent four rounds removing. The comment you wrote instead says what holds, in both directions, and names which answer is dangerous. Keep it as it is.
+
+Amendment 2's R17 now carries that correction, dated and attributed, and E-153's entry carries it too — its summary row said the match made silent inheritance impossible, and it no longer does.
+
+## R5.1 The one item: R19
+
+**Your recommendation is accepted.** Build the check, not the review obligation.
+
+A host test in `fjell-store-format` that reads `declares_another_layout`'s own source and requires **every arm of both matches to name a variant** (`MirrorState::` or `SuperblockFault::`). The shape is `storaged_declares_no_protocol_opcode_of_its_own`'s, which is why this is no new gate, no clippy, and no CI change: it rides the host-lib tier that already runs.
+
+**Its controls, because a test that reads source can pass on nothing:**
+
+* the function must be **found** — assert on its signature, and fail loudly if it is not there;
+* the **arm count** must be the expected number, so a function quietly emptied or restructured fails rather than passing with zero arms inspected;
+* the text scanned must **exclude the test module**, so the test cannot be satisfied by its own search strings. You already did this in the `storaged` test; do it the same way.
+
+**Scope it to that one function.** Not a framework, not every match in the crate, and not `select`'s own `(Blank | Rejected(_), …)` pattern — a new `MirrorState` variant falls through that to `Unrecoverable`, which is the safe side and is where it should fall.
+
+**Mutations owed:** a catch-all in place of the permitting group → RED **by name** (this is the case that passes today, so it is the row that matters); a catch-all in place of the refusing group → RED; the function renamed or removed → RED on the control, not a silent pass. Host-only: rule 3 means no boot is owed for any of it.
+
+## R5.2 After this
+
+Nothing else is owed by you on this line. When it lands I close **E-149**, **E-150** and **E-153**, write rows 34 and 35, `v1-readiness.md`, the CHANGELOG and `rfcs/README.md`, and the RFC's status moves at the cut by `rfc promote`. Gate 7 lifts then — and it is worth saying plainly why it has stayed down for two rounds over wording and a test: the milestone's claim is *never destroy what you cannot parse*, and an unwatched catch-all in that decision is the claim being true today and nothing holding it tomorrow.

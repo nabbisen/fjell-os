@@ -366,6 +366,26 @@ with magic and version intact, so every one of them is `BadCrc` and every profil
 reader does not use**. The decision is a `match` on `SuperblockFault` with **no wildcard arm**, so a
 fault variant added later is a compile error rather than a silent `may_format`.
 
+> **Corrected 2026-12-04, at the round-4 review, by the implementer.** The second clause claims more
+> than the compiler can hold, and I had the direction backwards besides. A catch-all written in place
+> of the **permitting** group (`Short | BadMagic | BadCrc => false`) repeats today's answers exactly:
+> **43 + 17 tests pass with no warning**, and a fault variant added afterwards is then classified as
+> declaring no foreign layout, so a disk carrying it is `NothingToKeep` over an empty log head and
+> **gets formatted over**. Reproduced on the architect's own tree from the implementer's script
+> (`wildcard.py`), which restores the tree. So the compile error holds only while the matches stay
+> exhaustive, and the unheld direction is **not** the safe one. The implementer declined to write the
+> sentence R4.2 asked for, which was the right call: it would have put a false safety claim in a
+> comment beside the decision that destroys data. **R19** replaces the claim with a check.
+
+**R19 (added 2026-12-04).** A host test in `fjell-store-format` reads `declares_another_layout`'s own
+source and requires **every arm of both matches to name a variant** — the shape
+`storaged_declares_no_protocol_opcode_of_its_own` already uses in this tree, which is why it needs no
+new gate and no clippy. It carries its own controls: the function must be found, the arm count must be
+the expected one, and the text scanned must exclude the test module. A catch-all written in either
+match then fails **by name**, which is what R17 claimed the compiler did. The implementer recommended
+this and built neither it nor the alternative, correctly, because choosing between a check and a
+review obligation is not theirs to choose.
+
 **R18.** The report's permitting line says **what was actually checked** and no more. *"nothing here
 to keep"* reads as *the disk is empty*; what was established is that no mirror is usable, none claims
 a foreign layout, and this reader's log head is empty — from which it follows that **this boot can
