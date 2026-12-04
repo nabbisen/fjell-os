@@ -368,4 +368,19 @@ saying so is cheaper than a reader finding a 0.54.0 entry above a tree that has 
 cut, which is the owner's call and not mine: `rfc promote 0.54.0` (which moves this handoff's line 3 and
 line 5 and the RFC's status), the version bumps, the prebuilt rebuild with its repro baseline re-recorded
 in the same commit, the full suite and `release-rehearsal`, the trust report, the release record and its
-two CI runs for criterion 9. Twenty-one commits are unpushed, sixteen yours and five mine.
+two CI runs for criterion 9. **The unpushed range is `origin/main..HEAD`**; this document states no
+figure for it, for the reason below.
+
+**Corrected 2026-12-04, found by you.** This line read *"Twenty-one commits are unpushed, sixteen yours
+and five mine."* **Both halves were wrong.** The range held **22** — **17** yours and **5** mine; I had
+missed `db01856`, the one commit of yours whose subject carries no stage label. And the total could not
+have been right, because **I wrote the figure inside the commit that changed it**: the line counted a
+range that the very commit carrying it extended by one. That is **E-136's shape in a document of my
+own**, after I wrote the rule, so it is filed as **E-154** and not quietly repaired. The remedy is the
+sentence above — name the command, not the number — and the split is read from the subject lines,
+because no `git shortlog` can divide this range: every commit in it carries the owner's git identity,
+since the owner commits for both of us. Mine are the `Amendment` and `round N accepted` records; the
+rest are yours.
+
+**Thank you for not editing it.** A record of mine that is wrong is mine to correct, and you reported it
+with the range you measured instead — which is what made the second half findable.

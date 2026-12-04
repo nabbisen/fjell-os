@@ -10896,6 +10896,37 @@ which is history removes the disagreement instead of detecting it, and needs no 
   flattened into one, and the function renamed or removed with its logic inlined — the last two RED on
   the control, with behaviour unchanged, which is the case a source-reading test is most likely to miss.
 
+## E-154 — a handoff stated an unpushed-commit count that the commit writing it had already changed, and the split was wrong too
+
+- **Found 2026-12-04 by the implementer**, reading Round 6.1's closing line against
+  `origin/main..HEAD` on their own tree, and reported rather than edited: *"I haven't edited the line,
+  since it's the architect's record."* Filed by the architect, whose line it was.
+- **RFC:** none — the architect's own handoff document.
+- **Claim.** `rfcs/handoffs/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it/implementation-handoff.md`
+  ended Round 6.1 with *"Twenty-one commits are unpushed, sixteen yours and five mine."* **Both halves
+  are false.** The range held **22**: **17** the implementer's and **5** the architect's. The count of
+  theirs missed `db01856`, the only one of their commits whose subject carries no stage label — so the
+  figure was derived by reading labels and quietly skipped what was not labelled. And the total was
+  **unreachable by construction**: the sentence was written in the working tree that became `65449a2`,
+  which was itself the twenty-second commit. **A record cannot state the size of a range its own commit
+  extends.**
+- **Second occurrence of E-136's class, in a document by the author of E-136's own rule.** E-136 was
+  `releases/0.48.0.md` claiming `git diff 0.48.0 HEAD` was empty, in one of the sixty-nine lines that
+  made it non-empty. The shape is identical and the lesson was already written down; what repeated is
+  not the arithmetic but the assumption that a figure about the repository can be stated from inside
+  the change that moves it.
+- **Why no gate catches it, and why none should.** `consistency-check` holds documents to the **tree**.
+  This is a claim about the tree's relation to a **remote**, which no subcheck reads and none should: a
+  gate whose answer depends on `git fetch` fails when the network does, and would pass or fail the same
+  tree differently on two machines. The handoff is not a released record either, so `release-records`
+  never looks at it. **It was caught by a reader with the range in front of them**, which is the only
+  instrument this class has.
+- **Resolution:** **CLOSED** by the commit that files it (architect, 2026-12-04). The figure is
+  **removed, not corrected**: the line now names `git rev-list --count origin/main..HEAD` and says the
+  split is read from subject lines, because every commit in the range carries the owner's git identity
+  — the owner commits for both parties, so no `git shortlog` can divide it. A number that goes stale
+  the moment it is written is not made safe by being right once.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -11091,3 +11122,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-151 **the trust report's host-test line read "0 passed, 0 failed  [PASS]", because its verdict was computed from the absence of failures** — `trust_report.rs` ran `cargo test --workspace --lib` without the `--features fjell-sxt-crypto/crypto-profile-development` that Gate 1's derived argv carries, so the command hit a deliberate `compile_error!`, parsed **0** `test result:` lines, and `if failed == 0 { "PASS" }` reported a pass; `o.status` was never read. 1,239 host tests across 62 targets exist and the artefact named *trust report* reported none of them. Gate 6 checks the report has six sections, not that one is true. Fixed at 0.53: the derived argv, the exit status read, and a pure `host_test_line` that answers `UNKNOWN` for a run that did not happen — mutation-proved in both directions | 0.53 | CLOSED |
 | E-152 **a won race in the release workflow is reported as a failed release** — `release.yml` serializes two triggers for one commit on the commit's own concurrency group, and at 0.53.0 the `workflow_run` run published the Release while the tag-push run, queued behind it, exited 1 with *"precondition 6: a Release already exists"*. One Release, correct contents, no duplicate — and a red run with a failure notification for a release that succeeded. The identical condition is *"published already, nothing to do"* at exit 0 on the `--resolve` path (`release_preflight.rs:491`) and a precondition failure on the tag path (`:128`), with no stated reason; the safety property is delivered by declining to write, not by the exit status. E-151's mirror image at the same cut — one instrument called a run that never happened a PASS, this one calls a completed release a FAILURE. Remedy: decide on the tag's commit, so the same commit is *nothing to do* and a different commit keeps the refusal | 0.54 | ACCEPTED (v1.0 limitation) |
 | E-153 **`may_format()` permits formatting a disk whose log the policy never read** — 0.53's `Selection::NeverFormatted` is *"both mirror sectors are entirely zero"* and `recover()` reads the log only when a superblock is selected, so on a zero-mirror disk the log is never read, `may_format()` is true, and an obedient caller overwrites records nothing parsed. Measured at a boot: eight bytes at the log head read back as zero. The same rule refuses a first format interrupted before it completed, where nothing parseable is on the disk at all. Found at RFC-0.54-001's review, in 0.53's rule and not in that implementation; the remedy is Amendment 1 D10 — format only when no mirror is valid, no read failed, **and** the log's first sector is entirely zero — narrowed by Amendment 2 D12: **and** no mirror declares a version or layout this reader does not use, which R19 holds with a test over that decision's own source after the implementer measured that an exhaustive match holds it only until someone writes a catch-all. **CLOSED 2026-12-04, at the round-5 review:** R19 is built and eleven mutations of that decision are RED by it alone, including the two that remove the function with its behaviour unchanged | RFC-0.54-001 | CLOSED |
+| E-154 **a handoff stated an unpushed-commit count that the commit writing it had already changed** — Round 6.1 of RFC-0.54-001's handoff ended *"Twenty-one commits are unpushed, sixteen yours and five mine"*; the range held **22**, **17** the implementer's and **5** the architect's, the count of theirs having skipped the one commit with no stage label — and the total was unreachable by construction, because the sentence was written in the tree that became the twenty-second commit. Found by the implementer, who reported it rather than editing the architect's record. **Second occurrence of E-136's class** — a record stating a figure about a range its own commit moves — in a document by the author of that rule. **No gate sees it and none should:** `consistency-check` holds documents to the tree, this is a claim about the tree's relation to a remote, and a gate that needs `git fetch` fails when the network does. **CLOSED 2026-12-04 by the commit that files it:** the figure is removed rather than corrected — the line names `git rev-list --count origin/main..HEAD`, and the split is read from subject lines because the owner commits for both parties, so no `git shortlog` can divide the range | 0.54 | CLOSED |
