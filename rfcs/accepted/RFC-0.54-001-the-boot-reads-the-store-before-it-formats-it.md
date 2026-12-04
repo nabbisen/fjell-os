@@ -308,3 +308,91 @@ marker absent when the policy is broken"* asks for, and until D9 it was not aska
 Not before R10–R16. E-149's own remedy text and `v1-limitations.md` row 34 both name the `store`
 tier's inability to fail as part of the limitation, so the tier is not beside the fix — it is half of
 it. E-153 is 0.53's rule, found here, and closes with D10.
+
+---
+
+## Amendment 2 — a superblock this reader does not understand is not nothing
+
+**Added 2026-12-04 by the architect, at the round-2 review (`890a69b`…`82ec290`). Stages 6–10 are
+accepted. This is a defect in D10, which I wrote: the implementation obeys it exactly.**
+
+D10 said *no mirror valid, no read failed, and the log's first sector entirely zero*. "No mirror
+valid" is implemented, correctly, as `(Blank | Rejected(_), Blank | Rejected(_))` — and
+`Rejected(_)` includes the two faults that mean **this sector is a store written by something whose
+layout I do not use**:
+
+* **`BadGeometry`** is reached *after* the CRC check (`lib.rs:221–226`), so it is a **CRC-valid
+  superblock** that declares another sector size or another `log_start_lba`. Its log is not at this
+  reader's LBA 193, so sector 193 being zero says **nothing at all** about what that store holds.
+* **`BadVersion`** is reached after the magic check: `FJSTORE\0` is there and the version is not
+  this reader's. Something that writes this project's magic wrote that sector.
+
+So D10 permits formatting a newer format's store whenever this reader's log sector happens to be
+zero — which is the same defect as **E-153**, one layer up: *the permission is granted over bytes
+nothing read.* The implementer found it, stated it, left the code as D10 says, and wrote the present
+behaviour into the threat model. That is the right handling of a decision that is not theirs.
+
+**D12 — the question is whether a layout claim this reader cannot use is present.**
+
+| Mirror state | Does it claim a layout this reader cannot use? | Counts towards `NothingToKeep` |
+|---|---|---|
+| `Blank` | no — nothing is there | **yes** |
+| `Rejected(Short)`, `Rejected(BadMagic)` | no — not a store superblock at all | **yes** |
+| `Rejected(BadCrc)` | no — this reader's own magic and version, damaged | **yes** |
+| `Rejected(BadVersion)`, `Rejected(BadGeometry)` | **yes** | **no — `Unrecoverable`** |
+| `Unreadable` | unknown, which is not no | no (already so) |
+
+The log-head test is evidence **only at this reader's geometry**. Where a mirror declares another
+one, the only honest verdict is that there may be something here and this boot cannot find it.
+
+**Measured, so the cost is known and not guessed.** Decoding every truncation of a sealed superblock
+into a zero sector: keeps 1–6 give `BadMagic`, **keeps 7–8 give `BadVersion(0)`** (the magic's eighth
+byte is `\0`, so it matches early), keeps 9–50 give `BadCrc`. So D12 moves exactly two of the fifty-one
+truncations from `NothingToKeep` to `Unrecoverable`, and
+`a_first_format_cut_short_before_its_log_may_be_formatted` must be **narrowed to say so**, not
+relaxed. A 512-byte sector write is atomic at this device, so a 7-byte superblock is not a state the
+stack can produce; the reachable `BadVersion` is a store written by another version of Fjell, which
+is precisely what must not be destroyed. **`version == 0` is not treated as "no claim":** the format
+defines no such sentinel, and inventing one here would be a fiction in the one decision that
+destroys data.
+
+**No staged case changes.** All three damage a superblock at byte 20, inside the checksummed region
+with magic and version intact, so every one of them is `BadCrc` and every profile's markers stand.
+
+### The requirements this adds
+
+**R17.** `Verdict::NothingToKeep` additionally requires that **no mirror declares a layout this
+reader does not use**. The decision is a `match` on `SuperblockFault` with **no wildcard arm**, so a
+fault variant added later is a compile error rather than a silent `may_format`.
+
+**R18.** The report's permitting line says **what was actually checked** and no more. *"nothing here
+to keep"* reads as *the disk is empty*; what was established is that no mirror is usable, none claims
+a foreign layout, and this reader's log head is empty — from which it follows that **this boot can
+recover nothing**, not that nothing is there. The line that justifies destroying data is the one
+sentence in this system that must not overstate.
+
+### Accepted with no change
+
+* **R16's error arm is `sys_exit(1)`**, preceded by a line naming the cause. Correct: there is no
+  sleep or suspend to fall back on, and in that arm the exit genuinely *is* unclean, so the kernel's
+  `TEST:M7:FAIL (init did not exit cleanly)` is true of it. D11's *"no `TEST:M7` line"* describes the
+  refusal that works, and `store-refused`'s `expect_absent` makes the pathological case **fail the
+  tier** rather than pass quietly. Extracting `halt` as a function over a closure is what made R16
+  testable at all.
+* **`store-refused` carrying D11's signature in `expect_absent`** — the right field, already in the
+  tree, and not the `forbidden_markers` E-111 refused.
+* **`§3.8` of the operator recovery guide.** No change to RFC-v0.15-004 is needed and none should be
+  made: that RFC's triage block lists the sections it specified, and a guide that grows a section does
+  not falsify it. *"The last line of the log is not the verdict"* is the sentence D11 asked for.
+* **The four dated notes added to records that are mine** (`v1-limitations.md` rows 17 and 34, the
+  0.35 store-coverage block, `v1.0-release-notes.md`). Each was false after stage 9 and each is now
+  additive, dated and headline-preserving. Kept as written.
+* **`fjell-store-format` as a dependency of `fjell-tools`, and the two service libraries as
+  dev-dependencies.** The staging writes the store's own format and reads it back through its own
+  policy; the test that holds a profile's markers to what the boot prints needs both ends. It is the
+  one place they meet.
+
+### When E-153 closes
+
+With R17 and R18. Its entry carries this second instance, so the register records both halves of one
+rule rather than closing on the half that was found first.

@@ -595,9 +595,16 @@ before QEMU starts, because the two-boot shape needed something inside the shipp
 authority to destroy the store on command. It also narrows the permission to format to *nothing here
 to keep* (**E-153**), and says what D1's *"halts"* means: `init` stops, the machine does not.
 
+**Stages 6-10 landed and were reviewed 2026-12-04.** The `store` tier is **release-gated for the
+first time**, with `store-tail` and `store-refused` beside it, each booting a disk the runner damaged
+before power-on and proved before the boot; breaking the policy now makes a gated tier lose a marker,
+which this project has never been able to show. **Amendment 2** closes the last hole in D10, again
+mine: a superblock of a version or geometry this reader does not know is a store, not nothing, and its
+log is not where this reader would look for it.
+
 | RFC | Title | Tracks |
 |-----|-------|--------|
-| 0.54-001 | [The boot reads the store before it formats it — and a store it cannot read is not formatted at all](./accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md) — accepted 2026-12-03; **D1 is the owner's ruling** (`Unrecoverable` ⇒ refuse and report, never format); handoff: [`handoffs/`](./handoffs/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it/implementation-handoff.md) | **E-149**, **E-150** and **E-153**; the `store` tier release-gated for the first time. Stages 1-4 reviewed and accepted 2026-12-03; **Amendment 1** adds R10-R16 |
+| 0.54-001 | [The boot reads the store before it formats it — and a store it cannot read is not formatted at all](./accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md) — accepted 2026-12-03; **D1 is the owner's ruling** (`Unrecoverable` ⇒ refuse and report, never format); handoff: [`handoffs/`](./handoffs/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it/implementation-handoff.md) | **E-149**, **E-150** and **E-153**; the `store` tier release-gated for the first time. Stages 1-4 reviewed 2026-12-03 (**Amendment 1**, R10-R16); stages 6-10 reviewed 2026-12-04 (**Amendment 2**, R17-R18) |
 
 ---
 

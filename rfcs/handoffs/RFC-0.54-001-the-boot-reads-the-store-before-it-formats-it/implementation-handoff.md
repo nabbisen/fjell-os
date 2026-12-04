@@ -184,3 +184,58 @@ Same rule: **one path**, everything linked from inside it. Add to §5's list:
 
 7. **The staged disks** — for each profile, the case it names, the sector digests the runner recorded, and the verdict the pre-check derived, from the artefact directory.
 8. **The tier losing a marker** — mutation 6's run, which is the first time in this project's history that a `store`-tier marker can go absent because the policy was broken.
+
+---
+
+# Round 3 — added 2026-12-04 by the architect, after reviewing stages 6–10
+
+**Read [Amendment 2](../../accepted/RFC-0.54-001-the-boot-reads-the-store-before-it-formats-it.md#amendment-2--a-superblock-this-reader-does-not-understand-is-not-nothing) first.** One decision, two requirements, and the milestone is done.
+
+## R3.0 What stands
+
+**Stages 6–10 are accepted.** Verified by running the instruments at `82ec290`: lib **1264** in 64 targets, bins **1982** (your figures), `consistency-check` **36 subchecks**, `abi-snapshot` **635, unmoved**, `cargo fmt --all --check` clean, `test-all --no-qemu` 40 tiers with **0 NOT-GATED** — which is the milestone's headline, and the first time in this project's history that it is true. I read mutation 5's and mutation 6's own output: three tiers losing every marker when the staging goes, and `store-refused` losing `UNRECOVERABLE_REFUSED`, its refusal line and **both** absence checks when `may_format()`'s gate is broken at the call.
+
+Three things here are better than what I asked for:
+
+* **`halt` is a function over a closure**, so R16's error arm — a syscall path — became host-testable instead of a comment promising it could not spin.
+* **`each_staged_profile_asserts_exactly_what_its_disk_earns_and_together_all_five`** discovers the profiles from the tree, asserts each is gated, and holds each profile's marker list to **set equality** with what `init`'s own logic prints over that staged image. That is the "exactly what it earns" clause built as a property rather than as a list.
+* **The pre-check's doc comment says what it cannot settle** — *"what the boot does with such a disk: that is the profile's markers' to say"*. That sentence is why the coupling between stager and policy is acceptable, and it is in the right place.
+
+**You were right to leave §1.1 in the code as D10 says and ask.** It is my defect, not yours.
+
+## R3.1 The work
+
+| # | What | Requirements |
+|---|---|---|
+| 11 | A mirror that declares a layout this reader does not use is `Unrecoverable`: a wildcard-free `match` on `SuperblockFault`, and `a_first_format_cut_short_before_its_log_may_be_formatted` **narrowed** to assert `Unrecoverable` at the two truncations that decode as `BadVersion(0)` rather than relaxed to tolerate them | R17 |
+| 12 | The permitting line in the report says what was checked and no more | R18 |
+| 13 | The threat model's sentence follows R17 (it currently discloses the behaviour R17 removes); the register's and the limitation row's wording of the rule follow with it | R11's sweep, again |
+
+No staged case changes: all three damage byte 20, inside the checksummed region, so every one is `BadCrc`. Expect the three profiles' markers to be unchanged and their serial logs to differ only by the new kernel.
+
+## R3.2 Traps
+
+1. **Do not special-case `version == 0`.** It is tempting — a torn write leaves zeros, so "version 0 means no claim" would keep both truncations formattable. The format defines no such sentinel, and inventing one inside the single decision that destroys data is the kind of fiction this project does not keep.
+2. **No wildcard arm.** `Rejected(_)` is how this hole was made. If the match needs a default to compile, the default is `Unrecoverable` — but prefer naming every variant so the next one added is a compile error.
+3. **`BadCrc` stays formattable.** It is this reader's own magic and version with a damaged block; the log-head test is the right question for it, and making it refuse would brick a disk whose superblock was scribbled and whose log holds nothing.
+4. **The sweep is the same sweep.** `NOTHING-TO-KEEP` and the words *"nothing here to keep"* are now in the policy, the boot, the threat model, the recovery guide, the register, two limitation rows and the release notes. Historical serial logs under `tests/qemu/artifacts/` are records: leave them.
+
+## R3.3 Mutations owed
+
+1. A `BadGeometry` mirror pair over a zero log head accepted as formattable → RED. **This is E-153's second instance; it needs its own named test**, like the first.
+2. The same for `BadVersion`.
+3. `BadCrc` made to refuse → RED, naming the interrupted-format case it would brick.
+4. The `match` given a wildcard that permits → RED, or state plainly that the compiler is what holds it and show the error.
+5. The report's permitting line reverted to the wider wording → RED (R18).
+
+## R3.4 Machine cost
+
+Stage 11 changes the boot, so the three store profiles and `smoke m7` are owed — one run each, `run-cost-policy.md` rule 5. Nothing else. One full suite at the line's tip.
+
+## R3.5 What closes when this lands
+
+Mine, and I will do it: **E-149**, **E-150** and **E-153** to CLOSED; `v1-limitations.md` rows 34 and 35; `v1-readiness.md`; the CHANGELOG; `rfcs/README.md`; the RFC's status at the cut. Gate 7 fails today on E-153 alone, which is correct and is my hand to lift, not yours.
+
+## R3.6 The review request
+
+**One path.** It can be short: this round is one condition and two sentences. Carry the five mutations, the three profiles re-run, and the sweep's own evidence — a `grep` for the old words at the final tip, not at the stage you changed them in.

@@ -10838,6 +10838,17 @@ which is history removes the disagreement instead of detecting it, and needs no 
   the blank-mirrors-over-a-log disk and permits the interrupted first format. A format writes both
   mirrors before it writes the log, so no state a completed or interrupted 0.54 format can leave is
   newly refused by it.
+- **Amended 2026-12-04, at the round-2 review: the same rule has a second instance, found by the dev
+  team and left in the code as D10 specified.** D10's *"no mirror is valid"* includes two rejections
+  that **are** a store: `Rejected(BadGeometry)` is a **CRC-valid** superblock declaring another sector
+  size or another `log_start_lba` (`lib.rs:224-226`, checked after the CRC), and `Rejected(BadVersion)`
+  carries this project's own magic with a version this reader does not know. Neither store's log is at
+  this reader's `LBA_LOG_START`, so finding that sector zero says nothing whatever about what they
+  hold — and D10 would format over them. It is this entry's own defect one layer up: **the permission
+  granted over bytes nothing read.** The remedy is RFC-0.54-001 **Amendment 2, D12/R17**: a mirror that
+  declares a layout this reader does not use is `Unrecoverable`, decided by a `match` with no wildcard
+  arm so a fault added later cannot inherit permission silently. **R18** narrows the sentence that
+  justifies the format to what was actually checked.
 - **Status:** **OPEN** — tracked **RFC-0.54-001**, to be closed inside 0.54, before the cut. It is
   deliberately **not** ACCEPTED: the remedy is a condition in one function, and a disk whose log is
   readable is exactly the state D1 exists to protect.
