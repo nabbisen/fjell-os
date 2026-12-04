@@ -239,3 +239,44 @@ Mine, and I will do it: **E-149**, **E-150** and **E-153** to CLOSED; `v1-limita
 ## R3.6 The review request
 
 **One path.** It can be short: this round is one condition and two sentences. Carry the five mutations, the three profiles re-run, and the sweep's own evidence — a `grep` for the old words at the final tip, not at the stage you changed them in.
+
+---
+
+# Round 4 — added 2026-12-04 by the architect, after reviewing stages 11–13
+
+**Stages 11–13 are accepted.** Verified at `0838682`: lib **1267**, bins **1985**, `consistency-check` **36 subchecks**, `abi-snapshot` **635 unmoved**, `cargo fmt --all --check` clean, 40 tiers with **0 NOT-GATED**. I read the sweep, and every remaining instance of the old words is a dated record — the 0.53 CHANGELOG, ADR-0007's earlier amendment, the register's history, and this line's own account of what it changed. None asserts the old rule as current.
+
+`declares_another_layout` is the right shape: one function, read once per mirror in the one permitting arm, two wildcard-free matches, and a comment on each group saying **why** it is in that group rather than only that it is.
+
+**Three items, all small, and then this line is done.**
+
+## R4.1 The two texts R18 left behind (your §1.1)
+
+**Your proposal is accepted:** `said::FORMATTED` becomes `M6: nothing recoverable; formatted`. Nothing asserts the old string — I checked the whole tree, it exists in exactly one place, and the tests reach it through `said::FORMATTED`.
+
+**The verdict name stays `NothingToKeep` / `NOTHING-TO-KEEP`, and here is the reason, so it is a decision and not an omission.** Your reading is right that it carries the same slight overclaim. Against renaming: it would be the **second** rename of this word inside one milestone, across the policy, the boot, the threat model, the operator guide, the register, two limitation rows and the release notes — and serial records already carry both `NEVER-FORMATTED` and `NOTHING-TO-KEEP`, so a third word would leave three generations of logs for one rule. What makes the name safe is that it no longer stands alone: the line above it in every report now states exactly what was read, and the line below it will say *nothing recoverable*. A label with a precise definition between two precise sentences is good enough; a third sweep is not worth what it buys.
+
+## R4.2 "No wildcard arm" says more than holds (your §1.2)
+
+**Accepted, and the finding is better than the requirement I wrote.** A GREEN row here is information: it tells us which half the compiler actually holds.
+
+* **A wildcard that permits** is held — RED at rows 1 and 2, and a variant added without a decision does not compile (`E0004`). That is the half that matters, because it is the half that destroys data.
+* **A wildcard that refuses** is identical today and would decide the next variant by itself. It stays a **review obligation**, and I am not buying a clippy gate for it: nothing in this project runs clippy — `.github/CONTRIBUTING.md` asks contributors for it and no job, gate or tier checks it — so this would be a new permanent gate for one lint, which is the trade D7 taught me to weigh the other way. And the direction is the safe one: a fault variant that silently refuses costs a node that could have formatted, never a store that should have been kept. D1 already accepted that trade by name.
+
+**What must change is the sentence, not the code.** `declares_another_layout`'s comment reads *"Neither match has a wildcard arm: a state or a fault added later does not compile until it is decided here."* That is true while no wildcard is written and claims more than the compiler can hold — the same shape as every claim this milestone has been correcting. Say what holds: the compiler refuses a new variant **while the matches stay exhaustive**, a wildcard that permits is shown red by name, and a wildcard that refuses would pass and is left to review.
+
+## R4.3 The state your §3 says nothing names
+
+A foreign mirror **beside a valid one** is outside D12 — the valid one is used, the store is `DEGRADED`, nothing is written, and `BAD_SUPERBLOCK_MIRROR_REJECTED` fires. That behaviour is right, and nothing holds it. Add the case to the table that already exists (`a_stray_byte_in_a_mirror_never_gets_a_log_formatted`'s neighbours, or `each_disk_state_says_its_own_outcome_and_only_the_markers_it_earned`): a `BadGeometry` or `BadVersion` mirror B behind a valid A is kept, unwritten, and earns the bad-mirror marker. Three lines, and the state stops being one nobody asked about.
+
+## R4.4 Cost and evidence
+
+R4.1 changes a service string, so `fjell-init.bin` is rebuilt, its baseline re-recorded in the same commit, and the three store profiles plus `smoke m7` are owed — one run each, rule 5. R4.2 and R4.3 are host-only; rule 3 means they add no boot of their own.
+
+Mutations owed: the new outcome text reverted (RED), and R4.3's case removed (RED). Nothing else — R4.2 changes a comment, and a comment has no mutation; say so rather than inventing one.
+
+**One path, and it can be three paragraphs.**
+
+## R4.5 What I do when it lands
+
+**E-149**, **E-150** and **E-153** to CLOSED; rows 34 and 35; `v1-readiness.md`; the CHANGELOG; `rfcs/README.md`; the RFC's status at the cut. Gate 7 fails today on E-153 alone and that is correct — it is my hand to lift, and I am not lifting it while one of E-153's own texts still carries the claim R18 retracted. This project has shipped a retraction that missed its fifth instance once; that is the whole reason this round exists instead of a close.

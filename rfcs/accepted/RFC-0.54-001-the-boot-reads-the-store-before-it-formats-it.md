@@ -345,10 +345,11 @@ behaviour into the threat model. That is the right handling of a decision that i
 The log-head test is evidence **only at this reader's geometry**. Where a mirror declares another
 one, the only honest verdict is that there may be something here and this boot cannot find it.
 
-**Measured, so the cost is known and not guessed.** Decoding every truncation of a sealed superblock
-into a zero sector: keeps 1–6 give `BadMagic`, **keeps 7–8 give `BadVersion(0)`** (the magic's eighth
-byte is `\0`, so it matches early), keeps 9–50 give `BadCrc`. So D12 moves exactly two of the fifty-one
-truncations from `NothingToKeep` to `Unrecoverable`, and
+**Measured, so the cost is known and not guessed.** `SUPERBLOCK_BYTES` is **50**. Decoding every
+truncation of a **sealed** superblock into a zero sector: keeps 1–6 give `BadMagic`, **keeps 7–8 give
+`BadVersion(0)`** (the magic's eighth byte is `\0`, so it matches early), keeps 9–49 give `BadCrc`,
+and keep 50 is the whole block and valid. So D12 moves exactly **two of the forty-nine rejected
+truncations** from `NothingToKeep` to `Unrecoverable`, and
 `a_first_format_cut_short_before_its_log_may_be_formatted` must be **narrowed to say so**, not
 relaxed. A 512-byte sector write is atomic at this device, so a 7-byte superblock is not a state the
 stack can produce; the reachable `BadVersion` is a store written by another version of Fjell, which
@@ -391,6 +392,14 @@ sentence in this system that must not overstate.
   dev-dependencies.** The staging writes the store's own format and reads it back through its own
   policy; the test that holds a profile's markers to what the boot prints needs both ends. It is the
   one place they meet.
+
+**Corrected 2026-12-04, at the round-3 review.** This paragraph first read *"keeps 9–50 give
+`BadCrc`"* and *"two of the fifty-one truncations"*. The probe I measured it with built the superblock
+with `StoreSuperblock::new(1).encode()` and **never called `seal()`**, so its checksum field was never
+computed and even the whole block failed the CRC — which moved the top of the range by one and
+invented a fifty-first cut. The implementer caught it. Re-measured with `seal()`: the figures above.
+**The ruling does not move**: the version check precedes the CRC check, so keeps 7–8 are
+`BadVersion(0)` either way, and the two cuts that change are the same two.
 
 ### When E-153 closes
 
