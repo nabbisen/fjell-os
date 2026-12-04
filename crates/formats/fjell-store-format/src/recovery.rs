@@ -245,10 +245,11 @@ fn read_mirror<S: SectorSource>(src: &mut S, which: Which) -> MirrorState {
 /// **D12 (RFC-0.54-001 R17).** Whether a mirror declares a store version or layout this reader does not use. Where one does, that
 /// store's log is not known to be where this reader looks, so finding this reader's log sector empty says nothing about what it holds.
 ///
-/// **What holds this** (R17). While neither match has a catch-all arm, the compiler refuses a fault or a state added later until it
-/// is decided here. A catch-all that changes one of today's faults' answers is shown red by name. **One that repeats today's answers
-/// is held by nothing, whichever answer it gives**: it passes every test and decides the next variant by itself -- and one answering
-/// `false` would let that variant be formatted over. Keeping catch-alls out of this function is left to review.
+/// **What holds this** (R17, R19). While neither match has a catch-all arm, the compiler refuses a fault or a state added later until
+/// it is decided here. The compiler does not stop a catch-all being written, and one that repeats today's answers passes every test of
+/// behaviour -- answering `false`, it would let the next variant be formatted over. So the test
+/// `the_layout_decision_has_no_catch_all_arm` reads this function's source and refuses one by name. **It holds the function's shape**
+/// too, two matches of two arms: a change of shape fails there and is made in both places.
 fn declares_another_layout(m: &MirrorState) -> bool {
     match m {
         MirrorState::Rejected(f) => match f {
@@ -1376,6 +1377,115 @@ mod tests {
                 assert_eq!(select(&a, &b, Some(LogHead::Empty)), expected, "{fault:?}");
             }
         }
+    }
+
+    /// The inside of the braces `s` opens with, and what follows them.
+    fn braced(s: &str) -> (&str, &str) {
+        assert!(s.starts_with('{'), "expected a block at: {s}");
+        let mut depth = 0;
+        for (i, c) in s.char_indices() {
+            match c {
+                '{' => depth += 1,
+                '}' => depth -= 1,
+                _ => {}
+            }
+            if depth == 0 {
+                return (&s[1..i], &s[i + 1..]);
+            }
+        }
+        panic!("an unclosed block: {s}");
+    }
+
+    /// `s` cut wherever `separator` appears outside every bracket.
+    fn split_outside_brackets<'a>(s: &'a str, separator: &str) -> Vec<&'a str> {
+        let (mut parts, mut depth, mut from) = (Vec::new(), 0, 0);
+        for (i, c) in s.char_indices() {
+            match c {
+                '(' | '{' | '[' => depth += 1,
+                ')' | '}' | ']' => depth -= 1,
+                _ if depth == 0 && i >= from && s[i..].starts_with(separator) => {
+                    parts.push(&s[from..i]);
+                    from = i + separator.len();
+                }
+                _ => {}
+            }
+        }
+        parts.push(&s[from..]);
+        parts
+    }
+
+    /// Check the `match` that `expr` is, and any match that is the whole value of one of its arms. Each is noted in `seen` as the name
+    /// it matches on and its number of arms.
+    fn every_arm_names_a_variant(expr: &str, seen: &mut Vec<(String, usize)>) {
+        let rest = expr
+            .strip_prefix("match ")
+            .expect("the control: expected a `match`");
+        let open = rest.find('{').expect("a match has a block");
+        let on = rest[..open].trim();
+        let variant_of = match on {
+            "m" => "MirrorState::",
+            "f" => "SuperblockFault::",
+            other => panic!("a match on `{other}`, which this check does not know"),
+        };
+        let (inside, after) = braced(&rest[open..]);
+        assert!(
+            after.trim().is_empty(),
+            "something follows `match {on}`: {after}"
+        );
+        let arms: Vec<&str> = split_outside_brackets(inside, ",")
+            .into_iter()
+            .map(str::trim)
+            .filter(|a| !a.is_empty())
+            .collect();
+        seen.push((on.into(), arms.len()));
+        for arm in arms {
+            let sides = split_outside_brackets(arm, "=>");
+            assert_eq!(sides.len(), 2, "not one arm: {arm}");
+            let pattern = sides[0].split(" if ").next().unwrap_or("");
+            for alternative in split_outside_brackets(pattern, "|") {
+                let alternative = alternative.trim();
+                assert!(
+                    alternative.is_empty() || alternative.starts_with(variant_of),
+                    "`{alternative}` in `match {on}` does not name a variant of `{variant_of}`: a catch-all decides the next one added by itself"
+                );
+            }
+            let value = sides[1].trim();
+            if value.starts_with("match ") {
+                every_arm_names_a_variant(value, seen);
+            }
+        }
+    }
+
+    /// **R19.** The compiler refuses a new variant only while neither match in [`declares_another_layout`] has a catch-all, and a
+    /// catch-all that repeats today's answers passes every test of behaviour. So the function's own source is read.
+    #[test]
+    fn the_layout_decision_has_no_catch_all_arm() {
+        let source = include_str!("recovery.rs");
+        // Cut at the test module, so that nothing written below can be what is found.
+        let end = source
+            .find("#[cfg(test)]\nmod tests {")
+            .expect("the control: the test module was found");
+        let code: Vec<&str> = source[..end]
+            .lines()
+            .map(|l| l.split("//").next().unwrap_or(""))
+            .collect();
+        let code = code.join("\n");
+        let head = "fn declares_another_layout(m: &MirrorState) -> bool {";
+        assert_eq!(
+            code.matches(head).count(),
+            1,
+            "the control: `{head}` was not found exactly once, so nothing was checked"
+        );
+        let at = code.find(head).expect("counted above") + head.len() - 1;
+        let (body, _) = braced(&code[at..]);
+        let mut seen = Vec::new();
+        // The whole body is the match: an early return beside it would be a catch-all by another name.
+        every_arm_names_a_variant(body.trim(), &mut seen);
+        assert_eq!(
+            seen,
+            [(String::from("m"), 2), (String::from("f"), 2)],
+            "the control: the function is no longer the two matches of two arms this check was written for"
+        );
     }
 
     /// One stray byte in a mirror: with a log behind it, nothing may be written; with none, it may be formatted. All 1,024 mirror
