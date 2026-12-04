@@ -244,7 +244,11 @@ fn read_mirror<S: SectorSource>(src: &mut S, which: Which) -> MirrorState {
 
 /// **D12 (RFC-0.54-001 R17).** Whether a mirror declares a store version or layout this reader does not use. Where one does, that
 /// store's log is not known to be where this reader looks, so finding this reader's log sector empty says nothing about what it holds.
-/// **Neither match has a wildcard arm**: a state or a fault added later does not compile until it is decided here.
+///
+/// **What holds this** (R17). While neither match has a catch-all arm, the compiler refuses a fault or a state added later until it
+/// is decided here. A catch-all that changes one of today's faults' answers is shown red by name. **One that repeats today's answers
+/// is held by nothing, whichever answer it gives**: it passes every test and decides the next variant by itself -- and one answering
+/// `false` would let that variant be formatted over. Keeping catch-alls out of this function is left to review.
 fn declares_another_layout(m: &MirrorState) -> bool {
     match m {
         MirrorState::Rejected(f) => match f {

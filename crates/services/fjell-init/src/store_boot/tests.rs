@@ -324,7 +324,7 @@ fn two_committed_records() -> Rig {
 #[test]
 fn each_disk_state_says_its_own_outcome_and_only_the_markers_it_earned() {
     type Case = (&'static str, fn() -> Rig, &'static [&'static str]);
-    let cases: [Case; 11] = [
+    let cases: [Case; 13] = [
         (
             "a superblock of another version over an empty log head",
             || {
@@ -412,6 +412,30 @@ fn each_disk_state_says_its_own_outcome_and_only_the_markers_it_earned() {
             &[said::FORMATTED],
         ),
         (
+            "another version in mirror B behind a valid A",
+            || {
+                let mut r = Rig::formatted();
+                let mut sb = StoreSuperblock::new(9);
+                sb.version += 1;
+                sb.seal();
+                r.disk.sectors[B as usize][..SUPERBLOCK_BYTES].copy_from_slice(&sb.encode());
+                r
+            },
+            &[marker::BAD_SUPERBLOCK_MIRROR_REJECTED, said::KEPT_DEGRADED],
+        ),
+        (
+            "another geometry in mirror B behind a valid A",
+            || {
+                let mut r = Rig::formatted();
+                let mut sb = StoreSuperblock::new(9);
+                sb.log_start_lba += 1;
+                sb.seal();
+                r.disk.sectors[B as usize][..SUPERBLOCK_BYTES].copy_from_slice(&sb.encode());
+                r
+            },
+            &[marker::BAD_SUPERBLOCK_MIRROR_REJECTED, said::KEPT_DEGRADED],
+        ),
+        (
             "both mirrors bad",
             || {
                 let mut r = Rig::formatted();
@@ -423,8 +447,15 @@ fn each_disk_state_says_its_own_outcome_and_only_the_markers_it_earned() {
         ),
     ];
     for (what, make, want) in cases {
-        let (_, out) = make().boot();
+        let mut r = make();
+        let before = r.disk.sectors.clone();
+        let (o, out) = r.boot();
         assert_eq!(claims(&out), want, "{what}:\n{out}");
+        // A store that was kept or refused is left exactly as it was found.
+        if o != Outcome::Formatted {
+            assert_eq!(r.writes(), [] as [u64; 0], "{what}:\n{out}");
+            assert_eq!(r.disk.sectors, before, "{what}");
+        }
     }
 }
 
