@@ -117,6 +117,7 @@
   - [ADR-v0.7-002 — Signed Snapshot Export and Import Verification](./adr/ADR-v0.7-002-signed-snapshot-envelope.md)
   - [ADR-v0.7-003 — Measurement and Release Summary Sync](./adr/ADR-v0.7-003-summary-format.md)
   - [ADR-v0.7-004 — Conflict Domain Metadata and Snapshot v2](./adr/ADR-v0.7-004-conflict-domain-snapshot-v2.md)
+  - [ADR-0.55-001 — No In-Image Authority to Destroy the State Store](./adr/ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md)
   - [Superseded ADRs](./adr/superseded/README.md)
     - [ADR-0001 — Target Architecture: RISC-V 64 + QEMU](./adr/superseded/0001-target-architecture.md)
     - [ADR-0002 — Microkernel Boundary](./adr/superseded/0002-microkernel-boundary.md)

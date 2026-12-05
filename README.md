@@ -82,7 +82,7 @@ cargo xtask trust-report --dry-run
 ## More Detail
 
 **The book is published at <https://nabbisen.github.io/fjell-os/>** — every
-page, including all 41 architecture decision records (31 current and 10
+page, including all 42 architecture decision records (32 current and 10
 superseded). The links below point
 into the repository; the site renders the same pages.
 

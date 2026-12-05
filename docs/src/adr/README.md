@@ -1,8 +1,21 @@
 # Architecture Decisions
 
 Every architectural decision this project has taken, with the reasoning that
-led to it. An ADR is a record: it is not edited once accepted, and a decision
-that changes is replaced by a new ADR rather than by an edit to the old one.
+led to it. An ADR is a record, and the rule has two halves that were previously
+stated as one:
+
+* **A decision that changes is replaced by a new ADR**, never by an edit to the
+  old one. The old text stays legible, because the reason a decision was
+  reversed is usually more useful than the decision itself.
+* **A consequence that becomes true is recorded as a dated `## Amended at …`
+  section** on the ADR it belongs to. This is not a changed decision and does
+  not need a new ADR.
+
+*Corrected 2026-12-05 (ADR-0.55-001).* This paragraph previously read *"it is
+not edited once accepted"* without that distinction — a rule the tree already
+broke four times in one file: ADR-0007 carries dated amendments from 0.53 and
+0.54 recording what the store's boot path became, none of which changed the
+decision. The practice was right and the sentence was wrong.
 
 The ones that were replaced are kept — see
 [Superseded ADRs](./superseded/) — because the reason a decision was
@@ -41,3 +54,4 @@ reversed is usually more useful than the decision itself.
 | [ADR-v0.7-002 — Signed Snapshot Export and Import Verification](./ADR-v0.7-002-signed-snapshot-envelope.md) | Accepted |
 | [ADR-v0.7-003 — Measurement and Release Summary Sync](./ADR-v0.7-003-summary-format.md) | Accepted |
 | [ADR-v0.7-004 — Conflict Domain Metadata and Snapshot v2](./ADR-v0.7-004-conflict-domain-snapshot-v2.md) | Accepted |
+| [ADR-0.55-001 — No In-Image Authority to Destroy the State Store](./ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md) | Accepted |

@@ -166,7 +166,11 @@ part of the value of this line.
 * A **new on-disk region**, a second structure in the boot-control region, or any move of
   `LBA_LOG_START` — D7.
 * **Any** authority to format a store, any boot flag, `--force`, second `FormatPermit` constructor,
-  auto-format or console prompt — D8.
+  auto-format or console prompt — D8, and since 2026-12-05
+  [**ADR-0.55-001**](../../../docs/src/adr/ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md),
+  which gives each refusal its reason. **If one of these seems necessary, read that ADR's four
+  prerequisites before escalating** — the answer is probably that you have found prerequisite 1's
+  purpose, which is this line.
 * **Writing an audit payload into the boot-control region.** It survives a format, which is why it
   will eventually hold one. Not this line — D8.
 * **Back-filling a `**Version:**` line into a released record** — D9. Released records are not

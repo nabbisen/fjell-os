@@ -5,7 +5,7 @@
 **Tracks.** Scope `.git-exclude/handoff/scope-0.55.md`, items 6 and 8. Both were put to the owner with the evidence below and **both were accepted on 2026-12-05**; neither is a recommendation this RFC is still asking for. Item 7 (the ADR) is **not** in this RFC — see *Not in this RFC*.
 **Errata:** closes **E-152** if item A's requirements are met. Nothing else.
 **Touches (proposed):** A — `crates/fjell-tools/src/release_preflight.rs`; `docs/src/releasing/v1-limitations.md` (row 36). B — a new read-only command in `crates/fjell-tools`; `crates/formats/fjell-upgrade-format/src/lib.rs` (a read-only source shape, if `decode`'s landing did not already give one); one documentation page.
-**Not in this RFC:** the ADR recording that in-image authority to destroy a store is deliberately absent — **it is owed and its id is undecided**: the scheme stops at `ADR-v0.7-004`, no ADR has been added since 2026-06-06 (`45f4157`), and the architect will not invent the convention. Also not here: any authority to format a store (RFC-0.55-001 D8), any change to `release.yml`'s triggers, and any back-fill of a released record.
+**Not in this RFC:** the ADR recording that in-image authority to destroy a store is deliberately absent — *written 2026-12-05 as [ADR-0.55-001](../../docs/src/adr/ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md), standalone, as this line said it would be. Its id continues the milestone numbering every RFC uses; the previous scheme stopped at `ADR-v0.7-004` and no ADR had been added since 2026-06-06 (`45f4157`), so the form was a choice and is recorded as one.* Also not here: any authority to format a store (RFC-0.55-001 D8), any change to `release.yml`'s triggers, and any back-fill of a released record.
 
 ---
 

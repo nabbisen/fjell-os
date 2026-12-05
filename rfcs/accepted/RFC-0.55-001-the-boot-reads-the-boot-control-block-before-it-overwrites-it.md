@@ -88,7 +88,10 @@ existing one work.
 **D8 — The destruction record is not in this RFC, and is named so it is declined once.** Nor is any
 authority to format a store, in the image or out of it; nor a signed authorisation; nor an attested
 recovery slot. Those are steps 2-5 of the end state in the scope document, and each needs the one
-before it.
+before it. ***Recorded 2026-12-05 as [ADR-0.55-001](../../docs/src/adr/ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md).**
+The ADR holds the eight refused shortcuts with a reason each, and names this RFC as prerequisite 1 of
+the four that would lift the absence. The handoff's §4 prohibitions now rest on a decision record
+rather than on a handoff that closes with this line.*
 
 **D9 — `errata-tracking` derives its own population from the record filenames.** `releases/0.54.0.md`
 names its own version; a directory listing cannot be emptied by an omission inside a file. A
