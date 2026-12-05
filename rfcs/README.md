@@ -579,9 +579,13 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Proposed (proposed/) — none
+## Proposed (proposed/) — 1 RFC
 
-Nothing is proposed. `proposed/README.md` keeps the folder in a fresh clone.
+| RFC | Title | Milestone |
+|-----|-------|-----------|
+| 0.55-004 | [What ships is decided by the record, not by the filename](./proposed/RFC-0.55-004-what-ships-is-decided-by-the-record-not-the-filename.md) | **0.55**, before the cut — it closes E-163 and E-164, which Gate 7 refuses the tag over |
+
+`proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
