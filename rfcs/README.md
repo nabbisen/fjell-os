@@ -578,9 +578,13 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Proposed (proposed/) — none
+## Proposed (proposed/) — 1 RFC
 
-Nothing is proposed. `proposed/README.md` keeps the folder in a fresh clone.
+| RFC | Title | Milestone |
+|-----|-------|-----------|
+| 0.55-003 | [The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner](./proposed/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot.md) | written in 0.55; **not proposed for the 0.55 cut** — the architect recommends it as 0.56's first line |
+
+`proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
