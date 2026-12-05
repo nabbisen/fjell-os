@@ -1,7 +1,8 @@
 //! **The boot reads the boot-control block before it writes any of it** (RFC-0.55-001 D4-D6, E-157).
 //!
-//! What two sectors mean is [`fjell_upgrade_format::select_bcb_sectors`]'s to say and is not repeated here. This module reads the
-//! two mirrors, hands them over, and is the one place that writes a block, which cannot be entered without that answer's permission.
+//! What two sectors mean is [`fjell_upgrade_format::select_bcb_sectors`]'s to say and is not repeated here, and what was found is
+//! said in the words of its [`report`](BcbDiskSelection::report). This module reads the two mirrors, hands them over, and is the one
+//! place that writes a block, which cannot be entered without that answer's permission.
 //!
 //! | the selection | what the boot does |
 //! |---|---|
@@ -20,8 +21,7 @@ use fjell_service_api::chunked::send_with;
 use fjell_service_api::tags;
 use fjell_store_format::{LBA_BOOT_CTL_A_START, LBA_BOOT_CTL_B_START, SECTOR_BYTES};
 use fjell_upgrade_format::{
-    BcbDamage, BcbDiskSelection, BcbFault, BcbForeign, BcbMirror, BcbSectorFault, BootControlBlock,
-    BootHandover, select_bcb_sectors,
+    BcbDiskSelection, BcbMirror, BootControlBlock, BootHandover, select_bcb_sectors,
 };
 
 /// The generation of a new block, and of the image its slot A holds.
@@ -66,70 +66,6 @@ pub mod said {
     pub const NOT_USABLE: &str = "M6: boot-control: NO usable mirror; nothing written";
 }
 
-/// Why a mirror gave no block, in words.
-fn why(fault: BcbSectorFault, out: &mut dyn Write) -> core::fmt::Result {
-    use BcbForeign::{Confirmed, SlotId, SlotState, Tries, Version};
-    match fault {
-        BcbSectorFault::Unreadable => write!(out, "the device refused the read"),
-        BcbSectorFault::Undecodable(BcbFault::Damaged(d)) => damage(d, out),
-        BcbSectorFault::Undecodable(BcbFault::Foreign(Version { found })) => {
-            write!(out, "version {found}, which this reader does not implement")
-        }
-        BcbSectorFault::Undecodable(BcbFault::Foreign(SlotState { found })) => {
-            write!(out, "slot state {found}, which this reader does not define")
-        }
-        BcbSectorFault::Undecodable(BcbFault::Foreign(SlotId { found })) => {
-            write!(out, "slot {found}, which this reader does not define")
-        }
-        BcbSectorFault::Undecodable(BcbFault::Foreign(Confirmed { found })) => {
-            write!(
-                out,
-                "confirmed value {found}, which this version does not write"
-            )
-        }
-        BcbSectorFault::Undecodable(BcbFault::Foreign(Tries { remaining, allowed })) => {
-            write!(
-                out,
-                "{remaining} tries left of {allowed} allowed, which this version does not write"
-            )
-        }
-    }
-}
-
-fn damage(d: BcbDamage, out: &mut dyn Write) -> core::fmt::Result {
-    out.write_str(match d {
-        BcbDamage::Short => "too short to be a block",
-        BcbDamage::BadMagic => "no boot-control magic",
-        BcbDamage::BadCrc => "checksum mismatch",
-    })
-}
-
-/// What was found, one line for each mirror that gave no block: the operator's only account of a damaged one, said before anything is
-/// done about it.
-fn report(s: &BcbDiskSelection, out: &mut dyn Write) -> core::fmt::Result {
-    use BcbSectorFault::Undecodable;
-    let mut line = |mirror: char, fault: BcbSectorFault| {
-        write!(out, "boot-control: mirror {mirror}: ")?;
-        why(fault, out)?;
-        writeln!(out)
-    };
-    match *s {
-        BcbDiskSelection::BothDecoded { .. } => Ok(()),
-        BcbDiskSelection::OnlyDecoded { mirror, other, .. } => match mirror {
-            BcbMirror::A => line('B', other),
-            BcbMirror::B => line('A', other),
-        },
-        BcbDiskSelection::NoneValid { a, b } => {
-            line('A', Undecodable(BcbFault::Damaged(a)))?;
-            line('B', Undecodable(BcbFault::Damaged(b)))
-        }
-        BcbDiskSelection::Unusable { a, b } => {
-            line('A', a)?;
-            line('B', b)
-        }
-    }
-}
-
 fn said_with(out: &mut dyn Write, text: &str, block: &BootControlBlock) {
     let _ = writeln!(out, "{text} (generation {})", block.generation);
 }
@@ -162,7 +98,8 @@ pub fn boot_control<S: Storaged>(s: &mut S, out: &mut dyn Write) -> Outcome {
         .is_ok()
         .then_some(&b[..]);
     let selection = select_bcb_sectors(a, b);
-    let _ = report(&selection, out);
+    // What was found, before anything is done about it: the operator's only account of a damaged mirror.
+    let _ = selection.report(out);
     if let Some(permit) = CreatePermit::from_selection(&selection) {
         return create(s, permit, out);
     }

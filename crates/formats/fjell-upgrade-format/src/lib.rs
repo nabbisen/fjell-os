@@ -6,6 +6,7 @@ use fjell_canon::{BufSink, Canon};
 pub mod boot_state;
 pub mod handover;
 pub mod release_metadata;
+mod report;
 pub mod rollback_record;
 
 pub use boot_state::{BootError, HealthOutcome, HealthVerdict};

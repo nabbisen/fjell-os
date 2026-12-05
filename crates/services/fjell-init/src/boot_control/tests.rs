@@ -2,7 +2,9 @@
 
 use super::*;
 use crate::rig::{Io, Rig};
-use fjell_upgrade_format::{BOOT_CONTROL_VERSION, SlotState, crc32};
+use fjell_upgrade_format::{
+    BOOT_CONTROL_VERSION, BcbDamage, BcbFault, BcbForeign, BcbSectorFault, SlotState, crc32,
+};
 use std::string::String;
 use std::vec::Vec;
 
@@ -139,8 +141,8 @@ fn the_next_boot_reads_the_block_and_writes_nothing() {
         ["M6: boot-control: selected mirror A (generation 1)"]
     );
     assert!(
-        !out.contains("boot-control: mirror"),
-        "nothing to report:\n{out}"
+        out.contains("boot-control: mirror A: decodes\nboot-control: mirror B: decodes\n"),
+        "{out}"
     );
 }
 
