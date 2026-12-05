@@ -301,3 +301,81 @@ sed -n '126,132p' rfcs/done/000-rfc-lifecycle-policy.md # required, "advisory: n
 cargo test -p fjell-consistency-check rfc_status_folder        # the loose form passes today
 ./target/debug/fjell-tools release-rehearsal | grep 'Gate 7'   # 2 OPEN errata
 ```
+
+# Amendment 1 — 2026-12-06, at the round-1 review: items A and B are built
+
+*Appended and dated. **E-163 and E-164 are CLOSED** by this round; **E-165 is filed OPEN** against a third
+line of E-164's class that the implementer found, reported, and correctly did not fix, and it is this
+amendment's **B-R5**.*
+
+**1. Items A and B are accepted, verified at the tree.** `**Ships in:**` is on all four RFCs with **0.56 on
+RFC-0.55-003** — the value that decides everything. One reader (`ships_in::declared`,
+`tools/fjell-consistency-check/src/ships_in.rs:63`) is called by the new `ships-in` subcheck and by
+`crates/fjell-tools/src/rfc_promote.rs:149`. The architect's own runs: `rfc promote 0.55.0 --dry-run` names
+**-001, -002 and -004 and not -003**; `0.56.0` names **-003 only**. `consistency-check` reads
+`PASS (37 subchecks)` with `ships-in` among them, `cargo fmt --all --check` is clean, and the only failing
+gate is **Gate 7 on the OPEN errata**, which is what it is for.
+
+**2. B-R4 was answered the way the requirement was written — measured, with a control, at the whole gate.**
+No instrument owned a handoff's line 5: loosening RFC-0.55-001's left `handoff-status` *and the entire*
+`consistency-check --all` passing while the cut refused it. **Running the whole gate rather than the
+subcheck the grep named is the discipline this project has had to learn twice**, and it was applied without
+being told. The treatment was extended to that line, and the tool's own reading was kept neither tighter nor
+looser than it was — the restraint is right: widening a parser while fixing a parser is how this class
+spreads.
+
+**3. B-R3 was met in the form that keeps the evidence.** The fixture that asserted SUCCESS on the loose
+form is *kept with its polarity reversed* and renamed
+`the_loose_accepted_form_the_cut_refuses_now_fails_the_gate`, asserting exactly one problem and that
+problem by name. Editing it quiet was negative case 6 and the temptation was real.
+
+**4. The mutation harness was wrong first, and saying so is the reason the table means anything.** The
+first campaign printed **twelve INVALID** rows — including for a one-token change — because the harness
+matched `^error:`, which `cargo test` also prints as *"error: test failed"*, and because it stopped at the
+first failing binary with no `--no-fail-fast`. **An all-INVALID table looks like a result and is not.**
+Both faults were found and fixed before the submitted table, which is twelve RED each by a named failing
+test. This is the register's own standing rule on RED-versus-INVALID, applied by the person it would have
+flattered to ignore.
+
+**5. The `net` tier's failure is `v1-limitations.md` row 19 manifesting, and is not this change.** The
+signature — `storaged: io incomplete after 500000 poll rounds`, `M6: block I/O error`, `M7:FAIL` — is
+exactly row 19: *"A healthy disk that is merely slow fails the boot."* Its cause was given by
+**RFC-0.41-006** and **E-104 is CLOSED**; what that RFC left unknown is what makes one request take
+seconds. **Verified independently:** `git diff --stat 337a3ca HEAD -- crates ':!crates/fjell-tools'` is
+empty and no prebuilt, release artefact or QEMU test moved, so no runtime code exists in this change to
+have caused it.
+
+**The handling was right, and the part that matters is what was *not* claimed.** The implementer did not
+offer "I did not touch the boot path" as the answer, re-ran the tier alone twice, restored the derived
+`result-summary.txt` the failing run had rewritten, declined to re-run the full suite on grounds of machine
+cost, and **said plainly that the tip has no green full `test-all`** rather than presenting 45/46 as a pass.
+
+**But two isolated passes do not satisfy exit criterion 5, and nothing here says they do.** Criterion 5 is
+`cargo xtask test-all`, judged **at the release commit**, which does not yet exist. If row 19 bites there,
+the answer is **not** to re-run quietly until green: record the failure *and* the re-run in the release
+record, as the 0.32.0 cut recorded two failing profiles rather than inheriting 0.31.0's claim of success.
+A known limitation reproducing is a fact about the release, not an inconvenience to tidy away.
+
+**6. B-R5 — the third line of the class, which this RFC now owns.** `rfc_promote.rs` requires a handoff's
+**line 3** to carry `**Governing RFC:**` and the `../../accepted/<name>` link, and rewrites that link on
+promotion; `handoff-status` finds the link on **any** line and checks only that it resolves. The architect
+measured it: moved to line 4, `handoff-status` reads `PASS (104 handoffs checked)` and the whole
+`consistency-check --all` reads `PASS (37 subchecks)`, while the cut refuses and names the file. **Filed as
+E-165**, latent today because all 104 handoffs have it on line 3.
+
+**B-R5.** Hold the governing-RFC link's **position** through `status::`, read by the same function
+`rfc_promote.rs` uses, so `handoff-status` fails a handoff whose line 3 is not that line. **Closes E-165.**
+Apply it to the line the cut actually reads and no further: do not start checking other header lines'
+positions, and do not touch `rfcs/done/`.
+
+**Why this is an entry and not an amendment to E-164** — stated because the distinction keeps being the
+useful one: E-164 named **two lines**, so its fix closed two lines and left a third standing *while that
+fix was being built*. Naming instances instead of naming the class is the same failure **E-162** recorded
+against **E-158** one milestone line ago.
+
+**7. Two things read and deliberately left.** `rfc_file_id` takes the filename's milestone through
+`classify_tracking`, so `RFC-0.055-001-…` still parses as a name — pre-existing looseness, and harmless now
+that the filename decides nothing but *whether this is an RFC*, with `ships-in` failing anything that slips
+through. And the unused `repo()` helper removed in `22d0c03` was a dead-code warning left by the
+implementer's own RFC-0.55-002 item C commit, found in passing and fixed in passing, which is the standing
+expectation rather than a favour.

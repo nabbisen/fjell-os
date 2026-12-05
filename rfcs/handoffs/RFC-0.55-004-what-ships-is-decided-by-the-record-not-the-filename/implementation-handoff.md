@@ -129,3 +129,62 @@ Standard format, `.git-exclude/review-requests/review-request-0.55-004.md`.
 
 Flag for focused review: anything that looked like success and you checked anyway; B-R4's answer; any count
 you re-derived and found different; and any place where you were tempted to make a parser more tolerant.
+
+## Round 2 — 2026-12-06, the architect's review of `337a3ca`…`22d0c03`
+
+**Items A and B are accepted.** The rulings are **Amendment 1** (1–7). **E-163 and E-164 are CLOSED.**
+**One item is owed: B-R5**, below — a one-line extension of work you have already done twice.
+
+| You reported | Verdict |
+|---|---|
+| B-R4: no instrument owned line 5, measured with a control at the **whole** gate | **Accepted, and the method is the point.** Running `--all` rather than the subcheck the grep named is the discipline this project learned twice |
+| B-R3: fixture kept, polarity reversed, renamed | **Accepted** — the form that keeps the evidence |
+| A: one reader, no prose parsed, no flag, no fallback | **Verified at the tree.** My own dry-runs: `0.55.0` → -001, -002, -004, **not -003**; `0.56.0` → **-003 only** |
+| The first mutation campaign printed 12 INVALID | **Reporting that is why the table means anything** (Amendment 1 §4) |
+| `net` tier FAIL, re-ran twice alone, no green full `test-all` | **It is `v1-limitations.md` row 19 manifesting**, not your change — see below |
+| Handoff line 3 read from source, not probed, not extended | **Correct call. I probed it; it is confirmed and filed as E-165** → **B-R5** |
+| `rfc_file_id`'s looseness; the `repo()` dead-code fix | **Left as-is** / **fixed in passing is the expectation**, not a favour |
+
+### B-R5 — the one thing owed
+
+`rfc_promote.rs` requires a handoff's **line 3** to carry `**Governing RFC:**` and the
+`../../accepted/<name>` link, and rewrites that link on promotion. `handoff-status` finds the link on **any**
+line and checks only that it resolves. Measured: with it moved to line 4, `handoff-status` reads
+`PASS (104 handoffs checked)` and the whole `consistency-check --all` reads `PASS (37 subchecks)`, while the
+cut refuses and names the file.
+
+**Hold the position through `status::`, from the same function the tool reads**, so `handoff-status` fails a
+handoff whose line 3 is not that line. **Closes E-165**, and Gate 7 goes green with it.
+
+**Scope it to the line the cut reads and no further.** Do not start checking other header lines' positions,
+and do not touch `rfcs/done/`. Mutation evidence: the gate fails a handoff with the link on line 4, and
+still passes all 104 as they stand.
+
+### Why this was a new erratum and not an amendment to E-164
+
+E-164 named **two lines**, so its fix closed two lines and left a third standing *while that fix was being
+built*. **Naming instances instead of naming the class** is what E-162 recorded against E-158 one line ago.
+Nothing about that is a mark against your work — you found the third one.
+
+### The `net` tier, and what it does and does not settle
+
+The signature is row 19 of `v1-limitations.md` — *"A healthy disk that is merely slow fails the boot"* —
+whose cause RFC-0.41-006 gave and whose erratum **E-104 is CLOSED**. I verified independently that
+`git diff --stat 337a3ca HEAD -- crates ':!crates/fjell-tools'` is empty and no prebuilt, release artefact
+or QEMU test moved, so there is no runtime code in this change to have caused it.
+
+**Your handling was right, and the part that matters is what you did not claim.** You did not offer *"I did
+not touch the boot path"* as the answer; you re-ran the tier alone, restored the `result-summary.txt` the
+failing run rewrote, declined the full re-run on machine cost, and said plainly that the tip has no green
+full `test-all`.
+
+**For this review that is enough. For the cut it is not, and that is not yours to carry.** Criterion 5 is
+`cargo xtask test-all`, judged at the **release commit**. If row 19 bites there, the answer is **not** to
+re-run until green and report the green: record the failure **and** the re-run, as the 0.32.0 cut recorded
+two failing profiles rather than inheriting 0.31.0's claim of success.
+
+### After B-R5
+
+Gate 7 goes green and **the cut can start** — a separate piece of work, under
+`docs/src/releasing/release-handoff.md`, with exit criterion 8 reserved to the architect and §0.1.1 now
+rewritten by you. **RFC-0.55-003 is still 0.56's first line and still has no handoff.** Do not begin it.
