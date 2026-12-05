@@ -218,3 +218,51 @@ design E-158 was filed against.** That is E-162, and it is filed as a separate e
 amendment specifically to record that filing the first one changed nothing. You are not expected to
 absorb the cost of it: when a requirement cannot be met, stopping and showing the measurement — as you did
 — is the correct response, and it was the right call three times out of four this round.
+
+## Round 3 — 2026-12-05, the architect's review of `8395cc1`…`19b2c20`
+
+**Accepted. Items A, B and C are all built and RFC-0.55-002 is complete.** Nothing on this line is owed to
+you. The rulings are **Amendment 2** (C-15…25). **No erratum was filed this round** — the only defect found
+was in a mutation harness, and you found and fixed it yourself.
+
+| You asked | Verdict | Where |
+|---|---|---|
+| 1. The byte path is GREEN | **Correct result, right call to report it. Not a regression** — the retired check's pattern needed `.generation` and could not see it either | C-16 |
+| 2. Negative case 1 is its own outcome | **Yes**, as §0.1(3) said | — |
+| 3. `E0283` does not name the trait | **Technique accepted; the message was the defect.** I added the note at the macro — see below | C-17 |
+| 4. The accessor half is a declared tripwire | **Correct**, and your file header already met A2-4's standard without being shown it | — |
+| 5. C-R3's new form | **Met.** Expected values recorded at `1660a89`, no conformance assertion edited, schema unmodified | C-15 |
+| 6. B-13's wording is yours | **Accepted.** True from both readers, in the one producer, and you kept clear of the three phrases the test pins | B-21 |
+| 7. B-14's sentence may overreach | **It stays.** The boundary is below | B-22 |
+| `instrument-audit.md`'s 18/18 | **You were right that it is a dated record** — `EXCLUDED_DOC_DIRS` says so — **but the row's convention is to extend the citation**, which I did | 24 |
+
+### The thing most worth saying
+
+**Your first bypass mutation was caught by a text match on the mutation, not on the bypass.** The
+`BootControlBlock {` in its own signature tripped `the_service_constructs_no_block_of_its_own`. A less
+careful implementer files that RED, concludes the byte path is covered, and ships a false claim of
+coverage — and nothing downstream would have caught it, because the check that would have is the one being
+retired. You noticed the instrument had detected the shape of your probe rather than the thing probed,
+redid it with a type alias, and reported the real GREEN. That is the self-supplying-evidence failure found
+**inside a harness** rather than in the code under test, and it is recorded in E-159 for that reason.
+
+### Two notes on what I changed in your files
+
+**The `assert_not!` macro now says what its failure looks like.** `E0283: type annotations needed` says
+nothing about ordering, so someone who adds `#[derive(PartialOrd)]` meets an inference error in a test file
+and could reasonably "fix" it by annotating a type — removing the property without ever seeing what it was.
+The note says the failure is the assertion firing, that the `assert_not!` line names the bound, and that
+the fix is to remove the impl. Your technique was right; only the message needed help.
+
+**B-14's boundary, stated once so it is reusable.** *Copy the disk to a file first* is instructions for
+using the instrument, which the page must give — the command refuses a block device, so without it the
+refusal is a dead end. B-D6 forbids advice about what to do about the node's **problem**. The test:
+**would the sentence still be needed if the node were healthy?** Yours would. *"Then format and restore"*
+would not be, and stays refused.
+
+### What happens next, and what is not yours
+
+RFC-0.55-002 stays `Accepted` in `accepted/` until 0.55 ships — that is what the folder is for, so do not
+move it. **RFC-0.55-003** is 0.56's first line (owner, 2026-12-05) and its **design is not accepted yet**,
+so it has no handoff and you should not start it. The register, E-159's amendment and the assurance-page
+citation were mine and are done.

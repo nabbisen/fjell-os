@@ -11224,6 +11224,28 @@ which is history removes the disagreement instead of detecting it, and needs no 
   **faithful** duplicate — same behaviour, separate code — leaves every host test green and raises only the
   WARN. See the architect's Round 2 ruling: a WARN is not a gate, and the answer is the guard-owned
   allowlist already used by `SYSCALL-CALLSITE-001` in the same file.
+- **2026-12-05 — the check is retired, and the rule it guarded moved into the type system** (RFC-0.55-002
+  item C, owner-authorized). `BootControlBlock::generation` is a `BcbGeneration` newtype with a private
+  inner value, deriving exactly `Clone, Copy, Debug, PartialEq, Eq` and carrying no inherent `impl` block at
+  all, so outside the format crate a generation **cannot be ordered and cannot even be constructed**.
+  `select_bcb_mirror` keeps the one comparison. Check 3, `BCB_SCAN_ROOTS`, `bcb_duplicates`,
+  `bcb_pattern_present` and their tests are gone; **checks 4 and 5 keep their numbers**, as a withdrawn
+  precondition's number is kept (`release_preflight.rs:125`); and `callsite-audit` now prints four `[PASS]`
+  lines and **no warning**, held by a test that runs the binary. The module doc names the type and
+  `select_bcb_mirror` so a reader meeting the absence is not left to guess (C-D4).
+- **What is now guarded by nothing, measured rather than reasoned to.** A service that orders two
+  generations read out of `BootControlBlock::encode()`'s bytes compiles and passes every test
+  (RFC-0.55-002 mutation C11, **GREEN**), and the retired check could not have seen it either — its pattern
+  needed `.generation`. **So this is not a regression**, and C-D3 said so before the work started. The
+  `Canon` stream `write_canonical` hands any implementer is the second such path and **cannot be sealed**:
+  `fjell-schema/src/registry.rs:177` needs it to record the frozen schema. Both are named in
+  `BcbGeneration`'s own doc comment, which is where a reader will be.
+- **A note on how that GREEN was obtained, because it is the reason to trust it.** The implementer's first
+  attempt at the bypass was caught — but by `the_service_constructs_no_block_of_its_own`, and only because
+  the mutation's own text contained `BootControlBlock {`. **That is a text match on the mutation, not on the
+  bypass**: the instrument detected the shape of the probe rather than the thing probed, which is the
+  self-supplying-evidence family this register keeps meeting. It was redone with a type alias and the real
+  result recorded.
 ## E-160 — `storaged` keeps one staged-transfer session for every caller and discards the sender, so a second client can redirect a transfer in flight
 
 - **Found 2026-12-05 by the implementer**, as evidence bearing on RFC-0.55-001's R7 escalation — not as the

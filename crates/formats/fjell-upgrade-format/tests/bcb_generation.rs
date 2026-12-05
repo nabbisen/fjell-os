@@ -16,6 +16,13 @@ use fjell_upgrade_format::{
 // ── 1. Compile-checked absence ────────────────────────────────────────────────────────────────────────────────────
 
 /// `T::some_item()` is ambiguous -- an error -- exactly when `T` implements the trait, so a type that gains it fails the build here.
+///
+/// **If a line below stops compiling, read it as the assertion firing, not as a type-inference problem.**
+/// The compiler reports `E0283: type annotations needed`, which is how the trick surfaces and says nothing
+/// about ordering; the `assert_not!` line in the error names which bound was added. The failure means
+/// someone gave `BcbGeneration` an ordering or a conversion it must not have, and the fix is to remove
+/// that -- never to annotate a type here (RFC-0.55-002 Amendment 2, C-17, which required this
+/// note because a build failure whose message points at the wrong problem is one a reader will fix wrongly).
 macro_rules! assert_not {
     ($ty:ty: $bound:path) => {
         const _: fn() = || {

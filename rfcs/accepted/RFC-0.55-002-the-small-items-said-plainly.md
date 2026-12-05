@@ -393,3 +393,79 @@ read-only instrument under ADR-0.55-001 it is the conservative default, and *"wr
 was this RFC's gap, not the implementer's. The 99328-byte floor is 194 sectors through the log's first
 sector and is correct. **Record the refusal and its reason** on the operations page, so a later reader does
 not read it as an oversight and widen it casually.
+
+# Amendment 2 — 2026-12-05, at the round-2 review: items A, B and C are all built
+
+*Appended and dated. Numbering continues Amendment 1's single run, which ended at B-14. **No erratum is
+filed by this round** — the only defect found was in a mutation harness and the implementer found and fixed
+it themselves. **E-159 gains the dated amendment C-D4 and C-R5 asked for**, and it is the architect's.*
+
+**C-15. Item C is accepted, verified at the tree.** `BcbGeneration(u64)` has a private inner value,
+`#[repr(transparent)]`, derives exactly `Clone, Copy, Debug, PartialEq, Eq`, and carries **no inherent
+`impl` block at all** — so outside the crate a generation can be displayed and compared to a literal, and
+cannot be ordered, converted or **constructed**. That last is stronger than C-R1 asked for and the type's
+doc comment says so. `BCB-CALLSITE-001`, its roots, its pattern and its tests are gone; Gate 11's
+description names the retirement and points at the file; and `callsite-audit` prints four `[PASS]` lines
+and **no warning**, which is the condition this item existed to remove.
+
+**C-16. Mutation C11 — the byte path GREEN — is the correct result, and reporting it was the right call.**
+A service that orders two generations out of `encode()`'s bytes compiles and passes everything, and now
+meets no check at all. **That is not a regression**: the retired check's pattern needed `.generation` and
+could not have seen it either, which C-D3 said before the work started. It is recorded in E-159 rather than
+left in a review request, and in `BcbGeneration`'s own doc comment, which is where a reader will be.
+
+**The way that GREEN was obtained is the reason to trust it, and deserves naming.** The first attempt at
+the bypass was caught — but by `the_service_constructs_no_block_of_its_own`, and only because the
+mutation's own text contained `BootControlBlock {`. **That is a text match on the probe, not on the thing
+probed**, and a less careful implementer would have filed a RED and concluded the bypass was covered. It
+was redone with a type alias. This is the self-supplying-evidence family, found inside a mutation harness
+rather than in the code under test.
+
+**C-17. The compile-checked half must say what its failure looks like, and now does.** The ambiguity trick
+surfaces as `E0283: type annotations needed`, which says nothing about ordering. A developer who adds
+`#[derive(PartialOrd)]` would meet an inference error in a test file and could reasonably "fix" it by
+annotating a type — removing the property without ever seeing what it was. **A build failure whose message
+points at the wrong problem is one a reader will fix wrongly**, so the macro now carries a note saying the
+failure is the assertion firing, that the `assert_not!` line names the bound, and that the fix is to remove
+the impl and never to annotate. The technique is accepted; the message was the defect.
+
+**C-18. The control's placement outside the test suite is forced, and correct.** `assert_not!(u64:
+PartialOrd)` **cannot** be a passing test — it fails the build by design, which is the whole point — so the
+proof that silence is informative can only live in the mutation record. The implementer's reason, *"a test
+that supplies its own evidence proves nothing"*, is this project's own rule applied without being told.
+
+**C-19. Checks 4 and 5 keeping their numbers is right, and the reasoning transferred correctly.** A
+retired check's number is kept dead rather than reused, exactly as a withdrawn precondition's is
+(`release_preflight.rs:125`, and Amendment 1's A-8 for precondition 6). The doc says so at the site.
+
+**C-20. Removing the stale count rather than updating it is the better fix.** The module doc said *three*
+and had been wrong since checks 4 and 5 were added; it now states no count and `callsite-audit` reports its
+own. A derived figure that nothing re-measures is E-136's family, and deleting it removes the whole class.
+
+**B-21. B-13 is accepted.** *"no store can be recovered from what was read, formatting is permitted"* is
+true read from the boot and from a host tool, it is in the one producer, and the wording stayed clear of
+the three phrases the existing test pins. Updating ADR-0007's description of the line while leaving the
+`CHANGELOG` and `releases/0.54.0.md` quoting the old words is the cut-time/line-time rule applied
+correctly: a released record is not edited to match a later tree.
+
+**B-22. The sentence the implementer was unsure of stays, and the boundary it sits on is worth stating
+once.** Telling a reader to copy a node's disk to a file is **instructions for using this instrument**,
+which the page must give, because the command refuses a block device (B-14) and without that sentence the
+refusal is a dead end. B-D6 forbids something else: **advice about what to do about the node's problem.**
+The test is whether the sentence would still be needed if the node were healthy — this one would. *"Then
+format and restore"* would not be, and is still refused.
+
+**B-23. A block device being refused is accepted and its reason is recorded**, which is all B-14 asked.
+The 99328-byte floor is 194 sectors, through the log's first sector, and is right.
+
+**24. `docs/src/assurance/instrument-audit.md`'s *18/18* row: not *left alone*, extended.** The
+implementer was right that it is a dated record — `closed-erratum-prose`'s own
+`EXCLUDED_DOC_DIRS = ["history", "audit", "assurance"]` classifies that folder as *dated records of what
+was true then*, so the figure is not to be restated. But the row's established convention when this gate's
+composition changes is a **dated citation extension**, which it already carries once for the two
+`SYSCALL-CALLSITE` checks 0.28 added. It now carries a second, naming the retirement and E-159, and saying
+the demonstration is not re-run for a check that no longer exists. Done by the architect in this round's
+commit.
+
+**25. Items A, B and C are all built; RFC-0.55-002 is complete.** It stays `Accepted` in `accepted/` until
+0.55 ships, which is what that folder is for. Nothing on this line is owed to the implementer.

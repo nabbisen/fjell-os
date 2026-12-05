@@ -522,6 +522,15 @@ they still hold, not re-derived from scratch.
   fjell-tools callsite_audit` — 18/18 pass, including both comment-only
   false-positive regression tests and
   `lease_check_fails_on_real_wrapping_add_in_revoke` (real-code detection).
+- **Citation extended again (RFC-0.55-002 item C, 2026-12-05).** `BCB-CALLSITE-001`
+  is **retired**, and with it this gate's fourth check: the rule it guarded — that
+  `select_bcb_mirror` is called and never re-implemented — now holds in the type
+  system, because `BootControlBlock::generation` is a newtype that cannot be ordered
+  or constructed outside its crate. The demonstration below is **not re-run for that
+  check**, which no longer exists; the figure and the two comment-only regression
+  tests it names are unaffected and still stand for checks 1 and 2. The gate now
+  reports four checks and prints no warning. Erratum **E-159** records why the
+  retired check was unreliable for its whole life.
 - **Citation extended (RFC-0.29-002 R4, E-017 D5).** This row predates the
   two `SYSCALL-CALLSITE` checks 0.28 added to this same gate
   (`SYSCALL-CALLSITE-001`, RFC-0.28-002; `SYSCALL-CALLSITE-002`,
