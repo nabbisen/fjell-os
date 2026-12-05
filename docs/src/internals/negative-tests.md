@@ -164,6 +164,19 @@ earns all five.
 
 ---
 
+## Boot control (no `NEG:` markers)
+
+Since 0.55 (RFC-0.55-001) `init` reads both boot-control mirrors before it writes
+either. Six release-gated tiers assert the line the boot prints, with the
+block's generation: `boot-control` (a blank disk booted twice: written, then
+selected), `boot-control-only-a`, `boot-control-only-b`, `boot-control-stale`,
+`boot-control-damaged` (the control: a new block and no selection) and
+`boot-control-unusable` (another version in both: nothing written). The last
+five boot disks the runner stages and proves before power-on. What they do not
+cover: a try or a confirmation changed by `bootctl`, which is not written back.
+
+---
+
 ## Category: UPGRADE
 
 **Enforcement status:** Testable at v0.1.2.  
