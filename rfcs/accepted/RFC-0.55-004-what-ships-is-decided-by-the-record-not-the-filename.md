@@ -379,3 +379,50 @@ that the filename decides nothing but *whether this is an RFC*, with `ships-in` 
 through. And the unused `repo()` helper removed in `22d0c03` was a dead-code warning left by the
 implementer's own RFC-0.55-002 item C commit, found in passing and fixed in passing, which is the standing
 expectation rather than a favour.
+
+# Amendment 2 — 2026-12-06, at the round-2 review: B-R5 is built and RFC-0.55-004 is complete
+
+*Appended and dated. **E-165 is CLOSED.** All three errata this RFC tracked — **E-163, E-164, E-165** —
+are closed, the register stands at **0 OPEN**, and `release-rehearsal` reports **ALL MECHANICAL GATES
+PASS**. Nothing is owed to the implementer on this line.*
+
+**8. B-R5 is accepted, verified with a before-and-after control on a handoff the implementer did not use.**
+`status::accepted_handoff_governing_line_ok` is **one implementation** (`status.rs:208`) with **two call
+sites** — the gate at `handoff_status.rs:129` and the cut at `rfc_promote.rs:573`, which dropped its inline
+test. It binds only when the governing RFC is `Accepted`, as line 5 does; no other header line's position
+is checked and `rfcs/done/` is untouched.
+
+The control is the part that makes this a result rather than a report. **The same probe that on 2026-12-05
+left `handoff-status: PASS (104 handoffs checked)` and `consistency-check: PASS (37 subchecks)` now makes
+`handoff-status: FAIL` and the whole check fail**, while the cut refuses the same file — run on
+RFC-0.55-002's handoff rather than RFC-0.55-001's, so the rule is not fitted to the file it was found on.
+Restored; tree clean. **The gate and the cut now agree about a line they disagreed about**, which is the
+whole content of E-164's class.
+
+**9. The GREEN mutation is the most valuable thing in this round, and the way it was handled is why.**
+**C5** — putting the tool back on its own loose test — came back **GREEN**. The implementer did not accept
+that: the reason was that **nothing tested the cut's own line-3 reading**, because the one existing refusal
+test exercised a different thing (it repointed `accepted/` to `done/`). A test was added covering the label
+not opening the line, the wrong file, and the link on line 4; C5 is then RED.
+
+**And the claim made for that test was bounded exactly right.** They wrote that it pins the tool's
+**behaviour** to the gate's, **not** that there is literally one implementation — *"which only reading the
+two call sites shows."* That is the correct epistemic statement about what a behavioural test can and
+cannot establish, and it is the distinction this register has had to learn repeatedly (**E-159**'s text
+match on a probe; a check passing on evidence it supplies itself). **The reading they said was required is
+recorded in §8 above**, performed by the architect: one function, two call sites, no duplicate. The claim
+and the evidence for it are now both on the record, from the two different parties who can supply them.
+
+**10. Declining the full `test-all` re-run was correct, with the reason stated.** This round changes a
+consistency gate and one line of a tool's source — no runtime code, no prebuilt — so round 1's QEMU results
+stand. **The tip still has no green full `test-all`**, which the implementer said plainly rather than
+leaving implied, and which **exit criterion 5 must settle at the release commit** under Amendment 1 §5's
+ruling: if row 19 reproduces there, record the failure *and* the re-run.
+
+**11. RFC-0.55-004 is complete.** It stays `Accepted` in `accepted/` until 0.55 ships, which is what the
+folder is for, and its `**Ships in:** 0.55` is what will select it. **The 0.55 cut is now unblocked**: its
+entry criteria hold, Gate 7 is green, and `rfc promote 0.55.0 --dry-run` selects RFC-0.55-001, -002 and
+-004 and not -003. The cut is a separate piece of work under
+[`docs/src/releasing/release-handoff.md`](../../docs/src/releasing/release-handoff.md), executed by the
+implementer per the Roles table, with **exit criterion 8 reserved to the architect** and **§0.1.1 now
+rewritten by the implementer** to say the tool reads the field and the gate holds it.

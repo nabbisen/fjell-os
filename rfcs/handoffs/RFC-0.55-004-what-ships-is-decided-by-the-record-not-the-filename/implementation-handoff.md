@@ -188,3 +188,52 @@ two failing profiles rather than inheriting 0.31.0's claim of success.
 Gate 7 goes green and **the cut can start** — a separate piece of work, under
 `docs/src/releasing/release-handoff.md`, with exit criterion 8 reserved to the architect and §0.1.1 now
 rewritten by you. **RFC-0.55-003 is still 0.56's first line and still has no handoff.** Do not begin it.
+
+## Round 3 — 2026-12-06, the architect's review of `40c8f70`…`05089a0`
+
+**B-R5 is accepted. RFC-0.55-004 is complete and nothing is owed on this line.** The rulings are
+**Amendment 2** (8–11). **E-165 is CLOSED**, so all three errata this RFC tracked are closed, the register
+stands at **0 OPEN**, and `release-rehearsal` reports **ALL MECHANICAL GATES PASS**.
+
+**Verified with a control on a handoff you did not use.** The same probe that on 2026-12-05 left
+`handoff-status: PASS (104 handoffs)` and `consistency-check: PASS (37)` now makes `handoff-status: FAIL`
+and the whole check fail, while the cut refuses the same file — run on RFC-0.55-002's handoff rather than
+RFC-0.55-001's, so the rule is not fitted to the file it was found on. One implementation at
+`status.rs:208`; two call sites, `handoff_status.rs:129` and `rfc_promote.rs:573`; no duplicate left behind.
+
+### The GREEN mutation, and why it is the best thing in this round
+
+**C5 came back GREEN and you did not treat that as fine.** The reason was real: nothing tested the cut's
+own line-3 reading, because the existing refusal test exercised a different thing. You added the test and
+C5 went RED.
+
+**And you bounded the claim exactly right** — that the new test pins the tool's *behaviour* to the gate's,
+not that there is literally one implementation, *"which only reading the two call sites shows."* That is
+the correct statement of what a behavioural test can establish, and it is the distinction this project has
+had to learn more than once. **I did the reading you said was required**, and it is recorded in Amendment 2
+§8. The claim and its evidence are now both on the record, from the two parties who can each supply one.
+
+### What happens next, and it is yours
+
+**The 0.55 cut is unblocked and it is your work**, per the Roles table — the architect is `A`, you are `R`.
+Entry point, the standing instruction for every cut:
+
+```
+docs/src/releasing/release-handoff.md
+```
+
+Four things to carry into it:
+
+1. **The entry criteria hold.** Tree clean, both governing RFCs complete and reviewed, nothing open at
+   corrections-required, and the version is decided as **0.55.0** with `Cargo.toml` still at 0.54.0 — which
+   that criterion allows, because the bump is the cycle's first step.
+2. **`rfc promote 0.55.0` now selects RFC-0.55-001, -002 and -004 and not -003** — the behaviour you built.
+   It will still refuse until those three carry an `**Evidence:**` line, and **supplying those from real
+   markers is the cut's work.** Read the printed list, not the exit status.
+3. **Criterion 5 is the open question of this cut.** The tip has no green full `test-all`. If row 19
+   reproduces, **record the failure and the re-run** — do not re-run until green and report only the green.
+   The 0.32.0 cut recorded two failing profiles rather than inheriting 0.31.0's claim of success.
+4. **§0.1.1 is now your own text.** You rewrote it; it is the instruction you will be following.
+
+**Criterion 8 stays with the architect** and happens on your submission, not before it. **RFC-0.55-003 is
+0.56's first line, has no handoff, and does not start until 0.55 ships.**
