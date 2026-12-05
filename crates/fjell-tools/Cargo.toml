@@ -42,3 +42,6 @@ fjell-measure-format = { path = "../formats/fjell-measure-format" }
 # RFC-0.54-001 R15: one test holds each staged profile's markers to what the boot logic itself prints for that disk. Test-only.
 fjell-init           = { path = "../services/fjell-init" }
 fjell-storaged       = { path = "../services/fjell-storaged" }
+# RFC-0.55-001 R7: ...and what the boot-control profiles assert of `bootctl`, to what it says of what it is told.
+fjell-bootctl        = { path = "../services/fjell-bootctl" }
+fjell-abi            = { path = "../fjell-abi" }

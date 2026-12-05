@@ -2,7 +2,10 @@
 #
 # The runner powers the machine on with a block of generation 7 in mirror A and,
 # in mirror B, one of a version this reader does not implement. `init` must select
-# A, name it, and leave B alone.
+# A, name it, and leave B alone; `bootctl` must decide with A's block (R7).
+#
+# The staged block has one of its three tries spent, so after this boot's try
+# `bootctl` counts 1 left -- a block made in memory would count 2.
 
 name          = "boot-control-only-a"
 timeout_secs  = 60
@@ -10,6 +13,7 @@ staged_disk   = "bcb-only-a"
 expected_markers = [
     "boot-control: mirror B: version 4, which this reader does not implement",
     "M6: boot-control: only mirror A was usable; selected it (generation 7)",
+    "bootctl: deciding with the block init read from mirror A: generation 7, slot A, tries left 1",
     "M6: persistent store and upgrade foundation ready",
 ]
 extra_args    = []

@@ -1,16 +1,20 @@
 //! Boot-control service — RFC 057, RFC-0.33-001.
 //!
-//! `bootctl` owns the [`BootControlBlock`] (D1): the state ADR-0009 describes —
+//! `bootctl` owns the [`BootControlBlock`](fjell_upgrade_format::BootControlBlock) (D1): the state ADR-0009 describes —
 //! which slot runs, which was last confirmed, which is staged — and the
 //! transitions between them, which live in `fjell-upgrade-format` where the
 //! model checks them (`fjell-bootctl-model`'s `tests/refines.rs`). This file is
 //! the IPC around that.
 //!
+//! **Which block** is not this service's to make up (RFC-0.55-001 R7): `init`
+//! reads the disk and hands over what it found, and until then — or if there was
+//! no usable block — every A/B request is refused (`fjell_bootctl::Owner`).
+//!
 //! What it does not do, stated so a reader of the markers is not misled:
 //!
-//! * **The block is in memory only.** Nothing reads it from, or writes it to,
-//!   disk; a reset starts a fresh one. Persistence is a store client, which is a
-//!   line of its own (RFC-0.33-001 §A).
+//! * **Nothing it decides is written back.** The block comes from the disk, but a
+//!   try consumed, a confirmation or a rollback is in memory and is gone at the
+//!   next reset (RFC-0.55-001 A1-2).
 //! * **It selects state, not an image.** There is one kernel image, so "roll
 //!   back to slot A" changes what this block says and nothing else (D7).
 //! * **It does not confirm or roll back on command.** `service-manager` *reports*
@@ -26,6 +30,8 @@
 #![no_main]
 mod rt;
 
+use core::fmt::Write;
+use fjell_bootctl::Owner;
 use fjell_cap::CapHandle;
 use fjell_service_api::tags;
 use fjell_syscall::{
@@ -36,10 +42,6 @@ use fjell_upgrade_format::{BootControlBlock, BootError, HealthVerdict, SlotState
 
 const SLOT_OWN_EP: u32 = 0;
 const SLOT_REBOOT: u32 = 1;
-
-/// Image generation of the block's initial slot. Nothing stages another image
-/// yet, so there is no other generation to name.
-const INITIAL_GENERATION: u64 = 1;
 
 /// `BOOT_STATE_REPLY`'s state word: what the running boot's slot is.
 const STATE_UNCONFIRMED: usize = 0;
@@ -62,7 +64,17 @@ fn state_word(bcb: &BootControlBlock) -> usize {
     }
 }
 
-/// Write `n` in decimal to the console (this image has no formatting machinery).
+/// The console, for text that arrives in pieces (the kernel assembles each task's line).
+struct Console;
+
+impl Write for Console {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        sys_debug_write(s);
+        Ok(())
+    }
+}
+
+/// Write `n` in decimal to the console.
 fn put_dec(mut n: u64) {
     let mut buf = [0u8; 20];
     let mut i = buf.len();
@@ -82,16 +94,11 @@ fn put_dec(mut n: u64) {
 pub extern "C" fn service_main() -> ! {
     sys_debug_writeln("bootctl: started (RFC 057)");
 
-    // Every boot is a trial of the active slot: it consumes a try until the
-    // health report confirms it.
-    let mut bcb = BootControlBlock::new(INITIAL_GENERATION);
-    if bcb.begin_boot().is_err() {
-        sys_debug_writeln("bootctl: boot-control block refused the boot; not serving");
-        sys_exit(1);
-    }
+    // No block until `init` hands one over (RFC-0.55-001 R7).
+    let mut owner = Owner::new();
 
     loop {
-        let (label, w0, w1, _, _, sender) = match sys_ipc_recv_msg(SLOT_OWN_EP) {
+        let (label, w0, w1, w2, w3, sender) = match sys_ipc_recv_msg(SLOT_OWN_EP) {
             Ok(m) => m,
             Err(_) => {
                 let _ = sys_ipc_reply(usize::MAX);
@@ -119,6 +126,21 @@ pub extern "C" fn service_main() -> ! {
             let _ = sys_ipc_reply(0);
             continue;
         }
+        // RFC-0.55-001 R7: what `init` found in the boot-control region. The sender is checked there, on every message.
+        if Owner::is_handover(label) {
+            let reply = owner.handover(
+                ipc_sender_image_id(sender),
+                label,
+                [w0, w1, w2, w3],
+                &mut Console,
+            );
+            let _ = sys_ipc_reply(reply);
+            continue;
+        }
+        if label == (tags::BOOT_SHUTDOWN & 0xFFFF) {
+            let _ = sys_ipc_reply(0);
+            sys_exit(0);
+        }
         // BOOT_HEALTH_OK / BOOT_HEALTH_FAILED carry the verdict in the label
         // itself, not in a data word: a one-way `sys_ipc_send` cannot carry
         // one (see `tags::BOOT_HEALTH_OK`'s doc comment for why the earlier
@@ -129,16 +151,37 @@ pub extern "C" fn service_main() -> ! {
             l if l == (tags::BOOT_HEALTH_FAILED & 0xFFFF) => Some(false),
             _ => None,
         };
-        if let Some(healthy) = health_report {
-            // Only the service that observes health may report it. The
-            // sender is the kernel's word, not the message's.
-            if ipc_sender_image_id(sender) != fjell_abi::service::ImageId::SERVICE_MANAGER.0 {
-                sys_debug_writeln(
-                    "bootctl: health report from a sender other than service-manager: refused",
-                );
+        // Only the service that observes health may report it. The sender is
+        // the kernel's word, not the message's.
+        if health_report.is_some()
+            && ipc_sender_image_id(sender) != fjell_abi::service::ImageId::SERVICE_MANAGER.0
+        {
+            sys_debug_writeln(
+                "bootctl: health report from a sender other than service-manager: refused",
+            );
+            let _ = sys_ipc_reply(usize::MAX);
+            continue;
+        }
+        let request = if health_report.is_some() {
+            "health report"
+        } else if label == (tags::BOOT_PENDING_QUERY & 0xFFFF) {
+            "state query"
+        } else if label == (tags::BOOT_PROBE_ACTIVE_SLOT_WRITE & 0xFFFF) {
+            "candidate-set probe"
+        } else {
+            let _ = sys_ipc_reply(usize::MAX);
+            continue;
+        };
+        // Everything below is an A/B answer, and there is none without a block.
+        let bcb = match owner.block() {
+            Ok(bcb) => bcb,
+            Err(none) => {
+                none.refuse(request, &mut Console);
                 let _ = sys_ipc_reply(usize::MAX);
                 continue;
             }
+        };
+        if let Some(healthy) = health_report {
             match bcb.apply_health(healthy) {
                 Ok(HealthVerdict::Confirmed) => {
                     sys_debug_writeln("bootctl: health passed; active slot confirmed");
@@ -190,7 +233,7 @@ pub extern "C" fn service_main() -> ! {
         }
         match label {
             l if l == (tags::BOOT_PENDING_QUERY & 0xFFFF) => {
-                let _ = sys_ipc_reply(tags::BOOT_STATE_REPLY | (state_word(&bcb) << 16));
+                let _ = sys_ipc_reply(tags::BOOT_STATE_REPLY | (state_word(bcb) << 16));
             }
             l if l == (tags::BOOT_PROBE_ACTIVE_SLOT_WRITE & 0xFFFF) => {
                 // RFC-0.35-001 R7: no payload read — the slot this probes is
@@ -219,10 +262,6 @@ pub extern "C" fn service_main() -> ! {
                         let _ = sys_ipc_reply(usize::MAX);
                     }
                 }
-            }
-            l if l == (tags::BOOT_SHUTDOWN & 0xFFFF) => {
-                let _ = sys_ipc_reply(0);
-                sys_exit(0);
             }
             _ => {
                 let _ = sys_ipc_reply(usize::MAX);

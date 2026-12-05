@@ -1639,6 +1639,23 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     lease: None,
                 },
             );
+            // Slot `INIT_BOOTCTL_CALL_SLOT` (RFC-0.55-001 R7, A1-1): CALL only, to
+            // `bootctl`'s endpoint. `init` reads the boot-control region and this is
+            // how it tells `bootctl` what it found. It adds no disk authority --
+            // `init` already holds slot 2 -- and `bootctl` checks the sender.
+            cs.grant(
+                fjell_abi::service::INIT_BOOTCTL_CALL_SLOT as usize,
+                Capability {
+                    kind: CapKind::Endpoint,
+                    object_id: fjell_abi::service::BOOTCTL_EP_OBJECT,
+                    rights: CapRights::CALL,
+                    badge: 0,
+                    scope: ObjectScope::Any,
+                    state: CapState::Active,
+                    parent: None,
+                    lease: None,
+                },
+            );
             // Slot `SERVICE_READY_SEND_SLOT` (RFC-0.33-001 D9): init is not
             // spawned through `spawn.rs`'s per-image loop, so it never got
             // the SEND-only capability to service-manager's dedicated

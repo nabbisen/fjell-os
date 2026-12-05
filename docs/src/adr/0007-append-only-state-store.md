@@ -146,4 +146,5 @@ store can corrupt records; CRC32 rejection limits replay of corrupt state.
 * `init` reads **LBA 1 and LBA 33** before it writes anything in the region, and writes a new block to both only when both were read and neither holds anything to keep. A block of another version, or naming a slot or slot state the reader does not define, is something to keep.
 * **A boot that keeps its store and selects a block writes nothing to the disk.** No console line on such a boot shows that block writes work; `M6: boot-control mirror valid` is gone.
 * **Nothing repairs a damaged mirror.** Both are written when a block is created and at no other time.
-* **No change to the block is carried back to disk.** `bootctl` still decides health on a block of its own, in memory.
+* **`bootctl` decides with the block `init` read or wrote** and constructs none. `init` calls it with the outcome (a `CALL` capability the kernel grants it for that); told there is no usable mirror, or not yet told, `bootctl` refuses every A/B request.
+* **No change to the block is carried back to disk.** A try consumed, a confirmation or a rollback is in `bootctl`'s memory and is gone at the next reset.

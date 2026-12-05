@@ -81,6 +81,17 @@ pub mod tags {
     /// within the current window. Word 2: the budget. `bootctl` records and prints it; it decides nothing on it. Accepted only from
     /// `service-manager`, by the kernel-attested sender identity.
     pub const BOOT_SERVICE_RESTARTED: usize = 0x078;
+    /// RFC-0.55-001 R7: `init` tells `bootctl` what it found in the boot-control region
+    /// (`fjell_upgrade_format::BootHandover`), framed as `chunked` frames a message: `BEGIN` (word 0: the length), `CHUNK`s,
+    /// `COMMIT`. **Accepted only from `init`**, by the kernel-attested sender identity, and once. Until it has been accepted
+    /// `bootctl` gives no A/B answer. The reply to `COMMIT` is `BOOT_HANDOVER_ACCEPTED`; every other outcome of any of the
+    /// three is `BOOT_HANDOVER_REFUSED`, except a `BEGIN` or `CHUNK` taken, which is `BOOT_HANDOVER_ACK`.
+    pub const BOOT_HANDOVER_BEGIN: usize = 0x079;
+    pub const BOOT_HANDOVER_CHUNK: usize = 0x07A;
+    pub const BOOT_HANDOVER_COMMIT: usize = 0x07B;
+    pub const BOOT_HANDOVER_ACK: usize = 0x07C;
+    pub const BOOT_HANDOVER_ACCEPTED: usize = 0x07D;
+    pub const BOOT_HANDOVER_REFUSED: usize = 0x07E;
     pub const BOOT_SHUTDOWN: usize = 0x07F;
 
     // ── RFC v0.3-002 / RFC-0.35-001 R7: verifyd protocol ──────────────────────
@@ -1397,7 +1408,25 @@ pub mod chunked {
         commit_tag: usize,
         bytes: &[u8],
     ) -> usize {
-        ipc_call4(ep_slot, begin_tag, bytes.len(), 0, 0, 0);
+        send_with(
+            |tag, [w0, w1, w2, w3]| ipc_call4(ep_slot, tag, w0, w1, w2, w3),
+            begin_tag,
+            chunk_tag,
+            commit_tag,
+            bytes,
+        )
+    }
+
+    /// [`send`] over any four-word call: the framing itself, which a host test can run
+    /// against the receiving end ([`Reassembler`]).
+    pub fn send_with(
+        mut call: impl FnMut(usize, [usize; 4]) -> usize,
+        begin_tag: usize,
+        chunk_tag: usize,
+        commit_tag: usize,
+        bytes: &[u8],
+    ) -> usize {
+        call(begin_tag, [bytes.len(), 0, 0, 0]);
         let mut i = 0;
         while i < bytes.len() {
             let n = (bytes.len() - i).min(CHUNK_BYTES);
@@ -1407,10 +1436,10 @@ pub mod chunked {
             let w1 = usize::from_le_bytes(buf[8..16].try_into().unwrap());
             let w2 = usize::from_le_bytes(buf[16..24].try_into().unwrap());
             let w3 = usize::from_le_bytes(buf[24..32].try_into().unwrap());
-            ipc_call4(ep_slot, chunk_tag, w0, w1, w2, w3);
+            call(chunk_tag, [w0, w1, w2, w3]);
             i += n;
         }
-        ipc_call4(ep_slot, commit_tag, 0, 0, 0, 0)
+        call(commit_tag, [0; 4])
     }
 
     /// Why the framing was refused. Each variant is a case the receive loop

@@ -204,12 +204,18 @@ pub const INIT_RELAY_RECV_SLOT: u32 = 7;
 /// its previous default to shared object 0.
 pub const BOOTCTL_EP_OBJECT: u32 = 12;
 
+/// The CSpace slot in `init` that calls `BOOTCTL_EP_OBJECT`, `CALL` only, installed by the kernel (RFC-0.55-001 R7, Amendment 1
+/// A1-1): `init` reads the boot-control region and tells `bootctl` what it found. `bootctl` accepts that message only from
+/// `ImageId::INIT`, by the kernel-attested sender identity.
+pub const INIT_BOOTCTL_CALL_SLOT: u32 = 11;
+
 /// The CSpace slot installed only in `service-manager`'s own CSpace, pointing
 /// at `BOOTCTL_EP_OBJECT` with SEND rights, used to deliver
 /// `tags::BOOT_HEALTH_OK` / `tags::BOOT_HEALTH_FAILED`. `bootctl` checks the
 /// sender's kernel-attested image id against `ImageId::SERVICE_MANAGER`, not
-/// this slot's existence alone, so a copy of this capability granted
-/// elsewhere would still be refused — but nothing else is granted one.
+/// this slot's existence alone, so another holder of a capability on this
+/// endpoint (`init`, [`INIT_BOOTCTL_CALL_SLOT`]; `neg-test`) cannot report
+/// health.
 pub const BOOTCTL_HEALTH_SEND_SLOT: u32 = 22;
 
 // ── RFC-0.34-001 D8: presentations that ask, and their endpoints ──────────────

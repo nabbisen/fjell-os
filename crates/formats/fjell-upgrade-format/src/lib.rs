@@ -4,10 +4,12 @@
 use fjell_canon::{BufSink, Canon};
 
 pub mod boot_state;
+pub mod handover;
 pub mod release_metadata;
 pub mod rollback_record;
 
 pub use boot_state::{BootError, HealthOutcome, HealthVerdict};
+pub use handover::{BootHandover, HANDOVER_BYTES, HandoverFault};
 pub use release_metadata::{
     Provenance, RELEASE_METADATA_DOMAIN, RELEASE_METADATA_VERSION, ReleaseMetadata,
 };

@@ -172,8 +172,12 @@ block's generation: `boot-control` (a blank disk booted twice: written, then
 selected), `boot-control-only-a`, `boot-control-only-b`, `boot-control-stale`,
 `boot-control-damaged` (the control: a new block and no selection) and
 `boot-control-unusable` (another version in both: nothing written). The last
-five boot disks the runner stages and proves before power-on. What they do not
-cover: a try or a confirmation changed by `bootctl`, which is not written back.
+five boot disks the runner stages and proves before power-on. Each also asserts
+what `bootctl` says it is deciding with — the generation, and the tries left
+after this boot's — and `boot-control-unusable` that it refuses the health
+report and the candidate-set probe. What they do not cover: a try or a
+confirmation changed by `bootctl`, which is not written back; and a handover
+from a sender other than `init`, which only host tests send.
 
 ---
 

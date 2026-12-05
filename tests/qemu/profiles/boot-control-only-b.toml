@@ -3,7 +3,10 @@
 # The runner powers the machine on with a block of generation 7 in both mirrors
 # and one bit of mirror A flipped. `init` must pass A over, say why, and select B
 # by name. The generation is one no first boot writes, so the line can only have
-# come from what was read.
+# come from what was read -- and `bootctl` must decide with that block (R7).
+#
+# The staged block has one of its three tries spent, so after this boot's try
+# `bootctl` counts 1 left -- a block made in memory would count 2.
 
 name          = "boot-control-only-b"
 timeout_secs  = 60
@@ -11,6 +14,7 @@ staged_disk   = "bcb-only-b"
 expected_markers = [
     "boot-control: mirror A: checksum mismatch",
     "M6: boot-control: only mirror B was usable; selected it (generation 7)",
+    "bootctl: deciding with the block init read from mirror B: generation 7, slot A, tries left 1",
     "M6: persistent store and upgrade foundation ready",
 ]
 extra_args    = []

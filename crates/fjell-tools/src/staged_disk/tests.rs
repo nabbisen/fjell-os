@@ -1,6 +1,8 @@
 use super::*;
 use crate::qemu_run::load_profile;
-use fjell_init::boot_control::{boot_control, said};
+use fjell_abi::service::ImageId;
+use fjell_bootctl::Owner;
+use fjell_init::boot_control::{boot_control, handover, said, tell};
 use fjell_init::store_boot::{Storaged, boot_store, marker};
 use fjell_storaged::{BlockDevice, Session};
 use std::collections::BTreeSet;
@@ -208,8 +210,21 @@ fn boot_control_printed(case: Option<&str>, boots: u32) -> String {
             session: Session::new(),
             disk,
         };
-        boot_control(&mut node, &mut out);
+        let found = boot_control(&mut node, &mut out);
         disk = node.disk;
+        // ...and what it then tells `bootctl`, which says what it makes of it.
+        let told = handover(&found).expect("nothing failed to write");
+        let mut owner = Owner::new();
+        let accepted = tell(
+            |tag, words| owner.handover(ImageId::INIT.0, tag, words, &mut out),
+            &told,
+        );
+        assert!(accepted, "{out}");
+        // The two A/B requests every boot makes: they are refused aloud without a block.
+        if let Err(none) = owner.block() {
+            none.refuse("health report", &mut out);
+            none.refuse("candidate-set probe", &mut out);
+        }
     }
     out
 }
@@ -234,8 +249,13 @@ fn each_boot_control_profile_asserts_what_init_prints_over_its_own_disk() {
         let ours: Vec<&String> = p
             .expected_markers
             .iter()
-            .filter(|m| m.contains("boot-control"))
+            .filter(|m| m.contains("boot-control") || m.starts_with("bootctl: deciding"))
             .collect();
+        // R7: every profile also asserts what `bootctl` made of what it was told.
+        assert!(
+            ours.iter().any(|m| m.starts_with("bootctl: ")),
+            "{name} asserts nothing `bootctl` says"
+        );
         for m in &ours {
             assert!(out.lines().any(|l| l == *m), "{name} asserts `{m}`:\n{out}");
         }
@@ -247,14 +267,16 @@ fn each_boot_control_profile_asserts_what_init_prints_over_its_own_disk() {
         }
         let claimed: Vec<&str> = out
             .lines()
-            .filter(|l| l.starts_with("M6: boot-control: "))
+            .filter(|l| l.starts_with("M6: boot-control: ") || l.starts_with("bootctl: "))
             .collect();
         for line in &claimed {
             assert!(
                 ours.iter().any(|m| m == line),
                 "{name} does not assert `{line}`"
             );
-            asserted.insert(line.split(" (generation").next().unwrap().to_string());
+            if line.starts_with("M6: ") {
+                asserted.insert(line.split(" (generation").next().unwrap().to_string());
+            }
         }
         assert!(!claimed.is_empty(), "{name}:\n{out}");
     }

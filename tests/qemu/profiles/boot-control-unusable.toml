@@ -2,6 +2,10 @@
 #
 # The runner powers the machine on with both mirrors of a version this reader does
 # not implement. `init` must write no block, say so, and go on.
+#
+# And `bootctl` must not make one up (R7, A1-6): told there is none, it refuses
+# the health report and the candidate-set probe every boot makes, and prints no
+# A/B answer. A block built from a constant would pass every other tier.
 
 name          = "boot-control-unusable"
 timeout_secs  = 60
@@ -10,10 +14,16 @@ expected_markers = [
     "boot-control: mirror A: version 4, which this reader does not implement",
     "boot-control: mirror B: version 4, which this reader does not implement",
     "M6: boot-control: NO usable mirror; nothing written",
+    "bootctl: init found no usable boot-control block; A/B answers refused",
+    "bootctl: no boot-control block (init found no usable mirror); health report refused",
+    "bootctl: no boot-control block (init found no usable mirror); candidate-set probe refused",
     "M6: persistent store and upgrade foundation ready",
 ]
 expect_absent = [
     "new block written",
+    "bootctl: deciding with",
+    "bootctl: health passed",
+    "bootctl: candidate-set into the active slot REFUSED",
 ]
 extra_args    = []
 release_gated = true

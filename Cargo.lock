@@ -736,6 +736,7 @@ name = "fjell-init"
 version = "0.54.0"
 dependencies = [
  "fjell-abi",
+ "fjell-bootctl",
  "fjell-cap",
  "fjell-measure-format",
  "fjell-recovery-format",
@@ -1231,6 +1232,8 @@ version = "0.54.0"
 dependencies = [
  "aes-gcm",
  "argon2",
+ "fjell-abi",
+ "fjell-bootctl",
  "fjell-cap-manifest",
  "fjell-consistency-check",
  "fjell-dev-harness",

@@ -27,3 +27,5 @@ fjell-recovery-format = { path = "../../formats/fjell-recovery-format" }
 [dev-dependencies]
 # The other end of the storaged protocol, for the store boot's host tests.
 fjell-storaged = { path = "../fjell-storaged" }
+# ...and of the boot-control handover.
+fjell-bootctl = { path = "../fjell-bootctl" }

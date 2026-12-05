@@ -240,9 +240,12 @@ but not enforced at the kernel level; `upgraded` is a stub.
 > mirror is usable and neither was unread or of a format it does not implement.
 > `M6: boot-control mirror valid` is gone, so the 0.54 note's console confirmation
 > is too: a boot that keeps its store and selects a block writes nothing.
-> **The block is still not durable in the sense that matters to this ADR:** the
-> selected block is not yet the one `bootctl` decides with, and nothing writes a
-> consumed try or a confirmation back.
+> `bootctl` no longer starts a block of its own: `init` hands it the outcome —
+> the selected or newly written block, or that there is none — and `bootctl`
+> accepts that only from `init` and gives no A/B answer until it has, nor when
+> there is no block. **The block is still not durable in the sense that matters
+> to this ADR:** nothing writes a consumed try or a confirmation back, so every
+> boot decides from what the disk was last given.
 
 ## Security Boundary Impact
 

@@ -349,6 +349,83 @@ fn a_create_permit_exists_only_for_none_valid() {
     }
 }
 
+/// R7/D2 across both services, on every way the region can be found: what `bootctl` ends up deciding with is the block on the
+/// disk -- this boot's try consumed and nothing else changed -- or nothing.
+#[test]
+fn bootctl_decides_with_the_block_on_the_disk_or_with_none() {
+    use fjell_bootctl::{NoBlock, Owner};
+    type Case = (&'static str, fn(&mut Rig), Option<u64>);
+    let cases: [Case; 6] = [
+        ("both mirrors", |_| {}, Some(7)),
+        ("only B", |r| r.flip(A, COVERED), Some(7)),
+        ("only A", |r| r.flip(B, COVERED), Some(7)),
+        (
+            "nothing to keep",
+            |r| {
+                r.flip(A, COVERED);
+                r.flip(B, COVERED);
+            },
+            Some(1),
+        ),
+        (
+            "another version",
+            |r| {
+                another_version(r, A);
+                another_version(r, B);
+            },
+            None,
+        ),
+        ("unreadable", |r| r.disk.refuse_reads = true, None),
+    ];
+    for (what, hurt, generation) in cases {
+        let mut r = holding(7);
+        hurt(&mut r);
+        let (outcome, mut out) = boot(&mut r);
+        let told = handover(&outcome).expect("a boot that wrote or read says something");
+        let mut owner = Owner::new();
+        let accepted = tell(
+            |tag, words| owner.handover(fjell_abi::service::ImageId::INIT.0, tag, words, &mut out),
+            &told,
+        );
+        assert!(accepted, "{what}:\n{out}");
+        match generation {
+            Some(generation) => {
+                let sector = if what == "only B" { B } else { A };
+                let mut disk = BootControlBlock::decode(&r.disk.sectors[sector as usize])
+                    .expect("the mirror the boot used");
+                assert_eq!(disk.generation, generation, "{what}");
+                disk.begin_boot().unwrap();
+                assert_eq!(owner.block(), Ok(&mut disk), "{what}:\n{out}");
+            }
+            None => assert_eq!(
+                owner.block(),
+                Err(NoBlock::NoUsableMirror),
+                "{what}:\n{out}"
+            ),
+        }
+    }
+}
+
+#[test]
+fn a_failed_write_tells_bootctl_nothing() {
+    assert_eq!(handover(&Outcome::WriteFailed), None);
+}
+
+#[test]
+fn a_reply_that_is_not_acceptance_is_not_taken_for_it() {
+    for reply in [
+        0,
+        usize::MAX,
+        tags::BOOT_HANDOVER_REFUSED,
+        tags::BOOT_HANDOVER_ACK,
+    ] {
+        assert!(
+            !tell(|_, _| reply, &BootHandover::NoUsableMirror),
+            "{reply:#x}"
+        );
+    }
+}
+
 /// **The permit has one way in.** What the test above cannot see is a second constructor beside it, so this reads the module's source:
 /// the field is private, and the value is made in `from_selection` and nowhere else.
 #[test]

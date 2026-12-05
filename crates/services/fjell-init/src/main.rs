@@ -722,14 +722,21 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     spawn(ImageId::BOOTCTL, "");
     // RFC-0.55-001 (E-157): **the boot-control region is read before any of it is written**, and written only if neither mirror holds
     // anything to keep. The reading, the writing and what each outcome says are `fjell_init::boot_control`'s, where host tests run them.
-    match boot_control::boot_control(&mut IpcStoraged(storaged_ep.0), &mut Console) {
-        boot_control::Outcome::Created(_)
-        | boot_control::Outcome::Selected { .. }
-        | boot_control::Outcome::NotUsable => {}
-        boot_control::Outcome::WriteFailed => {
-            sys_debug_writeln("M6: block I/O error");
-            sys_exit(1);
-        }
+    let found = boot_control::boot_control(&mut IpcStoraged(storaged_ep.0), &mut Console);
+    // RFC-0.55-001 R7: `bootctl` decides with what was found here, or with nothing. It is called before anything else can have
+    // reason to: until it accepts this it gives no A/B answer.
+    let Some(handover) = boot_control::handover(&found) else {
+        sys_debug_writeln("M6: block I/O error");
+        sys_exit(1);
+    };
+    let bootctl_ep = CapHandle::new(fjell_abi::service::INIT_BOOTCTL_CALL_SLOT as u16, 0);
+    let accepted = boot_control::tell(
+        |tag, words| sys_ipc_call4(bootctl_ep.0, tag, words).map_or(usize::MAX, |(r, _)| r),
+        &handover,
+    );
+    if !accepted {
+        // The boot goes on, as with no usable mirror (A1-6): `bootctl`, not told, refuses its answers.
+        sys_debug_writeln("M6: boot-control: bootctl did NOT accept what the boot found");
     }
 
     spawn(ImageId::UPGRADED, "");

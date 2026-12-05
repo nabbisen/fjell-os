@@ -4,6 +4,9 @@
 # block. 'R', injected once, resets the machine. The second boot must read that
 # block and select it, at the same generation, and write nothing.
 #
+# `bootctl` must decide with that block and no other (R7): it says which, both
+# times, as `init` hands it over.
+#
 # `expect_observed` is what makes "the second boot" a checked claim: the second
 # boot's banner lies between the line that wrote the block and the line that
 # selected it. A boot that wrote a new block every time prints no selection.
@@ -17,9 +20,12 @@ boot_banner         = "sched: started"
 expected_markers = [
     "M6: boot-control: neither mirror was usable; new block written (generation 1)",
     "M6: boot-control: selected mirror A (generation 1)",
+    "bootctl: deciding with the block init wrote: generation 1, slot A, tries left 2",
+    "bootctl: deciding with the block init read from mirror A: generation 1, slot A, tries left 2",
 ]
 expect_observed = [
     "M6: boot-control: neither mirror was usable; new block written => M6: boot-control: selected mirror A (generation 1) => sched: started",
+    "bootctl: deciding with the block init wrote => bootctl: deciding with the block init read from mirror A => sched: started",
 ]
 per_boot_markers = [
     "M6: persistent store and upgrade foundation ready",

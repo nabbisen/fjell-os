@@ -9,15 +9,19 @@
 //! | `BothDecoded`, `OnlyDecoded` | **writes nothing of the region's.** A damaged other mirror stays as it was found |
 //! | `Unusable` -- no block, and a mirror that was not read or is of a format this reader lacks | **writes nothing**, says so, and the boot goes on |
 //!
+//! What was found then goes to `bootctl` ([`handover`], [`tell`]; R7), which decides about slots and cannot read a disk.
+//!
 //! **What this does not do:** nothing here carries a change to the block back to disk. A try consumed or a slot confirmed after this
 //! point is not in the next boot's block.
 
 use crate::store_boot::{Storaged, read_sector, write_sector};
 use core::fmt::Write;
+use fjell_service_api::chunked::send_with;
+use fjell_service_api::tags;
 use fjell_store_format::{LBA_BOOT_CTL_A_START, LBA_BOOT_CTL_B_START, SECTOR_BYTES};
 use fjell_upgrade_format::{
     BcbDamage, BcbDiskSelection, BcbFault, BcbForeign, BcbMirror, BcbSectorFault, BootControlBlock,
-    select_bcb_sectors,
+    BootHandover, select_bcb_sectors,
 };
 
 /// The generation of a new block, and of the image its slot A holds.
@@ -183,6 +187,29 @@ pub fn boot_control<S: Storaged>(s: &mut S, out: &mut dyn Write) -> Outcome {
         only,
         block,
     }
+}
+
+/// What `bootctl` is to be told of `outcome` (R7, A1-1). `None` after a failed write: nothing true can be said of the region, and
+/// `bootctl`, told nothing, gives no answer.
+pub fn handover(outcome: &Outcome) -> Option<BootHandover> {
+    match *outcome {
+        Outcome::Created(block) => Some(BootHandover::Created(block)),
+        Outcome::Selected { mirror, block, .. } => Some(BootHandover::Selected { mirror, block }),
+        Outcome::NotUsable => Some(BootHandover::NoUsableMirror),
+        Outcome::WriteFailed => None,
+    }
+}
+
+/// Tell `bootctl`, over `call`: one four-word call to it, returning its reply tag. True if it accepted.
+pub fn tell(call: impl FnMut(usize, [usize; 4]) -> usize, told: &BootHandover) -> bool {
+    let (bytes, n) = told.encode();
+    send_with(
+        call,
+        tags::BOOT_HANDOVER_BEGIN,
+        tags::BOOT_HANDOVER_CHUNK,
+        tags::BOOT_HANDOVER_COMMIT,
+        &bytes[..n],
+    ) == tags::BOOT_HANDOVER_ACCEPTED
 }
 
 #[cfg(test)]

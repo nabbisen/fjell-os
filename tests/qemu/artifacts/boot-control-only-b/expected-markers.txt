@@ -1,3 +1,4 @@
 boot-control: mirror A: checksum mismatch
 M6: boot-control: only mirror B was usable; selected it (generation 7)
+bootctl: deciding with the block init read from mirror B: generation 7, slot A, tries left 1
 M6: persistent store and upgrade foundation ready

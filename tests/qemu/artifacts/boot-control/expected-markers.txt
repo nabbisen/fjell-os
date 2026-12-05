@@ -1,4 +1,7 @@
 M6: boot-control: neither mirror was usable; new block written (generation 1)
 M6: boot-control: selected mirror A (generation 1)
+bootctl: deciding with the block init wrote: generation 1, slot A, tries left 2
+bootctl: deciding with the block init read from mirror A: generation 1, slot A, tries left 2
 M6: persistent store and upgrade foundation ready    [exactly 2x: once per boot]
 M6: boot-control: neither mirror was usable; new block written => M6: boot-control: selected mirror A (generation 1) => sched: started    [observed: the required line occurs between the begin and end lines]
+bootctl: deciding with the block init wrote => bootctl: deciding with the block init read from mirror A => sched: started    [observed: the required line occurs between the begin and end lines]
