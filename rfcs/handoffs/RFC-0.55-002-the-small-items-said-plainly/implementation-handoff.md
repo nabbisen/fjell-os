@@ -263,6 +263,7 @@ would not be, and stays refused.
 ### What happens next, and what is not yours
 
 RFC-0.55-002 stays `Accepted` in `accepted/` until 0.55 ships — that is what the folder is for, so do not
-move it. **RFC-0.55-003** is 0.56's first line (owner, 2026-12-05) and its **design is not accepted yet**,
-so it has no handoff and you should not start it. The register, E-159's amendment and the assurance-page
+move it. **RFC-0.55-003** is 0.56's first line and its design was **accepted by the owner on 2026-12-05**
+(superseding this paragraph's earlier statement, written hours before). It will get its own handoff; **it
+still does not start before 0.55 is cut**, which is what *0.56's first line* means. The register, E-159's amendment and the assurance-page
 citation were mine and are done.

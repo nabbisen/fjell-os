@@ -1,6 +1,6 @@
 # RFC-0.55-003: The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner
 
-**Status:** Proposed
+**Status:** Accepted — by the owner, 2026-12-05 (D1-D9 accepted as written)
 **Milestone:** **0.56, its first line — DECIDED BY THE OWNER, 2026-12-05.** Written in the 0.55 line and
 deliberately not in the 0.55 cut. The **design is still `Proposed`**: the ruling settled *when*, not *whether*.
 **Author:** architect
@@ -157,9 +157,12 @@ is the largest QEMU bill of the 0.55 line's documents, and it is the reason to c
 ~~The architect's recommendation: schedule this as 0.56's first line~~ — **ACCEPTED BY THE OWNER,
 2026-12-05.** This is 0.56's first line, ahead of the destruction record it unblocks. Three separate things
 are now bounded by its absence and each was discovered rather than predicted, which was the argument for
-doing it next rather than later. **What is not yet ruled:** the design itself. This document stays in
-`proposed/` and D1-D9 are open to the owner's review and to an implementer's escalation — which, on this
-milestone's record, is where four of the architect's requirements per line have been found wrong.
+doing it next rather than later. **The design is ruled too: D1-D9 are ACCEPTED AS WRITTEN by the owner, 2026-12-05**, and this document
+moved to `accepted/`. That does not make them right — on this milestone's record, four of the architect's
+requirements per line have been found wrong by the implementer, in both RFC-0.55-001 (**E-158**) and
+RFC-0.55-002 (**E-162**), and in each case stopping to show the measurement was the correct response.
+**An escalation against a requirement here is expected, not a failure**, and the acceptance of D1-D9 is
+not a reason to build something that cannot be built.
 
 ## Reproduce
 

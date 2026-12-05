@@ -567,24 +567,21 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — 2 RFCs
+## Accepted (accepted/) — 3 RFCs
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
 | 0.55-001 | [The boot reads the boot-control block before it overwrites it](./accepted/RFC-0.55-001-the-boot-reads-the-boot-control-block-before-it-overwrites-it.md) | 0.55 |
 | 0.55-002 | [The small items said plainly](./accepted/RFC-0.55-002-the-small-items-said-plainly.md) | 0.55 |
+| 0.55-003 | [The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner](./accepted/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot.md) | **0.56, its first line** (owner, 2026-12-05); written in the 0.55 line |
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
-## Proposed (proposed/) — 1 RFC
+## Proposed (proposed/) — none
 
-| RFC | Title | Milestone |
-|-----|-------|-----------|
-| 0.55-003 | [The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner](./proposed/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot.md) | **0.56, first line** (owner, 2026-12-05); written in the 0.55 line. Design still under review |
-
-`proposed/README.md` keeps the folder in a fresh clone when this list is empty.
+Nothing is proposed. `proposed/README.md` keeps the folder in a fresh clone.
 
 ---
 
