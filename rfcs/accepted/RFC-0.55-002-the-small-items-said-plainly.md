@@ -223,8 +223,11 @@ conformance tests passing untouched and by the frozen schema being unmodified.
 Gate 11 description. `callsite-audit` prints **no WARN in a passing run** — the condition that prompted
 this item.
 
-**C-R5.** The retirement is recorded per C-D4, and the register carries an entry for it naming E-159 and
-the property that replaced the check.
+**C-R5.** The retirement is recorded per C-D4. In the register this is a **dated event appended to E-159's
+body**, not a new entry — retiring a check is not a defect, and E-159 is already the entry that describes
+this check. **That amendment is the architect's**, as every register edit is; the implementer's half of
+C-R5 is the doc comment, the Gate 11 description, and re-measuring any prose that states how many callsite
+checks there are.
 
 **C-R6.** Prebuilt digests are re-measured. A `#[repr(transparent)]` newtype should produce identical
 codegen; **should is not measured**, so `repro-check` decides, and any changed prebuilt is re-recorded in
@@ -266,7 +269,7 @@ Both faults have one cause, and it is the cause **E-158** records: a shape was c
 
 **A may land at any time** — it is host-only, touches no prebuilt and no boot, and depends on nothing in RFC-0.55-001.
 
-**C is recommended to the owner as required before the 0.55 cut** (RFC-0.55-001 A2-5), a change from *any time* when this item was added, and the recommendation survives the item's rewrite because the reason for it was never the remedy. `BCB-CALLSITE-001` WARNs on `fjell-bootctl/src/lib.rs` on every run, correctly by its pattern and wrongly by its rule, while `callsite-audit` exits PASS and Gate 11 reports green: **a gate that prints an expected warning teaches a reader to ignore the real one**, and that is worse than no check. C is no longer the smallest of the three — it changes a type in a format crate, touches two services and their tests, retires a gate, and may move prebuilt digests (C-R6). It is still host-only in the sense that no boot behaviour changes, and it depends on nothing but `ec90341`. **Two calls are the owner's:** whether C gates the cut at this larger size, and whether retiring a check is acceptable where the property it guarded moves into the type system (C-D3, C-D4). If the answer to the second is no, the WARN still has to go, and the remaining honest option is to make the check's output state plainly that it is a heuristic naming files for a person to confirm — weaker than C, and not what is recommended.
+**C is recommended to the owner as required before the 0.55 cut** (RFC-0.55-001 A2-5), a change from *any time* when this item was added, and the recommendation survives the item's rewrite because the reason for it was never the remedy. `BCB-CALLSITE-001` WARNs on `fjell-bootctl/src/lib.rs` on every run, correctly by its pattern and wrongly by its rule, while `callsite-audit` exits PASS and Gate 11 reports green: **a gate that prints an expected warning teaches a reader to ignore the real one**, and that is worse than no check. C is no longer the smallest of the three — it changes a type in a format crate, touches two services and their tests, retires a gate, and may move prebuilt digests (C-R6). It is still host-only in the sense that no boot behaviour changes, and it depends on nothing but `ec90341`. **Both calls were the owner's and both are DECIDED, 2026-12-05: authorized.** C gates the 0.55 cut at this larger size, and retiring `BCB-CALLSITE-001` is accepted where the property it guarded moves into the type system (C-D3, C-D4). The weaker fallback — leaving the check in place and making its output say plainly that it is a heuristic — is **not** taken and is recorded here only so that nobody revives it as a shortcut when C turns out to be larger than it looks.
 
 **B lands after RFC-0.55-001 stage 5**, which is what makes its report complete (B-D1). Attempting it earlier yields a store-only instrument, which is the thing B-D1 refuses.
 

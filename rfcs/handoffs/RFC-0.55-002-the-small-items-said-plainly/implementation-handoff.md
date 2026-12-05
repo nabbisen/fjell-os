@@ -1,0 +1,163 @@
+# Developer Handoff — RFC-0.55-002
+
+**Governing RFC:** [RFC-0.55-002](../../accepted/RFC-0.55-002-the-small-items-said-plainly.md)
+**Milestone:** 0.55
+**Status:** inherited from the governing RFC (Accepted — by the owner, 2026-12-05)
+**Audience:** implementation model
+
+This handoff directs execution. It does not redefine the RFC. If you find a
+design conflict, **stop and escalate** — do not resolve it in code. The last line
+escalated correctly four times and three of those were defects in the
+architect's text, so escalating is the expected behaviour and not a failure.
+
+## This is the entry point — everything else is reachable from here
+
+| Document | What it is | Yours? |
+|---|---|---|
+| [RFC-0.55-002](../../accepted/RFC-0.55-002-the-small-items-said-plainly.md) | the governing RFC: items **A**, **B**, **C**, each with decisions, requirements and negative cases, plus a *Reproduce* section whose commands were all run | **yes — this handoff executes it** |
+| **This file** | order, traps, prohibitions, required evidence | **yes — start here** |
+| [RFC-0.55-001](../../accepted/RFC-0.55-001-the-boot-reads-the-boot-control-block-before-it-overwrites-it.md) | the line just finished, and the source of item C. **Amendment 2 A2-4 and A2-5** are the reasoning behind C | read A2-4 and A2-5 before touching C |
+| [ADR-0.55-001](../../../docs/src/adr/ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md) | why there is no in-image authority to destroy the store; item **B** is the read-only instrument that decision permits | read before designing B's surface |
+| `rfcs/ERRATA.md` → **E-152** | item A's subject, ACCEPTED, superseded remedy | read it; A closes it |
+| `rfcs/ERRATA.md` → **E-159** | item C's subject: the check being retired, and why it was already unreliable | read it |
+| `rfcs/ERRATA.md` → **E-158** | the architect's four specification defects on the last line. **Read the cause, not the list** | read it; it is the reason this handoff states what it has not checked |
+
+**Gate 7 is green and must stay green.** The register carries 0 OPEN for the
+first time in this milestone. Nothing here is expected to turn it red.
+
+## 0. Order, and why
+
+**C first. It gates the 0.55 cut** (owner, 2026-12-05). The reason is not its
+size but that `callsite-audit` currently prints a WARN on every run that nobody
+is meant to act on, while Gate 11 reports green — a gate that prints an expected
+warning teaches a reader to ignore the real one. **C is no longer the smallest of
+the three**; it changes a type in a format crate, touches two services and their
+tests, retires a gate, and may move prebuilt digests.
+
+**A at any time.** Host-only, touches no prebuilt and no boot, depends on nothing
+in RFC-0.55-001. Take it whenever C is blocked on something.
+
+**B last.** It waited on RFC-0.55-001 stage 5, which is now complete, so it is
+unblocked — but it is the largest design surface of the three and the one where a
+wrong API is hardest to withdraw later.
+
+## 0.1 The five things most likely to go wrong
+
+**1. One line restores the whole hazard C removes.** C-R1's newtype is only worth
+anything while it has **no public ordering**. A `pub fn get(&self) -> u64`, a
+`pub` inner field, a later `#[derive(PartialOrd)]` added by habit, or an
+`as`-cast accessor each give a caller back the ability to order two generations,
+and the property is gone with no test failing unless you write the one in
+negative case 2. Write that test in the same commit as the type.
+
+**2. Your tests will want `== 1`, and that is fine — ordering is not.**
+Equality is not the hazard; `PartialEq<u64>` for the newtype is permitted and
+keeps the existing assertions readable. **`PartialOrd<u64>` is not permitted** and
+neither is `Ord`. If an assertion needs *greater than*, that assertion belongs
+inside the format crate.
+
+**3. Negative case 1 is a compile error, and the mutation harness calls those
+INVALID.** This is the one place where that rule does not apply, and you must not
+record a GREEN, a RED or an INVALID for it. The harness treats a compile error as
+INVALID because a mutation that does not build usually failed by accident. Here
+**the compile error is the result** — the property is enforced by the type system,
+so "the duplicate cannot be written" is exactly what success looks like. Record it
+as its own outcome with the compiler's message quoted, naming the missing trait.
+A RED needs a named failure; the compiler's error *is* a named failure. Do not
+quietly drop the row because it will not fit the table.
+
+**4. The wire format must be shown unchanged, not reasoned to be unchanged.**
+`generation` is written `c.u64("generation", …)` and read `r.u64()`, both inside
+the crate, so a `#[repr(transparent)]` newtype over `u64` should be
+byte-identical and layout-identical. **Should is not measured.** `BCB_BYTES`
+unchanged, the frozen schema unmodified, and the round-trip and conformance tests
+passing **untouched** are the evidence. If you find yourself editing a
+conformance test to accommodate the newtype, stop — that is the signal that the
+format moved.
+
+**5. Prebuilts may move, and three documents about the past must not.**
+`repro-check` decides whether any prebuilt digest changed; if one did, re-record
+the baseline **in the same commit as the change that moved it**, never in a
+follow-up. And when you retire the check, `docs/src/history/handoff-v0.19-v0.20.md`
+mentions `BCB-CALLSITE-001` three times (`:42`, `:265`, `:301`). **Leave all
+three alone.** `history/` is a dated record of what was true then; correcting it
+would be falsifying a record, not fixing staleness.
+
+## 1. Item C — what to touch
+
+* `crates/formats/fjell-upgrade-format/src/lib.rs` — the newtype, `Display`, the
+  one in-crate ordering in `select_bcb_mirror` (`:472` today), `encode`/`decode`.
+* `crates/services/fjell-bootctl/src/lib.rs:190` and
+  `crates/services/fjell-init/src/boot_control.rs:134` — the two production
+  readers. **Both only print.** If either needs more than `Display`, escalate
+  rather than widen the type.
+* `crates/fjell-tools/src/callsite_audit.rs` — remove Check 3 entirely:
+  `BCB_SCAN_ROOTS`, `bcb_duplicates`, `bcb_pattern_present`, their three tests,
+  and the module doc comment's description of it. What replaces the doc comment is
+  C-D4: say the rule moved from a heuristic into the type system and **name
+  `select_bcb_mirror`**, so a reader meeting the absence is not left to guess.
+* `crates/fjell-tools/src/release_rehearsal.rs:460` — Gate 11's description
+  string, which lists the checks by name.
+* **Any prose stating how many callsite checks there are: re-measure it, do not
+  edit it from memory.** This project has three errata about figures copied from
+  prose (E-136, E-154, E-155).
+
+**Not yours:** the register. E-159 gains a dated amendment recording the
+retirement, and that is the architect's, as every register edit is (C-R5).
+
+## 2. Items A and B
+
+The RFC states both completely; these are the two places to be careful.
+
+**A.** Deleting the `--resolve` bypass (`release_preflight.rs:489` today, SUCCESS
+with `ready=false`) must not change what a refusal *means*. `ready` stays the
+gate (A-D4), `Exists::Unknown` keeps refusing (A-D5), and precondition 6 is
+**retired, not reassigned** (A-D6) — the comment at `:125` already says the
+numbers on either side are kept, and that rule is why.
+
+**B.** Read-only **by construction**, not by convention (B-D2): the instrument
+takes a `SectorSource` and has no path to a write. One producer for the report
+(B-D3), because two would be E-146's family. The name says *read* (B-D4). No
+advice and no authority (B-D5, B-D6) — ADR-0.55-001 is what that follows from.
+
+## 3. Prohibited shortcuts
+
+* **No allowlist for `BCB-CALLSITE-001`.** C-D5 refuses it with reasons, and the
+  first version of item C proposed exactly that and was withdrawn for it. If C
+  turns out harder than it looks, escalate — do not reach for the list.
+* **Do not leave the check in place "for now".** The WARN is the defect C exists
+  to remove; a retained check with a narrowed pattern is the fallback the owner
+  explicitly did not take.
+* **Do not widen the newtype to make a test compile.** Move the test, or escalate.
+* **Do not file or close any erratum.** Report what you find; the register is the
+  architect's.
+
+## 4. Required evidence
+
+* **C:** negative cases 1-4, with case 1 recorded as described in §0.1(3);
+  `BCB_BYTES` and the frozen schema shown unchanged; conformance and round-trip
+  tests passing untouched; `callsite-audit` printing **no WARN** in a passing run;
+  `repro-check` with any moved prebuilt re-recorded in the same commit.
+* **A:** the five negative cases in the RFC, and both triggers still reaching
+  `judge`.
+* **B:** the five negative cases, and a demonstration that the instrument cannot
+  write — by construction, shown at the type, not by a test that happens not to.
+* **At the tip of whatever you finish:** `consistency-check`, `cargo fmt --check`,
+  `abi-snapshot`, `repro-check`, `test-all`, and `release-rehearsal` with **Gate 7
+  still green**. Say which of these you ran and which you did not.
+
+**Machine cost is a real budget here.** C changes no boot behaviour, so a full
+QEMU suite is needed once at the tip and not per commit. Say what you ran.
+
+## 5. Review request
+
+One path, as before:
+
+```
+.git-exclude/review-requests/review-request-0.55-002.md
+```
+
+State plainly what you did not do and what you are unsure of. On the last line
+the most valuable things in both requests were a correction to the architect's
+own prescribed design and a GREEN that bounded what the tests prove. Neither was
+a completed requirement.
