@@ -774,10 +774,6 @@ fn walk_rs(root: impl AsRef<std::path::Path>) -> std::io::Result<Vec<std::path::
 mod tests {
     use super::*;
 
-    fn repo() -> std::path::PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-    }
-
     fn is_pass(r: CheckResult) -> bool {
         matches!(r, CheckResult::Pass)
     }
