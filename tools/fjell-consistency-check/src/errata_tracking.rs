@@ -38,8 +38,17 @@
 //! and `git tag` would not (a shallow clone often has no tags at all).
 //! `CHANGELOG.md` was rejected too: its headings mix release entries with
 //! prose subsections and would need heavier parsing to avoid
-//! false-positives, where each release record is a single-purpose file
-//! whose `**Version:**` field is exactly the fact this check needs, no more.
+//! false-positives, where each release record is a single-purpose file.
+//!
+//! **The shipped set is read from the records' file names** (RFC-0.55-001 D9,
+//! R12), not from a field inside them. It was read from each record's
+//! `**Version:**` line, which thirteen records running (0.42.0 to 0.54.0) did
+//! not carry: the set was empty, rule 2 compared nothing, and the check
+//! passed. A file name cannot be left out. A `**Version:**` line, where a
+//! record has one, must say what the file's name says; **an empty set fails**;
+//! and a `.md` file there whose name is not a version fails rather than being
+//! skipped. No released record is edited to match.
+//!
 //! The trade-off: a shipped release with no record file (none exist before
 //! `0.21.3`) is invisible to this check. Every erratum this RFC's data
 //! concerns (E-011 onward) is well inside the range `releases/`
@@ -97,19 +106,55 @@ const RFC_DIRS: &[&str] = &[
     "rfcs/archive",
 ];
 
-/// Extract the `**Version:**` field from a release record and reduce it to
-/// `major.minor` (the shape errata tracking uses for a bare milestone).
-fn parse_record_milestone(src: &str) -> Option<String> {
-    let line = src.lines().find(|l| l.contains("**Version:**"))?;
-    let start = line.find('`')?;
-    let rest = &line[start + 1..];
-    let end = rest.find('`')?;
-    let version = &rest[..end];
+/// What a record's `**Version:**` line must agree with, and the milestone it
+/// stands for: `0.54.0.md` is the record of `0.54.0`, milestone `0.54`. `None`
+/// if the name is not three numbers and `.md`.
+fn record_version(file_name: &str) -> Option<(&str, String)> {
+    let version = file_name.strip_suffix(".md")?;
     let parts: Vec<&str> = version.split('.').collect();
-    if parts.len() >= 2 {
-        Some(format!("{}.{}", parts[0], parts[1]))
+    let number = |p: &&str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
+    match parts[..] {
+        [major, minor, _] if parts.iter().all(number) => {
+            Some((version, format!("{major}.{minor}")))
+        }
+        _ => None,
+    }
+}
+
+/// The shipped milestones, from the release records as `(file name, content)`,
+/// or why they cannot be trusted. Only `.md` files are records.
+fn shipped_milestones(records: &[(String, String)]) -> Result<BTreeSet<String>, Vec<String>> {
+    let mut shipped = BTreeSet::new();
+    let mut problems = Vec::new();
+    for (name, content) in records.iter().filter(|(n, _)| n.ends_with(".md")) {
+        let Some((version, milestone)) = record_version(name) else {
+            problems.push(format!(
+                "{RECORDS_DIR}/{name}: not named `<major>.<minor>.<patch>.md`, so it names no release"
+            ));
+            continue;
+        };
+        shipped.insert(milestone);
+        for line in content.lines() {
+            let Some(rest) = line.strip_prefix("**Version:**") else {
+                continue;
+            };
+            let said = rest.split('`').nth(1);
+            if said != Some(version) {
+                problems.push(format!(
+                    "{RECORDS_DIR}/{name}: its `**Version:**` line says {said:?} and its name says {version:?}"
+                ));
+            }
+        }
+    }
+    if shipped.is_empty() {
+        problems.push(format!(
+            "{RECORDS_DIR}/ yielded no release record: nothing to compare a milestone against"
+        ));
+    }
+    if problems.is_empty() {
+        Ok(shipped)
     } else {
-        None
+        Err(problems)
     }
 }
 
@@ -263,13 +308,15 @@ pub fn check() -> ExitCode {
     let Some(record_entries) = crate::read_dir_named(NAME, RECORDS_DIR) else {
         return ExitCode::FAILURE;
     };
-    let mut record_srcs = Vec::new();
+    let mut records = Vec::new();
     for entry in record_entries.filter_map(|e| e.ok()) {
         let path = entry.path();
         if path.extension().is_some_and(|e| e == "md") {
-            if let Ok(content) = fs::read_to_string(&path) {
-                record_srcs.push(content);
-            }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Some(content) = read_file(NAME, &path.to_string_lossy()) else {
+                return ExitCode::FAILURE;
+            };
+            records.push((name, content));
         }
     }
 
@@ -290,10 +337,16 @@ pub fn check() -> ExitCode {
         }
     }
 
-    let shipped: BTreeSet<String> = record_srcs
-        .iter()
-        .filter_map(|s| parse_record_milestone(s))
-        .collect();
+    let shipped = match shipped_milestones(&records) {
+        Ok(shipped) => shipped,
+        Err(problems) => {
+            eprintln!("{NAME}: FAIL");
+            for p in &problems {
+                eprintln!("  {p}");
+            }
+            return ExitCode::FAILURE;
+        }
+    };
     let refs: Vec<(&str, &str)> = rfc_files
         .iter()
         .map(|(p, c)| (p.as_str(), c.as_str()))
@@ -392,7 +445,11 @@ pub fn run_check(
     }
 
     if problems.is_empty() {
-        println!("errata-tracking: PASS ({} entries checked)", rows.len());
+        println!(
+            "errata-tracking: PASS ({} entries checked against {} shipped milestones)",
+            rows.len(),
+            shipped.len()
+        );
         ExitCode::SUCCESS
     } else {
         eprintln!("errata-tracking: FAIL");
@@ -794,10 +851,70 @@ mod tests {
         );
     }
 
+    fn records(of: &[(&str, &str)]) -> Vec<(String, String)> {
+        of.iter()
+            .map(|(n, c)| (n.to_string(), c.to_string()))
+            .collect()
+    }
+
+    /// R12, and the dark gate's own shape: records that carry no `**Version:**`
+    /// line are still shipped releases.
     #[test]
-    fn parse_record_milestone_reduces_to_major_minor() {
-        let src = "**Version:** `0.26.0`\n";
-        assert_eq!(parse_record_milestone(src), Some("0.26".to_string()));
+    fn the_shipped_set_comes_from_the_record_names() {
+        let got = shipped_milestones(&records(&[
+            ("0.26.0.md", "**Version:** `0.26.0`\n"),
+            ("0.54.0.md", "no such line\n"),
+            ("0.54.1.md", ""),
+            ("trust-report.txt", "not a record"),
+        ]));
+        let want: BTreeSet<String> = ["0.26", "0.54"].map(String::from).into();
+        assert_eq!(got, Ok(want));
+    }
+
+    #[test]
+    fn a_version_line_that_disagrees_with_its_file_name_fails() {
+        for line in [
+            "**Version:** `0.53.0`",
+            "**Version:** `0.54`",
+            "**Version:** 0.54.0",
+        ] {
+            let problems = shipped_milestones(&records(&[("0.54.0.md", line)])).expect_err(line);
+            assert_eq!(problems.len(), 1, "{problems:?}");
+            assert!(problems[0].contains("0.54.0.md: its `**Version:**` line says"));
+        }
+        // Prose that mentions the field is not the field.
+        let prose = "The `**Version:**` line, once `0.1.0`, ...";
+        assert!(shipped_milestones(&records(&[("0.54.0.md", prose)])).is_ok());
+    }
+
+    /// An empty population is a failure, not a pass with nothing to compare.
+    #[test]
+    fn an_empty_record_population_fails() {
+        for none in [records(&[]), records(&[("trust-report.txt", "")])] {
+            let problems = shipped_milestones(&none).expect_err("empty");
+            assert!(
+                problems[0].contains("yielded no release record"),
+                "{problems:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_record_whose_name_is_no_version_fails() {
+        for name in [
+            "README.md",
+            "0.54.md",
+            "v0.54.0.md",
+            "0.54.0-rc.md",
+            "0..1.md",
+        ] {
+            let problems =
+                shipped_milestones(&records(&[("0.1.0.md", ""), (name, "")])).expect_err(name);
+            assert!(
+                problems[0].contains("names no release"),
+                "{name}: {problems:?}"
+            );
+        }
     }
 
     #[test]
