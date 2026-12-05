@@ -4,4 +4,7 @@
 #[cfg(test)]
 extern crate std;
 
+pub mod boot_control;
+#[cfg(test)]
+mod rig;
 pub mod store_boot;

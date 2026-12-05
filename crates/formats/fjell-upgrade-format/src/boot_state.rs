@@ -19,9 +19,9 @@
 //! # What this does not do
 //!
 //! It selects **state**, not an image. There is one kernel image in this system,
-//! so "the next boot's slot" is a field that nothing acts on (RFC-0.33-001 D7),
-//! and nothing here is durable: writing the block to disk and reading it back
-//! is a store client, which is a line of its own.
+//! so "the next boot's slot" is a field that nothing acts on (RFC-0.33-001 D7).
+//! And **no transition here is carried to disk**: since 0.55 `init` reads the
+//! block at boot (RFC-0.55-001), but nothing writes a changed one back.
 //!
 //! Every transition is total — it returns an error rather than panicking, and a
 //! refused transition changes **nothing** (each test that asserts a refusal

@@ -1469,7 +1469,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
             // from `ALL_NON_META` to `CALL` only, the same narrowing
             // RFC-0.26-004 already applied to slot 6 (semantic-stream)
             // below. `init`'s only remaining use of this capability is
-            // `storaged_write`'s blocking `ipc_call` — it no longer
+            // a blocking `ipc_call` (block I/O) — it no longer
             // receives readiness here (see `INIT_RELAY_RECV_SLOT` below
             // and `fjell-init/src/main.rs`'s M6 section). `storaged`'s own
             // endpoint now has exactly one receiver — `storaged` itself —

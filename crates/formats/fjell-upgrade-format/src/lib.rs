@@ -44,8 +44,10 @@ pub const BOOT_CTL_MAGIC: [u8; 8] = *b"FJBOOT\0\0";
 /// wrote `size_of::<BootControlBlock>()` bytes, of which the padding — twelve in
 /// each `SlotInfo` and more between the block's own fields — was whatever the
 /// compiler left; the block is now 49 named, little-endian bytes
-/// (`BCB_BYTES`) and the rest of the sector is zero. Nothing reads a boot-control
-/// block back from disk (RFC-0.33-001 §A), so no data is migrated.
+/// (`BCB_BYTES`) and the rest of the sector is zero. Nothing read a boot-control
+/// block back from disk before 0.55 (RFC-0.33-001 §A), so no data was migrated;
+/// `decode` refuses an earlier version as one it does not implement
+/// (RFC-0.55-001 D3).
 pub const BOOT_CONTROL_VERSION: u16 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

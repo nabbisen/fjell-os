@@ -2,83 +2,18 @@
 //! that the other does not share fails here.
 
 use super::*;
-use fjell_storaged::{BlockDevice, Session};
+use crate::rig::{Io, Rig};
 use fjell_store_format::SUPERBLOCK_BYTES;
 use std::string::String;
 use std::vec::Vec;
-
-type Sector = [u8; SECTOR_BYTES];
 
 const A: u64 = LBA_SUPERBLOCK_A;
 const B: u64 = LBA_SUPERBLOCK_B;
 const LOG: u64 = LBA_LOG_START;
 
-/// What the device was asked to do, in order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Io {
-    Read(u64),
-    Write(u64),
-}
-
-struct Disk {
-    sectors: Vec<Sector>,
-    io: Vec<Io>,
-    refuse_reads: bool,
-    /// Refuse the n-th write (0-based).
-    refuse_write: Option<usize>,
-}
-
-impl BlockDevice for Disk {
-    fn write_sector(&mut self, lba: u64, data: &Sector) -> bool {
-        let n = self.io.iter().filter(|i| matches!(i, Io::Write(_))).count();
-        self.io.push(Io::Write(lba));
-        if self.refuse_write == Some(n) {
-            return false;
-        }
-        self.sectors[lba as usize] = *data;
-        true
-    }
-    fn read_sector(&mut self, lba: u64, out: &mut Sector) -> bool {
-        self.io.push(Io::Read(lba));
-        if self.refuse_reads {
-            return false;
-        }
-        *out = self.sectors[lba as usize];
-        true
-    }
-}
-
-/// `init`'s end calling `storaged`'s end.
-struct Rig {
-    session: Session,
-    disk: Disk,
-}
-
-impl Storaged for Rig {
-    fn call(&mut self, label: usize, w: [usize; 4]) -> Option<(usize, [usize; 4])> {
-        let r = self
-            .session
-            .handle((label | (4 << 16), w[0], w[1], w[2], w[3]), &mut self.disk);
-        Some((r.tag, r.words))
-    }
-}
-
 impl Rig {
-    fn blank() -> Self {
-        Rig {
-            session: Session::new(),
-            disk: Disk {
-                sectors: std::vec![[0u8; SECTOR_BYTES]; 256],
-                io: Vec::new(),
-                refuse_reads: false,
-                refuse_write: None,
-            },
-        }
-    }
-
     fn boot(&mut self) -> (Outcome, String) {
-        self.session = Session::new();
-        self.disk.io.clear();
+        self.power_on();
         let mut out = String::new();
         let o = boot_store(self, &mut out);
         (o, out)
@@ -89,21 +24,6 @@ impl Rig {
         let mut r = Rig::blank();
         assert_eq!(r.boot().0, Outcome::Formatted);
         r
-    }
-
-    fn writes(&self) -> Vec<u64> {
-        self.disk
-            .io
-            .iter()
-            .filter_map(|i| match i {
-                Io::Write(l) => Some(*l),
-                Io::Read(_) => None,
-            })
-            .collect()
-    }
-
-    fn flip(&mut self, lba: u64, byte: usize) {
-        self.disk.sectors[lba as usize][byte] ^= 0xFF;
     }
 }
 

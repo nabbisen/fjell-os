@@ -16,11 +16,11 @@ const INIT_SLOT_TASK_CONTROL: u32 = 29;
 // (e.g. creating a boot lease that all early services are bound to).
 #[allow(dead_code)]
 const INIT_SLOT_LEASE_ADMIN: u32 = 30;
+use fjell_init::boot_control;
 use fjell_init::store_boot::{self, Outcome};
 use fjell_rootfs_format::*;
 use fjell_semantic_format::*;
 use fjell_snapshot_format::*;
-use fjell_store_format::*;
 use fjell_syscall::{
     sys_debug_write, sys_debug_write_byte, sys_debug_writeln, sys_exit, sys_ipc_call_words,
     sys_ipc_call4, sys_ipc_send_words, sys_ipc_try_recv, sys_platform_info_get, sys_task_spawn,
@@ -79,12 +79,6 @@ impl store_boot::Storaged for IpcStoraged {
     fn call(&mut self, label: usize, words: [usize; 4]) -> Option<(usize, [usize; 4])> {
         sys_ipc_call4(self.0, label, words).ok()
     }
-}
-
-/// Write a 512-byte sector via storaged. The protocol is `fjell_init::store_boot::write_sector`'s, over the opcodes and codec
-/// `storaged` decodes with; every reply is checked.
-fn storaged_write(ep: fjell_cap::CapHandle, lba: u64, data: &[u8; 512]) -> bool {
-    store_boot::write_sector(&mut IpcStoraged(ep.0), lba, data)
 }
 
 /// The console, for text that arrives in pieces (the kernel assembles each task's line).
@@ -700,7 +694,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     use fjell_cap::CapHandle;
     let storaged_ep = CapHandle::new(2, 0); // slot 2 = storaged private endpoint (ep id=1)
 
-    // RFC 019: virtio I/O is now handled by storaged. Use storaged_write().
+    // RFC 019: virtio I/O is now handled by storaged, reached through `IpcStoraged`.
     // RFC-0.54-001 D6 (E-150): **no rehearsal write.** A 512-byte ramp used to be written to LBA 193 -- the log's first sector -- to find out
     // whether writes work; every real write below checks its own status, and the ramp destroyed whatever record was there. `M6: block write ok`
     // now follows the first real write, so it means *a real write succeeded*.
@@ -726,22 +720,17 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     }
 
     spawn(ImageId::BOOTCTL, "");
-    // base is still valid (RFC 001: t5/t6 correctly saved; no re-read needed).
-    let mut bcb = BootControlBlock::new(1);
-    bcb.seal(); // RFC 008: compute CRC32 before writing
-    let bcb_b = bcb.encode(); // named fields, no padding (RFC-0.33-003 D5)
-    let mut bs = [0u8; 512];
-    bs[..bcb_b.len()].copy_from_slice(&bcb_b);
-    if !storaged_write(storaged_ep, LBA_BOOT_CTL_A_START, &bs) {
-        sys_debug_writeln("M6: block I/O error");
-        sys_exit(1);
+    // RFC-0.55-001 (E-157): **the boot-control region is read before any of it is written**, and written only if neither mirror holds
+    // anything to keep. The reading, the writing and what each outcome says are `fjell_init::boot_control`'s, where host tests run them.
+    match boot_control::boot_control(&mut IpcStoraged(storaged_ep.0), &mut Console) {
+        boot_control::Outcome::Created(_)
+        | boot_control::Outcome::Selected { .. }
+        | boot_control::Outcome::NotUsable => {}
+        boot_control::Outcome::WriteFailed => {
+            sys_debug_writeln("M6: block I/O error");
+            sys_exit(1);
+        }
     }
-    // base is still valid (RFC 001: t5/t6 correctly saved; no re-read needed).
-    if !storaged_write(storaged_ep, LBA_BOOT_CTL_B_START, &bs) {
-        sys_debug_writeln("M6: block I/O error");
-        sys_exit(1);
-    }
-    sys_debug_writeln("M6: boot-control mirror valid");
 
     spawn(ImageId::UPGRADED, "");
     sys_debug_writeln("M6: inactive slot staged");
