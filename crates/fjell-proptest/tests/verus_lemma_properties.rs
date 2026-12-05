@@ -14,7 +14,10 @@
 
 use fjell_abi::lease::{RevokeOutcome, lease_revoke, lease_usable};
 use fjell_cap::rights::CapRights;
-use fjell_upgrade_format::{BcbMirrorSelection, BootControlBlock, select_bcb_mirror};
+use fjell_upgrade_format::{
+    BCB_BYTES, BcbDiskSelection, BcbMirror, BcbMirrorSelection, BootControlBlock, NO_CANDIDATE,
+    SlotInfo, SlotState, select_bcb_mirror, select_bcb_sectors,
+};
 use proptest::prelude::*;
 
 // ── Capability rights (RFC-v0.17-002) ─────────────────────────────────────────
@@ -164,5 +167,86 @@ proptest! {
         let a = mk(true, g); let b = mk(true, g);
         prop_assert!(matches!(select_bcb_mirror(&a, &b),
             BcbMirrorSelection::BothValidSameGeneration(_)));
+    }
+}
+
+// ── Boot-control block: the parse direction (RFC-0.55-001 R2) ──────────────────
+
+fn any_slot() -> impl Strategy<Value = SlotInfo> {
+    let state = prop_oneof![
+        Just(SlotState::Empty),
+        Just(SlotState::Bootable),
+        Just(SlotState::Candidate),
+        Just(SlotState::Confirmed),
+        Just(SlotState::Failed),
+    ];
+    (state, any::<u64>(), any::<u8>(), any::<u8>(), any::<u8>()).prop_map(
+        |(state, image_generation, confirmed, tries_allowed, remaining_tries)| SlotInfo {
+            state,
+            image_generation,
+            confirmed,
+            tries_allowed,
+            remaining_tries,
+        },
+    )
+}
+
+/// Every sealed block the writer can produce: the slot fields name a slot (or, for
+/// the candidate, none), and every number is free.
+fn any_block() -> impl Strategy<Value = BootControlBlock> {
+    let candidate = prop_oneof![Just(0u8), Just(1u8), Just(NO_CANDIDATE)];
+    (
+        any::<u64>(),
+        0u8..2,
+        0u8..2,
+        candidate,
+        any_slot(),
+        any_slot(),
+    )
+        .prop_map(
+            |(generation, active_slot, last_confirmed_slot, candidate_slot, slot_a, slot_b)| {
+                let mut b = BootControlBlock::new(generation);
+                b.active_slot = active_slot;
+                b.last_confirmed_slot = last_confirmed_slot;
+                b.candidate_slot = candidate_slot;
+                b.slot_a = slot_a;
+                b.slot_b = slot_b;
+                b.seal();
+                b
+            },
+        )
+}
+
+proptest! {
+    #[test]
+    fn prop_decode_inverts_encode(b in any_block()) {
+        let back = BootControlBlock::decode(&b.encode());
+        prop_assert_eq!(back, Ok(b));
+        prop_assert!(b.is_valid());
+    }
+
+    #[test]
+    fn prop_a_single_flipped_bit_is_refused(b in any_block(), byte in 0..BCB_BYTES, bit in 0..8u32) {
+        let mut bytes = b.encode();
+        bytes[byte] ^= 1 << bit;
+        prop_assert!(BootControlBlock::decode(&bytes).is_err());
+    }
+
+    /// Over two decodable sectors the answer is `select_bcb_mirror`'s over the two blocks.
+    #[test]
+    fn prop_sector_selection_is_the_mirror_selection(a in any_block(), b in any_block()) {
+        let (sa, sb) = (a.encode(), b.encode());
+        let expected = match select_bcb_mirror(&a, &b) {
+            BcbMirrorSelection::SelectedA(x) | BcbMirrorSelection::BothValidSameGeneration(x) => {
+                BcbDiskSelection::BothDecoded { mirror: BcbMirror::A, block: *x }
+            }
+            BcbMirrorSelection::SelectedB(x) => {
+                BcbDiskSelection::BothDecoded { mirror: BcbMirror::B, block: *x }
+            }
+            BcbMirrorSelection::NoneValid => {
+                return Err(TestCaseError::fail("two sealed blocks read as none valid"));
+            }
+        };
+        prop_assert_eq!(select_bcb_sectors(Some(&sa), Some(&sb)), expected);
     }
 }

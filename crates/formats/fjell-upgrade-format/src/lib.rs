@@ -65,6 +65,19 @@ pub enum SlotState {
 }
 
 impl SlotState {
+    /// The state a stored byte names, if it names one: the inverse of
+    /// [`Self::as_u8`].
+    const fn from_u8(v: u8) -> Option<SlotState> {
+        match v {
+            0 => Some(SlotState::Empty),
+            1 => Some(SlotState::Bootable),
+            2 => Some(SlotState::Candidate),
+            3 => Some(SlotState::Confirmed),
+            4 => Some(SlotState::Failed),
+            _ => None,
+        }
+    }
+
     /// The byte this state is written as. The match is exhaustive, so a new
     /// state is a compile error here rather than a value with no encoding.
     pub const fn as_u8(self) -> u8 {
@@ -212,6 +225,79 @@ impl BootControlBlock {
         *sink.bytes().first_chunk::<BCB_BYTES>().expect("full")
     }
 
+    /// **The parse direction** (RFC-0.55-001 D3, R1): the block `bytes` hold,
+    /// or the first reason they are not one. The inverse of [`Self::encode`]:
+    /// the same fields, in the same order, little-endian, **read from the
+    /// stream and never from the struct's memory** (E-046).
+    ///
+    /// Checked in this order: the magic; the version, so that a block of
+    /// another version is reported as that and not as a checksum that was
+    /// never going to match; the CRC; and only then the bytes that name a slot
+    /// or a slot's state, so a field is not interpreted until the block that
+    /// carries it is known whole. `bytes` may be a whole sector: only the first
+    /// [`BCB_BYTES`] are read.
+    pub fn decode(bytes: &[u8]) -> Result<Self, BcbFault> {
+        use BcbDamage::{BadCrc, BadMagic, Short};
+        let b = bytes
+            .first_chunk::<BCB_BYTES>()
+            .ok_or(BcbFault::Damaged(Short))?;
+        let mut r = Reader(b, 0);
+        let magic: [u8; 8] = r.array();
+        if magic != BOOT_CTL_MAGIC {
+            return Err(BcbFault::Damaged(BadMagic));
+        }
+        let version = r.u16();
+        if version != BOOT_CONTROL_VERSION {
+            return Err(BcbFault::Foreign(BcbForeign::Version { found: version }));
+        }
+        let generation = r.u64();
+        let [active_slot, last_confirmed_slot, candidate_slot] = r.array();
+        let slot_a = r.slot();
+        let slot_b = r.slot();
+        let crc = r.u32();
+        // The covered stream is every byte before `crc32` (`write_canonical`).
+        let covered = b
+            .first_chunk::<BCB_CHECKSUM_BYTES>()
+            .expect("shorter than the block");
+        if crc32(covered) != crc {
+            return Err(BcbFault::Damaged(BadCrc));
+        }
+        // The block is whole, so a byte this reader has no meaning for was
+        // written on purpose, by a writer it does not know.
+        let slot = |s: RawSlot| match SlotState::from_u8(s.state) {
+            Some(state) => Ok(SlotInfo {
+                state,
+                image_generation: s.image_generation,
+                confirmed: s.confirmed,
+                tries_allowed: s.tries_allowed,
+                remaining_tries: s.remaining_tries,
+            }),
+            None => Err(BcbFault::Foreign(BcbForeign::SlotState { found: s.state })),
+        };
+        let slot_a = slot(slot_a)?;
+        let slot_b = slot(slot_b)?;
+        let named = |found: u8| match SlotId::from_u8(found) {
+            Some(_) => Ok(()),
+            None => Err(BcbFault::Foreign(BcbForeign::SlotId { found })),
+        };
+        named(active_slot)?;
+        named(last_confirmed_slot)?;
+        if candidate_slot != NO_CANDIDATE {
+            named(candidate_slot)?;
+        }
+        Ok(BootControlBlock {
+            magic,
+            version,
+            generation,
+            active_slot,
+            last_confirmed_slot,
+            candidate_slot,
+            slot_a,
+            slot_b,
+            crc32: crc,
+        })
+    }
+
     /// The bytes the CRC is computed over.
     fn checksum_input(&self) -> [u8; BCB_CHECKSUM_BYTES] {
         let mut sink = BufSink::<BCB_CHECKSUM_BYTES>::new();
@@ -231,6 +317,91 @@ impl BootControlBlock {
     /// Returns true if magic is correct AND CRC32 matches (RFC 008).
     pub fn is_valid(&self) -> bool {
         self.magic == BOOT_CTL_MAGIC && crc32(&self.checksum_input()) == self.crc32
+    }
+}
+
+// ── RFC-0.55-001: the parse direction ────────────────────────────────────────
+
+/// Why bytes are not a usable boot-control block.
+///
+/// **Which of the two a reason is decides whether the block may be overwritten**,
+/// so it is part of the reason itself and not a list kept somewhere else: a
+/// reason added later is put under one or the other where it is declared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BcbFault {
+    /// Nothing says a block is here: there is nothing to keep.
+    Damaged(BcbDamage),
+    /// **A block this reader does not implement.** It is not nothing
+    /// (RFC-0.54-001 Amendment 2's rule): not to be overwritten, not to be
+    /// acted on.
+    Foreign(BcbForeign),
+}
+
+/// See [`BcbFault::Damaged`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BcbDamage {
+    /// Fewer than [`BCB_BYTES`] bytes.
+    Short,
+    /// Not this project's magic; a blank sector reads this.
+    BadMagic,
+    /// The magic and version are ours and the checksum does not match.
+    BadCrc,
+}
+
+/// See [`BcbFault::Foreign`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BcbForeign {
+    /// This project's magic with another version. Checked before the CRC, whose
+    /// coverage belongs to a version.
+    Version { found: u16 },
+    /// A whole block holding a slot-state byte this reader does not define.
+    SlotState { found: u8 },
+    /// A whole block naming a slot this reader does not define.
+    SlotId { found: u8 },
+}
+
+/// One slot's fields as stored, before its state byte is given a meaning.
+struct RawSlot {
+    state: u8,
+    image_generation: u64,
+    confirmed: u8,
+    tries_allowed: u8,
+    remaining_tries: u8,
+}
+
+/// A little-endian cursor over the block's bytes. Private: the fields are read
+/// through `decode`, not through this.
+struct Reader<'a>(&'a [u8; BCB_BYTES], usize);
+
+impl Reader<'_> {
+    fn array<const K: usize>(&mut self) -> [u8; K] {
+        let out = *self.0[self.1..]
+            .first_chunk::<K>()
+            .expect("sized by BCB_BYTES");
+        self.1 += K;
+        out
+    }
+    fn u8(&mut self) -> u8 {
+        let [b] = self.array();
+        b
+    }
+    fn u16(&mut self) -> u16 {
+        u16::from_le_bytes(self.array())
+    }
+    fn u32(&mut self) -> u32 {
+        u32::from_le_bytes(self.array())
+    }
+    fn u64(&mut self) -> u64 {
+        u64::from_le_bytes(self.array())
+    }
+    fn slot(&mut self) -> RawSlot {
+        RawSlot {
+            state: self.u8(),
+            image_generation: self.u64(),
+            confirmed: self.u8(),
+            tries_allowed: self.u8(),
+            remaining_tries: self.u8(),
+        }
     }
 }
 
@@ -278,6 +449,94 @@ pub fn select_bcb_mirror<'a>(
                 Ordering::Equal => BcbMirrorSelection::BothValidSameGeneration(a),
             }
         }
+    }
+}
+
+// ── RFC-0.55-001 D5: the selection over two sectors as read ──────────────────
+
+/// Which of the two on-disk copies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BcbMirror {
+    A,
+    B,
+}
+
+/// Why one mirror gave no block.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BcbSectorFault {
+    /// The sector could not be read, so what it holds is not known.
+    Unreadable,
+    /// It was read and is not a usable block.
+    Undecodable(BcbFault),
+}
+
+/// What the two boot-control sectors amount to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BcbDiskSelection {
+    /// Both mirrors decoded, and [`select_bcb_mirror`] chose.
+    BothDecoded {
+        mirror: BcbMirror,
+        block: BootControlBlock,
+    },
+    /// Exactly one mirror decoded.
+    OnlyDecoded {
+        mirror: BcbMirror,
+        block: BootControlBlock,
+        other: BcbSectorFault,
+    },
+    /// Both were read and neither holds anything to keep. **The one answer that
+    /// permits writing a new block** (D4). Its fields can only say *damaged*: a
+    /// foreign or unread mirror cannot be part of it.
+    NoneValid { a: BcbDamage, b: BcbDamage },
+    /// No block to use, and no permission to write one: at least one mirror
+    /// could not be read, or is a block this reader does not implement.
+    Unusable {
+        a: BcbSectorFault,
+        b: BcbSectorFault,
+    },
+}
+
+/// **The one definition of what two boot-control sectors mean** (D5): `None` is
+/// a sector that could not be read; only the first [`BCB_BYTES`] of one that
+/// could are looked at.
+///
+/// Between two blocks the answer is [`select_bcb_mirror`]'s and nothing is
+/// compared here. What it cannot be asked is what a sector with no block in it
+/// means, since it takes two blocks: that is decided here, and a caller needs
+/// no stand-in block, no blankness test and no comparison of its own.
+pub fn select_bcb_sectors(a: Option<&[u8]>, b: Option<&[u8]>) -> BcbDiskSelection {
+    use BcbFault::Damaged;
+    use BcbSectorFault::Undecodable;
+    let decode = |sector: Option<&[u8]>| match sector {
+        None => Err(BcbSectorFault::Unreadable),
+        Some(s) => BootControlBlock::decode(s).map_err(Undecodable),
+    };
+    match (decode(a), decode(b)) {
+        (Ok(a), Ok(b)) => {
+            let (mirror, block) = match select_bcb_mirror(&a, &b) {
+                BcbMirrorSelection::SelectedA(block)
+                | BcbMirrorSelection::BothValidSameGeneration(block) => (BcbMirror::A, *block),
+                BcbMirrorSelection::SelectedB(block) => (BcbMirror::B, *block),
+                // `decode` returns only blocks whose magic and CRC hold, which
+                // is what `is_valid` asks (property-tested).
+                BcbMirrorSelection::NoneValid => unreachable!("a decoded block is valid"),
+            };
+            BcbDiskSelection::BothDecoded { mirror, block }
+        }
+        (Ok(block), Err(other)) => BcbDiskSelection::OnlyDecoded {
+            mirror: BcbMirror::A,
+            block,
+            other,
+        },
+        (Err(other), Ok(block)) => BcbDiskSelection::OnlyDecoded {
+            mirror: BcbMirror::B,
+            block,
+            other,
+        },
+        (Err(Undecodable(Damaged(a))), Err(Undecodable(Damaged(b)))) => {
+            BcbDiskSelection::NoneValid { a, b }
+        }
+        (Err(a), Err(b)) => BcbDiskSelection::Unusable { a, b },
     }
 }
 
@@ -469,6 +728,9 @@ fn select_bcb_mirror_equal_generation_selects_a() {
 
 #[cfg(test)]
 mod tests_v03;
+
+#[cfg(test)]
+mod tests_decode;
 
 #[cfg(test)]
 mod disk_bytes_tests {
