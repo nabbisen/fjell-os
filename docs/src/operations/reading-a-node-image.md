@@ -22,7 +22,12 @@ reports, from the same code, in the boot's order, so a line here means what the 
 * **Not part of a recovery procedure, and no authority for one.** The project documents no supported procedure that destroys a store
   ([ADR-0.55-001](../adr/ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md)). A verdict here permits nothing.
 * **Not advice.** It makes no judgement the boot does not make.
-* **Not a reader of a device.** It takes an image file.
+* **Not a reader of a device.** It takes an image file, and **refuses a block device by design**, not by oversight. This is an
+  instrument under ADR-0.55-001: its safe default is to read only what it can show was a plain file, whose size is known, whose reading
+  cannot disturb anything and which is the same on the second reading as on the first. A device can be live, can be mounted, and
+  holds more than one image's worth; reading one is a different instrument, to be chosen on its own reasons and not to be widened
+  casually. A node's disk is read by copying it to a file first. What it refuses is named: a path that is not a regular file, a size that
+  is not a whole number of 512-byte sectors, or one under 99328 bytes (194 sectors, through the log's first sector).
 
 ## An example
 

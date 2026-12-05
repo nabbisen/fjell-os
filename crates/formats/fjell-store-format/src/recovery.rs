@@ -534,7 +534,7 @@ impl Recovery {
             // mirrors and one sector of log were read -- and this line is what justifies writing over it.
             Selection::NothingToKeep => writeln!(
                 w,
-                "store: no superblock is usable or declares another layout, and the log's first sector is empty: this boot can recover nothing, formatting is permitted"
+                "store: no superblock is usable or declares another layout, and the log's first sector is empty: no store can be recovered from what was read, formatting is permitted"
             )?,
             Selection::Unrecoverable => {
                 let why = if matches!(self.a, MirrorState::Unreadable)
@@ -1530,7 +1530,7 @@ mod tests {
     fn the_report_says_what_was_checked_before_it_permits_or_refuses() {
         let empty = text(&recover(&mut Disk::blank()));
         let held = text(&recover(&mut with_a_log_head()));
-        let nothing = "store: no superblock is usable or declares another layout, and the log's first sector is empty: this boot can recover nothing, formatting is permitted\n";
+        let nothing = "store: no superblock is usable or declares another layout, and the log's first sector is empty: no store can be recovered from what was read, formatting is permitted\n";
         let something = "the log's first sector is NOT empty, so there is something here to lose: nothing was modified, and formatting is NOT permitted";
         assert!(
             empty.contains(nothing) && !empty.contains("NOT permitted"),

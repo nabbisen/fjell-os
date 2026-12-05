@@ -90,7 +90,7 @@ fn a_blank_image_is_reported_in_these_lines_and_no_others() {
         reported("blank", &blank()),
         "store: superblock A: blank (all zero)\n\
          store: superblock B: blank (all zero)\n\
-         store: no superblock is usable or declares another layout, and the log's first sector is empty: this boot can recover nothing, formatting is permitted\n\
+         store: no superblock is usable or declares another layout, and the log's first sector is empty: no store can be recovered from what was read, formatting is permitted\n\
          store: verdict: NOTHING-TO-KEEP\n\
          boot-control: mirror A: no boot-control magic\n\
          boot-control: mirror B: no boot-control magic\n\

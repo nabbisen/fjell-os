@@ -134,7 +134,7 @@ store can corrupt records; CRC32 rejection limits replay of corrupt state.
 
 * **`NothingToKeep` also requires that no mirror declares a version or layout this reader does not use** (D12). Such a store's log is not known to start where this reader looks, so an empty sector there says nothing about it. A superblock with this project's magic and another version, or with a good checksum and another geometry, is `Unrecoverable`. A blank sector, a sector without the magic, and this reader's own superblock with a failed checksum declare nothing.
 * **The magic ends in a zero byte**, so a superblock cut after 7 or 8 bytes reads as version 0 and is refused. The format gives version 0 no meaning. A sector write is atomic at this device.
-* **The permitting line claims what was checked:** this boot can recover nothing. It does not claim the disk is empty.
+* **The permitting line claims what was checked:** no store can be recovered from what was read (worded so that it is true of the boot and of a host tool reading an image alike, RFC-0.55-002 B-13). It does not claim the disk is empty.
 
 
 ---
