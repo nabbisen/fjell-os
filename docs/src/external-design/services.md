@@ -30,7 +30,7 @@ read the Responsibility or Requirement columns, and nothing does.*
 | `init` | First user-space task; spawns the service plane | FR-BOOT-002 |
 | `cap-broker` | Installs capabilities into other tasks' CSpaces (RFC 040/056) | FR-SEC-001 |
 | `configd` | Configuration daemon: load, validate, apply, record | FR-SVC-005 |
-| `auditd` | Audit event collection and persistence | FR-AUD-* |
+| `auditd` | Audit event collection and rendering to the console — **not persistence**: it holds no `storaged` capability and has no write path, so no record survives a power cycle (**E-156**) | FR-AUD-* |
 | `service-manager` | Service lifecycle: start, health, fault, restart (RFC 058) | NFR-REL-002 |
 | `devmgr` | Device discovery, capability assignment, driver startup | FR-SVC-002 |
 | `driver-virtio-blk` | Block device driver (user space) | FR-SVC-001 |
@@ -41,7 +41,7 @@ read the Responsibility or Requirement columns, and nothing does.*
 | `upgraded` | Immutable A/B upgrade staging | FR-BOOT-003 |
 | `verifyd` | Signature verification | FR-BOOT-001 |
 | `rootfsd` | Immutable rootfs namespace | FR-SVC-003 |
-| `snapshotd` | State snapshots | FR-SVC-004 |
+| `snapshotd` | State snapshots — **a nine-line image that calls `sys_exit(0)`** and takes none (**E-156**) | FR-SVC-004 |
 | `measuredd` | Measurement chain | FR-BOOT-001 |
 | `attestd` | Local attestation | NFR-SEC-004 |
 | `recoveryd` | Recovery plane | FR-SEC-004 |
@@ -65,7 +65,7 @@ read the Responsibility or Requirement columns, and nothing does.*
 | FR-SVC-001 User-space drivers | Drivers are sandboxed user programs; restartable in isolation | `driver-virtio-blk/net`, `service-manager` |
 | FR-SVC-002 Device manager | Discovery + cap assignment + driver startup + fault detect | `devmgr` |
 | FR-SVC-003 File-system service | Read-only system, append-only state, config, audit regions | `storaged`, `rootfsd` |
-| FR-SVC-004 Append-only state store | Tamper-evident, ordered, exportable | `snapshotd`, append-only audit store |
+| FR-SVC-004 Append-only state store | Tamper-evident, ordered, exportable | **The state store only** — `storaged` plus `fjell-store-format`'s recovery policy, which the boot now reads before it writes (RFC-0.54-001). `snapshotd` is a stub and the append-only **audit** store is defined and unwritten (**E-156**) |
 | FR-SVC-005 Config management | TOML load, schema validate, diff, pre-apply validate, history, rollback | `configd`, `fjell-config-format` |
 | FR-SVC-006 Single-binary base userland | Statically-linked minimal-dependency service binaries | each service is one flat binary |
 | NFR-REL-001 Fault isolation | Driver/service fault is contained to that address space | per-service address space |

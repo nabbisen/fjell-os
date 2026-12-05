@@ -1,8 +1,18 @@
 //! Audit daemon (RFC 020).
 //!
 //! Drains the kernel audit ring via `sys_audit_drain` and emits each record
-//! as a JSON Lines entry to the kernel UART.  In M7/M8 the log is
-//! memory-backed only; persistent storage via `storaged` is M8 work.
+//! as a JSON Lines entry to the kernel UART. **That is the whole of it: no
+//! record is persisted, so none survives a power cycle.**
+//!
+//! `AuditPersistRecord` and `AuditLogHeader` (RFC 041, `fjell-audit-format`)
+//! define the on-store format and **nothing writes or reads either** --
+//! `AUDIT_LOG_MAGIC` appears nowhere outside the crate that defines it. This
+//! service holds no `storaged` capability and has no write path, so wiring it
+//! is not a change here alone. The published external design claimed this was
+//! built, as-built, until 2026-12-05: **E-156**. (This comment said *"persistent
+//! storage via `storaged` is M8 work"* -- M8 shipped at v0.1.0, so it named a
+//! milestone that had already passed, which is how it stayed the only true
+//! statement in the tree while reading as a plan.)
 //!
 //! # How it is woken (RFC-0.41-001)
 //! It drains **until the kernel reports the ring empty**, then parks in

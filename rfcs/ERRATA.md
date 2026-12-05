@@ -10976,6 +10976,103 @@ which is history removes the disagreement instead of detecting it, and needs no 
   because this erratum is filed in the follow-up commit and back-filling them would be the defect
   `aac36ee` correctly declined to commit.
 
+## E-156 — the published external design says audit records are persisted, as-built, and nothing writes them
+
+- **Found 2026-12-05 by the architect**, while verifying a 0.55 proposal whose first item was a durable
+  record of consequential events. The search for the existing sink found the format already designed and
+  the claim already published.
+- **RFC:** none — a document. RFC 041 designed the format and did not claim it was wired.
+- **Claim.** `docs/src/external-design/audit-observability.md` carried a section headed *"Append-only
+  persistence (FR-SVC-004, **as-built**)"* reading: *"`AuditPersistRecord` + `AuditLogHeader` define the
+  on-store append-only format; `auditd` collects kernel-drained events and persists them. The store is
+  tamper-evident and preserves temporal ordering."* Its requirements table named those two types as the
+  **as-built evidence** for **NFR-SEC-003** (tamper detection) and **NFR-SEC-004** (auditability); its §6
+  said events *"are persisted by the Services plane"*; and its §5, *"As-built scope limits & gaps"*, did
+  not mention the absence. `docs/src/external-design/services.md` gave `auditd` *"Audit event collection
+  and persistence"* and answered **FR-SVC-004** with *"`snapshotd`, append-only audit store"*.
+- **What shipped.** Nothing. `AuditPersistRecord`, `AuditLogHeader` and `AUDIT_LOG_MAGIC` have **zero
+  producers and zero consumers**: outside `crates/formats/fjell-audit-format/src/lib.rs` the only
+  occurrences of the type names in the repository are a `fjell-schema` registry note (*"have no encoder to
+  record"*) and an `abi-snapshot` test fixture, and `FJLAUDIT` occurs **nowhere else at all**.
+  `fjell-auditd` writes with `sys_debug_write*` only, holds no `storaged` capability and *receives on no
+  endpoint*. `fjell-snapshotd` is a **nine-line** image whose `service_main` calls `sys_exit(0)`.
+  **No audit record survives a power cycle.**
+- **It was false when written, not made false by drift.** Those pages anchor themselves *"at v0.21.2"*.
+  At that tag — `0.21.2`, 2026-07-23 — `git grep AuditPersistRecord 0.21.2` finds the type in **no crate
+  but its own**, and `git grep -l FJLAUDIT 0.21.2` returns **one file**, the format crate. The word
+  *as-built* was wrong at the version it was anchored to.
+- **The one true statement in the tree read as a plan.** `fjell-auditd`'s own module comment said
+  *"persistent storage via `storaged` is **M8 work**"* — M8 shipped at **v0.1.0**, so the only accurate
+  account of the gap named a milestone that had already passed, and could be read as scheduled work
+  rather than as a standing absence. It is corrected in the same commit as the documents.
+- **The compliance mapping never carried the overclaim**, which is why the exposure is confined:
+  CRA-I-2l is `partial` (*"what recorded events reach is still an operator's console on the machine"*) and
+  IEC-4-2-FR6 is `unassessed`. The external-design pages are what a reader is pointed at, which is why
+  this is filed rather than noted.
+- **Why no gate catches it, and the gate says so itself.** `service-table` holds the service table's
+  **first cells** equal to the set of programs and PASSes with its own limits in words: *"NOT checked: the
+  Responsibility text, the Requirement column, stub claims, or that a row is true of its program."*
+  Declared, not hidden — so this is a **missing** instrument, not a broken one. A check that compares a
+  row's claim against what its image does is the tool candidate, and it is the same candidate **E-122**
+  named from the capability side (*"nothing compares a capability row against what its image does"*). It
+  is a candidate for the dev team, not a rule invented here.
+- **What `AuditLogHeader` already gets right, and an implementation must keep:** `dropped_at_open` carries
+  the global drop count at segment open, so a gap in a persisted trail would be **accounted for** rather
+  than silently absent — the on-disk half of the drop-visibility contract `sys_audit_drain` and `auditd`
+  already honour in the console trail.
+- **Status: ACCEPTED (v1.0 limitation).** The **documentation** half is corrected by the commit that files
+  this entry — `audit-observability.md` (§1, §2, the requirements table, §5, §6), `services.md` (two rows),
+  and `fjell-auditd`'s module comment — and `v1-limitations.md` gains **row 37**, which is the disclosure
+  this status requires. The **absence** stands and is **unscheduled**: wiring it needs a `storaged`
+  capability for `auditd`, a segment allocation inside the store's log, and a decision about what a node
+  does when the audit sink fills — none of which RFC 041 settled. **RFC-0.55-001 does not implement it**
+  and says so.
+
+## E-157 — the boot overwrites the boot-control block with a constant without reading it, and then says the mirror is valid
+
+- **Found 2026-12-05 by the architect**, while looking for a durable structure that survives a store
+  format. **Live at `73e3b1f`.**
+- **RFC:** none — the image's own console claim, and a write path no RFC's text promised to make durable.
+- **Claim.** `crates/services/fjell-init/src/main.rs:744` prints **`M6: boot-control mirror valid`**. A
+  reader is told a mirror was found valid.
+- **What happens.** The three statements before it construct `BootControlBlock::new(1)`, seal it and write
+  the same sector to `LBA_BOOT_CTL_A_START` and `LBA_BOOT_CTL_B_START`. **Nothing is read.** The line
+  follows two blind writes and means only that both writes returned success. It cannot mean anything else:
+  `BootControlBlock` has **no `decode`** — `fn decode` appears **0 times** in
+  `crates/formats/fjell-upgrade-format/src/lib.rs` — and that crate says so at `:47-48`, *"Nothing reads a
+  boot-control block back from disk."* **No profile asserts the marker**;
+  `grep -rn 'boot-control mirror valid' tests/qemu/profiles/` is empty, and it appears only in retained
+  serial logs.
+- **Three consequences, each measured.**
+  1. **The A/B boot state is destroyed on every boot.** Generation, confirmation and remaining tries are
+     replaced by the constants in `new(1)`.
+  2. **`init` and `bootctl` hold two blocks that never meet.** `fjell-bootctl/src/main.rs:87` constructs
+     `BootControlBlock::new(INITIAL_GENERATION)` in memory and `bootctl` holds no `storaged` capability, so
+     its comment — *"Every boot is a trial of the active slot: it consumes a try until the health report
+     confirms it"* — describes a counter rebuilt from a constant at every power-on.
+  3. **The verified mirror selection has never run on a disk.** `select_bcb_mirror` (RFC 023) has a
+     conformance test, property tests and a Verus lemma check, and **no caller in any service** — only
+     tests and `callsite_audit`'s prose.
+- **This is E-149's defect in the structure E-149 held up as the correct shape.** That entry reads: *"The
+  correct shape is already in the same function. Eight lines further down, the boot-control block *is*
+  written to both `LBA_BOOT_CTL_A_START` and `LBA_BOOT_CTL_B_START`, and prints `M6: boot-control mirror
+  valid`. The remedy for the store is a copy of its neighbour, not a design."* It was
+  right about the two mirrors and the neighbour had the same read gap, so 0.54 copied the mirroring and not
+  the lack. **An exemplar is only exemplary in the respect it was examined for** — the narrower lesson, and
+  the reason this went a milestone unnoticed.
+- **What was already disclosed, and what was not.** `v1-limitations.md`'s A/B row records *"nothing
+  durable"* for this plane, so the **absence** of durability is disclosed. The **marker that claims
+  validity nothing read** is not, and it is the part a person reading a console is misled by — which is
+  the same defect `M6: store formatted or recovered` (RFC-0.54-001 D4, a marker naming an outcome the code
+  could not produce) and `M6: block write ok` (D6, the only positive block-path marker, asserted by
+  nobody) were corrected for one milestone ago, in the same function.
+- **Status: OPEN.** Tracking **0.55**. **This turns release-rehearsal Gate 7 (`ERRATA register (0 OPEN)`)
+  red until it closes**, which is what OPEN is for: the defect is live, and a cut taken before it is fixed
+  should have to say so. **RFC-0.55-001** specifies the remedy — the boot reads LBA 1 and LBA 33 through
+  the read path 0.54 built, `select_bcb_mirror` decides, a fresh block is written only on `NoneValid`
+  through a token constructible from that selection alone, `bootctl` reasons about the selected block, and
+  the marker text differs per outcome with a profile asserting each.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -11173,3 +11270,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-153 **`may_format()` permits formatting a disk whose log the policy never read** — 0.53's `Selection::NeverFormatted` is *"both mirror sectors are entirely zero"* and `recover()` reads the log only when a superblock is selected, so on a zero-mirror disk the log is never read, `may_format()` is true, and an obedient caller overwrites records nothing parsed. Measured at a boot: eight bytes at the log head read back as zero. The same rule refuses a first format interrupted before it completed, where nothing parseable is on the disk at all. Found at RFC-0.54-001's review, in 0.53's rule and not in that implementation; the remedy is Amendment 1 D10 — format only when no mirror is valid, no read failed, **and** the log's first sector is entirely zero — narrowed by Amendment 2 D12: **and** no mirror declares a version or layout this reader does not use, which R19 holds with a test over that decision's own source after the implementer measured that an exhaustive match holds it only until someone writes a catch-all. **CLOSED 2026-12-04, at the round-5 review:** R19 is built and eleven mutations of that decision are RED by it alone, including the two that remove the function with its behaviour unchanged | RFC-0.54-001 | CLOSED |
 | E-154 **a handoff stated an unpushed-commit count that the commit writing it had already changed** — Round 6.1 of RFC-0.54-001's handoff ended *"Twenty-one commits are unpushed, sixteen yours and five mine"*; the range held **22**, **17** the implementer's and **5** the architect's, the count of theirs having skipped the one commit with no stage label — and the total was unreachable by construction, because the sentence was written in the tree that became the twenty-second commit. Found by the implementer, who reported it rather than editing the architect's record. **Second occurrence of E-136's class** — a record stating a figure about a range its own commit moves — in a document by the author of that rule. **No gate sees it and none should:** `consistency-check` holds documents to the tree, this is a claim about the tree's relation to a remote, and a gate that needs `git fetch` fails when the network does. **CLOSED 2026-12-04 by the commit that files it:** the figure is removed rather than corrected — the line names `git rev-list --count origin/main..HEAD`, and the split is read from subject lines because the owner commits for both parties, so no `git shortlog` can divide the range | 0.54 | CLOSED |
 | E-155 **a CHANGELOG entry stated a row count quoted from a released record's figure table, which that record's own tag commit had moved** — the `## [0.54.0]` entry said *"`v1-limitations.md` keeps its 35 rows"*; the table holds **36**, and did at the same commit. The 35 was carried across from `releases/0.53.0.md`'s measured-figures table, true of the 0.53.0 tag and false eighteen minutes later when that release's own tag-and-publish commit `aac36ee` added row 36 for E-152 and — correctly — did not back-fill the table it had just invalidated. **The no-back-fill rule is what makes a released record's figure table unsafe to quote at a later cut**, so this is not E-136's self-reference but its neighbour: a derived figure copied from prose instead of measured at the file it describes, which is one `grep -c`. Third occurrence in two days, after E-136 and E-154. No subcheck reads a row count or the CHANGELOG's prose; a `landing-page`-shaped check over `N rows` claims is a tool candidate. **CLOSED 2026-12-05 by the commit that files it, before the tag:** the figure is re-measured at the release commit and the entry now says which commit its register and limitations figures belong to | 0.54 | CLOSED |
+| E-156 **the published external design says audit records are persisted, as-built, and nothing writes them** — `external-design/audit-observability.md` carried a section headed *"Append-only persistence (FR-SVC-004, **as-built**)"* stating that `auditd` *"collects kernel-drained events and persists them"* and that the store *"is tamper-evident and preserves temporal ordering"*, and named `AuditLogHeader` and `AuditPersistRecord` as the as-built evidence for NFR-SEC-003 and NFR-SEC-004; `services.md` gave `auditd` *"collection and persistence"* and answered FR-SVC-004 with *"`snapshotd`, append-only audit store"*. Both types have **zero producers and zero consumers** — `FJLAUDIT` occurs nowhere outside the crate defining it — `auditd` writes only to the UART and receives on no endpoint, and `snapshotd` is nine lines and `sys_exit(0)`. **No audit record survives a power cycle.** False at `0.21.2`, the version those pages anchor to, not merely stale. The only true account in the tree called it *"M8 work"*, a milestone that shipped at v0.1.0. `service-table` declares every run that it checks none of this. **Documentation corrected and `v1-limitations.md` row 37 added by the commit that files this**; the absence is unscheduled | unscheduled | ACCEPTED (v1.0 limitation) |
+| E-157 **the boot overwrites the boot-control block with a constant without reading it, then prints `M6: boot-control mirror valid`** — `fjell-init/src/main.rs:730-744` builds `BootControlBlock::new(1)`, seals it and writes the same sector to LBA 1 and LBA 33; the marker follows the two blind writes and means only that both returned success. It cannot mean more: `BootControlBlock` has **no `decode`**, and the crate says *"Nothing reads a boot-control block back from disk."* No profile asserts the marker. So the A/B state is destroyed every boot, `init` and `bootctl` hold two blocks that never meet (`bootctl` builds its own in memory and holds no `storaged` capability, so its *"consumes a try"* counter restarts at every power-on), and `select_bcb_mirror` — conformance-tested, property-tested and Verus-lemma-checked since RFC 023 — has **no caller in any service**. **This is E-149's defect in the structure E-149 held up as the correct shape to copy**, so 0.54 took the mirroring and not the read. Remedy specified by RFC-0.55-001 | RFC-0.55-001 | OPEN |

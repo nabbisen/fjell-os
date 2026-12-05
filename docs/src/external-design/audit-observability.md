@@ -11,6 +11,12 @@ relevant events (FR-AUD-003…005, NFR-SEC-003/004). It also supports human-
 readable state export (FR-AUD-002). Auditability is a first-class requirement,
 not a bolt-on.
 
+**What is built, stated here because §2 claimed more from `0.21.2` (tagged
+2026-07-23) until 2026-12-05:** the kernel records, the drain syscall works, and `auditd` renders the
+trail to a console on the machine. **Nothing is persisted** — the preservation
+in the paragraph above is the subsystem's responsibility, not its present state
+(**E-156**).
+
 ## 2. External surface
 
 ### Continuous audit API (FR-AUD-001)
@@ -54,11 +60,25 @@ unknown-syscall, capability copy/mint/delete/revoke/drop, lease-revoked, and IPC
 send/recv/call/reply/denied — i.e. every security-relevant kernel transition.
 User-space services add their own domain events.
 
-### Append-only persistence (FR-SVC-004, as-built)
+### Append-only persistence (FR-SVC-004) — designed, not built
 
-`AuditPersistRecord` + `AuditLogHeader` define the on-store append-only format;
-`auditd` collects kernel-drained events and persists them. The store is
-tamper-evident and preserves temporal ordering.
+`AuditPersistRecord` and `AuditLogHeader` define an on-store append-only format
+(RFC 041): a 40-byte record carrying the kernel's own fields plus a write
+ordinal, under a 32-byte segment header whose `dropped_at_open` holds the global
+drop count, so a gap would be accounted for rather than hidden.
+
+**Nothing writes or reads either type.** `auditd` renders the trail to the
+kernel UART and does nothing else with it: it holds no `storaged` capability,
+*receives on no endpoint*, and has no write path of any kind.
+`AUDIT_LOG_MAGIC` (`FJLAUDIT`) appears nowhere in the repository outside the
+format crate that defines it. **No audit record survives a power cycle**, and
+the tamper-evidence and ordering above are properties the format would have if
+something wrote it — not properties this system has.
+
+*This section said `auditd` "persists them" and called the store tamper-evident,
+under the heading **as-built**, until 2026-12-05. It was false at `0.21.2`, the
+version this document anchors to: `AuditPersistRecord` had no user outside its
+own crate there either. Erratum **E-156**.*
 
 ### Plain-text export (FR-AUD-002)
 
@@ -75,8 +95,8 @@ purpose.
 | FR-AUD-003 Delegation audit | Cap create/mint/restrict/revoke emit events | `AuditKind::Cap*`, `LeaseRevoked` |
 | FR-AUD-004 Config-change audit | Config change/validate/apply/fail/rollback traceable | `configd` + audit events |
 | FR-AUD-005 Fault-event audit | Crash/restart/IPC-error/denial/device-anomaly standardized | `AuditKind::TaskFault`, `IpcDenied`, … |
-| NFR-SEC-003 Tamper detection | Append-only store with header integrity | `AuditLogHeader`, `AuditPersistRecord` |
-| NFR-SEC-004 Auditability | Security events traceable after the fact | append-only persistence |
+| NFR-SEC-003 Tamper detection | Append-only store with header integrity | **Not built.** `AuditLogHeader` and `AuditPersistRecord` are defined and nothing writes them (**E-156**) |
+| NFR-SEC-004 Auditability | Security events traceable after the fact | **Within one boot only** — the console trail. Nothing survives a power cycle (**E-156**) |
 | NFR-ACC-004 Human readability | Export formats readable without special tools | plain-text export |
 
 ## 4. Design contract: drop-visibility
@@ -96,6 +116,9 @@ and the trail is for events an operator must be able to account for afterwards.
 
 ## 5. As-built scope limits & gaps
 
+- **No audit record survives a power cycle.** The persistence format is defined
+  and nothing writes it (**E-156**); the trail reaches an operator's console on
+  the machine and nowhere else. A refused operation leaves no trace at all.
 - The kernel ring is a fixed-capacity buffer (no kernel heap); sustained
   high-rate auditing beyond drain speed will report drops rather than block.
 - Full state-export coverage of every FR-AUD-001 field (power state, all device
@@ -105,6 +128,7 @@ and the trail is for events an operator must be able to account for afterwards.
 ## 6. Related subsystems
 
 Audit events originate in the [Kernel](./kernel.md) and
-[Capability & Lease](./capability-lease.md) subsystems, are persisted by the
-[Services](./services.md) plane, and their integrity depends on
+[Capability & Lease](./capability-lease.md) subsystems, are rendered — not
+persisted (**E-156**) — by the [Services](./services.md) plane, and their
+integrity depends on
 [Security & Trust](./security-trust.md).
