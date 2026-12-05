@@ -11416,6 +11416,21 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Status: OPEN**, tracked by `0.55`. **It blocks the cut and should**: Gate 7 requires 0 OPEN errata, so
   the register refuses the tag until this is fixed. That is the mechanism working, not an obstacle to route
   around — and the date is not to be moved to get the cut out (`release-handoff.md` §5).
+- **2026-12-05 — this entry's own stated remedy was refused on review, and is corrected here.** The
+  bullet above recommends *"select on the `**Milestone:**` field each record already carries"*, and
+  RFC-0.55-004's first draft of item A did exactly that. The owner asked for it to be re-read against the
+  project's design standard, and it fails: **that field is prose.** `**Milestone:**` is required by RFC 000
+  only *advisorily* — the policy says in the same sentence that **no check enforces it** — it specifies no
+  grammar for the value, **nothing in production reads it** (its three occurrences in code are all `format!`
+  test fixtures), and its meaning is not uniform: on RFC-0.55-001 it names the line the RFC was written in,
+  on RFC-0.55-003 it was written to name the line it ships in, while that same line's prose says the
+  opposite. A first-token grammar over it **accepts `0.55 line; ships in 0.56`, `0.55 line, deferred to
+  0.56` and `0.55 (written), 0.56 (ships)` as `0.55`** — measured, not argued — which is **this erratum
+  reproduced through its own fix, silently.** The remedy is instead a field made for the purpose,
+  `**Ships in:** <milestone>`, with one legal form held by a subcheck that runs on every invocation rather
+  than by a parser that must stay lucky. **A tolerant parser is a workaround kept in the architecture**, the
+  same fault RFC-0.55-002's item C was rewritten to remove one document earlier. See RFC-0.55-004 A-D2,
+  A-D3.
 - **2026-12-05 — tracking moves from `0.55` to RFC-0.55-004.** The remedy is specified as that RFC's item A; the bare milestone said *fixed in this line* and named nothing that could be reviewed. **The status is unchanged** — an erratum is not closed by a document.
 
 ## E-164 — two instruments disagree about one line of every RFC, and only the one that runs after the cut begins enforces the stricter form

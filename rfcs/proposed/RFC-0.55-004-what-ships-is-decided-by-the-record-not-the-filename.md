@@ -6,7 +6,9 @@
 **Errata:** closes **E-163** and **E-164** if its requirements are met. Both are OPEN and tracked by `0.55`, so
 **Gate 7 refuses the 0.55 tag until this lands.** Nothing else.
 **Touches (proposed):** `crates/fjell-tools/src/rfc_promote.rs` (selection, and the status-line parse it owns
-today); `tools/fjell-consistency-check/src/rfc_status_folder.rs` (the form, and one test's polarity);
+today); `tools/fjell-consistency-check/src/rfc_status_folder.rs` (the form, and one test's polarity); a new
+subcheck in `tools/fjell-consistency-check/` for the `**Ships in:**` field; the four live RFCs in
+`rfcs/proposed/` and `rfcs/accepted/` (the field itself); `rfcs/ERRATA.md` (E-163's amendment, A-R9);
 `tools/fjell-consistency-check/src/errata.rs` or a sibling in that crate (the shared parsers);
 `docs/src/releasing/v0-release-cycle.md` (task 1's wording); `docs/src/releasing/release-handoff.md` (§0.1.1).
 **Not in this RFC:** any back-fill of `rfcs/done/`; any change to what `rfc-evidence` requires or to the
@@ -56,82 +58,161 @@ cut is *tested* to accept what the cut refuses. **E-164.**
     dependency.** So a parser shared by both can live only in `fjell-consistency-check`.
 12. RFC-0.34-001, -002 and -003 shipped in **0.33.0** (`rfcs/README.md`'s Implemented table). The same
     prefix match **under**-selected there, and that cut moved them by hand.
+14. **`**Milestone:**` has no production reader.** Every occurrence in code is a test fixture:
+    `tools/fjell-consistency-check/src/rfc_evidence.rs:822`, `crates/fjell-tools/src/rfc_promote.rs:914`
+    and `:922`.
+15. **The field is required, unenforced, and undefined as to form.**
+    `rfcs/done/000-rfc-lifecycle-policy.md:126-132`, under *Required header items (advisory)*, says an RFC
+    numbered **0.47-001 or later** carries the `Status`, `Milestone` and `Tracks` header lines — and says
+    in the same breath **"This is advisory: no check enforces it."** It specifies **no grammar** for the
+    value. The same section says *"Earlier RFCs are not retro-applied; released records are not
+    rewritten"*, which is where fact 7's 139 files come from and what A-D8 rests on.
+16. A first-token grammar over that field accepts `0.55 line; ships in 0.56`,
+    `0.55 line, deferred to 0.56` and `0.55 (written), 0.56 (ships)` as **`0.55`** — run, not reasoned
+    (A-D3's table).
 13. At the tip, Gate 7 prints `[FAIL] Gate 7 ERRATA register (0 OPEN) — 2 OPEN errata` and
     `release-rehearsal` ends `ONE OR MORE GATES FAILED`.
 
 ---
 
-## Item A — promotion selects on the milestone the record declares
+## Item A — what ships is stated in a field made for the purpose, and the gate refuses anything else
 
 **A-D1.** An RFC's **number** names the line it was **written in**. The milestone it **ships in** is a
-different fact. Both are in the record; only the second is a shipping claim, and fact 12 shows they have
-already diverged in the other direction.
+different fact, and fact 12 shows the two have already diverged in both directions. The release record must
+be built from the second.
 
-**A-D2. The filename keeps a job, and it is not this one.** The name pattern answers *what is an RFC* —
-needed, because `rfcs/accepted/README.md` is a keeper file with no field to read (fact 6). Selection becomes
-two steps with distinct questions: *is this an RFC?* from the name, *does it ship now?* from the record. The
-filename number must stop being compared to the version at all.
+**A-D2. The field a tool reads must be a field made for that purpose.** `**Milestone:**` is not one, and
+this is the decision this item turns on:
 
-**A-D3. Fail-closed, never fall back.** An accepted file that matches the name pattern and whose milestone
-cannot be read must make the tool **refuse and name it**. A fallback to the filename when the field is
-missing would restore E-163 exactly, in the one case where nobody is looking.
+- it is **prose in the live record** — fact 4 is bold, prose-tailed and line-wrapped;
+- it is **absent from 139 of 253** released RFCs (fact 7);
+- **nothing in production reads it.** Every occurrence in code is a test fixture — `rfc_evidence.rs:822`,
+  `rfc_promote.rs:914`, `:922` (fact 14);
+- it is **required but unenforced and ungoverned**: RFC 000 asks for the line and says in the same
+  sentence that **no check enforces it**, and nowhere states what a legal value is (fact 15) — a field
+  nothing validates and nothing reads is exactly how prose got in;
+- and **its meaning is not uniform.** On RFC-0.55-001 it reads `0.55`, which is both where the RFC was
+  written and where it shipped. On RFC-0.55-003 it was written to mean *ships in 0.56*, while that same
+  line's own prose says *written in the 0.55 line*. One field, two senses, chosen per author.
 
-**A-D4. The field needs a stated grammar, because the record already breaks the obvious one.** Fact 4 is
-bold, prose-tailed and line-wrapped. A requirement written from fact 5 alone would be unsatisfiable against
-the tree it governs — which is the failure this milestone has filed twice (**E-158**, **E-162**).
+Making the least-specified artifact in the repository load-bearing for *what gets marked `Implemented`*
+is not a design. **A-D3 shows it is also unsafe.**
 
-**A-D5. No flag.** An `--exclude`, `--only` or `--force` would be a workaround kept in the architecture: it
-moves the knowledge *that RFC-0.55-003 does not ship in 0.55* into the operator's head at the moment of the
-command, which is precisely where this project has repeatedly found it is not. The field is already written,
-already reviewed, and already part of the record.
+**A-D3. A prose field cannot be parsed safely, and the failure is silent — measured, not argued.** A
+first-token grammar over that field was written, run against the tree, and then run against prose an author
+could plausibly write in a field that is prose everywhere (fact 16):
 
-**A-D6. `done/` is out of scope and is not back-filled.** The tool reads `accepted/`. Fact 7's 139 files are
-released records, and this project does not rewrite those.
+| value | parses to | |
+|---|---|---|
+| `0.55` | `0.55` | correct |
+| `**0.56, its first line — DECIDED BY THE OWNER…` | `0.56` | correct (fact 4's real line) |
+| `0.55 line; ships in 0.56` | **`0.55`** | **wrong, and accepted** |
+| `0.55 line, deferred to 0.56` | **`0.55`** | **wrong, and accepted** |
+| `0.55 (written), 0.56 (ships)` | **`0.55`** | **wrong, and accepted** |
+| `written in 0.55, ships 0.56` | `written` | refused |
+
+The three middle rows are **E-163 reproduced through its own fix**: the RFC is selected, marked
+`Implemented (0.55.0)`, and nothing says so. They are not contrived — RFC-0.55-003's real line contains the
+words *"Written in the 0.55 line and deliberately not in the 0.55 cut"*, and an author compressing that
+sentence into the field writes the third row almost exactly.
+
+**A-D4. So the prose is not parsed at all.** A field is added whose value has **exactly one legal form**,
+and the instrument that runs on every commit refuses anything else. The author is told the moment they
+write it — not at a cut, by a tool nobody runs until then. A grammar tolerant enough to read prose is a
+workaround kept in the architecture, which is what RFC-0.55-002's item C was rewritten to remove, one
+document ago, for this reason.
+
+**A-D5. `**Milestone:**` is left exactly as it is, and stays unread.** It keeps its loose narrative meaning,
+RFC-0.55-003's explanation of *why* it waits stays where it is, and **no instrument reads it** — said here so
+nobody wires a tool to it a second time. Where an RFC was written and shipped in one line the two fields
+agree, which is harmless; only one of them is ever consulted.
+
+**A-D6. The filename keeps a job, and it is not this one.** The name pattern answers *what is an RFC* —
+needed, because `rfcs/accepted/README.md` is a keeper file (fact 6). The filename's number stops being
+compared to the version anywhere.
+
+**A-D7. No flag, and no fallback.** An `--exclude`, `--only` or `--force` moves the knowledge *that
+RFC-0.55-003 does not ship in 0.55* into the operator's head at the moment of the command, which is exactly
+where this project keeps finding it absent. A fallback to the filename when the field is missing would
+restore E-163 in the one case nobody is looking at.
+
+**A-D8. `done/` is out of scope and is not back-filled** — and this is not my judgement to make, it is
+already the policy's: RFC 000's own section says *"Earlier RFCs are not retro-applied; released records are
+not rewritten"* (fact 15). Fact 7's 139 files predate the 0.47 line that first asked for the header.
 
 ### Requirements
 
-**A-R1.** Selection is: files in `rfcs/accepted/` whose name matches the RFC pattern, **then** those whose
-**declared milestone** equals the release's milestone. The release's milestone is the version with its patch
-component removed — `0.55.0` and a later `0.55.1` both mean `0.55`. The filename's number participates in
-neither comparison.
+**A-R1.** A header field **`**Ships in:** <milestone>`** is added, whose **entire value is a bare
+milestone** — `0.56`, nothing else on the line. It is **required of every RFC in `rfcs/proposed/` and
+`rfcs/accepted/`** and is the only field any instrument consults for this question.
 
-**A-R2.** The declared milestone is read as: the **first** line beginning `**Milestone:**`; its remainder
-with `**` removed and trimmed; **its first whitespace-delimited token**, with any trailing `.`, `,`, `;` or
-`:` stripped. The result must parse as a bare milestone by the same grammar `classify_tracking` applies
-(fact 10); anything else is a refusal under A-D3.
+**A-R2.** A `consistency-check` subcheck **fails** an RFC in either folder whose `**Ships in:**` line is
+absent, or whose value is not exactly a bare milestone. It runs with the other 36 on every invocation, so a
+malformed value is refused **when it is written**, not when a cut starts.
 
-> **This grammar was run against every live record before this RFC was filed**, and yields `0.55` for
-> RFC-0.55-001, -002 and -004, `0.56` for RFC-0.55-003's awkward line (fact 4), and nothing for
-> `rfcs/accepted/README.md` (fact 6), which A-D2 excludes by name anyway.
->
-> **The trap, recorded so nobody re-introduces it:** the first grammar written here truncated the value at
-> the first `,`, `—` **or `.`**, which looks reasonable and returns **`0`** for every file in the tree,
-> because the separator is inside the version. It was caught by running it, not by reading it. **Do not
-> "simplify" this to a delimiter split.**
+**A-R3.** `rfc promote <version>` selects: files in `rfcs/accepted/` matching the RFC name pattern,
+**then** those whose `**Ships in:**` equals the release's milestone — the version with its patch component
+removed, so `0.55.0` and a later `0.55.1` both mean `0.55`. **No prose is parsed.** A selected file whose
+field is absent or malformed makes the tool refuse and name it; A-R2 should make that unreachable, and the
+two agree because A-R4 gives them one parser.
 
-**A-R3.** The milestone grammar has **one** implementation. Per fact 11 the shared item lives in
-`fjell-consistency-check` and `rfc_promote.rs` calls it; it cannot live in `fjell-tools`, because nothing in
-the other crate could reach it. Do not write a second parser.
+**A-R4.** The milestone grammar has **one** implementation, used by A-R2's subcheck and by `rfc promote`.
+Per fact 11 it lives in `fjell-consistency-check`; it cannot live in `fjell-tools`, because nothing in the
+other crate could reach it. Reuse `classify_tracking`'s grammar (fact 10) rather than writing a second.
 
-**A-R4.** A test using **fact 4's line verbatim** — bold, prose tail and continuation — asserts the file is
-**not** selected for `0.55.0` and **is** selected for `0.56.0`.
+**A-R5.** The four live RFCs get the field in the landing commit: `**Ships in:** 0.55` on RFC-0.55-001,
+-002 and -004, and **`**Ships in:** 0.56` on RFC-0.55-003**.
 
-**A-R5.** A test asserts that an accepted RFC matching the name pattern with no `**Milestone:**` line, and
-one with an unparseable value, each make the tool refuse and name the file.
+**A-R6.** Tests: a `**Ships in:**` of `0.56` is not selected for `0.55.0` and is for `0.56.0`; an absent
+field and a malformed one each fail A-R2's subcheck **and** make the tool refuse; and **every row of
+A-D3's table that is prose is rejected by A-R2** rather than parsed — that table is the reason this item
+has the shape it has, so it is the thing the tests must pin.
 
-**A-R6.** Evidence: `cargo xtask rfc promote 0.55.0 --dry-run` names **RFC-0.55-001 and RFC-0.55-002 and not
-RFC-0.55-003**. **It will still refuse, and that is correct and not this item's business**: 001 and 002 have
-no `**Evidence:**` line, which `rfc-evidence` requires of anything becoming `Implemented` from 0.45 on, and
-supplying those from real markers is the cut's own work. **The requirement is on the selected set, not on
+**A-R7.** Evidence: `cargo xtask rfc promote 0.55.0 --dry-run` names **RFC-0.55-001 and RFC-0.55-002 and
+not RFC-0.55-003**. **It will still refuse, and that is correct and not this item's business**: 001 and 002
+have no `**Evidence:**` line, which `rfc-evidence` requires of anything becoming `Implemented` from 0.45 on,
+and supplying those from real markers is the cut's own work. **The requirement is on the selected set, not
 the exit status** — read the printed list, not the return code.
 
-**A-R7.** `v0-release-cycle.md`'s task 1 says *move `rfcs/accepted/RFC-<ver>-*.md`*; correct it to say
-selection is by the declared milestone, with fact 12 named so the reason survives. `release-handoff.md`
-§0.1.1 currently tells the implementer to check the dry-run **by hand because the tool cannot**; once the
-tool reads the field that instruction changes meaning, so rewrite it rather than leave it: the tool reads
-the field, and a dry-run list that surprises you means **the field is wrong** — stop and escalate.
+**A-R8.** `v0-release-cycle.md`'s task 1 says *move `rfcs/accepted/RFC-<ver>-*.md`*; correct it to say
+selection is by the declared `**Ships in:**` field, with fact 12 named so the reason survives.
+`release-handoff.md` §0.1.1 currently tells the implementer to check the dry-run **by hand because the tool
+cannot**; rewrite it rather than leave it stale — the tool reads the field, the gate holds the field, and a
+dry-run list that surprises you means the field is wrong, so stop and escalate.
 
----
+**A-R9.** Amend RFC 000's *Required header items (advisory)* section to name `**Ships in:**`, and to
+record that **unlike the items beside it, this one is enforced** — by A-R2's subcheck, for RFCs in
+`proposed/` and `accepted/`. Leaving the policy silent about a field a tool now depends on would repeat the
+gap that produced E-163, and amending 000 is established practice, not a liberty: `e219a76`, `6639397`,
+`4d8044a` and `0a40e77` have each done it. **Do not** restate the other advisory items as enforced, and do
+not retro-apply anything.
+
+**Not fixed here, and named so it is not mistaken for an oversight:** the rest of the header stays advisory
+and unenforced. Specifying and checking `Status`, `Milestone` and `Tracks` across the corpus is a larger
+change than this cut needs, and 000 itself warns that a rule nearly every document violates is a permanent
+exception rather than a rule. **Report it if you disagree.**
+
+### What this item said first, and why it was replaced
+
+**The first version of item A selected on `**Milestone:**` directly**, with a first-token grammar and a
+recorded warning not to simplify it. The owner asked for it to be re-read against the project's design
+standard before acceptance, and it fails:
+
+- **It kept a workaround in the architecture.** A grammar loose enough to read prose is the same mistake as
+  the guard-owned allowlist that RFC-0.55-002's item C was rewritten to remove — **one document earlier,
+  for the same reason.** Item B of this very RFC tightens a form and makes the loose fixture fail; item A
+  was simultaneously writing a tolerant parser. **The document contradicted itself.**
+- **It could be silently wrong**, which the first version never tested for. A-D3's table was produced by
+  asking the question the owner's standard asks — *can a careful person spell around this?* — and three
+  plausible values answer yes.
+- **It read a field that nothing specifies, nothing else reads, and whose meaning varies by author**
+  (A-D2). That it parsed today's four files correctly was the weakest possible evidence, and the first
+  version offered exactly that as its proof.
+
+**E-163's own stated remedy was wrong in the same way** — it said *"select on the `**Milestone:**` field
+each record already carries"*, which is what this item was written to, and the entry is the architect's.
+**It is amended in the same commit as this rewrite**, so the register does not go on recommending a remedy
+that was refused on review; A-D2 and A-D3 are its reasons. Nothing about that is owed to the implementer.
 
 ## Item B — one parser owns an `Accepted` RFC's status line
 
@@ -176,22 +257,28 @@ which you found in the review request.
 
 ## Negative cases — a build that does any of these has not met this RFC
 
-1. A fallback to the filename when the `**Milestone:**` field is missing or unparseable (A-D3).
-2. Any new flag that lets an operator include or exclude a file by hand (A-D5).
-3. Writing `**Milestone:**` lines into `rfcs/done/`'s 139 files (A-D6).
-4. Editing the loose-form fixture into the canonical form and leaving it passing (B-R3).
-5. Supplying an `**Evidence:**` line or a handoff directory for **RFC-0.55-003** in order to clear a
+1. **Parsing `**Milestone:**`, or any other prose field, for this decision** (A-D2, A-D3). A grammar that
+   reads today's four files correctly is not evidence; A-D3's table is the test.
+2. A fallback to the filename when `**Ships in:**` is missing or malformed (A-D7).
+3. Any new flag that lets an operator include or exclude a file by hand (A-D7).
+4. Writing `**Ships in:**` or `**Milestone:**` lines into `rfcs/done/`'s 139 files (A-D8).
+5. Wiring any instrument to `**Milestone:**` (A-D5), or deleting RFC-0.55-003's narrative from it.
+6. Editing the loose-form fixture into the canonical form and leaving it passing (B-R3).
+7. Supplying an `**Evidence:**` line or a handoff directory for **RFC-0.55-003** in order to clear a
    refusal. Nothing has been built; both absences are honest, and this RFC exists so that the tool stops
    asking.
-6. Relaxing `rfc_promote.rs:491` to accept the loose form instead of tightening the gate (B-D3).
-7. Changing E-163's or E-164's date to get the cut out (`release-handoff.md` §5).
-8. Treating A-R6's continued refusal as a failure of item A, or its disappearance as success, without
+8. Relaxing `rfc_promote.rs:491` to accept the loose form instead of tightening the gate (B-D3).
+9. Changing E-163's or E-164's date to get the cut out (`release-handoff.md` §5).
+10. Treating A-R7's continued refusal as a failure of item A, or its disappearance as success, without
    reading the printed list.
 
 ## Size and scheduling
 
-**Small, and it blocks the 0.55 cut.** Two tools, one shared parser moved or added in
-`fjell-consistency-check`, one test's polarity reversed, two documentation corrections. No kernel, service,
+**Small, and it blocks the 0.55 cut.** Two tools, one shared parser in `fjell-consistency-check`, one new
+subcheck, one field added to four files, one test's polarity reversed, two documentation corrections and one
+erratum amendment. **The rewrite made it slightly larger** — a subcheck and a field where the first version
+had a parser — and that is the point: the cost lands once, in a gate that runs every time, instead of in a
+grammar that has to stay lucky. No kernel, service,
 format or ABI change; no QEMU profile; nothing on the boot path. Both errata are OPEN and tracked by `0.55`,
 so Gate 7 refuses the tag until they close — which is the register doing its job, not an obstacle to route
 around.
@@ -208,6 +295,8 @@ cargo xtask rfc promote 0.55.0 --dry-run          # names RFC-0.55-003; writes n
 grep -n 'format!("RFC-{milestone}-")' crates/fjell-tools/src/rfc_promote.rs
 grep -n 'Milestone' crates/fjell-tools/src/rfc_promote.rs      # fixtures only
 grep -m1 '^\*\*Milestone:\*\*' rfcs/accepted/RFC-0.55-003-*.md # bold, prose, wrapped
+grep -rn 'Milestone:' --include='*.rs' tools/ crates/   # 3 hits, each inside a format! test fixture
+sed -n '126,132p' rfcs/done/000-rfc-lifecycle-policy.md # required, "advisory: no check enforces it", no grammar
 cargo test -p fjell-consistency-check rfc_status_folder        # the loose form passes today
 ./target/debug/fjell-tools release-rehearsal | grep 'Gate 7'   # 2 OPEN errata
 ```
