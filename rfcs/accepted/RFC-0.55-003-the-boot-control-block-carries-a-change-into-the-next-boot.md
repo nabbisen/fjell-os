@@ -1,8 +1,10 @@
 # RFC-0.55-003: The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner
 
-**Status:** Accepted — by the owner, 2026-12-05 (D1-D9 accepted as written)
+**Status:** Accepted — accepted 2026-12-05
 **Milestone:** **0.56, its first line — DECIDED BY THE OWNER, 2026-12-05.** Written in the 0.55 line and
-deliberately not in the 0.55 cut. The **design is still `Proposed`**: the ruling settled *when*, not *whether*.
+deliberately not in the 0.55 cut — so this RFC is **not promoted at the 0.55 cut**, though its filename
+matches that milestone's number (E-163). **D1-D9 were accepted as written by the owner on 2026-12-05**, the
+same day the scheduling was ruled; line 3 carries the date in the mechanical form the cut tool reads.
 **Author:** architect
 **Errata:** closes nothing on its own. **E-160** is not a prerequisite of this line, it is its foundation (D2).
 

@@ -2,7 +2,7 @@
 
 **Governing RFC:** [RFC-0.55-001](../../accepted/RFC-0.55-001-the-boot-reads-the-boot-control-block-before-it-overwrites-it.md)
 **Milestone:** 0.55
-**Status:** inherited from the governing RFC (Accepted — by the owner, 2026-12-05)
+**Status:** inherited from the governing RFC (Accepted, 2026-12-05)
 **Audience:** implementation model
 
 This handoff directs execution. It does not redefine the RFC. If you find a

@@ -127,6 +127,36 @@ failure, and five of them **look like success at the moment they happen**.
    green both times; this subcheck is what stops the third time, and a release
    is exactly when it must bite.)*
 
+## 0.1.1 `rfc promote` selects by filename, not by the milestone an RFC declares
+
+**Standing, because it has now been wrong in both directions.** `cargo xtask rfc promote <version>`
+chooses what to mark `Implemented` with a filename prefix (`rfc_promote.rs:413`, `:431`). An RFC's number
+names **the line it was written in**; the milestone it **ships in** is a separate fact, stated on its
+`**Milestone:**` header line, which the tool does not read.
+
+- RFC-0.34-001, -002 and -003 shipped in **0.33.0**, where the prefix match **missed** them and the move
+  was done by hand.
+- At 0.55, RFC-0.55-003 declares `**Milestone:** 0.56, its first line` and has no implementation, and the
+  prefix match **includes** it. **E-163.**
+
+**So, before task 1, every cut:** run
+
+```bash
+cargo xtask rfc promote <version> --dry-run   # writes nothing
+```
+
+and read the list it prints against each named RFC's `**Milestone:**` line. **A file whose number matches
+the version but whose milestone names another one must not be promoted.**
+
+**The tool cannot express that, and its refusal will invite you to make the wrong thing possible.** It is
+all-or-nothing, so one such file means the only outcomes available are *mark an unbuilt RFC Implemented* or
+*refuse for ever*. The refusal **lists what to supply** — an `**Evidence:**` line, a handoff directory —
+both missing for the honest reason that nothing was built. Supplying them clears the refusal, publishes a
+false `Implemented` claim, and **passes every gate**, because no instrument reads an `Evidence:` line
+against the thing it claims. **Clearing a refusal item by item is not the same as satisfying it.** If the
+dry-run lists a file that should not ship, stop and escalate (§0) — do not resolve it in a commit, and do
+not reach for the by-hand path on your own judgement.
+
 ## 0.2 Settled — do not re-open
 
 - **The tag carries no `v` prefix.** `0.30.0`, never `v0.30.0` (Rust crate

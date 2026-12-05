@@ -1,6 +1,6 @@
 # RFC-0.55-002: The small items said plainly — one function decides what an existing Release means, a node's image can be read without being touched, and a second mirror selection becomes unwritable
 
-**Status:** Accepted — by the owner, 2026-12-05
+**Status:** Accepted — accepted 2026-12-05
 **Milestone:** 0.55
 **Tracks.** Scope `.git-exclude/handoff/scope-0.55.md`, items 6 and 8. Both were put to the owner with the evidence below and **both were accepted on 2026-12-05**; neither is a recommendation this RFC is still asking for. Item 7 (the ADR) is **not** in this RFC — see *Not in this RFC*.
 **Errata:** closes **E-152** if item A's requirements are met. Nothing else.

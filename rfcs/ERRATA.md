@@ -11372,6 +11372,85 @@ which is history removes the disagreement instead of detecting it, and needs no 
   claimed closed; precondition 6 recorded as retained with a narrowed meaning; A-D3 clarified to its
   triggers and concurrency group. Nothing is owed to the implementer by this entry.
 
+## E-163 — `rfc promote` chooses what to mark Implemented by filename, not by the milestone each RFC declares, so the 0.55 cut cannot be done with the tool and its refusal names the two fields that would make a false claim true
+
+- **RFC:** none — an instrument.
+- **Filed:** 2026-12-05, by the architect, before the 0.55 cut began, by running the tool's own
+  `--dry-run` against the tree rather than reading its documentation.
+- **The claim.** `v0-release-cycle.md`'s task 1 says the cut *moves `rfcs/accepted/RFC-<ver>-*.md` to
+  `rfcs/done/`*, and `cargo xtask rfc promote <version>` implements it. `rfc_promote.rs:413` builds
+  `let prefix = format!("RFC-{milestone}-")` and `:431` selects on `name.starts_with(&prefix)`. **The
+  variable is named `milestone` and holds a filename number** — the conflation is in the code's own naming.
+- **Why that is wrong.** An RFC's number names **the line it was written in**; the milestone it **ships in**
+  is a separate fact, and every RFC already states it on a `**Milestone:**` header line. The tool never
+  reads that field: it appears in `rfc_promote.rs` only inside test fixtures (`:914`, `:922`).
+- **What it does at this cut, measured.** `cargo xtask rfc promote 0.55.0 --dry-run` lists
+  **RFC-0.55-003** as a promotion target. That RFC declares `**Milestone:** 0.56, its first line`, was
+  accepted by the owner on 2026-12-05 for the *next* line, and **has no implementation at all**. Promoting
+  it would write `**Status:** Implemented (0.55.0)` onto a design nothing has built.
+- **And the tool cannot complete this cut.** It is **all-or-nothing** by design — a good property, and the
+  reason `a130ace` is not repeatable. Combined with a selection that always includes RFC-0.55-003, the two
+  give an outcome neither intends: **either the cut marks an unbuilt RFC Implemented, or the tool refuses
+  for ever.** There is no third result available from the tool. The by-hand path the cycle document keeps
+  written down is the only way through, and it is the path with four subchecks watching and a precedent of
+  going wrong under cut pressure.
+- **The shape of the trap is the refusal itself, and this is the part worth keeping.** The tool refuses and
+  **lists what to supply**: an `**Evidence:**` line, and a handoff directory. Both are absent from
+  RFC-0.55-003 for the same honest reason — **nothing has been built, so there is no evidence and no
+  handoff.** An implementer clearing a refusal item by item, under cut pressure, reaches a tree where an
+  unbuilt RFC carries fabricated evidence and a stub handoff, and **every gate passes**, because no
+  instrument reads an `Evidence:` line against the thing it claims. The fail-closed behaviour here is
+  **accidental**: it comes from two absent files, not from the tool knowing 0.55-003 does not ship. The
+  moment 0.56's line opens and that handoff exists, the guard thins by one.
+- **Not novel, and the other direction already happened.** RFC-0.34-001, -002 and -003 shipped in
+  **0.33.0** (`rfcs/README.md`'s Implemented table). There the same prefix match **under**-selected and the
+  cut had to move them by hand. So the number and the shipping version have diverged before, in both
+  directions, and the tool has been wrong about it both times — silently missing files then, silently
+  including one now. The second is worse: a tool that does nothing is noticed.
+- **The fix, and why it is not a flag.** Select on the `**Milestone:**` field each record already carries,
+  not on the filename. An `--exclude` or `--only` flag would be a workaround kept in the architecture: it
+  puts the knowledge *that 0.55-003 does not ship in 0.55* in the operator's head at the moment of the
+  command, which is exactly where this project has repeatedly found it is not. The field is already
+  written, already reviewed, and already part of the record. Reading it removes the whole class, including
+  the 0.34 direction.
+- **Status: OPEN**, tracked by `0.55`. **It blocks the cut and should**: Gate 7 requires 0 OPEN errata, so
+  the register refuses the tag until this is fixed. That is the mechanism working, not an obstacle to route
+  around — and the date is not to be moved to get the cut out (`release-handoff.md` §5).
+
+## E-164 — two instruments disagree about one line of every RFC, and only the one that runs after the cut begins enforces the stricter form
+
+- **RFC:** none — an instrument.
+- **Filed:** 2026-12-05, by the architect, found while clearing E-163's dry-run.
+- **The claim.** `rfc_promote.rs:491` requires line 3 to begin exactly
+  `**Status:** Accepted — accepted <date>`, and refuses the promotion otherwise. The `rfc-status-folder`
+  subcheck reads the same line and **accepts any trailing prose**: it extracts the status *word*, checks it
+  names a state RFC 000 defines and that the folder allows it, and stops
+  (`rfc_status_folder.rs:101-113`).
+- **How that showed.** All three RFC-0.55-00x files carried
+  `**Status:** Accepted — by the owner, 2026-12-05`, and both handoffs carried the matching free form on
+  line 5. **`consistency-check` passed all 36 subchecks on every one of them**, through several commits and
+  several reviews. The form was only refused by a tool that runs after the cut has started — six of the
+  nine reasons in E-163's first dry-run were this, not E-163.
+- **The sharp part.** `rfc_status_folder.rs:165` uses
+  `"**Status:** Accepted — by the owner, 2026-08-03
+"` **as a passing test fixture.** The gate does not
+  merely fail to notice the free form; it is *tested* to accept it. So the two instruments are each correct
+  by their own tests and contradict each other about the same bytes, and the contradiction is only
+  reachable by starting a cut.
+- **This is E-139's family.** A thing that is red only at the cut, while every gate is green, is the exact
+  failure that made criterion 3 a gate. The difference is that E-139's was caught by CI after the tag; this
+  one has no instrument behind it at all.
+- **Fixed in the filing commit** for the five live files: the three RFCs' line 3 now reads
+  `**Status:** Accepted — accepted 2026-12-05` and both handoffs' line 5 reads
+  `(Accepted, 2026-12-05)`. The owner's attribution is not lost — it is on each RFC's `Tracks`
+  or `Milestone` line, which is prose and the right place for it; line 3 is a field two tools parse.
+- **Status: OPEN**, tracked by `0.55`. The five files are repaired, but **nothing stops the next RFC from
+  carrying the free form again**, and the gate's fixture still blesses it. The remedy is for
+  `rfc-status-folder` to hold an `Accepted` RFC's line 3 to the form the cut requires — one parser, read by
+  both — and for that fixture to become a failing case. **Repairing the instances is not closing this**;
+  the entry stays open until one instrument owns the form.
+
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -11576,3 +11655,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-160 **`storaged` keeps one staged-transfer session for every caller and discards the sender, so a second client can redirect a transfer in flight** — `Session { buf, off, lba, readable }` (`fjell-storaged/src/lib.rs:45-51`) is the whole in-flight state of a staged write, including the LBA the assembled sector lands on; `main.rs:627` builds **one**, outside the loop, and `:635` hands every arriving call to it, while `recv_call` (`:436-443`) binds the sender to `_sender` and throws it away. Two clients interleaving share one `lba` and one `buf`: a second client's `BEGIN` between the first's `BEGIN` and `COMMIT` **redirects where the first client's chunks are written**, and neither is told. A confused deputy — the authority spent is `storaged`'s own and the redirecting caller needs no capability on the target sector. Latent, precisely: `fjell-init` is the only image holding the endpoint (slot 2, `fjell-init/src/main.rs:695`) and runs its two disk phases sequentially in one task, so no interleaving is reachable in any shipped configuration; the defect is that **nothing in the service refuses the second client**. It is the hard half of the architect's refusal of option B for R7 — option B's first effect is to give `storaged` a second client — so that option is blocked, not merely disfavoured, and so is any other second client. Fix: key the session on the sender `sys_ipc_recv_msg` already returns and refuse a `CHUNK`/`COMMIT` from another, the mechanism R7's ruling has `bootctl` building one service over. `v1-limitations.md` **row 38**. **Remedy specified 2026-12-05** by **RFC-0.55-003** (Accepted the same day; 0.56's first line), where per-sender sessions are not a prerequisite but the foundation: the sender this service discards is the same read the boot-control write-back's LBA confinement needs, at the same call site (its D1, D2). **Tracking moves from `unscheduled` to that RFC; the status stays ACCEPTED** — an erratum is not closed by a document | RFC-0.55-003 | ACCEPTED (v1.0 limitation) |
 | E-161 **`chunked::Reassembler` dropped the bytes of a word straddling the end of its buffer, and `commit` returned a previous message's bytes in their place** — `chunk()` copied a word only `if at + 8 <= N`, so where `N` is not a multiple of 8 the word holding the last declared bytes was **skipped entirely** while `received` still advanced by `CHUNK_BYTES`; `commit()` then saw `received >= declared` and returned `Ok(&buf[..declared])`. `reset()` never clears `buf`, so the tail carried whatever the **previous message** left there — a short message silently completed with an earlier sender's bytes, on a shared endpoint, reported as success. Against the primitive's own promise that every byte `commit` returns was written by a `CHUNK` of this message: a disclosure shape as much as a corruption one. No shipped node was affected and that was luck rather than design — `proxy-text`, `proxy-braille` and `semantic-stream` all size their buffer `MAX_WIRE_BYTES.div_ceil(32) * 32`, a multiple of 32 to match `CHUNK` granularity and not to avoid this, so the **first** caller to declare an exact size (`HANDOVER_BYTES = 50`, seventh word straddling) hit it on its first message. `N` is a const parameter, nothing required `N % 8 == 0`, and the primitive's tests used multiples of 8 throughout, so the untested size was the only broken one. **CLOSED 2026-12-05 by `5a3e8e5`**, in its own commit ahead of the work that found it: the word is cut at the buffer's end rather than dropped, a straddling case is tested, mutation F1 (the fix reverted) is RED, and the three semantic prebuilts that compile the primitive changed with the baseline re-recorded | RFC-0.55-001 | CLOSED |
 | E-162 **the same cause as E-158, in the RFC written to replace the design E-158 was filed against, one day later and with E-158 cited in the handoff warning against it** — four defects in RFC-0.55-002's normative text and its handoff's. **C-R1 and C-R3 could not both hold**: C-R3 wanted the conformance and round-trip tests passing *untouched* and the handoff called an edit to a conformance test *the signal that the format moved*, but Rust converts nothing on assignment, so changing a field's type must touch every construction site — `mirror_conformance.rs:13` is `b.generation = generation;` — making the requirement unsatisfiable and the signal a false one that told the implementer to stop on the evidence of doing it right. **C-R2 claimed a guarantee that does not hold**: *only `select_bcb_mirror` orders two generations, and that is true by compilation*, while `encode()[10..18]` compiles (C-D3 had accepted it) and so does `write_canonical(&mut dyn Canon)`, where `Canon` is a public trait handing any implementor `("generation", u64)` — and that one **cannot be closed**, because `fjell-schema/src/registry.rs:177` calls it to record the frozen schema, so the mechanism proving the format frozen is the mechanism leaking the field. That is the sharpest instance: item C was a rewrite whose stated reason for refusing an allowlist was that *"a FAIL that can be spelled around … looks like a guarantee"*. **A-D6 and A-R4 contradicted each other** on whether precondition 6's number is dead, on a wrong premise — ceasing to refuse for one `Exists` value is not ceasing to exist. **A-D3's *"`release.yml` is untouched"* was over-broad**, and the implementer obeyed it literally and correctly, leaving a comment the change had made false. One cause in all four: the measured evidence was for the problem and the remedy was written from the shape the author expected the mechanism to have. A second entry rather than an amendment to E-158, because **filing the first one changed nothing**, and that is the fact worth keeping. **CLOSED 2026-12-05 by the commit that files it**, all four settled in RFC-0.55-002 Amendment 1; nothing is owed to the implementer | RFC-0.55-002 | CLOSED |
+| E-163 **`rfc promote` chooses what to mark Implemented by filename, not by the milestone each RFC declares** — `rfc_promote.rs:413` builds `format!("RFC-{milestone}-")` and `:431` selects on `starts_with`, so the variable named `milestone` holds a filename number; the `**Milestone:**` line every RFC carries is read only in test fixtures (`:914`, `:922`). Measured with the tool's own `--dry-run`: `rfc promote 0.55.0` lists **RFC-0.55-003**, which declares `Milestone: 0.56` and **has no implementation**, so promoting it writes `Implemented (0.55.0)` onto a design nothing built. The tool is **all-or-nothing** — a good property — so with that file always selected the only two outcomes are *mark an unbuilt RFC Implemented* or *refuse for ever*: *the 0.55 cut cannot be done with the tool*. Worse, the refusal **lists what to supply** (an `Evidence:` line, a handoff), both absent because nothing was built; an implementer clearing it item by item under cut pressure lands a fabricated evidence line and a stub handoff, and **every gate passes**, since no instrument reads an `Evidence:` line against what it claims. Fail-closed here is **accidental** — two missing files, not knowledge — and thins when 0.56 opens. Not novel: RFC-0.34-001/-002/-003 shipped in **0.33.0**, where the same match **under**-selected. Fix: select on the declared `Milestone`, not a flag, which would keep the knowledge in the operator's head | 0.55 | OPEN |
+| E-164 **two instruments disagree about line 3 of every RFC, and the stricter one runs only after the cut begins** — `rfc_promote.rs:491` requires `**Status:** Accepted — accepted <date>` and refuses otherwise, while `rfc-status-folder` extracts the status *word* and accepts any trailing prose (`rfc_status_folder.rs:101-113`). All three RFC-0.55-00x files and both handoffs carried the free form `Accepted — by the owner, 2026-12-05` through several commits and reviews with **all 36 subchecks passing**; six of the nine reasons in E-163's first dry-run were this. The sharp part: `rfc_status_folder.rs:165` uses the free form **as a passing fixture**, so the gate is *tested* to accept what the cut tool refuses, and the contradiction is only reachable by starting a cut — E-139's family, with no instrument behind it at all. The five live files are repaired in the filing commit (attribution moved to the `Tracks`/`Milestone` prose, where it belongs; line 3 is a field two tools parse), but **repairing instances is not closing it**: nothing stops the next RFC carrying the free form, and the fixture still blesses it. Remedy: one parser both read, and that fixture becomes a failing case | 0.55 | OPEN |
