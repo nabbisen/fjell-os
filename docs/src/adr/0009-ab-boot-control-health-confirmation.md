@@ -234,6 +234,16 @@ but not enforced at the kernel level; `upgraded` is a stub.
 > `M6: boot-control mirror valid` is that boot's only console confirmation that
 > block writes work.
 
+> **Note, 0.55 (RFC-0.55-001).** The writes are no longer unconditional, and the
+> mirror selection under *BootControlBlock* above is exercised: `init` reads both
+> mirrors, selects with `select_bcb_mirror`, and writes a block only when neither
+> mirror is usable and neither was unread or of a format it does not implement.
+> `M6: boot-control mirror valid` is gone, so the 0.54 note's console confirmation
+> is too: a boot that keeps its store and selects a block writes nothing.
+> **The block is still not durable in the sense that matters to this ADR:** the
+> selected block is not yet the one `bootctl` decides with, and nothing writes a
+> consumed try or a confirmation back.
+
 ## Security Boundary Impact
 
 Boot-control write must require a capability (v0.2: RFC 031 + RFC 038). At v0.1.x the barrier is policy-level only.

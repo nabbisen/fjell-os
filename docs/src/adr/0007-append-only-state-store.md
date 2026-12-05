@@ -136,3 +136,14 @@ store can corrupt records; CRC32 rejection limits replay of corrupt state.
 * **The magic ends in a zero byte**, so a superblock cut after 7 or 8 bytes reads as version 0 and is refused. The format gives version 0 no meaning. A sector write is atomic at this device.
 * **The permitting line claims what was checked:** this boot can recover nothing. It does not claim the disk is empty.
 
+
+---
+
+## Amended at 0.55 (RFC-0.55-001) — the boot-control region is read before it is written
+
+*Appended and dated. It replaces the last bullet of the 0.54 amendment above.*
+
+* `init` reads **LBA 1 and LBA 33** before it writes anything in the region, and writes a new block to both only when both were read and neither holds anything to keep. A block of another version, or naming a slot or slot state the reader does not define, is something to keep.
+* **A boot that keeps its store and selects a block writes nothing to the disk.** No console line on such a boot shows that block writes work; `M6: boot-control mirror valid` is gone.
+* **Nothing repairs a damaged mirror.** Both are written when a block is created and at no other time.
+* **No change to the block is carried back to disk.** `bootctl` still decides health on a block of its own, in memory.

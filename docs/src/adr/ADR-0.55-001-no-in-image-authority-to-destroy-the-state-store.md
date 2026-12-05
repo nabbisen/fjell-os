@@ -154,3 +154,13 @@ argument, not a schedule.
 prerequisite landing, a refusal narrowing — is recorded as a dated `## Amended at …` section, as
 ADR-0007 does. A decision to grant the authority is a **new ADR** that supersedes this one and says
 which of the four prerequisites it rests on.
+
+---
+
+## Amended at 0.55 (RFC-0.55-001 implementation) — where the write authority sits
+
+*Appended and dated. The decision is unchanged.*
+
+The `storaged_write` helper that *Context* cites in `main.rs` had one caller left, the boot-control writes, and went with them. The
+authority it stood for is as it was: `fjell-init` holds the `storaged` endpoint, and `fjell_init::store_boot::write_sector` over it
+reaches any LBA. The boot-control writes are now `fjell_init::boot_control`'s, behind a `CreatePermit`.

@@ -39,9 +39,11 @@ See `verification/verus/` and the
 
 Boot control is A/B: two boot-control blocks carry generation counters and
 validity, and the selection rule (highest valid generation, deterministic
-tiebreak) is the third Verus-proved module. Updates arrive as signed bundles
-checked against the keyring with anti-rollback metadata; `upgraded`
-orchestrates them and `bootctl` commits the mirror decision.
+tiebreak) is the third Verus-proved module. `init` reads both mirrors at boot,
+selects between them, and writes a block only when neither is usable. Updates
+arrive as signed bundles checked against the keyring with anti-rollback
+metadata; `upgraded` orchestrates them. `bootctl` decides health on a block of
+its own, in memory: nothing it changes is written back.
 
 ## Evidence
 
