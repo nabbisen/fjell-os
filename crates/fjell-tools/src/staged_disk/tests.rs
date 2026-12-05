@@ -1,5 +1,6 @@
 use super::*;
 use crate::qemu_run::load_profile;
+use fjell_init::boot_control::{boot_control, said};
 use fjell_init::store_boot::{Storaged, boot_store, marker};
 use fjell_storaged::{BlockDevice, Session};
 use std::collections::BTreeSet;
@@ -32,9 +33,21 @@ fn each_case_stages_and_reads_back_as_it_declares() {
         let record = stage(&image.0, case.name).unwrap_or_else(|e| panic!("{}: {e}", case.name));
         assert!(record.contains(&format!(
             "read back from the image = {}",
-            case.verdict.name()
+            case.declared.text()
         )));
-        assert_eq!(record.matches("sha256 of sector ").count(), 3, "{record}");
+        assert_eq!(
+            record.matches("sha256 of sector ").count(),
+            (case.sectors)().len(),
+            "{record}"
+        );
+    }
+}
+
+/// What each family's policy reads on an image nothing was written into.
+fn on_a_blank_image(declared: Declared) -> &'static str {
+    match declared {
+        Declared::Store(_) => "NOTHING-TO-KEEP",
+        Declared::BootControl(_) => "none valid; A: BadMagic; B: BadMagic",
     }
 }
 
@@ -44,11 +57,19 @@ fn an_image_that_is_not_what_the_case_declares_is_refused() {
     for case in CASES {
         let image = Blank::new(&format!("unstaged-{}", case.name));
         let why = prove(&image.0, case).expect_err("a blank image is no case's");
-        assert!(why.contains("reads NOTHING-TO-KEEP"), "{why}");
+        let blank = on_a_blank_image(case.declared);
+        assert!(why.contains(&format!("reads {blank}")), "{why}");
         for other in CASES.iter().filter(|o| o.name != case.name) {
+            let image = Blank::new(&format!("{}-over-{}", other.name, case.name));
             write(&image.0, other).unwrap();
             let why = prove(&image.0, case).expect_err(other.name);
-            assert!(why.contains(other.verdict.name()), "{why}");
+            // Another family's case leaves this family's sectors blank.
+            let reads = match (case.declared, other.declared) {
+                (Declared::Store(_), Declared::Store(v)) => v.name(),
+                (Declared::BootControl(_), Declared::BootControl(r)) => r,
+                _ => blank,
+            };
+            assert!(why.contains(&format!("reads {reads}")), "{why}");
         }
     }
 }
@@ -167,4 +188,91 @@ fn each_staged_profile_asserts_exactly_what_its_disk_earns_and_together_all_five
     .map(String::from)
     .into();
     assert_eq!(asserted, all, "from {staged:?}");
+}
+
+/// What `init`'s boot-control logic prints over the image a case stages (`None`: a blank one), at each of `boots` power-ons.
+fn boot_control_printed(case: Option<&str>, boots: u32) -> String {
+    let image = Blank::new(&format!("bcb-{}-{boots}", case.unwrap_or("blank")));
+    if let Some(case) = case {
+        stage(&image.0, case).unwrap();
+    }
+    let bytes = std::fs::read(&image.0).unwrap();
+    let sectors = bytes
+        .chunks_exact(SECTOR_BYTES)
+        .map(|c| c.try_into().unwrap())
+        .collect();
+    let mut disk = Ram(sectors);
+    let mut out = String::new();
+    for _ in 0..boots {
+        let mut node = Node {
+            session: Session::new(),
+            disk,
+        };
+        boot_control(&mut node, &mut out);
+        disk = node.disk;
+    }
+    out
+}
+
+/// **R8, R9, R10.** Every `boot-control*` profile is gated and asserts only lines init prints, whole, over its own disk; each asserts
+/// the line that says what the boot did; and between them they assert every outcome that can be staged.
+#[test]
+fn each_boot_control_profile_asserts_what_init_prints_over_its_own_disk() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut asserted = BTreeSet::new();
+    let mut staged = BTreeSet::new();
+    for entry in std::fs::read_dir(root.join("tests/qemu/profiles")).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        if !name.starts_with("boot-control") {
+            continue;
+        }
+        let p = load_profile(&root, &name).unwrap();
+        assert!(p.release_gated, "{name} is not gated");
+        staged.extend(p.staged_disk.clone());
+        let out = boot_control_printed(p.staged_disk.as_deref(), p.expect_boots.unwrap_or(1));
+        let ours: Vec<&String> = p
+            .expected_markers
+            .iter()
+            .filter(|m| m.contains("boot-control"))
+            .collect();
+        for m in &ours {
+            assert!(out.lines().any(|l| l == *m), "{name} asserts `{m}`:\n{out}");
+        }
+        for text in &p.expect_absent {
+            assert!(
+                !out.contains(text.as_str()),
+                "{name} forbids `{text}`:\n{out}"
+            );
+        }
+        let claimed: Vec<&str> = out
+            .lines()
+            .filter(|l| l.starts_with("M6: boot-control: "))
+            .collect();
+        for line in &claimed {
+            assert!(
+                ours.iter().any(|m| m == line),
+                "{name} does not assert `{line}`"
+            );
+            asserted.insert(line.split(" (generation").next().unwrap().to_string());
+        }
+        assert!(!claimed.is_empty(), "{name}:\n{out}");
+    }
+    let every: BTreeSet<String> = [
+        said::CREATED,
+        said::SELECTED_A,
+        said::SELECTED_B,
+        said::ONLY_A,
+        said::ONLY_B,
+        said::NOT_USABLE,
+    ]
+    .map(String::from)
+    .into();
+    assert_eq!(asserted, every);
+    let cases: BTreeSet<String> = CASES
+        .iter()
+        .filter(|c| matches!(c.declared, Declared::BootControl(_)))
+        .map(|c| c.name.to_string())
+        .collect();
+    assert_eq!(staged, cases, "every boot-control case has a profile");
 }

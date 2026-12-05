@@ -1,0 +1,16 @@
+# Boot-control tier (RFC-0.55-001 R8, R10; D3).
+#
+# The runner powers the machine on with a block of generation 7 in mirror A and,
+# in mirror B, one of a version this reader does not implement. `init` must select
+# A, name it, and leave B alone.
+
+name          = "boot-control-only-a"
+timeout_secs  = 60
+staged_disk   = "bcb-only-a"
+expected_markers = [
+    "boot-control: mirror B: version 4, which this reader does not implement",
+    "M6: boot-control: only mirror A was usable; selected it (generation 7)",
+    "M6: persistent store and upgrade foundation ready",
+]
+extra_args    = []
+release_gated = true

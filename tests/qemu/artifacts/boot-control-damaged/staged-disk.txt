@@ -1,0 +1,7 @@
+case = bcb-both-damaged
+verdict declared by the case = none valid; A: BadCrc; B: BadCrc
+verdict read back from the image = none valid; A: BadCrc; B: BadCrc
+sha256 of sector 1 = 5e0b7dcb39d6ace2fdc825ede14b6a9c276982ac1d67264cdb99fab5c73e30df
+sha256 of sector 33 = 5e0b7dcb39d6ace2fdc825ede14b6a9c276982ac1d67264cdb99fab5c73e30df
+what the pre-check read:
+  boot-control selection: none valid; A: BadCrc; B: BadCrc

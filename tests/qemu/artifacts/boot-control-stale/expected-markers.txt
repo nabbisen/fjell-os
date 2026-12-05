@@ -1,0 +1,2 @@
+M6: boot-control: selected mirror B (generation 7)
+M6: persistent store and upgrade foundation ready

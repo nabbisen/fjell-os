@@ -1,0 +1,14 @@
+# Boot-control tier (RFC-0.55-001 R8, R10).
+#
+# The runner powers the machine on with mirror A at generation 6 and mirror B at
+# generation 7, both whole. `init` must select B.
+
+name          = "boot-control-stale"
+timeout_secs  = 60
+staged_disk   = "bcb-stale-a"
+expected_markers = [
+    "M6: boot-control: selected mirror B (generation 7)",
+    "M6: persistent store and upgrade foundation ready",
+]
+extra_args    = []
+release_gated = true

@@ -1241,6 +1241,7 @@ dependencies = [
  "fjell-sig-ed25519",
  "fjell-storaged",
  "fjell-store-format",
+ "fjell-upgrade-format",
  "getrandom 0.2.17",
  "sha2 0.10.9",
 ]

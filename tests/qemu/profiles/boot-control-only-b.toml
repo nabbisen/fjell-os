@@ -1,0 +1,17 @@
+# Boot-control tier (RFC-0.55-001 R8, R10).
+#
+# The runner powers the machine on with a block of generation 7 in both mirrors
+# and one bit of mirror A flipped. `init` must pass A over, say why, and select B
+# by name. The generation is one no first boot writes, so the line can only have
+# come from what was read.
+
+name          = "boot-control-only-b"
+timeout_secs  = 60
+staged_disk   = "bcb-only-b"
+expected_markers = [
+    "boot-control: mirror A: checksum mismatch",
+    "M6: boot-control: only mirror B was usable; selected it (generation 7)",
+    "M6: persistent store and upgrade foundation ready",
+]
+extra_args    = []
+release_gated = true

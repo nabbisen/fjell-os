@@ -32,6 +32,8 @@ aes-gcm             = "0.10"
 sha2                = "0.10"
 # RFC-0.54-001 R14: a staged disk is written in the store's own format and read back through its recovery policy before the boot.
 fjell-store-format  = { path = "../formats/fjell-store-format" }
+# RFC-0.55-001 R10: and a staged boot-control region, written in the block's own format and read back through its selection.
+fjell-upgrade-format = { path = "../formats/fjell-upgrade-format" }
 
 [dev-dependencies]
 # RFC-0.38-001 R6: one test checks the host recomputation against the in-tree

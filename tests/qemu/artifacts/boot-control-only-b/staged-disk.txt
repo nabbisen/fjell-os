@@ -1,0 +1,7 @@
+case = bcb-only-b
+verdict declared by the case = only B decodes, generation 7; A: BadCrc
+verdict read back from the image = only B decodes, generation 7; A: BadCrc
+sha256 of sector 1 = 5e0b7dcb39d6ace2fdc825ede14b6a9c276982ac1d67264cdb99fab5c73e30df
+sha256 of sector 33 = 9611fdf8b559bf00416ce83b102f06250f00833d08f903bad638d1481ff58b2d
+what the pre-check read:
+  boot-control selection: only B decodes, generation 7; A: BadCrc

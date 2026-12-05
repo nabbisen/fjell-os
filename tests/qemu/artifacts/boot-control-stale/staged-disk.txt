@@ -1,0 +1,7 @@
+case = bcb-stale-a
+verdict declared by the case = selected B of two, generation 7
+verdict read back from the image = selected B of two, generation 7
+sha256 of sector 1 = 76a134d12522b98b7584fc6ced9bb3ad85fc5440be4b60172d9503d243028652
+sha256 of sector 33 = 9611fdf8b559bf00416ce83b102f06250f00833d08f903bad638d1481ff58b2d
+what the pre-check read:
+  boot-control selection: selected B of two, generation 7

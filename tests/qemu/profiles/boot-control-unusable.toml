@@ -1,0 +1,19 @@
+# Boot-control tier (RFC-0.55-001 D3, R8, R10): another version is not nothing.
+#
+# The runner powers the machine on with both mirrors of a version this reader does
+# not implement. `init` must write no block, say so, and go on.
+
+name          = "boot-control-unusable"
+timeout_secs  = 60
+staged_disk   = "bcb-another-version"
+expected_markers = [
+    "boot-control: mirror A: version 4, which this reader does not implement",
+    "boot-control: mirror B: version 4, which this reader does not implement",
+    "M6: boot-control: NO usable mirror; nothing written",
+    "M6: persistent store and upgrade foundation ready",
+]
+expect_absent = [
+    "new block written",
+]
+extra_args    = []
+release_gated = true

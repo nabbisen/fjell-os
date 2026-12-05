@@ -1,0 +1,5 @@
+boot-control: mirror A: version 4, which this reader does not implement
+boot-control: mirror B: version 4, which this reader does not implement
+M6: boot-control: NO usable mirror; nothing written
+M6: persistent store and upgrade foundation ready
+new block written    [absent: no console line may contain this text]

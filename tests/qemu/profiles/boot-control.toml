@@ -1,0 +1,28 @@
+# Boot-control tier (RFC-0.55-001 R9, E-157): the block survives a boot.
+#
+# A blank disk, booted twice. The first boot finds nothing usable and writes a
+# block. 'R', injected once, resets the machine. The second boot must read that
+# block and select it, at the same generation, and write nothing.
+#
+# `expect_observed` is what makes "the second boot" a checked claim: the second
+# boot's banner lies between the line that wrote the block and the line that
+# selected it. A boot that wrote a new block every time prints no selection.
+
+name                = "boot-control"
+timeout_secs        = 60
+inject_after_marker = "driver-uart: ready"
+inject_bytes        = "R"
+expect_boots        = 2
+boot_banner         = "sched: started"
+expected_markers = [
+    "M6: boot-control: neither mirror was usable; new block written (generation 1)",
+    "M6: boot-control: selected mirror A (generation 1)",
+]
+expect_observed = [
+    "M6: boot-control: neither mirror was usable; new block written => M6: boot-control: selected mirror A (generation 1) => sched: started",
+]
+per_boot_markers = [
+    "M6: persistent store and upgrade foundation ready",
+]
+extra_args    = []
+release_gated = true

@@ -1,0 +1,7 @@
+case = bcb-only-a
+verdict declared by the case = only A decodes, generation 7; B: version 4
+verdict read back from the image = only A decodes, generation 7; B: version 4
+sha256 of sector 1 = 9611fdf8b559bf00416ce83b102f06250f00833d08f903bad638d1481ff58b2d
+sha256 of sector 33 = 589c0cdba255db9a8590b1d68a9261c5d109500c6f4051137d4ea452231a60ca
+what the pre-check read:
+  boot-control selection: only A decodes, generation 7; B: version 4
