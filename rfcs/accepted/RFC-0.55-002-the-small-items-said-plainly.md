@@ -274,3 +274,122 @@ Both faults have one cause, and it is the cause **E-158** records: a shape was c
 **B lands after RFC-0.55-001 stage 5**, which is what makes its report complete (B-D1). Attempting it earlier yields a store-only instrument, which is the thing B-D1 refuses.
 
 **This RFC discharges RFC-0.55-001's R13.** That requirement said E-152's row is settled *with whichever disposition the owner rules*; the ruling is A-D1 and A-D2, and the work is item A here. **0.55-001's implementer no longer holds R13** and is not choosing anything.
+
+# Amendment 1 — 2026-12-05, at the round-1 review: C's five edits authorized, C-R2 narrowed, A's two contradictions settled
+
+*Appended and dated. The owner's rulings of 2026-12-05 stand unchanged. Four of this RFC's requirements
+were again written against mechanisms their author had not read; that is filed as **E-162**, a recurrence
+of **E-158**'s cause after E-158 closed.*
+
+## C
+
+**C-1. C-R1 and C-R3 could not both hold, and C-R3 was the wrong one.** C-R3 asked for the conformance and
+round-trip tests to pass **untouched**, and the handoff's §0.1(4) called an edit to a conformance test *the
+signal that the format moved*. Rust converts nothing on assignment, so changing a field's **type**
+necessarily touches every site that assigns or constructs it. The requirement was unsatisfiable and the
+signal was a **false** signal that would have stopped the implementer from doing the correct thing.
+
+**C-2. The five edits are authorized**, each on its own ground, not as a blanket exemption:
+
+| Site | Authorized because |
+|---|---|
+| `mirror_conformance.rs:13`, `verus_lemma_properties.rs:122` — `b.generation = generation;` deleted | the line above is `BootControlBlock::new(generation)`, which already sets it. **Dead code removed, not an accommodation** — verified at both files |
+| `tests_decode.rs:10` — struct literal takes `BcbGeneration(generation)` | in-crate, where the constructor is reachable; a literal must name the field's type |
+| `lib.rs` — `b.generation.0 ^= 0xFF` | in-crate mutation of the inner value, which is what *in-crate* is for |
+| `fjell-bootctl/src/tests.rs:148` — the comparison moved inside `map` | out-of-crate, and it uses `PartialEq<u64>` rather than widening the type. The better of the two available fixes |
+
+**What C-R3 now requires**, replacing *untouched*: the **encoded bytes** are identical before and after over
+a set of blocks that includes a fresh one, a sealed one at a high generation and a corrupt one;
+`BCB_BYTES`, `size_of` and alignment unchanged; the frozen schema unmodified; and **no edit to a
+conformance assertion** — editing a *construction* site is expected, editing an *expected value* is the
+signal the format moved. That is the distinction §0.1(4) should have drawn.
+
+**C-3. C-R2's "by compilation" was false, and is narrowed.** Two paths order two generations without the
+newtype's help, and the implementer found both:
+
+* **`encode()[10..18]`.** Public, and the offset is stable. C-D3 already accepted byte-level readers.
+* **`write_canonical(&mut dyn Canon)`.** `Canon` is a public trait in `fjell-canon` with
+  `fn u64(&mut self, name, v: u64)`, and `BootControlBlock::write_canonical` is `pub`, so any implementor
+  receives `("generation", <the raw u64>)`. **This cannot be sealed**: `fjell-schema/src/registry.rs:177`
+  calls it to record the frozen schema. **The mechanism that proves the format frozen is the mechanism that
+  hands out the field's value, and the project cannot have one without the other.** Reported from the
+  source and not tried; the architect confirmed it at both files.
+
+So **C-R2 now reads:** `select_bcb_mirror` is the only site that orders two generations **through the
+type**, and that much is true by compilation — a service cannot construct a `BcbGeneration` at all, since
+the inner field is private, and cannot order two it is given. The byte path and the `Canon` path are **open,
+named, and not claimed closed**; no instrument ever covered either. A requirement that said *by
+compilation* while a bypass compiled would be the same false guarantee this item was rewritten to avoid.
+
+**C-4. Negative case 2 is split, because half of it is not compile-testable.** Absence of `PartialOrd` and
+`Ord` is checkable mechanically and must be. An **inherent** accessor — a `get()`, an `as_u64()`, a `pub`
+on the inner field — is reachable only by reading the source, so that half is a **source tripwire,
+declared as one** (RFC-0.55-001 A2-4's standard: a check that names what it does not cover is bounded; one
+that does not is misleading). Both go in the commit that adds the type, not after it.
+
+**C-5. C-D2's expectation of identical codegen was wrong, and C-R6 already governed it.** The format and
+the layout did not move — encodings byte-identical, size 88, alignment 8 — which is what C-D2's claim was
+about. Two prebuilts did move, `fjell-init` by 24 bytes and `fjell-bootctl` at the same size, and C-R6 says
+`repro-check` decides and a moved prebuilt is re-recorded in the same commit. **Nothing is owed here except
+the re-record**; the measurement replaces the expectation, and C-D2's *"a Rust-surface change only"* is
+corrected to *the serialised format and the layout are unchanged; a compiler free to inline differently may
+still move a binary*.
+
+**C-6. C still gates the cut.** None of the above touches the reason: `callsite-audit` prints a WARN on
+every run that nobody is meant to act on, inside a green Gate 11. The accidental duplicate — the realistic
+failure, and the one mutation 2b was written as — does not compile. The two remaining paths require
+deliberate effort and were never covered by anything.
+
+## A
+
+**A-7. A refusal wins over *already published*, and *already published* wins over a pending CI.**
+Accepted, and the RFC should have ordered them. The ground is E-152's own lesson: the deleted bypass
+reported SUCCESS while refusing, and a precedence that let *already published* mask a failed precondition
+would rebuild that bypass with extra steps. In the other direction, refusing a completed release because
+CI is still pending is E-152's defect exactly.
+
+**A-8. A-D6 and A-R4 contradicted each other, and A-D6 was wrong. Precondition 6 is retained with a
+narrowed meaning, not retired.** A-D6 said its number is *kept dead beside 5's* **if** it ceases to refuse
+for `Exists::Yes`; A-R4 said `Exists::Unknown` keeps its present text, which begins `6:`. The error is in
+A-D6's premise: ceasing to refuse for one `Exists` value is not ceasing to exist. **Precondition 6 still
+fires, for `Exists::Unknown`**, so marking it dead would make the module table false. The implementer kept
+the text and made row 6 read *whether a Release exists can be told* — **right, and for the better reason**:
+the number is live. The invariant A-D6 was protecting is untouched — nothing is renumbered, and no number
+is reused — and that invariant, not deadness, is what `release_preflight.rs:125` records.
+
+**A-9. A-D3's *`release.yml` is untouched* means its triggers and its concurrency group, not its
+comments.** The comment at `.github/workflows/release.yml:47` now describes behaviour this item changed:
+after A, *nothing to do* reaches both triggers through `judge` and precondition 6 no longer handles the
+already-made case. **The implementer's proposed replacement is authorized** — *"(nothing to do, on either
+trigger)"* — and leaving a false comment in the release workflow is precisely what misleads the next
+operator reading a red run. A-D3 is clarified rather than overridden.
+
+**A-10. A-R6 is the architect's and is done in this round's commit**, not the implementer's: `v1-limitations.md`
+row 36 retired of its claim, **E-152 closed**, and row 32's citation of E-152 checked at the same time.
+
+## B
+
+**B-11. The new report producer, the per-mirror lines and the two slot lines are accepted.** Putting
+`BcbDiskSelection::report` in `fjell-upgrade-format` is better than B-R3 asked for: the boot and the host
+tool read one producer in the crate that owns the format, so divergence is not a thing to police. The two
+slot lines exceed B-R2 and serve B-D1's stated reason — which slot, how many tries — so they stay.
+
+**B-12. B-D1's reason being half met is correctly reported and is A1-2's consequence, not a shortfall of
+item B.** Nothing writes a try back, so a node booted many times shows the counts of one booted once. The
+page says so, which is the right place. **Third time write-back's absence has bounded something in this
+milestone** — after A2-3's ordering limit and ADR-0.55-001's prerequisite 2 — and that accumulation is the
+argument for scheduling it, recorded here rather than argued again each time.
+
+**B-13. The oddly-reading line is a real defect and is owed work on B.** *"this boot can recover nothing,
+formatting is permitted"*, printed by a host tool against an image file, asserts something about a boot
+that is not happening. **Reword the one producer to be subject-neutral** so it is true for both readers —
+`fjell-store-format/src/recovery.rs:537` — rather than adding a caption at the tool, which would make the
+command a second voice and defeat the test that proves it adds no line. Priced before requiring it: the
+sentence is in **no** `expected-markers.txt`, so no QEMU tier asserts it; the cost is the host tests that
+pin it and a prebuilt re-record in the same commit. It predates item B, which only exposed it.
+
+**B-14. Refusing a block device is accepted as a deliberate v1.0 refusal, and must say so.** For a
+read-only instrument under ADR-0.55-001 it is the conservative default, and *"wrong size"* being undefined
+was this RFC's gap, not the implementer's. The 99328-byte floor is 194 sectors through the log's first
+sector and is correct. **Record the refusal and its reason** on the operations page, so a later reader does
+not read it as an oversight and widen it casually.

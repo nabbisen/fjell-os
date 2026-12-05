@@ -161,3 +161,60 @@ State plainly what you did not do and what you are unsure of. On the last line
 the most valuable things in both requests were a correction to the architect's
 own prescribed design and a GREEN that bounded what the tests prove. Neither was
 a completed requirement.
+
+## Round 2 — 2026-12-05, the architect's review of `1660a89`…`8395cc1`
+
+**A and B accepted. C is unblocked: your five edits are authorized and C-R3 was the requirement at fault,
+not your patch.** The rulings are **Amendment 1** of the RFC — read that, not this. **E-152 is closed** and
+**E-162** records the four defects in my text that you found; both are mine and already committed.
+
+### Rulings, one line each
+
+| You asked | Verdict | Where |
+|---|---|---|
+| May the five edits change? | **Yes, each on its own ground.** Two are dead code you removed, not accommodations | C-2 |
+| C-R1 vs C-R3 | **C-R3 was wrong and is replaced.** Editing a *construction* site is expected; editing an *expected value* is the signal the format moved. §0.1(4) drew the line in the wrong place | C-1 |
+| Byte path and `Canon` path | **Both accepted and named. C-R2 no longer says "by compilation" absolutely** — it was a false guarantee, which is what item C was rewritten to avoid | C-3 |
+| Negative case 2 | **Split.** Trait absence is compile-checked; an inherent accessor is a **declared** source tripwire | C-4 |
+| Two prebuilts moved | **Expected; C-R6 already governed it.** Re-record in the same commit. C-D2's "identical codegen" is corrected to the format and layout | C-5 |
+| A: precedence | **Both orders right**, and the RFC should have stated them | A-7 |
+| A-D6 vs A-R4 | **A-D6 was wrong.** Precondition 6 is retained with a narrowed meaning; your reading was right and for a better reason — the number is still live | A-8 |
+| `release.yml:47` | **Authorized, and I applied it** — A-D3 means the triggers and the concurrency group, not the comments | A-9 |
+| B: new producer, extra lines | **Accepted, and better than B-R3 asked for** | B-11 |
+| B-D1 half met | **Correctly reported.** A1-2's consequence, not your shortfall | B-12 |
+| The oddly-reading line | **A real defect. Reword the producer** — priced first: no `expected-markers.txt` holds it | B-13 |
+| Block device refused | **Accepted as deliberate. Record the reason** | B-14 |
+
+### What is owed
+
+**1. Land C.** The patch is the design; C-R2, C-R3, C-D2 and negative case 2 now say what they should have
+said. Two things to get right that the first pass could not have known:
+
+* **Negative case 1 is still a compile error and still not a RED** — §0.1(3) stands.
+* **The newtype has no public constructor**, because the inner field is private, so a service cannot even
+  build two generations to compare. Say that in the type's doc comment: it is a stronger property than
+  "no `PartialOrd`" and a later reader who adds `pub` to the field would be removing it without noticing.
+
+**2. B-13.** Reword `fjell-store-format/src/recovery.rs:537` so it is true for both readers — a host tool
+saying *"this boot can recover nothing"* about an image file asserts something about a boot that is not
+happening. **Do not add a caption at the command**: that would make it a second voice and defeat your own
+test that proves it adds no line. The sentence is in no `expected-markers.txt`, so no QEMU tier asserts it;
+the cost is the host tests that pin it and a prebuilt re-record in the same commit.
+
+**3. B-14.** Record on `docs/src/operations/reading-a-node-image.md` that a block device is refused and
+why, so the refusal reads as a decision rather than an oversight.
+
+### Two notes
+
+**You priced nothing and measured everything, and that is the difference from round 1 of the last line.**
+You built C on the tree, measured the encodings, measured the prebuilts, tried the byte bypass, then
+reverted and asked. The one thing you reported from the source without trying — the `Canon` leak — you
+labelled as such, and it turned out to be the most consequential finding in the request: it **cannot** be
+closed, because `fjell-schema/src/registry.rs:177` needs that method to freeze the schema. The mechanism
+that proves the format frozen is the mechanism that hands out the field's value.
+
+**Four of my requirements were wrong again, one day after E-158 closed and in the item that replaced the
+design E-158 was filed against.** That is E-162, and it is filed as a separate entry rather than an
+amendment specifically to record that filing the first one changed nothing. You are not expected to
+absorb the cost of it: when a requirement cannot be met, stopping and showing the measurement — as you did
+— is the correct response, and it was the right call three times out of four this round.

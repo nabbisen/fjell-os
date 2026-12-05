@@ -44,7 +44,9 @@ permissions: {}
 
 # Two triggers for one commit must not race into two Releases, so the group is the COMMIT (the tag push's `github.sha` is the tagged commit;
 # `workflow_run` carries it as `head_sha`) -- a tag is not known to a `workflow_run` run until `release-preflight --resolve` finds it.
-# The loser queues and then finds the Release already made (precondition 6, or "nothing to do" for a `workflow_run`).
+# The loser queues and then finds the Release already made ("nothing to do", on either trigger: RFC-0.55-002 item A gave `judge` a fourth outcome,
+# so both paths reach it through the one function, and precondition 6 no longer answers this case -- it now refuses only when whether a Release
+# exists cannot be told. E-152.)
 concurrency:
   group: release-${{ github.event.workflow_run.head_sha || github.sha }}
   cancel-in-progress: false
