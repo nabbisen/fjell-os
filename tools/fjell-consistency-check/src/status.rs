@@ -195,6 +195,21 @@ pub fn accepted_handoff_line_ok(line: &str) -> bool {
         .is_some_and(|rest| rest.starts_with("Accepted, ") && rest.ends_with(')'))
 }
 
+/// RFC-0.55-004 B-R5 (E-165): the label that opens a handoff's governing-RFC line, which `rfc promote` reads
+/// at **line 3**.
+pub const HANDOFF_GOVERNING_LABEL: &str = "**Governing RFC:**";
+
+/// Whether `line` -- line 3 of the handoff of an **`Accepted`** RFC named `rfc_file_name`, without its
+/// terminator -- is the line `rfc promote` reads: it opens with [`HANDOFF_GOVERNING_LABEL`] and carries the
+/// link `(../../accepted/<rfc_file_name>)`, which the cut rewrites to `done/`.
+///
+/// The third line of this family (E-165): `handoff-status` finds the link on **any** line and checks only
+/// that it resolves, so with the link on line 4 the whole gate passed and the cut refused. Pure.
+pub fn accepted_handoff_governing_line_ok(line: &str, rfc_file_name: &str) -> bool {
+    line.starts_with(HANDOFF_GOVERNING_LABEL)
+        && line.contains(&format!("(../../accepted/{rfc_file_name})"))
+}
+
 /// `YYYY-MM-DD`: ten bytes, digits and two hyphens. Shape only; the calendar is not consulted.
 pub fn is_date(s: &str) -> bool {
     let b = s.as_bytes();

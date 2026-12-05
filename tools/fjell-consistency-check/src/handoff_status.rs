@@ -120,6 +120,19 @@ pub fn run_check(pairs: &[(&str, &str, &str)]) -> ExitCode {
         // RFC-0.55-004 B-R4 (E-164): the handoff of an `Accepted` RFC has one line 5, the one `rfc promote`
         // reads. Only `Accepted` is bound (B-D4's reasoning): a `Proposed` handoff is never parsed by a cut.
         if governing_status == "Accepted" {
+            // RFC-0.55-004 B-R5 (E-165): and one line 3, the governing-RFC link the cut rewrites. The
+            // RFC's file name is the link's own last segment (the link is checked to resolve elsewhere).
+            let line3 = handoff_src.lines().nth(2).unwrap_or("");
+            let rfc_file = extract_governing_rfc_link(handoff_src)
+                .map(|l| l.rsplit('/').next().unwrap_or("").to_string())
+                .unwrap_or_default();
+            if !crate::status::accepted_handoff_governing_line_ok(line3, &rfc_file) {
+                problems.push(format!(
+                    "{path}: line 3 is {line3:?}, but the handoff of an Accepted RFC must have a \
+                    `**Governing RFC:**` line there linking `(../../accepted/<the RFC's file>)` \
+                    (`rfc promote` reads that line and refuses anything else)"
+                ));
+            }
             let line5 = handoff_src.lines().nth(4).unwrap_or("");
             if !crate::status::accepted_handoff_line_ok(line5) {
                 problems.push(format!(
@@ -210,7 +223,9 @@ mod tests {
             "**Status:** inherited from the governing RFC (Proposed, 2026-12-05)",
             "**Status:** inherited from the governing RFC",
         ] {
-            let h = format!("# h\n\n**Governing RFC:** [x](y)\n**Milestone:** 0.55\n{line5}\n");
+            let h = format!(
+                "# h\n\n**Governing RFC:** [x](../../accepted/x.md)\n**Milestone:** 0.55\n{line5}\n"
+            );
             assert_eq!(
                 run_check(&[("h.md", h.as_str(), g)]),
                 ExitCode::FAILURE,
@@ -220,6 +235,39 @@ mod tests {
         // the right text on the wrong line is not line 5
         let h = "# h\n**Status:** inherited from the governing RFC (Accepted, 2026-12-05)\n\n\n\n";
         assert_eq!(run_check(&[("h.md", h, g)]), ExitCode::FAILURE);
+    }
+
+    /// RFC-0.55-004 B-R5 (E-165): the governing-RFC link is on **line 3**, where the cut reads and rewrites
+    /// it. With it on line 4 the gate passed and the cut refused; now the gate fails it too.
+    #[test]
+    fn an_accepted_handoff_whose_governing_link_is_not_on_line_3_fails() {
+        let g = "# x\n\n**Status:** Accepted — accepted 2026-12-05\n";
+        let l5 = "**Status:** inherited from the governing RFC (Accepted, 2026-12-05)";
+        // control: on line 3, passes
+        let ok = format!(
+            "# h\n\n**Governing RFC:** [x](../../accepted/x.md)\n**Milestone:** 0.55\n{l5}\n"
+        );
+        assert_eq!(run_check(&[("h.md", ok.as_str(), g)]), ExitCode::SUCCESS);
+        // the link on line 4 (line 3 something else), and each other way it can differ
+        for h in [
+            format!(
+                "# h\n\n**Milestone:** 0.55\n**Governing RFC:** [x](../../accepted/x.md)\n{l5}\n"
+            ),
+            format!("# h\n\nGoverning RFC: [x](../../accepted/x.md)\n**Milestone:** 0.55\n{l5}\n"),
+            format!(
+                "# h\n\n- **Governing RFC:** [x](../../accepted/x.md)\n**Milestone:** 0.55\n{l5}\n"
+            ),
+            format!("# h\n\n**Governing RFC:** [x](../../done/x.md)\n**Milestone:** 0.55\n{l5}\n"),
+            format!(
+                "# h\n\n**Governing RFC:** [x](../../accepted/x.md\n**Milestone:** 0.55\n{l5}\n"
+            ),
+        ] {
+            assert_eq!(
+                run_check(&[("h.md", h.as_str(), g)]),
+                ExitCode::FAILURE,
+                "{h}"
+            );
+        }
     }
 
     /// B-D4's reasoning: only an `Accepted` RFC's handoff is bound; `Proposed` stays free.

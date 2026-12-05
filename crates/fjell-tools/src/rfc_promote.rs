@@ -47,7 +47,8 @@ use fjell_consistency_check::readme_counts::{
 use fjell_consistency_check::rfc_evidence::{FsWorld, promotion_problems};
 use fjell_consistency_check::ships_in;
 use fjell_consistency_check::status::{
-    HANDOFF_STATUS_HEAD, accepted_handoff_line_ok, accepted_line_date,
+    HANDOFF_STATUS_HEAD, accepted_handoff_governing_line_ok, accepted_handoff_line_ok,
+    accepted_line_date,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -568,7 +569,8 @@ pub fn plan_promotion(version: &str, tree: &Tree) -> Result<Plan, Vec<String>> {
                 // line 3: the governing-RFC link
                 let want_old = format!("(../../accepted/{name})");
                 match hl.get(2).map(|l| split_eol(l).0.to_string()) {
-                    Some(l3) if l3.starts_with("**Governing RFC:**") && l3.contains(&want_old) => {
+                    // The one parse of this line (`handoff-status` calls the same function: B-R5).
+                    Some(l3) if accepted_handoff_governing_line_ok(&l3, name) => {
                         let new = l3.replace(&want_old, &format!("(../../done/{name})"));
                         let eol = split_eol(&hl[2]).1.to_string();
                         report.push(format!("  {stem}/implementation-handoff.md\n    line 3: {l3}\n         -> {new}"));
