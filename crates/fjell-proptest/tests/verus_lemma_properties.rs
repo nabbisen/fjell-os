@@ -119,7 +119,6 @@ proptest! {
 
 fn mk(valid: bool, generation: u64) -> BootControlBlock {
     let mut b = BootControlBlock::new(generation);
-    b.generation = generation;
     b.seal();
     if !valid {
         b.magic = *b"BADMAGIC";

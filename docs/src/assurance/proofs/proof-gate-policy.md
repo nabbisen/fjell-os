@@ -100,8 +100,10 @@ release cannot be cut for these targets without a passing Verus run
 
 `cargo xtask callsite-audit` is a **static heuristic guard**, not a complete
 call-site verification. It pattern-scans for the pre-C6 lease epoch wrap,
-the presence of `is_subset_of` in the mint path, and duplicate BCB selection
-logic. It complements the Verus proofs and the conformance tests; it does
+the presence of `is_subset_of` in the mint path, and raw syscall `asm!` blocks.
+(Its fourth check, on duplicate BCB selection logic, is retired: the rule moved
+into the type system, where `BcbGeneration` has no public ordering and
+`select_bcb_mirror` holds the one comparison -- RFC-0.55-002 item C.) It complements the Verus proofs and the conformance tests; it does
 not replace either. Future strengthening (per architect review v0.19 M-02):
 narrow to function bodies, fail on raw rights-bitmask comparisons in the
 mint path, and scan all cap-installation call sites.

@@ -7,7 +7,7 @@ fn busy(generation: u64) -> BootControlBlock {
     let mut b = BootControlBlock {
         magic: BOOT_CTL_MAGIC,
         version: BOOT_CONTROL_VERSION,
-        generation,
+        generation: BcbGeneration(generation),
         active_slot: SlotId::B as u8,
         last_confirmed_slot: SlotId::A as u8,
         candidate_slot: SlotId::B as u8,

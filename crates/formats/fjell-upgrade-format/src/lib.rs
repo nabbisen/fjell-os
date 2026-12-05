@@ -164,12 +164,43 @@ impl SlotInfo {
     }
 }
 
+/// A boot-control block's generation: **what mirror selection orders, and nothing outside this crate can order** (RFC-0.55-002 item C).
+///
+/// RFC 023's rule is that [`select_bcb_mirror`] is *called* and never re-implemented. It was once held by a text scan of source; it is
+/// held here by the type:
+///
+/// * **No ordering.** There is no `PartialOrd`, `Ord`, or `PartialOrd<u64>`, and no function that returns the number. A service can show a
+///   generation ([`Display`](core::fmt::Display)) and ask whether it equals a literal (`PartialEq<u64>`), which is not the hazard.
+/// * **No public constructor, because the inner field is private.** A service cannot make two generations to compare, which is stronger
+///   than having no `PartialOrd`: **adding `pub` to the field would remove this property without a test of behaviour noticing**, and is what
+///   `tests/bcb_generation.rs` reads the source to refuse.
+/// * `#[repr(transparent)]`: the serialised bytes and the layout of the block are those of the `u64` it replaced.
+///
+/// **What this does not close, and does not claim to:** a reader of [`BootControlBlock::encode`]'s bytes, and the `Canon` stream
+/// [`BootControlBlock::write_canonical`] hands to any implementer, which `fjell-schema` needs to record the frozen schema and which
+/// therefore cannot be sealed.
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BcbGeneration(u64);
+
+impl core::fmt::Display for BcbGeneration {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        core::fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl PartialEq<u64> for BcbGeneration {
+    fn eq(&self, other: &u64) -> bool {
+        self.0 == *other
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BootControlBlock {
     pub magic: [u8; 8],
     pub version: u16,
-    pub generation: u64,
+    pub generation: BcbGeneration,
     pub active_slot: u8, // SlotId
     pub last_confirmed_slot: u8,
     pub candidate_slot: u8, // 0xFF = none
@@ -185,7 +216,7 @@ impl BootControlBlock {
         BootControlBlock {
             magic: BOOT_CTL_MAGIC,
             version: BOOT_CONTROL_VERSION,
-            generation: image_gen,
+            generation: BcbGeneration(image_gen),
             active_slot: SlotId::A as u8,
             last_confirmed_slot: SlotId::A as u8,
             candidate_slot: NO_CANDIDATE,
@@ -205,7 +236,7 @@ impl BootControlBlock {
     pub fn write_covered(&self, c: &mut dyn Canon) {
         c.bytes("magic", &self.magic);
         c.u16("version", self.version);
-        c.u64("generation", self.generation);
+        c.u64("generation", self.generation.0);
         c.u8("active_slot", self.active_slot);
         c.u8("last_confirmed_slot", self.last_confirmed_slot);
         c.u8("candidate_slot", self.candidate_slot);
@@ -261,7 +292,7 @@ impl BootControlBlock {
         if version != BOOT_CONTROL_VERSION {
             return Err(BcbFault::Foreign(BcbForeign::Version { found: version }));
         }
-        let generation = r.u64();
+        let generation = BcbGeneration(r.u64());
         let [active_slot, last_confirmed_slot, candidate_slot] = r.array();
         let slot_a = r.slot();
         let slot_b = r.slot();
@@ -470,7 +501,7 @@ pub fn select_bcb_mirror<'a>(
         (false, true) => BcbMirrorSelection::SelectedB(b),
         (true, true) => {
             use core::cmp::Ordering;
-            match a.generation.cmp(&b.generation) {
+            match a.generation.0.cmp(&b.generation.0) {
                 Ordering::Greater => BcbMirrorSelection::SelectedA(a),
                 Ordering::Less => BcbMirrorSelection::SelectedB(b),
                 Ordering::Equal => BcbMirrorSelection::BothValidSameGeneration(a),
@@ -641,7 +672,7 @@ fn every_flipped_field_fails_the_crc() {
 
     let flips: [fn(&mut BootControlBlock); 9] = [
         |b| b.version ^= 0xFF,
-        |b| b.generation ^= 0xFF,
+        |b| b.generation.0 ^= 0xFF,
         |b| b.active_slot ^= 0xFF,
         |b| b.last_confirmed_slot ^= 0xFF,
         |b| b.candidate_slot ^= 0xFF,

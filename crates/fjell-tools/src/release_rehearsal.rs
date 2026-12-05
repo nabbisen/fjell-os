@@ -442,7 +442,7 @@ pub fn cmd_release_rehearsal(_args: &[String]) -> ExitCode {
     );
 
     // Gate 11 (architect review v0.19 RB-02): static callsite conformance.
-    // Blocking: the three proved predicates must be the enforced ones.
+    // Blocking: the proved predicates must be the enforced ones.
     let g11_ok = run_cmd_status(&[
         "cargo",
         "run",
@@ -457,7 +457,7 @@ pub fn cmd_release_rehearsal(_args: &[String]) -> ExitCode {
         all_pass = false;
     }
     println!(
-        "  [{}] Gate 11 Callsite conformance           LEASE/CAP/SYSCALL/BCB-CALLSITE checks (static heuristic guard)",
+        "  [{}] Gate 11 Callsite conformance           LEASE/CAP/SYSCALL-CALLSITE checks (static heuristic guard; BCB-CALLSITE-001 retired, see callsite_audit.rs)",
         g11_mark
     );
 

@@ -10,7 +10,6 @@ use fjell_upgrade_format::{BcbMirrorSelection, BootControlBlock, select_bcb_mirr
 /// Build a valid, sealed BCB at a given generation.
 fn valid_bcb(generation: u64) -> BootControlBlock {
     let mut b = BootControlBlock::new(generation);
-    b.generation = generation;
     b.seal(); // recomputes CRC so is_valid() holds
     b
 }

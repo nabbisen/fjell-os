@@ -145,7 +145,7 @@ fn another_sender_cannot_disturb_a_handover_in_progress() {
         reply = owner.handover(INIT, tag, words, &mut out);
     }
     assert_eq!(reply, tags::BOOT_HANDOVER_ACCEPTED, "{out}");
-    assert_eq!(owner.block().map(|b| b.generation), Ok(7));
+    assert_eq!(owner.block().map(|b| b.generation == 7), Ok(true));
 }
 
 #[test]

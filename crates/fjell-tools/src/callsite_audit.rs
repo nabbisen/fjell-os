@@ -1,7 +1,8 @@
 //! `cargo xtask callsite-audit` — static call-site conformance checks.
 //!
-//! Verifies that the three security-critical code sites identified in the
-//! architect review (v0.18) use the model-conformant helper, not ad-hoc logic:
+//! Verifies that the security-critical code sites identified in the
+//! architect review (v0.18), and the raw syscall sites, use the model-conformant
+//! helper, not ad-hoc logic:
 //!
 //!   Check 1 (LEASE-CALLSITE-001): no `wrapping_add` on lease epoch bytes.
 //!     Presence of wrapping_add in lease::revoke signals the pre-C6 pattern
@@ -12,13 +13,25 @@
 //!     cspace.rs's `mint` function must contain `is_subset_of`; the proved
 //!     non-amplification predicate must be the enforced one.
 //!
-//!   Check 3 (BCB-CALLSITE-001): no duplicate BCB mirror-selection logic.
-//!     A file outside `fjell-upgrade-format` that reads a boot-control block and
-//!     looks at its generation (outside of tests) may be a second implementation
-//!     that bypasses the proved `select_bcb_mirror`: a WARN, to be read by a
-//!     person. A scan root that does not exist is a FAIL (RFC-0.55-001): three of
-//!     the four named paths from before the crates were grouped, were skipped
-//!     without a word, and the check passed having read no service.
+//!   Checks 4 and 5 (SYSCALL-CALLSITE-001 and -002; RFC-0.28-002, RFC-0.28-004) guard raw
+//!   syscall `asm!` blocks; their allowlist enumerates deliberate exceptions to a
+//!   prohibition, and is the policy.
+//!
+//! **BCB-CALLSITE-001 is retired (RFC-0.55-002 item C), and the rule it guarded
+//! has not been lost.** RFC 023's rule is that `select_bcb_mirror` is *called*
+//! and never re-implemented. That rule used to be held by a text pattern over
+//! source -- a heuristic that scanned the wrong directories for an unknown number
+//! of releases (E-159) and then warned on a file that only printed a generation.
+//! It is now held by the type system: `BootControlBlock::generation` is a
+//! `BcbGeneration`, whose inner value is private and which has no ordering, so
+//! outside `fjell-upgrade-format` a generation can be shown and compared for
+//! equality and **cannot be ordered**, nor constructed. `select_bcb_mirror`, in
+//! that crate, holds the one comparison. A second selection written over a block's
+//! generation does not compile.
+//!
+//! What that does not cover is named in the RFC and not claimed closed: a reader
+//! of the encoded bytes, and the `Canon` stream `write_canonical` hands out, which
+//! the frozen schema needs.
 //!
 //! ## RFC-v0.22-001 (Gate Integrity) rigor upgrade
 //!
@@ -36,14 +49,12 @@
 //!      body (`find_function_body`), and searches only within it — not the
 //!      whole file. A token present elsewhere in the file no longer counts.
 //!
-//! Check 3 is inherently cross-file ("does any file *other than* the
-//! authoritative one duplicate this logic"), so it has no single relevant
-//! function to scope to; it keeps the file-level scan but benefits from the
-//! same comment/string stripping.
+//! (Check 3 was the cross-file one, which could not be scoped to a function; it
+//! is retired, above. The numbers of the others are kept, not reassigned.)
 //!
 //! No parser dependency is used, by design (RFC-v0.22-001 explicitly
 //! rules this out) — brace-matching over pre-stripped text is sufficient
-//! for these three fixed, narrow checks.
+//! for these fixed, narrow checks.
 
 use std::fs;
 use std::process::ExitCode;
@@ -114,36 +125,6 @@ pub fn cmd_callsite_audit() -> ExitCode {
         }
     }
 
-    // ── Check 3: BCB-CALLSITE-001 ──────────────────────────────────────────
-    {
-        match bcb_duplicates(std::path::Path::new("."), BCB_SCAN_ROOTS) {
-            Err(why) => {
-                eprintln!("  [FAIL] BCB-CALLSITE-001: {why}");
-                pass = false;
-            }
-            Ok(duplicates) if duplicates.is_empty() => {
-                println!(
-                    "  [PASS] BCB-CALLSITE-001  no duplicate mirror-selection \
-                    logic under {}",
-                    BCB_SCAN_ROOTS.join(", ")
-                );
-            }
-            Ok(duplicates) => {
-                eprintln!(
-                    "  [WARN] BCB-CALLSITE-001: files that read a boot-control block \
-                    and its generation -- verify they call select_bcb_mirror rather \
-                    than re-implementing the selection:"
-                );
-                for d in &duplicates {
-                    eprintln!("         {d}");
-                }
-                // Warn not fail — kernel may reference BootControlBlock struct fields.
-                // Unchanged from the pre-RFC-v0.22-001 behaviour (RFC §4 item 3:
-                // "keep all three existing checks semantically the same").
-            }
-        }
-    }
-
     if pass {
         println!("callsite-audit: PASS (all checks satisfied)");
         ExitCode::SUCCESS
@@ -209,49 +190,6 @@ fn check_cap_callsite(src: &str) -> CheckResult {
         );
     }
     CheckResult::Pass
-}
-
-/// Where BCB-CALLSITE-001 looks. `fjell-upgrade-format`, which defines the
-/// selection, is not among them.
-const BCB_SCAN_ROOTS: &[&str] = &[
-    "crates/fjell-kernel/src",
-    "crates/services/fjell-bootctl/src",
-    "crates/services/fjell-init/src",
-    "crates/services/fjell-upgraded/src",
-];
-
-/// The files under `roots` that match [`bcb_pattern_present`], test files aside.
-/// `Err` if a root is not there or holds no source: a scan of nothing is not a pass.
-fn bcb_duplicates(repo: &std::path::Path, roots: &[&str]) -> Result<Vec<String>, String> {
-    let mut duplicates = Vec::new();
-    for root in roots {
-        let files = walk_rs(repo.join(root)).map_err(|e| format!("cannot scan {root}: {e}"))?;
-        if files.is_empty() {
-            return Err(format!("scan root {root} holds no Rust source"));
-        }
-        for path in files {
-            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-            if name == "tests.rs" || name.starts_with("tests_") {
-                continue;
-            }
-            let src = fs::read_to_string(&path)
-                .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-            if bcb_pattern_present(&src) {
-                duplicates.push(path.to_string_lossy().to_string());
-            }
-        }
-    }
-    Ok(duplicates)
-}
-
-/// BCB-CALLSITE-001's duplicate-detection pattern, applied after stripping
-/// comments and strings so a file that only *mentions* `.generation` and
-/// `.valid` in prose cannot trigger a false positive.
-fn bcb_pattern_present(src: &str) -> bool {
-    let stripped = strip_comments_and_strings(src);
-    let reads_a_block = stripped.contains("BootControlBlock")
-        && (stripped.contains("::decode(") || stripped.contains("is_valid("));
-    stripped.contains(".generation") && (stripped.contains(".valid") || reads_a_block)
 }
 
 // ── Check 4: SYSCALL-CALLSITE-001 (RFC-0.28-002, E-032) ─────────────────────
@@ -840,37 +778,6 @@ mod tests {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
-    /// The roots are real and hold source. What the scan flags is a WARN for a
-    /// person to read, and this test does not turn it into a failure.
-    #[test]
-    fn bcb_scan_reads_every_root_it_names() {
-        assert!(BCB_SCAN_ROOTS.contains(&"crates/services/fjell-init/src"));
-        assert!(bcb_duplicates(&repo(), BCB_SCAN_ROOTS).is_ok());
-    }
-
-    #[test]
-    fn bcb_scan_of_a_root_that_is_not_there_is_an_error() {
-        let why = bcb_duplicates(&repo(), &["crates/fjell-init/src"]).expect_err("moved");
-        assert!(why.contains("crates/fjell-init/src"), "{why}");
-    }
-
-    /// What a second selection at a call site looks like with this format's API.
-    #[test]
-    fn bcb_pattern_sees_a_selection_written_over_decoded_blocks() {
-        let decoded = "use fjell_upgrade_format::BootControlBlock;\n\
-             let a = BootControlBlock::decode(x); let b = BootControlBlock::decode(y);\n\
-             if a.generation >= b.generation { a } else { b }";
-        assert!(bcb_pattern_present(decoded));
-        let validated = "fn pick(a: &BootControlBlock, b: &BootControlBlock) {\n\
-             if a.is_valid() && a.generation > b.generation {} }";
-        assert!(bcb_pattern_present(validated));
-        // Reading the generation of a block someone else selected is not selecting.
-        let reported = "fn say(block: &BootControlBlock) { print(block.generation) }";
-        assert!(!bcb_pattern_present(reported));
-        let prose = "// BootControlBlock::decode( then compare .generation\n";
-        assert!(!bcb_pattern_present(prose));
-    }
-
     fn is_pass(r: CheckResult) -> bool {
         matches!(r, CheckResult::Pass)
     }
@@ -1009,20 +916,6 @@ mod tests {
     fn cap_check_fails_closed_when_function_missing() {
         let src = "fn totally_different() {}";
         assert!(!is_pass(check_cap_callsite(src)));
-    }
-
-    // ── bcb_pattern_present ──────────────────────────────────────────────
-
-    #[test]
-    fn bcb_pattern_detected_in_real_code() {
-        let src = "if a.generation > b.generation && a.valid { pick(a) }";
-        assert!(bcb_pattern_present(src));
-    }
-
-    #[test]
-    fn bcb_pattern_ignored_when_only_in_comment() {
-        let src = "// compares .generation and .valid like the real selector\nfn f() {}";
-        assert!(!bcb_pattern_present(src));
     }
 
     // ── strip_comments_only ──────────────────────────────────────────────
