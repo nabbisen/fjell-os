@@ -1,6 +1,6 @@
 # RFC-0.55-004: What ships is decided by the record, not by the filename — and one parser owns an RFC's status line
 
-**Status:** Proposed
+**Status:** Accepted — accepted 2026-12-05
 **Milestone:** 0.55
 **Author:** architect
 **Errata:** closes **E-163** and **E-164** if its requirements are met. Both are OPEN and tracked by `0.55`, so
