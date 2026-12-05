@@ -117,6 +117,18 @@ pub fn run_check(pairs: &[(&str, &str, &str)]) -> ExitCode {
                 "{path}: handoff Status is {handoff_status:?} but governing RFC Status is {governing_status:?}"
             ));
         }
+        // RFC-0.55-004 B-R4 (E-164): the handoff of an `Accepted` RFC has one line 5, the one `rfc promote`
+        // reads. Only `Accepted` is bound (B-D4's reasoning): a `Proposed` handoff is never parsed by a cut.
+        if governing_status == "Accepted" {
+            let line5 = handoff_src.lines().nth(4).unwrap_or("");
+            if !crate::status::accepted_handoff_line_ok(line5) {
+                problems.push(format!(
+                    "{path}: line 5 is {line5:?}, but the handoff of an Accepted RFC must have exactly \
+                    `**Status:** inherited from the governing RFC (Accepted, …)` there, ending in `)` \
+                    (`rfc promote` reads that line and refuses anything else)"
+                ));
+            }
+        }
     }
     if problems.is_empty() {
         println!("handoff-status: PASS ({} handoffs checked)", pairs.len());
@@ -175,6 +187,47 @@ mod tests {
             ExitCode::FAILURE,
             "a handoff whose Status disagrees with its governing RFC must fail the check"
         );
+    }
+
+    /// RFC-0.55-004 B-R4: a handoff whose RFC is `Accepted` passes in the form the cut reads...
+    #[test]
+    fn an_accepted_handoff_in_the_canonical_form_passes() {
+        let h = "# h\n\n**Governing RFC:** [x](../../accepted/x.md)\n**Milestone:** 0.55\n**Status:** inherited from the governing RFC (Accepted, 2026-12-05)\n";
+        let g = "# x\n\n**Status:** Accepted — accepted 2026-12-05\n";
+        assert_eq!(run_check(&[("h.md", h, g)]), ExitCode::SUCCESS);
+    }
+
+    /// ...and the loose forms -- which passed the gate and were refused by the cut -- now fail it.
+    #[test]
+    fn a_loose_accepted_handoff_line_5_that_the_cut_refuses_now_fails_the_gate() {
+        let g = "# x\n\n**Status:** Accepted — accepted 2026-12-05\n";
+        for line5 in [
+            "**Status:** inherited from the governing RFC — Accepted by the owner, 2026-12-05",
+            "**Status:** inherited from the governing RFC (Accepted by the owner)",
+            "**Status:** inherited from the governing RFC (Accepted, 2026-12-05) — note",
+            "**Status:** inherited from the governing RFC (Accepted, 2026-12-05",
+            "**Status:** inherited from the governing RFC (Accepted)",
+            "**Status:** inherited from the governing RFC (Proposed, 2026-12-05)",
+            "**Status:** inherited from the governing RFC",
+        ] {
+            let h = format!("# h\n\n**Governing RFC:** [x](y)\n**Milestone:** 0.55\n{line5}\n");
+            assert_eq!(
+                run_check(&[("h.md", h.as_str(), g)]),
+                ExitCode::FAILURE,
+                "{line5}"
+            );
+        }
+        // the right text on the wrong line is not line 5
+        let h = "# h\n**Status:** inherited from the governing RFC (Accepted, 2026-12-05)\n\n\n\n";
+        assert_eq!(run_check(&[("h.md", h, g)]), ExitCode::FAILURE);
+    }
+
+    /// B-D4's reasoning: only an `Accepted` RFC's handoff is bound; `Proposed` stays free.
+    #[test]
+    fn a_proposed_handoffs_line_5_is_not_bound() {
+        let h = "# h\n\n**Governing RFC:** [x](y)\n**Milestone:** 0.55\n**Status:** inherited from the governing RFC (Proposed — whatever prose, 2026-12-05)\n";
+        let g = "# x\n\n**Status:** Proposed — awaiting owner acceptance\n";
+        assert_eq!(run_check(&[("h.md", h, g)]), ExitCode::SUCCESS);
     }
 
     #[test]

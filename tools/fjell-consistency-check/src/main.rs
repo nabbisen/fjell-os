@@ -57,6 +57,8 @@
 //!     artefacts, a `multi_node` profile without one is waived by name and reason, and no record is orphaned (E-135)
 //!   - `repo-scope` — every Rust source that walks the tree asks `fjell-repo-scope` or is classified
 //!     with a reason; an unclassifiable walker fails (0.46 small item B, E-125)
+//!   - `ships-in` — every RFC in `proposed/` and `accepted/` declares `**Ships in:** <milestone>`, a bare milestone and nothing else;
+//!     `rfc promote` selects by it (RFC-0.55-004, E-163)
 //!
 //! `ALL_SUBCHECKS` is the authoritative list; the by-name dispatch and the
 //! usage string are both derived from it. **This comment is not** — it is
@@ -98,6 +100,7 @@ mod rfc_policy_gate; // RFC-0.47-002: the subcheck's file-reading half (logic is
 mod rfc_status_folder;
 mod security_advisories;
 mod service_table_gate; // RFC-0.50-002 D5: the subcheck's file-reading half (logic is in the lib)
+mod ships_in_gate; // RFC-0.55-004 (E-163): the subcheck's file-reading half (logic is in the lib)
 mod standards_mapping;
 mod xtask_help_gate; // E-147: the CLI's own help listed 19 of 39 subcommands
 use fjell_consistency_check::status; // shared with the lib (RFC-0.45-003)
@@ -198,6 +201,8 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     ("service-table", service_table_gate::check),
     // 0.51 small item A (E-139): every ci.yml job is classified in the cycle document's census; what has no local counterpart is a stated boundary.
     ("ci-census", ci_census_gate::check),
+    // RFC-0.55-004 (E-163): every RFC in proposed/ and accepted/ declares the one bare milestone it ships in; `rfc promote` selects by it.
+    ("ships-in", ships_in_gate::check),
 ];
 
 #[cfg(test)]

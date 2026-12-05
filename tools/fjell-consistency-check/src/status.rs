@@ -164,6 +164,48 @@ pub fn status_field_line(src: &str) -> Option<&str> {
         .find(|l| l.contains("**Status:**") || l.contains("**Status.**"))
 }
 
+/// RFC-0.55-004 item B (E-164): **the one form of an `Accepted` RFC's line 3**, and the one parse of it.
+///
+/// Line 3 of an RFC in `rfcs/accepted/` is a *field two tools read*: `rfc-status-folder` (which refuses
+/// anything else) and `rfc promote` (which extracts the date, to write `Implemented (<version>) — accepted
+/// <date>` with the RFC's own date). Until this existed they read it by different rules -- the gate
+/// accepted any trailing prose and was *tested* to, while the cut refused it, and only the cut was run
+/// after the cut had begun. Attribution is prose and belongs on the `Tracks` or `Milestone` line.
+pub const ACCEPTED_LINE_PREFIX: &str = "**Status:** Accepted — accepted ";
+
+/// The date of an `Accepted` RFC's line 3, if (and only if) that line is exactly
+/// `**Status:** Accepted — accepted YYYY-MM-DD`. `line` is the line without its terminator. Pure.
+pub fn accepted_line_date(line: &str) -> Option<&str> {
+    line.strip_prefix(ACCEPTED_LINE_PREFIX)
+        .filter(|d| is_date(d))
+}
+
+/// RFC-0.55-004 B-R4 (E-164): the head of a handoff's inherited-status line (line 5), up to the state word.
+/// `rfc promote` rewrites everything after it, so this is the part both readers share.
+pub const HANDOFF_STATUS_HEAD: &str = "**Status:** inherited from the governing RFC (";
+
+/// Whether `line` -- line 5 of the handoff of an **`Accepted`** RFC, without its terminator -- is the form
+/// `rfc promote` reads: `**Status:** inherited from the governing RFC (Accepted, <anything>)`.
+///
+/// Measured before it was extended to the gate (RFC-0.55-004 B-R4): no instrument owned this line.
+/// `handoff-status` compares only the state *word* against the governing RFC's, so
+/// `… RFC — Accepted by the owner, 2026-12-05` passed the whole gate and was refused by the cut. Pure.
+pub fn accepted_handoff_line_ok(line: &str) -> bool {
+    line.strip_prefix(HANDOFF_STATUS_HEAD)
+        .is_some_and(|rest| rest.starts_with("Accepted, ") && rest.ends_with(')'))
+}
+
+/// `YYYY-MM-DD`: ten bytes, digits and two hyphens. Shape only; the calendar is not consulted.
+pub fn is_date(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 10
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b.iter()
+            .enumerate()
+            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+}
+
 /// The status keyword of `src` against an explicit vocabulary. Pure; this is what the tests and `rfc-policy`
 /// use.
 pub fn extract_status_keyword_in<'v>(src: &str, vocab: &'v Vocabulary) -> Option<&'v str> {

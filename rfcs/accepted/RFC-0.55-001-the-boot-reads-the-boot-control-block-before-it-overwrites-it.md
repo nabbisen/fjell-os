@@ -2,6 +2,7 @@
 
 **Status:** Accepted — accepted 2026-12-05
 **Milestone:** 0.55
+**Ships in:** 0.55
 **Tracks.** Scope `.git-exclude/handoff/scope-0.55.md`, items 1-3, 5 and 6 (items 4, 7 and 8 are companion work, not this RFC). The owner authorised proceeding on 2026-12-05 and **accepted this RFC the same day**. Scope item 4 — the audit-persistence correction — landed with the filing of **E-156** before acceptance; items 7 (the ADR) and 8 (host-side read-only inspection) are **not yet ruled on** and are not this RFC's.
 **Errata:** closes **E-157** — the boot-control write-before-read and its false marker, filed OPEN against this RFC — if its requirements are met. (D10 settles one other entry's disposition and the final section names one this RFC deliberately leaves standing; neither is claimed here.)
 **Touches (proposed):** `crates/formats/fjell-upgrade-format/src/lib.rs` (a `decode`, and nothing else of the format); `crates/services/fjell-init/src/main.rs` (the boot-control block, lines 728-744); `crates/services/fjell-bootctl/src/main.rs` (where its block comes from, line 87); a boot-control module beside `fjell-init/src/store_boot.rs`; `tests/qemu/profiles/` (one new profile); `crates/fjell-tools/src/staged_disk.rs` (a boot-control case); `tools/fjell-consistency-check/src/errata_tracking.rs` (the population).

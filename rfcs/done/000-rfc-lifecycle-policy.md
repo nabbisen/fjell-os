@@ -131,6 +131,14 @@ An RFC numbered **0.47-001 or later** carries the `Status`, `Milestone` and `Tra
 restored; as literal headings it is carried by 5 and 3 of 173 RFCs, and a list nearly every document violates
 is a permanent exception, not a rule. Earlier RFCs are not retro-applied; released records are not rewritten.
 
+**One header field is not advisory: `**Ships in:** <milestone>`** (RFC-0.55-004, E-163). An RFC in
+`rfcs/proposed/` or `rfcs/accepted/` carries it, and its **entire value is a bare milestone** (`0.56`),
+nothing else on the line. It names the milestone the RFC *ships in*, which is a different fact from the
+line it was written in, and `cargo xtask rfc promote` selects what to mark `Implemented` from it and from
+nothing else. **Unlike the items beside it, this one is enforced**: the `ships-in` subcheck of
+`consistency-check` fails an RFC in either folder whose field is absent or not exactly a bare milestone.
+`rfcs/done/` is not checked and not back-filled; the other items above stay advisory.
+
 ## Folder layout
 
 The recommended structure is **four folders**, three of which

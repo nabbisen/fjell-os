@@ -2,6 +2,7 @@
 
 **Status:** Accepted — accepted 2026-12-05
 **Milestone:** 0.55
+**Ships in:** 0.55
 **Tracks.** Scope `.git-exclude/handoff/scope-0.55.md`, items 6 and 8. Both were put to the owner with the evidence below and **both were accepted on 2026-12-05**; neither is a recommendation this RFC is still asking for. Item 7 (the ADR) is **not** in this RFC — see *Not in this RFC*.
 **Errata:** closes **E-152** if item A's requirements are met. Nothing else.
 **Touches (proposed):** A — `crates/fjell-tools/src/release_preflight.rs`; `docs/src/releasing/v1-limitations.md` (row 36). B — a new read-only command in `crates/fjell-tools`; `crates/formats/fjell-upgrade-format/src/lib.rs` (a read-only source shape, if `decode`'s landing did not already give one); one documentation page.

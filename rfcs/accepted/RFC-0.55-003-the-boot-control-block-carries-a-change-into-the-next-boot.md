@@ -5,6 +5,7 @@
 deliberately not in the 0.55 cut — so this RFC is **not promoted at the 0.55 cut**, though its filename
 matches that milestone's number (E-163). **D1-D9 were accepted as written by the owner on 2026-12-05**, the
 same day the scheduling was ruled; line 3 carries the date in the mechanical form the cut tool reads.
+**Ships in:** 0.56
 **Author:** architect
 **Errata:** closes nothing on its own. **E-160** is not a prerequisite of this line, it is its foundation (D2).
 

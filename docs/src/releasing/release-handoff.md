@@ -127,17 +127,21 @@ failure, and five of them **look like success at the moment they happen**.
    green both times; this subcheck is what stops the third time, and a release
    is exactly when it must bite.)*
 
-## 0.1.1 `rfc promote` selects by filename, not by the milestone an RFC declares
+## 0.1.1 `rfc promote` selects by the declared `**Ships in:**` field
 
-**Standing, because it has now been wrong in both directions.** `cargo xtask rfc promote <version>`
-chooses what to mark `Implemented` with a filename prefix (`rfc_promote.rs:413`, `:431`). An RFC's number
-names **the line it was written in**; the milestone it **ships in** is a separate fact, stated on its
-`**Milestone:**` header line, which the tool does not read.
+**Standing, because selecting by filename was wrong in both directions.** An RFC's number names **the
+line it was written in**; the milestone it **ships in** is a separate fact, and the two have diverged
+twice. RFC-0.34-001, -002 and -003 shipped in **0.33.0**, where a filename match **missed** them and the
+move was done by hand. RFC-0.55-003 was written in 0.55 and ships in 0.56 with nothing built, and a
+filename match **included** it (**E-163**). Since RFC-0.55-004, `cargo xtask rfc promote <version>` reads
+each RFC's `**Ships in:** <milestone>` header field and **nothing else**: not the filename's number, and
+not the prose `**Milestone:**` line, which stays narrative and is read by no instrument.
 
-- RFC-0.34-001, -002 and -003 shipped in **0.33.0**, where the prefix match **missed** them and the move
-  was done by hand.
-- At 0.55, RFC-0.55-003 declares `**Milestone:** 0.56, its first line` and has no implementation, and the
-  prefix match **includes** it. **E-163.**
+**The tool reads the field, and the gate holds the field.** The `ships-in` subcheck of
+`consistency-check` fails any RFC in `proposed/` or `accepted/` whose field is absent or is not exactly a
+bare milestone, on every run, so a malformed value is refused when it is written and not at a cut. The
+tool and the subcheck call one parser. A file whose field is missing or malformed makes the tool refuse
+and name it; it does not fall back to the filename.
 
 **So, before task 1, every cut:** run
 
@@ -145,17 +149,22 @@ names **the line it was written in**; the milestone it **ships in** is a separat
 cargo xtask rfc promote <version> --dry-run   # writes nothing
 ```
 
-and read the list it prints against each named RFC's `**Milestone:**` line. **A file whose number matches
-the version but whose milestone names another one must not be promoted.**
+and **read the list of RFCs it names**. It is the set of RFCs declaring this release's milestone, and it
+should be exactly the RFCs the release's line implemented. **A dry-run list that surprises you means a
+`**Ships in:**` field is wrong. Stop and escalate (§0)** — do not edit a field to make the list come out,
+and do not reach for the by-hand path on your own judgement.
 
-**The tool cannot express that, and its refusal will invite you to make the wrong thing possible.** It is
-all-or-nothing, so one such file means the only outcomes available are *mark an unbuilt RFC Implemented* or
-*refuse for ever*. The refusal **lists what to supply** — an `**Evidence:**` line, a handoff directory —
-both missing for the honest reason that nothing was built. Supplying them clears the refusal, publishes a
-false `Implemented` claim, and **passes every gate**, because no instrument reads an `Evidence:` line
-against the thing it claims. **Clearing a refusal item by item is not the same as satisfying it.** If the
-dry-run lists a file that should not ship, stop and escalate (§0) — do not resolve it in a commit, and do
-not reach for the by-hand path on your own judgement.
+**Read the printed list, not the exit status.** The tool may still refuse for reasons that are the cut's
+own work: an RFC from 0.45 on needs an `**Evidence:**` line that resolves, and supplying those from real
+markers is a task of the cut. That refusal names the RFCs it concerns, which is how you read the list.
+
+**The refusal will invite you to make a wrong thing possible, and the rule is unchanged.** The tool is
+all-or-nothing. If its list ever names an RFC that nothing implemented, the refusal asks for an
+`**Evidence:**` line and a handoff directory, both missing for the honest reason that nothing was built.
+Supplying them clears the refusal, publishes a false `Implemented` claim, and **passes every gate**,
+because no instrument reads an `Evidence:` line against the thing it claims. **Clearing a refusal item by
+item is not the same as satisfying it.** The field exists so that an unbuilt RFC is never on the list; if
+one is, the field is wrong, and that is an escalation.
 
 ## 0.2 Settled — do not re-open
 

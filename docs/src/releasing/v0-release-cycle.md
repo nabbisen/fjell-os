@@ -544,8 +544,10 @@ cargo xtask rfc promote 0.43.0 --dry-run   # prints exactly what it would change
 cargo xtask rfc promote 0.43.0             # does it
 ```
 
-`<version>` is the full release version; it matches `rfcs/accepted/RFC-0.43-NNN-*.md` and is
-written into each RFC's `Implemented (<version>)` status and the README's `Shipped` column.
+`<version>` is the full release version. It selects the RFCs in `rfcs/accepted/` whose
+**`**Ships in:** <milestone>`** header field is that version's milestone (`0.43.0` and a later
+`0.43.1` both mean `0.43`) — **not** by the number in the filename (RFC-0.55-004, E-163) — and
+is written into each RFC's `Implemented (<version>)` status and the README's `Shipped` column.
 The command is **all-or-nothing** — if any task cannot be derived for any RFC it changes nothing
 and lists every reason — and it **does not touch the git index**: it renames with the filesystem
 (not `git mv`) and prints the complete list of changed paths, **old and new**, for you to stage
@@ -564,8 +566,13 @@ elsewhere first if it should be kept.
 **The five tasks it performs — kept written down, so the shape of the move survives the tool
 and can be done by hand if the tool is unavailable:**
 
-1. move `rfcs/accepted/RFC-<ver>-*.md` to `rfcs/done/` (the folder is the source of truth) —
-   with a plain rename, **then stage explicitly**, not `git mv` followed by edits;
+1. move each `rfcs/accepted/RFC-*.md` whose **declared `**Ships in:**` field** is this release's
+   milestone to `rfcs/done/` (the folder is the source of truth) — selection is by that field,
+   **not** by the number in the filename, which names the line an RFC was *written* in: RFC-0.34-001,
+   -002 and -003 shipped in 0.33.0 and a filename match missed them, and RFC-0.55-003 was written in
+   0.55 and ships in 0.56 and a filename match included it. The `ships-in` subcheck holds the field
+   on every RFC in `proposed/` and `accepted/`. Move with a plain rename, **then stage explicitly**,
+   not `git mv` followed by edits;
 2. each RFC's line 3, `**Status:** Accepted — accepted <date>` →
    `**Status:** Implemented (<version>) — accepted <date>`, keeping its own accepted date;
 3. each `rfcs/handoffs/<RFC>/implementation-handoff.md` line 3 — the governing-RFC **link**,

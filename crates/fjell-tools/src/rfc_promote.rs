@@ -4,7 +4,9 @@
 //! **five tasks** that used to be performed by hand, and a partial hand-performance is what
 //! put three renames in history without their `Status:` edits (`a130ace`, fixed by `fe30ad6`):
 //!
-//!   1. each `rfcs/accepted/RFC-<milestone>-NNN-*.md` moves to `rfcs/done/`;
+//!   1. each `rfcs/accepted/RFC-*.md` whose `**Ships in:**` field names the release's milestone moves to
+//!      `rfcs/done/` (RFC-0.55-004: selected by the declared field, **not** by the filename's number,
+//!      which names the line an RFC was written in -- see `ships`);
 //!   2. that file's **line 3**, `**Status:** Accepted — accepted <date>`, becomes
 //!      `**Status:** Implemented (<version>) — accepted <date>`, keeping its own date;
 //!   3. its handoff's **line 3** governing-RFC link, `../../accepted/` -> `../../done/`;
@@ -43,6 +45,10 @@ use fjell_consistency_check::readme_counts::{
     ACCEPTED_DIR, DONE_DIR, FolderCounts, NON_RFC_FILES, count_folders, disagreements,
 };
 use fjell_consistency_check::rfc_evidence::{FsWorld, promotion_problems};
+use fjell_consistency_check::ships_in;
+use fjell_consistency_check::status::{
+    HANDOFF_STATUS_HEAD, accepted_handoff_line_ok, accepted_line_date,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -123,6 +129,47 @@ fn milestone_of(version: &str) -> Result<String, String> {
     Ok(format!("{}.{}", parts[0], parts[1]))
 }
 
+// ── Which RFCs ship in this release ──────────────────────────────────────────
+
+/// RFC-0.55-004 (E-163): what `**Ships in:**` says about one accepted RFC, against the release's
+/// milestone. **The filename's number is not consulted** -- it names the line an RFC was written in, which
+/// has diverged from where it ships in both directions (RFC-0.34-00x shipped in 0.33.0; RFC-0.55-003 is
+/// written in 0.55 and ships in 0.56). No prose is parsed and there is no fallback: a missing or malformed
+/// field is its own answer, so the caller refuses and names the file.
+enum Ships {
+    /// The field names this release's milestone.
+    Here,
+    /// The field names another milestone.
+    Elsewhere,
+    /// The field is absent or not a bare milestone (`ships-in` makes this unreachable on a clean tree).
+    Unreadable(ships_in::ShipsInProblem),
+}
+
+fn ships(text: &str, milestone: &str) -> Ships {
+    match ships_in::declared(text) {
+        Ok(m) if m == milestone => Ships::Here,
+        Ok(_) => Ships::Elsewhere,
+        Err(e) => Ships::Unreadable(e),
+    }
+}
+
+/// `RFC-<milestone>-NNN-<slug>.md` -> `("<milestone>", "NNN")`: what an RFC *file* is, by name. The number
+/// is the README's id column (`0.55-003`) and nothing more -- not a release.
+fn rfc_file_id(name: &str) -> Option<(&str, &str)> {
+    let rest = name.strip_prefix("RFC-")?;
+    if !name.ends_with(".md") {
+        return None;
+    }
+    let (written_in, rest) = rest.split_once('-')?;
+    let is_milestone = matches!(
+        fjell_consistency_check::errata::classify_tracking(written_in),
+        fjell_consistency_check::errata::Tracking::Milestone(_)
+    );
+    let nnn = rest.split('-').next()?;
+    (is_milestone && nnn.len() == 3 && nnn.bytes().all(|b| b.is_ascii_digit()))
+        .then_some((written_in, nnn))
+}
+
 // ── Small text helpers (line-preserving) ─────────────────────────────────────
 
 fn lines_keep(src: &str) -> Vec<String> {
@@ -138,16 +185,6 @@ fn split_eol(line: &str) -> (&str, &str) {
         },
         None => (line, ""),
     }
-}
-
-fn is_date(s: &str) -> bool {
-    let b = s.as_bytes();
-    b.len() == 10
-        && b[4] == b'-'
-        && b[7] == b'-'
-        && b.iter()
-            .enumerate()
-            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
 }
 
 /// Parse a table row into exactly `n` trimmed cells.
@@ -410,7 +447,6 @@ fn edit_readme(
 /// Derive the whole promotion, or every reason it cannot be done. Pure: reads only `tree`.
 pub fn plan_promotion(version: &str, tree: &Tree) -> Result<Plan, Vec<String>> {
     let milestone = milestone_of(version).map_err(|e| vec![e])?;
-    let prefix = format!("RFC-{milestone}-");
     let mut why: Vec<String> = Vec::new();
 
     // The tree must already agree with itself: building on a tree `doc-counts` rejects would
@@ -423,24 +459,31 @@ pub fn plan_promotion(version: &str, tree: &Tree) -> Result<Plan, Vec<String>> {
         ));
     }
 
-    // R3: which RFCs?
-    let mut matching: Vec<&(String, String)> = tree
-        .accepted
-        .iter()
-        .filter(|(name, _)| {
-            name.starts_with(&prefix)
-                && name.ends_with(".md")
-                && name[prefix.len()..]
-                    .split('-')
-                    .next()
-                    .is_some_and(|n| n.len() == 3 && n.bytes().all(|b| b.is_ascii_digit()))
-        })
-        .collect();
+    // R3 / RFC-0.55-004 A-R3: which RFCs? Files in accepted/ that are RFCs by *name*, then those whose
+    // declared `**Ships in:**` is this release's milestone. The filename's number is not compared to the
+    // version. A file whose field is absent or malformed is neither in nor out -- the tool cannot know --
+    // so it refuses and names it (A-D7: no fallback to the filename).
+    let mut matching: Vec<&(String, String)> = Vec::new();
+    for entry @ (name, text) in &tree.accepted {
+        if rfc_file_id(name).is_none() {
+            continue;
+        }
+        match ships(text, &milestone) {
+            Ships::Here => matching.push(entry),
+            Ships::Elsewhere => {}
+            Ships::Unreadable(e) => why.push(format!(
+                "{ACCEPTED_DIR}/{name}: cannot tell whether it ships in {milestone}: {e}. This tool \
+                does not fall back to the filename; the `ships-in` subcheck of `consistency-check` \
+                names the same file"
+            )),
+        }
+    }
     matching.sort_by(|a, b| a.0.cmp(&b.0));
     if matching.is_empty() {
         why.push(format!(
-            "rfcs/accepted/ holds no RFC for milestone {milestone} (no file named \
-            `{prefix}NNN-*.md`); nothing to promote"
+            "rfcs/accepted/ holds no RFC for milestone {milestone} (none declares \
+            `{} {milestone}`); nothing to promote",
+            ships_in::FIELD
         ));
         return Err(why);
     }
@@ -452,8 +495,10 @@ pub fn plan_promotion(version: &str, tree: &Tree) -> Result<Plan, Vec<String>> {
 
     for (name, text) in matching {
         let stem = name.trim_end_matches(".md");
-        // "RFC-0.43-001-slug" -> "0.43-001" (the README's id column)
-        let id = format!("{milestone}-{}", &name[prefix.len()..prefix.len() + 3]);
+        // "RFC-0.43-001-slug" -> "0.43-001" (the README's id column). That is the line the RFC was
+        // *written* in; it is not necessarily `milestone`, which is where it ships.
+        let (written_in, nnn) = rfc_file_id(name).expect("selected files have an RFC name");
+        let id = format!("{written_in}-{nnn}");
         let from = format!("{ACCEPTED_DIR}/{name}");
         let to = format!("{DONE_DIR}/{name}");
 
@@ -487,10 +532,9 @@ pub fn plan_promotion(version: &str, tree: &Tree) -> Result<Plan, Vec<String>> {
                 rfc_ok = false;
             }
             Some(l3) => {
-                let date = l3
-                    .strip_prefix("**Status:** Accepted — accepted ")
-                    .filter(|d| is_date(d));
-                match date {
+                // The one parse of this line: `consistency-check`'s `rfc-status-folder` calls the same
+                // function (RFC-0.55-004 B-R2), so the gate cannot accept what this refuses.
+                match accepted_line_date(&l3) {
                     Some(d) => {
                         let new = format!("**Status:** Implemented ({version}) — accepted {d}");
                         let eol = split_eol(&rfc_lines[2]).1.to_string();
@@ -541,13 +585,9 @@ pub fn plan_promotion(version: &str, tree: &Tree) -> Result<Plan, Vec<String>> {
                 }
                 // line 5: the inherited status
                 match hl.get(4).map(|l| split_eol(l).0.to_string()) {
-                    Some(l5)
-                        if l5.starts_with(
-                            "**Status:** inherited from the governing RFC (Accepted, ",
-                        ) && l5.ends_with(')') =>
-                    {
-                        let head = "**Status:** inherited from the governing RFC (";
-                        let new = format!("{head}Implemented, {version})");
+                    // The one parse of this line (`handoff-status` calls the same function: B-R4).
+                    Some(l5) if accepted_handoff_line_ok(&l5) => {
+                        let new = format!("{HANDOFF_STATUS_HEAD}Implemented, {version})");
                         let eol = split_eol(&hl[4]).1.to_string();
                         report.push(format!("    line 5: {l5}\n         -> {new}"));
                         hl[4] = format!("{new}{eol}");
@@ -751,9 +791,14 @@ pub fn load_tree_in(root: &Path, milestone: &str) -> Result<Tree, String> {
             .map_err(|e| format!("cannot read {ACCEPTED_DIR}/{name}: {e}"))?;
         accepted.push((name, text));
     }
-    let prefix = format!("RFC-{milestone}-");
+    // The RFCs this release promotes -- the planner's own selection (`ships`), so what is loaded is
+    // what is planned. One whose field is unreadable is loaded for nothing: the planner refuses it.
+    let shipping: Vec<&(String, String)> = accepted
+        .iter()
+        .filter(|(n, t)| rfc_file_id(n).is_some() && matches!(ships(t, milestone), Ships::Here))
+        .collect();
     let mut handoffs = BTreeMap::new();
-    for (name, _) in accepted.iter().filter(|(n, _)| n.starts_with(&prefix)) {
+    for (name, _) in &shipping {
         let stem = name.trim_end_matches(".md").to_string();
         let p = root
             .join(HANDOFFS_DIR)
@@ -768,7 +813,7 @@ pub fn load_tree_in(root: &Path, milestone: &str) -> Result<Tree, String> {
     // R6: ask the `rfc-evidence` gate's own function about each RFC about to become Implemented.
     let world = FsWorld::load(root);
     let mut evidence_problems = BTreeMap::new();
-    for (name, text) in accepted.iter().filter(|(n, _)| n.starts_with(&prefix)) {
+    for (name, text) in &shipping {
         let problems = promotion_problems(name, text, &world);
         if !problems.is_empty() {
             evidence_problems.insert(name.clone(), problems);
@@ -790,9 +835,10 @@ fn usage() -> ExitCode {
     eprintln!(
         "usage: cargo xtask rfc promote <version> [--dry-run]\n\
          \n\
-         <version> is the release version, e.g. 0.43.0: it matches RFC-0.43-NNN in rfcs/accepted/\n\
-         and is written into each promoted RFC's `Implemented (<version>)` status and the README's\n\
-         `Shipped` column. --dry-run prints exactly what would change and changes nothing."
+         <version> is the release version, e.g. 0.43.0: it selects the RFCs in rfcs/accepted/ whose\n\
+         `**Ships in:**` field is the milestone 0.43 (not by filename), and is written into each promoted\n\
+         RFC's `Implemented (<version>)` status and the README's `Shipped` column. --dry-run prints\n\
+         exactly what would change and changes nothing."
     );
     ExitCode::FAILURE
 }
@@ -911,7 +957,7 @@ mod tests {
     fn rfc(id: &str, date: &str) -> (String, String) {
         let name = format!("RFC-0.43-{id}-thing.md");
         let text = format!(
-            "# RFC-0.43-{id}: A thing\n\n**Status:** Accepted — accepted {date}\n**Milestone:** 0.43\nbody\n"
+            "# RFC-0.43-{id}: A thing\n\n**Status:** Accepted — accepted {date}\n**Milestone:** 0.43\n**Ships in:** 0.43\nbody\n"
         );
         (name, text)
     }
@@ -1067,7 +1113,7 @@ mod tests {
     fn rfc_other_milestone() -> (String, String) {
         (
             "RFC-0.44-001-thing.md".to_string(),
-            "# x\n\n**Status:** Accepted — accepted 2026-11-12\n".to_string(),
+            "# x\n\n**Status:** Accepted — accepted 2026-11-12\n**Ships in:** 0.44\n".to_string(),
         )
     }
 
@@ -1126,6 +1172,184 @@ mod tests {
                 e.iter().any(|r| r.contains("line 3 is not")),
                 "{bad}: {e:?}"
             );
+        }
+    }
+
+    // ── RFC-0.55-004 A-R6: what ships is the declared field, not the filename ─────────────────
+
+    /// An RFC *written in* the 0.43 line (its name says so) that *ships in* `ships`, with its handoff.
+    fn written_43_ships(id: &str, ships: &str) -> ((String, String), (String, String)) {
+        let (n, t) = rfc(id, "2026-11-12");
+        let t = t.replace("**Ships in:** 0.43", &format!("**Ships in:** {ships}"));
+        ((n, t), handoff(id))
+    }
+
+    /// A tree of the real shape: 001 ships here, 003 is accepted for the *next* line.
+    fn tree_001_here_003_next() -> Tree {
+        let mut t = tree(&["001"]);
+        let (r, h) = written_43_ships("003", "0.44");
+        t.accepted.push(r);
+        t.handoffs.insert(h.0, h.1);
+        t.counts.accepted_rfcs = 2;
+        t.readme = readme(&[("001", "E-9"), ("003", "E-9")], 10, Some(2));
+        t
+    }
+
+    /// `**Ships in:** 0.44` is not selected for 0.43.0, and is for 0.44.0 -- and the README id keeps the
+    /// number the file was *written* in (`0.43-003`), not the release it shipped in.
+    #[test]
+    fn a_field_naming_the_next_milestone_is_not_selected_now_and_is_next() {
+        let t = tree_001_here_003_next();
+        let p = plan_promotion("0.43.0", &t).expect("plans");
+        let moved: Vec<&str> = p.renames.iter().map(|r| r.from.as_str()).collect();
+        assert_eq!(moved, ["rfcs/accepted/RFC-0.43-001-thing.md"], "{moved:?}");
+        assert!(
+            p.changed_paths.iter().all(|c| !c.contains("RFC-0.43-003")),
+            "003 must not be touched at 0.43.0: {:?}",
+            p.changed_paths
+        );
+        let readme_after = &p
+            .edits
+            .iter()
+            .find(|e| e.path == README_PATH)
+            .unwrap()
+            .after;
+        assert!(
+            readme_after.contains("| 0.43-003 | [A thing](./accepted/RFC-0.43-003-thing.md)"),
+            "003's Accepted row stays"
+        );
+        assert!(readme_after.contains("## Accepted (accepted/) — 1 RFC\n"));
+
+        // and the other direction: at 0.44.0 it is the only one selected, though its name says 0.43
+        let p = plan_promotion("0.44.0", &t).expect("plans");
+        let moved: Vec<&str> = p.renames.iter().map(|r| r.from.as_str()).collect();
+        assert_eq!(moved, ["rfcs/accepted/RFC-0.43-003-thing.md"], "{moved:?}");
+        let after = p
+            .edits
+            .iter()
+            .find(|e| e.path == "rfcs/done/RFC-0.43-003-thing.md")
+            .unwrap();
+        assert!(
+            after
+                .after
+                .contains("**Status:** Implemented (0.44.0) — accepted 2026-11-12\n")
+        );
+        let readme_after = &p
+            .edits
+            .iter()
+            .find(|e| e.path == README_PATH)
+            .unwrap()
+            .after;
+        assert!(readme_after.contains(
+            "| 0.43-003 | [A thing](./done/RFC-0.43-003-thing.md) — tracks E-9 | 0.44.0 |"
+        ));
+    }
+
+    /// The other half of E-163, at the tool: a name that matches the release's milestone is not enough.
+    /// This is the live shape -- RFC-0.55-003 -- reduced to the fixture's numbers.
+    #[test]
+    fn a_filename_matching_the_release_is_not_selected_if_the_field_says_otherwise() {
+        let mut t = tree(&["001", "002"]);
+        for (_, text) in t.accepted.iter_mut() {
+            *text = text.replace("**Ships in:** 0.43", "**Ships in:** 0.44");
+        }
+        let e = plan_promotion("0.43.0", &t).unwrap_err();
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!(e[0].contains("no RFC for milestone 0.43"), "{e:?}");
+    }
+
+    /// No fallback to the filename (A-D7): an absent field refuses, naming the file -- and the same file
+    /// `ships-in` fails.
+    #[test]
+    fn an_absent_field_refuses_and_names_the_file_and_does_not_fall_back_to_the_name() {
+        let mut t = tree(&["001", "002"]);
+        t.accepted[1].1 = t.accepted[1].1.replace("**Ships in:** 0.43\n", "");
+        let e = refusals(&t);
+        assert!(
+            e.iter().any(|r| r.contains("RFC-0.43-002-thing.md")
+                && r.contains("cannot tell whether it ships in 0.43")
+                && r.contains("has no `**Ships in:**` line")),
+            "{e:?}"
+        );
+        assert!(
+            !e.iter().any(|r| r.contains("RFC-0.43-001-thing.md")),
+            "the well-formed neighbour is not blamed: {e:?}"
+        );
+        // and `ships-in` fails the same file
+        let msgs = ships_in::problems(&[("RFC-0.43-002-thing.md", &t.accepted[1].1)]);
+        assert_eq!(msgs.len(), 1, "{msgs:?}");
+    }
+
+    /// `**Milestone:**` is no substitute for the field (A-D5): a file carrying only the old line, however
+    /// clean, is refused rather than read.
+    #[test]
+    fn the_milestone_line_is_not_a_fallback() {
+        let mut t = tree(&["001"]);
+        t.accepted[0].1 = t.accepted[0].1.replace("**Ships in:** 0.43\n", "");
+        assert!(t.accepted[0].1.contains("**Milestone:** 0.43"));
+        let e = refusals(&t);
+        assert!(
+            e.iter().any(|r| r.contains("has no `**Ships in:**` line")),
+            "{e:?}"
+        );
+    }
+
+    /// A-D3's table: every prose value makes the tool refuse (naming the file) **and** fails the subcheck's
+    /// judgement -- the two read one parser, so the one cannot accept what the other refuses.
+    #[test]
+    fn every_prose_row_refuses_the_tool_and_fails_the_subcheck() {
+        for value in ships_in::A_D3_PROSE_ROWS
+            .iter()
+            .chain(["", "0.43 ", "v0.43", "0.43.0", "**0.43**", "unscheduled"].iter())
+        {
+            let mut t = tree(&["001"]);
+            t.accepted[0].1 = t.accepted[0]
+                .1
+                .replace("**Ships in:** 0.43\n", &format!("**Ships in:** {value}\n"));
+            let e = refusals(&t);
+            assert!(
+                e.iter().any(|r| r.contains("RFC-0.43-001-thing.md")
+                    && r.contains("cannot tell whether it ships in 0.43")),
+                "{value:?}: {e:?}"
+            );
+            let msgs = ships_in::problems(&[("RFC-0.43-001-thing.md", &t.accepted[0].1)]);
+            assert_eq!(msgs.len(), 1, "{value:?}: {msgs:?}");
+        }
+    }
+
+    /// A malformed field in a file that is *not* this release's still refuses: the tool cannot know it is
+    /// not this release's, and guessing from the name is what E-163 was.
+    #[test]
+    fn a_malformed_field_refuses_even_when_the_name_is_another_milestone() {
+        let mut t = tree(&["001"]);
+        t.accepted.push((
+            "RFC-0.44-001-thing.md".to_string(),
+            "# x\n\n**Status:** Accepted — accepted 2026-11-12\n**Ships in:** 0.43 line; ships in 0.44\n".to_string(),
+        ));
+        t.counts.accepted_rfcs = 2;
+        let e = refusals(&t);
+        assert!(
+            e.iter().any(|r| r.contains("RFC-0.44-001-thing.md")),
+            "{e:?}"
+        );
+    }
+
+    /// The RFC name pattern still says what an RFC *is*: the keeper README and stray files are not read.
+    #[test]
+    fn what_is_an_rfc_is_decided_by_name() {
+        assert_eq!(rfc_file_id("RFC-0.55-003-slug.md"), Some(("0.55", "003")));
+        assert_eq!(rfc_file_id("RFC-1.0-012-x.md"), Some(("1.0", "012")));
+        for not in [
+            "README.md",
+            "RFC-0.55-03-slug.md",
+            "RFC-0.55-0031-slug.md",
+            "RFC-0.55-003-slug.txt",
+            "RFC-v0.22-001-slug.md",
+            "RFC-0.55.1-003-slug.md",
+            "rfc-0.55-003-slug.md",
+            "0.55-003.md",
+        ] {
+            assert_eq!(rfc_file_id(not), None, "{not}");
         }
     }
 
@@ -1463,7 +1687,7 @@ mod tests {
         fs::write(root.join("docs/real.md"), "real").unwrap();
         let rfc = |extra: &str| {
             format!(
-                "# RFC\n\n**Status:** Accepted — accepted 2026-11-12\n{extra}\n\n---\n\n## Body\n"
+                "# RFC\n\n**Status:** Accepted — accepted 2026-11-12\n**Ships in:** 0.45\n{extra}\n\n---\n\n## Body\n"
             )
         };
         for (n, extra) in [

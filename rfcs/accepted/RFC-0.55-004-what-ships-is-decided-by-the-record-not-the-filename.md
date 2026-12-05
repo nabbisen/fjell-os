@@ -2,6 +2,7 @@
 
 **Status:** Accepted — accepted 2026-12-05
 **Milestone:** 0.55
+**Ships in:** 0.55
 **Author:** architect
 **Errata:** closes **E-163** and **E-164** if its requirements are met. Both are OPEN and tracked by `0.55`, so
 **Gate 7 refuses the 0.55 tag until this lands.** Nothing else.
