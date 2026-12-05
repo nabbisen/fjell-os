@@ -64,7 +64,7 @@ pub mod said {
 
 /// Why a mirror gave no block, in words.
 fn why(fault: BcbSectorFault, out: &mut dyn Write) -> core::fmt::Result {
-    use BcbForeign::{SlotId, SlotState, Version};
+    use BcbForeign::{Confirmed, SlotId, SlotState, Tries, Version};
     match fault {
         BcbSectorFault::Unreadable => write!(out, "the device refused the read"),
         BcbSectorFault::Undecodable(BcbFault::Damaged(d)) => damage(d, out),
@@ -76,6 +76,18 @@ fn why(fault: BcbSectorFault, out: &mut dyn Write) -> core::fmt::Result {
         }
         BcbSectorFault::Undecodable(BcbFault::Foreign(SlotId { found })) => {
             write!(out, "slot {found}, which this reader does not define")
+        }
+        BcbSectorFault::Undecodable(BcbFault::Foreign(Confirmed { found })) => {
+            write!(
+                out,
+                "confirmed value {found}, which this version does not write"
+            )
+        }
+        BcbSectorFault::Undecodable(BcbFault::Foreign(Tries { remaining, allowed })) => {
+            write!(
+                out,
+                "{remaining} tries left of {allowed} allowed, which this version does not write"
+            )
         }
     }
 }

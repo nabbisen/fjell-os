@@ -234,10 +234,16 @@ impl BootControlBlock {
     ///
     /// Checked in this order: the magic; the version, so that a block of
     /// another version is reported as that and not as a checksum that was
-    /// never going to match; the CRC; and only then the bytes that name a slot
-    /// or a slot's state, so a field is not interpreted until the block that
-    /// carries it is known whole. `bytes` may be a whole sector: only the first
+    /// never going to match; the CRC; and only then what the fields mean, so a
+    /// field is not interpreted until the block that carries it is known whole:
+    /// each slot's state, then its `confirmed` and try counts, then the bytes
+    /// that name a slot. `bytes` may be a whole sector: only the first
     /// [`BCB_BYTES`] are read.
+    ///
+    /// **A whole block that no writer of this version could have produced is
+    /// refused as [`BcbFault::Foreign`]** (Amendment 1, A1-5): the CRC proves the
+    /// bytes arrived intact, not that this version wrote them. `tries_allowed`
+    /// itself may be any value.
     pub fn decode(bytes: &[u8]) -> Result<Self, BcbFault> {
         use BcbDamage::{BadCrc, BadMagic, Short};
         let b = bytes
@@ -264,17 +270,29 @@ impl BootControlBlock {
         if crc32(covered) != crc {
             return Err(BcbFault::Damaged(BadCrc));
         }
-        // The block is whole, so a byte this reader has no meaning for was
+        // The block is whole, so a value this reader has no meaning for was
         // written on purpose, by a writer it does not know.
-        let slot = |s: RawSlot| match SlotState::from_u8(s.state) {
-            Some(state) => Ok(SlotInfo {
+        let slot = |s: RawSlot| {
+            let foreign = |why| Err(BcbFault::Foreign(why));
+            let Some(state) = SlotState::from_u8(s.state) else {
+                return foreign(BcbForeign::SlotState { found: s.state });
+            };
+            if s.confirmed > 1 {
+                return foreign(BcbForeign::Confirmed { found: s.confirmed });
+            }
+            if s.remaining_tries > s.tries_allowed {
+                return foreign(BcbForeign::Tries {
+                    remaining: s.remaining_tries,
+                    allowed: s.tries_allowed,
+                });
+            }
+            Ok(SlotInfo {
                 state,
                 image_generation: s.image_generation,
                 confirmed: s.confirmed,
                 tries_allowed: s.tries_allowed,
                 remaining_tries: s.remaining_tries,
-            }),
-            None => Err(BcbFault::Foreign(BcbForeign::SlotState { found: s.state })),
+            })
         };
         let slot_a = slot(slot_a)?;
         let slot_b = slot(slot_b)?;
@@ -360,6 +378,10 @@ pub enum BcbForeign {
     SlotState { found: u8 },
     /// A whole block naming a slot this reader does not define.
     SlotId { found: u8 },
+    /// A whole block whose slot is neither confirmed (1) nor not (0).
+    Confirmed { found: u8 },
+    /// A whole block whose slot has more tries left than it is allowed.
+    Tries { remaining: u8, allowed: u8 },
 }
 
 /// One slot's fields as stored, before its state byte is given a meaning.

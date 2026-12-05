@@ -15,8 +15,9 @@
 use fjell_abi::lease::{RevokeOutcome, lease_revoke, lease_usable};
 use fjell_cap::rights::CapRights;
 use fjell_upgrade_format::{
-    BCB_BYTES, BcbDiskSelection, BcbMirror, BcbMirrorSelection, BootControlBlock, NO_CANDIDATE,
-    SlotInfo, SlotState, select_bcb_mirror, select_bcb_sectors,
+    BCB_BYTES, BcbDiskSelection, BcbFault, BcbForeign, BcbMirror, BcbMirrorSelection,
+    BootControlBlock, NO_CANDIDATE, SlotId, SlotInfo, SlotState, select_bcb_mirror,
+    select_bcb_sectors,
 };
 use proptest::prelude::*;
 
@@ -180,8 +181,10 @@ fn any_slot() -> impl Strategy<Value = SlotInfo> {
         Just(SlotState::Confirmed),
         Just(SlotState::Failed),
     ];
-    (state, any::<u64>(), any::<u8>(), any::<u8>(), any::<u8>()).prop_map(
-        |(state, image_generation, confirmed, tries_allowed, remaining_tries)| SlotInfo {
+    // `confirmed` is yes or no, and no slot has more tries left than it is allowed.
+    let tries = any::<u8>().prop_flat_map(|allowed| (Just(allowed), 0..=allowed));
+    (state, any::<u64>(), 0u8..2, tries).prop_map(
+        |(state, image_generation, confirmed, (tries_allowed, remaining_tries))| SlotInfo {
             state,
             image_generation,
             confirmed,
@@ -191,8 +194,22 @@ fn any_slot() -> impl Strategy<Value = SlotInfo> {
     )
 }
 
-/// Every sealed block the writer can produce: the slot fields name a slot (or, for
-/// the candidate, none), and every number is free.
+/// One step of the block's writer: `BootControlBlock::new`'s transitions (ADR-0009).
+fn step(b: &mut BootControlBlock, op: u8, generation: u64) {
+    let slot = if op & 0x10 == 0 { SlotId::A } else { SlotId::B };
+    // A refused transition changes nothing, so its result does not matter here.
+    let _ = match op % 5 {
+        0 => b.set_candidate(slot, generation),
+        1 => b.begin_boot().map(drop),
+        2 => b.confirm(),
+        3 => b.fail_health().map(drop),
+        _ => b.reboot().map(drop),
+    };
+}
+
+/// Every sealed block this version's fields allow: the slot fields name a slot (or,
+/// for the candidate, none), each slot's `confirmed` and tries are possible, and
+/// every other number is free.
 fn any_block() -> impl Strategy<Value = BootControlBlock> {
     let candidate = prop_oneof![Just(0u8), Just(1u8), Just(NO_CANDIDATE)];
     (
@@ -230,6 +247,56 @@ proptest! {
         let mut bytes = b.encode();
         bytes[byte] ^= 1 << bit;
         prop_assert!(BootControlBlock::decode(&bytes).is_err());
+    }
+
+    /// A1-5, the other direction: **no block the writer reaches is refused.** Any order of its
+    /// transitions, from a new block.
+    #[test]
+    fn prop_no_block_the_writer_reaches_is_refused(
+        first in any::<u64>(),
+        ops in prop::collection::vec((any::<u8>(), any::<u64>()), 0..64),
+    ) {
+        let mut b = BootControlBlock::new(first);
+        for (op, generation) in ops {
+            step(&mut b, op, generation);
+            b.seal();
+            prop_assert_eq!(BootControlBlock::decode(&b.encode()), Ok(b));
+        }
+    }
+
+    /// A1-5: both impossible shapes are refused, in either slot, **as foreign** -- so two such
+    /// mirrors, or one beside nothing, permit no writing.
+    #[test]
+    fn prop_an_impossible_slot_is_foreign(
+        b in any_block(),
+        in_b in any::<bool>(),
+        confirmed in 2u8..,
+        allowed in 0u8..u8::MAX,
+        over in any::<u8>(),
+    ) {
+        let remaining = allowed + 1 + over % (u8::MAX - allowed);
+        let spoil = |f: fn(&mut SlotInfo, u8, u8, u8)| {
+            let mut bad = b;
+            let slot = if in_b { &mut bad.slot_b } else { &mut bad.slot_a };
+            f(slot, confirmed, allowed, remaining);
+            bad.seal();
+            bad.encode()
+        };
+        let shapes = [
+            (spoil(|s, c, _, _| s.confirmed = c), BcbForeign::Confirmed { found: confirmed }),
+            (
+                spoil(|s, _, a, r| (s.tries_allowed, s.remaining_tries) = (a, r)),
+                BcbForeign::Tries { remaining, allowed },
+            ),
+        ];
+        for (bytes, why) in shapes {
+            prop_assert_eq!(BootControlBlock::decode(&bytes), Err(BcbFault::Foreign(why)));
+            for other in [bytes, [0u8; BCB_BYTES]] {
+                let got = select_bcb_sectors(Some(&bytes), Some(&other));
+                let unusable = matches!(got, BcbDiskSelection::Unusable { .. });
+                prop_assert!(unusable, "{:?}", got);
+            }
+        }
     }
 
     /// Over two decodable sectors the answer is `select_bcb_mirror`'s over the two blocks.

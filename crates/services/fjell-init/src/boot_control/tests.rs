@@ -58,6 +58,29 @@ fn another_version(r: &mut Rig, lba: u64) {
     plant(r, lba, &b);
 }
 
+/// One byte of a mirror replaced and its checksum recomputed: a whole block holding that byte.
+fn reseal_with(r: &mut Rig, lba: u64, at: usize, value: u8) {
+    let s = &mut r.disk.sectors[lba as usize];
+    s[at] = value;
+    let crc = crc32(&s[..45]).to_le_bytes();
+    s[45..49].copy_from_slice(&crc);
+}
+
+/// A1-5: what the console says of a block this version could not have written.
+#[test]
+fn an_impossible_block_is_reported_by_what_is_impossible_about_it() {
+    let mut r = holding(7);
+    reseal_with(&mut r, A, 30, 2);
+    reseal_with(&mut r, B, 32, 4);
+    let (_, out) = leaves_it(&mut r, "both impossible");
+    for line in [
+        "boot-control: mirror A: confirmed value 2, which this version does not write\n",
+        "boot-control: mirror B: 4 tries left of 3 allowed, which this version does not write\n",
+    ] {
+        assert!(out.contains(line), "{out}");
+    }
+}
+
 /// The lines of `out` that say what the boot did.
 fn claims(out: &str) -> Vec<&str> {
     out.lines()
@@ -197,7 +220,7 @@ fn two_damaged_mirrors_are_replaced_by_a_new_block() {
 #[test]
 fn nothing_is_written_over_what_was_not_understood_or_not_read() {
     type Case = (&'static str, fn(&mut Rig));
-    let cases: [Case; 6] = [
+    let cases: [Case; 8] = [
         ("both of another version", |r| {
             another_version(r, A);
             another_version(r, B);
@@ -212,10 +235,17 @@ fn nothing_is_written_over_what_was_not_understood_or_not_read() {
         }),
         ("an unknown slot state", |r| {
             for lba in [A, B] {
-                let s = &mut r.disk.sectors[lba as usize];
-                s[21] = 9; // slot A's state
-                let crc = crc32(&s[..45]).to_le_bytes();
-                s[45..49].copy_from_slice(&crc);
+                reseal_with(r, lba, 21, 9); // slot A's state
+            }
+        }),
+        ("a confirmed value no writer produces", |r| {
+            for lba in [A, B] {
+                reseal_with(r, lba, 30, 2); // slot A's `confirmed`
+            }
+        }),
+        ("more tries left than allowed", |r| {
+            for lba in [A, B] {
+                reseal_with(r, lba, 32, 4); // slot A's `remaining_tries`, of 3
             }
         }),
         ("neither sector readable", |r| r.disk.refuse_reads = true),

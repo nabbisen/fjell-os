@@ -53,6 +53,10 @@ const LAST_CONFIRMED_SLOT: usize = 19;
 const CANDIDATE_SLOT: usize = 20;
 const SLOT_A_STATE: usize = 21;
 const SLOT_B_STATE: usize = 33;
+// ...and, from each slot's state byte: its `confirmed`, `tries_allowed` and `remaining_tries`.
+const CONFIRMED: usize = 9;
+const TRIES_ALLOWED: usize = 10;
+const REMAINING_TRIES: usize = 11;
 
 const DAMAGED_MAGIC: BcbFault = BcbFault::Damaged(BcbDamage::BadMagic);
 
@@ -76,6 +80,13 @@ fn the_offsets_these_tests_use_are_the_formats() {
     assert_eq!(bytes[CANDIDATE_SLOT], SlotId::B as u8);
     assert_eq!(bytes[SLOT_A_STATE], SlotState::Confirmed.as_u8());
     assert_eq!(bytes[SLOT_B_STATE], SlotState::Candidate.as_u8());
+    // `busy` gives the two slots different numbers, so a wrong offset reads one.
+    for (slot, confirmed, allowed, remaining) in [(SLOT_A_STATE, 1, 5, 4), (SLOT_B_STATE, 0, 7, 2)]
+    {
+        assert_eq!(bytes[slot + CONFIRMED], confirmed);
+        assert_eq!(bytes[slot + TRIES_ALLOWED], allowed);
+        assert_eq!(bytes[slot + REMAINING_TRIES], remaining);
+    }
 }
 
 #[test]
@@ -169,6 +180,44 @@ fn a_slot_this_reader_does_not_define_is_foreign() {
     }
 }
 
+/// A1-5: a whole block of this version that no writer of it could have produced is
+/// **foreign** -- not damage, which would permit writing over it.
+#[test]
+fn a_confirmed_value_that_is_neither_yes_nor_no_is_foreign() {
+    for slot in [SLOT_A_STATE, SLOT_B_STATE] {
+        for found in [2u8, 0x80, 0xFF] {
+            assert_eq!(
+                BootControlBlock::decode(&resealed_with(slot + CONFIRMED, found)),
+                Err(BcbFault::Foreign(BcbForeign::Confirmed { found })),
+                "slot at {slot}"
+            );
+        }
+        for known in 0u8..2 {
+            assert!(BootControlBlock::decode(&resealed_with(slot + CONFIRMED, known)).is_ok());
+        }
+    }
+}
+
+#[test]
+fn more_tries_left_than_allowed_is_foreign() {
+    // `busy`'s slots are allowed 5 and 7.
+    for (slot, allowed) in [(SLOT_A_STATE, 5u8), (SLOT_B_STATE, 7)] {
+        for remaining in [allowed + 1, u8::MAX] {
+            assert_eq!(
+                BootControlBlock::decode(&resealed_with(slot + REMAINING_TRIES, remaining)),
+                Err(BcbFault::Foreign(BcbForeign::Tries { remaining, allowed })),
+                "slot at {slot}"
+            );
+        }
+        // All of them left, and none, are both blocks a writer produces.
+        for remaining in [allowed, 0] {
+            assert!(
+                BootControlBlock::decode(&resealed_with(slot + REMAINING_TRIES, remaining)).is_ok()
+            );
+        }
+    }
+}
+
 /// A field is given no meaning until the block that carries it is known whole.
 #[test]
 fn an_undefined_byte_under_a_bad_crc_is_damage() {
@@ -191,10 +240,12 @@ enum Held {
     OtherVersion,
     UnknownState,
     UnknownSlot,
+    ImpossibleConfirmed,
+    ImpossibleTries,
     Unreadable,
 }
 
-const EVERY: [Held; 8] = [
+const EVERY: [Held; 10] = [
     Held::Block(1),
     Held::Block(2),
     Held::Blank,
@@ -202,6 +253,8 @@ const EVERY: [Held; 8] = [
     Held::OtherVersion,
     Held::UnknownState,
     Held::UnknownSlot,
+    Held::ImpossibleConfirmed,
+    Held::ImpossibleTries,
     Held::Unreadable,
 ];
 
@@ -217,6 +270,8 @@ fn bytes_of(h: Held) -> Option<[u8; 512]> {
         Held::OtherVersion => sector(&resealed_with(8, 4)),
         Held::UnknownState => sector(&resealed_with(SLOT_A_STATE, 9)),
         Held::UnknownSlot => sector(&resealed_with(ACTIVE_SLOT, 9)),
+        Held::ImpossibleConfirmed => sector(&resealed_with(SLOT_A_STATE + CONFIRMED, 2)),
+        Held::ImpossibleTries => sector(&resealed_with(SLOT_B_STATE + REMAINING_TRIES, 8)),
         Held::Unreadable => return None,
     })
 }
