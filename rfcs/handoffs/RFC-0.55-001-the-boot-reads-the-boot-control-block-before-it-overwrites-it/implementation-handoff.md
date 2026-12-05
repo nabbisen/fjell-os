@@ -21,9 +21,11 @@ familiar and **three things about it are not**:
   **the decode it needs does not**: `BootControlBlock` has `encode`, `seal` and `is_valid` and **no
   `decode` at all**. You are writing the missing half of a format, and §0.1's first trap is how that
   goes wrong.
-* **One requirement is blocked on the owner and is not yours to unblock.** **R13** (E-152's
-  disposition) waits on a ruling the architect has asked for and not received. Land everything else;
-  leave R13 and say so in the review request. **Do not choose between the two dispositions.**
+* ~~**One requirement is blocked on the owner and is not yours to unblock.** **R13** (E-152's
+  disposition) waits on a ruling the architect has asked for and not received.~~ **Resolved
+  2026-12-05, before this line started: R13 is gone from your scope.** The owner ruled; the work moved
+  to **item A of RFC-0.55-002**, which has its own requirements. **Do not touch E-152, the release
+  preflight or `release.yml` on this line** — §4 lists it. Nothing in your five stages depends on it.
 * **The authority question is deliberately absent, and the RFC names it so it is declined once.** You
   are not adding any way to format a store, in the image or out of it. If a stage seems to need one,
   that is the escalation, not the design.
@@ -96,7 +98,9 @@ written is how a format acquires a second reader. **Stage 3 after stage 2, not m
 `BootControlBlock`, `SlotInfo`, `SlotState` or `SlotId` may change; if one does, stop.
 
 **R12 (`errata-tracking`'s population)** is host-only and may land at any point; it touches no
-prebuilt and no boot. **R13 is blocked** — see §0.
+prebuilt and no boot. **R13 is not yours** — see §0. Note what R12 is worth once E-152's tracking names
+an RFC rather than the shipped `0.54`: the restored population then has a real decision to be green on,
+so R12's value does not depend on R13 landing first, in either order.
 
 ## 2. Per-requirement notes
 
@@ -167,7 +171,9 @@ part of the value of this line.
   will eventually hold one. Not this line — D8.
 * **Back-filling a `**Version:**` line into a released record** — D9. Released records are not
   rewritten, by the rule that forbids moving a tag.
-* **Choosing E-152's disposition** — D10.
+* **Touching E-152, `release_preflight.rs` or `release.yml`** — that work is RFC-0.55-002 item A and
+  is not on this line. (The previous text here forbade *choosing E-152's disposition*; the owner has
+  since ruled, so the prohibition is now simply that the work is elsewhere.)
 * Renaming or editing `M6:` markers in historical evidence logs under `tests/qemu/artifacts/`.
   **Those are records.**
 

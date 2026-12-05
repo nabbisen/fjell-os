@@ -153,7 +153,13 @@ on one mirror.
 population** rather than passing with nothing to compare (D9).
 
 **R13.** E-152's register row is settled, with whichever disposition the owner rules (D10), and the
-check is green on the decision rather than on the absence of one.
+check is green on the decision rather than on the absence of one. ***Discharged 2026-12-05 — moved, not
+dropped.** The owner ruled the same day this RFC was accepted, and the work is **item A of
+RFC-0.55-002**, whose A-D1/A-D2 record the ruling and whose A-R1-A-R6 are the requirements. E-152's
+tracking now names that RFC rather than the shipped milestone `0.54`, so **D9's restored population has
+a decision to be green on**. **This RFC's implementer no longer holds R13** and is not choosing between
+the two dispositions; the superseding remedy, with the measured reason the filed one was wrong, is in
+E-152's body as a dated event.*
 
 ---
 

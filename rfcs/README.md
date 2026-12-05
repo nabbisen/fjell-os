@@ -567,11 +567,12 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — 1 RFC
+## Accepted (accepted/) — 2 RFCs
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
 | 0.55-001 | [The boot reads the boot-control block before it overwrites it](./accepted/RFC-0.55-001-the-boot-reads-the-boot-control-block-before-it-overwrites-it.md) | 0.55 |
+| 0.55-002 | [The small items said plainly](./accepted/RFC-0.55-002-the-small-items-said-plainly.md) | 0.55 |
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 
