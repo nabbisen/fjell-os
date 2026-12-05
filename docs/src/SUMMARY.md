@@ -190,6 +190,7 @@
 
 - [Trust Report](./dev/trust-report.md)
 - [Developer Modes](./dev/modes.md)
+- [Reading a node's image](./operations/reading-a-node-image.md)
 - [Fjell OS — Operator Recovery Guide](./operations/recovery-guide.md)
   - [Recovery Drill Attestation — DR Walkthrough v0.16](./operations/recovery-drills/v0.16-dr-walkthrough.md)
 - [Fjell OS — StarFive VisionFive 2 Deployment Guide](./deployment/starfive-visionfive2.md)

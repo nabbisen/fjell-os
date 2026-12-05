@@ -9,17 +9,18 @@
 //! staging bug is then a failure with a name, not a missing marker. What this check cannot settle is what the **boot** does with such a
 //! disk: that is the profile's markers' to say.
 
-use fjell_store_format::recovery::{ReadFailed, SectorSource, Verdict, recover};
+use crate::disk_explain::{Image, boot_control_selection};
+use fjell_store_format::recovery::{SectorSource, Verdict, recover};
 use fjell_store_format::{
     LBA_BOOT_CTL_A_START, LBA_BOOT_CTL_B_START, LBA_LOG_START, LBA_SUPERBLOCK_A, LBA_SUPERBLOCK_B,
     RecordHeader, RecordKind, SECTOR_BYTES, StoreSuperblock,
 };
-use fjell_upgrade_format::{
-    BOOT_CONTROL_VERSION, BcbDiskSelection, BootControlBlock, SlotState, select_bcb_sectors,
-};
+use fjell_upgrade_format::{BOOT_CONTROL_VERSION, BcbDiskSelection, BootControlBlock, SlotState};
 use sha2::{Digest, Sha256};
-use std::fs::{File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write};
+#[cfg(test)]
+use std::fs::File;
+use std::fs::OpenOptions;
+use std::io::{Seek, SeekFrom, Write};
 use std::path::Path;
 
 type Sector = [u8; SECTOR_BYTES];
@@ -237,16 +238,6 @@ fn offset(lba: u64) -> SeekFrom {
     SeekFrom::Start(lba * SECTOR_BYTES as u64)
 }
 
-/// The image file as the policy's source of sectors.
-struct Image(File);
-
-impl SectorSource for Image {
-    fn read_sector(&mut self, lba: u64, out: &mut Sector) -> Result<(), ReadFailed> {
-        self.0.seek(offset(lba)).map_err(|_| ReadFailed)?;
-        self.0.read_exact(out).map_err(|_| ReadFailed)
-    }
-}
-
 /// Write `case`'s sectors into an existing image.
 fn write(image: &Path, case: &Case) -> std::io::Result<()> {
     let mut f = OpenOptions::new().write(true).open(image)?;
@@ -261,7 +252,7 @@ fn write(image: &Path, case: &Case) -> std::io::Result<()> {
 /// `Err`: why the run must not start.
 fn prove(image: &Path, case: &Case) -> Result<String, String> {
     let mut img =
-        Image(File::open(image).map_err(|e| format!("cannot read back {}: {e}", image.display()))?);
+        Image::open(image).map_err(|why| format!("cannot read back: {} {why}", image.display()))?;
     let (found, report) = match case.declared {
         Declared::Store(_) => {
             let found = recover(&mut img);
@@ -270,17 +261,7 @@ fn prove(image: &Path, case: &Case) -> Result<String, String> {
             (found.verdict().name().to_string(), report)
         }
         Declared::BootControl(_) => {
-            let mut a = [0u8; SECTOR_BYTES];
-            let mut b = [0u8; SECTOR_BYTES];
-            let a = img
-                .read_sector(LBA_BOOT_CTL_A_START, &mut a)
-                .is_ok()
-                .then_some(&a[..]);
-            let b = img
-                .read_sector(LBA_BOOT_CTL_B_START, &mut b)
-                .is_ok()
-                .then_some(&b[..]);
-            let found = reading(&select_bcb_sectors(a, b));
+            let found = reading(&boot_control_selection(&mut img));
             let report = format!("boot-control selection: {found}\n");
             (found, report)
         }
@@ -327,4 +308,4 @@ pub(crate) fn stage(image: &Path, name: &str) -> Result<String, String> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

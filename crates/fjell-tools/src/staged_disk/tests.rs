@@ -9,10 +9,10 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 /// A blank image as the runner makes one, gone again when the test ends.
-struct Blank(PathBuf);
+pub(crate) struct Blank(pub(crate) PathBuf);
 
 impl Blank {
-    fn new(tag: &str) -> Self {
+    pub(crate) fn new(tag: &str) -> Self {
         let path =
             std::env::temp_dir().join(format!("fjell-staged-{}-{tag}.img", std::process::id()));
         File::create(&path)
@@ -97,12 +97,12 @@ fn the_record_of_a_case_is_the_same_every_time() {
 }
 
 /// A staged image in memory, behind `storaged`'s own session.
-struct Node {
-    session: Session,
-    disk: Ram,
+pub(crate) struct Node {
+    pub(crate) session: Session,
+    pub(crate) disk: Ram,
 }
 
-struct Ram(Vec<Sector>);
+pub(crate) struct Ram(pub(crate) Vec<Sector>);
 
 impl BlockDevice for Ram {
     fn write_sector(&mut self, lba: u64, data: &Sector) -> bool {

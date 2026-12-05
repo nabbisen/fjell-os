@@ -48,6 +48,7 @@ mod cargo_metadata; // RFC-0.29-001: derived bare-metal crate set for test-all/C
 mod chain_head;
 mod dev; // RFC v0.9-005 developer workflow
 mod dev_modes;
+mod disk_explain; // RFC-0.55-002 item B: a node's image, read and not touched
 mod evidence; // RFC-0.27-004 evidence promotion
 mod fleet_demo;
 mod image_set; // RFC-0.38-001 R6: the independent host recomputation of the image-set digest
@@ -239,6 +240,7 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
+        Some("disk") => disk_explain::cmd_disk(&args[1..]),
         Some("trust-report") => trust_report::cmd_trust_report(&args[1..]),
         Some("callsite-audit") => callsite_audit::cmd_callsite_audit(),
         Some("package-release") => package_release::cmd_package_release(),
@@ -289,6 +291,7 @@ Build and boot:
   list-negative-categories
   qemu-log-check <log-file> <marker>
   boot-loop [--boots N] [--jobs J] [--drive-extra STR] [--kernel PATH] [--out DIR]
+  disk explain <image>           print the boot's own reports of a node image; reads it only (RFC-0.55-002)
   dev run --svc <name> --kernel <path>  (RFC v0.9-005)  |  dev lint <manifest.toml>  |  dev log-check ...
 
 Tests, audits and proofs:
