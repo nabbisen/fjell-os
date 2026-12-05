@@ -582,7 +582,7 @@ mid-milestone and blocked the cut.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
-| 0.55-003 | [The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner](./proposed/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot.md) | written in 0.55; **not proposed for the 0.55 cut** — the architect recommends it as 0.56's first line |
+| 0.55-003 | [The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner](./proposed/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot.md) | **0.56, first line** (owner, 2026-12-05); written in the 0.55 line. Design still under review |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 

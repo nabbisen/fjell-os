@@ -1,7 +1,8 @@
 # RFC-0.55-003: The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner
 
 **Status:** Proposed
-**Milestone:** written in the 0.55 line; **not proposed for the 0.55 cut** — see *Size and scheduling*
+**Milestone:** **0.56, its first line — DECIDED BY THE OWNER, 2026-12-05.** Written in the 0.55 line and
+deliberately not in the 0.55 cut. The **design is still `Proposed`**: the ruling settled *when*, not *whether*.
 **Author:** architect
 **Errata:** closes nothing on its own. **E-160** is not a prerequisite of this line, it is its foundation (D2).
 
@@ -153,9 +154,12 @@ markers. It also closes **E-160**, which is a register entry with a limitations 
 re-recorded, `health-fail` and `upgrade` are affected by D5, and R4 needs two new interruption cases. That
 is the largest QEMU bill of the 0.55 line's documents, and it is the reason to cut 0.55 first.
 
-**The architect's recommendation: schedule this as 0.56's first line**, ahead of the destruction record it
-unblocks. Three separate things are now bounded by its absence and each of them was discovered rather than
-predicted, which is the argument for doing it next rather than later.
+~~The architect's recommendation: schedule this as 0.56's first line~~ — **ACCEPTED BY THE OWNER,
+2026-12-05.** This is 0.56's first line, ahead of the destruction record it unblocks. Three separate things
+are now bounded by its absence and each was discovered rather than predicted, which was the argument for
+doing it next rather than later. **What is not yet ruled:** the design itself. This document stays in
+`proposed/` and D1-D9 are open to the owner's review and to an implementer's escalation — which, on this
+milestone's record, is where four of the architect's requirements per line have been found wrong.
 
 ## Reproduce
 
