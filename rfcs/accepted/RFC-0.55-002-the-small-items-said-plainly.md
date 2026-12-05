@@ -1,4 +1,4 @@
-# RFC-0.55-002: The small items said plainly — one function decides what an existing Release means, a node's image can be read without being touched, and a call-never-copy rule becomes a gate
+# RFC-0.55-002: The small items said plainly — one function decides what an existing Release means, a node's image can be read without being touched, and a second mirror selection becomes unwritable
 
 **Status:** Accepted — by the owner, 2026-12-05
 **Milestone:** 0.55
@@ -139,73 +139,134 @@ sed -n '143,152p' crates/fjell-tools/src/staged_disk.rs
 /usr/bin/grep -rn 'fn report' crates/formats/fjell-store-format/src/recovery.rs
 ```
 
-# C. The rule that `select_bcb_mirror` is called and never re-implemented becomes a gate
+# C. A second mirror selection becomes unwritable, and the heuristic that guarded the rule is retired
 
-*Added 2026-12-05, at RFC-0.55-001's round-1 review (its Amendment 1, A1-10). Dated, because this item did
-not exist when the owner accepted this RFC's A and B.*
+*Added 2026-12-05 at RFC-0.55-001's round-2 review, then **rewritten the same day** after the owner asked
+whether it met the project's design bar. It did not. The first version hardened `BCB-CALLSITE-001` from a
+WARN into a FAIL with a guard-owned allowlist; what is written below replaces that approach rather than
+amending it. The superseded text and why it failed are in the subsection at the end, kept because the
+reasoning is the point.*
 
 ## What is true now
 
-`BCB-CALLSITE-001` is the only instrument behind RFC 023's rule that the proved mirror selection is called
-rather than copied, and one of the five checks Gate 11 reports as *callsite conformance*. Until `ec90341`
-it scanned three directories that do not exist and silently skipped them (**E-159**), so it read no
-service at all. It is now correct and fails closed. **What remains is that a match is a WARN.**
+RFC 023's rule is that `select_bcb_mirror` — conformance-tested, property-tested and Verus-lemma-checked —
+is **called** and never re-implemented. The rule has only ever been held by `BCB-CALLSITE-001`, a text
+pattern over source, and the evidence on that instrument is now substantial and bad:
 
-RFC-0.55-001's mutation 2b measured the consequence: a **faithful** duplicate of the selection — separate
-code, identical behaviour — leaves every host test green and raises only the WARN. That is not a test gap.
-Two implementations that agree today are indistinguishable by behaviour, and diverge only when
-`select_bcb_mirror` changes, which is precisely the event the rule exists to survive. So the rule rests on
-a person reading output.
+* Its scan roots silently skipped three of four directories for an unknown number of releases (**E-159**).
+* Its pattern wanted `.valid` where the API is `is_valid()`/`decode`, so it could not have matched a real
+  duplicate even in the one root it read (**E-159**).
+* `.generation` is one of the most overloaded field names in this tree — capability slots in `fjell-cap`,
+  handles in `fjell-trust-provider`, records in `fjell-recovery-format` — so the pattern avoids a flood of
+  false positives only because its roots are narrow.
+* It now WARNs on `fjell-bootctl/src/lib.rs`, whose only `.generation` is inside the `writeln!` reporting
+  what `bootctl` decided with, and which contains **no generation comparison at all** — a true positive for
+  the pattern and a false positive for the rule.
+* A **faithful** duplicate leaves every host test green and raises only that WARN (RFC-0.55-001 mutation
+  2b), and a duplicate spelled without the literal `.generation` would not match at all.
+
+**And the measured fact that changes the answer.** Across the whole tree there is exactly **one** ordering
+comparison of a boot-control generation: `a.generation.cmp(&b.generation)` in `select_bcb_mirror`
+(`fjell-upgrade-format/src/lib.rs:472`). Outside that crate the field is read in exactly two production
+places, `fjell-bootctl/src/lib.rs:190` and `fjell-init/src/boot_control.rs:134`, and **both only print it**.
+The remaining uses are tests asserting equality against a literal.
 
 ## The decisions
 
-**C-D1. A match becomes a `[FAIL]`, not a WARN.** The rule is either enforced or it is advice.
+**C-D1. The rule is enforced by construction, not by detection.** `BootControlBlock::generation` becomes a
+newtype whose inner value is private and which exposes **no public ordering**. `select_bcb_mirror`, inside
+the crate, keeps the one comparison. Outside the crate a generation can be displayed and compared for
+equality and **cannot be ordered**, so a second generation-based selection is not a thing a reviewer must
+notice — it is a thing that does not compile.
 
-**C-D2. The legitimate references are an allowlist owned by the guard**, in the same file and the same
-shape as `ALLOWED_RAW_SYSCALL_SITES` for `SYSCALL-CALLSITE-001`: a `(file, enclosing function)` pair,
-checked in, with a reason beside each. The kernel's references to `BootControlBlock`'s fields are what the
-WARN was protecting; an allowlist names them once instead of excusing every match forever.
+**C-D2. The wire format does not move, and the layout does not move.** `generation` is written
+`c.u64("generation", …)` and read `r.u64()`, both inside the crate; a `#[repr(transparent)]` newtype over
+`u64` keeps every serialised byte and the `#[repr(C)]` layout identical. This is a Rust-surface change
+only. It is to be **shown, not asserted** — the frozen schema untouched and `BCB_BYTES` unchanged.
 
-**C-D3. An allowlist entry naming a site that no longer matches is itself a failure.** Otherwise the list
-becomes a record of sites that used to exist, and the guard's population drifts the way E-159's roots did.
+**C-D3. `BCB-CALLSITE-001` is retired, not hardened.** Once the property holds by construction the
+heuristic has no residual value: it cannot see a byte-level hand-rolled comparison (it never could), and
+in-crate code is the rule's authoritative home. Retiring it removes the standing WARN at its root, removes
+a hand-maintained list before it exists, and removes an instrument whose population and pattern have each
+already been wrong once.
 
-**C-D4. No new scan roots and no new pattern.** Both were settled by `ec90341`, which is proved by
-mutation. This item changes the verdict and nothing else.
+**C-D4. The retirement is recorded, with its reason, where a later reader will meet it.** A deleted check
+read as lost assurance is its own defect. `cmd_callsite_audit`'s doc comment, the gate's own description in
+`release-rehearsal`, and the register all say the rule moved from a heuristic to the type system and name
+the function that now holds it.
+
+**C-D5. No allowlist is introduced.** This is the decision the first version got wrong and it is recorded
+so it is not re-proposed. `SYSCALL-CALLSITE-001`'s allowlist enumerates **deliberate exceptions to a
+prohibition** — the list is the policy. `bootctl` printing a generation is not an exception to RFC 023's
+rule; it is a false positive. A list of *this is not actually a violation* entries teaches a reader to add
+entries instead of thinking, and it drifts, which is why the first version needed a second rule to detect
+its own list going stale. A workaround that needs a workaround is the shape this project's design bar
+refuses.
+
+**C-D6. `SlotInfo.image_generation` is out of scope.** It is a different field with different readers and
+no part of mirror selection. Naming it here would be specifying against a mechanism nobody has read, which
+is **E-158**'s cause.
 
 ## Requirements
 
-**C-R1.** A file under the scan roots matching `bcb_pattern_present`, and not on the allowlist, makes
-`callsite-audit` exit non-zero, with the path and the enclosing function named.
+**C-R1.** `BootControlBlock::generation` is a newtype with a private inner value, `#[repr(transparent)]`
+over `u64`, deriving no `PartialOrd` or `Ord` and exposing none publicly. `Display` is implemented, since
+the two production readers print it.
 
-**C-R2.** The allowlist's entries each carry a reason, and `cmd_callsite_audit`'s own doc comment says the
-verdict is a FAIL and where the exceptions are.
+**C-R2.** `select_bcb_mirror` is the only site in the workspace that orders two generations, and that is
+true **by compilation** rather than by a scan: the ordering capability is crate-private.
 
-**C-R3.** An allowlist entry whose site does not match is a failure naming that entry (C-D3).
+**C-R3.** The serialised block is byte-identical and `BCB_BYTES` is unchanged, shown by the round-trip and
+conformance tests passing untouched and by the frozen schema being unmodified.
 
-**C-R4.** The existing legitimate references are allowlisted — **as measured, not as assumed**: run the
-check with the verdict flipped to FAIL and allowlist what it actually names. **One is already known**, and
-is the reason this item's schedule changed: `(crates/services/fjell-bootctl/src/lib.rs, take)`, where the
-file's only `.generation` sits inside the `writeln!` that reports what `bootctl` decided with, and the file
-holds no generation comparison at all. Its reason goes in the list beside it.
+**C-R4.** `BCB-CALLSITE-001` is removed from `callsite_audit`, with its scan roots, pattern, tests and
+Gate 11 description. `callsite-audit` prints **no WARN in a passing run** — the condition that prompted
+this item.
 
-**C-R5.** `callsite-audit` prints no WARN that is expected in a passing run — the condition this item
-exists to remove. After C, a match is either allowlisted with a reason or a failure.
+**C-R5.** The retirement is recorded per C-D4, and the register carries an entry for it naming E-159 and
+the property that replaced the check.
+
+**C-R6.** Prebuilt digests are re-measured. A `#[repr(transparent)]` newtype should produce identical
+codegen; **should is not measured**, so `repro-check` decides, and any changed prebuilt is re-recorded in
+the same commit as the change that moved it.
 
 ## Negative cases — each a named RED
 
-1. A faithful duplicate of the selection in a service: **FAIL**, where today it is a WARN and every test
-   is green. This is mutation 2b, re-run against the new verdict.
-2. An allowlist entry for a file that no longer matches: **FAIL** by C-R3.
-3. A duplicate in a file that *is* allowlisted but in a different function: **FAIL** — the pair is
-   `(file, function)`, not the file.
-4. The allowlist emptied: the kernel's real references **FAIL**, which is the control proving C-R4
-   allowlisted something real rather than a list nobody needed.
+1. A second generation-based selection written in a service, faithful or not: **does not compile.** This is
+   mutation 2b, which was green on host before, and the result is now a compile error rather than a WARN —
+   so the mutation harness must record it as such and not as a RED test.
+2. A public `PartialOrd`, `Ord` or inner-value accessor added to the newtype: **RED** by a test over the
+   type's public surface, since that single addition restores the whole hazard.
+3. The serialised bytes changed: **RED** by the round-trip and conformance tests, and visible as a changed
+   frozen schema.
+4. `callsite-audit` emitting any WARN in a passing run: **RED** by C-R4's own check.
+
+## What the first version of this item said, and why it was wrong
+
+It proposed making a `BCB-CALLSITE-001` match a `[FAIL]` with a guard-owned allowlist of
+`(file, function)` pairs, plus a rule that an allowlist entry naming a site that no longer matches is
+itself a failure. Two things were wrong with it.
+
+**It kept a workaround in the architecture.** The allowlist existed because the pattern cannot express the
+rule — it cannot tell *reads the generation to report it* from *reads it to decide* — so the list was a
+crutch for a weak detector rather than a statement of policy, and the staleness rule was a workaround for
+the workaround.
+
+**It contradicted a ruling made one document earlier.** RFC-0.55-001 A2-4 holds that a text match over
+source is a tripwire and not a proof, and names the QEMU tier as the instrument of record for a
+closely related property. Promoting the same kind of text match into a build-blocking gate would have given
+it an authority that ruling denies it. **A FAIL that can be spelled around is worse than a WARN that can,
+because it looks like a guarantee** — which fails the bar about output a reader cannot misread, on the
+project's own maintainers.
+
+Both faults have one cause, and it is the cause **E-158** records: a shape was copied from
+`SYSCALL-CALLSITE-001` without checking whether the thing being listed was the same kind of thing.
 
 ## Order
 
 **A may land at any time** — it is host-only, touches no prebuilt and no boot, and depends on nothing in RFC-0.55-001.
 
-**C is recommended to the owner as required before the 0.55 cut** (RFC-0.55-001 A2-5), a change from *any time* when this item was added. `BCB-CALLSITE-001` now WARNs on `fjell-bootctl/src/lib.rs` on every run, correctly by its pattern and wrongly by its rule, while `callsite-audit` exits PASS and Gate 11 reports green: **a gate that prints an expected warning teaches a reader to ignore the real one**, and that is worse than no check. It remains host-only, touches no prebuilt and no boot, depends only on `ec90341`, and is the smallest of the three. The decision is the owner's.
+**C is recommended to the owner as required before the 0.55 cut** (RFC-0.55-001 A2-5), a change from *any time* when this item was added, and the recommendation survives the item's rewrite because the reason for it was never the remedy. `BCB-CALLSITE-001` WARNs on `fjell-bootctl/src/lib.rs` on every run, correctly by its pattern and wrongly by its rule, while `callsite-audit` exits PASS and Gate 11 reports green: **a gate that prints an expected warning teaches a reader to ignore the real one**, and that is worse than no check. C is no longer the smallest of the three — it changes a type in a format crate, touches two services and their tests, retires a gate, and may move prebuilt digests (C-R6). It is still host-only in the sense that no boot behaviour changes, and it depends on nothing but `ec90341`. **Two calls are the owner's:** whether C gates the cut at this larger size, and whether retiring a check is acceptable where the property it guarded moves into the type system (C-D3, C-D4). If the answer to the second is no, the WARN still has to go, and the remaining honest option is to make the check's output state plainly that it is a heuristic naming files for a person to confirm — weaker than C, and not what is recommended.
 
 **B lands after RFC-0.55-001 stage 5**, which is what makes its report complete (B-D1). Attempting it earlier yields a store-only instrument, which is the thing B-D1 refuses.
 
