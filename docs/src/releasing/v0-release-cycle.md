@@ -362,10 +362,14 @@ green having published nothing, and only that condition keeps it from publishing
 `ci` concluding on `main` (E-144) — because a tag pushed after CI finished must publish at once, and a tag pushed during CI must not wait. `verify` runs `cargo xtask release-preflight`, whose
 preconditions each **refuse**: the tag is a bare `MAJOR.MINOR.PATCH`; it equals the workspace version **at the tagged commit**;
 that commit is an ancestor of `main`; `CHANGELOG.md` has a non-empty `## [<v>] — ` section and `releases/<v>.md` exists
-(both read from the **tag's** tree, not the checkout of `main`); no Release exists yet; CI on that commit concluded `success` (**read once, never waited for** — E-144: a wait bound went stale at the cut where CI
+(both read from the **tag's** tree, not the checkout of `main`); whether a Release already exists can be told; CI on that commit concluded `success` (**read once, never waited for** — E-144: a wait bound went stale at the cut where CI
 passed it, so there is none; a run still in progress is **deferred**, the workflow ends green having published nothing, and its
 `workflow_run` trigger runs it again **when `ci` concludes for that commit**; a `ci` that concluded anything but `success` **refuses**, and
 nothing publishes); and no `v`-prefixed tag exists.
+
+**A Release that already exists is not a failure** (E-152, RFC-0.55-002). When both triggers run for one tag, the later one finds the
+Release made and ends green, saying `NOTHING TO DO` and that it published nothing — on the tag-push path as on the `workflow_run` path.
+It is not ready, so `publish` does not run. A precondition that refuses still refuses, Release or no Release.
 
 **It does not verify the tag's signature** (see *The signature is verified at the cut, not by the workflow*, below). The number
 **5** is deliberately absent from the list: it was a precondition, withdrawn before the first release, and the others keep their
@@ -404,8 +408,8 @@ push to `main` and change a committed key — and it would have repeated a step 
 the withdrawal.)*
 
 **A failed run is not a failed release.** The tag, the crates and the cut stand. A red `verify` job leaves **no Release and no
-half-state** (it writes nothing). Fix the cause and re-run the job — a re-run is safe, because precondition 6 refuses to
-duplicate. Delete and re-push the tag **only if the tag itself was wrong**; moving a tag is the owner's act, in the open. The
+half-state** (it writes nothing). Fix the cause and re-run the job — a re-run is safe, because a tag that already has a
+Release is never ready, so nothing is duplicated. Delete and re-push the tag **only if the tag itself was wrong**; moving a tag is the owner's act, in the open. The
 first time this goes red it will look like a failed release to whoever sees the email; it is not.
 
 **The first real fire is the owner's, and it is the only part not demonstrated in advance.** Everything else is: each

@@ -16,7 +16,7 @@
 //! | 3 | `CHANGELOG.md` has a non-empty `## [<v>] — ` section | the **tag's** tree |
 //! | 4 | `releases/<v>.md` exists and is non-empty | the **tag's** tree |
 //! | 5 | **withdrawn** (see below) -- the number is left so the others keep the numbers the cycle document and the workflow's output use | -- |
-//! | 6 | no Release already exists for the tag | `gh release view` |
+//! | 6 | whether a Release exists for the tag **can be told**. An existing one is not a refusal ([`Outcome::AlreadyPublished`], E-152); not knowing is | `gh release view` |
 //! | 7 | CI on the tagged commit concluded `success` -- **read once, never waited for** | `gh run list` |
 //! | 8 | no `v`-prefixed tag exists | `git tag -l 'v*'` |
 //!
@@ -36,6 +36,10 @@
 //! and its `workflow_run` trigger runs it again **when `ci` concludes for that commit** ([`resolve_release_tag`] finds the tag from the
 //! commit). *Deferred is not a pass*: [`judge`] returns [`Outcome::Ready`] only when no precondition refuses **and** CI is `Success`
 //! (or the dry run, which says it did not check). If CI never runs for a commit, nothing publishes and the notice says so.
+//!
+//! **An existing Release is nothing to do, on both triggers (E-152, RFC-0.55-002).** [`judge`] returns [`Outcome::AlreadyPublished`]: nothing is
+//! published, the run ends green, and `ready` is `false`. **`ready` is what keeps a Release from being duplicated or overwritten**, never the
+//! exit status. A precondition that refuses still refuses beside an existing Release.
 //!
 //! **What an unobtainable fact means.** In a real run, a fact that could not be read (no network, no `gh`) is a **failure**,
 //! never a pass. `--dry-run` marks the network facts (6, 7) *not checked*, says so, and still fails on everything it can read.
@@ -124,8 +128,8 @@ pub fn evaluate(f: &Facts) -> Vec<String> {
     }
     // 5: withdrawn (see the module comment). The numbers on either side are kept.
     match &f.release_exists {
-        Exists::No | Exists::NotChecked => {}
-        Exists::Yes => out.push(format!("6: a Release already exists for `{}` -- a re-run must not duplicate or overwrite it", f.tag)),
+        // `Yes` refuses nothing: [`judge`] answers it with [`Outcome::AlreadyPublished`].
+        Exists::No | Exists::Yes | Exists::NotChecked => {}
         Exists::Unknown(e) => out.push(format!("6: could not tell whether a Release exists ({e}); refusing rather than risking a duplicate")),
     }
     match &f.ci {
@@ -149,16 +153,22 @@ pub enum Outcome {
     Ready,
     /// Nothing refuses, but CI has not concluded: publish **nothing** now; the `workflow_run` trigger runs this again when it does.
     Deferred(String),
+    /// Nothing refuses, and a Release for this tag already exists: publish **nothing**; there is nothing left to do.
+    AlreadyPublished,
     /// At least one precondition refuses. Nothing is published, and the workflow run fails.
     Refused(Vec<String>),
 }
 
-/// The one place readiness is decided. **A refusal wins over a deferral** (a tag that is wrong stays wrong however CI ends), and
-/// **a deferral is never ready**.
+/// The one place readiness is decided, for both triggers. **A refusal wins over everything else** (a tag that is wrong stays wrong however
+/// CI ends, and whether or not it has a Release); **an existing Release wins over a deferral** (a deferral promises a later publish, and there
+/// will be none); **neither of the two is ever ready**.
 pub fn judge(f: &Facts) -> Outcome {
     let refused = evaluate(f);
     if !refused.is_empty() {
         return Outcome::Refused(refused);
+    }
+    if f.release_exists == Exists::Yes {
+        return Outcome::AlreadyPublished;
     }
     match &f.ci {
         Ci::Pending(why) => Outcome::Deferred(why.clone()),
@@ -410,9 +420,9 @@ fn write_output(key: &str, value: &str) {
 }
 
 /// A GitHub Actions annotation line when running under Actions, plain text otherwise.
-fn notice(msg: &str) {
+fn notice(title: &str, msg: &str) {
     if std::env::var("GITHUB_ACTIONS").as_deref() == Ok("true") {
-        println!("::notice title=release deferred::{msg}");
+        println!("::notice title={title}::{msg}");
     } else {
         println!("{msg}");
     }
@@ -421,9 +431,9 @@ fn notice(msg: &str) {
 /// `release-preflight <tag> [--dry-run] [--main <ref>]`, or `release-preflight --resolve <sha> [--main <ref>]`.
 ///
 /// The second form is the `workflow_run` trigger's: it knows the commit `ci` finished on, not a tag. It finds the bare release tag
-/// pointing there ([`resolve_release_tag`]); no tag is **nothing to do** (an ordinary `ci` run on `main`), and a tag whose Release
-/// already exists is **nothing to do** (it was published; this is a later `ci` run on the same commit). Exit 0 for ready, deferred and
-/// nothing-to-do; **exit 1 only for a refusal**. `ready=true` is written to `$GITHUB_OUTPUT` **only** when [`judge`] says [`Outcome::Ready`].
+/// pointing there ([`resolve_release_tag`]); no tag is **nothing to do** (an ordinary `ci` run on `main`). From a tag on, both forms are
+/// [`judge`]'s to answer. Exit 0 for ready, deferred, already published and nothing-to-do; **exit 1 for a refusal, a tag that could not be
+/// resolved, or a usage error**. `ready=true` is written to `$GITHUB_OUTPUT` **only** when [`judge`] says [`Outcome::Ready`].
 pub fn cmd_release_preflight(args: &[String]) -> ExitCode {
     let main_ref = args
         .windows(2)
@@ -484,16 +494,6 @@ pub fn cmd_release_preflight(args: &[String]) -> ExitCode {
         },
     };
     let facts = gather(&cwd, &tag, &main_ref, !dry);
-    // A `workflow_run` firing for a commit whose Release already exists is a later `ci` run on a released commit (the weekly schedule runs
-    // on `main`'s tip, which is sometimes a tagged commit): the work is done, and it is not a failure. A tag-push run still refuses it (6).
-    if args.iter().any(|a| a == "--resolve") && facts.release_exists == Exists::Yes {
-        println!(
-            "release-preflight: a Release already exists for {tag}: published already, nothing to do"
-        );
-        write_output("ready", "false");
-        write_output("tag", &tag);
-        return ExitCode::SUCCESS;
-    }
     match judge(&facts) {
         Outcome::Ready => {
             println!(
@@ -512,9 +512,23 @@ pub fn cmd_release_preflight(args: &[String]) -> ExitCode {
             ExitCode::SUCCESS
         }
         Outcome::Deferred(why) => {
-            notice(&format!(
-                "release-preflight: DEFERRED for {tag} -- CI has not concluded ({why}). Nothing is published now; this workflow runs again when `ci` concludes for that commit, and publishes only if every precondition then holds"
-            ));
+            notice(
+                "release deferred",
+                &format!(
+                    "release-preflight: DEFERRED for {tag} -- CI has not concluded ({why}). Nothing is published now; this workflow runs again when `ci` concludes for that commit, and publishes only if every precondition then holds"
+                ),
+            );
+            write_output("ready", "false");
+            write_output("tag", &tag);
+            ExitCode::SUCCESS
+        }
+        Outcome::AlreadyPublished => {
+            notice(
+                "release: nothing to do",
+                &format!(
+                    "release-preflight: NOTHING TO DO for {tag} -- a GitHub Release for this tag already exists. This run published nothing"
+                ),
+            );
             write_output("ready", "false");
             write_output("tag", &tag);
             ExitCode::SUCCESS
@@ -604,7 +618,6 @@ mod tests {
             ),
             ("4", Box::new(|f| f.record_at_tag = None)),
             ("4", Box::new(|f| f.record_at_tag = Some("  \n".into()))),
-            ("6", Box::new(|f| f.release_exists = Exists::Yes)),
             (
                 "6",
                 Box::new(|f| f.release_exists = Exists::Unknown("no network".into())),
@@ -722,7 +735,7 @@ mod tests {
         for m in [
             (|f: &mut Facts| f.ancestor_of_main = Some(false)) as fn(&mut Facts),
             |f| f.record_at_tag = None,
-            |f| f.release_exists = Exists::Yes,
+            |f| f.release_exists = Exists::Unknown("no network".into()),
             |f| f.v_prefixed_tags = vec!["v0.47.0".into()],
         ] {
             let mut f = good();
@@ -730,6 +743,31 @@ mod tests {
             m(&mut f);
             assert!(matches!(judge(&f), Outcome::Refused(_)), "{:?}", judge(&f));
         }
+    }
+
+    // ── E-152: an existing Release is nothing to do, and not knowing is a refusal ───────────────────────────────────────
+
+    /// **The two `Exists` answers do not share an outcome** (RFC-0.55-002 A-D5), and neither is ever ready.
+    #[test]
+    fn an_existing_release_is_already_published_and_an_unknown_one_is_refused() {
+        let mut f = good();
+        f.release_exists = Exists::Yes;
+        assert_eq!(judge(&f), Outcome::AlreadyPublished);
+        // not deferred either: there is nothing a later run would publish
+        f.ci = Ci::Pending("running".into());
+        assert_eq!(judge(&f), Outcome::AlreadyPublished);
+        // and a refusal wins over it: a wrong tag stays wrong whether or not it has a Release
+        f.workspace_version_at_tag = Some("0.47.0".into());
+        assert!(matches!(judge(&f), Outcome::Refused(p) if p.iter().any(|l| l.starts_with("1:"))));
+
+        let mut f = good();
+        f.release_exists = Exists::Unknown("no network".into());
+        assert_eq!(
+            judge(&f),
+            Outcome::Refused(vec![
+                "6: could not tell whether a Release exists (no network); refusing rather than risking a duplicate".into()
+            ])
+        );
     }
 
     /// `evaluate` alone must not be mistaken for readiness: it refuses nothing for a pending run.
