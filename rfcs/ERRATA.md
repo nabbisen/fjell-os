@@ -10824,6 +10824,33 @@ which is history removes the disagreement instead of detecting it, and needs no 
   **published on the spot**, green. So the race needs the tag push to fall **inside** one release-run
   duration of CI's conclusion, which is seconds, not minutes; 0.53.0 hit it at 83 seconds. Recorded
   here because the remedy is still owed and an operator needs to know when to expect the false red.
+- **Event, 2026-12-05: the remedy above asks for a discriminator the facts cannot supply, and the tool
+  already holds the right shape.** Read in the source while the owner was deciding this entry's
+  disposition, not inferred:
+  - **`release_exists` is tag-scoped.** It is `gh release view <tag> --json tagName`
+    (`release_preflight.rs:338-342`), so `Exists::Yes` can only ever mean *a Release for this tag
+    exists*, and a tag names one commit. **The remedy's second half — "a Release for this tag at a
+    different commit keeps today's refusal" — describes a state that cannot arise**, because there is
+    no other commit for this tag to be at. Deciding "by commit" is machinery for a distinction the
+    fact does not carry.
+  - **The safety is not in the exit status, and this is checkable.** The `--resolve` escape at `:489`
+    returns `ExitCode::SUCCESS` **and** `write_output("ready", "false")`, and `ready` is what `publish`
+    trusts. `Outcome::Refused` writes the same `ready=false` and differs only in the exit code. So
+    *must not duplicate or overwrite* is delivered by declining to write, exactly as this entry said —
+    and the exit code is carrying notification, not protection.
+  - **The outcome class already exists.** `Outcome::Deferred` is *nothing refuses, publish nothing now,
+    exit 0* — a state that is not ready and not a failure. A won race is that class: the work is done
+    rather than pending, and in neither case has anything gone wrong.
+  - **The actual defect is one decision in two places, which is E-146's family.** `judge`'s own doc
+    comment reads *"The one place readiness is decided"* (`:156`) and **that is false**: the
+    `--resolve` branch at `:489` returns before `judge` is ever called, which is precisely why the two
+    paths disagree. Adding a second `if` to the tag path would make it three places. **The remedy this
+    supersedes:** delete the bypass, give `judge` a fourth outcome for *already published*, and let
+    both triggers receive it from the one function — after which the doc comment is true for the first
+    time. **Both triggers stay**: 0.54.0 exercised the tag-push order and 0.53.0 the `workflow_run`
+    order, so each covers an order the other does not, and removing one to remove the race would
+    remove a path that works.
+  - **What this does not settle:** whether it lands, which is the owner's. The status is unchanged.
 
 ## E-153 — `may_format()` permits formatting a disk whose log the policy never read, so 0.53's property holds of the code and not of the permission it hands out
 
