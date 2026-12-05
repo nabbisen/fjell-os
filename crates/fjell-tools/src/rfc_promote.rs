@@ -1383,6 +1383,42 @@ mod tests {
         );
     }
 
+    /// RFC-0.55-004 B-R5 (E-165): line 3 must *open* with the label and carry the `accepted/` link. A line
+    /// that merely contains both, or has the link on another line, is refused -- the same lines the
+    /// `handoff-status` gate now refuses, because it calls the same function.
+    #[test]
+    fn refuses_a_governing_line_that_does_not_open_with_the_label_or_is_not_line_3() {
+        let good = "**Governing RFC:** [RFC-0.43-001](../../accepted/RFC-0.43-001-thing.md)";
+        for bad in [
+            "- **Governing RFC:** [RFC-0.43-001](../../accepted/RFC-0.43-001-thing.md)",
+            "Governing RFC: [RFC-0.43-001](../../accepted/RFC-0.43-001-thing.md)",
+            "**Governing RFC:** [RFC-0.43-001](../../accepted/RFC-0.43-001-other.md)",
+        ] {
+            let mut t = tree(&["001"]);
+            let h = t.handoffs.get_mut("RFC-0.43-001-thing").unwrap();
+            assert!(h.contains(good));
+            *h = h.replace(good, bad);
+            assert!(
+                refusals(&t)
+                    .iter()
+                    .any(|r| r.contains("line 3 is not a `**Governing RFC:**` link")),
+                "{bad}"
+            );
+        }
+        // the link on line 4 (the milestone line and the link swapped)
+        let mut t = tree(&["001"]);
+        let h = t.handoffs.get_mut("RFC-0.43-001-thing").unwrap();
+        *h = h.replace(
+            &format!("{good}\n**Milestone:** 0.43\n"),
+            &format!("**Milestone:** 0.43\n{good}\n"),
+        );
+        assert!(
+            refusals(&t)
+                .iter()
+                .any(|r| r.contains("line 3 is not a `**Governing RFC:**` link"))
+        );
+    }
+
     #[test]
     fn refuses_a_missing_accepted_row() {
         let mut t = tree(&["001", "002"]);
