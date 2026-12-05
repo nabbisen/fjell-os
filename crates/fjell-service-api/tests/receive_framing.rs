@@ -288,3 +288,24 @@ fn the_refusals_are_named() {
     f.chunk(0, 0, 0, 0).unwrap();
     assert_eq!(f.chunk(0, 0, 0, 0).unwrap_err(), FrameError::TooManyChunks);
 }
+
+/// A buffer that is not a whole number of words: every declared byte still arrives. The last word's
+/// first bytes used to be dropped, and `commit` handed back whatever the buffer held there.
+#[test]
+fn a_buffer_that_ends_inside_a_word_loses_no_byte() {
+    fn word(bytes: &[u8], at: usize) -> usize {
+        let mut w = [0u8; 8];
+        let from = &bytes[at.min(bytes.len())..(at + 8).min(bytes.len())];
+        w[..from.len()].copy_from_slice(from);
+        usize::from_le_bytes(w)
+    }
+    let message: [u8; 50] = core::array::from_fn(|i| i as u8 + 1);
+    let mut f = Reassembler::<50>::new();
+    f.begin(message.len()).unwrap();
+    for chunk in 0..message.len().div_ceil(CHUNK_BYTES) {
+        let at = chunk * CHUNK_BYTES;
+        let w = |i: usize| word(&message, at + i * 8);
+        f.chunk(w(0), w(1), w(2), w(3)).unwrap();
+    }
+    assert_eq!(f.commit(), Ok(&message[..]));
+}

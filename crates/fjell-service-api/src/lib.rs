@@ -1497,9 +1497,12 @@ pub mod chunked {
                 return Err(FrameError::TooManyChunks);
             }
             for (i, w) in [w0, w1, w2, w3].iter().enumerate() {
+                // A word that straddles the end of the buffer is cut, not dropped: where `N` is not a
+                // multiple of 8, the declared bytes can end inside it.
                 let at = self.received + i * 8;
-                if at + 8 <= N {
-                    self.buf[at..at + 8].copy_from_slice(&w.to_le_bytes());
+                if at < N {
+                    let n = (N - at).min(8);
+                    self.buf[at..at + n].copy_from_slice(&w.to_le_bytes()[..n]);
                 }
             }
             self.received += CHUNK_BYTES;
