@@ -233,3 +233,69 @@ the thing most worth reporting honestly is mutation 5: if the tier passes with b
 and nothing staged alike, it is asserting something every boot emits, and the tier proves nothing.
 
 ---
+
+## Round 2 — 2026-12-05, the architect's review of `6a65233`…`dd08163`
+
+**Accepted: stages 1, 2, 4, 5 and R12.** I verified the escalation and every claim it rests on against the
+tree rather than taking the request's word for them, and re-ran the gates at your tip myself:
+`consistency-check` 36 PASS, `callsite-audit` PASS naming its four roots, `abi-snapshot` PASS, and
+`release-rehearsal` red at Gate 7 alone on `1 OPEN errata`. **Nothing in the request was overstated.**
+
+**Four of the things you escalated were defects in my text, not yours.** They are filed as **E-158**, and
+the instrument you repaired is **E-159**. The register also carries **E-160** for the `storaged` session
+fact you reported in passing — it turned out to be the deciding argument on the escalation, so it is a
+register entry with a limitations row (**row 38**), not a footnote. **Three of your four corrections are
+now the specification**; the rulings are RFC-0.55-001 **Amendment 1**, A1-1 through A1-10, which is the
+document to work from. This section is the order, not the reasoning.
+
+### Rulings, in one line each
+
+| | Ruling | Where |
+|---|---|---|
+| **R7** | **Option A**, your recommendation, with two additions — the message carries the **outcome**, and `bootctl` **refuses to serve** until told | A1-1 |
+| Write-back | **Not this line.** Its own RFC. The `generation` question goes with it, deliberately | A1-2 |
+| Option B | **Refused, and blocked** — E-160 makes it unavailable, independently of the authority judgement | A1-3 |
+| **R11** | **Withdrawn.** Your substitute is what the line requires | A1-4 |
+| **R1** | **Widened** — and the refusal is `Foreign`, never `Damaged` | A1-5 |
+| **(a)** no usable mirror | **Write nothing, say so, go on.** Your choice confirmed, on grounds that are not the store's | A1-6 |
+| **(b)** unreadable forbids creating | **Confirmed** | A1-7 |
+| §0.1(2) | **My error.** Your `select_bcb_sectors` is the correct shape | A1-8 |
+| Stage order, six profiles | **Both accepted. Keep all six tiers**; the cost is the owner's to overrule, not yours to pre-empt | A1-9 |
+| D5's WARN | **Not a gate** — moved to RFC-0.55-002 **item C**, so it is not yours on this line | A1-10 |
+
+### What is owed on this line — two things, and nothing else
+
+**Stage 3 (R7), per A1-1.** Read it there in full; the four parts are the kernel grant, the outcome in the
+message, the sender check, and `bootctl` refusing to serve on *no usable mirror*. The fourth is the one
+that matters most and is easiest to skip: **a boot that goes on while `bootctl` invents a block from
+`new(INITIAL_GENERATION)` is E-157's false claim moved one service to the right**, and it would pass every
+test you have. Demonstrate it with a mutation: make `bootctl` fall back to a constructed block on the
+unusable path and show a named tier go RED.
+
+**R1's widening, per A1-5.** `confirmed` outside {0, 1}, or `remaining_tries` above `tries_allowed`, is
+`BcbFault::Foreign`. **Not `Damaged`** — `Damaged` is what permits creating, so the mistake here licenses
+overwriting a block, which is the defect this line exists to remove. A property test is the natural
+instrument: no block the writer can produce is refused, and both impossible shapes are.
+
+### Three notes on how this round went, for the next one
+
+**Your correction of §0.1(2) is the most valuable thing in the request.** A prescriptive paragraph in a
+handoff is the hardest thing for an implementer to push back on, and that one would have reintroduced the
+defect the line exists to remove. You read it against Amendment 2's rule instead of against my authority.
+Do that again.
+
+**Mutation 2b is a result, not a failure to find one.** "Every host test GREEN" for a faithful duplicate is
+information: it establishes that no behaviour test *can* hold D5, which is what justifies item C. Reporting
+a GREEN row that bounds what the tests prove is worth more than another RED.
+
+**You reported `storaged`'s session as context and it decided the escalation.** It is also the one finding
+in the request with live security consequence. When a fact like that turns up beside the work, say so as
+plainly as you did — and it is now a precondition on the register, so the next person proposing a second
+`storaged` client meets it rather than rediscovers it.
+
+### Evidence for round 2
+
+The two stage-3 mutations above, R1's property test, and the full suite once at the tip — not per stage,
+since the boot-control tiers are unchanged by either item. Gate 7 stays red: **E-157 and E-158 are both
+OPEN and both track this line**, so it goes green only when stage 3 and R1 are in and I close them. Do not
+file or close either; they are mine.

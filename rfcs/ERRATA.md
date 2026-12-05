@@ -11106,6 +11106,127 @@ which is history removes the disagreement instead of detecting it, and needs no 
   through a token constructible from that selection alone, `bootctl` reasons about the selected block, and
   the marker text differs per outcome with a profile asserting each.
 
+## E-158 — the RFC required a path that does not exist, asserted an instrument that cannot see the change, and prescribed a type that would have overwritten the block the line protects
+
+- **Found 2026-12-05 by the implementer**, at RFC-0.55-001's round-1 review, and confirmed by the architect
+  at `dd08163` against the kernel's grant table, `STABLE_CRATES` and the format crate.
+- **RFC:** RFC-0.55-001 — its own normative text, and its handoff's.
+- **Four instances, one cause.** Each was written against a mechanism its author had not read.
+- **1. R7 has no path.** R7 requires `bootctl` to reason about the block `init` selected.
+  `BOOTCTL_EP_OBJECT` is object **12**, and exactly two capabilities on it are installed:
+  `SERVICE_MANAGER` gets `SEND` (`task/spawn.rs:446`, for the two boot-health tags) and `NEG_TEST` gets
+  `CALL` (`:760`, RFC-0.35-001 R7). **`init` gets neither.** In the other direction `ImageId::BOOTCTL`
+  occurs twice in the whole of `spawn.rs` — its own receive endpoint at `:356` and a `Reboot` capability at
+  `:593` — so `bootctl` holds nothing on `storaged` either. R7 required a conversation **neither party can
+  open**, and neither the RFC nor the handoff named the kernel change it needs. Ruled 2026-12-05 by the
+  architect, on the implementer's analysis: option A, `init` calls `bootctl`, carrying the **outcome** and
+  not only a block.
+- **2. R11 asserts an instrument that does not scan the crate it is about.** R11 requires `abi-snapshot` to
+  move "only by the addition of `decode`". `STABLE_CRATES` holds **eight** crates
+  (`fjell-abi-snapshot/src/main.rs:59-73`) and `fjell-upgrade-format` is **not one of them**: the tool reads
+  **635** items before this line and 635 after. The requirement was not merely hard to satisfy — it asserted
+  a movement that cannot occur, so an implementation that changed every field of `BootControlBlock` would
+  have satisfied it equally. **E-122's shape** — a claim of coverage an instrument does not hold — in a
+  requirement rather than a document. **Withdrawn 2026-12-05**; what stands in its place is the four types
+  shown identical, the frozen schemas untouched, and the added public items listed by name.
+- **3. The handoff's §0.1(2) prescribed `Option`s of blocks, which would have overwritten a foreign block.**
+  A bare `None` cannot say *another version*: it collapses *a damaged sector, which is nothing to keep* into
+  the same value as *a block this reader does not implement*, and the distinction between those two is
+  precisely what RFC-0.54-001 Amendment 2 exists to draw — the first may be overwritten, the second may not.
+  The prescribed shape would have reintroduced the defect the line exists to remove, **in the document
+  written to prevent it**, and it was prescriptive rather than advisory. **Corrected by the implementer
+  before it was built:** `select_bcb_sectors` takes the two sectors **as read**, and `decode` returns
+  `BcbFault::Damaged(..)` or `BcbFault::Foreign(..)` — two variants in the type, so no catch-all arm can
+  widen the permission. Only `(Damaged, Damaged)` reaches `NoneValid`; unreadable and foreign both land in
+  `Unusable`, where creating is refused.
+- **4. R1 is incomplete.** R1 names version, state and slot. `confirmed`, `tries_allowed` and
+  `remaining_tries` are raw `u8` (`fjell-upgrade-format/src/lib.rs:128-130`) and nothing range-checks them,
+  so `decode` accepts a block **carrying this version's number that no writer of this version could have
+  produced** — `remaining_tries` above `tries_allowed`, or `confirmed` neither 0 nor 1 — and hands it on as
+  authoritative. The CRC proves the bytes arrived intact; it does not prove the block is one this version
+  wrote, which is the entire reason R1 made the other three fields into checks. Reported by the implementer
+  in the review request's own limits section, not discovered by a gate.
+- **What the four have in common, and the reason this is one entry.** Three were checkable in a single
+  command and the fourth in a glance at the struct. The architect had measured evidence for the **defect**
+  (E-157, counted at the file) and wrote the **remedy** from the shape he expected the tree to have — the
+  grant table, the snapshot's crate list, and the meaning of an `Option`. Filed grouped by cause, as
+  E-014/E-015/E-016 were.
+- **No gate sees any of them.** A requirement naming an ungranted capability is the one of the four a check
+  could reach, and `capability-topology` already reads the grant table; whether a requirement's prose can be
+  tied to it is not settled here.
+- **Status: OPEN.** Tracking **RFC-0.55-001**. Instances 2 and 3 are settled — 2 withdrawn, 3 corrected in
+  the implementation. Instances 1 and 4 are **owed under the same line**, specified in Round 2 of its
+  handoff; instance 4's block is `BcbForeign`, never `BcbDamage`, because `Damaged` is what permits
+  creating.
+## E-159 — a callsite gate reported PASS over three scan roots that do not exist, and was skipping every service it was written to read
+
+- **Found 2026-12-05 by the implementer**, while making `BCB-CALLSITE-001` fire on a deliberate duplicate
+  (RFC-0.55-001 mutation 2). **Live at `6a65233`.**
+- **RFC:** none — an instrument defect, found by a requirement to demonstrate the instrument working.
+- **What happened.** `BCB-CALLSITE-001` scanned four roots: `crates/fjell-kernel/src`,
+  `crates/fjell-bootctl/src`, `crates/fjell-init/src` and `crates/fjell-upgraded/src`. The services moved
+  under `crates/services/` and the roots were never updated, so **three of the four did not exist**. The
+  loop was `if let Ok(entries) = walk_rs(root)`: an unreadable root produced no files, **no message and no
+  failure**. The check then printed `[PASS] BCB-CALLSITE-001 no duplicate mirror-selection logic outside
+  crates/fjell-upgrade-format/src/lib.rs` — a claim about the whole tree, made having read **one**
+  directory, and that one the kernel, which is the single place a service's mirror selection would never be.
+- **Compounding it, the pattern could not have matched.** It required `.generation` **and** `.valid`, where
+  this format's API is `is_valid()` and, as of this line, `BootControlBlock::decode`. So even inside the one
+  root it did read, a real duplicate written against the real API was invisible.
+- **Why it matters beyond this check.** `BCB-CALLSITE-001` is the **sole** instrument behind
+  RFC 023's rule that `select_bcb_mirror` is called and never re-implemented, and it is one of the five
+  checks Gate 11 of `release-rehearsal` reports as *callsite conformance*. It has passed every run since the
+  services were grouped while reading no service.
+- **Third occurrence of the family.** `rfc-status-folder` was given its *fails closed when a folder cannot
+  be read* rule after `d5edf31`; `handoff-status` was repaired by RFC-0.30-002 R2 for passing incorrectly
+  when `rfcs/accepted/` was absent. Both fixes were to subchecks of `consistency-check`; `callsite_audit`
+  is a different tool and did not inherit the lesson. **A gate whose population is a path list fails open
+  unless something makes it fail closed**, and this is the third time this tree has learned it.
+- **CLOSED 2026-12-05 by `ec90341`.** The roots name `crates/services/`; `bcb_duplicates` returns `Err` both
+  when a root cannot be scanned **and when it holds no Rust source**, and `Err` is a `[FAIL]`; the pattern
+  now matches `BootControlBlock` with `::decode(` or `is_valid(` beside `.generation`, keeping the old
+  `.valid` disjunct; and **the PASS line names the four roots it read**, so the output states its own
+  population. Two tests hold it — the fail-closed one probes the **old** path, so the exact regression is
+  the control. Proved by mutation: moving a scan root is RED, and a duplicate selection written against the
+  real API is seen (RFC-0.55-001 mutations 2a, 2b, X3).
+- **A match is still a WARN, and that is now a known gap, not this entry's.** Mutation 2b showed a
+  **faithful** duplicate — same behaviour, separate code — leaves every host test green and raises only the
+  WARN. See the architect's Round 2 ruling: a WARN is not a gate, and the answer is the guard-owned
+  allowlist already used by `SYSCALL-CALLSITE-001` in the same file.
+## E-160 — `storaged` keeps one staged-transfer session for every caller and discards the sender, so a second client can redirect a transfer in flight
+
+- **Found 2026-12-05 by the implementer**, as evidence bearing on RFC-0.55-001's R7 escalation — not as the
+  subject of the review. Confirmed by the architect at `dd08163`. **Live.**
+- **RFC:** none — a service defect, latent because the service has one client.
+- **What is there.** `Session { buf: [u8; SECTOR_BYTES], off, lba, readable }`
+  (`fjell-storaged/src/lib.rs:45-51`) is the whole in-flight state of a staged transfer: the sector being
+  assembled, how far it has been filled, and **which LBA it will be written to**. `main.rs:627` constructs
+  **one** of it, outside the service loop, and `:635` is `reply(session.handle(recv, &mut disk))` for every
+  arriving call. `recv_call` (`:436-443`) binds the sender identity to `_sender` and throws it away, with a
+  comment saying so.
+- **The consequence.** Two clients interleaving share one `lba` and one `buf`. A second client's `BEGIN`
+  between the first's `BEGIN` and its `COMMIT` **overwrites the LBA the first client's chunks will be
+  written to**, and `COMMIT` then writes them there. Neither caller is told. This is a confused deputy: the
+  authority used is `storaged`'s own, and the caller that redirects it needs no capability on the target
+  sector at all.
+- **Why it is latent, and exactly how latent.** `fjell-init` is the only client today — it holds the
+  endpoint at slot 2 (`fjell-init/src/main.rs:695`) and is the only image granted one — and it runs its two
+  disk phases sequentially in one task, so no interleaving is reachable in any shipped configuration. The
+  defect is not that something misbehaves now; it is that **nothing in the service refuses the second
+  client**, and the service's shape is what a reader would copy.
+- **What it blocks.** It is the hard half of the architect's refusal of option B for RFC-0.55-001 R7
+  (`bootctl` owning the boot-control block and writing it back through `storaged`). Option B's first effect
+  is to give `storaged` a second client, which makes this reachable — so option B is not merely against
+  ADR-0.55-001's grain, it is **blocked until this is fixed**. Any future second client — a write-back
+  path, a log reader, a snapshot writer — meets the same bar.
+- **The fix, for when it is scheduled.** Per-sender sessions: read the sender `sys_ipc_recv_msg` already
+  returns, key the session on it, and refuse a `CHUNK` or `COMMIT` whose sender is not the one that sent
+  `BEGIN`. The sender is available at the one call site that discards it. RFC-0.55-001 R7's own ruling
+  requires `bootctl` to read the sender for the opposite reason — to accept the block only from `init` —
+  so the mechanism is being built in the same milestone, one service over.
+- **Status: ACCEPTED (v1.0 limitation).** Tracking **unscheduled**. `v1-limitations.md` **row 38** records
+  it, and names it as a precondition on adding any second client rather than as a thing to remember.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -11305,3 +11426,6 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-155 **a CHANGELOG entry stated a row count quoted from a released record's figure table, which that record's own tag commit had moved** — the `## [0.54.0]` entry said *"`v1-limitations.md` keeps its 35 rows"*; the table holds **36**, and did at the same commit. The 35 was carried across from `releases/0.53.0.md`'s measured-figures table, true of the 0.53.0 tag and false eighteen minutes later when that release's own tag-and-publish commit `aac36ee` added row 36 for E-152 and — correctly — did not back-fill the table it had just invalidated. **The no-back-fill rule is what makes a released record's figure table unsafe to quote at a later cut**, so this is not E-136's self-reference but its neighbour: a derived figure copied from prose instead of measured at the file it describes, which is one `grep -c`. Third occurrence in two days, after E-136 and E-154. No subcheck reads a row count or the CHANGELOG's prose; a `landing-page`-shaped check over `N rows` claims is a tool candidate. **CLOSED 2026-12-05 by the commit that files it, before the tag:** the figure is re-measured at the release commit and the entry now says which commit its register and limitations figures belong to | 0.54 | CLOSED |
 | E-156 **the published external design says audit records are persisted, as-built, and nothing writes them** — `external-design/audit-observability.md` carried a section headed *"Append-only persistence (FR-SVC-004, **as-built**)"* stating that `auditd` *"collects kernel-drained events and persists them"* and that the store *"is tamper-evident and preserves temporal ordering"*, and named `AuditLogHeader` and `AuditPersistRecord` as the as-built evidence for NFR-SEC-003 and NFR-SEC-004; `services.md` gave `auditd` *"collection and persistence"* and answered FR-SVC-004 with *"`snapshotd`, append-only audit store"*. Both types have **zero producers and zero consumers** — `FJLAUDIT` occurs nowhere outside the crate defining it — `auditd` writes only to the UART and receives on no endpoint, and `snapshotd` is nine lines and `sys_exit(0)`. **No audit record survives a power cycle.** False at `0.21.2`, the version those pages anchor to, not merely stale. The only true account in the tree called it *"M8 work"*, a milestone that shipped at v0.1.0. `service-table` declares every run that it checks none of this. **Documentation corrected and `v1-limitations.md` row 37 added by the commit that files this**; the absence is unscheduled | unscheduled | ACCEPTED (v1.0 limitation) |
 | E-157 **the boot overwrites the boot-control block with a constant without reading it, then prints `M6: boot-control mirror valid`** — `fjell-init/src/main.rs:730-744` builds `BootControlBlock::new(1)`, seals it and writes the same sector to LBA 1 and LBA 33; the marker follows the two blind writes and means only that both returned success. It cannot mean more: `BootControlBlock` has **no `decode`**, and the crate says *"Nothing reads a boot-control block back from disk."* No profile asserts the marker. So the A/B state is destroyed every boot, `init` and `bootctl` hold two blocks that never meet (`bootctl` builds its own in memory and holds no `storaged` capability, so its *"consumes a try"* counter restarts at every power-on), and `select_bcb_mirror` — conformance-tested, property-tested and Verus-lemma-checked since RFC 023 — has **no caller in any service**. **This is E-149's defect in the structure E-149 held up as the correct shape to copy**, so 0.54 took the mirroring and not the read. Remedy specified by RFC-0.55-001 | RFC-0.55-001 | OPEN |
+| E-158 **the RFC required a path that does not exist, asserted an instrument that cannot see the change, and prescribed a type that would have overwritten the block the line protects** — four defects in RFC-0.55-001's own normative text and its handoff's, grouped by cause. **R7** requires `bootctl` to reason about the block `init` selected, and the two capabilities on `BOOTCTL_EP_OBJECT` go to `service-manager` (`SEND`, `spawn.rs:446`) and `neg-test` (`CALL`, `:760`); `init` has neither, `ImageId::BOOTCTL` occurs twice in all of `spawn.rs` (its own endpoint, a `Reboot` cap), so neither party can open the conversation and no kernel change was named. **R11** requires `abi-snapshot` to move only by `decode`'s addition, and `STABLE_CRATES` does not hold `fjell-upgrade-format`: 635 items before and after, so changing every field would have satisfied it equally — E-122's shape in a requirement. **The handoff's §0.1(2)** prescribed `Option`s of blocks, where a bare `None` collapses *a damaged sector, which may be overwritten* into *a block of another version, which may not* — the very distinction Amendment 2 exists to draw, undone by the document written to prevent it. **R1** range-checks version, state and slot and leaves `confirmed`, `tries_allowed` and `remaining_tries` raw, so `decode` accepts a block bearing this version's number that no writer of this version could produce. Three were one command away and the fourth a glance at the struct: the defect was measured, the remedy written from the shape the author expected. R11 withdrawn and §0.1(2) corrected by the implementer before it was built; R7 ruled to option A and R1's widening owed, both in Round 2 | RFC-0.55-001 | OPEN |
+| E-159 **a callsite gate reported PASS over three scan roots that do not exist, and was skipping every service it was written to read** — `BCB-CALLSITE-001` scanned `crates/fjell-bootctl/src`, `crates/fjell-init/src` and `crates/fjell-upgraded/src` after those services moved under `crates/services/`, in a loop whose `if let Ok(entries) = walk_rs(root)` dropped an unreadable root with no message and no failure. It then claimed *no duplicate mirror-selection logic outside* the format crate having read **one** directory — the kernel, the one place a service's selection would never be. Its pattern wanted `.generation` **and** `.valid` where the API is `is_valid()`/`decode`, so a real duplicate was invisible inside that root too. It is the sole instrument behind RFC 023's call-never-reimplement rule and one of the five checks Gate 11 reports as callsite conformance, and it has passed every run since the services were grouped while reading no service. **Third occurrence of the family** after `rfc-status-folder` (`d5edf31`) and `handoff-status` (RFC-0.30-002 R2), both in a different tool, which did not inherit the lesson. **CLOSED 2026-12-05 by `ec90341`:** roots corrected, a root that cannot be scanned **or holds no source** is a `[FAIL]`, the pattern reads `BootControlBlock` with `::decode(`/`is_valid(`, and the PASS line names the four roots it read — the output states its own population, held by two tests whose fail-closed probe is the old path. A match remains a WARN, which mutation 2b showed is not a gate for a faithful duplicate | RFC-0.55-001 | CLOSED |
+| E-160 **`storaged` keeps one staged-transfer session for every caller and discards the sender, so a second client can redirect a transfer in flight** — `Session { buf, off, lba, readable }` (`fjell-storaged/src/lib.rs:45-51`) is the whole in-flight state of a staged write, including the LBA the assembled sector lands on; `main.rs:627` builds **one**, outside the loop, and `:635` hands every arriving call to it, while `recv_call` (`:436-443`) binds the sender to `_sender` and throws it away. Two clients interleaving share one `lba` and one `buf`: a second client's `BEGIN` between the first's `BEGIN` and `COMMIT` **redirects where the first client's chunks are written**, and neither is told. A confused deputy — the authority spent is `storaged`'s own and the redirecting caller needs no capability on the target sector. Latent, precisely: `fjell-init` is the only image holding the endpoint (slot 2, `fjell-init/src/main.rs:695`) and runs its two disk phases sequentially in one task, so no interleaving is reachable in any shipped configuration; the defect is that **nothing in the service refuses the second client**. It is the hard half of the architect's refusal of option B for R7 — option B's first effect is to give `storaged` a second client — so that option is blocked, not merely disfavoured, and so is any other second client. Fix: key the session on the sender `sys_ipc_recv_msg` already returns and refuse a `CHUNK`/`COMMIT` from another, the mechanism R7's ruling has `bootctl` building one service over. `v1-limitations.md` **row 38** | unscheduled | ACCEPTED (v1.0 limitation) |

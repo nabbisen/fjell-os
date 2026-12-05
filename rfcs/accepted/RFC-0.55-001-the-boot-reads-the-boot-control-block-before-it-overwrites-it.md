@@ -294,3 +294,99 @@ the recovery path is exactly the thing that becomes the permanent answer. It is 
 And the structural finding that started it is unchanged and is the reason the order matters: **the
 record of a destruction cannot live in the thing being destroyed.** The region that survives a format
 is at LBA 1..64. This RFC is what makes that region able to hold anything at all.
+
+## Amendment 1 — 2026-12-05, at the round-1 review: R7's path, R11's withdrawal, R1's widening, and the two behaviours ruled
+
+*Appended and dated. D1-D10 are unchanged. Four of this document's requirements were written against
+mechanisms their author had not read; that is filed as **E-158**, and the implementer's repair of the
+instrument that was supposed to guard D5 is filed as **E-159**. What follows is what each requirement now
+says.*
+
+**A1-1. R7 is met by option A, and R7 as written had no path.** `init` holds no capability on
+`BOOTCTL_EP_OBJECT` and `bootctl` holds none on `storaged`, so the original requirement asked two parties
+to converse through a channel neither could open. The ruling, on the implementer's analysis:
+
+- `init` is granted **`CALL` on `BOOTCTL_EP_OBJECT`** at a named slot. This is an installed, reviewed
+  shape: `neg-test` already holds exactly this capability at slot 18 (RFC-0.35-001 R7, `spawn.rs:760`).
+  It grants `init` no new disk authority — it already holds the `storaged` endpoint.
+- **What is sent is the outcome, not a block.** `bootctl` is told which mirror was selected and the
+  selected block's fields, *or* that no mirror was usable. This is the load-bearing half: a message
+  carrying only a block cannot say *there is nothing to reason about*.
+- **`bootctl` refuses to serve until it has been told, and refuses the message from anyone but `init`.**
+  It reads the sender identity `sys_ipc_recv_msg` returns — the thing `storaged` discards, which is
+  **E-160** — and accepts the block only from `init`'s image id. "Before it serves" means before its
+  first reply on its own endpoint, so no caller can see a block `bootctl` invented.
+- **On *no usable mirror*, `bootctl` must refuse its A/B answers rather than fall back to
+  `BootControlBlock::new(INITIAL_GENERATION)`.** Without this the line fixes a false console claim in
+  `init` and leaves the same false claim one service to the right: a healthy A/B state, built from a
+  constant, reported for a node whose on-disk block is unusable. That is E-157's defect, moved.
+
+**A1-2. Write-back is not in this line, and is owed its own RFC.** Nothing here carries a consumed try or a
+confirmation into the next boot's block; R6 forbids the write and no requirement grants anyone a later one.
+**E-157's closure must say this plainly** rather than let *the boot reads the block* be read as *the A/B
+state is now durable*. The question the implementer raised with it — what `generation` does on a write-back,
+given that selection takes the higher and R9 asserts the same one — is **deferred to that RFC, deliberately
+and for a stated reason**: deciding it now, without the write-back's shape in front of me, would be
+deciding it from the shape I expect the tree to have, which is exactly E-158's cause.
+
+**A1-3. Option B is refused, and is blocked rather than merely disfavoured.** Giving `bootctl` `CALL` on
+`storaged` hands a service that takes input on an endpoint the authority to write **any** LBA, against
+ADR-0.55-001's whole grain. Independently of that judgement, option B's *first effect* is to give
+`storaged` a second client, and `storaged` keeps one staged-transfer session for all callers and discards
+the sender (**E-160**): the second client can redirect the first's write in flight. Option B is therefore
+not available until that is fixed, whoever likes its single-owner shape.
+
+**A1-4. R11 is withdrawn.** It required `abi-snapshot` to move only by `decode`'s addition.
+`STABLE_CRATES` does not hold `fjell-upgrade-format`, so the tool reads 635 items before and after and
+**cannot** move for any change to these types: an implementation that rewrote every field would have
+satisfied the requirement as written. What stands in its place, and is satisfied: the four types are shown
+identical, the frozen schemas are untouched, and the added public items are listed by name — more than
+`decode`, since the fault and selection types are public too. **No gate holds *no field changes* for these
+types beyond the schema registry**; that is stated rather than papered over.
+
+**A1-5. R1 is widened.** R1 range-checks `version`, `SlotState` and `SlotId` and leaves `confirmed`,
+`tries_allowed` and `remaining_tries` as raw `u8`, so `decode` accepts a block bearing this version's
+number that **no writer of this version could have produced**. `decode` must also refuse `confirmed`
+outside {0, 1} and `remaining_tries` greater than `tries_allowed`. **The refusal is `BcbFault::Foreign`,
+never `BcbFault::Damaged`** — `Damaged` means *nothing is here to keep*, which is what permits creating, so
+classifying an internally impossible block as damaged would license overwriting it. The CRC proves the
+bytes arrived intact; it does not prove the block is one this version wrote, which is the whole reason R1
+made the other three fields into checks.
+
+**A1-6. Ruling: no usable mirror writes nothing, says so, and the boot goes on.** The store's equivalent
+halts, and the implementer was right not to copy an owner's ruling into a different structure. They are not
+the same structure. The store's halt protects **data that would otherwise be destroyed**; here nothing is
+destroyed either way, because the permit already refuses to write over a block it could not read or does
+not implement — so a halt would buy no safety at all. What it would cost is the thing ADR-0.55-001 exists to
+record: a node that halts on a structure governing *future* boots is a node needing physical attention,
+which widens the one hole in the recovery guide. A node that continues, runs its service plane and says
+plainly that its boot-control state is unusable is a node the fleet can still see. **Conditions:** the
+saying-so is gated by its own profile (`boot-control-unusable`), and `bootctl` is told, per A1-1 — a boot
+that goes on while `bootctl` invents a block is the one version of this ruling that is wrong.
+
+**A1-7. Ruling: a mirror that could not be read forbids creating.** Confirmed, as D10 has it for the store.
+A read that failed is not evidence of an empty sector. Built this way already: `Unreadable` and `Foreign`
+both reach `Unusable`, and only `(Damaged, Damaged)` reaches `NoneValid`.
+
+**A1-8. The handoff's §0.1(2) was wrong and is corrected in the implementation.** It prescribed `Option`s of
+blocks. A bare `None` collapses *a damaged sector, which may be overwritten* into *a block of another
+version, which may not* — the distinction Amendment 2 of RFC-0.54-001 exists to draw. `select_bcb_sectors`
+taking the two sectors **as read**, with `decode` returning `Damaged(..)` or `Foreign(..)`, is the correct
+shape and is what is built.
+
+**A1-9. Stage order, and the six profiles.** Stages 2 and 4 in one commit is accepted and was the right
+call: a stage-2 tip keeping the old marker would have printed *mirror valid* after selecting nothing —
+shipping E-157's exact false claim at an intermediate commit. Stage 5 ahead of stage 3 is accepted; it
+depends on nothing stage 3 provides. **All six new profiles are kept**, at about six minutes of emulation
+per full suite: `boot-control-unusable` is the tier that gates A1-6, and dropping it would leave a ruling
+of this amendment ungated, while `only-a` and `only-b` are a pair and mutation 4 is meaningful only against
+both. The cost is real and is the owner's to overrule; the architect's recommendation is to pay it.
+
+**A1-10. D5 is not yet gated, and the gap is named.** Mutation 2b — a **faithful** duplicate of the
+selection, same behaviour, separate code — leaves every host test green and raises only
+`BCB-CALLSITE-001`'s WARN. No behaviour test can see it, which is correct and not a test gap: the two
+behave identically until `select_bcb_mirror` changes. **A WARN is not a gate**, so D5 rests on a person
+reading output today. The answer is in the same file: `SYSCALL-CALLSITE-001`'s guard-owned allowlist, where
+a match is a `[FAIL]` unless the `(file, function)` is named in the guard. That is a small, precedented
+change and it is **not** this line's — it is added to RFC-0.55-002's items, so this line's remaining work
+stays R7 and R1.

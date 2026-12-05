@@ -1,4 +1,4 @@
-# RFC-0.55-002: The small items said plainly — one function decides what an existing Release means, and a node's image can be read without being touched
+# RFC-0.55-002: The small items said plainly — one function decides what an existing Release means, a node's image can be read without being touched, and a call-never-copy rule becomes a gate
 
 **Status:** Accepted — by the owner, 2026-12-05
 **Milestone:** 0.55
@@ -139,9 +139,67 @@ sed -n '143,152p' crates/fjell-tools/src/staged_disk.rs
 /usr/bin/grep -rn 'fn report' crates/formats/fjell-store-format/src/recovery.rs
 ```
 
+# C. The rule that `select_bcb_mirror` is called and never re-implemented becomes a gate
+
+*Added 2026-12-05, at RFC-0.55-001's round-1 review (its Amendment 1, A1-10). Dated, because this item did
+not exist when the owner accepted this RFC's A and B.*
+
+## What is true now
+
+`BCB-CALLSITE-001` is the only instrument behind RFC 023's rule that the proved mirror selection is called
+rather than copied, and one of the five checks Gate 11 reports as *callsite conformance*. Until `ec90341`
+it scanned three directories that do not exist and silently skipped them (**E-159**), so it read no
+service at all. It is now correct and fails closed. **What remains is that a match is a WARN.**
+
+RFC-0.55-001's mutation 2b measured the consequence: a **faithful** duplicate of the selection — separate
+code, identical behaviour — leaves every host test green and raises only the WARN. That is not a test gap.
+Two implementations that agree today are indistinguishable by behaviour, and diverge only when
+`select_bcb_mirror` changes, which is precisely the event the rule exists to survive. So the rule rests on
+a person reading output.
+
+## The decisions
+
+**C-D1. A match becomes a `[FAIL]`, not a WARN.** The rule is either enforced or it is advice.
+
+**C-D2. The legitimate references are an allowlist owned by the guard**, in the same file and the same
+shape as `ALLOWED_RAW_SYSCALL_SITES` for `SYSCALL-CALLSITE-001`: a `(file, enclosing function)` pair,
+checked in, with a reason beside each. The kernel's references to `BootControlBlock`'s fields are what the
+WARN was protecting; an allowlist names them once instead of excusing every match forever.
+
+**C-D3. An allowlist entry naming a site that no longer matches is itself a failure.** Otherwise the list
+becomes a record of sites that used to exist, and the guard's population drifts the way E-159's roots did.
+
+**C-D4. No new scan roots and no new pattern.** Both were settled by `ec90341`, which is proved by
+mutation. This item changes the verdict and nothing else.
+
+## Requirements
+
+**C-R1.** A file under the scan roots matching `bcb_pattern_present`, and not on the allowlist, makes
+`callsite-audit` exit non-zero, with the path and the enclosing function named.
+
+**C-R2.** The allowlist's entries each carry a reason, and `cmd_callsite_audit`'s own doc comment says the
+verdict is a FAIL and where the exceptions are.
+
+**C-R3.** An allowlist entry whose site does not match is a failure naming that entry (C-D3).
+
+**C-R4.** The kernel's existing legitimate references are allowlisted — **as measured, not as assumed**:
+run the check with the verdict flipped to FAIL and allowlist what it actually names.
+
+## Negative cases — each a named RED
+
+1. A faithful duplicate of the selection in a service: **FAIL**, where today it is a WARN and every test
+   is green. This is mutation 2b, re-run against the new verdict.
+2. An allowlist entry for a file that no longer matches: **FAIL** by C-R3.
+3. A duplicate in a file that *is* allowlisted but in a different function: **FAIL** — the pair is
+   `(file, function)`, not the file.
+4. The allowlist emptied: the kernel's real references **FAIL**, which is the control proving C-R4
+   allowlisted something real rather than a list nobody needed.
+
 ## Order
 
 **A may land at any time** — it is host-only, touches no prebuilt and no boot, and depends on nothing in RFC-0.55-001.
+
+**C may land at any time** — it is host-only, touches no prebuilt and no boot, and depends only on `ec90341`, which is already in. It is the smallest of the three.
 
 **B lands after RFC-0.55-001 stage 5**, which is what makes its report complete (B-D1). Attempting it earlier yields a store-only instrument, which is the thing B-D1 refuses.
 
