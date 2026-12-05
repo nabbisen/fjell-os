@@ -97,10 +97,14 @@ The end state: **a refused node is recovered remotely, by an authority that does
 that failed, and the act is provable afterwards.** Four prerequisites, in order, each needing the one
 before it:
 
-1. **A durable structure that survives the event.** The boot-control region survives a format; it does
-   not yet survive a boot. **RFC-0.55-001.**
+1. **A durable structure that survives the event.** The boot-control region survives a format; ~~it does
+   not yet survive a boot~~ — **met 2026-12-05 by RFC-0.55-001** (see the amendment below). It now survives
+   a boot: the boot reads both mirrors and writes a fresh block only when both are damaged.
 2. **A record of a consequential event in it**, outside the store's span, so the account of a
-   destruction is not destroyed with its subject.
+   destruction is not destroyed with its subject. **Blocked on write-back**, which RFC-0.55-001
+   deliberately did not build (its A1-2): the region can now be read and preserved, and nothing yet
+   *writes* a record into it, so there is a structure to hold an account and no way to put one there.
+   Write-back is owed its own RFC and is unscheduled.
 3. **A single-use, node-bound, epoch-bound authorisation** verified against the existing trust anchor.
    The key epochs, the anchor and the signing machinery exist; a grant that cannot be replayed to
    another node or reused later does not. *An authorisation whose use cannot be proved is not yet
@@ -129,10 +133,12 @@ argument, not a schedule.
 
 ## Deferred Work
 
-* Prerequisites 1-4 above. 1 is RFC-0.55-001; 2-4 are unscheduled and need their own ADR, which
-  replaces this one rather than amending it.
+* Prerequisites **2-4** above; 1 was met at 0.55 by RFC-0.55-001. 2-4 are unscheduled and need their own
+  ADR, which replaces this one rather than amending it, and 2 is additionally blocked on write-back.
 * RFC 041's audit persistence — **E-156**, ACCEPTED, unscheduled.
-* The boot-control block's read-before-write — **E-157**, OPEN, RFC-0.55-001.
+* Write-back for the boot-control block: nothing carries a try, a confirmation or a rollback into the next
+  boot's block (RFC-0.55-001 A1-2). This is what prerequisite 2 waits on, and it is unscheduled.
+* The boot-control block's read-before-write was **E-157**, closed 2026-12-05 by RFC-0.55-001.
 * Hardware-rooted trust and remote attestation, which prerequisite 4 depends on — **E-004**, v1.1.
 
 ## Related ADRs and RFCs
@@ -164,3 +170,20 @@ which of the four prerequisites it rests on.
 The `storaged_write` helper that *Context* cites in `main.rs` had one caller left, the boot-control writes, and went with them. The
 authority it stood for is as it was: `fjell-init` holds the `storaged` endpoint, and `fjell_init::store_boot::write_sector` over it
 reaches any LBA. The boot-control writes are now `fjell_init::boot_control`'s, behind a `CreatePermit`.
+
+## Amended at 0.55, 2026-12-05 (RFC-0.55-001 round-2 review) — prerequisite 1 is met
+
+*Appended and dated. The decision is unchanged, and no prerequisite is lifted: this records one of the four
+becoming true, which is what this ADR said would have to happen in order.*
+
+**Prerequisite 1 is met.** The boot-control region now survives a boot. RFC-0.55-001 gave it a `decode`,
+made the boot read both mirrors before writing either, and confined a fresh block to the case where both
+are damaged — behind a permit constructible only from that selection. Six QEMU tiers hold it, including a
+two-boot run in which the block written by the first boot is the block the second boot selects.
+
+**What this does not change.** The absence this ADR records stands exactly as written: there is still no
+in-image authority to destroy the state store, `FormatPermit::from_recovery` is still the only constructor,
+and all eight refused shortcuts are still refused. Prerequisite 1 was the *first* of four, and the one most
+likely to be mistaken for the whole: a structure that survives is not a record, and **prerequisite 2 cannot
+begin until something can write to that structure**, which RFC-0.55-001 deliberately left out (A1-2). The
+gap between *the region is durable* and *a destruction can be accounted for* is three prerequisites wide.

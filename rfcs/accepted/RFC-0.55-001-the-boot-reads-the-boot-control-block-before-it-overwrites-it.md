@@ -390,3 +390,78 @@ reading output today. The answer is in the same file: `SYSCALL-CALLSITE-001`'s g
 a match is a `[FAIL]` unless the `(file, function)` is named in the guard. That is a small, precedented
 change and it is **not** this line's — it is added to RFC-0.55-002's items, so this line's remaining work
 stays R7 and R1.
+
+## Amendment 2 — 2026-12-05, at the round-2 review: the line is complete, and what it deliberately does not do
+
+*Appended and dated. D1-D10 and Amendment 1 are unchanged. **E-157 and E-158 are closed by this round**;
+**E-161** records a defect in shared framing infrastructure that this line's first message found.*
+
+**A2-1. Stage 3 and R1's widening are accepted, verified at the tree.** The `CALL` grant is at
+`INIT_BOOTCTL_CALL_SLOT` (11, unused before), `CALL` only, to `BOOTCTL_EP_OBJECT`, adding no disk authority.
+`bootctl`'s `Owner` holds the block privately and `Owner::block()` is the only way to one; the service
+constructs none. The sender is checked **first, before any state is touched**, which is the inverse of the
+fault E-160 records — and it is checked against `sender_image`, which the kernel reads from its own task
+table by the sender's index (`cap/syscall.rs:412-417`) and so cannot be forged by a caller; an unknown
+index yields `0xFFFF`, which matches no image. R1's two new refusals are `Foreign`, through one closure
+applied to both slots, placed **after** the CRC — so corruption remains `Damaged` and only a whole block is
+ever judged impossible. That ordering was not specified and is correct.
+
+**A2-2. `bootctl` staying rather than exiting when the block refuses the boot is right, and the reason is
+now demonstrated rather than read.** The implementer flagged their justification as undemonstrated. It
+holds, and the kernel states it: `sys_ipc_send` answering `SendResult::Queued` calls
+`block(tasks, sched, cur_id)` (`cap/syscall.rs:694-697`), and the shared receive path's own comment reads
+*"`sys_ipc_send` blocks its caller when it queues with no receiver waiting, so a receiver that does not
+wake it strands it for good"* (`:710-713`). So an exited `bootctl` would not delay `service-manager`'s
+health send — it would **strand `service-manager` permanently**, taking the service-management plane with
+it. The change is therefore not merely defensible, it is required, and it is wider than this line: **a
+service holding the only `RECV` on an endpoint others hold `SEND` on must not exit.** `bootctl`'s single
+remaining `sys_exit` is on an explicit `BOOT_SHUTDOWN`, after replying, which is the correct shape. Whether
+other endpoint-owning services honour that rule is **not** audited here and is named as work, not claimed.
+
+**A2-3. A request arriving before the handover is refused and not held — accepted, and bound to
+write-back.** The implementer is right that nothing structural orders them: `service-manager` is spawned at
+`fjell-init/src/main.rs:627`, the disk is not reachable until `storaged` at `:685`, `bootctl` exists only
+from `:722`, and the handover follows it — all in one linear `service_main`. **The handover cannot be moved
+earlier**, so the reordering that would make the order structural is not available to this line; the order
+holds because the health verdict follows the M8 services two hundred lines later, which is a timing fact
+and not an invariant. A held request was considered and is refused: holding a health verdict and applying
+it to a block that arrives afterwards gives `bootctl` state across callers — the shape E-160 punishes — and
+a verdict about a boot whose block it did not have. **The reason it is not yet a safety defect is A1-2:**
+nothing writes the block back, so a lost health report costs nothing durable. It becomes a real defect the
+moment write-back lands, so it is a **named prerequisite of the write-back RFC**: that RFC must say how a
+verdict arriving before the handover is not lost, and may not assume this ordering.
+
+**A2-4. The source test for *constructs no block* is a tripwire, not a proof, and must say so.** Mutation
+S4b — a fallback spelled `<BootControlBlock>::new(1)` — passes every host test and is caught only by the
+`boot-control-unusable` tier. That is not a hole to plug by adding a fourth string: any text match can be
+spelled around, which is the `str::contains` weakness RFC-v0.22-001 already named for `callsite_audit`.
+**The boot tier is the instrument of record for this property.** The source test keeps its place — it is
+cheap, it has a positive control, and it catches the obvious spelling — and its doc comment must state that
+it is defeatable and name the tier that is not, on the same *declared, not hidden* standard `service-table`
+is held to. Reporting that GREEN was the right call and is the kind of result worth more than another RED.
+
+**A2-5. The standing WARN is a defect in its own right, and item C's schedule changes.**
+`BCB-CALLSITE-001` now WARNs on `crates/services/fjell-bootctl/src/lib.rs`, correctly by its pattern and
+wrongly by its rule: the file's only `.generation` is at `:190`, inside the `writeln!` that reports what
+`bootctl` decided with, and **the file contains no generation comparison at all**. So the project now ships
+a gate that prints an expected warning on every run while `callsite-audit` exits PASS and Gate 11 reports
+green. **An expected WARN trains a reader to ignore the next one**, which fails the bar about output a
+person cannot misread, and it is worse than having no check. The pattern is not to be narrowed — telling
+*reads the generation to report it* from *reads it to decide* in text is exactly what cannot be done
+reliably. **RFC-0.55-002 item C is therefore recommended to the owner as required before the 0.55 cut**,
+with `(crates/services/fjell-bootctl/src/lib.rs, take)` as its first allowlist entry and that reason
+recorded beside it. Scheduling is the owner's; the architect's recommendation is that a green gate printing
+a warning nobody is meant to act on should not be cut into a release.
+
+**A2-6. One correction to Round 2 of the handoff.** It asked for *"the two stage-3 mutations above"* and
+described one. The implementer reported the discrepancy rather than guessing at the second; b1, b2, b3, S1
+and S2-S6 are more than the section asked for, and the fallback and sender-check mutations are the two that
+matter. The handoff text is corrected.
+
+**A2-7. What remains open on 0.55-001: nothing.** Stages 1-5, R1-R12 as amended, and R13 discharged to
+RFC-0.55-002. The line's limits are recorded, not left to be rediscovered: write-back and its ordering
+prerequisite (A1-2, A2-3), the ungated faithful duplicate (A1-10, item C), the un-audited exit rule
+(A2-2), and `storaged`'s session (E-160). **`init` is still the only sender any tier exercises**, while
+`neg-test` holds a `CALL` on `bootctl` and could send a handover; the host test `only_init_is_believed`
+holds the refusal and no boot tier does. That is a gap in tier coverage, named here, and small enough to
+belong to whoever next touches `neg-test` rather than to this line.

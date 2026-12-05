@@ -295,7 +295,55 @@ plainly as you did — and it is now a precondition on the register, so the next
 
 ### Evidence for round 2
 
-The two stage-3 mutations above, R1's property test, and the full suite once at the tip — not per stage,
+~~The two stage-3 mutations above~~ — *corrected 2026-12-05 (A2-6): the section above described **one**, the `bootctl`-invents-a-block mutation; the second intended was the sender check. Both were run, with seven more.* The stage-3 mutations, R1's property test, and the full suite once at the tip — not per stage,
 since the boot-control tiers are unchanged by either item. Gate 7 stays red: **E-157 and E-158 are both
 OPEN and both track this line**, so it goes green only when stage 3 and R1 are in and I close them. Do not
 file or close either; they are mine.
+
+## Round 3 — 2026-12-05, the architect's review of `6ae1168`…`bb684e1`
+
+**Accepted. RFC-0.55-001 is complete and nothing on this line is owed.** **E-157 and E-158 are closed**,
+Gate 7 goes green, and the register carries 0 OPEN. The rulings are **Amendment 2** (A2-1…A2-7); read that,
+not this.
+
+I verified at the tree rather than from the request, and the two things you flagged as *your reading, not
+demonstrated* both hold:
+
+| You asked | Verdict | Where |
+|---|---|---|
+| 1. Request before handover refused, not held | **Accepted** — and a reordering is *not available*: `service-manager` spawns at `main.rs:627`, the disk only at `:685`, `bootctl` at `:722`. Bound to the write-back RFC as a prerequisite | A2-3 |
+| 2. `bootctl` stays rather than exits | **Right, and required.** Your rendezvous reading is correct and the kernel says so outright: `Queued` → `block(…)`, and *"a receiver that does not wake it strands it for good"*. An exited `bootctl` would strand `service-manager` permanently, not delay it | A2-2 |
+| 3. S4b GREEN bounds the evidence | **Correct call.** The boot tier is the instrument of record; I made the source test's doc comment say so, so you do not inherit a tripwire that reads like a proof | A2-4 |
+| 4. Framing defect — erratum? | **Yes: E-161**, CLOSED by `5a3e8e5`. Not a near miss — see below | — |
+| 5. The new WARN | **Not yours to fix, and more urgent than it looks.** Item C is now recommended as *required before the cut*, with your file as its first allowlist entry | A2-5 |
+| 6. My "two mutations" | **My error.** Corrected in place above, struck rather than quietly rewritten | A2-6 |
+
+### Three things worth saying plainly
+
+**E-161 is the most consequential find of the round, and it is not the one you led with.** You reported it
+fourth, as something met on the way. The old `chunk()` did not merely drop bytes: `reset()` never clears
+`buf`, so `commit()` returned **the previous message's bytes** in the tail and reported success — on a
+shared endpoint, across senders. That is a disclosure shape, not only a corruption one. And the reason no
+node was affected is that all three existing callers size their buffer `div_ceil(32) * 32` to match chunk
+granularity, which dodges it **by accident**; the first caller to declare an exact size hit it on its first
+message. A latent defect the next natural use triggers is not a near miss, and the register says so.
+
+**You applied E-160's lesson to new code without being asked.** `handover` checks the sender *before it
+touches any state*, with a comment naming the fault it is avoiding. That is the right reading of a
+register entry — not as a thing to cite, as a thing not to repeat.
+
+**Two design details you got right that no requirement asked for.** R1's range checks sit **after** the
+CRC, so corruption stays `Damaged` and only a whole block is ever judged impossible — had they come first,
+a flipped bit would have been misread as a foreign writer's intent, and nothing in A1-5 told you the order.
+And the staged tiers showing `tries left 1` where a constructed block would say `2` proves the *count* came
+off the disk, which is a stronger assertion than the marker text.
+
+### What is not owed to you, so you do not pick it up
+
+Write-back and its ordering prerequisite (A2-3), item C (A2-5), whether other endpoint-owning services
+honour the no-exit rule (A2-2, **named as work, not audited** — do not treat my naming it as a finding),
+`storaged`'s session (E-160), and a boot tier for a handover from a sender other than `init`, which A2-7
+leaves to whoever next touches `neg-test`. **Do not file or close any erratum**; the register is mine.
+
+RFC-0.55-002 still has no handoff, and now has three items. If the owner releases A or C to you, say so and
+I will write one.

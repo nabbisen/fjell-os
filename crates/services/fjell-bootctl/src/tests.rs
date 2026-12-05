@@ -202,6 +202,17 @@ fn a_block_that_cannot_be_booted_gives_no_answers() {
 }
 
 /// **This image makes no block** (R7): what the tests above cannot see is a fallback written in the service itself.
+/// A tripwire, **not a proof** (RFC-0.55-001 A2-4). This is a text match over the
+/// service's own source, and any text match can be spelled around: a fallback written
+/// `<BootControlBlock>::new(1)` passes this test and every other host test
+/// (RFC-0.55-001 round-2 mutation S4b). What it catches is the obvious spelling, cheaply,
+/// with a positive control below so it cannot pass by reading the wrong thing.
+///
+/// **The instrument of record for this property is the `boot-control-unusable` QEMU tier**,
+/// where a `bootctl` that invents a block answers the health report and the probe it must
+/// refuse. Declared here rather than left for a reader to assume, on the standard
+/// `service-table` is held to: a check that names what it does not cover is a bounded
+/// instrument, one that does not is a misleading one.
 #[test]
 fn the_service_constructs_no_block_of_its_own() {
     for (file, source) in [

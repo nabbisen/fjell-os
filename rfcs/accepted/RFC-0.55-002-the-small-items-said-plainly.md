@@ -182,8 +182,14 @@ verdict is a FAIL and where the exceptions are.
 
 **C-R3.** An allowlist entry whose site does not match is a failure naming that entry (C-D3).
 
-**C-R4.** The kernel's existing legitimate references are allowlisted — **as measured, not as assumed**:
-run the check with the verdict flipped to FAIL and allowlist what it actually names.
+**C-R4.** The existing legitimate references are allowlisted — **as measured, not as assumed**: run the
+check with the verdict flipped to FAIL and allowlist what it actually names. **One is already known**, and
+is the reason this item's schedule changed: `(crates/services/fjell-bootctl/src/lib.rs, take)`, where the
+file's only `.generation` sits inside the `writeln!` that reports what `bootctl` decided with, and the file
+holds no generation comparison at all. Its reason goes in the list beside it.
+
+**C-R5.** `callsite-audit` prints no WARN that is expected in a passing run — the condition this item
+exists to remove. After C, a match is either allowlisted with a reason or a failure.
 
 ## Negative cases — each a named RED
 
@@ -199,7 +205,7 @@ run the check with the verdict flipped to FAIL and allowlist what it actually na
 
 **A may land at any time** — it is host-only, touches no prebuilt and no boot, and depends on nothing in RFC-0.55-001.
 
-**C may land at any time** — it is host-only, touches no prebuilt and no boot, and depends only on `ec90341`, which is already in. It is the smallest of the three.
+**C is recommended to the owner as required before the 0.55 cut** (RFC-0.55-001 A2-5), a change from *any time* when this item was added. `BCB-CALLSITE-001` now WARNs on `fjell-bootctl/src/lib.rs` on every run, correctly by its pattern and wrongly by its rule, while `callsite-audit` exits PASS and Gate 11 reports green: **a gate that prints an expected warning teaches a reader to ignore the real one**, and that is worse than no check. It remains host-only, touches no prebuilt and no boot, depends only on `ec90341`, and is the smallest of the three. The decision is the owner's.
 
 **B lands after RFC-0.55-001 stage 5**, which is what makes its report complete (B-D1). Attempting it earlier yields a store-only instrument, which is the thing B-D1 refuses.
 
