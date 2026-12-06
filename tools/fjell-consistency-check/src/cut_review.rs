@@ -268,7 +268,9 @@ mod tests {
         vec![(v.to_string(), text)]
     }
 
-    const REVIEW: &str = "**Cut review:** .git-exclude/reviewed/review-record-0.55.0-cut.md";
+    // A FIXTURE, not an artefact: a well-formed path to a review record that does not exist (RFC-0.55-005 D-R10). The name is
+    // deliberately one no real review record would carry; the shape is a valid path, which is what the tests assert.
+    const REVIEW: &str = "**Cut review:** test-fixture-only/not-a-real-review-record.md";
     /// A **test fixture**, not a statement: the shape the check looks for, in words nobody has said.
     const RISK: &str = "## Accepted risk\n\nTEST FIXTURE ONLY. A real statement is the owner's, in the owner's words, about the `Cut review` field.\n";
 
