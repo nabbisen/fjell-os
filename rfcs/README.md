@@ -567,7 +567,7 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — 4 RFCs
+## Accepted (accepted/) — 5 RFCs
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
@@ -575,18 +575,15 @@ mid-milestone and blocked the cut.
 | 0.55-002 | [The small items said plainly](./accepted/RFC-0.55-002-the-small-items-said-plainly.md) | 0.55 |
 | 0.55-003 | [The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner](./accepted/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot.md) | **0.56, its first line** (owner, 2026-12-05); written in the 0.55 line |
 | 0.55-004 | [What ships is decided by the record, not by the filename](./accepted/RFC-0.55-004-what-ships-is-decided-by-the-record-not-the-filename.md) | **0.55**, before the cut — it closes E-163 and E-164, which Gate 7 refuses the tag over |
+| 0.55-005 | [One source for who does what — the repository stops keeping its own copy, and an unreviewed cut costs the owner's signature](./accepted/RFC-0.55-005-the-cut-is-the-architects-and-the-role-source-is-not-in-this-repository.md) | **0.55**, before the cut — it closes **E-166**, which Gate 7 refuses the tag over |
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
-## Proposed (proposed/) — 1 RFC
+## Proposed (proposed/) — none
 
-| RFC | Title | Ships in |
-|---|---|---|
-| 0.55-005 | [The cut is the architect's, the candidate is the dev team's, and the document that says otherwise is not the source](./proposed/RFC-0.55-005-the-cut-is-the-architects-and-the-role-source-is-not-in-this-repository.md) | **0.55**, before the cut — it closes **E-166**, which Gate 7 refuses the tag over |
-
-`proposed/README.md` keeps the folder in a fresh clone when this list is empty.
+Nothing is proposed. `proposed/README.md` keeps the folder in a fresh clone.
 
 ---
 

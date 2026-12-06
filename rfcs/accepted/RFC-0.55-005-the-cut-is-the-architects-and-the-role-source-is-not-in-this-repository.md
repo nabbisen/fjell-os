@@ -1,14 +1,14 @@
 # RFC-0.55-005: One source for who does what — the repository stops keeping its own copy, and an unreviewed cut costs the owner's signature
 
-**Status:** Proposed — awaiting owner acceptance
+**Status:** Accepted — accepted 2026-12-06
 **Milestone:** 0.55
 **Ships in:** 0.55
 **Author:** architect
 **Errata:** closes **E-166** only if **both** of its halves are met — the restatement is gone *and* the review
-gap is either closed (D2 = (a)) or **ACCEPTED by the owner** with the limitations row and the per-release
-statement D-R3 requires. **Documenting the gap is not closing it.** E-166 is OPEN and tracked by this RFC, so
-**Gate 7 refuses the 0.55 tag until it reaches one of those two dispositions** — the hold the owner authorised
-on 2026-12-06. Nothing else.
+gap is closed. **Documenting the gap is not closing it.** *(As accepted 2026-12-06 the owner ruled **D2 = (a)**,
+so the gap is closed rather than accepted and this entry closes; the ACCEPTED fork and D-R3's `none` branch
+stay specified for a future ruling, unexercised by the 0.55 cut.)* E-166 is OPEN and tracked by this RFC, so
+**Gate 7 refuses the 0.55 tag until it closes** — the hold the owner authorised on 2026-12-06. Nothing else.
 **Touches (proposed):** `docs/src/releasing/v0-release-cycle.md` (delete the `## Roles` section; the sentence
 at `:828`; the tag step's actor); `docs/src/releasing/release-handoff.md` (`:3`'s `Audience`, §0, §5);
 `docs/src/releasing/v1-limitations.md` (the E-039 row at `:1256-1270`);
@@ -271,7 +271,12 @@ floor is doing the work rather than the field's mere absence.
 **Trap, D.** Do not add the field to `0.42.0`–`0.54.0`. Released records are never back-filled; the floor
 exists so nothing asks them.
 
-## Decision request D1 — does the project publish its own governance?
+## Decision request D1 — does the project publish its own governance? **RULED: (i)**
+
+**The owner ruled (i) on 2026-12-06**, accepting the architect's recommendation: governance stays outside the
+repository, A-R1 stands as written, and the repository asserts nothing about role assignment that it cannot
+check. **(ii) is not refused, only not taken now** — it remains available as its own disclosure decision, and
+A-R1's removal of the copy is what keeps a third version from appearing if it is ever taken.
 
 A-R1 removes the copy. That leaves one source, outside the repository, which no instrument can read — honest,
 and still not checkable. The only design in which this is **mechanically** sound is one where the role
@@ -288,7 +293,13 @@ documents are **committed**, because then one document is the source and a subch
 If (ii) is ever taken, the follow-on is a subcheck that reads the committed source — and A-R1 having removed
 the copy is what makes that possible without a third version appearing.
 
-## Decision request D2 — who produces the release candidate
+## Decision request D2 — who produces the release candidate. **RULED: (a)**
+
+**The owner ruled (a) on 2026-12-06**, accepting the architect's recommendation: **the dev team produces the
+release candidate; the architect reviews it and then executes the cut.** This closes E-166's P2 rather than
+accepting it, so **E-166 closes — it does not become ACCEPTED**, and C-R4's accepted-risk branch and D-R3's
+`none` branch are **not exercised by the 0.55 cut**. D-R3 is still built: it is the price on a future `none`,
+not a prediction that one is coming.
 
 Governance assigns it to the dev team with the architect accountable (fact 4). Practice has been the architect
 doing both for thirteen cuts (facts 11, 12).
@@ -311,7 +322,13 @@ doing both for thirteen cuts (facts 11, 12).
 produce it, and it needs no new mechanism — handoff, review-request format and review record all exist and
 were used twelve times.
 
-## Decision request D3 — who applies the tag
+## Decision request D3 — who applies the tag. **NOT RULED**
+
+**Still open as of 2026-12-06.** The owner's acceptance was *"Accepted with your recommendations"*, and **the
+architect offered no recommendation here** — deliberately, because this is release approval and the architect
+has been the beneficiary of reading (ii) for three releases. So nothing was ruled, and **A-R4 leaves the tag
+step unedited until it is.** This blocks no other requirement in this RFC and does not block producing the
+0.55 candidate; it must be answered **before the 0.55 tag is applied**.
 
 Governance makes *Approve release* the owner's `A/R` (fact 4); the cycle document's body says four times that
 the tag is the owner's act (fact 7); the deleted table said the implementer (fact 6); and practice for the

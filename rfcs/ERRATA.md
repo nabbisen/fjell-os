@@ -11629,6 +11629,45 @@ which is history removes the disagreement instead of detecting it, and needs no 
   of those two dispositions** — the hold the owner authorised on 2026-12-06.
 
 
+## E-167 — a handoff's **directory name** is load bearing for the cut and unowned by any gate: the fourth instance of E-164's class, found one day after E-165 said that entry had named lines instead of naming the class
+
+- **RFC:** none — an instrument.
+- **Filed:** 2026-12-06, by the architect, **in the architect's own work**, by running the cut tool on a
+  tree every gate had just passed.
+- **The claim.** `cargo xtask rfc promote` derives a promoted RFC's handoff path from the **RFC file's
+  name**: `rfcs/handoffs/<the RFC's filename stem>/implementation-handoff.md`. `handoff-status` walks
+  `rfcs/handoffs/` and judges each handoff by **its own contents** — the governing-RFC link, the milestone,
+  the status line, the line-3 position E-165 closed — and **never binds the directory's name to any RFC
+  filename**. So the directory name decides whether a cut can run and no gate reads it.
+- **Measured, with the file restored afterwards.** RFC-0.55-005's handoff was first written at
+  `rfcs/handoffs/RFC-0.55-005-one-source-for-who-does-what/implementation-handoff.md`, with its governing-RFC
+  link, milestone and status lines all correct. That tree gave **`handoff-status: PASS (105 handoffs
+  checked)`** and **`consistency-check --all: PASS (37 subchecks)`**, while `cargo xtask rfc promote 0.55.0
+  --dry-run` **refused**, naming the file it expected:
+  `rfcs/handoffs/RFC-0.55-005-the-cut-is-the-architects-and-the-role-source-is-not-in-this-repository/implementation-handoff.md`.
+  Renamed to that path; the dry-run's refusals are now the four absent `**Evidence:**` lines and nothing
+  else.
+- **Latent for everything already in the tree.** All **105** handoff directories match a file of that stem
+  in `proposed/`, `accepted/`, `done/` or `archive/` — measured, including `archive/`, which two 0.26
+  handoffs point into. **Nothing is wrong in the tree; nothing would notice if it were**, and the first
+  violation in this project's history was the architect's, today.
+- **Why this is a fourth entry and not an amendment.** E-164 was *two instruments disagreeing about line 3
+  of every RFC*; E-165 was the same disagreement about the **position** of the governing-RFC link, and said
+  in its own text that E-164 *"had named lines instead of naming the class"*. This is the class again, one
+  level up: not a line inside the file but **the name of the directory holding it**. Three entries have now
+  named artefacts; the class is *"anything `rfc promote` derives from a path or a position, that
+  `handoff-status` judges only from contents"*.
+- **Remedy, same shape as E-165's and no larger:** one rule both read. `handoff-status` already reaches into
+  `tools/fjell-consistency-check/src/status.rs` for the line-3 position the cut requires
+  (`accepted_handoff_governing_line_ok`, two call sites, no duplicate). The directory-name rule belongs
+  beside it, called from the gate and from `rfc_promote.rs`, so a handoff the cut cannot find fails the gate
+  that runs every time. **Scope it to the name, not to the whole path**, and do not extend it to other
+  folders' naming.
+- **Status: OPEN**, unscheduled pending the owner's word on where it lands — the architect recommends it as
+  an added item on **RFC-0.55-005**, whose handoff goes out now and whose item D already changes that crate.
+  **Gate 7 refuses the 0.55 tag while it is OPEN**, as it already does for E-166.
+
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -11837,3 +11876,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-164 **two instruments disagree about line 3 of every RFC, and the stricter one runs only after the cut begins** — `rfc_promote.rs:491` requires `**Status:** Accepted — accepted <date>` and refuses otherwise, while `rfc-status-folder` extracts the status *word* and accepts any trailing prose (`rfc_status_folder.rs:101-113`). All three RFC-0.55-00x files and both handoffs carried the free form `Accepted — by the owner, 2026-12-05` through several commits and reviews with **all 36 subchecks passing**; six of the nine reasons in E-163's first dry-run were this. The sharp part: `rfc_status_folder.rs:165` uses the free form **as a passing fixture**, so the gate is *tested* to accept what the cut tool refuses, and the contradiction is only reachable by starting a cut — E-139's family, with no instrument behind it at all. The five live files are repaired in the filing commit (attribution moved to the `Tracks`/`Milestone` prose, where it belongs; line 3 is a field two tools parse), but **repairing instances is not closing it**: nothing stops the next RFC carrying the free form, and the fixture still blesses it. Remedy: one parser both read, and that fixture becomes a failing case | RFC-0.55-004 | CLOSED |
 | E-165 **a handoff's governing-RFC link must be on line 3 for the cut, and the gate that reads that link does not care which line it is on** — `rfc_promote.rs` requires `**Governing RFC:**` and its `../../accepted/<name>` link on **line 3** (it rewrites that link to `../../done/` when promoting), while `handoff-status` finds the link on **any** line and checks only that it resolves. Measured: moving it to line 4 left `handoff-status: PASS (104 handoffs)` and the whole `consistency-check --all` at `PASS (37 subchecks)` while the cut refused and named the file; the whole gate was run because a grep naming two files is a hypothesis. **Latent** — all 104 handoffs have it on line 3 today, so nothing is wrong in the tree and nothing would notice if it were. **The third instance of E-164's class, live while E-164's fix was being built**, which is why it is a separate entry and not an amendment: that entry named two lines instead of naming the class. Found by the implementer from source, who reported it, said they had not probed it, and did not extend their fix past B-R4's stated boundary — the right call. Remedy: hold the position through `status::`, from the function the tool already reads | RFC-0.55-004 | CLOSED |
 | E-166 **three live release documents assign the cut to the one role the project's role instructions forbid to publish, tag or release, and E-039's published correction has not described a cut since 0.41.0** — `docs/src/releasing/v0-release-cycle.md:812-817` puts `R` on the Implementer for all three cut steps including *Apply the tag*, `:828` says *"The implementer executes this cycle"*, and `release-handoff.md:3` is addressed to the implementation model — while `.git-exclude/rules/project-instructions-general-common.md:47` makes managing release cycles the architect's role under owner authorisation, and `.git-exclude/roles/mid-capability-model-operating-instructions.md:329` forbids the dev team to *publish, tag, or release unless explicitly assigned* (`:333`, to declare release readiness). **The role source is gitignored** (`.gitignore:63`, 0 tracked files), so no tree-pure instrument can check the restatement against it. Each document also contradicts its own body: the cycle's `:358`/`:412`/`:465`/`:469` make the tag and the publish the owner's acts, and the handoff's `:454` is **"Do not tag, push a tag, or publish"** — forbidding its reader the step its own table assigns them. **The live half:** E-039's gap — *"the cut is the only work nobody reviews"* — is open again. `.git-exclude/reviewed/` has a cut review record for **0.30.0-0.41.0** and **none for 0.42.0-0.54.0**; ten of those thirteen records say the architect cut and three say nobody; `0.42.0` records *"The architect's own findings this cut"*, which is self-supplied evidence. `v1-limitations.md:1256-1270` publishes it as corrected. One cause: E-039 was decided from a derived table instead of the role instructions, so its remedy moved the cut to the prohibited role. **Remedy:** the repository keeps **no** roles table — the section is deleted, not rewritten, and the procedure names an actor at the step; a release record carries `**Cut review:**`, a path or `none`, where **self-review is `none`** and a `none` costs the owner's accepted-risk statement under the existing rule, from a **written** floor at `0.55.0`. Closes only if the copy is gone **and** the review gap is closed; if the owner rules that the architect cuts unreviewed it becomes **ACCEPTED**, not CLOSED — the RFC's first version (`b957b61`) specified a replacement table, a field the cutter could satisfy with their own notes, and closure on four document edits, and was returned by the owner | RFC-0.55-005 | OPEN |
+| E-167 **a handoff's directory name is load bearing for the cut and unowned by any gate** — `cargo xtask rfc promote` derives the handoff path from the **RFC file's name** (`rfcs/handoffs/<stem>/implementation-handoff.md`), while `handoff-status` judges each handoff by **its own contents** and never binds the directory name to any RFC filename. Measured: RFC-0.55-005's handoff, written at a differently-named directory with every header line correct, left `handoff-status: PASS (105 handoffs checked)` and `consistency-check --all: PASS (37 subchecks)` while `rfc promote 0.55.0 --dry-run` refused and named the path it expected. **Latent** — all 105 handoff directories match a stem in `proposed/`, `accepted/`, `done/` or `archive/`, and the first violation in the project's history was the architect's own, today. **The fourth instance of E-164's class**, filed one day after E-165 recorded that E-164 *"had named lines instead of naming the class"*: not a line in a file but the name of the directory holding it. Remedy, no larger than E-165's: one rule both read, beside `status::accepted_handoff_governing_line_ok`, called from the gate and from `rfc_promote.rs` | unscheduled | OPEN |
+
