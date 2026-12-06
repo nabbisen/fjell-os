@@ -3,6 +3,7 @@
 
 use fjell_consistency_check::closes_claims;
 use fjell_consistency_check::criterion9::{self, Exemption};
+use fjell_consistency_check::cut_review;
 use fjell_consistency_check::exit_criteria::{self, Exemption as TableExemption};
 use fjell_consistency_check::release_records::{
     Inputs, WORKFLOW_PATH, evaluate, is_bare_tag, workspace_version,
@@ -53,16 +54,19 @@ pub fn check() -> ExitCode {
         return ExitCode::FAILURE;
     };
     let cl = closes_claims::evaluate(&records, &errata);
+    // RFC-0.55-005 Item D (E-166): from the written floor, a record names who reviewed its cut, or says `none` and carries the owner's accepted-risk statement.
+    let cr = cut_review::evaluate(&records);
     match evaluate(&Inputs {
         records: &records,
         changelog: &changelog,
         workspace_version: &ws,
         workflow: &workflow,
     }) {
-        Ok(r) if c9.is_ok() && ec.is_ok() && cl.is_ok() => {
+        Ok(r) if c9.is_ok() && ec.is_ok() && cl.is_ok() && cr.is_ok() => {
             let c = c9.as_ref().unwrap();
             let e = ec.as_ref().unwrap();
             let k = cl.as_ref().unwrap();
+            let w = cr.as_ref().unwrap();
             println!(
                 "{NAME}: PASS ({} release records, each with a CHANGELOG section; {} released sections from the derived floor {} each with a record; \
                  {WORKFLOW_PATH} triggers on exactly the bare tag filter, holds `contents: write` once in a job that needs `verify`, and pins every \
@@ -109,6 +113,19 @@ pub fn check() -> ExitCode {
                  `closes` (the other direction), and whether a CLOSED entry's closure is itself true",
                 k.references, k.records_with_claims, k.records, k.partial
             );
+            println!(
+                "{NAME}: cut review -- of the {} records, {} are at or above the WRITTEN floor {} (not derived: a floor derived as \"the first record to carry the field\" is \
+                 satisfied by nobody ever carrying it) and each of those names a review path ({}) or says `none` with the owner's accepted-risk statement naming the field ({}); \
+                 the {} below it, `0.42.0`-`0.54.0` among them, are not asked and are not back-filled. NOT covered: that the review found anything, that the named party \
+                 is independent of whoever produced the candidate (an author who names a confederate's path passes), that the path resolves (it is normally under the \
+                 ignored `.git-exclude/`, absent from a fresh clone), or that a `none` carries the owner's own signature",
+                w.records,
+                w.asked,
+                cut_review::FLOOR,
+                w.paths,
+                w.none,
+                w.below_floor
+            );
             ExitCode::SUCCESS
         }
         r => {
@@ -131,6 +148,11 @@ pub fn check() -> ExitCode {
             if let Err(problems) = &cl {
                 for p in problems {
                     eprintln!("  closes claims: {p}");
+                }
+            }
+            if let Err(problems) = &cr {
+                for p in problems {
+                    eprintln!("  cut review: {p}");
                 }
             }
             ExitCode::FAILURE
