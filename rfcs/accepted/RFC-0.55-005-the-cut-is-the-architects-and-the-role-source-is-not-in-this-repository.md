@@ -500,3 +500,62 @@ an established shape in this document, not a new one.
 
 **Not in this amendment:** who that party is in general — that is D3's neighbourhood and D3 is unruled. The
 wording must say *"not the candidate's producer, at the cut"* without naming a role that D3 has not settled.
+
+---
+
+## Amendment 3 — D-R9, from the implementer's escalation at round 2 (2026-12-06)
+
+D-R7 and D-R8 are accepted as built. The implementer then raised a consequence of D-R8 and **declined to fix
+it**, correctly, on the ground that it is a procedure rule and inventing one is not theirs:
+
+> Item 13 now tells the dev team that a drafted record will be **refused** by `release-records`. That subcheck
+> is part of **Gate 12**, and §4 item 3 requires *"the full `release-rehearsal` gate table, all 12 rows"* in
+> the record. So a candidate's gate table will show **Gate 12 red for exactly this line**, and nothing in
+> either document says that red is expected and what to write about it.
+
+**They are right that the gap is real, and wrong only in thinking a new rule is needed.** The document already
+has the mechanism, in two places:
+
+- **`release-handoff.md` §1 step 12** — *"Re-run exit criterion 6 after the record is committed. The record's
+  own commit is what makes the milestone count as shipped to `errata-tracking`, so an erratum tracked to this
+  milestone and still ACCEPTED turns Gate 12 red only after step 11. A gate run taken at step 9 cannot see
+  that."* **Gate 12's verdict already changes with the record's own content**, and the procedure already
+  answers that with a post-record re-run. The cut-review line is the same phenomenon in the other direction:
+  red before the field is filled, green after.
+- **The same step's parenthetical** — *"If it fires, report it; do not close the erratum yourself"* — is
+  already the sanctioned response to a correct refusal, and §5 uses the same shape for `errata-tracking`.
+
+### D-R9 — name the existing mechanism; add no new rule
+
+**Two sentences, in text that already exists:**
+
+1. **`release-handoff.md` §1 step 12** gains the cut-review case beside the errata case: `release-records`
+   refuses a record whose `**Cut review:**` line is absent, so **Gate 12 is red until the field is filled and
+   the re-run this step already requires is what the record carries.** Keep the existing errata sentence as it
+   stands.
+2. **`release-handoff.md` §4 item 13** gains, after *"Expect `release-records` to refuse a drafted
+   record…"*: while the line is absent **Gate 12 is red for that reason only — report it in the review
+   request, as a correct refusal.** It is **never** an accepted-risk statement's business (item 7), and the
+   table the shipped record carries comes from the post-record re-run of criterion 6 (§1 step 12), after the
+   field exists.
+
+**The ordering claim must be true before it is written, so check it:** that §1's step numbering still puts the
+record's commit before step 12's re-run, and that nothing else in §1 takes the gate table earlier and calls it
+final. If the order does not support the sentence, **say so instead of writing it** — that is the same reading
+the 0.30.0 cut did when it found step 12 was needed at all.
+
+**I checked the ordering claim before requiring it, and it holds** — `release-handoff.md` step 11 states the
+working order in its own words: *"cut commits → push → steps 13–15 → this record → step 12 → the clean
+clone"*, found by the 0.32.0 cut. So the record precedes step 12's re-run, and step 9's *"Exit criteria
+1–7, capturing real command output for the record"* is the earlier run whose table cannot be final. **Confirm
+it yourself anyway** rather than taking this paragraph for the measurement: it is the sentence's only
+support.
+
+**Why this is a requirement rather than two sentences the architect writes.** The architect's edits to these
+documents land unreviewed, which is the defect this RFC exists to correct (E-166, P2). Writing them here and
+having them reviewed is the RFC's own principle applied to itself; doing otherwise would be the thing being
+fixed.
+
+**Not in this amendment:** any change to the gate table's required contents, to item 7, or to what a red gate
+means anywhere else. Nothing becomes an *exception*: the red is correct, is reported, and is gone before the
+record ships.

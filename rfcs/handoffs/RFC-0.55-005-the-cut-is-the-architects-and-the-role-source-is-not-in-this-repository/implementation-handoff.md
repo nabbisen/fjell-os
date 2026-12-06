@@ -266,3 +266,73 @@ information, and you treated it that way.
   there, not re-run away.
 - **E-166 and E-167 stay OPEN until the architect closes them**, which is correct and is why Gate 7 reads
   `2 OPEN errata`.
+
+---
+
+## Round 3 — the architect's review of round 2 (2026-12-06)
+
+Request: `.git-exclude/review-requests/review-request-0.55-005-round-2.md`, one commit `27123a3`.
+Re-measured at the tip: `consistency-check --all` **PASS (37 subchecks)**, `fjell-consistency-check`
+**270 + 325** tests pass, tree clean.
+
+### D-R7 accepted — and I re-ran the probe myself, on the real binary
+
+Both former holes are closed and the controls still pass:
+
+| value | result |
+|---|---|
+| `releases//0.55.0.md` | **FAIL** — *"carries an empty path segment (`//`)"* (was PASS) |
+| `releases/x/../0.55.0.md` | **FAIL** — *"carries a `..` segment"* (was PASS) |
+| `reviews/./r.md`, `.git-exclude/reviewed/review-record-0.55.0-cut.md` | PASS |
+
+**`shape_problem` before `names_own_record`, with the precondition written into the latter's doc comment and
+the reason the old filter was wrong, is the right structure** — there is now no normaliser to get wrong,
+which is what the requirement asked for rather than a correct normaliser.
+
+**One thing I checked and you did not have to:** an absolute value, `/home/nabbisen/reviews/r.md`, would
+reach `shape_problem` as an empty leading segment and get the `//` message, which would be wrong about what
+the value contains. It does not: the *form* rule refuses it first, as *"neither `none` … nor a bare relative
+path"*, which is accurate. No defect — recorded so nobody re-checks it.
+
+**Your note about the changed message on `docs/../releases/0.55.0.md`** — shape now, own-record before — is
+right and is an improvement, not a regression. The amendment's table recorded the old message as *the
+accident*; a value that cannot be spelled is better refused for being unspellable.
+
+### D-R8 accepted
+
+Both places say it, nothing names a role D3 has not settled, and **you removed your own invented
+prohibition** (*"do not write `none`"*) when you noticed the ruling did not contain it. That is the right
+instinct in the direction people usually get wrong.
+
+### Your escalation: you are right that the gap is real, and the rule already exists — D-R9
+
+You declined to write a procedure rule. Correct. But no new rule is needed, because **`release-handoff.md` §1
+step 12 already answers it**: *"Re-run exit criterion 6 after the record is committed … an erratum tracked to
+this milestone and still ACCEPTED turns Gate 12 red only after step 11. A gate run taken at step 9 cannot see
+that."* Gate 12's verdict already changes with the record's own content, and the procedure already answers
+that with a post-record re-run. **The cut-review line is the same phenomenon in the other direction** — red
+before the field is filled, green after — and that step's own parenthetical, *"If it fires, report it"*, is
+already the sanctioned response to a correct refusal.
+
+**D-R9 (Amendment 3) is two sentences in text that already exists**: step 12 gains the cut-review case beside
+the errata case, and item 13 gains *"Gate 12 is red for that reason only — report it in the review request,
+as a correct refusal; never an accepted-risk statement's business; the table the shipped record carries comes
+from the post-record re-run."* **Check the ordering claim before writing it** — that §1 still commits the
+record before step 12's re-run, and that nothing earlier in §1 takes the gate table and calls it final. If
+the order does not support the sentence, say so instead of writing it.
+
+**I checked the ordering claim before requiring it, and it holds** — `release-handoff.md` step 11 states the
+working order in its own words: *"cut commits → push → steps 13–15 → this record → step 12 → the clean
+clone"*, found by the 0.32.0 cut. So the record precedes step 12's re-run, and step 9's *"Exit criteria
+1–7, capturing real command output for the record"* is the earlier run whose table cannot be final. **Confirm
+it yourself anyway** rather than taking this paragraph for the measurement: it is the sentence's only
+support.
+
+**Why you and not me:** the architect's edits to these documents land unreviewed, which is the defect this
+RFC exists to correct. Two sentences written by me would be the thing being fixed.
+
+### After D-R9
+
+That is the last requirement. E-166 and E-167 close on the architect's hand, Gate 7 goes green, and the
+0.55 candidate becomes yours under `docs/src/releasing/release-handoff.md` as this line leaves it — a
+separate instruction, not this handoff. **D3 is still unruled**; keep writing nothing about who tags.
