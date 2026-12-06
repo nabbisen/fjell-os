@@ -163,3 +163,106 @@ satisfied in appearance only — they are the three failures of its first versio
 - **How you established Item E's one-implementation claim** — which call sites you read, and that no third
   construction of the path remains.
 - **Anything you had to decide that D3 should have decided.** Expected, and worth more than a workaround.
+
+---
+
+## Round 2 — the architect's review of round 1 (2026-12-06)
+
+Request: `.git-exclude/review-requests/review-request-0.55-005.md`. Tip `2642f96`
+(`1732381` · `c51172d` · `92f652e` · `1ced266` · `2642f96`). Verified at the tree, not from the request:
+`consistency-check --all` **PASS (37 subchecks)**, `fjell-consistency-check` **270 + 325** tests, `fjell-tools`
+**336** unit tests (plus 10 in three integration binaries — your 336 is the figure you named and it is right),
+book builds, tree clean.
+
+### Accepted: A, B, C and E
+
+**Item E is right, and I established the one-implementation claim the way E-R2 asked** — by reading, and by
+sweeping wider than the two files you named: `/usr/bin/grep -rn "handoffs" --include="*.rs"` over `crates/`,
+`tools/` and `xtask` shows the path built only in `status.rs`; every other hit is a `BTreeMap` key, a message
+or a test fixture (`rfc_promote.rs:1771`). The private `HANDOFFS_DIR` and the two `let stem` constructions are
+gone.
+
+**And I ran my own control on a different handoff than you used — an `archive/`-pointing one**, which tests
+E-R5 and E-R3 together. Renaming `rfcs/handoffs/RFC-0.26-002-abdd-path-synchronisation` to
+`…-abdd-path-sync` gave **`handoff-status: FAIL`** naming the directory and the whole check FAIL, while
+`rfc promote 0.55.0 --dry-run` was **unaffected** — 0.26 is not what this version promotes. **That is the
+stronger result and it is worth stating: the gate now refuses a misnamed directory the cut would never
+reach**, because the cut only looks at what it promotes. Restored; `PASS (105 handoffs checked; 105 handoff
+directories)`.
+
+**Item A**: the table is gone with no replacement, DEC-002's reservation was lifted out first and is
+role-neutral (A-R6), and the dated note says what it said and that it contradicted the body — **without
+carrying a duration figure, which was right of you** (see *My error* below). **Item B**: §0's rationale is
+intact, the table and its legend are gone with no pointer, and §5's new bullet names the whole act rather
+than three acts. **Item C**: the present-tense claim is gone, the live situation is stated against E-166, and
+you ran `closed-erratum-prose` **with a failing control** rather than reading the row — which is the standard.
+
+### Your two open questions, ruled
+
+1. **`release-handoff.md:3`, `**Audience:** dev team (implementation model)` — keep it.** It names the
+   document's reader, which a document must do; it assigns no step, and §5 now forbids the whole act. E-166
+   was about an *assignment* restated from an authority this repository cannot read, not about the role's
+   name appearing.
+2. **`v0-release-cycle.md:595` — leave it.** *"poor as the record that gets handed to an implementer"* is a
+   true statement about a handoff being handed to an implementer, which is still what happens. Not a cut
+   assignment, so not in scope. Your instinct to ask rather than edit was right.
+
+### My error, which you caught
+
+**The RFC said the table stood for *"fifteen months"*, twice, and I never measured it.** Nothing in the tree
+supports it: the table's own dated note says 2026-09-10, so the span is just under **three months** and
+**twenty-five releases** (`0.30.0`–`0.54.0`, re-counted in `releases/`). You declined to carry the figure into
+the document and said why. Corrected in the RFC with the correction recorded, not quietly replaced — and it is
+my own standing rule that was broken: name the command or re-measure the file, never restate a figure from
+prose.
+
+### Corrections required — Item D only, both in Amendment 2
+
+**D-R7. `names_own_record` filters `.` and `..` instead of resolving them, and two spellings of this record's
+own file pass.** Measured on the real binary in my own scratch tree:
+
+| value | result |
+|---|---|
+| `releases/0.55.0.md`, `./releases/0.55.0.md`, `0.55.0.md`, `docs/../releases/0.55.0.md` | FAIL, correctly |
+| **`releases//0.55.0.md`** | **PASS** |
+| **`releases/x/../0.55.0.md`** | **PASS** |
+
+The function is accidentally right on `docs/../` and wrong on `releases/x/../` — the signature of filtering
+rather than resolving. **The requirement is to refuse the shape, not to normalise it**: no empty segment and
+no `..` segment in the value, so there is no normaliser to get wrong. Both spellings become tests, and a
+mutation row (*the segment rule reverted to the filter*) must be RED.
+
+**D-R8. Nothing says who writes the field or when, and as written the wrong party is asked.**
+`release-handoff.md:440` puts item 13 in the list **you** produce, while under D2 = (a) the review it names
+cannot exist until after you submit. That is E-163's shape — a refusal that lists what to supply, where
+supplying it passes every gate. You did not take the invitation; it is still in the document. Fix it in both
+places: item 13 says the line is **not yours**, leave it absent, do not invent a path, and expect
+`release-records` to refuse a drafted record until the cut fills it, exactly as `rfc promote` refuses until an
+`**Evidence:**` line exists. `release-handoff.md:258`'s *"The architect replaces that section after tagging"*
+is the precedent and the model for the wording. **Do not name a role D3 has not settled** — *"not the
+candidate's producer, at the cut"* is the whole of it.
+
+### Confirmed, not overruled
+
+Both design choices you flagged stand. **The written floor's reason belongs in `cut_review.rs`'s module
+doc** — it is the right place and it is well written. **`none` needing a reason, and the accepted-risk
+section having to be *headed* `Accepted risk` rather than merely containing the words, and having to contain
+`Cut review`** — correct, and the reason you gave (existing records carry headings like *"why it did not
+become an accepted risk"*) is exactly the kind of measurement that should decide a matching rule.
+
+**Your handling of the two non-RED mutation rows is the best thing in the round.** D10 came back GREEN
+because nothing held the gate's *wiring*, and E2 had the same gap; rather than accept either, you made
+`check_in(root)` and `release_records_gate::check_in` testable and added the tests. A GREEN row is
+information, and you treated it that way.
+
+### Noted, nothing owed
+
+- **Item D asks nothing of any record today** — 0 of 34 are at or above the written floor, as you said. That
+  is inherent to a floor at the unreleased version and is why D-R5's demonstrations and the unit tests are
+  the evidence. It binds the moment `releases/0.55.0.md` exists.
+- **D3 is still unruled** and you correctly wrote nothing about who tags. Unchanged.
+- **The tip has no green full `test-all`**, and your reason is sound: no runtime code, image input or crate
+  but `fjell-tools` changed. The cut needs its own, and row 19's `net` flake must be recorded **and** re-run
+  there, not re-run away.
+- **E-166 and E-167 stay OPEN until the architect closes them**, which is correct and is why Gate 7 reads
+  `2 OPEN errata`.

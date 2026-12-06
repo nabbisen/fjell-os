@@ -174,7 +174,7 @@ document no longer makes that kind of statement.
 outcome at the tag step, in the imperative the rest of the procedure uses.
 
 **A-R5.** A dated note in the document's usual form, naming **E-166**: what the table said, that it
-contradicted this document's own body about the tag for fifteen months of releases, and that it was removed
+contradicted this document's own body about the tag from the day it was added, and that it was removed
 rather than corrected. One sentence on why: *a derived copy of an authority this repository cannot read is
 not maintainable, and the drift was found by the owner, not by any instrument here.*
 
@@ -358,7 +358,12 @@ that step is not edited.
   dishonest one, not a proof.
 - **E-039 stays closed.** It is an accurate account of `0.25.0`–`0.29.0` and of what `0.30.0` built. Its
   *remedy's direction* was wrong, which is E-166's; rewriting a closed entry would hide that the project held
-  a wrong reading for fifteen months.
+  a wrong reading from 2026-09-10 until 2026-12-06. *(Corrected 2026-12-06, at the review of this RFC's own
+  implementation: **“fifteen months” stood here twice and was not measured — unsupported by anything in the
+  tree.** The table was added 2026-09-10 by its own dated note, so the span is just under three months and
+  twenty-five releases, `0.30.0` through `0.54.0`. The implementer declined to carry the figure into the
+  document and said so; the architect's own standing rule is to name the command or re-measure the file
+  rather than restate a figure from prose.)*
 - **Nothing here changes the twelve exit criteria.** Criterion 8 remains the architect's, on submission.
 
 ## For the review request
@@ -434,3 +439,64 @@ E-R3. A number that moved means something was excluded rather than matched.
 **What Item E does not do.** It does not check any other folder's naming, does not touch the handoff's
 contents rules (E-165 closed those), and does not make `rfc promote` tolerant of a name it cannot find —
 the cut's refusal is correct and stays. What changes is that the gate refuses first.
+
+---
+
+## Amendment 2 — two corrections to Item D, from its own review (2026-12-06)
+
+Items A, B, C and E were accepted as built at round 1. Item D works and its demonstrations are real; two
+requirements were missing from D-R1 and are added here.
+
+### D-R7 — "self-review is not a path" must hold for every spelling of the same file
+
+`cut_review.rs`'s `names_own_record` **filters** `.` and `..` out of the value's components and compares the
+last two. Filtering is not normalising, and two spellings of this record's own file therefore pass.
+**Measured by the architect on the real binary, in a scratch tree of exactly the files `release-records`
+reads, with `releases/0.55.0.md` present:**
+
+| `**Cut review:**` value | Result |
+|---|---|
+| `releases/0.55.0.md` | FAIL — *"is this record's own file"* |
+| `./releases/0.55.0.md` | FAIL — same |
+| `0.55.0.md` | FAIL — same |
+| `docs/../releases/0.55.0.md` | FAIL — same |
+| **`releases//0.55.0.md`** | **PASS** |
+| **`releases/x/../0.55.0.md`** | **PASS** |
+
+**The tell is that the function is accidentally right on `docs/../` and wrong on `releases/x/../`** — one
+`..` leaves the two trailing components intact and the other does not. That is the signature of filtering
+rather than resolving, and it means the one guarantee D-R1 exists for — *the cutter cannot satisfy this field
+with their own record* — is defeated by one extra character.
+
+**Requirement: refuse the shape rather than normalise it.** A review record's path has no legitimate need of
+an empty component or a `..` component, so the value's form rule gains: **no empty path segment and no `..`
+segment** (a leading or interior `.` stays allowed and ignored, so `./releases/…` keeps its precise
+own-record message). Then there is no normaliser to get wrong and nothing to resolve. If you judge that some
+legitimate value needs `..`, say so instead and normalise properly — popping the previous component, not
+dropping the token — but the architect's reading is that nothing does.
+
+**Both spellings above become tests**, and the mutation campaign gains a row: **the segment rule reverted to
+the filter** must be RED with a named failing test.
+
+### D-R8 — who writes the field, and when
+
+**Nobody is told, and as written the wrong party is asked.** `release-handoff.md:440` puts item 13 in the list
+the **dev team** produces, and under D2 = (a) the review the field names does not exist until after they
+submit. So the document asks them to name a review that has not happened — the E-163 shape: *the refusal
+lists what to supply, and supplying it passes every gate.* They did not do it, and said in their review request
+that they wrote no record at all; the invitation is still in the document.
+
+**Requirement.** Both places that specify the field say who fills it and when:
+
+- **`release-handoff.md` §4 item 13:** this line is **not yours**. Leave it absent, do not invent a path, and
+  expect `release-records` to refuse a drafted record until the cut fills it — the same shape as `rfc promote`
+  refusing until an `**Evidence:**` line exists, which is cut work and not candidate work.
+- **`v0-release-cycle.md`'s required-artifacts entry:** the field is written when the review it names exists,
+  by whoever finalises the record at the cut.
+
+**Precedent, and the model for the wording:** `release-handoff.md:258` already says *"The architect replaces
+that section after tagging"* for the tag-and-publish section. A record field filled later by another party is
+an established shape in this document, not a new one.
+
+**Not in this amendment:** who that party is in general — that is D3's neighbourhood and D3 is unruled. The
+wording must say *"not the candidate's producer, at the cut"* without naming a role that D3 has not settled.
