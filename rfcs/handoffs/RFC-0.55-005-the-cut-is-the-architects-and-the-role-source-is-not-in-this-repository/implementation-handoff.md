@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.55-005: One source for who does what
 
-**Governing RFC:** [RFC-0.55-005](../../accepted/RFC-0.55-005-the-cut-is-the-architects-and-the-role-source-is-not-in-this-repository.md)
+**Governing RFC:** [RFC-0.55-005](../../done/RFC-0.55-005-the-cut-is-the-architects-and-the-role-source-is-not-in-this-repository.md)
 **Milestone:** 0.55
-**Status:** inherited from the governing RFC (Accepted, 2026-12-06)
+**Status:** inherited from the governing RFC (Implemented, 0.55.0)
 **Audience:** implementation model
 
 ---

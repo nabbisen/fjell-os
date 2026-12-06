@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.55-002
 
-**Governing RFC:** [RFC-0.55-002](../../accepted/RFC-0.55-002-the-small-items-said-plainly.md)
+**Governing RFC:** [RFC-0.55-002](../../done/RFC-0.55-002-the-small-items-said-plainly.md)
 **Milestone:** 0.55
-**Status:** inherited from the governing RFC (Accepted, 2026-12-05)
+**Status:** inherited from the governing RFC (Implemented, 0.55.0)
 **Audience:** implementation model
 
 This handoff directs execution. It does not redefine the RFC. If you find a
@@ -14,9 +14,9 @@ architect's text, so escalating is the expected behaviour and not a failure.
 
 | Document | What it is | Yours? |
 |---|---|---|
-| [RFC-0.55-002](../../accepted/RFC-0.55-002-the-small-items-said-plainly.md) | the governing RFC: items **A**, **B**, **C**, each with decisions, requirements and negative cases, plus a *Reproduce* section whose commands were all run | **yes — this handoff executes it** |
+| [RFC-0.55-002](../../done/RFC-0.55-002-the-small-items-said-plainly.md) | the governing RFC: items **A**, **B**, **C**, each with decisions, requirements and negative cases, plus a *Reproduce* section whose commands were all run | **yes — this handoff executes it** |
 | **This file** | order, traps, prohibitions, required evidence | **yes — start here** |
-| [RFC-0.55-001](../../accepted/RFC-0.55-001-the-boot-reads-the-boot-control-block-before-it-overwrites-it.md) | the line just finished, and the source of item C. **Amendment 2 A2-4 and A2-5** are the reasoning behind C | read A2-4 and A2-5 before touching C |
+| [RFC-0.55-001](../../done/RFC-0.55-001-the-boot-reads-the-boot-control-block-before-it-overwrites-it.md) | the line just finished, and the source of item C. **Amendment 2 A2-4 and A2-5** are the reasoning behind C | read A2-4 and A2-5 before touching C |
 | [ADR-0.55-001](../../../docs/src/adr/ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md) | why there is no in-image authority to destroy the store; item **B** is the read-only instrument that decision permits | read before designing B's surface |
 | `rfcs/ERRATA.md` → **E-152** | item A's subject, ACCEPTED, superseded remedy | read it; A closes it |
 | `rfcs/ERRATA.md` → **E-159** | item C's subject: the check being retired, and why it was already unreliable | read it |

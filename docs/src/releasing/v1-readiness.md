@@ -119,7 +119,7 @@ the distinction is written here rather than left to the tool.*
 
 ---
 
-## Summary at 0.54.0
+## Summary at 0.55.0
 
 | Status | Count |
 |--------|-------|
@@ -447,6 +447,16 @@ an input path decided and this limitations section kept true — both `→ v1.x`
 > conversion: 40 tiers, **0 NOT-GATED**, for the first time. The matrix recorded none of it, because a
 > threshold met is not the same question as a claim that can be falsified, and only the first is counted
 > here.
+>
+> **Re-taken 2026-12-07, at the 0.55.0 cut.** `readiness-check` counts **DONE 56 / IN PROGRESS 2 /
+> DEFERRED 3 / OPEN 0** for a fifth consecutive cut, run rather than copied, and `verus-count` is
+> **unchanged at 19** release-required prover-verified items (26 across all targets, 12 / 17 named ids)
+> for a fifth. **0.55 has four RFCs** (RFC-0.55-001, -002, -004, -005), and the matrix still did not
+> move. One row names the milestone's subject: the Verus row (line 60) counts the `boot-control` proofs
+> among the 26, as a pilot with `release_required = false`. RFC-0.55-001 makes the boot read a
+> boot-control block through `decode` before it writes one, which adds no proof and removes none, so
+> the figure in that row is the same figure it was. *Whether a row should now say that the verified
+> function runs on a disk is a reading of the row's wording, not a count, and is the architect's.*
 
 
 *Corrected 2026-09-24: this line read "v1.0.0 released. Zero OPEN cells. Zero IN

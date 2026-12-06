@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/nabbisen/fjell-os/0.54.0/assets/logo.png" alt="Fjell OS" width="180">
+  <img src="https://raw.githubusercontent.com/nabbisen/fjell-os/0.55.0/assets/logo.png" alt="Fjell OS" width="180">
 </p>
 
 # Fjell OS
@@ -50,6 +50,13 @@ come up by itself. It returns to service only on a disk it may format — which
 loses the old store. The playbook, including what the refusal looks like in a
 serial log, is
 [§3.8 of the recovery guide](https://github.com/nabbisen/fjell-os/blob/main/docs/src/operations/recovery-guide.md).
+
+**New at 0.55:** the boot now reads the boot-control block before it writes one. A
+block it can read is kept, not replaced with a constant as it was before; a block
+of a version it does not implement is left alone too, and the node's `bootctl`
+then refuses to answer about A/B state and says why. Six test tiers boot a disk
+in each of those states. `cargo xtask disk explain` reads a node's image and
+says what the boot would do with it, without booting it.
 
 ## What the project is for
 

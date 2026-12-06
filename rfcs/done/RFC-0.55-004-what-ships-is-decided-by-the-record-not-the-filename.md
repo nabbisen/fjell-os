@@ -1,8 +1,9 @@
 # RFC-0.55-004: What ships is decided by the record, not by the filename — and one parser owns an RFC's status line
 
-**Status:** Accepted — accepted 2026-12-05
+**Status:** Implemented (0.55.0) — accepted 2026-12-05
 **Milestone:** 0.55
 **Ships in:** 0.55
+**Evidence:** file:tools/fjell-consistency-check/src/ships_in.rs, file:tools/fjell-consistency-check/src/ships_in_gate.rs, file:crates/fjell-tools/src/rfc_promote.rs, test:tools/fjell-consistency-check/src/ships_in.rs::every_prose_row_of_a_d3s_table_is_rejected_not_parsed, test:crates/fjell-tools/src/rfc_promote.rs::refuses_a_governing_line_that_does_not_open_with_the_label_or_is_not_line_3
 **Author:** architect
 **Errata:** closes **E-163** and **E-164** if its requirements are met. Both are OPEN and tracked by `0.55`, so
 **Gate 7 refuses the 0.55 tag until this lands.** Nothing else.

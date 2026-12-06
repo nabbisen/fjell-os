@@ -5,6 +5,116 @@ Versions follow `MAJOR.MINOR.PATCH` semantics from v1.0.0 onward.
 
 ---
 
+## [0.55.0] — 2026-12-07 — The boot reads the boot-control block before it writes one, and the cut stops being a thing the repository assigns
+
+**Four RFCs, and a line that ends by removing the repository's own statement of who performs the cut.**
+RFC-0.55-001, -002, -004 and -005 are Implemented; RFC-0.55-003 (the boot-control block carries a change
+into the next boot) is **0.56's first line** and stays Proposed. `cargo xtask test-all` reports **46
+tiers: 46 PASS, 0 FAIL, 0 SKIP, 0 NOT-GATED**, run `20261206-152218` — six more tiers than
+0.54.0, all of them the boot-control profiles below. The errata register stands at **166 entries,
+159 closed, 7 accepted, 0 open**: **E-152, E-157, E-158, E-159, E-161, E-162, E-163,
+E-164, E-165, E-166** and **E-167** closed in this line, and **E-156** and **E-160** filed and accepted.
+Accepted limitations rise **6 → 7**; `v1-limitations.md` grows from **36 to 38 rows** (rows 37 and 38 are
+new, row 36 was rewritten). Host tests rise from 1269 / 1986 to **1331 / 2065**; `consistency-check` holds
+at **37 subchecks** (36 at 0.54.0, plus `ships-in`); the ABI snapshot
+stands at **643** items with Added, Removed and Changed sig all 0 — it was 635 at 0.54.0, and the eight
+additive items arrived with RFC-0.55-001's `bootctl` handover, regenerated in that line, not at this cut.
+
+### The boot reads the boot-control block before it writes it (RFC-0.55-001)
+
+`init` used to build `BootControlBlock::new(1)`, seal it and write it to **both** boot-control mirrors on
+every boot, **without reading either**, and then print `M6: boot-control mirror valid` — a claim no code
+had checked and no profile asserted (E-157). Nothing could read a block back at all: `fjell-upgrade-format`
+had no `decode`. `select_bcb_mirror`, the most-verified function in the upgrade plane, had never been given
+a byte that came off a disk.
+
+- **`BootControlBlock::decode`** now reads the block back. Its fault says in its own type whether the bytes
+  are *Damaged* (nothing to keep, a new block may be written) or *Foreign* (a block this reader does not
+  implement, which must **not** be overwritten). A block carrying this version's number that no writer of
+  this version could have produced — a `confirmed` byte outside {0, 1}, or `remaining_tries` above
+  `tries_allowed` — is refused as Foreign, never as damage.
+- **`select_bcb_sectors` is the one definition of what two sectors mean**: it takes them as read, asks
+  `select_bcb_mirror` where both decode, and answers *none valid* only when both were read and both are
+  damage. It takes sectors and not `Option`s of blocks because a bare `None` cannot say *another version*.
+- **`init` reads LBA 1 and LBA 33 first**, and writes a new block only through a `CreatePermit` that exists
+  only for *none valid*. On a selection it writes nothing of the region's. `M6: boot-control mirror valid`
+  is gone; each outcome has its own line, with the block's generation.
+- **`bootctl` decides with the block the boot found, or with none.** It used to construct its own block in
+  memory, so `init` and `bootctl` held two blocks that never met and a try was never consumed across boots.
+  `init` now hands it the outcome as a `BootHandover` (accepted once, only from `init`, by the kernel-attested
+  sender); `bootctl` constructs no block and refuses the health report, the state query and the candidate-set
+  probe, saying why, until it is told.
+- **Six boot-control tiers** — `boot-control` (blank disk booted twice: the first boot writes, the second
+  selects), `-only-a`, `-only-b`, `-stale`, `-damaged` (the control: a new block and no selection) and
+  `-unusable` (another version in both: nothing written). They are the first profiles to make this
+  function run on a disk. 40 → 46 tiers, about six more minutes of emulation per full suite.
+- **Four things found on the way, each closed:** `BCB-CALLSITE-001` scanned three roots that no longer
+  existed and passed having read only the kernel (E-159); `chunked::Reassembler` dropped the bytes of a
+  word straddling the end of its buffer and `commit` returned a previous message's bytes in their place
+  (E-161; no shipped user was affected, all three have an 8192-byte buffer); the RFC itself required a
+  path that did not exist and prescribed a type that would have overwritten the block it protects (E-158);
+  and `errata-tracking`'s second rule had compared nothing since 0.42.0, because the set of shipped
+  milestones came from a `**Version:**` line that thirteen consecutive records did not carry — it now
+  comes from the records' file names, and an empty set fails.
+- **Two limitations were accepted rather than argued closed.** E-156: the published external design said
+  audit records are persisted, and nothing writes them. E-160: `storaged` keeps one staged-transfer session
+  for every caller and discards the sender, so a second client could redirect a write in flight; tracked to
+  RFC-0.55-003. Both are rows in `v1-limitations.md` (37 and 38).
+
+**What this does not do:** it does not repair a block, does not give the image authority to destroy the
+store (ADR-0.55-001 records that this is deliberate), and does not carry a change into the *next* boot —
+that is RFC-0.55-003, 0.56.
+
+### The small items, said plainly (RFC-0.55-002)
+
+- **A — an existing GitHub Release is `release-preflight`'s to answer**, and is *nothing to do* on both
+  triggers, in the same words. Before this, a release whose CI finished before the tag was pushed reported a
+  failed workflow although the release existed (E-152, **closed**; row 36 is kept because it records what
+  was true).
+- **B — `cargo xtask disk explain`** reads a node's image and says what the boot would do with it: the
+  store's verdict and the boot-control selection with each mirror's reason, in the same lines the boot
+  prints, from one report in `fjell-upgrade-format`. Read-only; one operations page, *Reading a node image*.
+- **C — a boot-control generation cannot be ordered outside its crate.** The type has no accessor,
+  constructor or public field, equality with a literal is allowed and ordering is not spelt, so a second
+  mirror selection cannot be written. `BCB-CALLSITE-001`, the grep-for-the-pattern heuristic, is
+  **retired** (E-162 closed).
+
+### What ships is decided by a field made for the purpose (RFC-0.55-004)
+
+`cargo xtask rfc promote` used to choose the RFCs to mark Implemented by **filename**. An RFC's number names
+the line it was written in, not the milestone it ships in, and the two had diverged in both directions
+(RFC-0.34-001/-002/-003 shipped in 0.33.0; RFC-0.55-003 was written in 0.55 and ships in 0.56 — E-163). It
+now reads `**Ships in:** <milestone>` and nothing else: a bare milestone, one legal form, no prose parsed.
+The new `ships-in` subcheck holds the field on every run, so a malformed value is refused when written and
+not at a cut. One parser owns an Accepted RFC's status lines (E-164), and `handoff-status` holds line 3 of
+every handoff — the governing-RFC link the cut reads (E-165).
+
+### The cut is the architect's, and the repository keeps no copy of who does what (RFC-0.55-005)
+
+- **The in-tree `## Roles` table is deleted, with no replacement table anywhere.** It restated an
+  assignment from role documents this repository does not hold, and it assigned the cut to a role those
+  documents forbid to publish, tag or release (E-166). E-039's published correction, which made the table,
+  had not described a cut since 0.41.0; `v1-limitations.md` no longer says it does.
+- **`release-handoff.md` says what it is for: producing a release candidate**, and §5 forbids executing the
+  cut and treating the document as authorisation to begin one.
+- **A release record from `0.55.0` carries `**Cut review:**`** — a bare path to a review of the cut by a
+  party that did not produce the candidate, or `none` with the reason, which in turn requires the owner's
+  accepted-risk statement naming the field. Self-review is not a path: the record's own file, an anchor
+  into it, prose, a doubled slash and a `..` segment are all refused as shapes. The floor is **written**
+  (`0.55.0`), not derived. **The mechanism is unexercised:** no record is at or above the floor until
+  `releases/0.55.0.md` exists, and the check says on its own PASS line what it does not establish — that
+  the review found anything, that its author is independent, or that the path resolves.
+- **A handoff's directory name is derived in one place** (E-167): `rfc promote` and `handoff-status` call
+  one function, and `handoff-status` fails a directory under `rfcs/handoffs/` that no RFC file derives.
+
+### At the cut
+
+The version bump moved **10** prebuilts (`fjell-auditd`, `-diagnosticsd`, `-driver-virtio-net`, `-init`,
+`-measuredd`, `-neg-test`, `-netd`, `-sample-service`, `-service-manager`, `-storaged`); the repro baseline
+diff is exactly those 10 lines, and the pre-bump commit built in a scratch worktree reproduced its own
+prebuilts with 0 differences. `README.md`'s `done/` count and two handoffs' anchored `../../accepted/` links
+needed the repair `rfc promote` does not make, as at 0.54.0.
+
 ## [0.54.0] — 2026-12-04 — The boot reads the store before it formats it, and three of the architect's requirements were wrong
 
 **One RFC, five review rounds, and the first release in this project's history where `cargo xtask

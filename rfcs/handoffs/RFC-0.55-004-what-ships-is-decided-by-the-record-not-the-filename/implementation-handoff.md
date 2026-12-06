@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.55-004: What ships is decided by the record, not by the filename
 
-**Governing RFC:** [RFC-0.55-004](../../accepted/RFC-0.55-004-what-ships-is-decided-by-the-record-not-the-filename.md)
+**Governing RFC:** [RFC-0.55-004](../../done/RFC-0.55-004-what-ships-is-decided-by-the-record-not-the-filename.md)
 **Milestone:** 0.55
-**Status:** inherited from the governing RFC (Accepted, 2026-12-05)
+**Status:** inherited from the governing RFC (Implemented, 0.55.0)
 **Audience:** implementation model
 
 ---

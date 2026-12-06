@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.55-001
 
-**Governing RFC:** [RFC-0.55-001](../../accepted/RFC-0.55-001-the-boot-reads-the-boot-control-block-before-it-overwrites-it.md)
+**Governing RFC:** [RFC-0.55-001](../../done/RFC-0.55-001-the-boot-reads-the-boot-control-block-before-it-overwrites-it.md)
 **Milestone:** 0.55
-**Status:** inherited from the governing RFC (Accepted, 2026-12-05)
+**Status:** inherited from the governing RFC (Implemented, 0.55.0)
 **Audience:** implementation model
 
 This handoff directs execution. It does not redefine the RFC. If you find a
@@ -12,14 +12,14 @@ design conflict, **stop and escalate** — do not resolve it in code.
 
 | Document | What it is | Yours? |
 |---|---|---|
-| [RFC-0.55-001](../../accepted/RFC-0.55-001-the-boot-reads-the-boot-control-block-before-it-overwrites-it.md) | the governing RFC: D1-D10, R1-R13, negative cases, *Reproduce* | **yes — this handoff executes it** |
+| [RFC-0.55-001](../../done/RFC-0.55-001-the-boot-reads-the-boot-control-block-before-it-overwrites-it.md) | the governing RFC: D1-D10, R1-R13, negative cases, *Reproduce* | **yes — this handoff executes it** |
 | **This file** | order, traps, demonstrations, prohibitions, required evidence | **yes — start here** |
 | [ADR-0.55-001](../../../docs/src/adr/ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md) | why in-image authority to destroy a store is deliberately absent, with eight refused shortcuts and the four prerequisites | **read §4's reason here before escalating** |
-| [RFC-0.55-002](../../accepted/RFC-0.55-002-the-small-items-said-plainly.md) | the milestone's other RFC. **Item A** (E-152, host-only, `release_preflight.rs`) can start any time and **is not in this handoff**. **Item B** (a read-only image inspector) is sequenced **after this line's stage 5** | **yes, separately** — it has no handoff of its own yet; ask for one if you want it |
+| [RFC-0.55-002](../../done/RFC-0.55-002-the-small-items-said-plainly.md) | the milestone's other RFC. **Item A** (E-152, host-only, `release_preflight.rs`) can start any time and **is not in this handoff**. **Item B** (a read-only image inspector) is sequenced **after this line's stage 5** | **yes, separately** — it has no handoff of its own yet; ask for one if you want it |
 | `rfcs/ERRATA.md` → **E-157** | the defect this line closes, filed OPEN against RFC-0.55-001 | read it; Gate 7 is red until it closes |
 | `.git-exclude/handoff/scope-0.55.md` | the architect's scope and the owner's rulings, **untracked working material** | context only |
 
-**Two RFCs, two independent lines.** Nothing in this handoff's five stages depends on [RFC-0.55-002](../../accepted/RFC-0.55-002-the-small-items-said-plainly.md), and
+**Two RFCs, two independent lines.** Nothing in this handoff's five stages depends on [RFC-0.55-002](../../done/RFC-0.55-002-the-small-items-said-plainly.md), and
 nothing there depends on these. If one person takes both, take item A first or last — not interleaved
 with a boot stage, because a mutation campaign over a half-landed line cannot tell you which half it
 proved.
@@ -40,7 +40,7 @@ familiar and **three things about it are not**:
 * ~~**One requirement is blocked on the owner and is not yours to unblock.** **R13** (E-152's
   disposition) waits on a ruling the architect has asked for and not received.~~ **Resolved
   2026-12-05, before this line started: R13 is gone from your scope.** The owner ruled; the work moved
-  to **item A of [RFC-0.55-002](../../accepted/RFC-0.55-002-the-small-items-said-plainly.md)**, which has its own requirements. **Do not touch E-152, the release
+  to **item A of [RFC-0.55-002](../../done/RFC-0.55-002-the-small-items-said-plainly.md)**, which has its own requirements. **Do not touch E-152, the release
   preflight or `release.yml` on this line** — §4 lists it. Nothing in your five stages depends on it.
 * **The authority question is deliberately absent, and the RFC names it so it is declined once.** You
   are not adding any way to format a store, in the image or out of it. If a stage seems to need one,
@@ -191,7 +191,7 @@ part of the value of this line.
   will eventually hold one. Not this line — D8.
 * **Back-filling a `**Version:**` line into a released record** — D9. Released records are not
   rewritten, by the rule that forbids moving a tag.
-* **Touching E-152, `release_preflight.rs` or `release.yml`** — that work is [RFC-0.55-002](../../accepted/RFC-0.55-002-the-small-items-said-plainly.md) item A and
+* **Touching E-152, `release_preflight.rs` or `release.yml`** — that work is [RFC-0.55-002](../../done/RFC-0.55-002-the-small-items-said-plainly.md) item A and
   is not on this line. (The previous text here forbade *choosing E-152's disposition*; the owner has
   since ruled, so the prohibition is now simply that the work is elsewhere.)
 * Renaming or editing `M6:` markers in historical evidence logs under `tests/qemu/artifacts/`.

@@ -1,8 +1,9 @@
 # RFC-0.55-002: The small items said plainly — one function decides what an existing Release means, a node's image can be read without being touched, and a second mirror selection becomes unwritable
 
-**Status:** Accepted — accepted 2026-12-05
+**Status:** Implemented (0.55.0) — accepted 2026-12-05
 **Milestone:** 0.55
 **Ships in:** 0.55
+**Evidence:** file:crates/fjell-tools/src/release_preflight.rs, file:crates/fjell-tools/src/disk_explain.rs, file:crates/formats/fjell-upgrade-format/src/report.rs, file:crates/formats/fjell-upgrade-format/tests/bcb_generation.rs, test:crates/fjell-tools/tests/release_preflight_cli.rs::an_existing_release_is_nothing_to_do_on_both_triggers_in_the_same_words, test:crates/fjell-tools/tests/disk_explain_cli.rs::one_damaged_boot_control_mirror_names_the_mirror_selected, test:crates/formats/fjell-upgrade-format/tests/bcb_generation.rs::the_type_has_no_accessor_constructor_or_public_field
 **Tracks.** Scope `.git-exclude/handoff/scope-0.55.md`, items 6 and 8. Both were put to the owner with the evidence below and **both were accepted on 2026-12-05**; neither is a recommendation this RFC is still asking for. Item 7 (the ADR) is **not** in this RFC — see *Not in this RFC*.
 **Errata:** closes **E-152** if item A's requirements are met. Nothing else.
 **Touches (proposed):** A — `crates/fjell-tools/src/release_preflight.rs`; `docs/src/releasing/v1-limitations.md` (row 36). B — a new read-only command in `crates/fjell-tools`; `crates/formats/fjell-upgrade-format/src/lib.rs` (a read-only source shape, if `decode`'s landing did not already give one); one documentation page.
