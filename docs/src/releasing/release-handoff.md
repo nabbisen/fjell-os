@@ -269,7 +269,9 @@ order once.
     own commit is what makes the milestone count as *shipped* to
     `errata-tracking`, so an erratum tracked to this milestone and still
     `ACCEPTED` turns Gate 12 red only *after* step 11. A gate run taken at
-    step 9 cannot see that. *(Found by the implementer at the 0.30.0 cut —
+    step 9 cannot see that. **The `**Cut review:**` line (§4.13) is the same
+    case:** Gate 12's `release-records` is red while the record lacks it, and
+    green only once the cut has filled it. *(Found by the implementer at the 0.30.0 cut —
     the first executed from this document — where the clean-clone check
     caught it instead. If it fires, report it; do not close the erratum
     yourself.)*
@@ -443,7 +445,11 @@ The release record at `releases/<version>.md` carries:
     candidate over. **Leave the line absent, and do not
     invent a path.** Expect `release-records` to refuse a drafted record until
     the cut fills the line — the same shape as `rfc promote` refusing until an
-    `**Evidence:**` line exists: cut work, not candidate work. At the cut, by
+    `**Evidence:**` line exists: cut work, not candidate work. **Gate 12 is red
+    for that reason only — report it in the review request, as a correct
+    refusal; it is never an accepted-risk statement's business; the gate table
+    the shipped record carries comes from the post-record re-run (§1 step
+    12).** At the cut, by
     someone who is not the candidate's producer, it becomes a bare path to the
     review record of the cut, or `none` with the reason; a section of the record
     itself is not a path and the check refuses it. `none` additionally requires
