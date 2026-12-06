@@ -221,15 +221,34 @@ not yours:** *"The cut is roles of you, the architect, and me only. The dev team
 not do the cut itself."* (2026-12-06). Do not begin any part of the cut, and do not read the retracted
 sentence as standing because it is quoted here.
 
-**The citation was accurate about the documents and wrong about the project.**
-`docs/src/releasing/v0-release-cycle.md:812-817` and `docs/src/releasing/release-handoff.md:20-29` do put `R`
-on the Implementer for all three cut steps, and that handoff's `Audience` line names the implementation
-model. But no release record since **0.41.0** names the implementer: of the thirteen records `0.42.0`
-through `0.54.0`, **ten state the architect executed the cut** and three state nobody. The documents stopped
-describing the practice thirteen cuts ago and nobody recorded it, so the table reads as live and is not.
-**That divergence is the architect's to carry** — an erratum and the document change are owed, and their
-shape waits on the owner's ruling, because `release-handoff.md:7-9` requires a conflict with the cycle to be
-escalated and not resolved in a commit.
+**The citation was accurate about the in-tree table and wrong about the project's governance, which is
+above it.** `docs/src/releasing/v0-release-cycle.md:812-817` and `docs/src/releasing/release-handoff.md:20-29`
+do put `R` on the Implementer for all three cut steps, and that handoff's `Audience` line names the
+implementation model. The project's role documents say otherwise, and they are the source those two are
+derived from:
+
+- `.git-exclude/rules/project-instructions-general-common.md:47` — *"Both to make schedule and to **manage
+  release cycles** are the roles of the High-Capability Model. One of owner's roles is to **authorize**
+  them."*
+- `.git-exclude/roles/mid-capability-model-operating-instructions.md:329` — you must not *"Rewrite history,
+  **publish, tag, or release** unless **explicitly assigned**"*; `:333` — you must not *"**Declare release
+  readiness**; provide evidence and let the high-capability model evaluate it."*
+- `.git-exclude/roles/ai-multi-agent-software-development-organization-and-workflow.md` §4 — *Produce release
+  candidate* is `A` architect / `R` you; *Approve release* is `A/R` the owner; *Execute release* is
+  *"A or delegated"* for the owner, with the mid-capability `R` **conditional on that delegation**, which is
+  the same "explicitly assigned" the prohibition above names. **The owner has now withheld it explicitly.**
+
+So the division is: **producing the release candidate** — builds, tiers, evidence — can be yours when
+assigned; **managing the cycle and executing the cut** is the architect's, on the owner's authorisation;
+**approving the release** is the owner's alone. The practice matches that: no release record since
+**0.41.0** names the implementer, and of the thirteen records `0.42.0`–`0.54.0`, **ten state the architect
+executed the cut** and three state nobody. **Practice is aligned with governance and the in-tree table is
+not** — it is a stale claim in a live document, which is exactly the defect
+`tools/fjell-consistency-check/src/closed_erratum_prose.rs` was built around: *"A stale claim in a dated
+document is a record of its time; a stale claim in a live one is the defect."* **That is the architect's to
+carry, not yours** — an erratum and the document change are owed, and the shape waits on the owner,
+because `release-handoff.md:7-9` requires a conflict with the cycle to be escalated and not resolved in a
+commit.
 
 **The 0.55 cut is unblocked** — that part stands, and it is what this RFC was for. Entry point, the standing
 instruction for every cut, for whoever the ruling puts on it:
