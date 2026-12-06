@@ -43,20 +43,26 @@ use crate::status::{HANDOFF_FILE, HANDOFFS_DIR, handoff_dir_name};
 const NAME: &str = "handoff-status";
 
 pub fn check() -> ExitCode {
+    check_in(std::path::Path::new(""))
+}
+
+/// [`check`] against the tree rooted at `root` (the empty path is the current directory, so messages keep
+/// their repository-relative form). Tests run it on a scratch tree, so the wiring -- not only the pure
+/// helpers -- is held to account.
+pub fn check_in(root: &std::path::Path) -> ExitCode {
+    let at = |rel: &str| root.join(rel).to_string_lossy().to_string();
     if let Err(e) = crate::status::vocabulary() {
         eprintln!("{NAME}: FAIL — {e}");
         return ExitCode::FAILURE;
     }
-    // A Governing RFC link can resolve into any of the three lifecycle
-    // folders depending on where that RFC currently lives. Verify all
-    // three are readable unconditionally, the same way the other three
-    // E-038 subchecks do — not only when a handoff's link happens to touch
-    // one of them.
+    // A Governing RFC link can resolve into any of the lifecycle folders depending on where that RFC
+    // currently lives. Verify all of them are readable unconditionally, the same way the other three
+    // E-038 subchecks do -- not only when a handoff's link happens to touch one of them.
     // RFC-0.55-005 Item E: and collect the RFC file names of all four folders, whose derived handoff
     // directory names are the only names a directory under `rfcs/handoffs/` may have.
     let mut derived: Vec<String> = Vec::new();
     for dir in RFC_FOLDERS {
-        let Some(entries) = crate::read_dir_named(NAME, dir) else {
+        let Some(entries) = crate::read_dir_named(NAME, &at(dir)) else {
             return ExitCode::FAILURE;
         };
         for e in entries.filter_map(|e| e.ok()) {
@@ -70,7 +76,7 @@ pub fn check() -> ExitCode {
         }
     }
 
-    let Some(entries) = crate::read_dir_named(NAME, HANDOFFS_DIR) else {
+    let Some(entries) = crate::read_dir_named(NAME, &at(HANDOFFS_DIR)) else {
         return ExitCode::FAILURE;
     };
     let mut dirs: Vec<_> = entries
@@ -419,6 +425,64 @@ mod tests {
                 "{archived} is matched by an RFC file"
             );
         }
+    }
+
+    /// The gate's **wiring** on a scratch tree: a handoff directory no RFC file derives fails the subcheck;
+    /// the same tree with the directory named for its RFC file passes; and a handoff whose RFC is in
+    /// `archive/` passes too (E-R5). This is what a mutation of `check_in` itself is held to.
+    #[test]
+    fn check_in_fails_a_misnamed_handoff_directory_and_passes_the_derived_and_archived_ones() {
+        let root =
+            std::env::temp_dir().join(format!("fjell-handoff-status-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for d in [
+            "rfcs/proposed",
+            "rfcs/accepted",
+            "rfcs/done",
+            "rfcs/archive",
+            "rfcs/handoffs",
+        ] {
+            fs::create_dir_all(root.join(d)).unwrap();
+        }
+        let rfc = "# x\n\n**Status:** Accepted — accepted 2026-12-05\n";
+        fs::write(root.join("rfcs/accepted/RFC-0.55-009-thing.md"), rfc).unwrap();
+        fs::write(root.join("rfcs/accepted/README.md"), "# keeper\n").unwrap();
+        let archived = "# x\n\n**Status:** Superseded\n";
+        fs::write(root.join("rfcs/archive/RFC-0.26-002-old.md"), archived).unwrap();
+        let handoff = |link: &str| {
+            format!(
+                "# h\n\n**Governing RFC:** [x]({link})\n**Milestone:** 0.55\n**Status:** inherited from the governing RFC (Accepted, 2026-12-05)\n"
+            )
+        };
+        let arch_handoff = "# h\n\n**Governing RFC:** [x](../../archive/RFC-0.26-002-old.md)\n**Milestone:** 0.26\n**Status:** inherited from the governing RFC (Superseded)\n";
+        let write = |dir: &str, text: &str| {
+            let d = root.join("rfcs/handoffs").join(dir);
+            fs::create_dir_all(&d).unwrap();
+            fs::write(d.join(HANDOFF_FILE), text).unwrap();
+        };
+        write("RFC-0.26-002-old", arch_handoff);
+        // misnamed: named for what the RFC says, not for its file
+        write(
+            "RFC-0.55-009-the-thing-by-another-name",
+            &handoff("../../accepted/RFC-0.55-009-thing.md"),
+        );
+        assert_eq!(
+            check_in(&root),
+            ExitCode::FAILURE,
+            "a directory no RFC file derives must fail"
+        );
+        // the same handoff in the derived directory: green
+        fs::remove_dir_all(root.join("rfcs/handoffs/RFC-0.55-009-the-thing-by-another-name"))
+            .unwrap();
+        write(
+            "RFC-0.55-009-thing",
+            &handoff("../../accepted/RFC-0.55-009-thing.md"),
+        );
+        assert_eq!(check_in(&root), ExitCode::SUCCESS);
+        // one direction only: an RFC with no handoff is not a problem
+        fs::write(root.join("rfcs/accepted/RFC-0.55-010-no-handoff.md"), rfc).unwrap();
+        assert_eq!(check_in(&root), ExitCode::SUCCESS);
+        let _ = fs::remove_dir_all(&root);
     }
 
     /// One direction only (E-R4): an RFC with no handoff is not a problem.
