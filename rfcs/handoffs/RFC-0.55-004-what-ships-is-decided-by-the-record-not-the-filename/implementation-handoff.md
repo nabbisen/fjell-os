@@ -213,16 +213,33 @@ the correct statement of what a behavioural test can establish, and it is the di
 had to learn more than once. **I did the reading you said was required**, and it is recorded in Amendment 2
 §8. The claim and its evidence are now both on the record, from the two parties who can each supply one.
 
-### What happens next, and it is yours
+### What happens next — **corrected 2026-12-06**
 
-**The 0.55 cut is unblocked and it is your work**, per the Roles table — the architect is `A`, you are `R`.
-Entry point, the standing instruction for every cut:
+**Correction, before anything else in this section.** What stood here said *"The 0.55 cut is unblocked and
+it is your work, per the Roles table — the architect is `A`, you are `R`."* **The owner has ruled that it is
+not yours:** *"The cut is roles of you, the architect, and me only. The dev team can help the preps but can
+not do the cut itself."* (2026-12-06). Do not begin any part of the cut, and do not read the retracted
+sentence as standing because it is quoted here.
+
+**The citation was accurate about the documents and wrong about the project.**
+`docs/src/releasing/v0-release-cycle.md:812-817` and `docs/src/releasing/release-handoff.md:20-29` do put `R`
+on the Implementer for all three cut steps, and that handoff's `Audience` line names the implementation
+model. But no release record since **0.41.0** names the implementer: of the thirteen records `0.42.0`
+through `0.54.0`, **ten state the architect executed the cut** and three state nobody. The documents stopped
+describing the practice thirteen cuts ago and nobody recorded it, so the table reads as live and is not.
+**That divergence is the architect's to carry** — an erratum and the document change are owed, and their
+shape waits on the owner's ruling, because `release-handoff.md:7-9` requires a conflict with the cycle to be
+escalated and not resolved in a commit.
+
+**The 0.55 cut is unblocked** — that part stands, and it is what this RFC was for. Entry point, the standing
+instruction for every cut, for whoever the ruling puts on it:
 
 ```
 docs/src/releasing/release-handoff.md
 ```
 
-Four things to carry into it:
+Four things found in this review that the cut carries. **Items 1–3 are the cut's own work, not yours**;
+item 4 is yours and stays true whoever executes:
 
 1. **The entry criteria hold.** Tree clean, both governing RFCs complete and reviewed, nothing open at
    corrections-required, and the version is decided as **0.55.0** with `Cargo.toml` still at 0.54.0 — which
@@ -235,5 +252,10 @@ Four things to carry into it:
    The 0.32.0 cut recorded two failing profiles rather than inheriting 0.31.0's claim of success.
 4. **§0.1.1 is now your own text.** You rewrote it; it is the instruction you will be following.
 
-**Criterion 8 stays with the architect** and happens on your submission, not before it. **RFC-0.55-003 is
+**Criterion 8 stays with the architect** either way — it is judgement, not procedure, and it is where this
+same class of defect gets caught: reading `docs/src/releasing/v1-limitations.md` against a release's real
+changes is what found the stale row described in the correction above.
+
+**Nothing on any 0.55 line is owed by you.** RFC-0.55-004 is complete and accepted; if the ruling gives you
+prep work it will come as its own instruction, named, and not inferred from this paragraph. **RFC-0.55-003 is
 0.56's first line, has no handoff, and does not start until 0.55 ships.**
