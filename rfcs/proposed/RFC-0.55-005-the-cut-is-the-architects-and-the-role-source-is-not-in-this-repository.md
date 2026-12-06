@@ -1,21 +1,23 @@
-# RFC-0.55-005: The cut is the architect's, the candidate is the dev team's, and the document that says otherwise is not the source
+# RFC-0.55-005: One source for who does what — the repository stops keeping its own copy, and an unreviewed cut costs the owner's signature
 
 **Status:** Proposed — awaiting owner acceptance
 **Milestone:** 0.55
 **Ships in:** 0.55
 **Author:** architect
-**Errata:** closes **E-166** if its requirements are met. E-166 is OPEN and tracked by this RFC, so
-**Gate 7 refuses the 0.55 tag until this lands** — the hold the owner authorised on 2026-12-06. Nothing else.
-**Touches (proposed):** `docs/src/releasing/v0-release-cycle.md` (the `## Roles` section and the sentence at
-`:828`); `docs/src/releasing/release-handoff.md` (`:3`'s `Audience`, and §0 with the table it prints);
+**Errata:** closes **E-166** only if **both** of its halves are met — the restatement is gone *and* the review
+gap is either closed (D2 = (a)) or **ACCEPTED by the owner** with the limitations row and the per-release
+statement D-R3 requires. **Documenting the gap is not closing it.** E-166 is OPEN and tracked by this RFC, so
+**Gate 7 refuses the 0.55 tag until it reaches one of those two dispositions** — the hold the owner authorised
+on 2026-12-06. Nothing else.
+**Touches (proposed):** `docs/src/releasing/v0-release-cycle.md` (delete the `## Roles` section; the sentence
+at `:828`; the tag step's actor); `docs/src/releasing/release-handoff.md` (`:3`'s `Audience`, §0, §5);
 `docs/src/releasing/v1-limitations.md` (the E-039 row at `:1256-1270`);
-`tools/fjell-consistency-check/src/release_records_gate.rs` and `release_records.rs` (one added assertion and
-one written floor); `releases/0.55.0.md` (the new field, written at the cut); `rfcs/ERRATA.md` (E-166's
-closure, the architect's).
+`tools/fjell-consistency-check/src/release_records_gate.rs` and `release_records.rs` (one added assertion, one
+written floor); `releases/0.55.0.md` (the new field, written at the cut); `rfcs/ERRATA.md` (E-166's
+disposition, the architect's).
 **Not in this RFC:** any change to the twelve exit criteria, the gates, or the order of steps; any edit to a
-released record (`0.42.0`–`0.54.0` stand as written); any instrument that reads `.git-exclude/`, which is not
-committed; any change to DEC-002's reservation of `v1.0.0` to the owner; any re-opening of E-039, which is
-CLOSED and stays closed as an account of `0.25.0`–`0.29.0`.
+released record (`0.42.0`–`0.54.0` stand as written); any change to the *substance* of DEC-002's reservation of `v1.0.0` (A-R6 relocates its sentence and makes one clause role-neutral; the reservation itself is untouched); any
+re-opening of E-039, which is CLOSED and stays closed as an account of `0.25.0`–`0.29.0`; any new document.
 
 ---
 
@@ -24,11 +26,11 @@ CLOSED and stays closed as an account of `0.25.0`–`0.29.0`.
 **Three live documents in `docs/src/releasing/` assign the release cut to the one role the project's role
 instructions forbid to publish, tag or release.** The architect read that in-tree table, cited it to hand the
 0.55 cut to the dev team, and the owner stopped it. The role source — `.git-exclude/roles/` and
-`.git-exclude/rules/` — is **gitignored**, so the documents in the book are a restatement that nothing can
-check against its source, which is why this drifted and stayed drifted. It is not only wording. **E-039's
-finding — "the cut is the only work in this project nobody reviews" — is live again**: twelve consecutive
-cuts (`0.30.0`–`0.41.0`) carry a cut review record and the last thirteen (`0.42.0`–`0.54.0`) carry none,
-while `v1-limitations.md` publishes the correction as holding. **E-166.**
+`.git-exclude/rules/` — is **gitignored**, so those documents are a *copy* of an authority they cannot be
+checked against. It is not only wording. **E-039's finding — "the cut is the only work in this project nobody
+reviews" — is live again**: twelve consecutive cuts (`0.30.0`–`0.41.0`) carry a cut review record and the last
+thirteen (`0.42.0`–`0.54.0`) carry none, while `v1-limitations.md` publishes the correction as holding.
+**E-166.**
 
 ## Measured facts — each read at the file named, 2026-12-06
 
@@ -46,10 +48,10 @@ while `v1-limitations.md` publishes the correction as holding. **E-166.**
    candidate* — owner `I`, architect `A`, dev team `R`. *Prepare release recommendation* — architect `A/R`.
    *Approve release* — owner **`A/R`**, architect `C`, dev team `I`. *Execute release* — owner **"A or
    delegated"**, architect `R/C`, dev team `R`.
-5. **Fact 4's last row is the only one that is conditional, and the condition is now answered.** The dev
-   team's `R` for *Execute release* is the *"explicitly assigned"* of fact 3; the owner withheld it on
-   2026-12-06: *"The cut is roles of you, the architect, and me only. The dev team can help the preps but can
-   not do the cut itself."*
+5. **Fact 4's last row is the only conditional one, and the condition is now answered.** The dev team's `R`
+   for *Execute release* is the *"explicitly assigned"* of fact 3; the owner withheld it on 2026-12-06:
+   *"The cut is roles of you, the architect, and me only. The dev team can help the preps but can not do the
+   cut itself."*
 6. `docs/src/releasing/v0-release-cycle.md:812-817` puts `R` on the Implementer for *Verify exit criteria*,
    *Produce the release record* **and *Apply the tag***; `:828` reads *"**The implementer executes this
    cycle**"*.
@@ -63,8 +65,8 @@ while `v1-limitations.md` publishes the correction as holding. **E-166.**
    **"Do not tag, push a tag, or publish."**
 10. **The handoff's body is governance-correct and only its framing is not.** §2 (`:368`) reserves exit
     criterion 8 to the architect; §6 (`:465`) requires a review request; §5 forbids tag, publish, `git add
-    -A`, editing the criterion-8 documents and writing an accepted-risk statement. That is a description of
-    **producing a release candidate**, which is exactly fact 4's dev-team `R` row.
+    -A`, editing the criterion-8 documents, and writing an accepted-risk statement. That describes
+    **producing a release candidate** — exactly fact 4's dev-team `R` row.
 11. `.git-exclude/reviewed/` holds `review-record-<version>-cut.md` for **0.30.0 through 0.41.0** — twelve
     consecutive cuts — and **none for 0.42.0 through 0.54.0**. The only later file is
     `review-record-0.50-pre-cut.md`, which is *line* work handed over: its closing section is *"Not done —
@@ -80,88 +82,133 @@ while `v1-limitations.md` publishes the correction as holding. **E-166.**
     the first executed by the implementer from that handoff and reviewed by the architect like any other
     line."* True of `0.30.0`; true of none of the last thirteen.
 15. E-039 is **CLOSED** in `rfcs/ERRATA.md`'s Summary table. *(No line number: the register's line numbers
-    move whenever an entry is filed above them — E-166's own filing moved this row from `:11574` to `:11652`
-    in the same commit that wrote this fact.)*
-16. `tools/fjell-consistency-check/src/closed_erratum_prose.rs` states the governing principle and its own
-    scope includes `v1-limitations.md`: *"A stale claim in a dated document is a record of its time; a stale
-    claim in a live one is the defect."* Fact 14's sentence passes it, because that check nets two syntactic
+    move whenever an entry is filed above them — E-166's own filing moved this row from `:11574` to
+    `:11652` in the same commit that wrote this fact.)*
+16. `tools/fjell-consistency-check/src/closed_erratum_prose.rs` states the governing principle and its scope
+    includes `v1-limitations.md`: *"A stale claim in a dated document is a record of its time; a stale claim
+    in a live one is the defect."* Fact 14's sentence passes it, because that check nets two syntactic
     shapes and this is neither — a true account of `0.30.0`, in the present tense, with no live status word.
 17. `release_records_gate.rs` already carries two **derived** floors (*"the first to name both"*, *"the first
     to carry every row"*) and a hand-written exemption list whose stale entries fail (`:141-145`).
 18. `v0-release-cycle.md:597-600` records the failure mode a derived floor has: *"The one case no gate
     catches: a wholly skipped move"* — a check whose scope is derived from what exists is satisfied by
     nothing existing.
+19. **The project already has machinery for a block the owner chooses to accept.**
+    `v0-release-cycle.md:800-802`: a release record carries *"an accepted-risk statement, **if and only if** a
+    gate that should block did not pass **and the owner explicitly accepted the risk** — never written
+    unilaterally to paper over a red gate"*. `release-handoff.md:459` forbids the dev team to write one *"on
+    your own judgement"*.
+20. `docs/src/` already names `.git-exclude/` paths in **7 places across 4 files**
+    (`releasing/reproducibility.md`, `releasing/release-handoff.md`, `releasing/v1-limitations.md`,
+    `assurance/documentation-structure-audit.md`). So a published document *mentioning* an uncommitted path
+    is an existing pattern; what would be new is a published document citing one as the **authority** for an
+    assignment it restates.
 
 ## What is actually wrong, separated
 
-**P1 — the documents name one activity where there are three, and assign the whole of it to the wrong role.**
-*Producing a release candidate*, *executing the cut*, and *approving the release* are three activities with
-three different owners (fact 4). The live documents call all of it "the cut" and give it to the dev team
-(facts 6, 8), then forbid the dev team half of it (fact 9).
+**P1 — authority over who does what is duplicated, and the copy cannot be checked.** The role assignment
+exists in the uncommitted role documents (facts 2–4) *and* as a table in two published documents (facts 6, 8)
+that no instrument can reconcile with it (fact 1). The copy drifted, contradicted its own documents' bodies
+(facts 7, 9), and was then cited against its own source.
 
 **P2 — E-039's review gap is open, and published as closed.** For thirteen consecutive cuts the architect has
-produced the candidate *and* executed the cut with no review request (facts 11, 12). The partial substitute
-is the cutter recording their own findings (fact 13). `v1-limitations.md` publishes the gap as corrected
+produced the candidate *and* executed the cut with no review request (facts 11, 12). The partial substitute is
+the cutter recording their own findings (fact 13). `v1-limitations.md` publishes the gap as corrected
 (fact 14).
 
-**P1 and P2 have one cause, which is why E-166 is one entry.** E-039 was decided from a derived in-tree table
-instead of from the role instructions, so its remedy moved the cut **to** the role governance forbids to
-release. The wording defect and the live review gap are the same mistake seen twice.
+**P1 and P2 have one cause, which is why E-166 is one entry.** E-039 was decided from the derived in-tree
+table instead of from the role instructions, so its remedy moved the cut **to** the role governance forbids
+to release. The wording defect and the live review gap are the same mistake seen twice.
 
-## Item A — the cycle document states the three activities, and names what it is derived from
+## What this RFC said first, and why it was replaced
 
-**A-R1.** Replace the `## Roles` table (`:812-817`) with one naming the three activities separately. The
-`R`/`A`/`C`/`I` legend below it stays. The rows:
+The first version of this document was written, committed as `b957b61`, and sent for acceptance. The owner
+answered *"Almost accepted. However, review them carefully with my fundamental philosophy."* Re-read against
+**"finally clean, safe and secure, and robust and sophisticated design"** and **"APIs and UI/UX for users not
+to be confused or misunderstand"**, it failed in three linked places — each the same shape: it kept the
+convenient structure and wrote prose around it.
 
-| Activity | Owner | Architect | Dev team |
-|---|---|---|---|
-| Decide a release is warranted | A | R | I |
-| Produce the release candidate | I | A | R |
-| Review the release candidate | I | A/R | C |
-| Execute the cut (promote, record, bump, gates) | A | R | I |
-| Apply the tag | A/R | see **D2** | I |
-| Approve the release | **A/R** | C | I |
-| Approve `v1.0.0` specifically | **A/R** | C | I |
+1. **It rewrote the table instead of removing it.** Its A-R1 specified a *new* seven-row roles table in the
+   cycle document — a second copy of the fact that had just drifted — and its A-R3 added a paragraph saying
+   the copy is derived, its source is not in this repository, and *"this RFC does not pretend it is a
+   mechanical one"*. **A duplicate with a note asking the reader to trust it is the workaround, and the
+   note was the admission.** Worse, the same version wrote, in its own non-goals, *"If the owner wants this
+   gated, the role documents must be in the repository … not one this RFC takes"* — naming the clean
+   design and declining it in one sentence. A roles table that exists twice, in different words, with a
+   third copy outside the repository, is also precisely the API the owner's second sentence forbids: a
+   reader has three places to look and no rule for which wins beyond a paragraph's say-so.
+2. **Its new instrument was satisfiable by the thing it was checking.** Its D-R1 required a release record
+   to name *"how the cut was reviewed — the review record's path, **or**, if the owner's ruling is that the
+   architect cuts unreviewed, the section of the record that carries the cutter's own findings"*. That
+   second branch lets the cut's own author satisfy a review field by pointing at their own notes. It is the
+   exact shape this project filed and fixed before — *a check passing on evidence it supplies itself* — in
+   the one requirement written to stop the defect recurring.
+3. **It let "CLOSED" mean "written down".** Its header said this RFC closes E-166 *"if its requirements are
+   met"*, where the requirements were four document edits and one check. Under that wording the register
+   would read `CLOSED` while the unreviewed cut continued — the symptom's paperwork filed, the finding
+   intact.
 
-**A-R2.** Delete the sentence at `:828`, *"The implementer executes this cycle"*. Replace it with one that
-distinguishes the two: the dev team produces the candidate under `release-handoff.md` when assigned; the
-architect executes the cut on the owner's authorisation; the owner approves the release.
+What follows replaces all three. **Nothing in the diagnosis changed**; the facts above are as first measured.
 
-**A-R3.** Add, immediately under the table: **this table is derived, and its source is not in this
-repository.** Name the three files of facts 2–4 by path, state that `.git-exclude/` is gitignored so no
-subcheck can compare them, and state the consequence in one sentence — *a conflict between this table and
-those files is resolved in their favour, and reported as an erratum.* This is the only defence available
-against the restatement drifting again, and this RFC does not pretend it is a mechanical one.
+## Item A — the repository keeps no copy of who does what
 
-**A-R4.** Keep the existing `*Added 2026-09-10 …*` provenance note under the table, and add a dated note for
-this change naming **E-166** and the fact that the table's *Apply the tag* row contradicted this document's
-own body (fact 7) for fifteen months of releases.
+**A-R1. Delete the `## Roles` section of `docs/src/releasing/v0-release-cycle.md` (`:810-837`), table and
+all. Do not write a replacement table anywhere — not in this document, not in the handoff, not in a new
+page.** There is one authority for role assignment and it is not in this repository; a repository copy has no
+way to be right and has now twice been wrong.
 
-**Trap, A.** `:36`'s entry-criterion note (*"Clarified 2026-09-10, while handing the cut to the
-implementer (E-039)"*) is a **dated account of why that criterion was clarified** and is still true. Do not
-rewrite it. Facts about the past stay; only live assignments change. The same applies to `:595`, `:688` and
-`:750`, which are dated accounts of who found what.
+**A-R2.** In its place, one short paragraph: role and authority assignment for this project is governed
+outside the repository; this document describes **the procedure**, not who is entitled to run it; and where a
+step's actor is part of the procedure's safety, the step says so **at the step**. Name no `.git-exclude/`
+path as the authority — fact 20's existing mentions are references to working files, and citing an
+uncommitted path as the source of a published rule would leave every reader of a fresh clone unable to check
+it.
 
-## Item B — the handoff says what it is for
+**A-R3.** Delete `:828`'s *"The implementer executes this cycle"*. Nothing replaces it: with A-R1 done, the
+document no longer makes that kind of statement.
+
+**A-R4.** The four body statements of fact 7 — the tag is the owner's — **stay, and are the model for A-R2's
+"at the step"**. They have been right the whole time. Resolve them against practice per **D3** and state the
+outcome at the tag step, in the imperative the rest of the procedure uses.
+
+**A-R5.** A dated note in the document's usual form, naming **E-166**: what the table said, that it
+contradicted this document's own body about the tag for fifteen months of releases, and that it was removed
+rather than corrected. One sentence on why: *a derived copy of an authority this repository cannot read is
+not maintainable, and the drift was found by the owner, not by any instrument here.*
+
+**A-R6. The `v1.0.0` paragraph inside that section must survive the deletion.** `:835-837` is **DEC-002's
+reservation**, not a table row: *"`v1.0.0` remains under explicit owner publication control (DEC-002) … the
+owner alone applies that specific tag, cycle or no cycle."* Relocate it, intact in substance, to where this
+document speaks about applying the tag — **but its clause *"the implementer prepares everything and stops"*
+names a role and must become role-neutral** (*everything is prepared, and the owner alone applies that tag*),
+because under D2 it is not settled who prepares. Deleting a section wholesale is how a reservation gets lost;
+this one is named so that cannot happen quietly. *(Found while measuring the section's line range for A-R1 —
+the first count of this RFC's own requirement would have deleted it.)*
+
+**Trap, A.** `:36`'s entry-criterion note (*"Clarified 2026-09-10, while handing the cut to the implementer
+(E-039)"*) is a **dated account of why that criterion was clarified** and is still true. Do not rewrite it.
+Same for `:595`, `:688`, `:750`. Facts about the past stay; only live assignments go.
+
+## Item B — the handoff says what it is for, and prints no table
 
 **B-R1.** `:3` becomes `**Audience:** dev team (implementation model) — the standing instruction for
 **producing a release candidate**`, or wording to that effect. The point to carry: this document is not the
-instruction for executing a cut, and never was — §5 forbids its reader to tag or publish (fact 9).
+instruction for executing a cut and never was — §5 has always forbidden its reader to tag or publish
+(fact 9).
 
-**B-R2.** `:1`'s title and §0's opening must stop calling the reader's work *the cut*. §0's rationale is
-**kept** — the five-release drift, the three named defects (`0.27.0`, `0.28.0`, `0.29.0`), *"You are being
-handed this so the cut gets reviewed like everything else"* — because that reasoning is correct and is the
-reason this document exists. What changes is that it describes producing a candidate that the architect
-reviews, not performing the cut.
+**B-R2.** `:1`'s title and §0's opening stop calling the reader's work *the cut*. §0's **rationale is kept** —
+the five-release drift, the three named defects (`0.27.0`, `0.28.0`, `0.29.0`), *"You are being handed this so
+the cut gets reviewed like everything else"* — because that reasoning is correct and is why this document
+exists. What changes is that it describes producing a candidate the architect reviews.
 
-**B-R3.** §0's reprinted table must match A-R1's rows, or be replaced by a pointer to the cycle document's
-`## Roles`. **One of the two documents holds the table; the other links to it.** State which, and say why in
-one line. *(Recommendation: the cycle document holds it; the handoff links. The handoff is addressed to one
-role and a role table addressed to one of its rows invites exactly the misreading E-166 records.)*
+**B-R3. Remove the reprinted Roles table at `:20-29` and put no table and no pointer-to-a-table in its
+place.** State the one thing the reader needs, as a constraint on them: *you produce a candidate; you do not
+execute the cut, tag, publish, or declare the release ready.* Per A-R1 there is no in-repository table to
+point at, and a pointer would re-create the problem one indirection away.
 
-**B-R4.** Add to §5 the one prohibition that follows from fact 5 and is currently absent: **do not execute the
-cut, and do not treat this document as authorisation to begin one.** §5 forbids the individual acts and not
-the whole, which is how the architect read the whole as assigned.
+**B-R4.** Add to §5 the prohibition that follows from fact 5 and is absent today: **do not execute the cut,
+and do not treat this document as authorisation to begin one.** §5 forbids the individual acts and not the
+whole, which is how the architect read the whole as assigned.
 
 **Trap, B.** `:467`'s `*Corrected at the 0.38.0 cut …*` note names the implementer and the newly onboarded
 developer. Dated account; keep it.
@@ -169,110 +216,143 @@ developer. Dated account; keep it.
 ## Item C — `v1-limitations.md` stops publishing a correction that has not held
 
 **C-R1.** The E-039 row (`:1256-1270`) keeps its account of `0.25.0`–`0.29.0` and of what `0.30.0` changed —
-all true, all past tense. Its **present-tense claim** must go: it currently reads as *the cut is now executed
-by the implementer and reviewed by the architect*, which has not described a cut since `0.41.0` (facts 11,
-12, 14).
+all true, all past tense. Its **present-tense claim** goes: it reads today as *the cut is now executed by the
+implementer and reviewed by the architect*, which has described no cut since `0.41.0` (facts 11, 12, 14).
 
-**C-R2.** The row must then state the live situation, in the form this document uses for a thing that is not
-fixed: the cut has been produced and executed by the architect for thirteen consecutive releases with no
-review request; the cutter records their own findings (fact 13); and **this is tracked as E-166**, not as
-E-039, which is closed.
+**C-R2.** The row then states the live situation: the candidate has been produced and the cut executed by the
+architect for thirteen consecutive releases with no review request; the cutter records their own findings
+(fact 13); **tracked as E-166**, not as E-039, which is closed.
 
 **C-R3.** `closed-erratum-prose` is in scope for this file and E-039 is CLOSED. The row must not place a live
-status word nearer to `E-039` than a closure word — put the live status on **E-166** and keep E-039's mentions
-in closure or past-tense form. Run the subcheck, not the eye: `cargo run -p fjell-consistency-check --
-closed-erratum-prose`.
+status word nearer to `E-039` than a closure word — the live status goes on **E-166**, and E-039's mentions
+stay in closure or past-tense form. Run the subcheck, not the eye:
+`cargo run -p fjell-consistency-check -- closed-erratum-prose`.
 
-**C-R4.** `errata-limitations` requires every **ACCEPTED** erratum to be referenced from this document.
-E-166 is OPEN and then CLOSED by this RFC, so it carries no such obligation — **do not add a row to satisfy a
-check that is not asking.** If the owner's D1 ruling defers the remedy instead, E-166 becomes ACCEPTED and
-*then* the obligation exists. State which case you are in.
+**C-R4.** If D2's ruling is **(c)**, this row is also where the accepted risk is stated in the owner's own
+terms, and E-166 becomes **ACCEPTED** rather than CLOSED — at which point `errata-limitations` *does* require
+it to be referenced from this document. If D2 is (a) or (b), E-166 closes and that obligation never exists:
+**do not add a row to satisfy a check that is not asking.** State which case you are in, in the review
+request.
 
-## Item D — a release record says how its cut was reviewed, and the check cannot be satisfied by silence
+## Item D — a release record names its cut's reviewer, and `none` costs the owner's signature
 
-**D-R1.** Every release record from a **written** floor of `0.55.0` carries a field naming how the cut was
-reviewed — the review record's path, or, if the owner's ruling is that the architect cuts unreviewed, the
-section of the record that carries the cutter's own findings. The field is one line, in the record's header
-block, in the shape the other header fields use.
+**D-R1.** Every release record from a **written** floor of `0.55.0` carries one header field,
+`**Cut review:**`, whose value is either
 
-**D-R2.** `release_records_gate.rs` asserts it, as a third sub-assertion beside the two it has, reported in
-the same one-line form with its own `NOT checked` clause — **it checks that the record says how it was
-reviewed, never that the review was any good.**
+- **a path** to the review record of this cut, written by a party that did **not** produce the candidate, or
+- the literal **`none`**, followed by the reason.
 
-**D-R3.** **The floor is written, not derived, and the reason is recorded in the source.** The two existing
-floors are derived because they date conventions that predate them (fact 17); a derived floor for this field
-would be *"the first record to carry it"*, which is undefined until someone carries it and therefore
-satisfied by nobody ever carrying it — fact 18's failure mode, in a check written to prevent exactly the
-omission it would permit. Write `0.55.0`.
+**There is no third form, and self-review is not a path.** A section of the same record, written by the same
+author, is `none` — if that is what happened, the field says `none`, because the field exists to make the
+state legible, not to be satisfiable.
 
-**D-R4.** Demonstrate it failing: with `releases/0.55.0.md` absent the field, the subcheck must FAIL and name
-the file; with it present, PASS. A control, per the standing rule: show the same run passing on a record
-**below** the floor that lacks the field, so the floor is doing the work and not the field's mere absence.
+**D-R2.** `release_records_gate.rs` asserts the field's presence from the floor, as a third sub-assertion
+beside the two it has, in the same one-line report shape, with its own `NOT checked:` clause — **it checks
+that the record names a reviewer, never that the review found anything, and it cannot verify that the named
+party is independent.** Say both in the output.
 
-**Trap, D.** Do not add the field to records `0.42.0`–`0.54.0`. Released records are never back-filled; the
-floor exists so that nothing asks them.
+**D-R3. `none` requires the owner's accepted-risk statement in the same record, under the rule that already
+exists** (fact 19): an unreviewed cut is a block the owner may accept and nobody else may wave through. The
+check requires that when the field is `none`, the record's accepted-risk statement is present and names this
+field. Consequence, deliberately: a standing practice of unreviewed cuts costs the owner an explicit
+signature **every release**, which is the honest price, and `release-handoff.md:459`'s existing prohibition
+means the dev team can never supply it.
 
-## Decision request D1 — who produces the release candidate from here
+**D-R4. The floor is written, not derived, and the reason goes in the source.** The two existing floors are
+derived because they date conventions that predate them (fact 17); a derived floor here would be *"the first
+record to carry the field"* — undefined until someone carries it, therefore satisfied by nobody ever carrying
+it. That is fact 18's failure mode inside the one requirement written to prevent an omission. Write `0.55.0`.
 
-Governance assigns it to the dev team with the architect accountable (fact 4). Practice has been the
-architect doing both for thirteen cuts (facts 11, 12). The options, with costs:
+**D-R5.** Demonstrate it failing, three ways, with the output in the review request: field absent → FAIL
+naming the file; field `none` with no accepted-risk statement → FAIL; both present → PASS. **And one
+control**: the same run must stay green against a record **below** the floor that lacks the field, so the
+floor is doing the work rather than the field's mere absence.
 
-- **(a) The dev team produces the candidate; the architect reviews it and then executes the cut.** What
-  governance says, and what `0.30.0`–`0.41.0` demonstrated for twelve consecutive cuts. Cost: every cut is a
-  two-party round trip, and `release-handoff.md`'s traps exist because that round trip found them. Benefit:
-  the substantive cut work — bump, re-record, CHANGELOG, record, `rfc promote` — is checked by someone who
-  did not do it. **Recommended.**
+**Trap, D.** Do not add the field to `0.42.0`–`0.54.0`. Released records are never back-filled; the floor
+exists so nothing asks them.
+
+## Decision request D1 — does the project publish its own governance?
+
+A-R1 removes the copy. That leaves one source, outside the repository, which no instrument can read — honest,
+and still not checkable. The only design in which this is **mechanically** sound is one where the role
+documents are **committed**, because then one document is the source and a subcheck can read it.
+
+- **(i) Keep governance outside the repository.** A-R1 stands as written: one authority, no copy, no
+  instrument, and the defence is that nothing in here claims to know. **Recommended for 0.55** — it is
+  strictly better than today and needs no disclosure decision.
+- **(ii) Commit the role and rule documents** (as their own pages, not folded into the release docs). One
+  source, published, readable by an instrument; drift becomes detectable instead of merely discouraged.
+  **This is a decision about what the project discloses about how it is built, which is the owner's alone**,
+  and it is not a prerequisite for anything else here.
+
+If (ii) is ever taken, the follow-on is a subcheck that reads the committed source — and A-R1 having removed
+the copy is what makes that possible without a third version appearing.
+
+## Decision request D2 — who produces the release candidate
+
+Governance assigns it to the dev team with the architect accountable (fact 4). Practice has been the architect
+doing both for thirteen cuts (facts 11, 12).
+
+- **(a) The dev team produces the candidate; the architect reviews it, then executes the cut.** What
+  governance says, and what `0.30.0`–`0.41.0` demonstrated twelve times. Cost: a two-party round trip per
+  cut — and `release-handoff.md`'s seven traps exist *because* that round trip found them. Benefit: the
+  substantive work — bump, re-record, CHANGELOG, record, `rfc promote` — is checked by someone who did not do
+  it. E-166's P2 closes. **Recommended.**
 - **(b) The architect produces and executes; the dev team reviews before the tag.** Cost: fact 3 forbids the
-  dev team to declare release readiness, so its review is input and cannot be the gate; and the reviewer is
-  reviewing the author of its own instructions. Benefit: no handover latency.
-- **(c) Status quo: the architect produces, executes, and records its own findings.** Cost: self-supplied
-  evidence, against which this project has a standing rule, and E-039's finding stands unremedied. Benefit:
-  none beyond convenience. **If this is the ruling, it is an accepted risk and the limitations document must
-  say so in those words** — which is honest, and is the only form of (c) this RFC will write.
+  dev team to declare release readiness, so its review is input and cannot be the gate; and it would be
+  reviewing the author of its own instructions. Benefit: no handover latency. P2 narrows but does not close.
+- **(c) The architect produces, executes, and no one reviews.** Then **D-R3 applies every release**: the
+  record says `**Cut review:** none`, with the owner's accepted-risk statement beside it, and E-166 is
+  **ACCEPTED**, not closed. This option is not forbidden — it is **priced**, by the project's own existing
+  rule for a block the owner chooses to accept. That is the difference between an accepted risk and a
+  workaround.
 
-**The architect's recommendation is (a).** It is the only option under which a cut is reviewed by a party that
-did not produce it, and it needs no new mechanism: the handoff, the review-request format and the review
-record all exist and were used twelve times.
+**The architect's recommendation is (a)**: the only option where a cut is checked by a party that did not
+produce it, and it needs no new mechanism — handoff, review-request format and review record all exist and
+were used twelve times.
 
-## Decision request D2 — who applies the tag
+## Decision request D3 — who applies the tag
 
-Governance makes *Approve release* the owner's `A/R` (fact 4), and the cycle document's body states four
-times that the tag is the owner's act (fact 7) — while its table assigns *Apply the tag* `R` to the
-implementer (fact 6) and practice is that **the architect applies it on the owner's explicit per-release
-authorisation** (`0.52.0`, `0.53.0`, `0.54.0` all say so). Two readings:
+Governance makes *Approve release* the owner's `A/R` (fact 4); the cycle document's body says four times that
+the tag is the owner's act (fact 7); the deleted table said the implementer (fact 6); and practice for the
+last three releases is that **the architect applies it on the owner's explicit per-release authorisation**.
 
-- **(i) The owner applies the tag.** Matches the body and `v1.0.0`'s existing treatment under DEC-002.
-- **(ii) The architect applies it, per release, only on the owner's explicit authorisation of the tag — which
-  is what the last three records describe.** Matches practice; keeps the owner's act as the authorisation
-  rather than the keystroke.
+- **(i) The owner applies the tag.** Matches the body and `v1.0.0`'s treatment under DEC-002.
+- **(ii) The architect applies it, per release, only on the owner's explicit authorisation of the tag** —
+  what `0.52.0`, `0.53.0` and `0.54.0` each record. Keeps the owner's act as the authorisation rather than
+  the keystroke.
 
-**No recommendation is offered.** This is release approval, which fact 4 reserves to the owner, and the
-architect has been the beneficiary of reading (ii) for three releases. A-R1's table leaves the row pointing
-here until it is ruled.
+**No recommendation.** This is release approval, reserved to the owner by fact 4, and the architect has been
+the beneficiary of reading (ii) for three releases. A-R4 writes the ruling at the tag step; until it is ruled,
+that step is not edited.
 
 ## What this RFC does not fix, stated plainly
 
-- **The restatement cannot be mechanically checked against its source.** `.git-exclude/` is not committed
-  (fact 1). A-R3 is a written instruction about which document wins, not an instrument. If the owner wants
-  this gated, the role documents must be in the repository, and that is a decision about what the project
-  publishes about itself — not one this RFC takes.
-- **No gate can tell whether a review was real.** D-R2 checks that the record names a review. A named review
-  record that says nothing is indistinguishable from one that found three defects. This is the same boundary
-  exit criterion 8 lives on, and it is stated here for the same reason.
-- **E-039 stays closed.** It is an accurate account of `0.25.0`–`0.29.0` and of what `0.30.0` built. What was
-  wrong was its remedy's direction, which E-166 records; rewriting a closed entry would hide that the project
-  held a wrong reading for fifteen months.
+- **Under D1 = (i) there is still no instrument.** A-R1 removes the wrong copy; it does not create a right
+  one. What changes is that the repository stops asserting something it cannot check — which is the whole of
+  what it can honestly do while the source is uncommitted.
+- **No gate can tell whether a review was real.** D-R2 checks that a record names a reviewer and a path. A
+  named review record that found nothing is indistinguishable from one that found three defects. Same
+  boundary exit criterion 8 lives on, stated for the same reason.
+- **D-R2 cannot verify independence.** It can refuse self-review only in the form the field takes; an author
+  who names a confederate's path passes. The price in D-R3 is what makes the honest answer cheaper than the
+  dishonest one, not a proof.
+- **E-039 stays closed.** It is an accurate account of `0.25.0`–`0.29.0` and of what `0.30.0` built. Its
+  *remedy's direction* was wrong, which is E-166's; rewriting a closed entry would hide that the project held
+  a wrong reading for fifteen months.
 - **Nothing here changes the twelve exit criteria.** Criterion 8 remains the architect's, on submission.
 
 ## For the review request
 
-Flag these, because each is a place this RFC could be satisfied in appearance only:
+Each of these is a place this RFC could be satisfied in appearance only:
 
-- **Any live document still assigning the cut to the dev team that this RFC did not name.** Sweep, do not
-  trust the four paths in *Touches*: the grep is `-rn "implementer\|implementation model"` over
-  `docs/src/`, and every hit is either a dated account (keep) or a live assignment (fix). Report the count of
-  each.
-- **D-R4's control.** A FAIL that would also have fired without the floor proves nothing about the floor.
-- **Any sentence of A-R3 that reads as though a check enforces it.** It does not, and saying so is the
-  requirement.
+- **Any live document still assigning the cut, or any role, to the dev team that this RFC did not name.**
+  Sweep; do not trust the three paths in *Touches*. `grep -rn "implementer\|implementation model" docs/src/`
+  — every hit is either a dated account (keep) or a live assignment (fix). **Report the count of each**, and
+  name any hit you judged a dated account.
+- **Any new table.** A-R1 and B-R3 forbid a replacement. If one appeared in a different file, the item is not
+  done.
+- **D-R5's control.** A FAIL that would also fire without the floor proves nothing about the floor.
 - **The exact wording of C-R2**, run through `closed-erratum-prose` rather than judged by eye.
+- **Whether `**Cut review:**` can be satisfied by anything the cutter wrote.** Try it: point the field at a
+  section of the same record and show what the check does. If it passes, D-R1 is not implemented.
