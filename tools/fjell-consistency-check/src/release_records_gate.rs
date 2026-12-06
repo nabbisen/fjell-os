@@ -13,20 +13,28 @@ use std::process::ExitCode;
 const NAME: &str = "release-records";
 
 pub fn check() -> ExitCode {
-    let Some(changelog) = crate::read_file(NAME, "CHANGELOG.md") else {
+    check_in(std::path::Path::new(""))
+}
+
+/// [`check`] against the tree rooted at `root` (the empty path is the current directory, so messages keep their
+/// repository-relative form). A test runs it on a scratch copy, so the reading half -- that each assertion is
+/// actually called -- is held to account, not only the library functions.
+pub fn check_in(root: &std::path::Path) -> ExitCode {
+    let at = |rel: &str| root.join(rel).to_string_lossy().to_string();
+    let Some(changelog) = crate::read_file(NAME, &at("CHANGELOG.md")) else {
         return ExitCode::FAILURE;
     };
-    let Some(cargo) = crate::read_file(NAME, "Cargo.toml") else {
+    let Some(cargo) = crate::read_file(NAME, &at("Cargo.toml")) else {
         return ExitCode::FAILURE;
     };
-    let Some(workflow) = crate::read_file(NAME, WORKFLOW_PATH) else {
+    let Some(workflow) = crate::read_file(NAME, &at(WORKFLOW_PATH)) else {
         return ExitCode::FAILURE;
     };
     let Some(ws) = workspace_version(&cargo) else {
         eprintln!("{NAME}: FAIL — Cargo.toml has no [workspace.package] version");
         return ExitCode::FAILURE;
     };
-    let Some(dir) = crate::read_dir_named(NAME, "releases") else {
+    let Some(dir) = crate::read_dir_named(NAME, &at("releases")) else {
         return ExitCode::FAILURE;
     };
     let mut records: Vec<(String, String)> = Vec::new();
@@ -45,12 +53,12 @@ pub fn check() -> ExitCode {
     // 0.50 small item C: criterion 9 names two runs. Judged beside the structure checks and reported in the same line.
     let c9 = criterion9::evaluate(&records, CRITERION_9_EXEMPTIONS, Some(ws.as_str()));
     // 0.51 small item B: a record carries one evidenced row per exit criterion, the criteria being the cycle document's own table.
-    let Some(cycle) = crate::read_file(NAME, "docs/src/releasing/v0-release-cycle.md") else {
+    let Some(cycle) = crate::read_file(NAME, &at("docs/src/releasing/v0-release-cycle.md")) else {
         return ExitCode::FAILURE;
     };
     let ec = exit_criteria::evaluate(&records, &cycle, EXIT_CRITERIA_EXEMPTIONS);
     // 0.52 small item A (E-142's remedy): every `closes E-nnn` a record makes resolves to a CLOSED entry in the register.
-    let Some(errata) = crate::read_file(NAME, "rfcs/ERRATA.md") else {
+    let Some(errata) = crate::read_file(NAME, &at("rfcs/ERRATA.md")) else {
         return ExitCode::FAILURE;
     };
     let cl = closes_claims::evaluate(&records, &errata);
@@ -189,3 +197,111 @@ const EXIT_CRITERIA_EXEMPTIONS: &[TableExemption<'static>] = &[
                  record is not rewritten. Goes stale -- and the gate fails -- the day the record carries the table",
     },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::Path;
+
+    fn real_root() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    /// A scratch copy of exactly the files `release-records` reads, with a `0.55.0` record added: the `0.54.0` record renamed, its CHANGELOG
+    /// section and the workspace version moved with it, and `field` (and optionally a section) inserted into its header.
+    fn scratch(tag: &str, field: &str, extra_section: &str) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "fjell-release-records-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&root);
+        let real = real_root();
+        for d in [
+            ".github/workflows",
+            "docs/src/releasing",
+            "rfcs",
+            "releases",
+        ] {
+            fs::create_dir_all(root.join(d)).unwrap();
+        }
+        for f in [
+            "CHANGELOG.md",
+            "Cargo.toml",
+            ".github/workflows/release.yml",
+            "docs/src/releasing/v0-release-cycle.md",
+            "rfcs/ERRATA.md",
+        ] {
+            fs::copy(real.join(f), root.join(f)).unwrap();
+        }
+        for e in fs::read_dir(real.join("releases")).unwrap().flatten() {
+            if e.path().extension().is_some_and(|x| x == "md") {
+                fs::copy(e.path(), root.join("releases").join(e.file_name())).unwrap();
+            }
+        }
+        let cargo = fs::read_to_string(root.join("Cargo.toml")).unwrap();
+        let ws = workspace_version(&cargo).unwrap();
+        fs::write(
+            root.join("Cargo.toml"),
+            cargo.replacen(&format!("version = \"{ws}\""), "version = \"0.55.0\"", 1),
+        )
+        .unwrap();
+        let ch = fs::read_to_string(root.join("CHANGELOG.md")).unwrap();
+        let at = ch.find(&format!("## [{ws}]")).unwrap();
+        fs::write(
+            root.join("CHANGELOG.md"),
+            format!(
+                "{}## [0.55.0] — 2026-12-20\n\nscratch section.\n\n{}",
+                &ch[..at],
+                &ch[at..]
+            ),
+        )
+        .unwrap();
+        let rec = fs::read_to_string(real.join(format!("releases/{ws}.md")))
+            .unwrap()
+            .replace(&ws, "0.55.0");
+        let i = rec.find("\n## ").unwrap();
+        let mut out = rec[..i].trim_end_matches('\n').to_string();
+        if !field.is_empty() {
+            out.push('\n');
+            out.push_str(field);
+        }
+        out.push('\n');
+        out.push_str(&rec[i..]);
+        out.push_str(extra_section);
+        fs::write(root.join("releases/0.55.0.md"), out).unwrap();
+        root
+    }
+
+    /// RFC-0.55-005 D-R5, as tests on the subcheck's own reading half. The baseline matters: with the field written, **every other
+    /// sub-assertion passes on the scratch record**, so each FAIL below is the cut-review assertion's and not something else's.
+    #[test]
+    fn release_records_asks_a_record_at_the_floor_for_its_cut_review() {
+        let review = "**Cut review:** .git-exclude/reviewed/review-record-0.55.0-cut.md";
+        let none = "**Cut review:** none — fixture";
+        let risk = "\n## Accepted risk\n\nTEST FIXTURE ONLY: the `Cut review` field.\n";
+        let cases: [(&str, &str, &str, ExitCode); 6] = [
+            ("path", review, "", ExitCode::SUCCESS),
+            ("none-with-statement", none, risk, ExitCode::SUCCESS),
+            ("absent", "", "", ExitCode::FAILURE),
+            ("none-without-statement", none, "", ExitCode::FAILURE),
+            (
+                "own-section",
+                "**Cut review:** releases/0.55.0.md#the-architects-own-findings",
+                "",
+                ExitCode::FAILURE,
+            ),
+            (
+                "own-file",
+                "**Cut review:** releases/0.55.0.md",
+                "",
+                ExitCode::FAILURE,
+            ),
+        ];
+        for (tag, field, section, want) in cases {
+            let root = scratch(tag, field, section);
+            assert_eq!(check_in(&root), want, "{tag}");
+            let _ = fs::remove_dir_all(&root);
+        }
+    }
+}
