@@ -195,6 +195,31 @@ pub fn accepted_handoff_line_ok(line: &str) -> bool {
         .is_some_and(|rest| rest.starts_with("Accepted, ") && rest.ends_with(')'))
 }
 
+/// Where handoffs live, and the one file in each handoff directory.
+pub const HANDOFFS_DIR: &str = "rfcs/handoffs";
+pub const HANDOFF_FILE: &str = "implementation-handoff.md";
+
+/// RFC-0.55-005 Item E (E-167): **the one derivation of a handoff's directory name from its RFC's filename.**
+/// An RFC `RFC-0.55-004-slug.md` has its handoff in `rfcs/handoffs/RFC-0.55-004-slug/` -- the file name
+/// without `.md`. `rfc promote` builds that path to find (and rewrite) the handoff, and `handoff-status`
+/// asserts every directory under `rfcs/handoffs/` is one of these; before this there were two constructions
+/// in the tool and none in the gate, so a directory the cut could not find passed every check
+/// (`…-one-source-for-who-does-what/` gave `handoff-status: PASS` and a refused dry-run). `None` for a name
+/// that is not a `.md` file. Pure.
+pub fn handoff_dir_name(rfc_file_name: &str) -> Option<&str> {
+    rfc_file_name.strip_suffix(".md")
+}
+
+/// The repository-relative path of the handoff of the RFC file `rfc_file_name`:
+/// `rfcs/handoffs/<handoff_dir_name>/implementation-handoff.md`. Built from [`handoff_dir_name`] and the two
+/// constants above, and nowhere else.
+pub fn handoff_path(rfc_file_name: &str) -> Option<String> {
+    Some(format!(
+        "{HANDOFFS_DIR}/{}/{HANDOFF_FILE}",
+        handoff_dir_name(rfc_file_name)?
+    ))
+}
+
 /// RFC-0.55-004 B-R5 (E-165): the label that opens a handoff's governing-RFC line, which `rfc promote` reads
 /// at **line 3**.
 pub const HANDOFF_GOVERNING_LABEL: &str = "**Governing RFC:**";

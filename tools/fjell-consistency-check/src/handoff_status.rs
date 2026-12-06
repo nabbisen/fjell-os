@@ -33,7 +33,13 @@ use std::process::ExitCode;
 const PROPOSED_DIR: &str = "rfcs/proposed";
 const ACCEPTED_DIR: &str = "rfcs/accepted";
 const DONE_DIR: &str = "rfcs/done";
-const HANDOFFS_DIR: &str = "rfcs/handoffs";
+/// RFC-0.55-005 Item E (E-R5): superseded RFCs live here and their handoffs stay (`RFC-0.26-002`, `-003`).
+/// It is in the search set, not an exemption: those handoffs are correctly named handoffs of correctly
+/// archived RFCs.
+const ARCHIVE_DIR: &str = "rfcs/archive";
+/// The folders whose RFC files' derived names a handoff directory may carry.
+const RFC_FOLDERS: [&str; 4] = [PROPOSED_DIR, ACCEPTED_DIR, DONE_DIR, ARCHIVE_DIR];
+use crate::status::{HANDOFF_FILE, HANDOFFS_DIR, handoff_dir_name};
 const NAME: &str = "handoff-status";
 
 pub fn check() -> ExitCode {
@@ -46,9 +52,21 @@ pub fn check() -> ExitCode {
     // three are readable unconditionally, the same way the other three
     // E-038 subchecks do — not only when a handoff's link happens to touch
     // one of them.
-    for dir in [PROPOSED_DIR, ACCEPTED_DIR, DONE_DIR] {
-        if crate::read_dir_named(NAME, dir).is_none() {
+    // RFC-0.55-005 Item E: and collect the RFC file names of all four folders, whose derived handoff
+    // directory names are the only names a directory under `rfcs/handoffs/` may have.
+    let mut derived: Vec<String> = Vec::new();
+    for dir in RFC_FOLDERS {
+        let Some(entries) = crate::read_dir_named(NAME, dir) else {
             return ExitCode::FAILURE;
+        };
+        for e in entries.filter_map(|e| e.ok()) {
+            let name = e.file_name().to_string_lossy().to_string();
+            if !fjell_consistency_check::readme_counts::NON_RFC_FILES.contains(&name.as_str())
+                && let Some(d) = handoff_dir_name(&name)
+                && e.path().extension().is_some_and(|x| x == "md")
+            {
+                derived.push(d.to_string());
+            }
         }
     }
 
@@ -62,9 +80,15 @@ pub fn check() -> ExitCode {
         .collect();
     dirs.sort();
 
+    let dir_names: Vec<String> = dirs
+        .iter()
+        .filter_map(|d| d.file_name().map(|n| n.to_string_lossy().to_string()))
+        .collect();
+    let underived = underived_handoff_dirs(&dir_names, &derived);
+
     let mut pairs: Vec<(String, String, String)> = Vec::new();
     for dir in dirs {
-        let handoff_path = dir.join("implementation-handoff.md");
+        let handoff_path = dir.join(HANDOFF_FILE);
         let Some(handoff_src) = crate::read_file(NAME, &handoff_path.to_string_lossy()) else {
             return ExitCode::FAILURE;
         };
@@ -94,13 +118,42 @@ pub fn check() -> ExitCode {
         .iter()
         .map(|(p, h, g)| (p.as_str(), h.as_str(), g.as_str()))
         .collect();
-    run_check(&refs)
+    report(&refs, underived, Some(dir_names.len()))
+}
+
+/// RFC-0.55-005 Item E (E-167): the handoff directories (names under `rfcs/handoffs/`) that **no RFC file
+/// derives** ([`handoff_dir_name`] -- the function `rfc promote` finds a handoff by), as one message each.
+/// `derived` is the derived name of every RFC file in `proposed/`, `accepted/`, `done/` and `archive/`.
+///
+/// **One direction only**: not every RFC has a handoff (RFC-0.55-003 has none, and nothing in `proposed/`
+/// does), and a symmetric check would be red on an honest tree and "fixed" with an exemption list. `rfc
+/// promote` already refuses an RFC *it promotes* that has no handoff, which is where that rule lives.
+pub fn underived_handoff_dirs(dirs: &[String], derived: &[String]) -> Vec<String> {
+    dirs.iter()
+        .filter(|d| !derived.contains(d))
+        .map(|d| {
+            format!(
+                "{HANDOFFS_DIR}/{d}/: no RFC file in proposed/, accepted/, done/ or archive/ derives this \
+                handoff directory name (an RFC's handoff is `{HANDOFFS_DIR}/<its file name without .md>/\
+                {HANDOFF_FILE}`, which is the path `rfc promote` looks for and refuses on)"
+            )
+        })
+        .collect()
 }
 
 /// Core comparison, pure in its inputs for testing with synthetic fixtures.
-/// Each tuple is `(handoff path label, handoff content, governing RFC content)`.
+/// Each tuple is `(handoff path label, handoff content, governing RFC content)`. Tests only: the subcheck
+/// itself goes through [`report`], which also carries the directory-name findings.
+#[cfg(test)]
 pub fn run_check(pairs: &[(&str, &str, &str)]) -> ExitCode {
-    let mut problems = Vec::new();
+    report(pairs, Vec::new(), None)
+}
+
+fn report(
+    pairs: &[(&str, &str, &str)],
+    mut problems: Vec<String>,
+    dirs_checked: Option<usize>,
+) -> ExitCode {
     for (path, handoff_src, governing_src) in pairs {
         let Some(handoff_status) = extract_status_keyword(handoff_src) else {
             problems.push(format!("{path}: no Status field found in the handoff"));
@@ -144,7 +197,16 @@ pub fn run_check(pairs: &[(&str, &str, &str)]) -> ExitCode {
         }
     }
     if problems.is_empty() {
-        println!("handoff-status: PASS ({} handoffs checked)", pairs.len());
+        match dirs_checked {
+            Some(n) => println!(
+                "handoff-status: PASS ({} handoffs checked; {n} handoff directories under rfcs/handoffs/, each \
+                the derived name of an RFC file in proposed/, accepted/, done/ or archive/. NOT checked: that \
+                every RFC has a handoff (RFC-0.55-003 has none, by design; `rfc promote` requires one of what \
+                it promotes), or the contents of a handoff beyond the lines the cut reads)",
+                pairs.len()
+            ),
+            None => println!("handoff-status: PASS ({} handoffs checked)", pairs.len()),
+        }
         ExitCode::SUCCESS
     } else {
         eprintln!("handoff-status: FAIL");
@@ -268,6 +330,120 @@ mod tests {
                 "{h}"
             );
         }
+    }
+
+    fn strs(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// RFC-0.55-005 Item E (E-167): a directory no RFC file derives is named; derived ones are not.
+    #[test]
+    fn a_handoff_directory_no_rfc_derives_is_named() {
+        let derived = strs(&[
+            "RFC-0.55-004-what-ships",
+            "RFC-0.26-002-abdd-path-synchronisation",
+        ]);
+        // control: both derived (the second is an archive/ RFC's handoff) -> nothing
+        let ok = strs(&[
+            "RFC-0.55-004-what-ships",
+            "RFC-0.26-002-abdd-path-synchronisation",
+        ]);
+        assert_eq!(underived_handoff_dirs(&ok, &derived), Vec::<String>::new());
+        // the E-167 shape: a directory named for what the RFC says, not for its file
+        let bad = strs(&[
+            "RFC-0.55-004-what-ships",
+            "RFC-0.55-005-one-source-for-who-does-what",
+        ]);
+        let msgs = underived_handoff_dirs(&bad, &derived);
+        assert_eq!(msgs.len(), 1, "{msgs:?}");
+        assert!(
+            msgs[0].contains("RFC-0.55-005-one-source-for-who-does-what"),
+            "{msgs:?}"
+        );
+        assert!(msgs[0].contains("rfc promote"), "{msgs:?}");
+        // near misses are not matches: a prefix, a case change, the `.md` left on
+        for near in [
+            "RFC-0.55-004",
+            "rfc-0.55-004-what-ships",
+            "RFC-0.55-004-what-ships.md",
+        ] {
+            assert_eq!(
+                underived_handoff_dirs(&strs(&[near]), &derived).len(),
+                1,
+                "{near}"
+            );
+        }
+    }
+
+    /// The real tree, through the constants the subcheck itself searches: no handoff directory is unmatched,
+    /// and **the two `archive/`-pointing handoffs (E-R5) are among the matches**, not exempted from them.
+    #[test]
+    fn the_real_handoff_directories_are_all_derived_including_the_archive_ones() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut derived = Vec::new();
+        for f in RFC_FOLDERS {
+            for e in fs::read_dir(root.join(f)).unwrap().flatten() {
+                let n = e.file_name().to_string_lossy().to_string();
+                if n.ends_with(".md")
+                    && !fjell_consistency_check::readme_counts::NON_RFC_FILES.contains(&n.as_str())
+                {
+                    derived.push(handoff_dir_name(&n).unwrap().to_string());
+                }
+            }
+        }
+        let dirs: Vec<String> = fs::read_dir(root.join(HANDOFFS_DIR))
+            .unwrap()
+            .flatten()
+            .filter(|e| e.path().is_dir())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        assert!(
+            dirs.len() > 100,
+            "the real tree was not read: {}",
+            dirs.len()
+        );
+        assert_eq!(
+            underived_handoff_dirs(&dirs, &derived),
+            Vec::<String>::new()
+        );
+        for archived in [
+            "RFC-0.26-002-abdd-path-synchronisation",
+            "RFC-0.26-003-ipc-blocked-recv-rendezvous",
+        ] {
+            assert!(
+                dirs.iter().any(|d| d == archived),
+                "{archived} is a handoff directory"
+            );
+            assert!(
+                derived.iter().any(|d| d == archived),
+                "{archived} is matched by an RFC file"
+            );
+        }
+    }
+
+    /// One direction only (E-R4): an RFC with no handoff is not a problem.
+    #[test]
+    fn an_rfc_with_no_handoff_is_not_a_problem() {
+        let derived = strs(&[
+            "RFC-0.55-003-no-handoff-by-design",
+            "RFC-0.55-004-what-ships",
+        ]);
+        assert_eq!(
+            underived_handoff_dirs(&strs(&["RFC-0.55-004-what-ships"]), &derived),
+            Vec::<String>::new()
+        );
+        assert_eq!(underived_handoff_dirs(&[], &derived), Vec::<String>::new());
+    }
+
+    /// A misnamed directory fails the whole subcheck (not only the message).
+    #[test]
+    fn a_misnamed_directory_fails_the_check() {
+        let h = "# h\n\n**Governing RFC:** [x](../../accepted/x.md)\n**Milestone:** 0.55\n**Status:** inherited from the governing RFC (Accepted, 2026-12-05)\n";
+        let g = "# x\n\n**Status:** Accepted — accepted 2026-12-05\n";
+        let pairs = [("h.md", h, g)];
+        assert_eq!(report(&pairs, Vec::new(), Some(1)), ExitCode::SUCCESS);
+        let bad = underived_handoff_dirs(&strs(&["wrong"]), &strs(&["right"]));
+        assert_eq!(report(&pairs, bad, Some(1)), ExitCode::FAILURE);
     }
 
     /// B-D4's reasoning: only an `Accepted` RFC's handoff is bound; `Proposed` stays free.

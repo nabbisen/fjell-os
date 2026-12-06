@@ -48,14 +48,13 @@ use fjell_consistency_check::rfc_evidence::{FsWorld, promotion_problems};
 use fjell_consistency_check::ships_in;
 use fjell_consistency_check::status::{
     HANDOFF_STATUS_HEAD, accepted_handoff_governing_line_ok, accepted_handoff_line_ok,
-    accepted_line_date,
+    accepted_line_date, handoff_dir_name, handoff_path,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
-const HANDOFFS_DIR: &str = "rfcs/handoffs";
 const README_PATH: &str = "rfcs/README.md";
 
 /// The text that replaces the Accepted section's body when the folder empties.
@@ -495,7 +494,6 @@ pub fn plan_promotion(version: &str, tree: &Tree) -> Result<Plan, Vec<String>> {
     let mut moved: Vec<(String, String)> = Vec::new();
 
     for (name, text) in matching {
-        let stem = name.trim_end_matches(".md");
         // "RFC-0.43-001-slug" -> "0.43-001" (the README's id column). That is the line the RFC was
         // *written* in; it is not necessarily `milestone`, which is where it ships.
         let (written_in, nnn) = rfc_file_id(name).expect("selected files have an RFC name");
@@ -556,9 +554,12 @@ pub fn plan_promotion(version: &str, tree: &Tree) -> Result<Plan, Vec<String>> {
         }
 
         // Tasks 3 and 4: the handoff.
-        let hand_path = format!("{HANDOFFS_DIR}/{stem}/implementation-handoff.md");
+        // The one derivation (RFC-0.55-005 Item E): `handoff-status` asserts every handoff directory is the
+        // name `handoff_dir_name` derives, so the gate refuses a directory this cannot find before the cut.
+        let hand_path = handoff_path(name).expect("accepted/ entries are .md files");
+        let hand_dir = handoff_dir_name(name).expect("accepted/ entries are .md files");
         let mut hand_edit: Option<(String, String)> = None;
-        match tree.handoffs.get(stem) {
+        match tree.handoffs.get(hand_dir) {
             None => why.push(format!(
                 "no handoff for {name}: expected {hand_path} (a missing handoff directory or \
                 file); every promoted RFC's handoff inherits its status"
@@ -573,7 +574,9 @@ pub fn plan_promotion(version: &str, tree: &Tree) -> Result<Plan, Vec<String>> {
                     Some(l3) if accepted_handoff_governing_line_ok(&l3, name) => {
                         let new = l3.replace(&want_old, &format!("(../../done/{name})"));
                         let eol = split_eol(&hl[2]).1.to_string();
-                        report.push(format!("  {stem}/implementation-handoff.md\n    line 3: {l3}\n         -> {new}"));
+                        report.push(format!(
+                            "  {hand_path}\n    line 3: {l3}\n         -> {new}"
+                        ));
                         hl[2] = format!("{new}{eol}");
                     }
                     other => {
@@ -622,7 +625,7 @@ pub fn plan_promotion(version: &str, tree: &Tree) -> Result<Plan, Vec<String>> {
             moved.push((id.clone(), name.clone()));
         }
         if let Some((path, after)) = hand_edit {
-            let before = tree.handoffs.get(stem).cloned().unwrap_or_default();
+            let before = tree.handoffs.get(hand_dir).cloned().unwrap_or_default();
             edits.push(Edit {
                 path,
                 before,
@@ -801,13 +804,10 @@ pub fn load_tree_in(root: &Path, milestone: &str) -> Result<Tree, String> {
         .collect();
     let mut handoffs = BTreeMap::new();
     for (name, _) in &shipping {
-        let stem = name.trim_end_matches(".md").to_string();
-        let p = root
-            .join(HANDOFFS_DIR)
-            .join(&stem)
-            .join("implementation-handoff.md");
+        let dir = handoff_dir_name(name).expect("accepted/ entries are .md files");
+        let p = root.join(handoff_path(name).expect("accepted/ entries are .md files"));
         if let Ok(t) = fs::read_to_string(&p) {
-            handoffs.insert(stem, t);
+            handoffs.insert(dir.to_string(), t);
         }
     }
     let done_files = md_files(&root.join(DONE_DIR))?;
@@ -953,6 +953,7 @@ fn cmd_promote(args: &[String]) -> ExitCode {
 mod tests {
     use super::*;
     use fjell_consistency_check::readme_counts::{ARCHIVE_DIR, PROPOSED_DIR};
+    use fjell_consistency_check::status::HANDOFFS_DIR;
 
     const V: &str = "0.43.0";
 

@@ -103,6 +103,14 @@ pub const CLASSIFIED: &[Classified] = &[
                  Markdown walk it used to carry is the shared scope's now",
     },
     Classified {
+        path: "tools/fjell-consistency-check/src/handoff_status.rs",
+        reason: "its real-tree TEST lists the fixed folders the subcheck itself searches (`rfcs/proposed`, \
+                 `accepted`, `done`, `archive`, as flat listings) and `rfcs/handoffs` (`is_dir` is the per-entry \
+                 filter), to hold that no handoff directory is unmatched by an RFC file's derived name \
+                 (RFC-0.55-005 Item E); the production listing is the same fixed folders through \
+                 `read_dir_named`",
+    },
+    Classified {
         path: "tools/fjell-consistency-check/src/toolchain_declarations.rs",
         reason: "walks `LIVE_INSTRUCTION_ROOTS` minus `INSTRUCTION_EXCLUSIONS`: a designed list of \
                  named roots, each exclusion carrying its own stated reason (RFC-0.30-003), because \
