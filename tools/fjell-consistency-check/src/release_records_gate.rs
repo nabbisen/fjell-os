@@ -208,8 +208,16 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
-    /// A scratch copy of exactly the files `release-records` reads, with a `0.55.0` record added: the `0.54.0` record renamed, its CHANGELOG
-    /// section and the workspace version moved with it, and `field` (and optionally a section) inserted into its header.
+    /// The version of the scratch record: a **fixed fictitious** one at or above the written floor, never the live workspace version. An earlier
+    /// form of this builder looked up `releases/<workspace version>.md` and its CHANGELOG section, so it passed on every tree but the one
+    /// where the version had been bumped and the record not yet written -- which is exactly where a cut stands -- and would have run
+    /// against a duplicate of the real record once it existed. The source of the scratch record is `0.54.0`, a released record that stays.
+    const V: &str = "0.99.0";
+    const SOURCE: &str = "0.54.0";
+
+    /// A scratch copy of exactly the files `release-records` reads, with a record at [`V`] added: the [`SOURCE`] record renamed, a CHANGELOG
+    /// section for [`V`] added above the first section, the workspace version moved to [`V`], and `field` (and optionally a section)
+    /// inserted into its header.
     fn scratch(tag: &str, field: &str, extra_section: &str) -> std::path::PathBuf {
         let root = std::env::temp_dir().join(format!(
             "fjell-release-records-{tag}-{}",
@@ -234,32 +242,61 @@ mod tests {
         ] {
             fs::copy(real.join(f), root.join(f)).unwrap();
         }
+        // Only records **below the floor** are copied, and only their CHANGELOG sections kept. The test is about the record it adds; a real
+        // record at or above the floor (the cut's own, once written) would be asked for its cut review in every case below, so the
+        // suite's verdict would depend on whether the candidate's record yet carries the line -- which is red *by design* until the cut
+        // fills it (release-handoff.md section 4 item 13), and would put the host tiers red beside Gate 12.
+        let floor = cut_review::FLOOR;
+        let below = |v: &str| {
+            fjell_consistency_check::release_records::version_key(v)
+                < fjell_consistency_check::release_records::version_key(floor)
+        };
         for e in fs::read_dir(real.join("releases")).unwrap().flatten() {
-            if e.path().extension().is_some_and(|x| x == "md") {
-                fs::copy(e.path(), root.join("releases").join(e.file_name())).unwrap();
+            let name = e.file_name().to_string_lossy().to_string();
+            if let Some(v) = name.strip_suffix(".md")
+                && (!is_bare_tag(v) || below(v))
+            {
+                fs::copy(e.path(), root.join("releases").join(&name)).unwrap();
             }
         }
         let cargo = fs::read_to_string(root.join("Cargo.toml")).unwrap();
         let ws = workspace_version(&cargo).unwrap();
         fs::write(
             root.join("Cargo.toml"),
-            cargo.replacen(&format!("version = \"{ws}\""), "version = \"0.55.0\"", 1),
+            cargo.replacen(
+                &format!("version = \"{ws}\""),
+                &format!("version = \"{V}\""),
+                1,
+            ),
         )
         .unwrap();
         let ch = fs::read_to_string(root.join("CHANGELOG.md")).unwrap();
-        let at = ch.find(&format!("## [{ws}]")).unwrap();
+        // drop the CHANGELOG sections of versions at or above the floor, as their records were not copied
+        let mut kept = String::new();
+        let mut keep = true;
+        for line in ch.split_inclusive('\n') {
+            if let Some(rest) = line.strip_prefix("## [") {
+                let v = rest.split(']').next().unwrap_or("");
+                keep = !is_bare_tag(v) || below(v);
+            }
+            if keep {
+                kept.push_str(line);
+            }
+        }
+        let ch = kept;
+        let at = ch.find("\n## [").unwrap() + 1;
         fs::write(
             root.join("CHANGELOG.md"),
             format!(
-                "{}## [0.55.0] — 2026-12-20\n\nscratch section.\n\n{}",
+                "{}## [{V}] — 2026-12-20\n\nscratch section.\n\n{}",
                 &ch[..at],
                 &ch[at..]
             ),
         )
         .unwrap();
-        let rec = fs::read_to_string(real.join(format!("releases/{ws}.md")))
+        let rec = fs::read_to_string(real.join(format!("releases/{SOURCE}.md")))
             .unwrap()
-            .replace(&ws, "0.55.0");
+            .replace(SOURCE, V);
         let i = rec.find("\n## ").unwrap();
         let mut out = rec[..i].trim_end_matches('\n').to_string();
         if !field.is_empty() {
@@ -269,7 +306,7 @@ mod tests {
         out.push('\n');
         out.push_str(&rec[i..]);
         out.push_str(extra_section);
-        fs::write(root.join("releases/0.55.0.md"), out).unwrap();
+        fs::write(root.join(format!("releases/{V}.md")), out).unwrap();
         root
     }
 
@@ -289,26 +326,26 @@ mod tests {
             ("none-without-statement", none, "", ExitCode::FAILURE),
             (
                 "own-section",
-                "**Cut review:** releases/0.55.0.md#the-architects-own-findings",
+                &format!("**Cut review:** releases/{V}.md#the-architects-own-findings"),
                 "",
                 ExitCode::FAILURE,
             ),
             (
                 "own-file",
-                "**Cut review:** releases/0.55.0.md",
+                &format!("**Cut review:** releases/{V}.md"),
                 "",
                 ExitCode::FAILURE,
             ),
             // RFC-0.55-005 D-R7: two further spellings of the same file, which passed before the shape rule
             (
                 "own-file-double-slash",
-                "**Cut review:** releases//0.55.0.md",
+                &format!("**Cut review:** releases//{V}.md"),
                 "",
                 ExitCode::FAILURE,
             ),
             (
                 "own-file-dotdot",
-                "**Cut review:** releases/x/../0.55.0.md",
+                &format!("**Cut review:** releases/x/../{V}.md"),
                 "",
                 ExitCode::FAILURE,
             ),
