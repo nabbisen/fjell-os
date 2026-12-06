@@ -3,7 +3,7 @@
 **Status:** Implemented (0.55.0) — accepted 2026-12-06
 **Milestone:** 0.55
 **Ships in:** 0.55
-**Evidence:** file:tools/fjell-consistency-check/src/cut_review.rs, file:tools/fjell-consistency-check/src/handoff_status.rs, file:tools/fjell-consistency-check/src/release_records_gate.rs, test:tools/fjell-consistency-check/src/cut_review.rs::pointing_the_field_at_the_cutters_own_record_or_a_section_of_it_fails, test:tools/fjell-consistency-check/src/release_records_gate.rs::release_records_asks_a_record_at_the_floor_for_its_cut_review, test:tools/fjell-consistency-check/src/handoff_status.rs::check_in_fails_a_misnamed_handoff_directory_and_passes_the_derived_and_archived_ones
+**Evidence:** file:tools/fjell-consistency-check/src/cut_review.rs, file:tools/fjell-consistency-check/src/handoff_status.rs, file:tools/fjell-consistency-check/src/status.rs, file:crates/fjell-tools/src/rfc_promote.rs, file:tools/fjell-consistency-check/src/release_records_gate.rs, test:tools/fjell-consistency-check/src/cut_review.rs::pointing_the_field_at_the_cutters_own_record_or_a_section_of_it_fails, test:tools/fjell-consistency-check/src/release_records_gate.rs::release_records_asks_a_record_at_the_floor_for_its_cut_review, test:tools/fjell-consistency-check/src/handoff_status.rs::check_in_fails_a_misnamed_handoff_directory_and_passes_the_derived_and_archived_ones
 **Author:** architect
 **Errata:** closes **E-166** and **E-167** (the latter added as **Item E** by Amendment 1, 2026-12-06, on the
 owner's word). E-166 closes only if **both** of its halves are met — the restatement is gone *and* the review

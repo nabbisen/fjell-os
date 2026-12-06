@@ -306,28 +306,12 @@ fn section_6_ci_evidence() -> String {
     s.push_str("§6. CI EVIDENCE\n");
     s.push_str("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n");
 
-    // Try to find the most recent test-all run summary
-    let runs_dir = Path::new("tests/runs");
-    if let Some(latest) = latest_run(runs_dir) {
-        let summary_path = latest.join("summary.json");
-        if summary_path.exists() {
-            s.push_str(&format!(
-                "  Latest test-all run: {}\n",
-                latest.file_name().unwrap_or_default().to_string_lossy()
-            ));
-            let summary_txt = latest.join("summary.txt");
-            if let Ok(txt) = fs::read_to_string(&summary_txt) {
-                // Print just the footer lines
-                for line in txt.lines().rev().take(5).collect::<Vec<_>>().iter().rev() {
-                    s.push_str(&format!("  {}\n", line));
-                }
-            }
-        } else {
-            s.push_str("  Latest run summary: (no summary.json found)\n");
-        }
-    } else {
-        s.push_str("  No test-all runs found. Run `cargo xtask test-all --no-qemu` first.\n");
-    }
+    // **Which run is evidence is decided by what the run covered, never by its name** (E-168).
+    // `--no-qemu` runs write a `summary.json` too, and a directory name only says which started
+    // last. The line this section prints is derived from the summary that was read -- not copied
+    // from the run's own footer, which is that run's true statement about *its* invocation and
+    // would say "46 total, 6 passed" under "ALL REQUIRED TIERS PASSED" for a run that skipped 40.
+    s.push_str(&ci_run_lines(Path::new("tests/runs")));
 
     // Host test count from a live run. **The argv is the one Gate 1 derives**
     // (`cargo_metadata::host_lib_test_argv`) — one computation with two callers, not a second
@@ -400,14 +384,90 @@ fn host_test_line(exit_ok: bool, combined: &str) -> String {
     )
 }
 
-fn latest_run(dir: &Path) -> Option<PathBuf> {
-    let mut entries: Vec<_> = fs::read_dir(dir)
+/// What a run's `summary.json` says it covered. Derived by [`coverage_of_summary`] and only from the
+/// summary: a tier that did not run is a row carrying `skip_note`, never an absent row.
+#[derive(Debug, PartialEq, Eq)]
+struct RunCoverage {
+    total: usize,
+    passed: usize,
+    failed: usize,
+    /// Ran for real, outcome excluded from release gating (RFC-0.29-001 D5).
+    not_gated: usize,
+}
+
+/// `Some` only for a run in which **every tier its own summary defines was gated** -- no row is a
+/// skip -- and `None` for anything else: a run with a skipped tier (`--no-qemu`, a prior build
+/// failure, QEMU missing), an empty or unreadable summary, a shape this reader does not know.
+///
+/// `test_all::format_summary_json` writes one row per line, so the rows are read as lines and the
+/// two optional keys are looked for with their leading comma. A label is written with `{:?}`, so a
+/// quote inside one is escaped and cannot spell `,"skip_note":`. A line that is not a row is
+/// refused rather than guessed at.
+fn coverage_of_summary(json: &str) -> Option<RunCoverage> {
+    let body = json.trim();
+    if !(body.starts_with('[') && body.ends_with(']')) {
+        return None;
+    }
+    let (mut total, mut passed, mut failed, mut not_gated) = (0, 0, 0, 0);
+    for line in body.lines().map(str::trim) {
+        if line == "[" || line == "]" {
+            continue;
+        }
+        if !(line.starts_with('{') && (line.ends_with('}') || line.ends_with("},"))) {
+            return None;
+        }
+        total += 1;
+        if line.contains(",\"skip_note\":") {
+            return None;
+        }
+        if line.contains(",\"not_gated_reason\":") {
+            not_gated += 1;
+        } else if line.contains("\"passed\":true") {
+            passed += 1;
+        } else if line.contains("\"passed\":false") {
+            failed += 1;
+        } else {
+            return None;
+        }
+    }
+    (total > 0).then_some(RunCoverage {
+        total,
+        passed,
+        failed,
+        not_gated,
+    })
+}
+
+/// The latest run directory under `dir` (by name) whose summary [`coverage_of_summary`] accepts,
+/// with that coverage. `None` when no run qualifies -- the caller says so; there is no fallback to
+/// a partial run.
+fn latest_full_run(dir: &Path) -> Option<(String, RunCoverage)> {
+    let mut names: Vec<String> = fs::read_dir(dir)
         .ok()?
         .flatten()
         .filter(|e| e.path().is_dir())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
-    entries.sort_by_key(|e| e.file_name());
-    entries.last().map(|e| e.path())
+    names.sort();
+    names.into_iter().rev().find_map(|n| {
+        let json = fs::read_to_string(dir.join(&n).join("summary.json")).ok()?;
+        coverage_of_summary(&json).map(|c| (n, c))
+    })
+}
+
+/// Section 6's run lines: the chosen run and its coverage in the report's own words, or the
+/// statement that there is none.
+fn ci_run_lines(dir: &Path) -> String {
+    match latest_full_run(dir) {
+        Some((name, c)) => format!(
+            "  Latest full test-all run: {name}\n  Coverage (read from that run's summary.json): all {t} tiers gated -- {p} passed, {f} failed, {n} not gated\n",
+            t = c.total,
+            p = c.passed,
+            f = c.failed,
+            n = c.not_gated
+        ),
+        None => "  No test-all run that gated every tier was found under tests/runs. A run that skipped tiers (--no-qemu) is not cited as evidence here. Run `cargo xtask test-all`.\n".to_string(),
+    }
 }
 
 fn count_pattern_in_workspace(pattern: &str) -> usize {
@@ -588,5 +648,164 @@ mod tests {
             Some(0)
         );
         assert_eq!(parse_count("no numbers here", "passed"), None);
+    }
+
+    // ── E-168: a run is evidence for what it covered, not for being the latest directory ──────
+
+    /// Rows in the exact shape `test_all::format_summary_json` writes.
+    fn row(id: &str, passed: bool, extra: &str) -> String {
+        format!(
+            "  {{\"id\":{id:?},\"label\":\"x\",\"passed\":{passed},\"duration_ms\":1,\"log\":\"l\"{extra}}}"
+        )
+    }
+    fn summary(rows: &[String]) -> String {
+        format!("[\n{}\n]\n", rows.join(",\n"))
+    }
+    fn full(n: usize) -> String {
+        summary(
+            &(0..n)
+                .map(|i| row(&format!("t{i}"), true, ""))
+                .collect::<Vec<_>>(),
+        )
+    }
+    /// What `--no-qemu` writes: the skipped tiers are rows, carrying `skip_note`.
+    fn no_qemu(ran: usize, skipped: usize) -> String {
+        let mut rows: Vec<String> = (0..ran).map(|i| row(&format!("t{i}"), true, "")).collect();
+        rows.extend(
+            (0..skipped).map(|_| row("skip", false, ",\"skip_note\":\"skipped via --no-qemu\"")),
+        );
+        summary(&rows)
+    }
+    fn runs_dir(tag: &str, runs: &[(&str, String)]) -> PathBuf {
+        let d =
+            std::env::temp_dir().join(format!("fjell-trustreport-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        for (name, json) in runs {
+            fs::create_dir_all(d.join(name)).unwrap();
+            fs::write(d.join(name).join("summary.json"), json).unwrap();
+        }
+        d
+    }
+
+    #[test]
+    fn a_summary_with_a_skipped_row_is_not_a_full_run() {
+        assert_eq!(coverage_of_summary(&no_qemu(6, 40)), None);
+        assert_eq!(
+            coverage_of_summary(&full(46)),
+            Some(RunCoverage {
+                total: 46,
+                passed: 46,
+                failed: 0,
+                not_gated: 0
+            })
+        );
+        // One skipped row among forty-five that ran is still not a full run.
+        assert_eq!(coverage_of_summary(&no_qemu(45, 1)), None);
+    }
+
+    #[test]
+    fn counts_are_read_from_the_rows_with_failures_and_not_gated_kept_apart() {
+        let s = summary(&[
+            row("a", true, ""),
+            row("b", false, ""),
+            row("c", false, ",\"not_gated_reason\":\"disclosed\""),
+        ]);
+        assert_eq!(
+            coverage_of_summary(&s),
+            Some(RunCoverage {
+                total: 3,
+                passed: 1,
+                failed: 1,
+                not_gated: 1
+            })
+        );
+    }
+
+    #[test]
+    fn a_summary_this_reader_does_not_know_is_refused_not_guessed() {
+        for bad in [
+            "",
+            "[]",
+            "[\n]\n",
+            "not json",
+            "[\n  {\"id\":\"a\"}\n]\n",
+            "[\n  garbage\n]\n",
+        ] {
+            assert_eq!(coverage_of_summary(bad), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_label_that_spells_the_key_does_not_make_a_skip() {
+        // Written the way `format_summary_json` writes a label: with `{:?}`, so the quotes are escaped.
+        let label = format!("{:?}", "x\",\"skip_note\":\"y");
+        let r = format!(
+            "  {{\"id\":\"a\",\"label\":{label},\"passed\":true,\"duration_ms\":1,\"log\":\"l\"}}"
+        );
+        assert_eq!(
+            coverage_of_summary(&summary(&[r])),
+            Some(RunCoverage {
+                total: 1,
+                passed: 1,
+                failed: 0,
+                not_gated: 0
+            })
+        );
+    }
+
+    /// The control the architect named: the newer directory stays, and the tool stops picking it.
+    #[test]
+    fn a_newer_no_qemu_run_does_not_replace_the_full_run_that_precedes_it() {
+        let d = runs_dir(
+            "newer",
+            &[
+                ("20261206-152218", full(46)),
+                ("20261206-160537", no_qemu(6, 40)),
+            ],
+        );
+        let (name, c) = latest_full_run(&d).expect("the full run qualifies");
+        assert_eq!(name, "20261206-152218");
+        assert_eq!(c.total, 46);
+        let lines = ci_run_lines(&d);
+        assert!(lines.contains("20261206-152218"), "{lines}");
+        assert!(!lines.contains("20261206-160537"), "{lines}");
+        assert!(
+            lines.contains("all 46 tiers gated -- 46 passed, 0 failed, 0 not gated"),
+            "{lines}"
+        );
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// And among full runs the latest still wins, whatever order the directories were made in.
+    #[test]
+    fn among_full_runs_the_latest_by_name_is_chosen() {
+        let d = runs_dir(
+            "latest",
+            &[("20261207-000000", full(46)), ("20261201-000000", full(40))],
+        );
+        assert_eq!(latest_full_run(&d).unwrap().0, "20261207-000000");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// No qualifying run: the section says so, and names no run and quotes no counts.
+    #[test]
+    fn with_no_full_run_the_section_says_so_and_does_not_fall_back() {
+        let d = runs_dir("none", &[("20261206-160537", no_qemu(6, 40))]);
+        assert_eq!(latest_full_run(&d), None);
+        let lines = ci_run_lines(&d);
+        assert!(
+            lines.contains("No test-all run that gated every tier"),
+            "{lines}"
+        );
+        assert!(
+            !lines.contains("20261206-160537") && !lines.contains("passed"),
+            "{lines}"
+        );
+        let _ = fs::remove_dir_all(&d);
+        // An absent directory is the same answer.
+        assert!(
+            ci_run_lines(&std::env::temp_dir().join("fjell-trustreport-absent"))
+                .contains("No test-all run")
+        );
     }
 }
