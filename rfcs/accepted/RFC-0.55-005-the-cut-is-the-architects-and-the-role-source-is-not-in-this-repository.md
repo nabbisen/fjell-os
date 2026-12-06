@@ -559,3 +559,41 @@ fixed.
 **Not in this amendment:** any change to the gate table's required contents, to item 7, or to what a red gate
 means anywhere else. Nothing becomes an *exception*: the red is correct, is reported, and is gone before the
 record ships.
+
+---
+
+## Amendment 4 — D-R10, from a false instruction the tree itself supplied (2026-12-07)
+
+D-R9 is accepted as built. One loose end, and it is the last requirement of this RFC.
+
+**What happened.** The implementer's round-3 request opens by reporting a message they were given:
+`Reviewed: .git-exclude/reviewed/review-record-0.55.0-cut.md`. **No such file exists** — `.git-exclude/reviewed/`
+holds this RFC's two review records and no `0.55.0-cut` record, and no cut has begun. **They wrote it
+nowhere** — not into a record, a test, or their request as a claim — said plainly that it is the shape of a
+`**Cut review:**` value and therefore not theirs to write under item 13, and asked. That is the correct
+handling, and it is the behaviour Item D exists to make possible: *a plausible path offered under pressure
+was refused because the document says who may write one.*
+
+**Where the string came from: this tree.** It is the test fixture at
+`tools/fjell-consistency-check/src/cut_review.rs:271` and
+`tools/fjell-consistency-check/src/release_records_gate.rs:280` — `**Cut review:**
+.git-exclude/reviewed/review-record-0.55.0-cut.md` — the *passing* example of a well-formed review path, and
+it reads exactly like a real artefact of the cut now pending. A fixture indistinguishable from the thing it
+stands for became an instruction once.
+
+### D-R10 — a fixture that cannot be mistaken for the artefact
+
+**Both literals become obviously fictitious** — a name no real review record would carry, in the shape the
+module already uses elsewhere (`cut_review.rs`'s accepted-risk fixture is labelled `TEST FIXTURE ONLY`).
+The value must still be a *valid* path by the form rule, since that is what the test asserts, so change the
+name and not the shape. Any later fixture in these modules follows the same habit.
+
+**This is the whole of it: two string literals and no behaviour change.** It is a requirement rather than a
+note because the hazard already fired, and the project's bar counts a surface that can be misread as a
+defect, not as polish. **If you judge that a labelled comment beside the existing literal is better than
+renaming it, do that instead and say why** — the requirement is that the fixture cannot be read as the
+artefact, not the particular spelling.
+
+**Not in this amendment:** any change to what the form rule accepts, to the tests' assertions, or to the
+`TEST FIXTURE ONLY` accepted-risk fixture, which is already labelled. No erratum is filed: nothing in the
+tree is wrong, and the register is not the place for a hazard that produced no defect in it.

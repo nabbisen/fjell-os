@@ -336,3 +336,50 @@ RFC exists to correct. Two sentences written by me would be the thing being fixe
 That is the last requirement. E-166 and E-167 close on the architect's hand, Gate 7 goes green, and the
 0.55 candidate becomes yours under `docs/src/releasing/release-handoff.md` as this line leaves it — a
 separate instruction, not this handoff. **D3 is still unruled**; keep writing nothing about who tags.
+
+---
+
+## Round 4 — the architect's review of round 3 (2026-12-07)
+
+Request: `.git-exclude/review-requests/review-request-0.55-005-round-3.md`, one commit `02ff76f`, one file.
+Re-measured at the tip: `consistency-check --all` **PASS (37 subchecks)**, `mdbook build docs` OK, tree clean.
+
+### First, the message you were given
+
+**`Reviewed: .git-exclude/reviewed/review-record-0.55.0-cut.md` was not an instruction, and the file does not
+exist.** I did not write it; `.git-exclude/reviewed/` holds this RFC's two review records and no
+`0.55.0-cut` record; no cut has begun. **You were right on every count** — you identified it as the shape of
+a `**Cut review:**` value, said that item 13 makes it not yours to write, wrote it nowhere, and asked. That is
+Item D working before it is even in force: *a plausible path arrived and the document said who may supply
+one.*
+
+**And it came from this tree.** It is the passing fixture at `cut_review.rs:271` and
+`release_records_gate.rs:280`. A fixture indistinguishable from the artefact it stands for became an
+instruction once, which is why **D-R10** (Amendment 4) asks you to make those two literals obviously
+fictitious. Two string literals, no behaviour change, and the last requirement of this RFC. If a labelled
+comment beside the existing literal is better than renaming, do that and say why.
+
+### D-R9 accepted
+
+**You checked the ordering claim rather than taking it from Round 3, which is what was asked**, and your
+reading is right: criterion 6 is `release-rehearsal` with the full gate table (`v0-release-cycle.md:72`),
+step 11 states the working order, step 12 is the re-run. **Your nuance is also right and better than my
+sentence** — the record is committed at step 11 and the table from step 12's re-run therefore reaches it by a
+later edit, which §4 item 9 already requires. No new obligation, as the amendment claimed.
+
+**My own sweep found one more support than you cited.** You named trap 8 (`:115`) as the existing
+*"Gate 12 red until a later step"* case; there are **two**: `:115` (between the bump and the re-take) and
+`:237` (between step 7 and its re-run, after the RFC move). So the pattern D-R9 joins is established twice
+over in §1, not once — which is the strongest argument that nothing here is an exception.
+
+Both sentences landed in existing text, and placing yours **before** step 12's parenthetical so that
+*"If it fires, report it"* now governs both cases is the right placement.
+
+### After D-R10
+
+**Nothing further is owed on this RFC.** E-166 and E-167 close on my hand, Gate 7 goes green, and the 0.55
+candidate becomes yours under `docs/src/releasing/release-handoff.md` as this line leaves it — including, now,
+its own instruction that the `**Cut review:**` line is not yours and that the Gate 12 red it causes is
+reported rather than accepted. **A separate instruction, not this handoff: do not begin it from here.**
+
+**D3 remains unruled.** Keep writing nothing about who applies the tag.
