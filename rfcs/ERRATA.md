@@ -11706,6 +11706,83 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - ~~**Status: OPEN**, tracked by **RFC-0.55-005**, as its **Item E** (Amendment 1, 2026-12-06).~~ *(As filed.)*
 
 
+## E-168 — the trust report's CI-evidence section names "the latest test-all run" and means the latest directory, so a `--no-qemu` run can become a release's test evidence
+
+- **RFC:** none — filed at the 0.55.0 candidate review; the remedy is one function and one call site.
+- **Filed:** 2026-12-07, by the architect, reviewing the candidate. **Found from a question the implementer
+  asked and did not answer**: their §5 reported that `releases/trust-report.txt` cites run
+  `20261206-152218` while a newer `--no-qemu` run directory `20261206-160537` exists and is not
+  referenced, said they had not investigated why, and that the earlier run is the one they would want it
+  to say. All three halves were right, and the reason is not a choice the tool makes.
+- **The mechanism.** `crates/fjell-tools/src/trust_report.rs:403` — `latest_run` reads `tests/runs`, keeps
+  the directories, sorts by file name and returns **the last one**. §6 then prints it as
+  `Latest test-all run:` and copies the last five lines of that run's `summary.txt` beneath it
+  (`:311-325`). Neither function asks what the run covered. The only guard is `summary.json` existing, and
+  a `--no-qemu` run writes one: its array holds **6** entries where a full run's holds **46**, the skipped
+  tiers being absent rather than marked.
+- **Measured, not reasoned.** `cargo xtask trust-report --dry-run`, at the candidate commit with the tree
+  clean, prints:
+
+      Latest test-all run: 20261206-160537
+      46    QEMU negative: user-copy          SKIP (skipped via --no-qemu)
+      Total: 46  |  PASS: 6  |  FAIL: 0  |  SKIP: 40  |  NOT-GATED: 0
+
+      ✓ ALL REQUIRED TIERS PASSED
+
+  — the release's trust report, in the section headed **CI EVIDENCE**, saying that 6 of 46 tiers passed and
+  40 were skipped, under a line reading *all required tiers passed*.
+- **The committed artefact is right by the order of two gates, not by design.** `release_rehearsal.rs`
+  regenerates the report at **Gate 6** (`:214`) and runs `test-all --no-qemu` at **Gate 15** (`:380`), so
+  within one rehearsal the report is written before that run's directory exists. The candidate's report
+  names the full run because a full `test-all` ran *between* the two rehearsals — which §0.2 requires for
+  criterion 6 for an unrelated reason. Nothing holds it there.
+- **It lands in this cut's own continuation.** `release-handoff.md` §1 step 12 re-runs exit criterion 6 —
+  `release-rehearsal` — *after* the release record is committed, with no full `test-all` in between. That
+  run's Gate 6 sees `20261206-160537`, and step 10's rule is to commit the regenerated report. The
+  defect's first victim would be `0.55.0`'s own published trust report.
+- **Two defects, and fixing the first does not fix the second.** (1) The run is chosen by directory name
+  instead of by what it covered. (2) The footer is **copied from the chosen run**, and
+  `✓ ALL REQUIRED TIERS PASSED` is that run's own true statement about its own invocation — so whatever is
+  chosen, §6 asserts a coverage it has not read. A reader of the artefact cannot tell the two kinds of run
+  apart, which is the half that makes a wrong answer read as success.
+- **Remedy.** §6 selects the latest run that **gated every tier its own summary defines**, and states which
+  run it chose and how much of the suite that run covered, in the report's own words derived from the
+  summary it read — not copied from the run's footer. Where no such run exists, §6 says that instead of
+  falling back: an absent answer is readable, and a partial one presented as the answer is not. The
+  selection must not depend on the order of the gates that call it.
+- **Status: OPEN**, tracked by **0.55**. `releases/trust-report.txt` is a release artefact, so **Gate 7
+  refuses the 0.55 tag until this closes**.
+
+
+## E-169 — a gate's own test built its fixture from the live workspace version, so it was green on every tree except the one a cut stands on
+
+- **RFC:** RFC-0.55-005 — the test is the one its D-R5 round added.
+- **Filed:** 2026-12-07, by the architect. **Found and fixed by the implementer**, at the first cut that ran
+  through it, and reported as the first item of their candidate review request. Fixed in `c20d6e7`, before
+  the candidate commit.
+- **The mechanism.** `release_records_gate.rs`'s `scratch` builder composed its fixture tree by looking up
+  `releases/<the live workspace version>.md` and that version's CHANGELOG section, and copied **every**
+  real release record. So: on an ordinary tree the record existed and the test passed; on a tree where the
+  version had been bumped and the record not yet written — **which is where a cut stands, for the whole of
+  it** — the lookup found nothing and `cargo xtask test-all --no-qemu` failed; and once the record existed
+  the test would have run against a duplicate of the real one. Worse, because every real record was
+  copied, a candidate's record at or above the floor lacking its `**Cut review:**` line would have turned
+  the **host tiers** red beside Gate 12 — which RFC-0.55-005's **D-R9** ruling says is not so, the single
+  expected red being Gate 12's own.
+- **The class.** A test whose fixture is read from the live tree is not hermetic, and the state it cannot
+  survive is the state the thing under test exists for. The field `cut_review` checks is only ever asked of
+  a record at a cut; the test for it was the one test that could not be run at a cut. E-139's family — an
+  instrument whose contradiction is reachable only by starting a cut — reached by a different road: not two
+  instruments disagreeing with each other, but one instrument depending on the tree it is run on.
+- **Remedy, as landed in `c20d6e7`.** The scratch record is built at a **fixed fictitious version**
+  (`V = "0.99.0"`) from a **released** source record (`SOURCE = "0.54.0"`), and only records **below the
+  floor** are copied, the CHANGELOG sections of the rest being dropped; the reason is in the source, at the
+  constants. **Shown, not asserted:** with a simulated `releases/0.55.0.md` carrying no field, the test
+  passes and `release-records` fails on the cut-review line only (the implementer's
+  `hermetic-test-simulation.txt`; simulation reverted).
+- **Status: CLOSED 2026-12-07**, by `c20d6e7`, verified by the architect at the candidate: the builder names
+  no live version and reads no record at or above the floor.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -11915,4 +11992,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-165 **a handoff's governing-RFC link must be on line 3 for the cut, and the gate that reads that link does not care which line it is on** — `rfc_promote.rs` requires `**Governing RFC:**` and its `../../accepted/<name>` link on **line 3** (it rewrites that link to `../../done/` when promoting), while `handoff-status` finds the link on **any** line and checks only that it resolves. Measured: moving it to line 4 left `handoff-status: PASS (104 handoffs)` and the whole `consistency-check --all` at `PASS (37 subchecks)` while the cut refused and named the file; the whole gate was run because a grep naming two files is a hypothesis. **Latent** — all 104 handoffs have it on line 3 today, so nothing is wrong in the tree and nothing would notice if it were. **The third instance of E-164's class, live while E-164's fix was being built**, which is why it is a separate entry and not an amendment: that entry named two lines instead of naming the class. Found by the implementer from source, who reported it, said they had not probed it, and did not extend their fix past B-R4's stated boundary — the right call. Remedy: hold the position through `status::`, from the function the tool already reads | RFC-0.55-004 | CLOSED |
 | E-166 **three live release documents assign the cut to the one role the project's role instructions forbid to publish, tag or release, and E-039's published correction has not described a cut since 0.41.0** — `docs/src/releasing/v0-release-cycle.md:812-817` puts `R` on the Implementer for all three cut steps including *Apply the tag*, `:828` says *"The implementer executes this cycle"*, and `release-handoff.md:3` is addressed to the implementation model — while `.git-exclude/rules/project-instructions-general-common.md:47` makes managing release cycles the architect's role under owner authorisation, and `.git-exclude/roles/mid-capability-model-operating-instructions.md:329` forbids the dev team to *publish, tag, or release unless explicitly assigned* (`:333`, to declare release readiness). **The role source is gitignored** (`.gitignore:63`, 0 tracked files), so no tree-pure instrument can check the restatement against it. Each document also contradicts its own body: the cycle's `:358`/`:412`/`:465`/`:469` make the tag and the publish the owner's acts, and the handoff's `:454` is **"Do not tag, push a tag, or publish"** — forbidding its reader the step its own table assigns them. **The live half:** E-039's gap — *"the cut is the only work nobody reviews"* — is open again. `.git-exclude/reviewed/` has a cut review record for **0.30.0-0.41.0** and **none for 0.42.0-0.54.0**; ten of those thirteen records say the architect cut and three say nobody; `0.42.0` records *"The architect's own findings this cut"*, which is self-supplied evidence. `v1-limitations.md:1256-1270` publishes it as corrected. One cause: E-039 was decided from a derived table instead of the role instructions, so its remedy moved the cut to the prohibited role. **Remedy:** the repository keeps **no** roles table — the section is deleted, not rewritten, and the procedure names an actor at the step; a release record carries `**Cut review:**`, a path or `none`, where **self-review is `none`** and a `none` costs the owner's accepted-risk statement under the existing rule, from a **written** floor at `0.55.0`. Closes only if the copy is gone **and** the review gap is closed; if the owner rules that the architect cuts unreviewed it becomes **ACCEPTED**, not CLOSED — the RFC's first version (`b957b61`) specified a replacement table, a field the cutter could satisfy with their own notes, and closure on four document edits, and was returned by the owner. **CLOSED 2026-12-07 on both halves:** the `## Roles` section is deleted with no replacement anywhere (owner's D1 = (i)), `release-handoff.md` is the instruction for *producing a release candidate*, `v1-limitations.md` stops publishing a correction that has not held — and the gap is closed by rule (owner's **D2 = (a)**: the dev team produces the candidate, the architect reviews it, then cuts) and by mechanism (a record from the written floor `0.55.0` fails Gate 12 without a `**Cut review:**` line naming a reviewer who did not produce the candidate, or `none` at the price of the owner's accepted-risk statement). **Unexercised until `releases/0.55.0.md` exists**; a `none` there is a new entry, not a reopening | RFC-0.55-005 | CLOSED |
 | E-167 **a handoff's directory name is load bearing for the cut and unowned by any gate** — `cargo xtask rfc promote` derives the handoff path from the **RFC file's name** (`rfcs/handoffs/<stem>/implementation-handoff.md`), while `handoff-status` judges each handoff by **its own contents** and never binds the directory name to any RFC filename. Measured: RFC-0.55-005's handoff, written at a differently-named directory with every header line correct, left `handoff-status: PASS (105 handoffs checked)` and `consistency-check --all: PASS (37 subchecks)` while `rfc promote 0.55.0 --dry-run` refused and named the path it expected. **Latent** — all 105 handoff directories match a stem in `proposed/`, `accepted/`, `done/` or `archive/`, and the first violation in the project's history was the architect's own, today. **The fourth instance of E-164's class**, filed one day after E-165 recorded that E-164 *"had named lines instead of naming the class"*: not a line in a file but the name of the directory holding it. Remedy, no larger than E-165's: one rule both read, beside `status::accepted_handoff_governing_line_ok`, called from the gate and from `rfc_promote.rs` — which constructs the path **twice itself** (`:559`, `:805-808`) while the gate never constructs it at all. **CLOSED 2026-12-07 by Item E:** one `status::handoff_dir_name`, both of the cut's sites calling it, the private constant gone, and `handoff-status` asserting every directory is a derived name (`archive/` in the search set, not exempted; one direction only, with the reason in the source). Verified by reading every call site and by an architect's control on an `archive/`-pointing handoff — the gate fails and names it while the cut's dry-run is unaffected, so **the gate refuses a directory the cut would never reach** | RFC-0.55-005 | CLOSED |
-
+| E-168 **the trust report's CI-evidence section names "the latest test-all run" and means the latest directory, so a `--no-qemu` run can become a release's test evidence** — `trust_report.rs:403`'s `latest_run` sorts the `tests/runs` directories by name and returns the last, guarded only by `summary.json` existing, which a `--no-qemu` run writes (6 entries where a full run has 46; skipped tiers are absent, not marked); §6 then copies that run's footer verbatim. Measured at the candidate with the tree clean: `trust-report --dry-run` prints `Latest test-all run: 20261206-160537` and a footer reading `Total: 46`, `PASS: 6`, `FAIL: 0`, `SKIP: 40` under `✓ ALL REQUIRED TIERS PASSED`. The committed artefact is right only because a full `test-all` ran between the two rehearsals — Gate 6 writes the report (`release_rehearsal.rs:214`) before Gate 15 runs `--no-qemu` (`:380`), so the order of two gates holds it, not the tool. It lands in this cut's own continuation: §1 step 12 re-runs the rehearsal after the record with no full run in between, and step 10 commits what Gate 6 writes. **Two defects:** the run is chosen by name instead of by coverage, and the footer is the chosen run's own true statement about its own invocation — so fixing the choice still leaves §6 asserting a coverage it never read. Remedy: select the latest run that gated every tier its summary defines, say which run and how much of the suite it covered in the report's own derived words, say so plainly when there is none, and do not depend on gate order | 0.55 | OPEN |
+| E-169 **a gate's own test built its fixture from the live workspace version, so it was green on every tree except the one a cut stands on** — `release_records_gate.rs`'s `scratch` builder looked up `releases/<live workspace version>.md` and that version's CHANGELOG section and copied every real record, so it passed on an ordinary tree, failed `test-all --no-qemu` on a tree with the version bumped and the record not yet written (where a cut stands for the whole of it), and would have run against a duplicate of the real record once written; and because every real record was copied, a candidate record at or above the floor lacking its `**Cut review:**` line would have turned the **host tiers** red beside Gate 12, against RFC-0.55-005's D-R9. **The class:** a fixture read from the live tree is not hermetic, and the state it cannot survive is the state the thing under test exists for — the field is only ever asked of a record at a cut, and its test was the one test that could not be run at a cut. Found and fixed by the implementer at the first cut that ran through it, reported as the first item of their candidate review request. Fixed in `c20d6e7`: a fixed fictitious version from a released source record, copying only records below the floor, with the reason at the constants | 0.55 | CLOSED |

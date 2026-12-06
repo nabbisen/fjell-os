@@ -11,9 +11,10 @@ Versions follow `MAJOR.MINOR.PATCH` semantics from v1.0.0 onward.
 RFC-0.55-001, -002, -004 and -005 are Implemented; RFC-0.55-003 (the boot-control block carries a change
 into the next boot) is **0.56's first line** and stays Proposed. `cargo xtask test-all` reports **46
 tiers: 46 PASS, 0 FAIL, 0 SKIP, 0 NOT-GATED**, run `20261206-152218` — six more tiers than
-0.54.0, all of them the boot-control profiles below. The errata register stands at **166 entries,
-159 closed, 7 accepted, 0 open**: **E-152, E-157, E-158, E-159, E-161, E-162, E-163,
-E-164, E-165, E-166** and **E-167** closed in this line, and **E-156** and **E-160** filed and accepted.
+0.54.0, all of them the boot-control profiles below. The errata register stands at **168 entries,
+160 closed, 7 accepted, 1 open**: **E-152, E-157, E-158, E-159, E-161, E-162, E-163,
+E-164, E-165, E-166, E-167** and **E-169** closed in this line, **E-156** and **E-160** filed and accepted,
+and **E-168** filed OPEN at the candidate review.
 Accepted limitations rise **6 → 7**; `v1-limitations.md` grows from **36 to 38 rows** (rows 37 and 38 are
 new, row 36 was rewritten). Host tests rise from 1269 / 1986 to **1331 / 2065**; `consistency-check` holds
 at **37 subchecks** (36 at 0.54.0, plus `ships-in`); the ABI snapshot
