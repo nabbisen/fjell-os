@@ -797,9 +797,19 @@ repro-baseline step cost a red tier before anyone recorded it.*
    - the exit-criteria table above, with real command output for each row
    - the full `release-rehearsal` gate table
    - known limitations at this release
+   - from `0.55.0`, a `**Cut review:**` header line (RFC-0.55-005, E-166): the
+     path of the review record of this cut, written by a party that did not
+     produce the candidate, or `none` with the reason — and `none` requires the
+     accepted-risk statement below, naming this field. Gate 12's
+     `release-records` asserts it; it checks that a reviewer is named, not that
+     the review found anything
    - an accepted-risk statement, if and only if a gate that should block did
      not pass and the owner explicitly accepted the risk — never written
      unilaterally to paper over a red gate
+
+`v1.0.0` remains under explicit owner publication control (DEC-002),
+unaffected by this cycle: everything is prepared, and the owner alone applies
+that specific tag, cycle or no cycle.
 
 The release record is the substantive addition this cycle makes. Before it,
 "all eleven gates pass" lived only in prose in a handoff bundle and could
@@ -807,34 +817,18 @@ not be re-derived after the fact. A tag without a record is a claim without
 evidence — the exact failure mode this project exists to eliminate in its
 product, and it should not be tolerated in its process either.
 
-## Roles
+## Who runs the procedure
 
-| Step | Owner | Architect | Implementer |
-|---|---|---|---|
-| Decide a release is warranted | A | R | I |
-| Verify exit criteria | I | A | R |
-| Produce the release record | I | C | R |
-| Apply the tag | A | C | R |
-| Approve v1.0.0 specifically | **A/R** | C | I |
+Who may run this procedure, and who must authorise a step, is governed outside this repository. This document
+describes **the procedure**, not who is entitled to run it. Where a step's actor is part of the procedure's
+safety, **the step says so, at the step**.
 
-**Legend** — `R` Responsible (does the work) · `A` Accountable (answers for the
-outcome) · `C` Consulted (asked before it lands) · `I` Informed (told after).
-
-*Added 2026-09-10. This table was used for five releases with its key defined
-nowhere in this document or in RFC-v0.21.3-002 — a contributing gap named in
-**E-039**. The conventional reading is unambiguous, but a table whose key is
-absent is easy to read past, and it was.*
-
-**The implementer executes this cycle**, per the `R` column, following
-[`docs/src/releasing/release-handoff.md`](./release-handoff.md) — the
-standing handoff for every cut. Every RFC in this project gets a handoff; the
-cut had none, which is why it drifted to the architect for five consecutive
-releases (**E-039**). The architect retains exit criterion 8, which is
-judgement rather than procedure and is described there.
-
-`v1.0.0` remains under explicit owner publication control (DEC-002),
-unaffected by this cycle: the implementer prepares everything and stops:
-the owner alone applies that specific tag, cycle or no cycle.
+*Added 2026-12-06 (E-166, RFC-0.55-005). This section was a Roles table, added 2026-09-10 to give an earlier
+table the key it lacked (E-039). It assigned **Apply the tag** to the implementer, and said the implementer
+executes this cycle, while this document's own body says the tag is the owner's — it says so in its
+account of the GitHub Release and again of publishing. It was removed rather than corrected: a derived copy
+of an authority this repository cannot read is not maintainable, and the drift was found by the owner, not by
+any instrument here.*
 
 ## Known-bad releases
 

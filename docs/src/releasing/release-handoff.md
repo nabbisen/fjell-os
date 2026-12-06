@@ -1,10 +1,13 @@
-# Release Handoff — the standing instruction for cutting a release
+# Release Handoff — the standing instruction for producing a release candidate
 
-**Audience:** implementation model
+**Audience:** dev team (implementation model) — the standing instruction for **producing a release candidate**
 **Governing document:** [`docs/src/releasing/v0-release-cycle.md`](./v0-release-cycle.md)
-**Status:** standing — this document is the handoff for **every** cut, not one of them.
+**Status:** standing — this document is the handoff for **every** release candidate, not one of them.
 
-This handoff directs execution. It does not redefine the cycle. If you find a
+**This document is not the instruction for executing a cut, and never was:** §5 has always forbidden its
+reader to tag or publish.
+
+This handoff directs the preparation of the candidate. It does not redefine the cycle. If you find a
 conflict between this document and the cycle, **stop and escalate** — do not
 resolve it in a commit.
 
@@ -13,22 +16,13 @@ resolve it in a commit.
 ## 0. Why this document exists
 
 Every RFC in this project gets a handoff, written by the architect and handed
-to the implementer. **The release cut had none**, so it was done by whoever was
-holding it — the architect, at five consecutive releases (`0.25.0` through
-`0.29.0`, every record reading *"Prepared by: architect"*), against a Roles
-table that assigns it to you:
+to whoever implements it. **Preparing a release had none**, so it was done by
+whoever was holding it — the architect, at five consecutive releases (`0.25.0`
+through `0.29.0`, every record reading *"Prepared by: architect"*), with no one
+reviewing it.
 
-| Step | Owner | Architect | Implementer |
-|---|---|---|---|
-| Verify exit criteria | I | A | **R** |
-| Produce the release record | I | C | **R** |
-| Apply the tag | A | C | **R** |
-
-**RACI legend** — `R` Responsible (does the work), `A` Accountable (answers for
-the outcome), `C` Consulted (asked before it lands), `I` Informed (told after).
-The cycle document used this table for five releases without ever defining its
-key; that is recorded as part of **E-039** and the legend is now stated here
-and there.
+**You produce a release candidate. You do not execute the cut, tag, publish,
+or declare the release ready.**
 
 **The cost of the drift was not tidiness.** Every change you make is reviewed
 before it lands. Changes made at a cut landed unreviewed, and they were not
@@ -443,6 +437,13 @@ The release record at `releases/<version>.md` carries:
     earlier run relied on and why its `Cargo.lock` is identical. Each finding
     with what it reaches. The number of published security advisories, from
     Gate 12's `security-advisories` line.
+13. **A `**Cut review:**` header line** (RFC-0.55-005; from `0.55.0`, Gate 12's
+    `release-records` fails a record without it): a bare path to the review
+    record of this cut, or `none` with the reason. It states a fact about a
+    review that has happened, so a section of the record itself is not a path
+    and the check refuses it. `none` additionally requires the **owner's**
+    accepted-risk statement (item 7) naming this field, which is never yours to
+    write (§5). Released records `0.42.0`-`0.54.0` are not back-filled.
 
 Follow the shape of the most recent record in
 [`releases/`](https://github.com/nabbisen/fjell-os/tree/main/releases).
@@ -452,6 +453,10 @@ version number in this sentence goes stale by the next release.)*
 ## 5. Prohibited shortcuts
 
 - Do not tag, push a tag, or publish.
+- **Do not execute the cut, and do not treat this document as authorisation to
+  begin one.** The bullet above forbids three acts and not the whole; this one
+  forbids the whole. Producing the candidate is the work; the cut is not
+  yours, and nothing in this document assigns it.
 - Do not `git add -A`.
 - Do not edit `v1-limitations.md` or `standards-mapping.md` under criterion 8.
 - Do not regenerate the ABI snapshot to clear a non-zero `Added` (trap 3).

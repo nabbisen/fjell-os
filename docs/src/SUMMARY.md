@@ -202,7 +202,7 @@
 
 - [v0 Development Release Cycle](./releasing/v0-release-cycle.md)
 - [Fjell OS — v1.0 Release Checklist](./releasing/release-checklist.md)
-- [Release Handoff — the standing instruction for cutting a release](./releasing/release-handoff.md)
+- [Release Handoff — the standing instruction for producing a release candidate](./releasing/release-handoff.md)
 - [Reproducible Builds](./releasing/reproducibility.md)
 - [v1.0 Readiness Matrix](./releasing/v1-readiness.md)
 - [v1.0 Limitations — Gate 9 Reference](./releasing/v1-limitations.md)

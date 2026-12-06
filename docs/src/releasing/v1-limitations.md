@@ -1254,7 +1254,8 @@ Additional operational notes (not Gate 9 items, listed for completeness):
     earlier build would now read as invalid.
 
 - **The release cut used to be the only work in this project nobody reviews**
-  (Errata **E-039**, **CLOSED** at 0.30.0). The cycle's Roles table makes the implementer
+  (Errata **E-039**, **CLOSED** at 0.30.0). A Roles table in the cycle document (since
+  removed, E-166) made the implementer
   Responsible for verifying exit criteria and producing the release record, with
   the architect Accountable and Consulted. In practice the architect did all of
   it for five consecutive releases (`0.25.0`-`0.29.0`), so those changes landed
@@ -1263,8 +1264,8 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   corrections nobody checked.
 
   **Corrected at 0.30.0.** The cause was that the cut had no handoff while every
-  RFC has one; `docs/src/releasing/release-handoff.md` is now the standing handoff
-  for every cut, and the Roles table's undefined `A`/`R`/`C`/`I` legend is
+  RFC has one; `docs/src/releasing/release-handoff.md` was written as the standing handoff
+  for the cut, and the Roles table's undefined `A`/`R`/`C`/`I` legend was
   stated. The 0.30.0 cut was the first executed by the implementer from that
   handoff and reviewed by the architect like any other line. Exit criterion 8 —
   reading this document, the standards mapping and the threat model against a
@@ -1275,6 +1276,15 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   found that the written order ran exit criterion 6 before the release record
   existed, so a refusal the record's own commit causes could not be seen —
   fixed in the handoff.
+
+  **That review did not continue past 0.41.0, and this is tracked as E-166, not as
+  E-039.** The twelve cuts `0.30.0`-`0.41.0` each have a cut review record;
+  the thirteen releases `0.42.0`-`0.54.0` have none. For those thirteen the candidate
+  was produced and the cut executed by the architect with no review request, and
+  the cutter's own findings were recorded by the cutter, in the release record
+  (`releases/0.42.0.md`, *"The architect's own findings this cut, recorded"*):
+  evidence the cutter supplies about themself. The account of `0.25.0`-`0.29.0`
+  above stands as it was written.
 
 - **QEMU negative-test coverage status (v0.19/v0.20).** The nine main
   negative categories now run real QEMU profiles with fail-closed marker
