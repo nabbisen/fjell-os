@@ -4,7 +4,8 @@
 **Milestone:** 0.55
 **Ships in:** 0.55
 **Author:** architect
-**Errata:** closes **E-166** only if **both** of its halves are met — the restatement is gone *and* the review
+**Errata:** closes **E-166** and **E-167** (the latter added as **Item E** by Amendment 1, 2026-12-06, on the
+owner's word). E-166 closes only if **both** of its halves are met — the restatement is gone *and* the review
 gap is closed. **Documenting the gap is not closing it.** *(As accepted 2026-12-06 the owner ruled **D2 = (a)**,
 so the gap is closed rather than accepted and this entry closes; the ACCEPTED fork and D-R3's `none` branch
 stay specified for a future ruling, unexercised by the 0.55 cut.)* E-166 is OPEN and tracked by this RFC, so
@@ -13,7 +14,8 @@ stay specified for a future ruling, unexercised by the 0.55 cut.)* E-166 is OPEN
 at `:828`; the tag step's actor); `docs/src/releasing/release-handoff.md` (`:3`'s `Audience`, §0, §5);
 `docs/src/releasing/v1-limitations.md` (the E-039 row at `:1256-1270`);
 `tools/fjell-consistency-check/src/release_records_gate.rs` and `release_records.rs` (one added assertion, one
-written floor); `releases/0.55.0.md` (the new field, written at the cut); `rfcs/ERRATA.md` (E-166's
+written floor); `tools/fjell-consistency-check/src/status.rs` and `handoff_status.rs` and
+`crates/fjell-tools/src/rfc_promote.rs` (Item E); `releases/0.55.0.md` (the new field, written at the cut); `rfcs/ERRATA.md` (E-166's
 disposition, the architect's).
 **Not in this RFC:** any change to the twelve exit criteria, the gates, or the order of steps; any edit to a
 released record (`0.42.0`–`0.54.0` stand as written); any change to the *substance* of DEC-002's reservation of `v1.0.0` (A-R6 relocates its sentence and makes one clause role-neutral; the reservation itself is untouched); any
@@ -373,3 +375,62 @@ Each of these is a place this RFC could be satisfied in appearance only:
 - **The exact wording of C-R2**, run through `closed-erratum-prose` rather than judged by eye.
 - **Whether `**Cut review:**` can be satisfied by anything the cutter wrote.** Try it: point the field at a
   section of the same record and show what the check does. If it passes, D-R1 is not implemented.
+
+---
+
+## Amendment 1 — Item E (2026-12-06, on the owner's word)
+
+**Added after acceptance, before implementation began.** While writing this RFC's own handoff the architect
+put it at `rfcs/handoffs/RFC-0.55-005-one-source-for-who-does-what/implementation-handoff.md`, with every
+header line correct. That tree gave **`handoff-status: PASS (105 handoffs checked)`** and
+**`consistency-check --all: PASS (37 subchecks)`** while **`cargo xtask rfc promote 0.55.0 --dry-run`
+refused**, naming the path it expected. **E-167** — the fourth instance of E-164's class, and the first
+violation of this rule in the project's history was the architect's own, on the day after E-165 recorded that
+E-164 *"had named lines instead of naming the class"*.
+
+It is added here rather than deferred because this RFC's Item D already changes
+`tools/fjell-consistency-check/`, the remedy is one function and one assertion, and an OPEN erratum holds
+the 0.55 tag either way.
+
+### Item E — the handoff path is derived in one place, and the gate reads what the cut reads
+
+**E-R1.** One function in `tools/fjell-consistency-check/src/status.rs`, beside
+`accepted_handoff_governing_line_ok` (B-R5's), that derives a handoff's directory name — and, if useful, its
+full path — **from an RFC's filename**. That derivation then exists **once in the tree**. It exists three
+times today, measured: `crates/fjell-tools/src/rfc_promote.rs:559` (`format!("{HANDOFFS_DIR}/{stem}/…")`),
+`:805-808` (`root.join(HANDOFFS_DIR).join(&stem).join(…)`), and **nowhere in the gate, which never derives
+it at all** — the asymmetry that makes the directory name invisible to every check.
+
+**E-R2.** `rfc_promote.rs` calls that function at **both** of its sites, and no third construction of the
+path remains anywhere. **Establish this by reading the call sites and say that is how you established it:**
+a behavioural test can pin the gate's answer to the cut's, but it cannot show there is one implementation.
+That distinction is round 2 of RFC-0.55-004's, stated by the implementer and correct.
+
+**E-R3.** `handoff-status` asserts, **through that same function**: every directory under `rfcs/handoffs/`
+is the derived handoff directory of an RFC file in `rfcs/proposed/`, `rfcs/accepted/`, `rfcs/done/` **or
+`rfcs/archive/`**. Report the count in the subcheck's one-line output, with its own `NOT checked:` clause.
+
+**E-R4. One direction only, and the reason is itself a requirement.** Do **not** assert the converse — that
+every RFC has a handoff. RFC-0.55-003 deliberately has none, and nothing in `proposed/` has one. `rfc
+promote` already requires a handoff **for the RFCs it promotes**, which is the right place for that rule and
+where it stays. A symmetric check would be red on an honest tree and would be "fixed" with an exemption
+list.
+
+**E-R5. `rfcs/archive/` belongs in the search set, and including it is not an exemption.** Two handoff
+directories — `RFC-0.26-002-abdd-path-synchronisation` and `RFC-0.26-003-ipc-blocked-recv-rendezvous` —
+have line 3 pointing into `../../archive/` (both superseded by RFC-0.26-004). **Measured 2026-12-06: with
+`archive/` in the set, 0 of 105 directories are unmatched; without it, 2.** If the check needs a named
+exemption for those two, it is the wrong check — they are correctly named handoffs of correctly archived
+RFCs.
+
+**E-R6.** Demonstrate it, and restore: rename one handoff directory; show **`handoff-status: FAIL`** naming
+it and `consistency-check --all` failing; show `rfc promote 0.55.0 --dry-run` refusing the same file; restore
+and show both green. **Control, in the same output:** the two `archive/`-pointing handoffs of E-R5 stay green
+throughout, named.
+
+**Trap, E.** `handoff-status` reports **105 handoffs checked** today and must still report **105** after
+E-R3. A number that moved means something was excluded rather than matched.
+
+**What Item E does not do.** It does not check any other folder's naming, does not touch the handoff's
+contents rules (E-165 closed those), and does not make `rfc promote` tolerant of a name it cannot find —
+the cut's refusal is correct and stays. What changes is that the gate refuses first.

@@ -17,9 +17,17 @@ managing the release cycle the architect's role under the owner's authorisation,
 tag, or release unless explicitly assigned*, or to *declare release readiness*. The architect cited an in-tree
 table instead of reading them.
 
-**This RFC removes that table rather than correcting it**, and that is the whole shape of the work: four
-documents stop asserting something this repository cannot check, and one new check makes a cut's reviewer a
-matter of record.
+**This RFC removes that table rather than correcting it**, and that is the shape of the work: four documents
+stop asserting something this repository cannot check, and one new check makes a cut's reviewer a matter of
+record.
+
+**Read Amendment 1 as well — it was added after the RFC was accepted and before you started.** Its **Item
+E** closes **E-167**, which the architect caused and found while writing *this handoff*: it was first put at
+`rfcs/handoffs/RFC-0.55-005-one-source-for-who-does-what/`, every header line correct, and that tree gave
+`handoff-status: PASS (105 handoffs checked)` and `consistency-check --all: PASS (37 subchecks)` while
+`cargo xtask rfc promote 0.55.0 --dry-run` **refused** and named the path it expected. **The fourth instance
+of E-164's class**, one level up from E-165: not a line inside the file but the name of the directory holding
+it.
 
 **Read the RFC in full before starting.** It is unusual in one way you need to know about: it carries a
 section called *"What this RFC said first, and why it was replaced"*. The owner returned the first version
@@ -56,9 +64,14 @@ The owner ruled on 2026-12-06, accepting the architect's recommendations:
 3. **Item C** — the `v1-limitations.md` E-039 row. Run `closed-erratum-prose` on it, not your eye.
 4. **Item D** — the `**Cut review:**` field and its assertion in `release_records_gate.rs`, with the
    **written** floor `0.55.0` and the three failure demonstrations plus the below-floor control.
+5. **Item E** (Amendment 1) — one shared derivation of a handoff's directory name from its RFC's filename,
+   in `status.rs`; both of `rfc_promote.rs`'s constructions calling it; `handoff-status` asserting every
+   directory under `rfcs/handoffs/` is a derived name, **with `rfcs/archive/` in the search set**.
 
 A before B because B's removal is justified by A's; C after both because its row describes what the other two
-now say; D last because it is the only code and the only thing a mutation can be run against.
+now say; D and E last because they are the only code and the only things a mutation can be run against.
+**E is independent of A–D** — take it first if you prefer starting with code; nothing in it depends on the
+document work, and nothing in the document work depends on it.
 
 ## 3. The traps, each one real
 
@@ -95,6 +108,16 @@ now say; D last because it is the only code and the only thing a mutation can be
    dishonest one is unavailable to you.
 10. **Do not touch the twelve exit criteria, the gates, or the order of steps.** Criterion 8 stays the
     architect's, on your submission.
+11. **Item E's count must not move.** `handoff-status` reports **105 handoffs checked** today and must still
+    report **105** after E-R3. A number that moved means something was excluded rather than matched — most
+    likely the two `archive/`-pointing handoffs of E-R5, which are correct and must stay green.
+12. **Item E is one direction only.** Every handoff directory must be a derived name; **not** every RFC must
+    have a handoff. RFC-0.55-003 deliberately has none and nothing in `proposed/` has one, so the symmetric
+    check would be red on an honest tree — and the obvious repair for that red is an exemption list, which
+    is how this class of defect keeps surviving its own fixes.
+13. **Item E's one-implementation claim is established by reading, not by a test.** E-R2 asks you to read the
+    two call sites and say so. A test can pin the gate's answer to the cut's; it cannot show there is one
+    implementation. You made that distinction yourself in RFC-0.55-004 round 2 and it was right.
 
 ## 4. What is yours after this, and what is not
 
@@ -120,6 +143,9 @@ exit criterion 8.
 - Do not back-fill the new field into released records (trap 7).
 - Do not write an accepted-risk statement under any circumstances.
 - Do not begin any part of the cut or the candidate.
+- Do not make `rfc promote` tolerant of a handoff directory it cannot find (Item E). Its refusal is correct
+  and stays; what changes is that the gate refuses first.
+- Do not add an exemption list to Item E's check (traps 11 and 12).
 
 ## 6. Review request
 
@@ -132,4 +158,8 @@ satisfied in appearance only — they are the three failures of its first versio
   cutter's own section. If it passes, D-R1 is not implemented.
 - **D-R5's three failures and the below-floor control**, with real output.
 - **C-R2's wording as `closed-erratum-prose` judges it**, not as it reads.
+- **Item E's demonstration and its control** (E-R6): a renamed directory failing the gate *and* refused by
+  the cut, the two `archive/`-pointing handoffs green throughout and named, `105` before and after.
+- **How you established Item E's one-implementation claim** — which call sites you read, and that no third
+  construction of the path remains.
 - **Anything you had to decide that D3 should have decided.** Expected, and worth more than a workaround.
