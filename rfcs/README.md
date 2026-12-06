@@ -580,9 +580,13 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Proposed (proposed/) — none
+## Proposed (proposed/) — 1 RFC
 
-Nothing is proposed. `proposed/README.md` keeps the folder in a fresh clone.
+| RFC | Title | Ships in |
+|---|---|---|
+| 0.55-005 | [The cut is the architect's, the candidate is the dev team's, and the document that says otherwise is not the source](./proposed/RFC-0.55-005-the-cut-is-the-architects-and-the-role-source-is-not-in-this-repository.md) | **0.55**, before the cut — it closes **E-166**, which Gate 7 refuses the tag over |
+
+`proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 

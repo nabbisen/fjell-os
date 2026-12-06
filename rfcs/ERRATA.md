@@ -11524,9 +11524,87 @@ which is history removes the disagreement instead of detecting it, and needs no 
   handoffs checked)` and `consistency-check: PASS (37 subchecks)` now makes **`handoff-status: FAIL`** and
   the whole check fail, while the cut refuses the same file — so the gate and the cut agree where they
   disagreed, and the rule is not tuned to one file. Restored; tree clean.
-- **Status: OPEN**, tracked by **RFC-0.55-004** (its new **B-R5**). The remedy is the one the implementer
+- ~~**Status: OPEN**, tracked by **RFC-0.55-004** (its new **B-R5**). The remedy is the one the implementer
   has already built twice: hold the position through `status::`, from the same function the tool reads.
-  **Gate 7 therefore still refuses the 0.55 tag**, over a one-line extension of work already done.
+  **Gate 7 therefore still refuses the 0.55 tag**, over a one-line extension of work already done.~~
+  *(As filed. Struck 2026-12-06: the Resolution bullet above was written the same day and this one was left
+  standing, so the entry asserted both `OPEN` and `CLOSED` and contradicted the Summary table's **CLOSED**.
+  Kept struck rather than deleted — the remedy it names is the one that landed. Found while reading this
+  entry as the format model for E-166.)*
+
+
+## E-166 — three live release documents assign the cut to the one role the project's role instructions forbid to publish, tag or release, and the correction E-039 published has not described a cut since 0.41.0
+
+- **RFC:** RFC-0.55-005 — this entry is its reason for existing.
+- **Filed:** 2026-12-06, by the architect. **Found by the owner**, who read the architect's sentence
+  *"The cut is theirs now"* in a review report and asked who *"they"* was, then directed the architect to
+  `.git-exclude/roles/` and `.git-exclude/rules/` — which the architect had not read before citing an
+  in-tree table against them. The architect's first account of the finding was also wrong, and in the
+  opposite direction: it reported practice as having drifted away from correct documents. Corrected in the
+  same conversation.
+- **The role source is not in this repository.** `.git-exclude/` is gitignored (`.gitignore:63`) and holds
+  **0 tracked files**, so no instrument that is a pure function of the committed tree can read it. The
+  documents in `docs/src/releasing/` are a *restatement* of governance, and nothing can check the
+  restatement against its source. That is the structural reason this drifted and stayed drifted.
+- **What governance says.**
+  - `.git-exclude/rules/project-instructions-general-common.md:47` — *"Both to make schedule and to manage
+    release cycles are the roles of the High-Capability Model. One of owner's roles is to authorize them."*
+  - `.git-exclude/roles/mid-capability-model-operating-instructions.md:329` — the mid-capability model must
+    not *"Rewrite history, publish, tag, or release unless explicitly assigned"*; `:333` — must not
+    *"Declare release readiness; provide evidence and let the high-capability model evaluate it."*
+  - `.git-exclude/roles/ai-multi-agent-software-development-organization-and-workflow.md` §4 — *Produce
+    release candidate*: architect `A`, mid-capability `R`. *Approve release*: owner `A/R`. *Execute
+    release*: owner *"A or delegated"*, architect `R/C`, mid-capability `R` **under that delegation**, which
+    is the same *explicitly assigned* the prohibition above names. **The owner withheld it explicitly on
+    2026-12-06:** *"The cut is roles of you, the architect, and me only. The dev team can help the preps but
+    can not do the cut itself."*
+- **What the live documents say.** `docs/src/releasing/v0-release-cycle.md:812-817` puts `R` on the
+  Implementer for *Verify exit criteria*, *Produce the release record* **and *Apply the tag***, and `:828`
+  reads *"The implementer executes this cycle"*. `docs/src/releasing/release-handoff.md:3` is
+  `**Audience:** implementation model` and `:20-29` reprints that table as *"a Roles table that assigns it
+  to you"*.
+- **Each of those two documents contradicts its own body, which is governance-correct.**
+  - The cycle document: `:358` *"the tag **is** the authorization signal"* (the owner's rule), `:412`
+    *"moving a tag is the owner's act"*, `:465` *"The tag is the owner's"*, `:469` *"This step is the
+    owner's, like the tag"* — while its table assigns *Apply the tag* `R` to the implementer. `:403` makes
+    the signature verification *"the architect at the cut"*.
+  - The handoff: `:454` is **"Do not tag, push a tag, or publish."** — **the document forbids its reader
+    the exact step the table it prints four hundred lines earlier assigns them.** `§2` reserves exit
+    criterion 8 to the architect and `§6` requires a review request, so the body directs **candidate
+    production**, correctly. Only the framing calls it *the cut*.
+- **The second half, and the one that matters: E-039's review gap is live again.** E-039's finding was not
+  about tidiness — *"the cut is the only work in this project nobody reviews"*. Measured 2026-12-06:
+  - `.git-exclude/reviewed/` holds a `review-record-<version>-cut.md` for **0.30.0 through 0.41.0** — twelve
+    consecutive cuts — and **none for 0.42.0 through 0.54.0**. The one later file, `review-record-0.50-pre-cut.md`,
+    is the dev team handing *line* work over: its own closing section is *"Not done — the cut is yours"*,
+    listing the CHANGELOG, the record, `rfc promote`, the version strings and `release-rehearsal` as
+    untouched.
+  - No release record since **0.41.0** names the implementer: of the thirteen records `0.42.0`-`0.54.0`,
+    **ten state the architect executed the cut** and three state nobody.
+  - So for thirteen consecutive cuts the architect has produced the candidate **and** executed the cut, with
+    no review request. `0.42.0`'s own record half-sees it, adding a section titled *"The architect's own
+    findings this cut, recorded"* — *"a record that lists only the gates' findings and not the cutter's"* —
+    which is self-supplied evidence, the shape this project has a standing rule against.
+- **And it is published as fixed.** `docs/src/releasing/v1-limitations.md:1256-1270` states
+  *"**Corrected at 0.30.0** … The 0.30.0 cut was the first executed by the implementer from that handoff and
+  reviewed by the architect like any other line."* True of 0.30.0. Not true of any of the last thirteen.
+  `tools/fjell-consistency-check/src/closed_erratum_prose.rs` states the rule this breaks in its own words:
+  *"A stale claim in a dated document is a record of its time; a stale claim in a live one is the defect."*
+  Its scope covers that file, and the sentence passes it, because the check nets two syntactic shapes and
+  this is neither — a true account of 0.30.0 in the present tense.
+- **One entry, not two.** The wording and the review gap have one cause: **E-039 was decided from a derived
+  in-tree table instead of from the role instructions**, and its remedy therefore moved the cut *to* the role
+  governance forbids to release. Splitting them would file the symptom and the consequence separately and
+  lose that.
+- **Nothing is wrong in the tree's code.** This is a defect of records and of who does what; no gate fires
+  on it, and no gate could — the source it must be checked against is not committed.
+- **Remedy, per RFC-0.55-005:** the documents state the three activities separately and name governance as
+  the source they are derived from; `v1-limitations.md` stops publishing a correction that has not held and
+  states the live gap; and a release record must say **how the cut was reviewed**, enforced from a *written*
+  floor at `0.55.0` — derived would be satisfiable by never starting. **Who produces the candidate from
+  here is the owner's ruling (D1), not the architect's to settle.**
+- **Status: OPEN**, tracked by **RFC-0.55-005**. **Gate 7 therefore refuses the 0.55 tag until it lands** —
+  the hold the owner authorised on 2026-12-06.
 
 
 ## Summary
@@ -11736,3 +11814,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-163 **`rfc promote` chooses what to mark Implemented by filename, not by the milestone each RFC declares** — `rfc_promote.rs:413` builds `format!("RFC-{milestone}-")` and `:431` selects on `starts_with`, so the variable named `milestone` holds a filename number; the `**Milestone:**` line every RFC carries is read only in test fixtures (`:914`, `:922`). Measured with the tool's own `--dry-run`: `rfc promote 0.55.0` lists **RFC-0.55-003**, which declares `Milestone: 0.56` and **has no implementation**, so promoting it writes `Implemented (0.55.0)` onto a design nothing built. The tool is **all-or-nothing** — a good property — so with that file always selected the only two outcomes are *mark an unbuilt RFC Implemented* or *refuse for ever*: *the 0.55 cut cannot be done with the tool*. Worse, the refusal **lists what to supply** (an `Evidence:` line, a handoff), both absent because nothing was built; an implementer clearing it item by item under cut pressure lands a fabricated evidence line and a stub handoff, and **every gate passes**, since no instrument reads an `Evidence:` line against what it claims. Fail-closed here is **accidental** — two missing files, not knowledge — and thins when 0.56 opens. Not novel: RFC-0.34-001/-002/-003 shipped in **0.33.0**, where the same match **under**-selected. Fix: select on the declared `Milestone`, not a flag, which would keep the knowledge in the operator's head | RFC-0.55-004 | CLOSED |
 | E-164 **two instruments disagree about line 3 of every RFC, and the stricter one runs only after the cut begins** — `rfc_promote.rs:491` requires `**Status:** Accepted — accepted <date>` and refuses otherwise, while `rfc-status-folder` extracts the status *word* and accepts any trailing prose (`rfc_status_folder.rs:101-113`). All three RFC-0.55-00x files and both handoffs carried the free form `Accepted — by the owner, 2026-12-05` through several commits and reviews with **all 36 subchecks passing**; six of the nine reasons in E-163's first dry-run were this. The sharp part: `rfc_status_folder.rs:165` uses the free form **as a passing fixture**, so the gate is *tested* to accept what the cut tool refuses, and the contradiction is only reachable by starting a cut — E-139's family, with no instrument behind it at all. The five live files are repaired in the filing commit (attribution moved to the `Tracks`/`Milestone` prose, where it belongs; line 3 is a field two tools parse), but **repairing instances is not closing it**: nothing stops the next RFC carrying the free form, and the fixture still blesses it. Remedy: one parser both read, and that fixture becomes a failing case | RFC-0.55-004 | CLOSED |
 | E-165 **a handoff's governing-RFC link must be on line 3 for the cut, and the gate that reads that link does not care which line it is on** — `rfc_promote.rs` requires `**Governing RFC:**` and its `../../accepted/<name>` link on **line 3** (it rewrites that link to `../../done/` when promoting), while `handoff-status` finds the link on **any** line and checks only that it resolves. Measured: moving it to line 4 left `handoff-status: PASS (104 handoffs)` and the whole `consistency-check --all` at `PASS (37 subchecks)` while the cut refused and named the file; the whole gate was run because a grep naming two files is a hypothesis. **Latent** — all 104 handoffs have it on line 3 today, so nothing is wrong in the tree and nothing would notice if it were. **The third instance of E-164's class, live while E-164's fix was being built**, which is why it is a separate entry and not an amendment: that entry named two lines instead of naming the class. Found by the implementer from source, who reported it, said they had not probed it, and did not extend their fix past B-R4's stated boundary — the right call. Remedy: hold the position through `status::`, from the function the tool already reads | RFC-0.55-004 | CLOSED |
+| E-166 **three live release documents assign the cut to the one role the project's role instructions forbid to publish, tag or release, and E-039's published correction has not described a cut since 0.41.0** — `docs/src/releasing/v0-release-cycle.md:812-817` puts `R` on the Implementer for all three cut steps including *Apply the tag*, `:828` says *"The implementer executes this cycle"*, and `release-handoff.md:3` is addressed to the implementation model — while `.git-exclude/rules/project-instructions-general-common.md:47` makes managing release cycles the architect's role under owner authorisation, and `.git-exclude/roles/mid-capability-model-operating-instructions.md:329` forbids the dev team to *publish, tag, or release unless explicitly assigned* (`:333`, to declare release readiness). **The role source is gitignored** (`.gitignore:63`, 0 tracked files), so no tree-pure instrument can check the restatement against it. Each document also contradicts its own body: the cycle's `:358`/`:412`/`:465`/`:469` make the tag and the publish the owner's acts, and the handoff's `:454` is **"Do not tag, push a tag, or publish"** — forbidding its reader the step its own table assigns them. **The live half:** E-039's gap — *"the cut is the only work nobody reviews"* — is open again. `.git-exclude/reviewed/` has a cut review record for **0.30.0-0.41.0** and **none for 0.42.0-0.54.0**; ten of those thirteen records say the architect cut and three say nobody; `0.42.0` records *"The architect's own findings this cut"*, which is self-supplied evidence. `v1-limitations.md:1256-1270` publishes it as corrected. One cause: E-039 was decided from a derived table instead of the role instructions, so its remedy moved the cut to the prohibited role | RFC-0.55-005 | OPEN |
