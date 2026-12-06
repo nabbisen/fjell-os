@@ -66,19 +66,35 @@ fn is_path_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '-')
 }
 
-/// Whether `path` names the record `version` itself: `releases/<version>.md` or `<version>.md`, with any `./` or `../` in front.
+/// Whether `path` names the record `version` itself: `releases/<version>.md` or `<version>.md`, with any `./` in front.
 /// A review of the cut that **is** the record is the cutter reviewing themself.
+///
+/// **Precondition (RFC-0.55-005 D-R7): [`shape_problem`] has already refused the value**, so it has no empty segment and no `..`
+/// segment, and a `.` segment is all that is left to ignore. Nothing here resolves a path, because nothing here has to: an earlier
+/// version of this function *filtered* `.` and `..` out and compared the last two components, which was right on `docs/../releases/<v>.md`
+/// and wrong on `releases/x/../<v>.md` and `releases//<v>.md` -- two spellings of the record's own file that passed.
 fn names_own_record(path: &str, version: &str) -> bool {
     let want = format!("{version}.md");
-    let parts: Vec<&str> = path
-        .split('/')
-        .filter(|p| *p != "." && *p != "..")
-        .collect();
+    let parts: Vec<&str> = path.split('/').filter(|p| *p != ".").collect();
     match parts.as_slice() {
         [only] => *only == want,
         [.., dir, last] => *dir == "releases" && *last == want,
         [] => false,
     }
+}
+
+/// D-R7: a review record's path has no legitimate need of an empty segment (`a//b`) or a `..` segment, so a value carrying either is
+/// **refused as a shape**, not normalised: there is then no normaliser to get wrong and nothing to resolve. A `.` segment stays allowed
+/// (and ignored), so `./releases/<v>.md` still reaches [`names_own_record`]'s precise message.
+fn shape_problem(value: &str) -> Option<&'static str> {
+    let mut segs = value.split('/');
+    if segs.clone().any(str::is_empty) {
+        return Some("an empty path segment (`//`)");
+    }
+    if segs.any(|s| s == "..") {
+        return Some("a `..` segment");
+    }
+    None
 }
 
 /// Read the field of `record` (version `version`). Pure.
@@ -135,6 +151,12 @@ pub fn field_of(record: &str, version: &str) -> Result<Cut, String> {
         return Err(format!(
             "the `{FIELD}` value is {value:?}, which is neither `none` with a reason nor a bare relative path to a review record (`[A-Za-z0-9_./-]+`, ending `.md`, nothing else on the line). \
              A section of this record, an anchor, or prose is not a path: if the cut was reviewed by the party who produced it, the field says `none`"
+        ));
+    }
+    if let Some(what) = shape_problem(value) {
+        return Err(format!(
+            "the `{FIELD}` value {value:?} carries {what}: a review record's path needs neither, and the check refuses the shape rather than resolving it, \
+             because a path that can be spelled round the record's own file is a way to satisfy the field with the cutter's own findings. If the cut was reviewed by the party who produced it, the field says `none`"
         ));
     }
     if names_own_record(value, version) {
@@ -323,6 +345,12 @@ mod tests {
             "./releases/0.55.0.md",
             "../releases/0.55.0.md",
             "0.55.0.md",
+            "releases//0.55.0.md",
+            "releases/x/../0.55.0.md",
+            "docs/../releases/0.55.0.md",
+            "releases/../releases/0.55.0.md",
+            "../0.55.0.md",
+            "releases/./0.55.0.md",
             "releases/0.55.0.md#the-architects-own-findings-this-cut-recorded",
             "#the-architects-own-findings-this-cut-recorded",
             "the section \"The architect's own findings this cut, recorded\" below",
@@ -339,6 +367,25 @@ mod tests {
                 "{value:?} must not satisfy the field, even with an accepted-risk statement beside it"
             );
         }
+        // D-R7: the shape is refused (not normalised), and a `.` segment alone is not a shape problem
+        for (v, shape) in [
+            ("releases//0.55.0.md", true),
+            ("releases/x/../0.55.0.md", true),
+            ("docs/../releases/0.55.0.md", true),
+            ("../reviews/r.md", true),
+            ("reviews//r.md", true),
+            ("reviews/./r.md", false),
+            ("./reviews/r.md", false),
+        ] {
+            let e = field_of(&format!("# t\n**Cut review:** {v}\n"), "0.55.0");
+            assert_eq!(e.is_err(), shape, "{v}: {e:?}");
+            if shape {
+                assert!(e.unwrap_err().contains("refuses the shape"), "{v}");
+            }
+        }
+        // and `.` is still ignored for the precise own-record message
+        let e = field_of("# t\n**Cut review:** ./releases/0.55.0.md\n", "0.55.0").unwrap_err();
+        assert!(e.contains("this record's own file"), "{e}");
         // another record's file is not the cutter's own file here (the check cannot judge independence; D-R2)
         let f = "**Cut review:** releases/0.54.0.md";
         assert!(evaluate(&one("0.55.0", rec(f, ""))).is_ok());

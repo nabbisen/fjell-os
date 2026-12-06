@@ -437,13 +437,19 @@ The release record at `releases/<version>.md` carries:
     earlier run relied on and why its `Cargo.lock` is identical. Each finding
     with what it reaches. The number of published security advisories, from
     Gate 12's `security-advisories` line.
-13. **A `**Cut review:**` header line** (RFC-0.55-005; from `0.55.0`, Gate 12's
-    `release-records` fails a record without it): a bare path to the review
-    record of this cut, or `none` with the reason. It states a fact about a
-    review that has happened, so a section of the record itself is not a path
-    and the check refuses it. `none` additionally requires the **owner's**
-    accepted-risk statement (item 7) naming this field, which is never yours to
-    write (§5). Released records `0.42.0`-`0.54.0` are not back-filled.
+13. **A `**Cut review:**` header line — not yours** (RFC-0.55-005; from
+    `0.55.0`, Gate 12's `release-records` fails a record without it). It names a
+    review of this cut, and that review cannot exist until after you hand the
+    candidate over. **Leave the line absent, and do not
+    invent a path.** Expect `release-records` to refuse a drafted record until
+    the cut fills the line — the same shape as `rfc promote` refusing until an
+    `**Evidence:**` line exists: cut work, not candidate work. At the cut, by
+    someone who is not the candidate's producer, it becomes a bare path to the
+    review record of the cut, or `none` with the reason; a section of the record
+    itself is not a path and the check refuses it. `none` additionally requires
+    the **owner's** accepted-risk statement (item 7) naming this field, which is
+    never yours to write (§5). Released records `0.42.0`-`0.54.0` are not
+    back-filled.
 
 Follow the shape of the most recent record in
 [`releases/`](https://github.com/nabbisen/fjell-os/tree/main/releases).

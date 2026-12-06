@@ -800,7 +800,10 @@ repro-baseline step cost a red tier before anyone recorded it.*
    - from `0.55.0`, a `**Cut review:**` header line (RFC-0.55-005, E-166): the
      path of the review record of this cut, written by a party that did not
      produce the candidate, or `none` with the reason — and `none` requires the
-     accepted-risk statement below, naming this field. Gate 12's
+     accepted-risk statement below, naming this field. Written when the review
+     it names exists, by whoever finalises the record at the cut — not by the
+     candidate's producer, so a candidate's draft record lacks it and
+     `release-records` refuses it until the cut fills it. Gate 12's
      `release-records` asserts it; it checks that a reviewer is named, not that
      the review found anything
    - an accepted-risk statement, if and only if a gate that should block did

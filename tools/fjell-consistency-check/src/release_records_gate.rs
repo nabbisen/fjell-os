@@ -280,7 +280,7 @@ mod tests {
         let review = "**Cut review:** .git-exclude/reviewed/review-record-0.55.0-cut.md";
         let none = "**Cut review:** none — fixture";
         let risk = "\n## Accepted risk\n\nTEST FIXTURE ONLY: the `Cut review` field.\n";
-        let cases: [(&str, &str, &str, ExitCode); 6] = [
+        let cases: [(&str, &str, &str, ExitCode); 8] = [
             ("path", review, "", ExitCode::SUCCESS),
             ("none-with-statement", none, risk, ExitCode::SUCCESS),
             ("absent", "", "", ExitCode::FAILURE),
@@ -294,6 +294,19 @@ mod tests {
             (
                 "own-file",
                 "**Cut review:** releases/0.55.0.md",
+                "",
+                ExitCode::FAILURE,
+            ),
+            // RFC-0.55-005 D-R7: two further spellings of the same file, which passed before the shape rule
+            (
+                "own-file-double-slash",
+                "**Cut review:** releases//0.55.0.md",
+                "",
+                ExitCode::FAILURE,
+            ),
+            (
+                "own-file-dotdot",
+                "**Cut review:** releases/x/../0.55.0.md",
                 "",
                 ExitCode::FAILURE,
             ),
