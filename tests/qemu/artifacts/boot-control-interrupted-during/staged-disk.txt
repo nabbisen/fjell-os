@@ -1,0 +1,7 @@
+case = bcb-interrupted-during-a
+verdict declared by the case = only B decodes, generation 9; A: BadCrc
+verdict read back from the image = only B decodes, generation 9; A: BadCrc
+sha256 of sector 1 = 8279998ccf022e17e050ecce314deeb42d16f367f3021380e5015a2816fb1ca8
+sha256 of sector 33 = 0af692a2597f74ba97d55907d79e2b281349ac12a6511771dab180b49c24bcce
+what the pre-check read:
+  boot-control selection: only B decodes, generation 9; A: BadCrc

@@ -1,0 +1,5 @@
+M6: boot-control: selected mirror A (generation 8)
+bootctl: deciding with the block init read from mirror A: generation 8, slot A, tries left 1
+bootctl: boot-control written back: generation 9, mirror A then mirror B
+bootctl: boot-control written back: generation 10, mirror A then mirror B
+M6: persistent store and upgrade foundation ready

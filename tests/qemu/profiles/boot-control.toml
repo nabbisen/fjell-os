@@ -1,8 +1,16 @@
-# Boot-control tier (RFC-0.55-001 R9, E-157): the block survives a boot.
+# Boot-control tier (RFC-0.55-001 R9, E-157; restated by RFC-0.55-003 D4, R6): the block survives a boot.
 #
 # A blank disk, booted twice. The first boot finds nothing usable and writes a
-# block. 'R', injected once, resets the machine. The second boot must read that
-# block and select it, at the same generation, and write nothing.
+# block; `bootctl` then writes back what it decides -- the try this boot consumes
+# (generation 2) and the confirmation the health report brings (generation 3).
+# 'R', injected once, resets the machine. The second boot must read the block the
+# first boot **last wrote** and select it.
+#
+# R9 asserted that the second boot selects "the same generation". That was a
+# proxy for survival which held only while nothing wrote back; a write-back
+# raises the generation (D4). Survival is now asserted by content: the generation
+# the second boot selects is the one the first boot's last write-back says it
+# wrote, in the order the boot printed them.
 #
 # `bootctl` must decide with that block and no other (R7): it says which, both
 # times, as `init` hands it over.
@@ -19,12 +27,17 @@ expect_boots        = 2
 boot_banner         = "sched: started"
 expected_markers = [
     "M6: boot-control: neither mirror was usable; new block written (generation 1)",
-    "M6: boot-control: selected mirror A (generation 1)",
+    "bootctl: boot-control written back: generation 2, mirror A then mirror B",
+    "bootctl: boot-control written back: generation 3, mirror A then mirror B",
+    "bootctl: boot-control written back: generation 4, mirror A then mirror B",
+    "bootctl: boot-control written back: generation 5, mirror A then mirror B",
+    "M6: boot-control: selected mirror A (generation 3)",
     "bootctl: deciding with the block init wrote: generation 1, slot A, tries left 2",
-    "bootctl: deciding with the block init read from mirror A: generation 1, slot A, tries left 2",
+    "bootctl: deciding with the block init read from mirror A: generation 3, slot A, tries left 2",
 ]
 expect_observed = [
-    "M6: boot-control: neither mirror was usable; new block written => M6: boot-control: selected mirror A (generation 1) => sched: started",
+    "M6: boot-control: neither mirror was usable; new block written => M6: boot-control: selected mirror A (generation 3) => sched: started",
+    "bootctl: boot-control written back: generation 3 => M6: boot-control: selected mirror A (generation 3) => sched: started",
     "bootctl: deciding with the block init wrote => bootctl: deciding with the block init read from mirror A => sched: started",
 ]
 per_boot_markers = [

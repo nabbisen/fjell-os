@@ -214,7 +214,6 @@ fn boot_control_printed(case: Option<&str>, boots: u32) -> String {
             disk,
         };
         let found = boot_control(&mut node, &mut out);
-        disk = node.disk;
         // ...and what it then tells `bootctl`, which says what it makes of it.
         let told = handover(&found).expect("nothing failed to write");
         let mut owner = Owner::new();
@@ -223,11 +222,31 @@ fn boot_control_printed(case: Option<&str>, boots: u32) -> String {
             &told,
         );
         assert!(accepted, "{out}");
+        // `bootctl` writes what it decided back, as the image does: through the real `storaged` service, as `bootctl`, over the same
+        // disk, by `fjell_bootctl::write_back::persist` -- the function its `main` calls. First the try this boot consumed, then, once
+        // the health report arrives, the confirmation. **The order is `bootctl`'s main, restated here**: the QEMU tier is the instrument
+        // of record for it, and this is the host check that the profile's markers are lines this logic prints.
+        if let Ok(held) = owner.block() {
+            let Node { session, disk: ram } = &mut node;
+            let mut call = |label: usize, w: [usize; 4]| {
+                let r = session.handle(
+                    sender_identity(ImageId::BOOTCTL, 2),
+                    (label | (4 << 16), w[0], w[1], w[2], w[3]),
+                    ram,
+                );
+                Some((r.tag, r.words))
+            };
+            fjell_bootctl::write_back::persist(held, &mut call, &mut out);
+            if held.apply_health(true).is_ok() {
+                fjell_bootctl::write_back::persist(held, &mut call, &mut out);
+            }
+        }
         // The two A/B requests every boot makes: they are refused aloud without a block.
         if let Err(none) = owner.block() {
             none.refuse("health report", &mut out);
             none.refuse("candidate-set probe", &mut out);
         }
+        disk = node.disk;
     }
     out
 }

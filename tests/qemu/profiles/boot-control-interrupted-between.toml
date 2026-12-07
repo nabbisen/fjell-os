@@ -1,0 +1,20 @@
+# Boot-control tier (RFC-0.55-003 R4): a write-back interrupted BETWEEN the mirrors.
+#
+# `bootctl` writes mirror A and then mirror B, each at the next generation. The runner powers the machine on with the disk that leaves:
+# mirror A at generation 8 and mirror B at generation 7, both whole. `init` must select A, the completed one, with no operator action;
+# `bootctl` must decide with that block, and its own write-back must then bring both mirrors to a generation above both (9).
+#
+# The staged block has one of its three tries spent, so after this boot's try `bootctl` counts 1 left.
+
+name          = "boot-control-interrupted-between"
+timeout_secs  = 60
+staged_disk   = "bcb-interrupted-between"
+expected_markers = [
+    "M6: boot-control: selected mirror A (generation 8)",
+    "bootctl: deciding with the block init read from mirror A: generation 8, slot A, tries left 1",
+    "bootctl: boot-control written back: generation 9, mirror A then mirror B",
+    "bootctl: boot-control written back: generation 10, mirror A then mirror B",
+    "M6: persistent store and upgrade foundation ready",
+]
+extra_args    = []
+release_gated = true

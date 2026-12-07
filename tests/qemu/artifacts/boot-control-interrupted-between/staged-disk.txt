@@ -1,0 +1,7 @@
+case = bcb-interrupted-between
+verdict declared by the case = selected A of two, generation 8
+verdict read back from the image = selected A of two, generation 8
+sha256 of sector 1 = ce012d7b9d18bd1f3609fd2d61b093ce782a27ff4720dd0bc512a3be9d457855
+sha256 of sector 33 = 9611fdf8b559bf00416ce83b102f06250f00833d08f903bad638d1481ff58b2d
+what the pre-check read:
+  boot-control selection: selected A of two, generation 8

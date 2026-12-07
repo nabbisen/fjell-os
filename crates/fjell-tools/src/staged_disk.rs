@@ -123,6 +123,23 @@ pub(crate) const CASES: &[Case] = &[
         declared: Declared::BootControl("selected B of two, generation 7"),
         sectors: || bcb_mirrors(block(6), block(7)),
     },
+    // RFC-0.55-003 R4: the two places a write-back can be interrupted. `bootctl` writes mirror A and then mirror B, each at the next
+    // generation, so the interruption leaves one of these two disks and the next boot must resolve it with no operator action.
+    //
+    // **Between the mirrors:** A holds the new block (8), B the one before (7), both whole. Selection takes the higher.
+    Case {
+        name: "bcb-interrupted-between",
+        declared: Declared::BootControl("selected A of two, generation 8"),
+        sectors: || bcb_mirrors(block(8), block(7)),
+    },
+    // **During the first:** A holds the new block's first half over the old block's second -- a torn write, which fails its checksum --
+    // and B the previous block, whole. The previous block survives intact and is the one selected. (Generation 9, not 7: a disk of the
+    // *same* reading as `bcb-only-b` would be told apart from it by nothing the pre-check can see.)
+    Case {
+        name: "bcb-interrupted-during-a",
+        declared: Declared::BootControl("only B decodes, generation 9; A: BadCrc"),
+        sectors: || bcb_mirrors(torn(block(10), block(9)), block(9)),
+    },
     // One bit of each mirror flipped.
     Case {
         name: "bcb-both-damaged",
@@ -192,6 +209,14 @@ fn another_version(s: Sector) -> Sector {
     b.version = BOOT_CONTROL_VERSION + 1;
     b.seal();
     sector(&b.encode())
+}
+
+/// A write of `new` over `old` that stopped half way: the new block's first half and the old block's second. The checksum covers both.
+fn torn(new: Sector, old: Sector) -> Sector {
+    let mut s = old;
+    let half = fjell_upgrade_format::BCB_BYTES / 2;
+    s[..half].copy_from_slice(&new[..half]);
+    s
 }
 
 fn flipped(mut s: Sector) -> Sector {

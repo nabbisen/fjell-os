@@ -1,4 +1,6 @@
 boot-control: mirror B: version 4, which this reader does not implement
 M6: boot-control: only mirror A was usable; selected it (generation 7)
 bootctl: deciding with the block init read from mirror A: generation 7, slot A, tries left 1
+bootctl: boot-control written back: generation 8, mirror A then mirror B
+bootctl: boot-control written back: generation 9, mirror A then mirror B
 M6: persistent store and upgrade foundation ready
