@@ -92,7 +92,7 @@ pub(crate) fn boot_control_selection<S: SectorSource>(image: &mut S) -> BcbDiskS
 }
 
 /// Both reports, the store's first as the boot reads it first.
-fn explain<S: SectorSource, W: fmt::Write>(image: &mut S, out: &mut W) -> fmt::Result {
+pub(crate) fn explain<S: SectorSource, W: fmt::Write>(image: &mut S, out: &mut W) -> fmt::Result {
     recover(image).report(out)?;
     boot_control_selection(image).report(out)
 }

@@ -130,6 +130,46 @@ impl Owner {
         }
     }
 
+    /// **What happens once the handover is accepted** (RFC-0.55-003 R3, R7): the block, with this boot's try consumed, is written back --
+    /// mirror A then mirror B -- and the verdicts that arrived before it are handed back to be applied. Called by `main` and by the host
+    /// test that stands where `main` stands, so that *a try consumed but not persisted* is a thing a test can see.
+    pub fn settle(
+        &mut self,
+        call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
+        out: &mut dyn Write,
+    ) -> [Option<bool>; HELD_VERDICTS] {
+        if let Ok(block) = &mut self.held {
+            write_back::persist(block, call, out);
+        }
+        self.take_waiting()
+    }
+
+    /// A health verdict, **decided and written back**: a confirmation reaches the disk, and a rollback -- the failed candidate marked, the
+    /// last confirmed slot made active -- reaches it **before the caller resets the machine**, so the next boot decides with it. It is
+    /// written after `reboot`, not after the failure alone: a block that says *the active slot failed* and has not yet rolled back is not
+    /// one a boot can start from. `NoFallback` changes nothing and writes nothing.
+    pub fn decide(
+        &mut self,
+        healthy: bool,
+        call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
+        out: &mut dyn Write,
+    ) -> Health {
+        let health = self.health(healthy);
+        if let (Health::Decided(verdict), Ok(block)) = (health, &mut self.held) {
+            match verdict {
+                HealthVerdict::Confirmed => {
+                    write_back::persist(block, call, out);
+                }
+                HealthVerdict::MustRollBack => {
+                    let _ = block.reboot();
+                    write_back::persist(block, call, out);
+                }
+                HealthVerdict::NoFallback => {}
+            }
+        }
+        health
+    }
+
     /// The verdicts that arrived before the block did, in the order they arrived; they are removed. **Call it once the handover is
     /// accepted** and apply each through [`Owner::health`], so a held verdict and a live one take the same path.
     pub fn take_waiting(&mut self) -> [Option<bool>; HELD_VERDICTS] {

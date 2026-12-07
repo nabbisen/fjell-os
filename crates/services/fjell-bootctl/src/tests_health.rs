@@ -153,3 +153,45 @@ fn a_held_verdict_applied_after_the_handover_reaches_the_disk() {
         other => panic!("{other:?}"),
     }
 }
+
+/// **A rollback reaches the disk as the rolled-back block**, not as the failure alone. The candidate the node booted failed its health check:
+/// what the disk then holds must be a block a boot can start from -- the last confirmed slot active, the failed candidate marked -- because the
+/// machine resets straight after, and a block that still said *active: the failed slot* is the one thing the next boot cannot use.
+#[test]
+fn a_rollback_is_written_as_the_rolled_back_block() {
+    use crate::tests_write_back::{Disk, Service};
+    use fjell_upgrade_format::SlotId;
+    // A node that booted a candidate: slot B was staged and is active, slot A is the last confirmed one.
+    let mut candidate = BootControlBlock::new(1);
+    candidate.set_candidate(SlotId::B, 2).unwrap();
+    assert_eq!(candidate.reboot(), Ok(SlotId::B));
+    candidate.seal();
+    let mut disk = Disk::seeded(&candidate);
+    let mut svc = Service::new();
+    let mut owner = Owner::new();
+    told(&mut owner, BootHandover::Created(candidate));
+    let mut out = String::new();
+    let mut call = svc.call(&mut disk, ImageId::BOOTCTL);
+    owner.settle(&mut call, &mut out);
+    assert_eq!(
+        owner.decide(false, &mut call, &mut out),
+        Health::Decided(HealthVerdict::MustRollBack)
+    );
+    drop(call);
+    match disk.selection() {
+        BcbDiskSelection::BothDecoded { block, .. } => {
+            assert_eq!(
+                block.active(),
+                Ok(SlotId::A),
+                "the last confirmed slot is active"
+            );
+            assert_eq!(
+                block.slot(SlotId::B).state,
+                SlotState::Failed,
+                "the candidate is marked"
+            );
+            assert!(block.candidate().unwrap().is_none());
+        }
+        other => panic!("{other:?}"),
+    }
+}

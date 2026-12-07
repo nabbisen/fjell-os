@@ -197,6 +197,12 @@ fn each_staged_profile_asserts_exactly_what_its_disk_earns_and_together_all_five
 
 /// What `init`'s boot-control logic prints over the image a case stages (`None`: a blank one), at each of `boots` power-ons.
 fn boot_control_printed(case: Option<&str>, boots: u32) -> String {
+    boots_of(case, boots, true).0
+}
+
+/// The same, with the health report of each boot said to arrive (`confirm`) or never to (a node whose boots are never confirmed), and the
+/// disk it leaves.
+fn boots_of(case: Option<&str>, boots: u32, confirm: bool) -> (String, Ram) {
     let image = Blank::new(&format!("bcb-{}-{boots}", case.unwrap_or("blank")));
     if let Some(case) = case {
         stage(&image.0, case).unwrap();
@@ -223,10 +229,10 @@ fn boot_control_printed(case: Option<&str>, boots: u32) -> String {
         );
         assert!(accepted, "{out}");
         // `bootctl` writes what it decided back, as the image does: through the real `storaged` service, as `bootctl`, over the same
-        // disk, by `fjell_bootctl::write_back::persist` -- the function its `main` calls. First the try this boot consumed, then, once
-        // the health report arrives, the confirmation. **The order is `bootctl`'s main, restated here**: the QEMU tier is the instrument
-        // of record for it, and this is the host check that the profile's markers are lines this logic prints.
-        if let Ok(held) = owner.block() {
+        // disk, by the two functions its `main` calls -- `Owner::settle` once the handover is accepted (the try this boot consumed, and
+        // the verdicts held before it) and `Owner::decide` for the health report. **The order is `bootctl`'s main, restated**: the
+        // health report arrives after the handover here. The QEMU tier is the instrument of record for the boot's own order.
+        {
             let Node { session, disk: ram } = &mut node;
             let mut call = |label: usize, w: [usize; 4]| {
                 let r = session.handle(
@@ -236,9 +242,9 @@ fn boot_control_printed(case: Option<&str>, boots: u32) -> String {
                 );
                 Some((r.tag, r.words))
             };
-            fjell_bootctl::write_back::persist(held, &mut call, &mut out);
-            if held.apply_health(true).is_ok() {
-                fjell_bootctl::write_back::persist(held, &mut call, &mut out);
+            let waiting = owner.settle(&mut call, &mut out);
+            for healthy in waiting.into_iter().flatten().chain(confirm.then_some(true)) {
+                owner.decide(healthy, &mut call, &mut out);
             }
         }
         // The two A/B requests every boot makes: they are refused aloud without a block.
@@ -248,7 +254,7 @@ fn boot_control_printed(case: Option<&str>, boots: u32) -> String {
         }
         disk = node.disk;
     }
-    out
+    (out, disk)
 }
 
 /// **R8, R9, R10.** Every `boot-control*` profile is gated and asserts only lines init prints, whole, over its own disk; each asserts
@@ -319,4 +325,30 @@ fn each_boot_control_profile_asserts_what_init_prints_over_its_own_disk() {
         .map(|c| c.name.to_string())
         .collect();
     assert_eq!(staged, cases, "every boot-control case has a profile");
+}
+
+/// **R7, and negative case 7.** A node booted *n* times reports *n* in what the read-only inspector prints -- which is `disk explain`'s own
+/// report over the image, from the one producer the boot reads -- and a try that was consumed but **not persisted** reports 0.
+///
+/// A node whose health report never arrives spends a try per boot: after *n* boots the block holds generation *n + 1* (the first boot's
+/// block is generation 1, and each boot's write-back raises it once) and *3 - n* tries left of 3. Before this line the same node showed
+/// the counts of one booted once, whatever *n* was (RFC-0.55-002 B-D1's half-met reason).
+#[test]
+fn a_node_booted_n_times_reports_n_in_the_inspector() {
+    for n in 1..=3u32 {
+        let (_, disk) = boots_of(None, n, false);
+        let image = Blank::new(&format!("r7-{n}"));
+        let bytes: Vec<u8> = disk.0.iter().flatten().copied().collect();
+        std::fs::write(&image.0, bytes).unwrap();
+        let mut said = String::new();
+        crate::disk_explain::explain(&mut Image::open(&image.0).unwrap(), &mut said).unwrap();
+        assert!(
+            said.contains(&format!("generation {}, active slot A", n + 1)),
+            "after {n} boot(s): {said}"
+        );
+        assert!(
+            said.contains(&format!("tries left {} of 3", 3 - n)),
+            "after {n} boot(s): {said}"
+        );
+    }
 }

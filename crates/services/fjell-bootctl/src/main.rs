@@ -53,11 +53,6 @@ fn call_storaged(label: usize, words: [usize; 4]) -> Option<(usize, [usize; 4])>
     fjell_syscall::sys_ipc_call4(SLOT_STORAGED, label, words).ok()
 }
 
-/// Write the block to disk and say what happened (`fjell_bootctl::write_back`). Whether it reached both mirrors is said on the console.
-fn write_back(bcb: &mut BootControlBlock) -> bool {
-    fjell_bootctl::write_back::persist(bcb, &mut call_storaged, &mut Console)
-}
-
 /// `BOOT_STATE_REPLY`'s state word: what the running boot's slot is.
 const STATE_UNCONFIRMED: usize = 0;
 const STATE_CONFIRMED: usize = 1;
@@ -107,15 +102,15 @@ fn put_dec(mut n: u64) {
 /// A health verdict, applied, written back and answered. `live` is true for a call -- the caller is blocked on the answer -- and false
 /// when a verdict that was held is being applied now, which has no caller left to answer.
 ///
-/// A confirmation is written back **before** it is answered, so `DECIDED` on a confirmation means the block on the disk says so. A rollback
-/// is answered **before** the machine resets, because the reset does not return.
+/// `Owner::decide` writes the block back **before** this answers, so `DECIDED` on a confirmation or a rollback means the block on the disk
+/// says so; a rollback is answered before the machine resets, because the reset does not return.
 fn health(owner: &mut Owner, healthy: bool, live: bool) {
     let answer = |tag: usize| {
         if live {
             let _ = sys_ipc_reply(tag);
         }
     };
-    match owner.health(healthy) {
+    match owner.decide(healthy, &mut call_storaged, &mut Console) {
         Health::Held => {
             sys_debug_writeln(
                 "bootctl: health verdict before the handover: held until init tells bootctl what the boot found",
@@ -136,9 +131,6 @@ fn health(owner: &mut Owner, healthy: bool, live: bool) {
         }
         Health::Decided(HealthVerdict::Confirmed) => {
             sys_debug_writeln("bootctl: health passed; active slot confirmed");
-            if let Ok(bcb) = owner.block() {
-                write_back(bcb);
-            }
             answer(tags::BOOT_HEALTH_DECIDED);
         }
         Health::Decided(HealthVerdict::NoFallback) => {
@@ -161,14 +153,8 @@ fn health(owner: &mut Owner, healthy: bool, live: bool) {
             sys_debug_writeln(
                 fjell_service_api::negative_markers::UPGRADE_HEALTH_FAILURE_NOT_CONFIRMED,
             );
+            // `decide` has rolled the block back and written it; the machine resets only now.
             answer(tags::BOOT_HEALTH_DECIDED);
-            if let Ok(bcb) = owner.block() {
-                let _ = bcb.reboot();
-                // The rolled-back block -- the failed candidate marked, the last confirmed slot active -- is on the disk before the
-                // machine resets, so the next boot decides with it. It is written after `reboot`, not after the failure alone: a block
-                // that says *the active slot failed* and has not yet rolled back is not one a boot can start from.
-                write_back(bcb);
-            }
             // RFC-0.33-001 D8: the dispatch arm and the Reboot capability both exist, so this resets the machine -- it does not return
             // on success. The `loop` below is reached only if the device did not do what it is documented to do
             // (`sys_platform_reboot`'s own doc comment), which the caller cannot repair by retrying.
@@ -223,20 +209,18 @@ pub extern "C" fn service_main() -> ! {
                 [w0, w1, w2, w3],
                 &mut Console,
             );
-            // The try this boot consumed is on the disk before `init` is told it was accepted.
-            if reply == tags::BOOT_HANDOVER_ACCEPTED
-                && let Ok(bcb) = owner.block()
-            {
-                write_back(bcb);
-            }
+            // The try this boot consumed is on the disk before `init` is told it was accepted (`Owner::settle`, which a host test
+            // calls too). The verdicts that arrived before the handover were held, not lost (RFC-0.55-003 R5, RFC-0.55-001 A2-3): they
+            // are applied after `init` has been answered, in the order they arrived, on the path a live one takes -- because nothing
+            // here is `init`'s to wait for, and a rollback that resets the machine must not strand it mid-call.
+            let waiting = if reply == tags::BOOT_HANDOVER_ACCEPTED {
+                owner.settle(&mut call_storaged, &mut Console)
+            } else {
+                [None; 2]
+            };
             let _ = sys_ipc_reply(reply);
-            // A health verdict that arrived before this handover was held, not lost (RFC-0.55-003 R5, RFC-0.55-001 A2-3): it is applied
-            // now, in the order it arrived, on the path a live one takes -- after `init` has been answered, because nothing here is
-            // `init`'s to wait for, and a rollback that resets the machine must not strand it mid-call.
-            if reply == tags::BOOT_HANDOVER_ACCEPTED {
-                for healthy in owner.take_waiting().into_iter().flatten() {
-                    health(&mut owner, healthy, false);
-                }
+            for healthy in waiting.into_iter().flatten() {
+                health(&mut owner, healthy, false);
             }
             continue;
         }

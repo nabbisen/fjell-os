@@ -167,17 +167,29 @@ earns all five.
 ## Boot control (no `NEG:` markers)
 
 Since 0.55 (RFC-0.55-001) `init` reads both boot-control mirrors before it writes
-either. Six release-gated tiers assert the line the boot prints, with the
+either. Eight release-gated tiers assert the line the boot prints, with the
 block's generation: `boot-control` (a blank disk booted twice: written, then
 selected), `boot-control-only-a`, `boot-control-only-b`, `boot-control-stale`,
-`boot-control-damaged` (the control: a new block and no selection) and
-`boot-control-unusable` (another version in both: nothing written). The last
-five boot disks the runner stages and proves before power-on. Each also asserts
-what `bootctl` says it is deciding with — the generation, and the tries left
-after this boot's — and `boot-control-unusable` that it refuses the health
-report and the candidate-set probe. What they do not cover: a try or a
-confirmation changed by `bootctl`, which is not written back; and a handover
-from a sender other than `init`, which only host tests send.
+`boot-control-damaged` (the control: a new block and no selection),
+`boot-control-unusable` (another version in both: nothing written), and, since
+0.56 (RFC-0.55-003), `boot-control-interrupted-between` and
+`boot-control-interrupted-during` (a write-back that stopped between the two
+mirrors, and one that stopped part-way through mirror A: each recovered with no
+operator action). All but the first boot disks the runner stages and proves
+before power-on. Each asserts what `bootctl` says it is deciding with — the
+generation, and the tries left after this boot's — and `boot-control-unusable`
+that it refuses the health report and the candidate-set probe.
+
+Since 0.56 `bootctl` writes what it decides back (a try consumed at the
+handover, a confirmation, a rollback), mirror A and then mirror B, both at the
+generation raised by one, through a call on `storaged`, which writes only
+sectors 1 and 33 for `bootctl`. The tiers that assert a generation therefore
+assert the generation **after** those write-backs (`boot-control`'s second boot
+selects generation 3: the first boot's try, then its confirmation). What they do
+not cover: a handover from a sender other than `init`, which only host tests
+send; and the rollback's reset, which no tier reaches (a node with a second
+confirmed slot is not staged by any profile) — a host test holds that the
+rolled-back block, not the failure alone, is what reaches the disk.
 
 ---
 
