@@ -9,7 +9,7 @@ pub mod release_metadata;
 mod report;
 pub mod rollback_record;
 
-pub use boot_state::{BootError, HealthOutcome, HealthVerdict};
+pub use boot_state::{BootError, GenerationExhausted, HealthOutcome, HealthVerdict};
 pub use handover::{BootHandover, HANDOVER_BYTES, HandoverFault};
 pub use release_metadata::{
     Provenance, RELEASE_METADATA_DOMAIN, RELEASE_METADATA_VERSION, ReleaseMetadata,

@@ -12,9 +12,10 @@
 //!
 //! What it does not do, stated so a reader of the markers is not misled:
 //!
-//! * **Nothing it decides is written back.** The block comes from the disk, but a
-//!   try consumed, a confirmation or a rollback is in memory and is gone at the
-//!   next reset (RFC-0.55-001 A1-2).
+//! * **What it decides is written back** (RFC-0.55-003): a try consumed, a
+//!   confirmation and a rollback reach the disk, mirror A then mirror B, through
+//!   the one capability it holds on `storaged` -- which refuses every sector but
+//!   those two.
 //! * **It selects state, not an image.** There is one kernel image, so "roll
 //!   back to slot A" changes what this block says and nothing else (D7).
 //! * **It does not confirm or roll back on command.** `service-manager` *reports*
@@ -26,6 +27,8 @@
 //!       D8; previously the shared object 0, raced by other receivers)
 //!   1 = Reboot cap (CapKind::Reboot, REBOOT right) — installed by the kernel
 //!       (RFC-0.33-001 D8; `spawn.rs`)
+//!   2 = `storaged`'s endpoint, `CALL` only (RFC-0.55-003 R3; `BOOTCTL_STORAGED_CALL_SLOT`),
+//!       confined by `storaged` to the two boot-control sectors (D1)
 #![no_std]
 #![no_main]
 mod rt;
@@ -42,6 +45,18 @@ use fjell_upgrade_format::{BootControlBlock, BootError, HealthVerdict, SlotState
 
 const SLOT_OWN_EP: u32 = 0;
 const SLOT_REBOOT: u32 = 1;
+/// `storaged`, `CALL` only: the one authority `bootctl` has over the disk (RFC-0.55-003 D3).
+const SLOT_STORAGED: u32 = fjell_abi::service::BOOTCTL_STORAGED_CALL_SLOT;
+
+/// One call to `storaged`, the shape `fjell_service_api::storaged::write_sector` writes through.
+fn call_storaged(label: usize, words: [usize; 4]) -> Option<(usize, [usize; 4])> {
+    fjell_syscall::sys_ipc_call4(SLOT_STORAGED, label, words).ok()
+}
+
+/// Write the block to disk and say what happened (`fjell_bootctl::write_back`). Whether it reached both mirrors is said on the console.
+fn write_back(bcb: &mut BootControlBlock) -> bool {
+    fjell_bootctl::write_back::persist(bcb, &mut call_storaged, &mut Console)
+}
 
 /// `BOOT_STATE_REPLY`'s state word: what the running boot's slot is.
 const STATE_UNCONFIRMED: usize = 0;
@@ -134,6 +149,12 @@ pub extern "C" fn service_main() -> ! {
                 [w0, w1, w2, w3],
                 &mut Console,
             );
+            // The try this boot consumed is on the disk before `init` is told it was accepted.
+            if reply == tags::BOOT_HANDOVER_ACCEPTED
+                && let Ok(bcb) = owner.block()
+            {
+                write_back(bcb);
+            }
             let _ = sys_ipc_reply(reply);
             continue;
         }
@@ -185,6 +206,7 @@ pub extern "C" fn service_main() -> ! {
             match bcb.apply_health(healthy) {
                 Ok(HealthVerdict::Confirmed) => {
                     sys_debug_writeln("bootctl: health passed; active slot confirmed");
+                    write_back(bcb);
                     let _ = sys_ipc_reply(0);
                 }
                 Ok(HealthVerdict::NoFallback) => {
@@ -215,6 +237,11 @@ pub extern "C" fn service_main() -> ! {
                     );
                     let _ = sys_ipc_reply(0);
                     let _ = bcb.reboot();
+                    // The rolled-back block -- the failed candidate marked, the last confirmed slot active -- is on the disk
+                    // before the machine resets, so the next boot decides with it. It is written after `reboot`, not after the
+                    // failure alone: a block that says *the active slot failed* and has not yet rolled back is not one a boot
+                    // can start from.
+                    write_back(bcb);
                     // RFC-0.33-001 D8: the dispatch arm and the Reboot
                     // capability both now exist, so this resets the machine —
                     // it does not return on success. The `loop` below is

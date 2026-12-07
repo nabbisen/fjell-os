@@ -17,3 +17,9 @@ fjell-cap               = { path = "../../fjell-cap" }
 fjell-syscall           = { path = "../../fjell-syscall" }
 fjell-service-api       = { path = "../../fjell-service-api" }
 fjell-upgrade-format    = { path = "../../formats/fjell-upgrade-format" }
+# RFC-0.55-003 R3: the sectors the mirrors land at -- geography, the same constants `init` and `storaged` use.
+fjell-store-format      = { path = "../../formats/fjell-store-format" }
+
+[dev-dependencies]
+# RFC-0.55-003: the host tests write through the real `storaged` service and its real policy, not a fake of them.
+fjell-storaged          = { path = "../fjell-storaged" }

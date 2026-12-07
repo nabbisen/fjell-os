@@ -13,8 +13,8 @@
 //!
 //! It is told once, by `init` and nobody else.
 //!
-//! **What this does not do:** nothing here writes to disk. The try consumed, and any later confirmation or rollback, is in memory
-//! and is gone at the next reset (A1-2: write-back is owed its own design).
+//! **What reaches the disk** (RFC-0.55-003): the try consumed, a confirmation and a rollback are written back by [`write_back`], through
+//! the one capability `bootctl` holds on `storaged`, which confines it to the two boot-control sectors.
 #![no_std]
 #![forbid(unsafe_code)]
 #[cfg(test)]
@@ -25,6 +25,8 @@ use fjell_abi::service::ImageId;
 use fjell_service_api::chunked::Reassembler;
 use fjell_service_api::tags;
 use fjell_upgrade_format::{BootControlBlock, BootError, BootHandover, HANDOVER_BYTES};
+
+pub mod write_back;
 
 /// Why there is no block to decide with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -195,3 +197,5 @@ impl Owner {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_write_back;

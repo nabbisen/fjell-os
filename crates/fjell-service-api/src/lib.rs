@@ -276,6 +276,47 @@ pub mod storaged {
         out
     }
 
+    /// Why a sector write to `storaged` did not complete.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum WriteFault {
+        /// The call itself failed: no reply to read.
+        NoReply,
+        /// `storaged` refused the `WRITE_BEGIN`: **this sender's image may not write that LBA** ([`WRITE_REFUSED`]).
+        Refused,
+        /// `storaged` has no transfer staged for this sender ([`WRITE_NOT_STAGED`]): a `WRITE_CHUNK` or `WRITE_COMMIT` it should not have sent.
+        NotStaged,
+        /// The device refused the write ([`WRITE_ERR`]).
+        Device,
+        /// A reply that is none of the protocol's for that message; the tag is carried.
+        Unexpected(usize),
+    }
+
+    /// **The client side of one sector write**, once: `WRITE_BEGIN`, sixteen `WRITE_CHUNK`s and `WRITE_COMMIT`, **every reply checked** (E-105:
+    /// a message that is not acknowledged fails the write). `call` is one call to `storaged` -- a label and four words out, a label and four
+    /// words back, `None` if the call itself failed -- so `init`, `bootctl` and a host test all write through the same encoding and the same
+    /// checks, and none is a copy of another.
+    pub fn write_sector(
+        call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
+        lba: u64,
+        data: &[u8; 512],
+    ) -> Result<(), WriteFault> {
+        let mut expect = |label: usize, words: [usize; 4], ok: usize| match call(label, words) {
+            None => Err(WriteFault::NoReply),
+            Some((tag, _)) if tag == ok => Ok(()),
+            Some((WRITE_REFUSED, _)) => Err(WriteFault::Refused),
+            Some((WRITE_NOT_STAGED, _)) => Err(WriteFault::NotStaged),
+            Some((WRITE_ERR, _)) => Err(WriteFault::Device),
+            Some((tag, _)) => Err(WriteFault::Unexpected(tag)),
+        };
+        expect(WRITE_BEGIN, begin_words(lba), WRITE_ACK)?;
+        for chunk in data.chunks_exact(32) {
+            let mut bytes = [0u8; 32];
+            bytes.copy_from_slice(chunk);
+            expect(WRITE_CHUNK, chunk_words(&bytes), WRITE_ACK)?;
+        }
+        expect(WRITE_COMMIT, [0; 4], WRITE_OK)
+    }
+
     #[cfg(test)]
     mod tests {
         use super::*;

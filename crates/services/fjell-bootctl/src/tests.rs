@@ -15,7 +15,7 @@ fn block(generation: u64) -> BootControlBlock {
 }
 
 /// `bytes` as `init` frames them, from `sender`. Returns the reply to `COMMIT` and what was said.
-fn send_bytes(owner: &mut Owner, sender: u16, bytes: &[u8]) -> (usize, String) {
+pub(crate) fn send_bytes(owner: &mut Owner, sender: u16, bytes: &[u8]) -> (usize, String) {
     let mut out = String::new();
     let reply = send_with(
         |tag, words| owner.handover(sender, tag, words, &mut out),

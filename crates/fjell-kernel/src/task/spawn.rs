@@ -586,6 +586,25 @@ fn spawn_with_lease(
                     },
                 );
             }
+            // Slot `BOOTCTL_STORAGED_CALL_SLOT`: `storaged`'s endpoint, `CALL` only -- `bootctl` persists the boot-control block through it
+            // (RFC-0.55-003 D3, R3). It is **not** the authority to write any sector: `storaged` decides which sectors a sender's image may
+            // write, by the kernel-attested image id, and admits `bootctl` to LBA 1 and LBA 33 alone (D1). `CALL` and no more, so `bootctl` can
+            // neither receive on `storaged`'s endpoint nor send to it one-way.
+            if image_id == fjell_abi::service::ImageId::BOOTCTL {
+                cs.grant(
+                    fjell_abi::service::BOOTCTL_STORAGED_CALL_SLOT as usize,
+                    Capability {
+                        kind: CapKind::Endpoint,
+                        object_id: 1,
+                        rights: CapRights::CALL,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        parent: None,
+                        lease: None,
+                    },
+                );
+            }
             // Slot 1: Reboot cap — granted to bootctl only (RFC-0.33-001 D8).
             // Before this, no `CapKind::Reboot` capability was granted
             // anywhere: `bootctl`'s rollback arm called `sys_reboot` and was

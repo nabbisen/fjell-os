@@ -59,6 +59,10 @@ pub enum BootError {
     LastConfirmedSlot,
 }
 
+/// The generation is at the top of its range and cannot be raised. Nothing was changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GenerationExhausted;
+
 /// What a failed health check did to the block, and so what the caller may do.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HealthOutcome {
@@ -192,6 +196,23 @@ impl BootControlBlock {
         let s = self.slot_mut(active);
         s.remaining_tries = s.remaining_tries.saturating_sub(1);
         Ok(s.remaining_tries)
+    }
+
+    /// **Raise the generation by one**, so that this block, once sealed and written, is the one [`select_bcb_mirror`] prefers over any
+    /// copy that holds the generation before (RFC-0.55-003 D4). A write-back that left it equal would leave an interrupted write --
+    /// mirror A written, mirror B not -- indistinguishable from a healthy pair, which is the one thing the generation exists to prevent.
+    ///
+    /// The block is **not sealed here**: the checksum covers the generation, so the caller seals after every change it makes and before it
+    /// writes. At the top of the range it refuses and changes nothing, rather than wrap to a generation every other copy would outrank.
+    ///
+    /// The type that holds the number has no arithmetic outside this crate (RFC-0.55-002 item C), and this is the one place it is raised.
+    pub fn raise_generation(&mut self) -> Result<(), GenerationExhausted> {
+        self.generation.0 = self
+            .generation
+            .0
+            .checked_add(1)
+            .ok_or(GenerationExhausted)?;
+        Ok(())
     }
 
     /// HealthCheck passed: the active slot is confirmed and becomes the
@@ -331,6 +352,28 @@ mod tests {
         assert_eq!(b.candidate(), Ok(None));
         assert!(b.slot(SlotId::A).has_been_booted());
         assert!(!b.slot(SlotId::B).has_been_booted());
+    }
+
+    #[test]
+    fn raising_the_generation_adds_one_and_the_seal_follows_it() {
+        let mut b = fresh();
+        b.seal();
+        assert!(b.generation == 1);
+        b.raise_generation().unwrap();
+        assert!(b.generation == 2);
+        // The checksum covers the generation: the raised block is not valid until it is sealed again.
+        assert!(!b.is_valid());
+        b.seal();
+        assert!(b.is_valid());
+    }
+
+    #[test]
+    fn the_generation_at_the_top_refuses_and_changes_nothing() {
+        let mut b = BootControlBlock::new(u64::MAX);
+        b.seal();
+        let before = b;
+        assert_eq!(b.raise_generation(), Err(GenerationExhausted));
+        assert_eq!(b, before);
     }
 
     #[test]

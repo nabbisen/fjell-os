@@ -15,8 +15,7 @@
 
 use core::fmt::Write;
 use fjell_service_api::storaged::{
-    READ_ACK, READ_BEGIN, READ_CHUNK, READ_COMMIT, READ_DATA, READ_OK, WRITE_ACK, WRITE_BEGIN,
-    WRITE_CHUNK, WRITE_COMMIT, WRITE_OK, begin_words, chunk_words, decode_chunk,
+    READ_ACK, READ_BEGIN, READ_CHUNK, READ_COMMIT, READ_DATA, READ_OK, begin_words, decode_chunk,
 };
 use fjell_store_format::recovery::{
     LogEnd, MirrorState, ReadFailed, Recovery, SectorSource, Selection, Verdict, Which, recover,
@@ -38,17 +37,8 @@ fn label_of<S: Storaged>(s: &mut S, label: usize, words: [usize; 4]) -> Option<u
 /// Write a sector. **Every reply is checked** (RFC-0.42-003 R4, E-105): a message that is not acknowledged fails the write, and the words
 /// are encoded by the functions `storaged` decodes with.
 pub fn write_sector<S: Storaged>(s: &mut S, lba: u64, data: &[u8; SECTOR_BYTES]) -> bool {
-    if label_of(s, WRITE_BEGIN, begin_words(lba)) != Some(WRITE_ACK) {
-        return false;
-    }
-    for chunk in data.chunks_exact(32) {
-        let mut bytes = [0u8; 32];
-        bytes.copy_from_slice(chunk);
-        if label_of(s, WRITE_CHUNK, chunk_words(&bytes)) != Some(WRITE_ACK) {
-            return false;
-        }
-    }
-    label_of(s, WRITE_COMMIT, [0; 4]) == Some(WRITE_OK)
+    fjell_service_api::storaged::write_sector(&mut |label, words| s.call(label, words), lba, data)
+        .is_ok()
 }
 
 /// Read a sector. Any reply other than the expected one is a failed read: a partly filled buffer is never reported as a sector.

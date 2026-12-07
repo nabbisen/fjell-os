@@ -525,6 +525,8 @@ dependencies = [
  "fjell-abi",
  "fjell-cap",
  "fjell-service-api",
+ "fjell-storaged",
+ "fjell-store-format",
  "fjell-syscall",
  "fjell-upgrade-format",
 ]

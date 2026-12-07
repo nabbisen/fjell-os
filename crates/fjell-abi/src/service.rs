@@ -209,6 +209,12 @@ pub const BOOTCTL_EP_OBJECT: u32 = 12;
 /// `ImageId::INIT`, by the kernel-attested sender identity.
 pub const INIT_BOOTCTL_CALL_SLOT: u32 = 11;
 
+/// The CSpace slot in `bootctl` that calls `storaged`'s endpoint (object 1), `CALL` only, installed by the kernel (RFC-0.55-003 D3, R3).
+/// `bootctl` is the long-lived writer of the boot-control block; this is the one authority it has over the disk, and `storaged` confines it
+/// to the two boot-control sectors by the kernel-attested image id (D1). It is not a capability to write any sector: the confinement is
+/// `storaged`'s, not this slot's.
+pub const BOOTCTL_STORAGED_CALL_SLOT: u32 = 2;
+
 /// The CSpace slot installed only in `service-manager`'s own CSpace, pointing
 /// at `BOOTCTL_EP_OBJECT` with SEND rights, used to deliver
 /// `tags::BOOT_HEALTH_OK` / `tags::BOOT_HEALTH_FAILED`. `bootctl` checks the
