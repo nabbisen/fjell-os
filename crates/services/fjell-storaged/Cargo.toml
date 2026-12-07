@@ -16,3 +16,5 @@ fjell-cap = { path = "../../fjell-cap" }
 fjell-abi               = { path = "../../fjell-abi" }
 fjell-syscall           = { path = "../../fjell-syscall" }
 fjell-service-api       = { path = "../../fjell-service-api" }
+# RFC-0.55-003 R2: the write policy names where the store and the boot-control mirrors LAND -- geography only, never their formats (D6).
+fjell-store-format = { path = "../../formats/fjell-store-format" }

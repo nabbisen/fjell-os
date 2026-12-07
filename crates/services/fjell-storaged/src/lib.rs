@@ -10,16 +10,67 @@
 #[cfg(test)]
 extern crate std;
 
+use fjell_abi::service::ImageId;
 use fjell_service_api::storaged::{
     READ_ACK, READ_BEGIN, READ_CHUNK, READ_COMMIT, READ_DATA, READ_ERR, READ_OK, Recv, WRITE_ACK,
-    WRITE_BEGIN, WRITE_CHUNK, WRITE_COMMIT, WRITE_ERR, WRITE_OK, chunk_words, decode_begin,
-    decode_chunk,
+    WRITE_BEGIN, WRITE_CHUNK, WRITE_COMMIT, WRITE_ERR, WRITE_NOT_STAGED, WRITE_OK, WRITE_REFUSED,
+    chunk_words, decode_begin, decode_chunk,
+};
+use fjell_store_format::{
+    LBA_BOOT_CTL_A_START, LBA_BOOT_CTL_B_START, LBA_LOG_START, LBA_SUPERBLOCK_A, LBA_SUPERBLOCK_B,
 };
 
 /// Bytes in a sector.
 pub const SECTOR_BYTES: usize = 512;
 /// Bytes one `WRITE_CHUNK` or `READ_DATA` carries.
 const CHUNK_BYTES: usize = 32;
+
+/// **The sectors each image may write -- the one table** (RFC-0.55-003 D1, R2). Keyed on the kernel-attested image id, which the caller
+/// cannot forge, never on a badge (none reaches userspace) or a task id. **An image that is not here writes nothing**: the table is the
+/// only way to a sector, and [`may_write`] -- its single reader -- is consulted at one place, `WRITE_BEGIN`.
+///
+/// `bootctl` is the long-lived writer (D3) and is confined to the two boot-control mirrors. `init` writes, at the boot, the sectors it
+/// writes today and no others: the boot-control mirrors it creates when neither is usable (RFC-0.55-001), and the store's two
+/// superblocks and first record when it formats one. **`init`'s row is not in the RFC, which names only `bootctl`'s** -- it is the
+/// measured minimum without which default-refuse would stop the boot.
+pub const WRITE_POLICY: &[(ImageId, &[u64])] = &[
+    (
+        ImageId::INIT,
+        &[
+            LBA_BOOT_CTL_A_START,
+            LBA_BOOT_CTL_B_START,
+            LBA_SUPERBLOCK_A,
+            LBA_SUPERBLOCK_B,
+            LBA_LOG_START,
+        ],
+    ),
+    (
+        ImageId::BOOTCTL,
+        &[LBA_BOOT_CTL_A_START, LBA_BOOT_CTL_B_START],
+    ),
+];
+
+/// May `image` write `lba`, by `policy`? **The only reader of a policy table.** An image with no row is refused, and so is an LBA not in
+/// its row: there is no default that permits.
+fn may_write(policy: &[(ImageId, &[u64])], image: ImageId, lba: u64) -> bool {
+    policy
+        .iter()
+        .any(|(i, lbas)| *i == image && lbas.contains(&lba))
+}
+
+/// The image a received call came from, decoded from `sys_ipc_recv_msg`'s sixth value, **which packs two fields**: the sender's task id
+/// below bit 16 and its image id above it. Reading the whole word, or its low half, as an image id gives a plausible number and the wrong
+/// image.
+pub fn sender_image(identity: usize) -> ImageId {
+    ImageId(fjell_syscall::ipc_sender_image_id(identity))
+}
+
+/// The identity word `sys_ipc_recv_msg` returns for a sender: the inverse of [`sender_image`], **for a rig that stands where the kernel
+/// stands** (a host test that is the caller). The kernel's own packing is `sender_tid | sender_image_id << 16`; a rig that spelt it
+/// itself would be a second definition of it.
+pub fn sender_identity(image: ImageId, tid: u16) -> usize {
+    (tid as usize) | ((image.0 as usize) << 16)
+}
 
 /// The device: whole sectors, `false` if the device refused.
 pub trait BlockDevice {
@@ -45,7 +96,11 @@ impl Reply {
 pub struct Session {
     buf: [u8; SECTOR_BYTES],
     off: usize,
-    lba: u64,
+    /// The sector a **read** was begun at. Never a write's: the two are different fields so that a `READ_BEGIN` cannot choose where a
+    /// `WRITE_COMMIT` lands (the write's LBA is checked once, at its `WRITE_BEGIN`, and only that check can set [`Self::staged`]).
+    read_lba: u64,
+    /// The sector this client's `WRITE_BEGIN` was **permitted** to stage, until it commits. `None` is "nothing staged".
+    staged: Option<u64>,
     /// `buf` holds a sector the device just returned, and it has not been handed out past its end.
     readable: bool,
 }
@@ -55,22 +110,39 @@ impl Session {
         Session {
             buf: [0; SECTOR_BYTES],
             off: 0,
-            lba: 0,
+            read_lba: 0,
+            staged: None,
             readable: false,
         }
     }
 
-    /// Serve one received call.
-    pub fn handle<D: BlockDevice>(&mut self, recv: Recv, dev: &mut D) -> Reply {
+    /// Serve one received call from `image`, under `policy`.
+    fn handle<D: BlockDevice>(
+        &mut self,
+        policy: &[(ImageId, &[u64])],
+        image: ImageId,
+        recv: Recv,
+        dev: &mut D,
+    ) -> Reply {
         match recv.0 & 0xFFFF {
             WRITE_BEGIN => {
-                self.lba = decode_begin(recv);
+                let lba = decode_begin(recv);
                 self.off = 0;
                 self.readable = false;
                 self.buf = [0; SECTOR_BYTES];
-                Reply::tag(WRITE_ACK)
+                // The one consultation. A refusal leaves nothing staged: a `WRITE_COMMIT` after it must not land at an earlier,
+                // permitted `WRITE_BEGIN`'s sector with this one's bytes.
+                self.staged = may_write(policy, image, lba).then_some(lba);
+                Reply::tag(if self.staged.is_some() {
+                    WRITE_ACK
+                } else {
+                    WRITE_REFUSED
+                })
             }
             WRITE_CHUNK => {
+                if self.staged.is_none() {
+                    return Reply::tag(WRITE_NOT_STAGED);
+                }
                 if self.off + CHUNK_BYTES <= SECTOR_BYTES {
                     let bytes = decode_chunk(recv);
                     self.buf[self.off..self.off + CHUNK_BYTES].copy_from_slice(&bytes);
@@ -80,18 +152,21 @@ impl Session {
             }
             WRITE_COMMIT => {
                 self.readable = false;
-                let ok = dev.write_sector(self.lba, &self.buf);
+                let Some(lba) = self.staged.take() else {
+                    return Reply::tag(WRITE_NOT_STAGED);
+                };
+                let ok = dev.write_sector(lba, &self.buf);
                 Reply::tag(if ok { WRITE_OK } else { WRITE_ERR })
             }
             READ_BEGIN => {
-                self.lba = decode_begin(recv);
+                self.read_lba = decode_begin(recv);
                 self.off = 0;
                 self.readable = false;
                 Reply::tag(READ_ACK)
             }
             READ_COMMIT => {
                 self.off = 0;
-                self.readable = dev.read_sector(self.lba, &mut self.buf);
+                self.readable = dev.read_sector(self.read_lba, &mut self.buf);
                 Reply::tag(if self.readable { READ_OK } else { READ_ERR })
             }
             // The next 32 bytes of the sector `READ_COMMIT` fetched. **Never** bytes that were not just read: not after a failed read
@@ -114,6 +189,64 @@ impl Session {
 }
 
 impl Default for Session {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// How many images the policy table may name -- and so how many sessions `storaged` holds.
+pub const MAX_CLIENTS: usize = 4;
+
+/// **Everything `storaged` serves: one [`Session`] per image the policy names, and the policy** (RFC-0.55-003 R1, R2; E-160). It used to
+/// hold one session for every caller and discard who called, so a second client's `WRITE_BEGIN` between another's `BEGIN` and `COMMIT`
+/// redirected the first's bytes.
+///
+/// Keyed on the image id the kernel attests ([`sender_image`]), so a caller cannot choose its session. Two tasks of one image share one:
+/// the policy is about images, and so is the session.
+///
+/// **A session exists for each image the table names, and for no other.** An image that is not named is refused every call (its writes by
+/// the policy, its reads because it has nowhere to read from), and it cannot take a session from one that is: a table that handed slots out
+/// first come first served would let any holder of the endpoint starve `bootctl` of its own.
+pub struct Storaged {
+    policy: &'static [(ImageId, &'static [u64])],
+    sessions: [Session; MAX_CLIENTS],
+}
+
+impl Storaged {
+    /// `storaged` under the real policy, [`WRITE_POLICY`].
+    pub const fn new() -> Self {
+        Self::with_policy(WRITE_POLICY)
+    }
+
+    /// Under another table. **For tests**, which need an image the real table does not name; the boot uses [`Storaged::new`].
+    pub const fn with_policy(policy: &'static [(ImageId, &'static [u64])]) -> Self {
+        assert!(
+            policy.len() <= MAX_CLIENTS,
+            "a session for every image the table names"
+        );
+        Storaged {
+            policy,
+            sessions: [const { Session::new() }; MAX_CLIENTS],
+        }
+    }
+
+    /// Serve one received call. `identity` is `sys_ipc_recv_msg`'s sixth value, as it came.
+    pub fn handle<D: BlockDevice>(&mut self, identity: usize, recv: Recv, dev: &mut D) -> Reply {
+        let image = sender_image(identity);
+        let policy = self.policy;
+        match policy.iter().position(|(i, _)| *i == image) {
+            Some(row) => self.sessions[row].handle(policy, image, recv, dev),
+            // The table does not name this sender: refuse in the dialect it spoke.
+            None => match recv.0 & 0xFFFF {
+                WRITE_BEGIN | WRITE_CHUNK | WRITE_COMMIT => Reply::tag(WRITE_REFUSED),
+                READ_BEGIN | READ_COMMIT | READ_CHUNK => Reply::tag(READ_ERR),
+                _ => Reply::tag(0),
+            },
+        }
+    }
+}
+
+impl Default for Storaged {
     fn default() -> Self {
         Self::new()
     }
@@ -161,11 +294,26 @@ mod tests {
         }
     }
 
-    fn call(s: &mut Session, d: &mut Disk, tag: usize, w: [usize; 4]) -> Reply {
-        s.handle((tag | (4 << 16), w[0], w[1], w[2], w[3]), d)
+    /// A task id that is **not** any image id used below, so a decode that read the wrong half of the identity word is not equal by luck.
+    const TID: usize = 3;
+
+    /// `sys_ipc_recv_msg`'s sixth value as the kernel builds it (`cap/syscall.rs`): `sender_tid | sender_image_id << 16`.
+    fn who(image: ImageId) -> usize {
+        sender_identity(image, TID as u16)
     }
 
-    fn read_all(s: &mut Session, d: &mut Disk, lba: u64) -> Option<[u8; SECTOR_BYTES]> {
+    /// A table that lets `init` write the whole test disk: for the tests of the protocol, which are not about the real policy.
+    static OPEN: &[(ImageId, &[u64])] = &[(ImageId::INIT, &[0, 1, 2, 3, 4, 5, 6, 7])];
+
+    fn call(s: &mut Storaged, d: &mut Disk, tag: usize, w: [usize; 4]) -> Reply {
+        call_as(s, d, ImageId::INIT, tag, w)
+    }
+
+    fn call_as(s: &mut Storaged, d: &mut Disk, image: ImageId, tag: usize, w: [usize; 4]) -> Reply {
+        s.handle(who(image), (tag | (4 << 16), w[0], w[1], w[2], w[3]), d)
+    }
+
+    fn read_all(s: &mut Storaged, d: &mut Disk, lba: u64) -> Option<[u8; SECTOR_BYTES]> {
         assert_eq!(call(s, d, READ_BEGIN, begin_words(lba)).tag, READ_ACK);
         if call(s, d, READ_COMMIT, [0; 4]).tag != READ_OK {
             return None;
@@ -184,7 +332,7 @@ mod tests {
     #[test]
     fn the_bytes_that_cross_the_boundary_are_the_bytes_the_device_returned() {
         let mut d = Disk::new();
-        let mut s = Session::new();
+        let mut s = Storaged::with_policy(OPEN);
         for lba in 0..8u64 {
             assert_eq!(
                 read_all(&mut s, &mut d, lba),
@@ -197,7 +345,7 @@ mod tests {
     #[test]
     fn a_written_sector_reads_back_whole() {
         let mut d = Disk::new();
-        let mut s = Session::new();
+        let mut s = Storaged::with_policy(OPEN);
         let data: [u8; SECTOR_BYTES] = core::array::from_fn(|i| 255 - (i % 251) as u8);
         assert_eq!(
             call(&mut s, &mut d, WRITE_BEGIN, begin_words(3)).tag,
@@ -219,7 +367,7 @@ mod tests {
     #[test]
     fn no_chunk_is_handed_out_that_was_not_just_read() {
         let mut d = Disk::new();
-        let mut s = Session::new();
+        let mut s = Storaged::with_policy(OPEN);
         let refused = Reply::tag(READ_ERR);
         // before any read
         assert_eq!(call(&mut s, &mut d, READ_CHUNK, [0; 4]), refused);
@@ -244,7 +392,7 @@ mod tests {
     #[test]
     fn only_a_data_reply_carries_words() {
         let mut d = Disk::new();
-        let mut s = Session::new();
+        let mut s = Storaged::with_policy(OPEN);
         for tag in [
             WRITE_BEGIN,
             WRITE_CHUNK,
@@ -260,6 +408,403 @@ mod tests {
             );
         }
         assert_eq!(call(&mut s, &mut d, 0x7FF, [0; 4]).tag, 0);
+    }
+
+    // ── RFC-0.55-003: a session per sender, and the sectors an image may write ─────────────────────────────
+
+    /// A table that names two images, over the same test disk, so a second sender exists that the policy lets write.
+    static TWO: &[(ImageId, &[u64])] =
+        &[(ImageId::INIT, &[0, 1, 2, 3]), (ImageId::BOOTCTL, &[5, 6])];
+
+    fn write_all(
+        s: &mut Storaged,
+        d: &mut Disk,
+        who: ImageId,
+        lba: u64,
+        fill: u8,
+    ) -> (Reply, Reply) {
+        let b = call_as(s, d, who, WRITE_BEGIN, begin_words(lba));
+        if b.tag != WRITE_ACK {
+            return (b, b);
+        }
+        for _ in 0..16 {
+            call_as(s, d, who, WRITE_CHUNK, chunk_words(&[fill; 32]));
+        }
+        (b, call_as(s, d, who, WRITE_COMMIT, [0; 4]))
+    }
+
+    /// **Negative case 2 -- E-160's own.** A second client's `WRITE_BEGIN` between another's `BEGIN` and `COMMIT`: the first client's bytes
+    /// land at the first client's LBA, and the second's at its own. Before this line they went to the second's.
+    #[test]
+    fn a_second_clients_begin_does_not_redirect_the_first_clients_write() {
+        let mut d = Disk::new();
+        let before = d.sectors.clone();
+        let mut s = Storaged::with_policy(TWO);
+        // the first client (init) begins at 2 and stages one chunk ...
+        assert_eq!(
+            call_as(&mut s, &mut d, ImageId::INIT, WRITE_BEGIN, begin_words(2)).tag,
+            WRITE_ACK
+        );
+        call_as(
+            &mut s,
+            &mut d,
+            ImageId::INIT,
+            WRITE_CHUNK,
+            chunk_words(&[0xAA; 32]),
+        );
+        // ... the second (bootctl) writes a whole sector at 5 in between ...
+        let (_, second) = write_all(&mut s, &mut d, ImageId::BOOTCTL, 5, 0xBB);
+        assert_eq!(second.tag, WRITE_OK);
+        // ... and the first finishes. Its bytes are its own, at its own LBA.
+        for _ in 0..15 {
+            call_as(
+                &mut s,
+                &mut d,
+                ImageId::INIT,
+                WRITE_CHUNK,
+                chunk_words(&[0xAA; 32]),
+            );
+        }
+        assert_eq!(
+            call_as(&mut s, &mut d, ImageId::INIT, WRITE_COMMIT, [0; 4]).tag,
+            WRITE_OK
+        );
+        assert_eq!(
+            d.sectors[2], [0xAA; SECTOR_BYTES],
+            "the first client's bytes, at its LBA"
+        );
+        assert_eq!(
+            d.sectors[5], [0xBB; SECTOR_BYTES],
+            "the second client's bytes, at its own"
+        );
+        for lba in [0usize, 1, 3, 4, 6, 7] {
+            assert_eq!(d.sectors[lba], before[lba], "sector {lba} was not written");
+        }
+    }
+
+    /// A sender cannot finish a transfer it did not begin: its `CHUNK` and `COMMIT` are refused by name, and write nothing.
+    #[test]
+    fn a_sender_cannot_continue_or_commit_a_transfer_that_is_not_its_own() {
+        let mut d = Disk::new();
+        let before = d.sectors.clone();
+        let mut s = Storaged::with_policy(TWO);
+        call_as(&mut s, &mut d, ImageId::INIT, WRITE_BEGIN, begin_words(2));
+        call_as(
+            &mut s,
+            &mut d,
+            ImageId::INIT,
+            WRITE_CHUNK,
+            chunk_words(&[0xAA; 32]),
+        );
+        // bootctl never began: it has no transfer to add to or to commit
+        for tag in [WRITE_CHUNK, WRITE_COMMIT] {
+            assert_eq!(
+                call_as(
+                    &mut s,
+                    &mut d,
+                    ImageId::BOOTCTL,
+                    tag,
+                    chunk_words(&[0xCC; 32])
+                )
+                .tag,
+                WRITE_NOT_STAGED,
+                "{tag:#x}"
+            );
+        }
+        assert_eq!(d.sectors, before, "the refused commit wrote nothing");
+        // and init's own transfer is still there to commit
+        for _ in 0..15 {
+            call_as(
+                &mut s,
+                &mut d,
+                ImageId::INIT,
+                WRITE_CHUNK,
+                chunk_words(&[0xAA; 32]),
+            );
+        }
+        assert_eq!(
+            call_as(&mut s, &mut d, ImageId::INIT, WRITE_COMMIT, [0; 4]).tag,
+            WRITE_OK
+        );
+        assert_eq!(d.sectors[2], [0xAA; SECTOR_BYTES]);
+    }
+
+    /// A commit commits once: a second `COMMIT` with no `BEGIN` between is refused, not a rewrite of the same sector.
+    #[test]
+    fn a_commit_without_a_begin_is_refused_even_after_a_good_write() {
+        let mut d = Disk::new();
+        let mut s = Storaged::with_policy(OPEN);
+        assert_eq!(
+            write_all(&mut s, &mut d, ImageId::INIT, 3, 0x11).1.tag,
+            WRITE_OK
+        );
+        d.sectors[3] = [0; SECTOR_BYTES];
+        assert_eq!(
+            call(&mut s, &mut d, WRITE_COMMIT, [0; 4]).tag,
+            WRITE_NOT_STAGED
+        );
+        assert_eq!(d.sectors[3], [0; SECTOR_BYTES]);
+    }
+
+    /// **Negative case 1, and the control for it.** `bootctl` writes LBA 1 and LBA 33 and is refused every other, by name; the policy under
+    /// test is the real one.
+    #[test]
+    fn bootctl_may_write_lba_1_and_33_and_no_other() {
+        let mut d = Disk::new();
+        d.sectors.resize(200, [0; SECTOR_BYTES]);
+        let mut s = Storaged::new();
+        for lba in [1u64, 33] {
+            assert_eq!(
+                write_all(&mut s, &mut d, ImageId::BOOTCTL, lba, 0x5A).1.tag,
+                WRITE_OK,
+                "lba {lba}"
+            );
+            assert_eq!(d.sectors[lba as usize], [0x5A; SECTOR_BYTES]);
+        }
+        let before = d.sectors.clone();
+        for lba in [
+            0u64,
+            2,
+            32,
+            34,
+            65,
+            129,
+            193,
+            199,
+            u64::from(u32::MAX) + 1,
+            1 << 32 | 1,
+        ] {
+            let (begin, commit) = write_all(&mut s, &mut d, ImageId::BOOTCTL, lba, 0xEE);
+            assert_eq!(begin.tag, WRITE_REFUSED, "lba {lba}");
+            assert_eq!(commit.tag, WRITE_REFUSED, "lba {lba}");
+            // and the commit that follows a refused begin writes nothing
+            assert_eq!(
+                call_as(&mut s, &mut d, ImageId::BOOTCTL, WRITE_COMMIT, [0; 4]).tag,
+                WRITE_NOT_STAGED
+            );
+        }
+        assert_eq!(d.sectors, before, "no refused write reached the device");
+    }
+
+    /// **Negative case 3, the default-refuse half.** An image the table does not name writes nothing -- not at an LBA another image may write,
+    /// not at any. The image is added to the test and **not** to the table.
+    #[test]
+    fn an_unlisted_image_writes_nothing() {
+        let mut d = Disk::new();
+        d.sectors.resize(200, [0; SECTOR_BYTES]);
+        let before = d.sectors.clone();
+        let mut s = Storaged::new();
+        for unlisted in [
+            ImageId::NEG_TEST,
+            ImageId::MEASUREDD,
+            ImageId(0xFFFF),
+            ImageId(0x7777),
+        ] {
+            for lba in [0u64, 1, 33, 65, 129, 193] {
+                let (begin, _) = write_all(&mut s, &mut d, unlisted, lba, 0xEE);
+                assert_eq!(begin.tag, WRITE_REFUSED, "{unlisted:?} lba {lba}");
+            }
+        }
+        assert_eq!(d.sectors, before);
+        // The control: the same writes by a listed image at the same LBAs are served, so the refusal above is the table's and not a broken
+        // harness's.
+        assert_eq!(
+            write_all(&mut s, &mut d, ImageId::BOOTCTL, 1, 0x77).1.tag,
+            WRITE_OK
+        );
+        assert_eq!(
+            write_all(&mut s, &mut d, ImageId::INIT, 193, 0x77).1.tag,
+            WRITE_OK
+        );
+    }
+
+    /// `init` writes the five sectors it writes today, and no sector `bootctl` is not also barred from beyond them.
+    #[test]
+    fn init_writes_what_it_writes_today_and_no_more() {
+        let mut d = Disk::new();
+        d.sectors.resize(300, [0; SECTOR_BYTES]);
+        let mut s = Storaged::new();
+        for lba in [1u64, 33, 65, 129, 193] {
+            assert_eq!(
+                write_all(&mut s, &mut d, ImageId::INIT, lba, 1).1.tag,
+                WRITE_OK,
+                "{lba}"
+            );
+        }
+        for lba in [0u64, 2, 64, 66, 130, 194, 250] {
+            assert_eq!(
+                write_all(&mut s, &mut d, ImageId::INIT, lba, 1).0.tag,
+                WRITE_REFUSED,
+                "{lba}"
+            );
+        }
+    }
+
+    /// A refused `BEGIN` unstages the one before it: a permitted transfer, then a refused begin, then a commit writes nothing.
+    #[test]
+    fn a_refused_begin_does_not_leave_the_earlier_one_to_be_committed() {
+        let mut d = Disk::new();
+        let before = d.sectors.clone();
+        let mut s = Storaged::with_policy(TWO);
+        call_as(
+            &mut s,
+            &mut d,
+            ImageId::BOOTCTL,
+            WRITE_BEGIN,
+            begin_words(5),
+        );
+        assert_eq!(
+            call_as(
+                &mut s,
+                &mut d,
+                ImageId::BOOTCTL,
+                WRITE_BEGIN,
+                begin_words(0)
+            )
+            .tag,
+            WRITE_REFUSED
+        );
+        assert_eq!(
+            call_as(&mut s, &mut d, ImageId::BOOTCTL, WRITE_COMMIT, [0; 4]).tag,
+            WRITE_NOT_STAGED
+        );
+        assert_eq!(d.sectors, before);
+    }
+
+    /// A `READ_BEGIN` chooses where a **read** happens and nothing else: it cannot name the LBA a `WRITE_COMMIT` lands at. (Before this line
+    /// the two shared one field, and a `READ_BEGIN` at any sector, then a `COMMIT`, wrote there.)
+    #[test]
+    fn a_read_begin_cannot_choose_where_a_write_lands() {
+        let mut d = Disk::new();
+        d.sectors.resize(200, [0; SECTOR_BYTES]);
+        let before = d.sectors.clone();
+        let mut s = Storaged::new();
+        call_as(
+            &mut s,
+            &mut d,
+            ImageId::BOOTCTL,
+            READ_BEGIN,
+            begin_words(100),
+        );
+        assert_eq!(
+            call_as(&mut s, &mut d, ImageId::BOOTCTL, WRITE_COMMIT, [0; 4]).tag,
+            WRITE_NOT_STAGED
+        );
+        // and after a permitted begin, a read begin elsewhere does not move the write
+        call_as(
+            &mut s,
+            &mut d,
+            ImageId::BOOTCTL,
+            WRITE_BEGIN,
+            begin_words(1),
+        );
+        for _ in 0..16 {
+            call_as(
+                &mut s,
+                &mut d,
+                ImageId::BOOTCTL,
+                WRITE_CHUNK,
+                chunk_words(&[0x42; 32]),
+            );
+        }
+        call_as(
+            &mut s,
+            &mut d,
+            ImageId::BOOTCTL,
+            READ_BEGIN,
+            begin_words(100),
+        );
+        assert_eq!(
+            call_as(&mut s, &mut d, ImageId::BOOTCTL, WRITE_COMMIT, [0; 4]).tag,
+            WRITE_OK
+        );
+        assert_eq!(d.sectors[1], [0x42; SECTOR_BYTES]);
+        assert_eq!(d.sectors[100], before[100], "sector 100 was only read");
+    }
+
+    /// **Trap 1.** The image id is the **high** half of the identity word. A sender whose task id and image id differ in value reaches the
+    /// policy as its image: `bootctl` (image 11) with task id 3 is served at LBA 1; image 3 with task id 11 -- the same two numbers
+    /// swapped -- is not. A decode that read the low half, or the whole word, fails one of these.
+    #[test]
+    fn the_policy_is_asked_about_the_image_not_the_task() {
+        assert_ne!(
+            TID,
+            ImageId::BOOTCTL.0 as usize,
+            "the control: tid and image differ"
+        );
+        let id = who(ImageId::BOOTCTL);
+        assert_eq!(sender_image(id), ImageId::BOOTCTL);
+        let swapped = (ImageId::BOOTCTL.0 as usize) | (TID << 16);
+        assert_eq!(sender_image(swapped), ImageId(TID as u16));
+        let mut d = Disk::new();
+        d.sectors.resize(40, [0; SECTOR_BYTES]);
+        let mut s = Storaged::new();
+        let begin = |s: &mut Storaged, d: &mut Disk, ident: usize| {
+            s.handle(ident, (WRITE_BEGIN | (4 << 16), 1, 0, 0, 0), d)
+                .tag
+        };
+        assert_eq!(begin(&mut s, &mut d, id), WRITE_ACK);
+        assert_eq!(begin(&mut s, &mut d, swapped), WRITE_REFUSED);
+    }
+
+    /// An image the table does not name has **no session**, so it is refused in the dialect it spoke, writes **and reads** -- and however
+    /// many of them call, a named image is still served. (A first-come table would let them take its slot.)
+    #[test]
+    fn an_unnamed_sender_has_no_session_and_cannot_starve_a_named_one() {
+        let mut d = Disk::new();
+        let mut s = Storaged::with_policy(OPEN);
+        for img in 100..140u16 {
+            let who = ImageId(img);
+            assert_eq!(
+                call_as(&mut s, &mut d, who, READ_BEGIN, begin_words(1)).tag,
+                READ_ERR
+            );
+            assert_eq!(
+                call_as(&mut s, &mut d, who, READ_COMMIT, [0; 4]).tag,
+                READ_ERR
+            );
+            assert_eq!(
+                call_as(&mut s, &mut d, who, WRITE_BEGIN, begin_words(1)).tag,
+                WRITE_REFUSED
+            );
+            assert_eq!(
+                call_as(&mut s, &mut d, who, WRITE_CHUNK, [0; 4]).tag,
+                WRITE_REFUSED
+            );
+        }
+        // the control: the named image is served, so those refusals were the table's
+        assert!(read_all(&mut s, &mut d, 1).is_some());
+    }
+
+    /// **Negative case 3, the other half: one consultation point.** The table is read by `may_write` alone, and `may_write` is called from one
+    /// place. A second reader of `WRITE_POLICY`, or a second call of `may_write`, is a second place the answer can differ.
+    #[test]
+    fn the_policy_table_is_read_at_one_place() {
+        let src = crate_sources()
+            .into_iter()
+            .find(|(n, _)| n == "lib.rs")
+            .expect("lib.rs")
+            .1;
+        let lines = |needle: &str| {
+            src.lines()
+                .filter(|l| !l.trim_start().starts_with("//"))
+                .filter(|l| l.contains(needle))
+                .count()
+        };
+        // `fn may_write(` is its definition; exactly one other line calls it.
+        assert_eq!(
+            lines("may_write("),
+            2,
+            "may_write: its definition and one call"
+        );
+        // `WRITE_POLICY` is its definition and `Storaged::new`'s one use of it.
+        assert_eq!(
+            lines("WRITE_POLICY"),
+            2,
+            "WRITE_POLICY: its definition and one use"
+        );
+        // The control: the scan reads the file it is about.
+        assert!(src.contains("fn may_write("), "the scan read lib.rs");
     }
 
     // ── RFC-0.54-001 D5 / R6: one definition of the protocol ─────────────────
@@ -302,7 +847,7 @@ mod tests {
         let shared = shared_opcodes();
         assert_eq!(
             shared.len(),
-            13,
+            15,
             "the control: the shared module was read: {shared:?}"
         );
         let (lo, hi) = (

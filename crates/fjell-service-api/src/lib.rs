@@ -217,6 +217,15 @@ pub mod storaged {
     pub const READ_OK: usize = 0x20C;
     pub const READ_ERR: usize = 0x20D;
 
+    // ── Refusals the caller can act on (RFC-0.55-003 R1, R2) ─────────────────────────
+    /// `WRITE_BEGIN` refused: **this sender's image may not write that LBA** (or `storaged` has no
+    /// session left for it). Nothing is staged, and a `WRITE_COMMIT` that follows writes nothing.
+    pub const WRITE_REFUSED: usize = 0x20E;
+    /// `WRITE_CHUNK` or `WRITE_COMMIT` refused: **this sender has no `WRITE_BEGIN` staged** -- it never
+    /// sent one, its last was refused or already committed, or the one in flight is another sender's
+    /// and is none of its business (E-160).
+    pub const WRITE_NOT_STAGED: usize = 0x20F;
+
     // ── The write codec (RFC-0.42-003, closes E-105) ──────────────────────────────
     //
     // Both ends of the write protocol go through these functions: `init` encodes with

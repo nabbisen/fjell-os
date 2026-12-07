@@ -4,7 +4,7 @@ use fjell_abi::service::ImageId;
 use fjell_bootctl::Owner;
 use fjell_init::boot_control::{boot_control, handover, said, tell};
 use fjell_init::store_boot::{Storaged, boot_store, marker};
-use fjell_storaged::{BlockDevice, Session};
+use fjell_storaged::{BlockDevice, Storaged as Service, sender_identity};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
@@ -98,7 +98,7 @@ fn the_record_of_a_case_is_the_same_every_time() {
 
 /// A staged image in memory, behind `storaged`'s own session.
 pub(crate) struct Node {
-    pub(crate) session: Session,
+    pub(crate) session: Service,
     pub(crate) disk: Ram,
 }
 
@@ -117,9 +117,12 @@ impl BlockDevice for Ram {
 
 impl Storaged for Node {
     fn call(&mut self, label: usize, w: [usize; 4]) -> Option<(usize, [usize; 4])> {
-        let r = self
-            .session
-            .handle((label | (4 << 16), w[0], w[1], w[2], w[3]), &mut self.disk);
+        // This node is `init`'s end: the policy is asked about the image the kernel would attest.
+        let r = self.session.handle(
+            sender_identity(ImageId::INIT, 1),
+            (label | (4 << 16), w[0], w[1], w[2], w[3]),
+            &mut self.disk,
+        );
         Some((r.tag, r.words))
     }
 }
@@ -134,7 +137,7 @@ fn printed_over(case: &str) -> String {
         .map(|c| c.try_into().unwrap())
         .collect();
     let mut node = Node {
-        session: Session::new(),
+        session: Service::new(),
         disk: Ram(sectors),
     };
     let mut out = String::new();
@@ -207,7 +210,7 @@ fn boot_control_printed(case: Option<&str>, boots: u32) -> String {
     let mut out = String::new();
     for _ in 0..boots {
         let mut node = Node {
-            session: Session::new(),
+            session: Service::new(),
             disk,
         };
         let found = boot_control(&mut node, &mut out);

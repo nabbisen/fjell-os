@@ -1,8 +1,9 @@
-//! A disk in memory behind **`storaged`'s own `Session`**, not a fake of it: a change to either end of the protocol that the other does
+//! A disk in memory behind **`storaged`'s own service and its real write policy**, not a fake of either: a change to either end of the protocol that the other does
 //! not share fails in the tests that use this.
 
 use crate::store_boot::Storaged;
-use fjell_storaged::{BlockDevice, Session};
+use fjell_abi::service::ImageId;
+use fjell_storaged::{BlockDevice, Storaged as Service, sender_identity};
 use fjell_store_format::SECTOR_BYTES;
 use std::vec::Vec;
 
@@ -47,15 +48,18 @@ impl BlockDevice for Disk {
 
 /// `init`'s end calling `storaged`'s end.
 pub(crate) struct Rig {
-    pub session: Session,
+    pub session: Service,
     pub disk: Disk,
 }
 
 impl Storaged for Rig {
     fn call(&mut self, label: usize, w: [usize; 4]) -> Option<(usize, [usize; 4])> {
-        let r = self
-            .session
-            .handle((label | (4 << 16), w[0], w[1], w[2], w[3]), &mut self.disk);
+        // This rig is `init`: the kernel attests that sender, and the policy is asked about it.
+        let r = self.session.handle(
+            sender_identity(ImageId::INIT, 1),
+            (label | (4 << 16), w[0], w[1], w[2], w[3]),
+            &mut self.disk,
+        );
         Some((r.tag, r.words))
     }
 }
@@ -63,7 +67,7 @@ impl Storaged for Rig {
 impl Rig {
     pub fn blank() -> Self {
         Rig {
-            session: Session::new(),
+            session: Service::new(),
             disk: Disk {
                 sectors: std::vec![[0u8; SECTOR_BYTES]; 256],
                 io: Vec::new(),
@@ -76,7 +80,7 @@ impl Rig {
 
     /// The next power-on: a new session over the same sectors, and an empty record of what was asked of them.
     pub fn power_on(&mut self) {
-        self.session = Session::new();
+        self.session = Service::new();
         self.disk.io.clear();
     }
 

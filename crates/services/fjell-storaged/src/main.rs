@@ -86,7 +86,7 @@ const MMIO_SLOT: u16 = 34;
 const REGION_BASE: usize = 0x1000_1000;
 
 use fjell_cap::CapHandle;
-use fjell_storaged::{BlockDevice, Reply, SECTOR_BYTES, Session};
+use fjell_storaged::{BlockDevice, Reply, SECTOR_BYTES, Storaged};
 
 // ── MMIO helpers ──────────────────────────────────────────────────────────────
 #[inline(always)]
@@ -432,13 +432,14 @@ fn send_ready() {
 }
 
 /// Block until a call arrives on our endpoint.
-/// Returns (tag, w0, w1, w2, w3).
-fn recv_call() -> (usize, usize, usize, usize, usize) {
-    // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
-    // is a correct superset (also returns the sender identity, unused here).
+/// Returns the call (tag, w0, w1, w2, w3) and **the kernel-attested sender identity**, `sys_ipc_recv_msg`'s sixth value, as it came
+/// (`fjell_storaged::sender_image` decodes it). It was discarded here until RFC-0.55-003 (E-160), so every caller shared one session.
+fn recv_call() -> ((usize, usize, usize, usize, usize), usize) {
+    // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg` is a correct superset.
     match fjell_syscall::sys_ipc_recv_msg(EP_SLOT) {
-        Ok((tag, w0, w1, w2, w3, _sender)) => (tag, w0, w1, w2, w3),
-        Err(_) => (0, 0, 0, 0, 0),
+        Ok((tag, w0, w1, w2, w3, sender)) => ((tag, w0, w1, w2, w3), sender),
+        // No sender is attested for a failed receive: `0xFFFF << 16` is an image no table names, so it is refused.
+        Err(_) => ((0, 0, 0, 0, 0), 0xFFFF << 16),
     }
 }
 
@@ -622,16 +623,16 @@ pub extern "C" fn service_main() -> ! {
     send_ready();
     sys_debug_writeln("M6: storaged ready");
 
-    // RFC-0.54-001 D5: what a request means and what is replied is `fjell_storaged::Session`'s, over the opcodes and codec of
+    // RFC-0.54-001 D5: what a request means and what is replied is `fjell_storaged::Storaged`'s, over the opcodes and codec of
     // `fjell_service_api::storaged` -- the one definition both ends use, and the code the host tests run.
-    let mut session = Session::new();
+    let mut session = Storaged::new();
     let mut disk = Virtio { mmio, va, pa };
 
     loop {
         // `recv_call` returns (tag, w0, w1, w2, w3): four DATA words. This used to bind the
         // second to `_badge` and throw it away, so every field was read one word late (E-105,
         // RFC-0.42-003).
-        let recv = recv_call();
-        reply(session.handle(recv, &mut disk));
+        let (recv, sender) = recv_call();
+        reply(session.handle(sender, recv, &mut disk));
     }
 }

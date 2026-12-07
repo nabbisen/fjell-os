@@ -3,7 +3,7 @@ use crate::staged_disk::tests::{Blank, Node, Ram};
 use crate::staged_disk::{CASES, stage};
 use fjell_init::boot_control::boot_control;
 use fjell_init::store_boot::boot_store;
-use fjell_storaged::Session;
+use fjell_storaged::Storaged as Service;
 
 fn command_says(image: &Path) -> String {
     let mut out = String::new();
@@ -19,7 +19,7 @@ fn boot_reports(image: &Path) -> String {
         .map(|c| c.try_into().unwrap())
         .collect();
     let mut node = Node {
-        session: Session::new(),
+        session: Service::new(),
         disk: Ram(sectors),
     };
     let mut out = String::new();
