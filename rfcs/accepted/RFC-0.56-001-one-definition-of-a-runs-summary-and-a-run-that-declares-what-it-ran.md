@@ -1,6 +1,6 @@
 # RFC-0.56-001: One definition of a run's summary, and a run that declares what it ran against
 
-**Status:** Proposed
+**Status:** Accepted — accepted 2026-12-08
 **Milestone:** 0.56
 **Ships in:** 0.56
 **Written:** 2026-12-07, in the 0.55 line, at `3f968f5`

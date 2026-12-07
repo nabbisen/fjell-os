@@ -571,27 +571,36 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — 1 RFC
+## Accepted (accepted/) — 4 RFCs
+
+**The 0.56 line, accepted and awaiting implementation.** RFC-0.55-003 was accepted on 2026-12-05 and the
+three written for this line on 2026-12-08, the day after `0.55.0` shipped. None is promoted by filename:
+`rfc promote` selects on the declared `**Ships in:**` field (RFC-0.55-004), which is why RFC-0.55-003
+carries a 0.55 number and ships in 0.56.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
 | 0.55-003 | [The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner](./accepted/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot.md) | **0.56, its first line** (owner, 2026-12-05); written in the 0.55 line |
+| 0.56-001 | [One definition of a run's summary, and a run that declares what it ran against](./accepted/RFC-0.56-001-one-definition-of-a-runs-summary-and-a-run-that-declares-what-it-ran.md) | 0.56 |
+| 0.56-002 | [A citation a released record carries leads somewhere a reader can go](./accepted/RFC-0.56-002-a-citation-a-released-record-carries-leads-somewhere-a-reader-can-go.md) | 0.56 |
+| 0.56-003 | [The small items said plainly — an unread requirement, and a published remedy that cannot work](./accepted/RFC-0.56-003-the-small-items-said-plainly.md) | 0.56 |
+
+The line's entry point for the implementation model is
+[RFC-0.55-003's handoff](./handoffs/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot/implementation-handoff.md);
+the other three are reachable from it, and only that one has a handoff so far.
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
-## Proposed (proposed/) — 3 RFCs
+## Proposed (proposed/) — 1 RFC
 
-The 0.56 line's scoping, written in the 0.55 line and **not** promoted at the 0.55
-cut (RFC-0.55-004 selects by the declared `**Ships in:**` field, not the filename).
-0.56's first line is RFC-0.55-003, already accepted and listed above.
+Written in the 0.56 line and awaiting the owner's acceptance. Split out of RFC-0.56-003 rather than added
+to it, because its subject is neither small nor one rule.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
-| 0.56-001 | [One definition of a run's summary, and a run that declares what it ran against](./proposed/RFC-0.56-001-one-definition-of-a-runs-summary-and-a-run-that-declares-what-it-ran.md) | 0.56 |
-| 0.56-002 | [A citation a released record carries leads somewhere a reader can go](./proposed/RFC-0.56-002-a-citation-a-released-record-carries-leads-somewhere-a-reader-can-go.md) | 0.56 |
-| 0.56-003 | [The small items said plainly — an unread requirement, and a published remedy that cannot work](./proposed/RFC-0.56-003-the-small-items-said-plainly.md) | 0.56 |
+| 0.56-004 | [A procedure document does not get to assert what happened](./proposed/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md) | 0.56 |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 

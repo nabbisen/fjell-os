@@ -1,6 +1,6 @@
 # RFC-0.56-002: A citation a released record carries leads somewhere a reader can go
 
-**Status:** Proposed
+**Status:** Accepted — accepted 2026-12-08
 **Milestone:** 0.56
 **Ships in:** 0.56
 **Written:** 2026-12-07, in the 0.55 line, at `3f968f5`
