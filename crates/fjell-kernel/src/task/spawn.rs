@@ -438,16 +438,18 @@ fn spawn_with_lease(
                 );
             }
             // Slot `BOOTCTL_HEALTH_SEND_SLOT` (RFC-0.33-001 D8/D9):
-            // service-manager alone gets a SEND-only capability to
-            // `bootctl`'s dedicated endpoint, to deliver
-            // `tags::BOOT_HEALTH_OK` / `tags::BOOT_HEALTH_FAILED`.
+            // service-manager alone gets a capability to `bootctl`'s dedicated endpoint, to deliver
+            // `tags::BOOT_HEALTH_OK` / `tags::BOOT_HEALTH_FAILED` -- and since RFC-0.55-003 D5 a **CALL** one, not SEND: the verdict
+            // is answered (`BOOT_HEALTH_DECIDED` / `_HELD` / `_REFUSED`) and the answer is read, where the one-way send it replaces had
+            // its result thrown away. The one other message this slot carries, `BOOT_SERVICE_RESTARTED`, is a call too, so the
+            // capability is `CALL` and nothing more.
             if image_id == fjell_abi::service::ImageId::SERVICE_MANAGER {
                 cs.grant(
                     fjell_abi::service::BOOTCTL_HEALTH_SEND_SLOT as usize,
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: fjell_abi::service::BOOTCTL_EP_OBJECT,
-                        rights: CapRights::SEND,
+                        rights: CapRights::CALL,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,

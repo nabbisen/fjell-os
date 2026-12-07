@@ -93,6 +93,19 @@ pub mod tags {
     pub const BOOT_HANDOVER_ACCEPTED: usize = 0x07D;
     pub const BOOT_HANDOVER_REFUSED: usize = 0x07E;
     pub const BOOT_SHUTDOWN: usize = 0x07F;
+    // ── RFC-0.55-003 D5, R5: the health verdict is acknowledged ───────────────────────
+    //
+    // `BOOT_HEALTH_OK` / `BOOT_HEALTH_FAILED` are now **calls**, and `bootctl` answers with one of these three. Until this line the
+    // verdict was one-way, its result thrown away and its sender latched: a verdict `bootctl` could not act on -- because `init` had not yet
+    // told it what the boot found -- was lost, and nothing could learn that it had been. Which reply was sent is not decided by the sender's
+    // position in the boot order.
+    /// The block decided on the verdict (a confirmation, a rollback, or -- the last confirmed slot failing -- a deliberate no change).
+    pub const BOOT_HEALTH_DECIDED: usize = 0x080;
+    /// `bootctl` has **no block yet**, so it is holding the verdict and will apply it when `init` tells it what the boot found. Not lost.
+    pub const BOOT_HEALTH_HELD: usize = 0x081;
+    /// Not taken, and nothing will be done with it: the sender is not `service-manager`, there is no usable block and will not be one, the
+    /// block refused the verdict, or `bootctl` is already holding as many as it can. **The sender must say so**, not discard it.
+    pub const BOOT_HEALTH_REFUSED: usize = 0x082;
 
     // ── RFC v0.3-002 / RFC-0.35-001 R7: verifyd protocol ──────────────────────
     //
@@ -189,6 +202,120 @@ pub mod cap_broker {
             // Not even init, and not a sender who "matches" nothing: there is no record.
             for sender in [INIT, NEG_TEST, OTHER] {
                 assert!(!revoke_authorised(None, sender, INIT), "{sender}");
+            }
+        }
+    }
+}
+
+/// **What `service-manager` makes of `bootctl`'s answer to a health verdict** (RFC-0.55-003 D5, R5, negative case 6), where a host test can
+/// run it: the reply is read, and a refusal is *said*, never dropped.
+pub mod health {
+    use super::tags::{BOOT_HEALTH_DECIDED, BOOT_HEALTH_HELD, BOOT_HEALTH_REFUSED};
+
+    /// How the verdict was answered.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Ack {
+        /// `bootctl` decided on it.
+        Decided,
+        /// `bootctl` is holding it until it has a block. Not lost.
+        Held,
+        /// `bootctl` refused it, and will do nothing with it.
+        Refused,
+        /// The call itself failed: there was no reply to read.
+        NoReply,
+        /// A reply that is none of the three; the label is carried.
+        Unexpected(usize),
+    }
+
+    impl Ack {
+        /// Read a reply label (`None`: the call failed).
+        pub fn of(reply: Option<usize>) -> Ack {
+            match reply.map(|l| l & 0xFFFF) {
+                None => Ack::NoReply,
+                Some(l) if l == BOOT_HEALTH_DECIDED => Ack::Decided,
+                Some(l) if l == BOOT_HEALTH_HELD => Ack::Held,
+                Some(l) if l == BOOT_HEALTH_REFUSED => Ack::Refused,
+                Some(l) => Ack::Unexpected(l),
+            }
+        }
+
+        /// Whether the verdict is now in `bootctl`'s hands, to be acted on. **Anything else is a verdict nothing will act on**, and is
+        /// reported by whoever sent it.
+        pub fn taken(self) -> bool {
+            matches!(self, Ack::Decided | Ack::Held)
+        }
+
+        /// The line for the console, or `None` when `bootctl` decided and has said so itself.
+        pub fn said(self) -> Option<&'static str> {
+            (self != Ack::Decided).then(|| self.line())
+        }
+
+        /// The line that says how the verdict was answered.
+        pub fn line(self) -> &'static str {
+            match self {
+                Ack::Decided => "service-manager: bootctl decided on the health verdict",
+                Ack::Held => {
+                    "service-manager: bootctl is holding the health verdict until it is told what the boot found"
+                }
+                Ack::Refused => {
+                    "service-manager: bootctl REFUSED the health verdict; nothing will act on it"
+                }
+                Ack::NoReply => {
+                    "service-manager: the health verdict got no reply from bootctl; nothing is known to have acted on it"
+                }
+                Ack::Unexpected(_) => {
+                    "service-manager: bootctl answered the health verdict with a reply that is not one of its three"
+                }
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn each_of_the_three_replies_is_read_as_itself() {
+            assert_eq!(Ack::of(Some(BOOT_HEALTH_DECIDED)), Ack::Decided);
+            assert_eq!(Ack::of(Some(BOOT_HEALTH_HELD)), Ack::Held);
+            assert_eq!(Ack::of(Some(BOOT_HEALTH_REFUSED)), Ack::Refused);
+            // the high half of a reply label is not part of the tag
+            assert_eq!(Ack::of(Some(BOOT_HEALTH_REFUSED | (4 << 16))), Ack::Refused);
+        }
+
+        /// **Negative case 6, the sender's half.** A refusal, a call that got no reply and a reply nobody speaks are each *not taken*, and each
+        /// has a line to say -- a verdict that was thrown away is not told apart from one that was acted on by anything but this.
+        #[test]
+        fn a_refusal_is_not_taken_and_is_said() {
+            for (reply, taken) in [
+                (Some(BOOT_HEALTH_DECIDED), true),
+                (Some(BOOT_HEALTH_HELD), true),
+                (Some(BOOT_HEALTH_REFUSED), false),
+                (None, false),
+                (Some(0), false),
+                (Some(0xFFFF), false),
+            ] {
+                let ack = Ack::of(reply);
+                assert_eq!(ack.taken(), taken, "{reply:?}");
+                assert!(!ack.line().is_empty());
+                assert_eq!(ack.said().is_some(), ack != Ack::Decided, "{reply:?}");
+            }
+        }
+
+        #[test]
+        fn the_three_reply_tags_are_distinct_from_each_other_and_from_the_verdicts() {
+            use super::super::tags::*;
+            let all = [
+                BOOT_HEALTH_DECIDED,
+                BOOT_HEALTH_HELD,
+                BOOT_HEALTH_REFUSED,
+                BOOT_HEALTH_OK,
+                BOOT_HEALTH_FAILED,
+            ];
+            for (i, a) in all.iter().enumerate() {
+                for b in &all[i + 1..] {
+                    assert_ne!(a, b);
+                }
             }
         }
     }

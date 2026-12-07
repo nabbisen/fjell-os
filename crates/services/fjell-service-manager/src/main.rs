@@ -40,7 +40,7 @@
 //!   0  = own dedicated endpoint (`SERVICE_MANAGER_EP_OBJECT`) — receives
 //!        `SERVICE_READY` and `SM_REGISTER_REQUIRED`
 //!   29 = TaskControl cap (for sys_task_status fault checks)
-//!   `BOOTCTL_HEALTH_SEND_SLOT` = SEND cap to bootctl's endpoint (`spawn.rs`)
+//!   `BOOTCTL_HEALTH_SEND_SLOT` = CALL cap to bootctl's endpoint (`spawn.rs`; was SEND until RFC-0.55-003 D5)
 #![no_std]
 #![no_main]
 mod rt;
@@ -57,8 +57,8 @@ use fjell_service_api::restart::{
 };
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{
-    ipc_sender_image_id, sys_clock_now_ns, sys_debug_write, sys_debug_writeln, sys_ipc_recv_msg,
-    sys_ipc_send, sys_ipc_send_words, sys_task_kill, sys_task_spawn_leased, sys_task_start,
+    ipc_sender_image_id, sys_clock_now_ns, sys_debug_write, sys_debug_writeln, sys_ipc_call4,
+    sys_ipc_recv_msg, sys_ipc_send, sys_task_kill, sys_task_spawn_leased, sys_task_start,
     sys_task_status, sys_yield,
 };
 
@@ -123,6 +123,21 @@ fn relay_tag_for(sender_img: u16) -> Option<usize> {
     }
 }
 
+/// **Send a health verdict to `bootctl` and read what it answered** (RFC-0.55-003 D5, R5). Until this line it was a one-way send whose result
+/// was thrown away, so a verdict `bootctl` could not act on -- it had not yet been told what the boot found -- was lost and nothing could
+/// learn so. Now the reply is read (`fjell_service_api::health::Ack`, whose tests hold the reading), and any answer but *decided* is said:
+/// *held* is not a loss, and *refused*, *no reply* and an unknown reply are each a verdict nothing will act on, reported by name.
+fn report_health(verdict: usize) {
+    let ack = fjell_service_api::health::Ack::of(
+        sys_ipc_call4(BOOTCTL_HEALTH_SEND_SLOT, verdict, [0; 4])
+            .ok()
+            .map(|(label, _)| label),
+    );
+    if let Some(line) = ack.said() {
+        sys_debug_writeln(line);
+    }
+}
+
 /// Checks one entry for a fault not yet reported; if it is required, reports
 /// `BOOT_HEALTH_FAILED` to `bootctl` (once — `health_failed_sent` latches
 /// it). Shared by the periodic check and D9's post-registration poll burst,
@@ -161,7 +176,7 @@ fn check_fault_and_report(e: &mut ServiceEntry, health_failed_sent: &mut bool) -
     // must not drive a reset.
     if e.required && !*health_failed_sent {
         *health_failed_sent = true;
-        let _ = sys_ipc_send(BOOTCTL_HEALTH_SEND_SLOT, tags::BOOT_HEALTH_FAILED);
+        report_health(tags::BOOT_HEALTH_FAILED);
     }
     // RFC-0.49-001 D1: **read, report, destroy** -- in that order. The verdict was read above (`sys_task_status`) and reported
     // above, so destroying the task loses nothing; and a faulted task that is never destroyed holds its slot for the rest of
@@ -240,11 +255,16 @@ fn attempt_restart(e: &mut ServiceEntry) {
                 None => sys_debug_writeln("unknown: no clock)"),
             }
             // Beside the verdict, never in place of it: the count to `bootctl` (D9/D11c). Word 0: the image. Word 1: restart | budget << 16.
-            let _ = sys_ipc_send_words(
+            // A report, not a verdict: `bootctl` records it and decides nothing on it, so there is no answer to act on (its reply is `0`).
+            let _ = sys_ipc_call4(
                 BOOTCTL_HEALTH_SEND_SLOT,
                 tags::BOOT_SERVICE_RESTARTED,
-                e.image_id as usize,
-                (e.restart.restarts as usize) | ((POLICY.budget as usize) << 16),
+                [
+                    e.image_id as usize,
+                    (e.restart.restarts as usize) | ((POLICY.budget as usize) << 16),
+                    0,
+                    0,
+                ],
             );
         }
         Err(err) => match RestartRefusal::from_spawn_error(err) {
@@ -522,7 +542,7 @@ pub extern "C" fn service_main() -> ! {
                         // the 8 opportunistic READYs it does not depend on).
                         if !health_ok_sent && !health_failed_sent {
                             health_ok_sent = true;
-                            let _ = sys_ipc_send(BOOTCTL_HEALTH_SEND_SLOT, tags::BOOT_HEALTH_OK);
+                            report_health(tags::BOOT_HEALTH_OK);
                         }
                     }
 

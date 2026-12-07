@@ -16,7 +16,7 @@ use std::vec::Vec;
 type Sector = [u8; SECTOR_BYTES];
 
 /// A disk that records the order of writes and can fail or **tear** one (half the new bytes, half the old: a checksum that no longer holds).
-struct Disk {
+pub(crate) struct Disk {
     sectors: Vec<Sector>,
     writes: Vec<u64>,
     /// The n-th write (0-based): fail, writing nothing.
@@ -36,7 +36,7 @@ impl Disk {
     }
 
     /// What `init` leaves: both mirrors holding `block`.
-    fn seeded(block: &BootControlBlock) -> Self {
+    pub(crate) fn seeded(block: &BootControlBlock) -> Self {
         let mut d = Disk::blank();
         let mut sector = [0u8; SECTOR_BYTES];
         sector[..BCB_BYTES_].copy_from_slice(&block.encode());
@@ -45,7 +45,7 @@ impl Disk {
         d
     }
 
-    fn selection(&self) -> BcbDiskSelection {
+    pub(crate) fn selection(&self) -> BcbDiskSelection {
         select_bcb_sectors(
             Some(&self.sectors[LBA_A as usize]),
             Some(&self.sectors[LBA_B as usize]),
@@ -79,14 +79,14 @@ impl BlockDevice for Disk {
 }
 
 /// `storaged`, called as `image` (a task id that is not the image id, as the kernel attests it).
-struct Service(Storaged);
+pub(crate) struct Service(Storaged);
 
 impl Service {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Service(Storaged::new())
     }
 
-    fn call<'a>(
+    pub(crate) fn call<'a>(
         &'a mut self,
         disk: &'a mut Disk,
         image: ImageId,

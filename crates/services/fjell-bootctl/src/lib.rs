@@ -24,7 +24,9 @@ use core::fmt::Write;
 use fjell_abi::service::ImageId;
 use fjell_service_api::chunked::Reassembler;
 use fjell_service_api::tags;
-use fjell_upgrade_format::{BootControlBlock, BootError, BootHandover, HANDOVER_BYTES};
+use fjell_upgrade_format::{
+    BootControlBlock, BootError, BootHandover, HANDOVER_BYTES, HealthVerdict,
+};
 
 pub mod write_back;
 
@@ -59,10 +61,38 @@ impl NoBlock {
     }
 }
 
+/// What `bootctl` did with a health verdict (RFC-0.55-003 D5, R5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Health {
+    /// There is no block **yet**: the verdict is held, and applied -- in the order it arrived -- when `init` tells `bootctl` what the boot
+    /// found. It is not lost, which a one-way send that `bootctl` refused was (RFC-0.55-001 A2-3).
+    Held,
+    /// The block decided on it.
+    Decided(HealthVerdict),
+    /// Not taken, and nothing will be done with it.
+    Refused(HealthRefusal),
+}
+
+/// Why a health verdict was refused for good.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HealthRefusal {
+    /// There is no block and there will not be one: `init` found no usable mirror, or the block it handed over refuses the boot.
+    NoBlock(NoBlock),
+    /// The block refused the verdict (confirming a slot that has not booted, or one that failed).
+    Block(BootError),
+    /// `bootctl` is already holding as many verdicts as `service-manager` sends before the handover.
+    HeldFull,
+}
+
+/// How many verdicts are held before the handover: `service-manager` sends at most one of each kind and latches both, so two.
+const HELD_VERDICTS: usize = 2;
+
 /// The owner's block, or why it has none.
 pub struct Owner {
     held: Result<BootControlBlock, NoBlock>,
     incoming: Reassembler<HANDOVER_BYTES>,
+    /// Verdicts that arrived before there was a block, in order.
+    waiting: [Option<bool>; HELD_VERDICTS],
 }
 
 impl Default for Owner {
@@ -76,7 +106,34 @@ impl Owner {
         Owner {
             held: Err(NoBlock::NotTold),
             incoming: Reassembler::new(),
+            waiting: [None; HELD_VERDICTS],
         }
+    }
+
+    /// A health verdict (`healthy`: the boot met its target). **With a block, the block decides. Without one *yet*, the verdict is held**
+    /// rather than refused: it is applied by [`Owner::take_waiting`]'s caller once the handover has been accepted. Without one for good, it is
+    /// refused, and the sender is told so.
+    pub fn health(&mut self, healthy: bool) -> Health {
+        match &mut self.held {
+            Ok(block) => match block.apply_health(healthy) {
+                Ok(verdict) => Health::Decided(verdict),
+                Err(e) => Health::Refused(HealthRefusal::Block(e)),
+            },
+            Err(NoBlock::NotTold) => match self.waiting.iter_mut().find(|w| w.is_none()) {
+                Some(slot) => {
+                    *slot = Some(healthy);
+                    Health::Held
+                }
+                None => Health::Refused(HealthRefusal::HeldFull),
+            },
+            Err(why) => Health::Refused(HealthRefusal::NoBlock(*why)),
+        }
+    }
+
+    /// The verdicts that arrived before the block did, in the order they arrived; they are removed. **Call it once the handover is
+    /// accepted** and apply each through [`Owner::health`], so a held verdict and a live one take the same path.
+    pub fn take_waiting(&mut self) -> [Option<bool>; HELD_VERDICTS] {
+        core::mem::replace(&mut self.waiting, [None; HELD_VERDICTS])
     }
 
     /// The block to decide with. Nothing else gives one.
@@ -197,5 +254,7 @@ impl Owner {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_health;
 #[cfg(test)]
 mod tests_write_back;

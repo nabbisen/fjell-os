@@ -216,12 +216,16 @@ pub const INIT_BOOTCTL_CALL_SLOT: u32 = 11;
 pub const BOOTCTL_STORAGED_CALL_SLOT: u32 = 2;
 
 /// The CSpace slot installed only in `service-manager`'s own CSpace, pointing
-/// at `BOOTCTL_EP_OBJECT` with SEND rights, used to deliver
+/// at `BOOTCTL_EP_OBJECT` with **CALL** rights (RFC-0.55-003 D5; it was SEND until then), used to deliver
 /// `tags::BOOT_HEALTH_OK` / `tags::BOOT_HEALTH_FAILED`. `bootctl` checks the
 /// sender's kernel-attested image id against `ImageId::SERVICE_MANAGER`, not
 /// this slot's existence alone, so another holder of a capability on this
 /// endpoint (`init`, [`INIT_BOOTCTL_CALL_SLOT`]; `neg-test`) cannot report
 /// health.
+///
+/// **The name says SEND and the capability is CALL**: the verdict is answered now, and the answer is read. The constant keeps its name
+/// because renaming it is a *Removed* item on the stable surface (`abi-snapshot`), which is the architect's to rule and not an
+/// implementation detail of D5.
 pub const BOOTCTL_HEALTH_SEND_SLOT: u32 = 22;
 
 // ── RFC-0.34-001 D8: presentations that ask, and their endpoints ──────────────

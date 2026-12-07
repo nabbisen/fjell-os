@@ -34,7 +34,7 @@
 mod rt;
 
 use core::fmt::Write;
-use fjell_bootctl::Owner;
+use fjell_bootctl::{Health, HealthRefusal, Owner};
 use fjell_cap::CapHandle;
 use fjell_service_api::tags;
 use fjell_syscall::{
@@ -104,6 +104,80 @@ fn put_dec(mut n: u64) {
     sys_debug_write(core::str::from_utf8(&buf[i..]).unwrap_or("?"));
 }
 
+/// A health verdict, applied, written back and answered. `live` is true for a call -- the caller is blocked on the answer -- and false
+/// when a verdict that was held is being applied now, which has no caller left to answer.
+///
+/// A confirmation is written back **before** it is answered, so `DECIDED` on a confirmation means the block on the disk says so. A rollback
+/// is answered **before** the machine resets, because the reset does not return.
+fn health(owner: &mut Owner, healthy: bool, live: bool) {
+    let answer = |tag: usize| {
+        if live {
+            let _ = sys_ipc_reply(tag);
+        }
+    };
+    match owner.health(healthy) {
+        Health::Held => {
+            sys_debug_writeln(
+                "bootctl: health verdict before the handover: held until init tells bootctl what the boot found",
+            );
+            answer(tags::BOOT_HEALTH_HELD);
+        }
+        Health::Refused(why) => {
+            match why {
+                HealthRefusal::NoBlock(none) => none.refuse("health report", &mut Console),
+                HealthRefusal::Block(_) => {
+                    sys_debug_writeln("bootctl: health report refused by the block")
+                }
+                HealthRefusal::HeldFull => sys_debug_writeln(
+                    "bootctl: health report refused: as many are held as service-manager sends",
+                ),
+            }
+            answer(tags::BOOT_HEALTH_REFUSED);
+        }
+        Health::Decided(HealthVerdict::Confirmed) => {
+            sys_debug_writeln("bootctl: health passed; active slot confirmed");
+            if let Ok(bcb) = owner.block() {
+                write_back(bcb);
+            }
+            answer(tags::BOOT_HEALTH_DECIDED);
+        }
+        Health::Decided(HealthVerdict::NoFallback) => {
+            // The failing slot is the last confirmed one. A reset would change nothing, and the block is unchanged -- nothing to write:
+            // report it, do not reset.
+            sys_debug_writeln(
+                "bootctl: health FAILED on the last confirmed slot; no fallback, not resetting",
+            );
+            // RFC-0.35-001 R7: the real, deciding verdict -- the active slot's `confirmed` bit was never set. This is the reachable
+            // case in a fresh block (`health-fail`'s own tier); `MustRollBack` below is the other.
+            sys_debug_writeln(
+                fjell_service_api::negative_markers::UPGRADE_HEALTH_FAILURE_NOT_CONFIRMED,
+            );
+            answer(tags::BOOT_HEALTH_DECIDED);
+        }
+        Health::Decided(HealthVerdict::MustRollBack) => {
+            sys_debug_writeln("bootctl: health FAILED; rolling back");
+            // Also "not confirmed" -- named for completeness, not reachable in any committed tier today (no line stages a second
+            // candidate yet; health-fail's own tier explains why NoFallback is the one this project can demonstrate).
+            sys_debug_writeln(
+                fjell_service_api::negative_markers::UPGRADE_HEALTH_FAILURE_NOT_CONFIRMED,
+            );
+            answer(tags::BOOT_HEALTH_DECIDED);
+            if let Ok(bcb) = owner.block() {
+                let _ = bcb.reboot();
+                // The rolled-back block -- the failed candidate marked, the last confirmed slot active -- is on the disk before the
+                // machine resets, so the next boot decides with it. It is written after `reboot`, not after the failure alone: a block
+                // that says *the active slot failed* and has not yet rolled back is not one a boot can start from.
+                write_back(bcb);
+            }
+            // RFC-0.33-001 D8: the dispatch arm and the Reboot capability both exist, so this resets the machine -- it does not return
+            // on success. The `loop` below is reached only if the device did not do what it is documented to do
+            // (`sys_platform_reboot`'s own doc comment), which the caller cannot repair by retrying.
+            let _ = sys_reboot(CapHandle(SLOT_REBOOT), 0);
+            loop {}
+        }
+    }
+}
+
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
 #[unsafe(no_mangle)]
 pub extern "C" fn service_main() -> ! {
@@ -156,17 +230,24 @@ pub extern "C" fn service_main() -> ! {
                 write_back(bcb);
             }
             let _ = sys_ipc_reply(reply);
+            // A health verdict that arrived before this handover was held, not lost (RFC-0.55-003 R5, RFC-0.55-001 A2-3): it is applied
+            // now, in the order it arrived, on the path a live one takes -- after `init` has been answered, because nothing here is
+            // `init`'s to wait for, and a rollback that resets the machine must not strand it mid-call.
+            if reply == tags::BOOT_HANDOVER_ACCEPTED {
+                for healthy in owner.take_waiting().into_iter().flatten() {
+                    health(&mut owner, healthy, false);
+                }
+            }
             continue;
         }
         if label == (tags::BOOT_SHUTDOWN & 0xFFFF) {
             let _ = sys_ipc_reply(0);
             sys_exit(0);
         }
-        // BOOT_HEALTH_OK / BOOT_HEALTH_FAILED carry the verdict in the label
-        // itself, not in a data word: a one-way `sys_ipc_send` cannot carry
-        // one (see `tags::BOOT_HEALTH_OK`'s doc comment for why the earlier
-        // single-tag-plus-word design never worked). Checked before the
-        // per-tag `match` below so both labels share one arm.
+        // BOOT_HEALTH_OK / BOOT_HEALTH_FAILED carry the verdict in the label itself, not in a data word (see `tags::BOOT_HEALTH_OK`'s
+        // doc comment). Since RFC-0.55-003 (D5, R5) they are **calls**, and the reply says what became of the verdict: `BOOT_HEALTH_DECIDED`,
+        // `BOOT_HEALTH_HELD` (no block yet; applied when `init` tells us) or `BOOT_HEALTH_REFUSED`. Nothing is answered `0` or `usize::MAX`
+        // any more: a sender that cannot tell a verdict that was acted on from one that was thrown away is the fault this closes.
         let health_report = match label {
             l if l == (tags::BOOT_HEALTH_OK & 0xFFFF) => Some(true),
             l if l == (tags::BOOT_HEALTH_FAILED & 0xFFFF) => Some(false),
@@ -180,12 +261,14 @@ pub extern "C" fn service_main() -> ! {
             sys_debug_writeln(
                 "bootctl: health report from a sender other than service-manager: refused",
             );
-            let _ = sys_ipc_reply(usize::MAX);
+            let _ = sys_ipc_reply(tags::BOOT_HEALTH_REFUSED);
             continue;
         }
-        let request = if health_report.is_some() {
-            "health report"
-        } else if label == (tags::BOOT_PENDING_QUERY & 0xFFFF) {
+        if let Some(healthy) = health_report {
+            health(&mut owner, healthy, true);
+            continue;
+        }
+        let request = if label == (tags::BOOT_PENDING_QUERY & 0xFFFF) {
             "state query"
         } else if label == (tags::BOOT_PROBE_ACTIVE_SLOT_WRITE & 0xFFFF) {
             "candidate-set probe"
@@ -202,62 +285,6 @@ pub extern "C" fn service_main() -> ! {
                 continue;
             }
         };
-        if let Some(healthy) = health_report {
-            match bcb.apply_health(healthy) {
-                Ok(HealthVerdict::Confirmed) => {
-                    sys_debug_writeln("bootctl: health passed; active slot confirmed");
-                    write_back(bcb);
-                    let _ = sys_ipc_reply(0);
-                }
-                Ok(HealthVerdict::NoFallback) => {
-                    // The failing slot is the last confirmed one. A reset
-                    // would change nothing and, with no persisted try
-                    // counter, would repeat: report it, do not reset.
-                    sys_debug_writeln(
-                        "bootctl: health FAILED on the last confirmed slot; no fallback, not resetting",
-                    );
-                    // RFC-0.35-001 R7: the real, deciding verdict — the
-                    // active slot's `confirmed` bit was never set. This is
-                    // the reachable case in a fresh block (`health-fail`'s
-                    // own tier); `MustRollBack` below is the other.
-                    sys_debug_writeln(
-                        fjell_service_api::negative_markers::UPGRADE_HEALTH_FAILURE_NOT_CONFIRMED,
-                    );
-                    let _ = sys_ipc_reply(usize::MAX);
-                }
-                Ok(HealthVerdict::MustRollBack) => {
-                    sys_debug_writeln("bootctl: health FAILED; rolling back");
-                    // Also "not confirmed" — named for completeness, not
-                    // reachable in any committed tier today (no line stages
-                    // a second candidate yet; health-fail's own tier
-                    // explains why NoFallback is the one this project can
-                    // demonstrate).
-                    sys_debug_writeln(
-                        fjell_service_api::negative_markers::UPGRADE_HEALTH_FAILURE_NOT_CONFIRMED,
-                    );
-                    let _ = sys_ipc_reply(0);
-                    let _ = bcb.reboot();
-                    // The rolled-back block -- the failed candidate marked, the last confirmed slot active -- is on the disk
-                    // before the machine resets, so the next boot decides with it. It is written after `reboot`, not after the
-                    // failure alone: a block that says *the active slot failed* and has not yet rolled back is not one a boot
-                    // can start from.
-                    write_back(bcb);
-                    // RFC-0.33-001 D8: the dispatch arm and the Reboot
-                    // capability both now exist, so this resets the machine —
-                    // it does not return on success. The `loop` below is
-                    // reached only if the device did not do what it is
-                    // documented to do (`sys_platform_reboot`'s own doc
-                    // comment), which the caller cannot repair by retrying.
-                    let _ = sys_reboot(CapHandle(SLOT_REBOOT), 0);
-                    loop {}
-                }
-                Err(_) => {
-                    sys_debug_writeln("bootctl: health report refused by the block");
-                    let _ = sys_ipc_reply(usize::MAX);
-                }
-            }
-            continue;
-        }
         match label {
             l if l == (tags::BOOT_PENDING_QUERY & 0xFFFF) => {
                 let _ = sys_ipc_reply(tags::BOOT_STATE_REPLY | (state_word(bcb) << 16));
