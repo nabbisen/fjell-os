@@ -234,8 +234,13 @@ cargo xtask verify-bundle-sig \
 
 **Then attach the archive and its signature to the Release the tag created** — the one thing the workflow cannot do, because
 the signature did not exist when the tag was pushed: `gh release upload <version> fjell-os-v<version>.tar.gz
-fjell-os-v<version>.tar.gz.sig`. *(Not run: there is no Release to attach to until the first real tag fires, so this line is
-exercised for the first time at the 0.48.0 cut and the release record says what happened. The verification above **is** run.)*
+fjell-os-v<version>.tar.gz.sig`. *(**Still not run, and the earlier note here predicted otherwise.** It said this line was
+*"exercised for the first time at the 0.48.0 cut"*; measured at the 0.55.0 cut, the Releases `0.48.0`-`0.54.0` each carry
+**0 assets**, so the attach has never been performed at any cut — a prediction left standing for seven releases as though it
+were a record. It is not run because the release key is **offline by design**, which is the property `v0-release-cycle.md`
+gives as the reason the workflow must not attach a signed archive with a CI-held key: signing is therefore the owner's step
+and not the cutter's. Do not read a Release with no assets as a cut that skipped something. The verification above **is**
+run.)*
 
 *Run verbatim at 0.47 against the real archive (`fjell-os-v0.46.0.tar.gz`, 5.9 MB) with a
 throwaway key, because the release key is offline: `sign-bundle` printed exactly the line above and
