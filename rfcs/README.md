@@ -581,9 +581,19 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Proposed (proposed/) — none
+## Proposed (proposed/) — 3 RFCs
 
-Nothing is proposed. `proposed/README.md` keeps the folder in a fresh clone.
+The 0.56 line's scoping, written in the 0.55 line and **not** promoted at the 0.55
+cut (RFC-0.55-004 selects by the declared `**Ships in:**` field, not the filename).
+0.56's first line is RFC-0.55-003, already accepted and listed above.
+
+| RFC | Title | Milestone |
+|-----|-------|-----------|
+| 0.56-001 | [One definition of a run's summary, and a run that declares what it ran against](./proposed/RFC-0.56-001-one-definition-of-a-runs-summary-and-a-run-that-declares-what-it-ran.md) | 0.56 |
+| 0.56-002 | [A citation a released record carries leads somewhere a reader can go](./proposed/RFC-0.56-002-a-citation-a-released-record-carries-leads-somewhere-a-reader-can-go.md) | 0.56 |
+| 0.56-003 | [The small items said plainly — an unread requirement, and a published remedy that cannot work](./proposed/RFC-0.56-003-the-small-items-said-plainly.md) | 0.56 |
+
+`proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 

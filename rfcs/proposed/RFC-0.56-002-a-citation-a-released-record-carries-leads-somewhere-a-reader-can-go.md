@@ -1,0 +1,140 @@
+# RFC-0.56-002: A citation a released record carries leads somewhere a reader can go
+
+**Status:** Proposed
+**Milestone:** 0.56
+**Ships in:** 0.56
+**Written:** 2026-12-07, in the 0.55 line, at `3f968f5`
+**Author:** architect
+**Errata:** this RFC resolves no register entry.
+
+**Context, not a claim.** **E-026** — *no QEMU evidence this project cites has ever been committed with
+the document citing it* — is the **same class**: found 2026-08 and settled by RFC-0.27-004, it has
+reappeared twice in the release machinery since. This line may warrant its own filing; **whether it is
+filed, and at what status, is the owner's.** The architect does not file an erratum against a field the
+architect introduced one day earlier without the owner seeing the finding first.
+
+`0.55.0` introduced `**Cut review:**` so that a release record names who reviewed its cut. The field works
+and the check is honest about its limits. The **record** is not yet: the one new provenance field in the
+project's most carefully written document names a file that does not exist in the tree the record is
+published in, and the trust report does the same thing one artefact over.
+
+## What is true now, measured
+
+Read at the file on 2026-12-07 at `3f968f5`, before this document was written.
+
+1. **The field's value is checked for shape and never resolved.**
+   `tools/fjell-consistency-check/src/cut_review.rs`: `FLOOR = "0.55.0"` (`:43`), `FIELD = "**Cut
+   review:**"` (`:46`). Its module doc says so itself (`:33-36`): it *"checks that a record **names a
+   reviewer**, never that the review found anything"*, it *"**cannot verify that the named party is
+   independent**"*, and *"it cannot read the path, which is normally under the ignored `.git-exclude/` and
+   so absent from a fresh clone"*. **The instrument is not the defect. It is the only honest party here.**
+2. **The published value names a path outside the published tree.** `releases/0.55.0.md:11` is
+   `**Cut review:** .git-exclude/reviewed/review-record-0.55.0-candidate.md`. `.gitignore:63` is
+   `/.git-exclude/` — the whole directory, under the comment `# Custom` at `:62`.
+3. **So nothing distinguishes a real citation from a typo.** Both pass. A reader who follows the path
+   finds nothing; a reader who cannot follow it has been shown something shaped exactly like evidence.
+4. **The cited record holds nothing that needs to be private.** 151 lines. Its header names the reviewer,
+   the date, the two reviewed commits, the producer, the review request and the verdict; its body is a
+   table of claims, each with the command or the file that settled it. The project already publishes this
+   kind of material: `releases/0.55.0.md` carries a section headed *What the architect got wrong, and who
+   caught it*.
+5. **It is outside the tree by inheritance, not by a recorded decision.** `.git-exclude/` holds the role
+   source and the review requests — working material belonging to a party — and review records were put
+   beside them. No document in the tree states a reason for review records specifically; the cycle
+   document and the handoff describe the field's *shape* (`v0-release-cycle.md:801`,
+   `release-handoff.md:454`) and never say the target is unpublishable.
+6. **The review it names happened in the tree, and the record already cites it reachably.**
+   `releases/0.55.0.md:15-16` names the candidate `067a26a`, the review `d342a97`, the corrections
+   `1abf437` and the acceptance `7fa43fb` — four citations any reader can resolve with `git show`. **The
+   field names the one artefact of the five that a reader cannot open.**
+7. **The reviewer who wrote it said so at the time.** The cited record's own header: *"the path
+   `releases/0.55.0.md` will carry is one a reader of the published tree cannot open; the record should
+   say so in a sentence beside the field, since the field itself admits nothing but a path."* That sentence
+   was not written into the record. **That omission is the architect's, at this cut.**
+8. **The second instance, in a tracked and published file.** `releases/trust-report.txt:91` reads `Latest
+   full test-all run: 20261206-152218` and `:92` gives that run's coverage. The run is a directory under
+   `tests/runs/`, gitignored at `.gitignore:57` — whose own comment reads *"tests/evidence/ is the place a
+   run's output is kept deliberately (RFC-0.27-004); tests/runs/ is not, and never was."* Line `:97` then
+   reads `QEMU smoke   : see last test-all run for live verdicts` — an instruction to open something the
+   tree does not contain.
+9. **This class has been found, named and closed once already.** **E-026**, CLOSED by RFC-0.27-004, which
+   created `tests/evidence/` — *"the one place in this project's tree where a QEMU serial log is
+   deliberately committed — because a document cited it, not because a run happened to produce it"* — and
+   `cargo xtask evidence promote`, *"a deliberate act with required arguments… no code path from
+   `test-all` or `release-rehearsal` that populates this directory as a side effect"*
+   (`tests/evidence/README.md`). **The precedent and a working tool shape both exist**; fifteen files are
+   published that way today.
+10. **Cut reviews are a small, separable population.** `.git-exclude/reviewed/` holds **186** files,
+    almost all reviews of *implementation* work within a line. Those about a cut are **seventeen**: fifteen
+    files for the twelve cuts `0.30.0`–`0.41.0` (`0.40.0` and `0.41.0` each carry an extra round), one
+    `0.50-pre-cut`, and this cut's candidate record. `v1-limitations.md:1281` already records the
+    `0.30.0`–`0.41.0` / `0.42.0`–`0.54.0` split.
+
+## Why this fails the project's design bar
+
+*APIs and UI/UX for users not to be confused or misunderstand.* A bare path in a provenance block is a
+citation; a reader is entitled to read it as one. The field was introduced to make the state of a cut
+**legible**, and in its first exercise it is legible only to the two people who already know the answer.
+That is the failure mode the field exists to prevent, one level up.
+
+And the long-run clause: the honest alternative is cheap *now* — twelve historical records, one per cut,
+and a review whose content is already of a kind this project publishes. It gets more expensive every cut
+that adds a record pointing somewhere a reader cannot go.
+
+## The decisions
+
+**D1 — The rule, one sentence, two instances.** *A provenance citation in a released document resolves in
+the tree that document is published in — or the document states, in the same place, that it does not and
+why.* Everything below is that rule applied.
+
+**D2 — Cut review records are published in the tree.** They move to `releases/reviews/<version>-<round>.md`
+(the round names the candidate, corrections or acceptance pass, as this cut's three rounds did) and are
+committed at the cut, by the reviewer, in the cut's own commits. **Role instructions and review *requests*
+stay in `.git-exclude/`**: a request is working material addressed to a party, a cut review is evidence
+about a release. The other ~169 files, reviews of work within a line, are unaffected and stay where they are.
+
+*Recommended, and the owner's to overrule.* Two alternatives were weighed. **(a) A digest instead of a
+path**: the field carries the review's SHA-256, so a typo cannot pass and the cited text cannot be edited
+after the fact. It is strictly better than today and still leaves the reader unable to read the review —
+verifiable by the owner alone. **(b) Say it plainly and change nothing else**: the record states that cut
+reviews are private and the field is an internal pointer. Honest, and it keeps a workaround in the
+architecture by writing it down, which this project's bar rejects. D2 removes the defect at its cause; if
+the owner rules that cut reviews stay private, **(b) is the correct fallback and D3 still applies**.
+
+**D3 — `cut-review` resolves the value, and reports rather than guesses.** When the path is in the tree, the
+check resolves it and says so. When the value names a path the tree does not contain, the check does **not**
+fail for absence — it requires the record to carry a stated reason beside the field, and **fails the record
+that carries none**. A clean clone then passes because the citation resolves, not because nothing looked.
+
+**D4 — `releases/trust-report.txt` §6 cites what it publishes.** The summary of the run §6 names is
+promoted into the tree at the cut, in RFC-0.27-004's shape — a deliberate act, a provenance file beside it,
+no automatic path from `test-all` — so the figures §6 prints can be recomputed by a reader. The
+`see last test-all run for live verdicts` line either prints the verdicts or says they are not published.
+This is also what makes RFC-0.56-001's D4 comparison checkable from outside.
+
+**D5 — Forward only, and nothing released is rewritten.** `0.55.0` is published; it is not edited and its
+field is not retargeted. The floor for D2–D4 is `0.56.0`. Whether the twelve historical cut reviews are
+published as history is a separate question and **not** part of this line.
+
+## What this does not do, so a green is not over-read
+
+* **It does not make a review independent.** `cut_review.rs:34` already says the check cannot verify that,
+  and publishing the review does not change it. What publication buys is that a reader can judge whether
+  the review *did anything* — which is the thing `0.42.0`–`0.54.0` could not be judged on.
+* **It does not publish `tests/runs/`.** 370 summaries, and the gitignore's stated reason stands. D4
+  promotes the one run a release cites, exactly as `tests/evidence/` promotes the one log a document cites.
+* **It does not stop a cutter inventing a path.** D3 makes an unresolvable path cost a written reason; it
+  is not a proof, for the same reason `none` is priced rather than forbidden (RFC-0.55-005 D-R3).
+
+## Acceptance criteria
+
+1. The `0.56.0` record's `**Cut review:**` value resolves **in the clean clone of §1 step 16** — the file
+   opened in that clone, and the opening recorded as item 9's evidence.
+2. A record whose field names a path absent from the tree and carries no stated reason **fails**
+   `cut-review`, demonstrated against a constructed record, with the failure text quoted.
+3. A record whose field names such a path *and* carries the stated reason passes, and the PASS line says
+   which of the two cases it saw.
+4. `cargo xtask consistency-check --all` green, and the clean clone green — with the control that the
+   pass is now *resolution*, not *shape*, shown by test 2 failing where today's check passes.
+5. §6's cited run summary is in the tree, parses, and its figures equal the line §6 prints.
+6. `0.55.0.md` is unchanged.
