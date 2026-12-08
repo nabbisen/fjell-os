@@ -432,6 +432,9 @@ struct RunsRead {
     /// **Every** summary that could not be read as one, as `(run, refusal)` -- not only the newest: a release's own run left truncated
     /// behind a later partial one must not pass unmentioned.
     refused: Vec<(String, String)>,
+    /// The newest run that ran all of its own tiers and is **stale** against this tree (D5), wherever it sits: it is the run that would
+    /// have been cited, so a later partial run must not be the only thing said about why there is none.
+    newest_stale: Option<(String, String)>,
     /// The newest directory and what it was, when it is **not** the chosen one: the run a reader would otherwise assume was cited.
     newest_not_cited: Option<(String, String)>,
 }
@@ -459,6 +462,9 @@ fn latest_full_run(dir: &Path, tree_planned: &[String]) -> RunsRead {
             }
             Reading::Judged(j) => {
                 out.pre_schema += usize::from(matches!(j, Judgement::PreSchema { .. }));
+                if matches!(j, Judgement::Stale { .. }) && out.newest_stale.is_none() {
+                    out.newest_stale = Some((name.clone(), j.said()));
+                }
                 j.said()
             }
             Reading::Refused(why) => {
@@ -515,6 +521,14 @@ fn ci_run_lines(dir: &Path, tree_planned: &Result<Vec<String>, String>) -> Strin
         s.push_str(&format!(
             "  The newest run directory, {newest}, is not cited: {why}\n"
         ));
+    }
+    if let Some((run, why)) = &found.newest_stale
+        && found
+            .newest_not_cited
+            .as_ref()
+            .is_none_or(|(n, _)| n != run)
+    {
+        s.push_str(&format!("  Run {run} is not cited: {why}\n"));
     }
     for (_, why) in &found.refused {
         s.push_str(&format!("  Not cited: {why}\n"));
@@ -941,6 +955,37 @@ mod tests {
             ),
             "{none}"
         );
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// **D5 behind a newer partial run.** The evidence a release would have used has gone stale (a tier was added since), and a `--no-qemu`
+    /// run sits on top of it: the stale run is still named, with the difference.
+    #[test]
+    fn a_stale_full_run_is_named_even_behind_a_newer_partial_one() {
+        let d = runs_dir(
+            "stale-buried",
+            &[
+                ("20261206-000000", full(45)),
+                ("20261207-000000", full(46)),
+                ("20261208-000000", no_qemu(6, 41)),
+            ],
+        );
+        let lines = ci_run_lines(&d, &Ok(plan(47)));
+        assert!(!lines.contains("Latest full test-all run"), "{lines}");
+        assert!(
+            lines.contains("Run 20261207-000000 is not cited: stale:") && lines.contains("t46"),
+            "{lines}"
+        );
+        // the newest of the stale ones, once; and the newest directory's own reason beside it
+        assert!(!lines.contains("20261206-000000"), "{lines}");
+        assert!(
+            lines.contains("20261208-000000, is not cited: 41 tier(s) did not run"),
+            "{lines}"
+        );
+        // when the stale run is itself the newest it is said once, not twice
+        fs::remove_dir_all(d.join("20261208-000000")).unwrap();
+        let lines = ci_run_lines(&d, &Ok(plan(47)));
+        assert_eq!(lines.matches("20261207-000000").count(), 1, "{lines}");
         let _ = fs::remove_dir_all(&d);
     }
 
