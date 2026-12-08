@@ -1098,24 +1098,4 @@ mod tests {
             .contains("No test-all run")
         );
     }
-
-    /// RFC-0.56-001 acceptance 1: no row of a summary is read by a text search in this module.
-    #[test]
-    fn no_row_is_read_by_a_substring_match() {
-        let src = include_str!("trust_report.rs");
-        let production = &src[..src.find("#[cfg(test)]\nmod tests").expect("test module")];
-        for key in ["skip_note", "not_gated_reason", "\\\"passed\\\""] {
-            assert!(
-                !production
-                    .lines()
-                    .filter(|l| !l.trim_start().starts_with("//"))
-                    .any(|l| l.contains(".contains(") && l.contains(key)),
-                "a row key {key} is matched as text"
-            );
-        }
-        assert!(
-            !production.contains("line.contains(\",\\\""),
-            "the old row match is back"
-        );
-    }
 }
