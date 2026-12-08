@@ -16,7 +16,7 @@
 //!    schema digest, total entries.
 //! 5. **Unsafe inventory** — total sites, by category, missing count.
 //! 6. **CI evidence** — test counts, gate verdicts from the most
-//!    recent `test-all` run.
+//!    recent `test-all` run that covers this tree's tier set.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -389,8 +389,16 @@ fn host_test_line(exit_ok: bool, combined: &str) -> String {
     )
 }
 
-/// How one run directory read: what [`run_summary::parse`] and [`run_summary::judge`] made of its `summary.json`, or why there was nothing to judge.
-type Reading = Result<Judgement, String>;
+/// How one run directory read.
+#[derive(Debug, PartialEq, Eq)]
+enum Reading {
+    /// Its summary parsed, and this is what the comparison found.
+    Judged(Judgement),
+    /// There is a `summary.json` that cannot be read as a summary; the refusal names the file and why (RFC-0.56-001 D6).
+    Refused(String),
+    /// There is no `summary.json`: the run did not finish, or is still running.
+    NoSummary,
+}
 
 /// Read the run directory `dir/name` against `tree_planned`, **the tier ids this tree plans** (`test_all::planned_tier_ids`).
 ///
@@ -398,33 +406,34 @@ type Reading = Result<Judgement, String>;
 /// schema's shape is a named refusal that says which run and why, never a run quietly passed over (RFC-0.56-001 D1, D6).
 fn read_run(dir: &Path, name: &str, tree_planned: &[String]) -> Reading {
     let path = dir.join(name).join("summary.json");
-    let text = fs::read_to_string(&path)
-        .map_err(|e| format!("{}: cannot be read ({e})", path.display()))?;
+    let text = match fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Reading::NoSummary,
+        Err(e) => return Reading::Refused(format!("{}: cannot be read ({e})", path.display())),
+    };
     match run_summary::parse(&text) {
-        Ok(parsed) => Ok(run_summary::judge(&parsed, tree_planned)),
-        Err(refusal) => Err(format!("{}: refused -- {refusal}", path.display())),
+        Ok(parsed) => Reading::Judged(run_summary::judge(&parsed, tree_planned)),
+        Err(refusal) => Reading::Refused(format!("{}: refused -- {refusal}", path.display())),
     }
 }
 
-/// What reading the run directories under `dir` found.
-#[derive(Debug, PartialEq, Eq)]
+/// What reading the run directories under `dir` found, newest first, up to and including the chosen one (all of them when none
+/// qualifies).
+#[derive(Debug, Default, PartialEq, Eq)]
 struct RunsRead {
     /// The newest run (by directory name) that is full evidence of this tree's tier set, and its coverage.
     full: Option<(String, Coverage)>,
-    /// Run directories read, newest first, up to and including the chosen one (all of them when none qualifies).
+    /// Run directories read.
     read: usize,
     /// How many of those were of the pre-schema shape (D8).
     pre_schema: usize,
-    /// The newest directory's own reading when it is **not** the chosen one: the run a reader would otherwise assume was cited.
+    /// How many had no `summary.json`.
+    no_summary: usize,
+    /// **Every** summary that could not be read as one, as `(run, refusal)` -- not only the newest: a release's own run left truncated
+    /// behind a later partial one must not pass unmentioned.
+    refused: Vec<(String, String)>,
+    /// The newest directory and what it was, when it is **not** the chosen one: the run a reader would otherwise assume was cited.
     newest_not_cited: Option<(String, String)>,
-}
-
-/// The reading of one run directory, in the words the report uses for it.
-fn reading_said(r: &Reading) -> String {
-    match r {
-        Ok(j) => j.said(),
-        Err(why) => why.clone(),
-    }
 }
 
 /// The latest run directory under `dir` (by name) whose summary is **full evidence of `tree_planned`**: its declared tier set equals the
@@ -440,36 +449,37 @@ fn latest_full_run(dir: &Path, tree_planned: &[String]) -> RunsRead {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    let mut out = RunsRead {
-        full: None,
-        read: 0,
-        pre_schema: 0,
-        newest_not_cited: None,
-    };
+    let mut out = RunsRead::default();
     for name in names.into_iter().rev() {
-        let reading = read_run(dir, &name, tree_planned);
         out.read += 1;
-        if matches!(reading, Ok(Judgement::PreSchema { .. })) {
-            out.pre_schema += 1;
-        }
-        match reading {
-            Ok(Judgement::Full(c)) => {
+        let said = match read_run(dir, &name, tree_planned) {
+            Reading::Judged(Judgement::Full(c)) => {
                 out.full = Some((name, c));
                 return out;
             }
-            other => {
-                if out.newest_not_cited.is_none() {
-                    out.newest_not_cited = Some((name, reading_said(&other)));
-                }
+            Reading::Judged(j) => {
+                out.pre_schema += usize::from(matches!(j, Judgement::PreSchema { .. }));
+                j.said()
             }
+            Reading::Refused(why) => {
+                out.refused.push((name.clone(), why.clone()));
+                why
+            }
+            Reading::NoSummary => {
+                out.no_summary += 1;
+                "no summary.json: the run did not finish, or is still running".to_string()
+            }
+        };
+        if out.newest_not_cited.is_none() {
+            out.newest_not_cited = Some((name, said));
         }
     }
     out
 }
 
 /// Section 6's run lines: the chosen run, **the comparison that made it evidence** and its coverage in the report's own words, or the
-/// statement that there is none and what the newest run was refused for (RFC-0.56-001 D4: the report says which comparison it made,
-/// because a count is what a reader cannot check). `tree_planned` is the tree's plan, or the reason it could not be derived.
+/// statement that there is none and what was read instead (RFC-0.56-001 D4: the report says which comparison it made, because a count is
+/// what a reader cannot check). `tree_planned` is the tree's plan, or the reason it could not be derived.
 fn ci_run_lines(dir: &Path, tree_planned: &Result<Vec<String>, String>) -> String {
     let planned = match tree_planned {
         Ok(p) => p,
@@ -480,38 +490,36 @@ fn ci_run_lines(dir: &Path, tree_planned: &Result<Vec<String>, String>) -> Strin
         }
     };
     let found = latest_full_run(dir, planned);
-    match found.full {
-        Some((name, c)) => {
-            let mut s = format!(
-                "  Latest full test-all run: {name}\n  Comparison performed: {cmp}\n  Coverage (read from that run's summary.json, schema {v}): all {t} tiers gated -- {p} passed, {f} failed, {n} not gated\n",
-                cmp = Judgement::Full(c.clone()).said(),
-                v = c.schema_version,
-                t = c.total,
-                p = c.passed,
-                f = c.failed,
-                n = c.not_gated
-            );
-            if let Some((newer, why)) = &found.newest_not_cited {
-                s.push_str(&format!(
-                    "  Newer run directories were read and not cited; the newest, {newer}: {why}\n"
-                ));
-            }
-            s
-        }
-        None => {
-            let mut s = String::from(
-                "  No test-all run that gated every tier was found under tests/runs. A run that skipped tiers (--no-qemu), a run of an older tier set, or one that predates the summary schema is not cited as evidence here. Run `cargo xtask test-all`.\n",
-            );
-            s.push_str(&format!(
-                "  Run directories read: {} ({} of them pre-schema).\n",
-                found.read, found.pre_schema
-            ));
-            if let Some((newest, why)) = &found.newest_not_cited {
-                s.push_str(&format!("  The newest, {newest}: {why}\n"));
-            }
-            s
-        }
+    let mut s = match &found.full {
+        // "ran", not "gated": a tier that is not release-gated ran, and is counted as such on the same line.
+        Some((name, c)) => format!(
+            "  Latest full test-all run: {name}\n  Comparison performed: {cmp}\n  Coverage (read from that run's summary.json, schema {v}): all {t} tiers ran -- {p} passed, {f} failed, {n} not release-gated\n",
+            cmp = Judgement::Full(c.clone()).said(),
+            v = c.schema_version,
+            t = c.total,
+            p = c.passed,
+            f = c.failed,
+            n = c.not_gated
+        ),
+        None => format!(
+            "  No test-all run that ran every tier of this tree was found under tests/runs. A run that skipped tiers (--no-qemu), a run of an older tier set, or one that predates the summary schema is not cited as evidence here. Run `cargo xtask test-all`.\n  Run directories read: {} ({} pre-schema, {} refused, {} with no summary.json).\n",
+            found.read,
+            found.pre_schema,
+            found.refused.len(),
+            found.no_summary
+        ),
+    };
+    if let Some((newest, why)) = &found.newest_not_cited
+        && !found.refused.iter().any(|(n, _)| n == newest)
+    {
+        s.push_str(&format!(
+            "  The newest run directory, {newest}, is not cited: {why}\n"
+        ));
     }
+    for (_, why) in &found.refused {
+        s.push_str(&format!("  Not cited: {why}\n"));
+    }
+    s
 }
 
 fn count_pattern_in_workspace(pattern: &str) -> usize {
@@ -696,7 +704,7 @@ mod tests {
 
     // ── E-168, RFC-0.56-001: a run is evidence for the tier set it covered, not for being the latest directory ──────
 
-    use crate::run_summary::{Parsed, Refusal, Row, SCHEMA_VERSION, Summary};
+    use crate::run_summary::{Row, SCHEMA_VERSION, Summary};
 
     /// A tier id of the fixture tree's plan. The fixtures are built **with the one type** `test_all` writes: there is no hand-built text
     /// in this module that a change to the format would leave behind (what `trust_report.rs`'s tests used to carry as a third copy).
@@ -808,7 +816,7 @@ mod tests {
         let d = runs_dir("eighteen", &[("20261208-000000", full(18))]);
         let lines = ci_run_lines(&d, &Ok(plan(48)));
         assert!(
-            lines.contains("No test-all run that gated every tier"),
+            lines.contains("No test-all run that ran every tier of this tree"),
             "{lines}"
         );
         assert!(!lines.contains("Latest full test-all run"), "{lines}");
@@ -841,7 +849,10 @@ mod tests {
         );
         let reasons: Vec<String> = ["20261208-000001", "20261208-000002", "20261208-000003"]
             .iter()
-            .map(|n| read_run(&d, n, &plan(5)).expect_err("refused"))
+            .map(|n| match read_run(&d, n, &plan(5)) {
+                Reading::Refused(why) => why,
+                other => panic!("{n} was not refused: {other:?}"),
+            })
             .collect();
         assert!(reasons[0].contains("not valid JSON"), "{}", reasons[0]);
         assert!(
@@ -859,11 +870,9 @@ mod tests {
         fs::write(d.join("20261208-000004").join("summary.json"), full(5)).unwrap();
         assert!(matches!(
             read_run(&d, "20261208-000004", &plan(5)),
-            Ok(Judgement::Full(_))
+            Reading::Judged(Judgement::Full(_))
         ));
         let _ = fs::remove_dir_all(&d);
-        let _ = Refusal::NoVersion;
-        let _ = Parsed::PreSchema(vec![]);
     }
 
     #[test]
@@ -884,6 +893,72 @@ mod tests {
             "named, not dropped: {lines}"
         );
         assert!(!lines.contains("Latest full test-all run"), "{lines}");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// **Every unreadable summary newer than the cited run is named**, not only the newest directory. The shape that matters: the run meant
+    /// as evidence is left truncated, a later `--no-qemu` run sits on top of it, and the reader cites an older run.
+    #[test]
+    fn a_refused_summary_behind_a_newer_partial_run_is_still_named() {
+        let truncated = full(46)[..200].to_string();
+        let d = runs_dir(
+            "buried",
+            &[
+                ("20261201-000000", full(46)),
+                ("20261207-000000", truncated.clone()),
+                ("20261207-120000", truncated),
+                ("20261208-000000", no_qemu(6, 40)),
+            ],
+        );
+        fs::create_dir_all(d.join("20261208-000001")).unwrap(); // no summary.json at all
+        let found = latest_full_run(&d, &plan(46));
+        assert_eq!(
+            (found.read, found.refused.len(), found.no_summary),
+            (5, 2, 1)
+        );
+        let lines = ci_run_lines(&d, &Ok(plan(46)));
+        assert!(
+            lines.contains("Latest full test-all run: 20261201-000000"),
+            "{lines}"
+        );
+        for run in ["20261207-000000", "20261207-120000"] {
+            assert!(
+                lines
+                    .lines()
+                    .any(|l| l.contains(run) && l.contains("not valid JSON")),
+                "{run} is not named with its reason: {lines}"
+            );
+        }
+        assert!(
+            lines.contains("20261208-000001, is not cited: no summary.json"),
+            "{lines}"
+        );
+        // with nothing to cite, the counts account for every directory read
+        let none = ci_run_lines(&d, &Ok(plan(47)));
+        assert!(
+            none.contains(
+                "Run directories read: 5 (0 pre-schema, 2 refused, 1 with no summary.json)"
+            ),
+            "{none}"
+        );
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    /// A tier that ran and is not release-gated is not described as gated on the line that counts it as not gated.
+    #[test]
+    fn a_not_gated_tier_does_not_make_the_coverage_line_contradict_itself() {
+        let mut rows: Vec<Row> = plan(3).iter().map(|i| row(i)).collect();
+        rows[2].not_gated_reason = Some("disclosed".into());
+        let d = runs_dir(
+            "notgated",
+            &[("20261208-000000", Summary::new(plan(3), rows).to_json())],
+        );
+        let lines = ci_run_lines(&d, &Ok(plan(3)));
+        assert!(
+            lines.contains("all 3 tiers ran -- 2 passed, 0 failed, 1 not release-gated"),
+            "{lines}"
+        );
+        assert!(!lines.contains("tiers gated"), "{lines}");
         let _ = fs::remove_dir_all(&d);
     }
 
@@ -912,7 +987,7 @@ mod tests {
             "{lines}"
         );
         assert!(
-            lines.contains("all 46 tiers gated -- 46 passed, 0 failed, 0 not gated"),
+            lines.contains("all 46 tiers ran -- 46 passed, 0 failed, 0 not release-gated"),
             "{lines}"
         );
         assert!(lines.contains("Comparison performed:"), "{lines}");
@@ -961,7 +1036,7 @@ mod tests {
         assert_eq!(latest_full_run(&d, &plan(46)).full, None);
         let lines = ci_run_lines(&d, &Ok(plan(46)));
         assert!(
-            lines.contains("No test-all run that gated every tier"),
+            lines.contains("No test-all run that ran every tier of this tree"),
             "{lines}"
         );
         assert!(

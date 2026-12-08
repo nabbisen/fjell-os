@@ -95,6 +95,9 @@ pub enum Refusal {
     NoVersion,
     /// JSON, in a known schema, that is not that schema's shape; the parser's own words.
     Malformed(String),
+    /// A pre-schema array holding a row of a shape this reader does not know (the oldest summaries spell a skip `note`). It has no schema
+    /// to be wrong about, and no key is guessed at: reading `note` as `skip_note` would be the guess the old reader's text search was.
+    PreSchemaRow(String),
     /// JSON that is neither the current object nor the old array.
     NotASummary(&'static str),
 }
@@ -114,6 +117,10 @@ impl fmt::Display for Refusal {
             ),
             Refusal::NoVersion => f.write_str("a summary object with no schema_version"),
             Refusal::Malformed(e) => write!(f, "not the shape its schema defines ({e})"),
+            Refusal::PreSchemaRow(e) => write!(
+                f,
+                "a pre-schema array with a row of a shape this reader does not know ({e})"
+            ),
             Refusal::NotASummary(what) => write!(f, "not a summary: {what}"),
         }
     }
@@ -128,7 +135,7 @@ pub fn parse(text: &str) -> Result<Parsed, Refusal> {
         // The shape before the schema: a top-level array of rows. Read as the type it is, so a malformed legacy row is a refusal too.
         serde_json::Value::Array(_) => serde_json::from_value::<Vec<Row>>(value)
             .map(Parsed::PreSchema)
-            .map_err(|e| Refusal::Malformed(e.to_string())),
+            .map_err(|e| Refusal::PreSchemaRow(e.to_string())),
         serde_json::Value::Object(ref map) => {
             // The version is read **before** anything else is interpreted: a future schema may have fields this one does not.
             let found = map.get("schema_version").ok_or(Refusal::NoVersion)?;
@@ -453,8 +460,18 @@ mod tests {
         // the pre-schema shape is a shape too: a malformed row in it is refused, not skipped
         assert!(matches!(
             parse(r#"[{"id":"a"}]"#),
-            Err(Refusal::Malformed(_))
+            Err(Refusal::PreSchemaRow(_))
         ));
+        // the oldest shape, as it is on disk: a skip spelled `note`. Refused by name, not read as a failure and not guessed at.
+        let oldest = r#"[{"id":"skip","label":"QEMU smoke: m8","passed":false,"duration_ms":0,"log":"","note":"skipped"}]"#;
+        let Err(refusal) = parse(oldest) else {
+            panic!("the `note` shape was read");
+        };
+        let said = refusal.to_string();
+        assert!(
+            said.contains("pre-schema") && said.contains("`note`"),
+            "{said}"
+        );
     }
 
     #[test]
