@@ -84,21 +84,6 @@ impl Write for Console {
     }
 }
 
-/// Write `n` in decimal to the console.
-fn put_dec(mut n: u64) {
-    let mut buf = [0u8; 20];
-    let mut i = buf.len();
-    loop {
-        i -= 1;
-        buf[i] = b'0' + (n % 10) as u8;
-        n /= 10;
-        if n == 0 {
-            break;
-        }
-    }
-    sys_debug_write(core::str::from_utf8(&buf[i..]).unwrap_or("?"));
-}
-
 /// A health verdict, applied, written back and answered. `live` is true for a call -- the caller is blocked on the answer -- and false
 /// when a verdict that was held is being applied now, which has no caller left to answer.
 ///
@@ -185,20 +170,10 @@ pub extern "C" fn service_main() -> ! {
         // **never in place of it**: a service that restarts cleanly and is still broken must not silently disable A/B rollback. `bootctl`
         // records it and decides nothing on it -- the verdict, sent at the first fault, is what it acts on.
         if label == (tags::BOOT_SERVICE_RESTARTED & 0xFFFF) {
-            if ipc_sender_image_id(sender) != fjell_abi::service::ImageId::SERVICE_MANAGER.0 {
-                sys_debug_writeln(
-                    "bootctl: restart report from a sender other than service-manager: refused",
-                );
-            } else {
-                sys_debug_write("bootctl: service-manager restarted image ");
-                put_dec(w0 as u64);
-                sys_debug_write(": restart ");
-                put_dec((w1 & 0xFFFF) as u64);
-                sys_debug_write(" of budget ");
-                put_dec((w1 >> 16) as u64);
-                sys_debug_writeln(" (reported beside the health verdict; it does not change it)");
-            }
-            let _ = sys_ipc_reply(0);
+            // **Answered by what became of it** (RFC-0.55-003 round 2, R2-4): recorded, or refused. Unlike a health verdict nothing here
+            // is decided, but a restart that happened and was not recorded is something its sender can say, so the two are not both `0`.
+            let reply = Owner::restart_report(ipc_sender_image_id(sender), [w0, w1], &mut Console);
+            let _ = sys_ipc_reply(reply);
             continue;
         }
         // RFC-0.55-001 R7: what `init` found in the boot-control region. The sender is checked there, on every message.

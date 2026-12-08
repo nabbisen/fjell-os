@@ -40,13 +40,13 @@
 //!   0  = own dedicated endpoint (`SERVICE_MANAGER_EP_OBJECT`) — receives
 //!        `SERVICE_READY` and `SM_REGISTER_REQUIRED`
 //!   29 = TaskControl cap (for sys_task_status fault checks)
-//!   `BOOTCTL_HEALTH_SEND_SLOT` = CALL cap to bootctl's endpoint (`spawn.rs`; was SEND until RFC-0.55-003 D5)
+//!   `BOOTCTL_HEALTH_CALL_SLOT` = CALL cap to bootctl's endpoint (`spawn.rs`; was SEND until RFC-0.55-003 D5)
 #![no_std]
 #![no_main]
 mod rt;
 
 use fjell_abi::service::{
-    BOOTCTL_HEALTH_SEND_SLOT, ImageId, SERVICE_MANAGER_CLOCK_SLOT,
+    BOOTCTL_HEALTH_CALL_SLOT, ImageId, SERVICE_MANAGER_CLOCK_SLOT,
     SERVICE_MANAGER_TASK_CREATE_SLOT_BASE,
 };
 use fjell_abi::spawn::RESTARTABLE;
@@ -129,7 +129,7 @@ fn relay_tag_for(sender_img: u16) -> Option<usize> {
 /// *held* is not a loss, and *refused*, *no reply* and an unknown reply are each a verdict nothing will act on, reported by name.
 fn report_health(verdict: usize) {
     let ack = fjell_service_api::health::Ack::of(
-        sys_ipc_call4(BOOTCTL_HEALTH_SEND_SLOT, verdict, [0; 4])
+        sys_ipc_call4(BOOTCTL_HEALTH_CALL_SLOT, verdict, [0; 4])
             .ok()
             .map(|(label, _)| label),
     );
@@ -255,17 +255,25 @@ fn attempt_restart(e: &mut ServiceEntry) {
                 None => sys_debug_writeln("unknown: no clock)"),
             }
             // Beside the verdict, never in place of it: the count to `bootctl` (D9/D11c). Word 0: the image. Word 1: restart | budget << 16.
-            // A report, not a verdict: `bootctl` records it and decides nothing on it, so there is no answer to act on (its reply is `0`).
-            let _ = sys_ipc_call4(
-                BOOTCTL_HEALTH_SEND_SLOT,
-                tags::BOOT_SERVICE_RESTARTED,
-                [
-                    e.image_id as usize,
-                    (e.restart.restarts as usize) | ((POLICY.budget as usize) << 16),
-                    0,
-                    0,
-                ],
+            // A report, not a verdict -- `bootctl` records it and decides nothing on it -- but it is **answered by what became of it** (recorded
+            // or refused), and a refusal is said: a restart that happened and was not recorded is not left looking as if it were.
+            let ack = fjell_service_api::health::RestartAck::of(
+                sys_ipc_call4(
+                    BOOTCTL_HEALTH_CALL_SLOT,
+                    tags::BOOT_SERVICE_RESTARTED,
+                    [
+                        e.image_id as usize,
+                        (e.restart.restarts as usize) | ((POLICY.budget as usize) << 16),
+                        0,
+                        0,
+                    ],
+                )
+                .ok()
+                .map(|(label, _)| label),
             );
+            if let Some(line) = ack.said() {
+                sys_debug_writeln(line);
+            }
         }
         Err(err) => match RestartRefusal::from_spawn_error(err) {
             Some(refusal) => refuse(e, refusal),

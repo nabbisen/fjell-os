@@ -1068,7 +1068,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
     // RFC-0.33-001 D8: bootctl's own dedicated endpoint. Same allocation
     // step, same reason as every comment above it — and the same mistake:
     // `fjell_abi::service::BOOTCTL_EP_OBJECT` was defined and referenced by
-    // `spawn.rs`'s `ep_obj` table and the `BOOTCTL_HEALTH_SEND_SLOT`
+    // `spawn.rs`'s `ep_obj` table and the `BOOTCTL_HEALTH_CALL_SLOT`
     // capability without this call, so the capability was valid (correct
     // generation, correct rights) and the send still failed with InvalidCap
     // — from `EndpointTable::get_mut` finding the object unallocated, not

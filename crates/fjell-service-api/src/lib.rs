@@ -79,7 +79,8 @@ pub mod tags {
     /// in place of it: a restart that succeeds must not preempt `BOOT_HEALTH_FAILED` (a service that restarts cleanly and is still broken would
     /// silently disable A/B rollback, which is the last recoverable step the system has). Word 0: the image id. Word 1: the restart number
     /// within the current window. Word 2: the budget. `bootctl` records and prints it; it decides nothing on it. Accepted only from
-    /// `service-manager`, by the kernel-attested sender identity.
+    /// `service-manager`, by the kernel-attested sender identity. **Answered** (RFC-0.55-003 round 2): `BOOT_RESTART_RECORDED` or
+    /// `BOOT_RESTART_REFUSED`.
     pub const BOOT_SERVICE_RESTARTED: usize = 0x078;
     /// RFC-0.55-001 R7: `init` tells `bootctl` what it found in the boot-control region
     /// (`fjell_upgrade_format::BootHandover`), framed as `chunked` frames a message: `BEGIN` (word 0: the length), `CHUNK`s,
@@ -106,6 +107,12 @@ pub mod tags {
     /// Not taken, and nothing will be done with it: the sender is not `service-manager`, there is no usable block and will not be one, the
     /// block refused the verdict, or `bootctl` is already holding as many as it can. **The sender must say so**, not discard it.
     pub const BOOT_HEALTH_REFUSED: usize = 0x082;
+    /// RFC-0.55-003 round 2, R2-4: `bootctl`'s answers to `BOOT_SERVICE_RESTARTED`. A restart report is not a verdict -- `bootctl` decides nothing
+    /// on it -- but it is still **answered by what became of it**: it was recorded, or it was refused (the sender is not `service-manager`), so a
+    /// restart that happened and was not recorded is something the sender can say.
+    pub const BOOT_RESTART_RECORDED: usize = 0x083;
+    /// The report was **not** recorded. See [`BOOT_RESTART_RECORDED`].
+    pub const BOOT_RESTART_REFUSED: usize = 0x084;
 
     // ── RFC v0.3-002 / RFC-0.35-001 R7: verifyd protocol ──────────────────────
     //
@@ -270,6 +277,48 @@ pub mod health {
         }
     }
 
+    /// How a restart report was answered (RFC-0.55-003 round 2, R2-4). The same shape as [`Ack`], for a report that carries no verdict.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum RestartAck {
+        /// `bootctl` recorded it.
+        Recorded,
+        /// `bootctl` refused it: nothing was recorded.
+        Refused,
+        /// The call failed: there was no reply to read.
+        NoReply,
+        /// A reply that is neither of the two.
+        Unexpected(usize),
+    }
+
+    impl RestartAck {
+        /// Read a reply label (`None`: the call failed).
+        pub fn of(reply: Option<usize>) -> RestartAck {
+            use super::tags::{BOOT_RESTART_RECORDED, BOOT_RESTART_REFUSED};
+            match reply.map(|l| l & 0xFFFF) {
+                None => RestartAck::NoReply,
+                Some(l) if l == BOOT_RESTART_RECORDED => RestartAck::Recorded,
+                Some(l) if l == BOOT_RESTART_REFUSED => RestartAck::Refused,
+                Some(l) => RestartAck::Unexpected(l),
+            }
+        }
+
+        /// The line for the console, or `None` when `bootctl` recorded it.
+        pub fn said(self) -> Option<&'static str> {
+            match self {
+                RestartAck::Recorded => None,
+                RestartAck::Refused => Some(
+                    "service-manager: bootctl REFUSED the restart report; the restart happened and was not recorded",
+                ),
+                RestartAck::NoReply => Some(
+                    "service-manager: the restart report got no reply from bootctl; it is not known to have been recorded",
+                ),
+                RestartAck::Unexpected(_) => Some(
+                    "service-manager: bootctl answered the restart report with a reply that is not one of its two",
+                ),
+            }
+        }
+    }
+
     #[cfg(test)]
     mod tests {
         use super::*;
@@ -300,6 +349,32 @@ pub mod health {
                 assert!(!ack.line().is_empty());
                 assert_eq!(ack.said().is_some(), ack != Ack::Decided, "{reply:?}");
             }
+        }
+
+        /// **Round 2, R2-4, the sender's half.** A refused restart report, a failed call and a reply nobody speaks each have a line to say; only
+        /// *recorded* is quiet.
+        #[test]
+        fn a_refused_restart_report_is_not_recorded_and_is_said() {
+            use super::super::tags::{BOOT_RESTART_RECORDED, BOOT_RESTART_REFUSED};
+            assert_eq!(
+                RestartAck::of(Some(BOOT_RESTART_RECORDED)),
+                RestartAck::Recorded
+            );
+            assert_eq!(
+                RestartAck::of(Some(BOOT_RESTART_REFUSED)),
+                RestartAck::Refused
+            );
+            assert_eq!(RestartAck::of(None), RestartAck::NoReply);
+            assert_eq!(RestartAck::of(Some(0)), RestartAck::Unexpected(0));
+            assert_eq!(RestartAck::Recorded.said(), None);
+            for ack in [
+                RestartAck::Refused,
+                RestartAck::NoReply,
+                RestartAck::Unexpected(0),
+            ] {
+                assert!(ack.said().is_some(), "{ack:?}");
+            }
+            assert_ne!(BOOT_RESTART_RECORDED, BOOT_RESTART_REFUSED);
         }
 
         #[test]

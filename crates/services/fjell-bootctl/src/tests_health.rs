@@ -195,3 +195,34 @@ fn a_rollback_is_written_as_the_rolled_back_block() {
         other => panic!("{other:?}"),
     }
 }
+
+/// **Round 2, R2-4: a restart report is answered by what became of it.** From `service-manager` it is recorded and said; from anyone else it
+/// is refused, *says so*, and answers differently -- so the two are not both `0`, which is the shape R5 closed for the verdict.
+#[test]
+fn a_restart_report_is_answered_recorded_or_refused() {
+    let mut said = String::new();
+    let sm = ImageId::SERVICE_MANAGER.0;
+    assert_eq!(
+        Owner::restart_report(sm, [22, 1 | (3 << 16)], &mut said),
+        tags::BOOT_RESTART_RECORDED
+    );
+    assert!(
+        said.contains("restarted image 22: restart 1 of budget 3"),
+        "{said}"
+    );
+
+    let mut said = String::new();
+    for other in [ImageId::INIT.0, ImageId::BOOTCTL.0, 0x7777] {
+        assert_eq!(
+            Owner::restart_report(other, [22, 1 | (3 << 16)], &mut said),
+            tags::BOOT_RESTART_REFUSED,
+            "sender {other:#x}"
+        );
+    }
+    assert!(
+        said.contains("other than service-manager: refused"),
+        "{said}"
+    );
+    // nothing was recorded for any of them
+    assert!(!said.contains("restarted image"), "{said}");
+}

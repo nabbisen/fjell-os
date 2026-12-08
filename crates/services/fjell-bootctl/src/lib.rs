@@ -130,6 +130,27 @@ impl Owner {
         }
     }
 
+    /// **A restart report from `service-manager`** (RFC-0.51-001 D9/D11c; RFC-0.55-003 round 2, R2-4). It is recorded -- said, nothing more: `bootctl`
+    /// decides nothing on it -- or refused, and **the answer says which**: `BOOT_RESTART_RECORDED` or `BOOT_RESTART_REFUSED`, so a restart
+    /// that happened and was not recorded is a thing its sender can say. The sender is the kernel's word, never the message's.
+    pub fn restart_report(sender_image: u16, words: [usize; 2], out: &mut dyn Write) -> usize {
+        if sender_image != ImageId::SERVICE_MANAGER.0 {
+            let _ = writeln!(
+                out,
+                "bootctl: restart report from a sender other than service-manager: refused"
+            );
+            return tags::BOOT_RESTART_REFUSED;
+        }
+        let [image, packed] = words;
+        let _ = writeln!(
+            out,
+            "bootctl: service-manager restarted image {image}: restart {} of budget {} (reported beside the health verdict; it does not change it)",
+            packed & 0xFFFF,
+            packed >> 16
+        );
+        tags::BOOT_RESTART_RECORDED
+    }
+
     /// **What happens once the handover is accepted** (RFC-0.55-003 R3, R7): the block, with this boot's try consumed, is written back --
     /// mirror A then mirror B -- and the verdicts that arrived before it are handed back to be applied. Called by `main` and by the host
     /// test that stands where `main` stands, so that *a try consumed but not persisted* is a thing a test can see.

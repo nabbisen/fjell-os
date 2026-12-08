@@ -50,13 +50,38 @@ pub const WRITE_POLICY: &[(ImageId, &[u64])] = &[
     ),
 ];
 
-/// May `image` write `lba`, by `policy`? **The only reader of a policy table.** An image with no row is refused, and so is an LBA not in
-/// its row: there is no default that permits.
-fn may_write(policy: &[(ImageId, &[u64])], image: ImageId, lba: u64) -> bool {
-    policy
-        .iter()
-        .any(|(i, lbas)| *i == image && lbas.contains(&lba))
+/// **The permit** (RFC-0.55-003 round 2, R2-2). A sector a `WRITE_BEGIN` was allowed to stage, and the only thing a session stages: its
+/// field is private to this module and the only function here that builds one is [`may_write`](permit::may_write), so `self.staged =
+/// Some(lba)` is not a line anyone can write in the rest of the crate, the tests included. The idiom is `CreatePermit`'s
+/// (`fjell-init/src/boot_control.rs`): the property "nothing is staged without the table's say-so" is a type, not a count of lines.
+mod permit {
+    use fjell_abi::service::ImageId;
+
+    /// A sector `image` was permitted to write.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct WritePermit(u64);
+
+    impl WritePermit {
+        /// The sector it permits.
+        pub const fn lba(self) -> u64 {
+            self.0
+        }
+    }
+
+    /// May `image` write `lba`, by `policy`? **The only reader of a policy table, and the only constructor of a permit.** An image with
+    /// no row is refused, and so is an LBA not in its row: there is no default that permits.
+    pub(super) fn may_write(
+        policy: &[(ImageId, &[u64])],
+        image: ImageId,
+        lba: u64,
+    ) -> Option<WritePermit> {
+        policy
+            .iter()
+            .any(|(i, lbas)| *i == image && lbas.contains(&lba))
+            .then_some(WritePermit(lba))
+    }
 }
+use permit::{WritePermit, may_write};
 
 /// The image a received call came from, decoded from `sys_ipc_recv_msg`'s sixth value, **which packs two fields**: the sender's task id
 /// below bit 16 and its image id above it. Reading the whole word, or its low half, as an image id gives a plausible number and the wrong
@@ -100,7 +125,7 @@ pub struct Session {
     /// `WRITE_COMMIT` lands (the write's LBA is checked once, at its `WRITE_BEGIN`, and only that check can set [`Self::staged`]).
     read_lba: u64,
     /// The sector this client's `WRITE_BEGIN` was **permitted** to stage, until it commits. `None` is "nothing staged".
-    staged: Option<u64>,
+    staged: Option<WritePermit>,
     /// `buf` holds a sector the device just returned, and it has not been handed out past its end.
     readable: bool,
 }
@@ -132,7 +157,7 @@ impl Session {
                 self.buf = [0; SECTOR_BYTES];
                 // The one consultation. A refusal leaves nothing staged: a `WRITE_COMMIT` after it must not land at an earlier,
                 // permitted `WRITE_BEGIN`'s sector with this one's bytes.
-                self.staged = may_write(policy, image, lba).then_some(lba);
+                self.staged = may_write(policy, image, lba);
                 Reply::tag(if self.staged.is_some() {
                     WRITE_ACK
                 } else {
@@ -152,10 +177,10 @@ impl Session {
             }
             WRITE_COMMIT => {
                 self.readable = false;
-                let Some(lba) = self.staged.take() else {
+                let Some(permit) = self.staged.take() else {
                     return Reply::tag(WRITE_NOT_STAGED);
                 };
-                let ok = dev.write_sector(lba, &self.buf);
+                let ok = dev.write_sector(permit.lba(), &self.buf);
                 Reply::tag(if ok { WRITE_OK } else { WRITE_ERR })
             }
             READ_BEGIN => {
@@ -197,6 +222,11 @@ impl Default for Session {
 /// How many images the policy table may name -- and so how many sessions `storaged` holds.
 pub const MAX_CLIENTS: usize = 4;
 
+// **A build failure, not a boot panic** (RFC-0.55-003 round 2, R2-3): a `WRITE_POLICY` with more rows than there are sessions would be a table
+// whose last image is never served. `Storaged::new` is a runtime call, so the check in `with_policy` cannot be the one that stops the
+// build; this one is evaluated by the compiler (`bcb_generation.rs`'s tripwire's shape).
+const _: () = assert!(WRITE_POLICY.len() <= MAX_CLIENTS);
+
 /// **Everything `storaged` serves: one [`Session`] per image the policy names, and the policy** (RFC-0.55-003 R1, R2; E-160). It used to
 /// hold one session for every caller and discard who called, so a second client's `WRITE_BEGIN` between another's `BEGIN` and `COMMIT`
 /// redirected the first's bytes.
@@ -219,6 +249,10 @@ impl Storaged {
     }
 
     /// Under another table. **For tests**, which need an image the real table does not name; the boot uses [`Storaged::new`].
+    ///
+    /// A table longer than [`MAX_CLIENTS`] has an image with no session: refused at the first call, not served, which is the right failure
+    /// for a test's table and a wrong one for the real table's, so the real one is held at build time (below); this `assert!` only
+    /// guards the tests' tables.
     pub const fn with_policy(policy: &'static [(ImageId, &'static [u64])]) -> Self {
         assert!(
             policy.len() <= MAX_CLIENTS,
@@ -780,6 +814,8 @@ mod tests {
     /// place. A second reader of `WRITE_POLICY`, or a second call of `may_write`, is a second place the answer can differ.
     #[test]
     fn the_policy_table_is_read_at_one_place() {
+        // `crate_sources` cuts each file at its test module, so a test that calls `may_write` is **not counted** here and neither turns this
+        // red nor invites raising the numbers below.
         let src = crate_sources()
             .into_iter()
             .find(|(n, _)| n == "lib.rs")
@@ -791,20 +827,25 @@ mod tests {
                 .filter(|l| l.contains(needle))
                 .count()
         };
-        // `fn may_write(` is its definition; exactly one other line calls it.
+        // The type already holds that nothing is staged without a consultation (`WritePermit`); this holds that there is one place that
+        // consults. `fn may_write(` is its definition, the `use` imports it, and exactly one other line calls it.
         assert_eq!(
             lines("may_write("),
             2,
-            "may_write: its definition and one call"
+            "may_write: its definition and one call (the test module is not scanned: a test calling it is not counted)"
         );
-        // `WRITE_POLICY` is its definition and `Storaged::new`'s one use of it.
+        // `WRITE_POLICY` is its definition, the build-time size check, and `Storaged::new`'s one use of it.
         assert_eq!(
             lines("WRITE_POLICY"),
-            2,
-            "WRITE_POLICY: its definition and one use"
+            3,
+            "WRITE_POLICY: its definition, the size check, and one use (the test module is not scanned)"
         );
-        // The control: the scan reads the file it is about.
+        // The control: the scan read the file it is about, and stopped before the tests.
         assert!(src.contains("fn may_write("), "the scan read lib.rs");
+        assert!(
+            !src.contains("fn the_policy_table_is_read_at_one_place"),
+            "the scan stopped before the tests"
+        );
     }
 
     // ── RFC-0.54-001 D5 / R6: one definition of the protocol ─────────────────

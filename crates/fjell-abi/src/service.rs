@@ -222,11 +222,7 @@ pub const BOOTCTL_STORAGED_CALL_SLOT: u32 = 2;
 /// this slot's existence alone, so another holder of a capability on this
 /// endpoint (`init`, [`INIT_BOOTCTL_CALL_SLOT`]; `neg-test`) cannot report
 /// health.
-///
-/// **The name says SEND and the capability is CALL**: the verdict is answered now, and the answer is read. The constant keeps its name
-/// because renaming it is a *Removed* item on the stable surface (`abi-snapshot`), which is the architect's to rule and not an
-/// implementation detail of D5.
-pub const BOOTCTL_HEALTH_SEND_SLOT: u32 = 22;
+pub const BOOTCTL_HEALTH_CALL_SLOT: u32 = 22;
 
 // ── RFC-0.34-001 D8: presentations that ask, and their endpoints ──────────────
 //
