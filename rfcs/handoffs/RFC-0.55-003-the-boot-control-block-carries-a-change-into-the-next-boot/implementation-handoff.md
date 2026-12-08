@@ -181,6 +181,16 @@ not needed. `staged: Option<u64>` already has the permit's shape, and `CreatePer
 `mod tests`, and say in the failure message that a test calling `may_write` is not counted. Either way a
 mutation adding a second production consultation must still be RED, and say which remedy you took.
 
+> **Correction, 2026-12-08, at the round-2 review — the first sentence of this ruling was wrong, and the
+> implementer disproved it.** `crate_sources()` cuts every file at `#[cfg(test)]\nmod tests` and its doc
+> comment says *"so that this test is not reading itself"*, so the test module **was never scanned** and the
+> failure mode named here could not occur. I read the test body and not the helper it calls, which is the
+> error my own rule about text matches being hypotheses exists to prevent. The ruling's *remedy* stands on
+> its own merits and was taken; the premise it was argued from is retracted. The count is rightly **kept**
+> (a second consultation is not a thing a type can see), and the round-2 work added the control that was
+> genuinely missing: the scan's cut-off is now asserted, not just documented. Full record:
+> `.git-exclude/reviewed/review-record-0.55-003-round-2.md`.
+
 ### R2-3 (C3). Make the policy-size check a build failure
 
 `Storaged::with_policy`'s `assert!(policy.len() <= MAX_CLIENTS, …)` is in a `const fn` that **no caller
