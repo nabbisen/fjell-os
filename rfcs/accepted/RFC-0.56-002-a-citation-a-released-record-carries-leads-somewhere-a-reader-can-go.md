@@ -5,7 +5,8 @@
 **Ships in:** 0.56
 **Written:** 2026-12-07, in the 0.55 line, at `3f968f5`
 **Author:** architect
-**Errata:** this RFC resolves no register entry.
+**Errata:** **E-170** is tracked by this RFC from 2026-12-08 (Amendment 1, D6). Its register status stays
+OPEN and the register's Summary table is where it moves.
 
 **Context, not a claim.** **E-026** — *no QEMU evidence this project cites has ever been committed with
 the document citing it* — is the **same class**: found 2026-08 and settled by RFC-0.27-004, it has
@@ -138,3 +139,45 @@ published as history is a separate question and **not** part of this line.
    pass is now *resolution*, not *shape*, shown by test 2 failing where today's check passes.
 5. §6's cited run summary is in the tree, parses, and its figures equal the line §6 prints.
 6. `0.55.0.md` is unchanged.
+
+---
+
+## Amendment 1 — 2026-12-08, at the owner's instruction to verify the 0.56 schedule against the design bar: D6, and what D1 did not see
+
+*Appended and dated. D1-D5 are unchanged and nothing accepted on 2026-12-08 is withdrawn or narrowed. This
+amendment adds **D6**, which applies decisions the project has already taken; it is the architect's and the
+owner may overrule it.*
+
+**A1-1. D1 was written without its largest instance in view.** D1's rule is *"a provenance citation in a
+released document resolves in the published tree, or the document says in the same place that it does not
+and why."* It was written about `.git-exclude` paths — a citation a reader cannot reach. **E-170**, filed
+2026-12-08, is the same rule's other failure: a citation a reader *can* reach that has stopped being true.
+RFC-0.55-001 cited a `boot-control` marker at `(generation 1)`; RFC-0.55-003's per-boot write-backs made the
+tier print `(generation 3)`, and a released document's evidence became false through no fault of its own.
+
+**A1-2. The project decided this at 0.27 and the instrument added at 0.45 did not honour the decision.**
+`tests/evidence/README.md`: *"The one place in this project's tree where a QEMU serial log is deliberately
+committed — **because a document cited it**, not because a run happened to produce it … 
+`tests/qemu/artifacts/<profile>/serial.log` is overwritten by the next run of that profile."* **RFC-0.27-004**
+built `cargo xtask evidence promote` for exactly this. Measured at `e6ed7ef`: promoted logs exist for **six**
+RFCs, all from 0.27 and 0.28 and **none since**; **no `**Evidence:**` field cites `tests/evidence/`**; and
+`rfc-evidence` resolves **49** `marker:` citations against the overwritable file. Two mechanisms for one
+purpose, with the gate reading the fragile one, for eleven milestones.
+
+**D6 — A marker citation of an RFC that is or becomes `Implemented` resolves against a promoted log, not a
+live marker file.** `Accepted` RFCs may keep citing `tests/qemu/artifacts/<profile>/expected-markers.txt`,
+which is about to change by definition; an RFC the cut is about to mark `Implemented` cites a log under
+`tests/evidence/<rfc-id>/` that `evidence promote` committed with its provenance. **The citation keeps its
+line.** A bare `file:` citation to a log would assert only that the file is non-empty — weaker than the
+marker it replaced — so the kind carries both the immutable target and the line, in the shape
+`evidence:<rfc-id>/<name>:<line>`, or `marker:` taught to resolve that way once an RFC is promoted. The
+promotion is the cut's deliberate act, as RFC-0.27-004 requires, with no path to it from `test-all`.
+
+**What D6 does not do.** It does not rewrite `0.55.0` (D5 still holds), does not retire the `marker:` kind
+for `Accepted` RFCs, and does not promote the historical 49 citations — those are named by E-170 and are
+not this line's to sweep. It does repoint RFC-0.55-001's and RFC-0.55-003's boot-control citations, because
+those are the two this milestone's own work falsified and mitigated.
+
+**Acceptance, in addition to the five above.** A mutation that rewrites a live `expected-markers.txt` line
+leaves a promoted citation resolving — and the same mutation is still RED for an `Accepted` RFC citing the
+live file, so the distinction is shown and not asserted.
