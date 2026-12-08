@@ -35,6 +35,12 @@ fjell-store-format  = { path = "../formats/fjell-store-format" }
 # RFC-0.55-001 R10: and a staged boot-control region, written in the block's own format and read back through its selection.
 fjell-upgrade-format = { path = "../formats/fjell-upgrade-format" }
 
+# RFC-0.56-001 D2: a JSON file is written and read by a JSON implementation, not by `format!` and `contains`. Both are already in
+# `Cargo.lock` (reached from `criterion` and `wit-component`); this crate is host-only and `publish = false`, so the published-crates
+# statement (`docs/src/releasing/v1-limitations.md`) is untouched.
+serde               = { version = "1", features = ["derive"] }
+serde_json          = "1"
+
 [dev-dependencies]
 # RFC-0.38-001 R6: one test checks the host recomputation against the in-tree
 # implementation on the real prebuilt images. Test-only.

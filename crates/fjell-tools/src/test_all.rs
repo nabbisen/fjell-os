@@ -51,6 +51,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::cargo_metadata;
 use crate::qemu_run;
+use crate::run_summary;
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -76,15 +77,38 @@ pub const FIXED_TIER_IDS: [&str; 6] = [
     "03b-repro-check",
 ];
 
-/// How many tiers a full `test-all` runs on this tree: the fixed host/audit tiers, the smoke
-/// profiles, and one per negative category. **Not** a count of what a particular run produced -- a run
-/// with QEMU absent reports the same tiers as skipped.
+/// The id of the QEMU smoke tier for `profile`. **One function, used by the run and by the plan**, so the id a row carries and the id the
+/// plan names cannot be spelled two ways.
+fn smoke_tier_id(profile: &str) -> String {
+    format!("04-qemu-smoke-{}", profile.replace('.', "_"))
+}
+
+/// The id of the QEMU negative tier for the category `name` (see [`smoke_tier_id`]).
+fn negative_tier_id(name: &str) -> String {
+    format!("05-qemu-neg-{name}")
+}
+
+/// **The ids of the tiers a full `test-all` runs on this tree, in the order it runs them** (RFC-0.56-001 D3): the fixed host/audit tiers,
+/// the smoke profiles, and one per negative category. This is the one derivation of the tier set -- the run writes it into its summary as
+/// the plan it ran against, the reader asks it what the tree plans now, and [`planned_tier_count`] is its length. A second derivation
+/// would be a second definition of the same fact (E-030, E-037).
 ///
-/// `root` is the workspace root (`.` under `cargo xtask`; tests pass one computed from
-/// `CARGO_MANIFEST_DIR`, because `cargo test` runs from the crate's own directory).
+/// `root` is the workspace root (`.` under `cargo xtask`; tests pass one computed from `CARGO_MANIFEST_DIR`, because `cargo test` runs
+/// from the crate's own directory). **Not** a list of what a particular run produced -- a run with QEMU absent reports the same tiers as
+/// skipped, under these ids.
+pub fn planned_tier_ids(root: &Path) -> Result<Vec<String>, String> {
+    let negatives = qemu_run::discover_negative_categories_at(root)?;
+    Ok(FIXED_TIER_IDS
+        .iter()
+        .map(|s| s.to_string())
+        .chain(SMOKE_PROFILES.iter().map(|p| smoke_tier_id(p)))
+        .chain(negatives.iter().map(|c| negative_tier_id(&c.name)))
+        .collect())
+}
+
+/// How many tiers a full `test-all` runs on this tree: the length of [`planned_tier_ids`].
 pub fn planned_tier_count(root: &Path) -> Result<usize, String> {
-    let negatives = qemu_run::discover_negative_categories_at(root)?.len();
-    Ok(FIXED_TIER_IDS.len() + SMOKE_PROFILES.len() + negatives)
+    planned_tier_ids(root).map(|ids| ids.len())
 }
 
 /// The tier count a prose document states: the integer `N` in the first `N-tier` occurrence.
@@ -257,7 +281,7 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
             });
         } else {
             for profile in SMOKE_PROFILES {
-                let id = format!("04-qemu-smoke-{}", profile.replace('.', "_"));
+                let id = smoke_tier_id(profile);
                 let label = format!("QEMU smoke: {}", profile);
                 results.push(run_tier(
                     &run_dir,
@@ -269,7 +293,7 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
 
             // ── Tier 5: QEMU negative ─────────────────────────────────────
             for cat in &neg_categories {
-                let id = format!("05-qemu-neg-{}", cat.name);
+                let id = negative_tier_id(&cat.name);
                 // A tier that ends by the machine's own reset finishes in a
                 // fraction of a second while its neighbours wait out their
                 // timeouts; say so in the row rather than let it read as a skip.
@@ -296,16 +320,18 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
             "qemu-system-riscv64 not found on PATH"
         };
         println!("[test-all] QEMU tiers skipped: {}", note);
-        for label in SMOKE_PROFILES
+        // A skipped tier is a row under **its own id**, so the reader can name which tier did not run.
+        for (id, label) in SMOKE_PROFILES
             .iter()
-            .map(|p| format!("QEMU smoke: {}", p))
-            .chain(
-                neg_categories
-                    .iter()
-                    .map(|c| format!("QEMU negative: {}", c.name)),
-            )
+            .map(|p| (smoke_tier_id(p), format!("QEMU smoke: {}", p)))
+            .chain(neg_categories.iter().map(|c| {
+                (
+                    negative_tier_id(&c.name),
+                    format!("QEMU negative: {}", c.name),
+                )
+            }))
         {
-            results.push(TierResult::skipped(label, note));
+            results.push(TierResult::skipped(id, label, note));
         }
     }
 
@@ -345,7 +371,8 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
         .count();
 
     let txt = format_summary(&results, passed, skipped, not_gated, failed);
-    let json = format_summary_json(&results);
+    // RFC-0.56-001 D3: the run declares the tier set it ran against -- the tree's plan at write time -- beside the rows it produced.
+    let json = summary_of(&results, Path::new(".")).to_json();
 
     let txt_path = run_dir.join("summary.txt");
     let json_path = run_dir.join("summary.json");
@@ -382,9 +409,9 @@ struct TierResult {
 }
 
 impl TierResult {
-    fn skipped(label: impl Into<String>, note: &str) -> Self {
+    fn skipped(id: impl Into<String>, label: impl Into<String>, note: &str) -> Self {
         Self {
-            id: "skip".into(),
+            id: id.into(),
             label: label.into(),
             passed: false,
             duration: Duration::ZERO,
@@ -636,27 +663,33 @@ fn format_summary(
     s
 }
 
-fn format_summary_json(results: &[TierResult]) -> String {
-    let mut entries = Vec::new();
-    for r in results {
-        let mut extra = String::new();
-        if let Some(n) = &r.skip_note {
-            extra.push_str(&format!(",\"skip_note\":{:?}", n));
-        }
-        if let Some(n) = &r.not_gated_reason {
-            extra.push_str(&format!(",\"not_gated_reason\":{:?}", n));
-        }
-        entries.push(format!(
-            "  {{\"id\":{:?},\"label\":{:?},\"passed\":{},\"duration_ms\":{},\"log\":{:?}{}}}",
-            r.id,
-            r.label,
-            r.passed,
-            r.duration.as_millis(),
-            r.log_path.display().to_string(),
-            extra,
-        ));
-    }
-    format!("[\n{}\n]\n", entries.join(",\n"))
+/// The run, as the one declared type (RFC-0.56-001 D1): serialized by `serde_json`, read back by `run_summary::parse`.
+///
+/// **The plan it declares is derived here, from `root`'s tree, and is not a parameter**: a caller that handed in the plan could hand in the
+/// rows' own ids, which is the tautology RFC-0.56-001 item 7 names, moved to the writer. If the plan cannot be derived the summary
+/// declares none, and says so; the reader then refuses it by name rather than judge its rows by themselves.
+fn summary_of(results: &[TierResult], root: &Path) -> run_summary::Summary {
+    let planned = planned_tier_ids(root).unwrap_or_else(|e| {
+        println!(
+            "[test-all] note: cannot derive the planned tier ids: {e}; the summary declares none"
+        );
+        Vec::new()
+    });
+    run_summary::Summary::new(
+        planned,
+        results
+            .iter()
+            .map(|r| run_summary::Row {
+                id: r.id.clone(),
+                label: r.label.clone(),
+                passed: r.passed,
+                duration_ms: u64::try_from(r.duration.as_millis()).unwrap_or(u64::MAX),
+                log: r.log_path.display().to_string(),
+                skip_note: r.skip_note.clone(),
+                not_gated_reason: r.not_gated_reason.clone(),
+            })
+            .collect(),
+    )
 }
 
 #[cfg(test)]
@@ -738,21 +771,97 @@ mod tests {
         );
     }
 
-    #[test]
-    fn format_summary_json_is_valid_array() {
-        let r = vec![TierResult {
-            id: "x".into(),
-            label: "y".into(),
+    fn tier(id: &str, label: &str) -> TierResult {
+        TierResult {
+            id: id.into(),
+            label: label.into(),
             passed: true,
-            duration: Duration::ZERO,
-            log_path: PathBuf::new(),
+            duration: Duration::from_millis(1500),
+            log_path: PathBuf::from(format!("{id}.log")),
             skip_note: None,
             not_gated_reason: None,
-        }];
-        let j = format_summary_json(&r);
-        assert!(j.starts_with('['));
-        assert!(j.trim_end().ends_with(']'));
-        assert!(j.contains("\"passed\":true"));
+        }
+    }
+
+    /// **RFC-0.56-001 D7: the test that says the output is valid parses it.** What this replaces asserted that the text started with `[`,
+    /// ended with `]` and contained `"passed":true`, which holds of output that is not JSON. This one writes what `cmd_test_all` writes,
+    /// parses it with the one parser, and compares the result to what went in -- including the skip and not-gated keys, and a label
+    /// with the control character that broke the writer before.
+    #[test]
+    fn the_summary_cmd_test_all_writes_parses_back_to_what_it_was() {
+        let mut skipped = TierResult::skipped(
+            smoke_tier_id("v0.7-sync"),
+            "QEMU smoke: v0.7-sync",
+            "skipped via --no-qemu",
+        );
+        skipped.log_path = PathBuf::new();
+        let mut not_gated = tier("05-qemu-neg-x", "QEMU negative: x");
+        not_gated.not_gated_reason = Some("no emitting scenario yet".into());
+        let results = vec![
+            tier("01-host-lib", "Host library tests"),
+            tier("02-proptest", "tier\u{1f}label with \"quotes\" and a \\"),
+            skipped,
+            not_gated,
+        ];
+        let written = summary_of(&results, &workspace_root());
+        let planned = planned_tier_ids(&workspace_root()).unwrap();
+        let json = written.to_json();
+        let parsed = run_summary::parse(&json).expect("what test-all writes, the reader parses");
+        assert_eq!(parsed, run_summary::Parsed::Current(written));
+        let run_summary::Parsed::Current(back) = parsed else {
+            unreachable!()
+        };
+        assert_eq!(back.planned, planned);
+        assert_eq!(
+            back.rows[1].label,
+            "tier\u{1f}label with \"quotes\" and a \\"
+        );
+        assert_eq!(back.rows[0].duration_ms, 1500);
+        assert_eq!(
+            back.rows[2].skip_note.as_deref(),
+            Some("skipped via --no-qemu")
+        );
+        assert_eq!(
+            back.rows[3].not_gated_reason.as_deref(),
+            Some("no emitting scenario yet")
+        );
+    }
+
+    /// **The run declares the tree's plan, not its own rows** (RFC-0.56-001 D3). A run that produced two rows declares all of the tree's
+    /// tiers, which is what lets the reader see that it covered two.
+    #[test]
+    fn the_run_declares_the_trees_plan_and_not_the_rows_it_produced() {
+        let results = vec![tier("01-host-lib", "a"), tier("02-proptest", "b")];
+        let written = summary_of(&results, &workspace_root());
+        assert_eq!(written.rows.len(), 2);
+        assert_eq!(
+            written.planned,
+            planned_tier_ids(&workspace_root()).unwrap()
+        );
+        assert!(written.planned.len() > written.rows.len());
+    }
+
+    /// A skipped tier is a row under **its own id**: the reader names the tier that did not run, which `"skip"` for all forty could not.
+    #[test]
+    fn a_skipped_row_carries_the_id_of_the_tier_it_stands_for() {
+        let r = TierResult::skipped(negative_tier_id("audit"), "QEMU negative: audit", "x");
+        assert_eq!(r.id, "05-qemu-neg-audit");
+        assert_ne!(r.id, "skip");
+    }
+
+    /// The plan, and what a run writes as the plan it ran against, are one derivation: this tree's plan is the fixed tiers, then the smoke
+    /// profiles, then one per negative category, and its length is the count the README is held to.
+    #[test]
+    fn the_planned_ids_are_the_derivation_and_the_count_is_their_length() {
+        let ids = planned_tier_ids(&workspace_root()).expect("derivable");
+        assert_eq!(ids.len(), planned_tier_count(&workspace_root()).unwrap());
+        assert_eq!(&ids[..FIXED_TIER_IDS.len()], &FIXED_TIER_IDS[..]);
+        assert_eq!(ids[FIXED_TIER_IDS.len()], "04-qemu-smoke-m8");
+        assert!(ids.iter().any(|i| i == "05-qemu-neg-boot-control"));
+        let mut sorted = ids.clone();
+        sorted.sort();
+        sorted.dedup();
+        assert_eq!(sorted.len(), ids.len(), "no tier id is planned twice");
     }
 
     /// The fixed list must be the set of fixed-tier ids this file actually uses: scan our own source for
