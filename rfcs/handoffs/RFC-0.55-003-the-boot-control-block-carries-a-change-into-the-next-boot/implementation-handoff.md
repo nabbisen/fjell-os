@@ -143,3 +143,75 @@ drafted record for a missing `**Cut review:**` line is the standing example.
 
 **This line does not cut a release.** The cut is the architect's and the owner's (RFC-0.55-005); you
 produce the candidate.
+
+---
+
+## Round 2 — 2026-12-08, the architect's rulings on the round-1 review
+
+**Stages 1–8 are ACCEPTED at `8e234bc`.** No stage is reopened, no demonstration is withdrawn, and the
+seven negative cases and three §2 demonstrations stand as recorded. Full record:
+`.git-exclude/reviewed/review-record-0.55-003.md`.
+
+**What I did in your place, because it was mine and not yours.** The `rfc-evidence` FAIL you reported as §6
+is fixed: RFC-0.55-001's citation moved to `(generation 3)` and that RFC's **Amendment 3** records what it
+read at 0.55.0 and why it moved. **E-160 is CLOSED** (register `Resolution:` bullet, Summary row,
+`v1-limitations.md` row 38 rewritten, `crates/fjell-os/README.md` counts moved to 6 accepted and 1 open).
+**E-170 is filed OPEN** for the class your failure exposed — 46 marker citations are bound to re-recordable
+artefacts — and its remedy is recommended to the owner, not scheduled. You were right to refuse the edit to
+a released RFC and to report it instead; do that again.
+
+### R2-1 (C1). Rename `BOOTCTL_HEALTH_SEND_SLOT` to `BOOTCTL_HEALTH_CALL_SLOT`
+
+Your §8.5 escalation was correct and the answer is yes. A name that says SEND over a CALL capability, on the
+one surface this project publishes so it can be inspected, is the class `44b8af8` already paid to fix. In
+the **same commit**: rename at `crates/fjell-abi/src/service.rs:229` and every use, regenerate
+`abi-snapshot` (expect one Removed and one Added — that is the record working, not a gate to fear), drop the
+doc comment's *"The name says SEND and the capability is CALL"* paragraph, keep the `was SEND until
+RFC-0.55-003` history, and sweep `crates/services/fjell-service-manager/src/main.rs:43`.
+
+### R2-2 (C2). Retire the text count that holds "one consultation point"
+
+`the_policy_table_is_read_at_one_place` counts lines containing `may_write(` across the whole of
+`fjell-storaged/src/lib.rs` — **including the test module, which is in that file.** A future test that calls
+`may_write` directly makes the count 3, and the obvious repair (2 → 3) then permits a second *production*
+consultation silently. **Preferred:** a `WritePermit(u64)` newtype constructible only by `may_write`, with
+`staged: Option<WritePermit>`, so `self.staged = Some(lba)` cannot be written anywhere else and the count is
+not needed. `staged: Option<u64>` already has the permit's shape, and `CreatePermit`
+(`fjell-init/src/boot_control.rs:74`) is the same idiom already here. **Minimum acceptable:** scan only above
+`mod tests`, and say in the failure message that a test calling `may_write` is not counted. Either way a
+mutation adding a second production consultation must still be RED, and say which remedy you took.
+
+### R2-3 (C3). Make the policy-size check a build failure
+
+`Storaged::with_policy`'s `assert!(policy.len() <= MAX_CLIENTS, …)` is in a `const fn` that **no caller
+evaluates in a const context** (`Storaged::new()` at `main.rs:628` and in six tests, all runtime), so an
+over-long table panics a `no_std` service at boot instead of failing the build. Add
+`const _: () = assert!(WRITE_POLICY.len() <= MAX_CLIENTS);` — `bcb_generation.rs`'s tripwire shape.
+Unreachable today, so no erratum; I made the same mistake writing row 38 and corrected it before committing.
+
+### R2-4 (C4). `BOOT_SERVICE_RESTARTED` must not answer the same thing when refused
+
+`fjell-bootctl/src/main.rs:207` replies `0` on both branches — the wrong-sender refusal included — and
+`service-manager` ignores the answer. One screen below the comment at `:233` that says nothing is answered
+`0` any more, this is the surviving instance of that shape, and a refusal means a restart that happened was
+not recorded. **Your choice of two, both acceptable:** make the refusal distinguishable and have
+`service-manager` say it (the `Ack` shape is right there), **or** rule the report deliberately answer-free
+and say so at the reply *and* at `:233`, so the two messages' different contracts are each stated. What is
+not acceptable is leaving the two indistinguishable and unremarked. If you take the second, no test is owed
+beyond the comment; if the first, the refusal gets a named test.
+
+### Settled, do not re-open
+
+§8.1 (INIT's row — I re-derived it from the write sites and it is exactly the measured set), §8.2 (reads
+refused for unlisted images: keep), §8.3 (one session per policy row: keep — the starvation case is the
+stronger half and is now in row 38), §8.4 (HELD in `bootctl`; `HELD_VERDICTS = 2` is justified by
+`service-manager`'s real latch), §8.7 (the rollback reset reached by no tier: accepted as stated —
+`negative-tests.md:189-191` names the gap and what stands in for it), §8.8 (R8: confirmed by my own sweep),
+§8.9 (the sweep's division is right; the four you left were mine).
+
+### Evidence this round owes
+
+The four corrections, `consistency-check --all` PASS, `test-all --no-qemu`, and the boot-control family plus
+`health-fail` at QEMU — **not** a second full `test-all`, which the machine-cost policy does not buy for four
+small changes. One mutation row for R2-2's remedy. Re-run the host tiers after the rename, because the
+snapshot regeneration touches a tracked artefact. Then a round-2 review request at the same path.

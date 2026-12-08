@@ -3,7 +3,7 @@
 **Status:** Implemented (0.55.0) — accepted 2026-12-05
 **Milestone:** 0.55
 **Ships in:** 0.55
-**Evidence:** file:crates/formats/fjell-upgrade-format/src/lib.rs, file:crates/services/fjell-init/src/boot_control.rs, file:crates/services/fjell-bootctl/src/lib.rs, test:crates/services/fjell-init/src/boot_control/tests.rs::the_next_boot_reads_the_block_and_writes_nothing, test:crates/services/fjell-init/src/boot_control/tests.rs::what_a_block_holds_survives_the_boot, marker:boot-control:M6: boot-control: selected mirror A (generation 1), marker:boot-control-damaged:M6: boot-control: neither mirror was usable; new block written (generation 1), marker:boot-control-only-a:M6: boot-control: only mirror A was usable; selected it (generation 7), marker:boot-control-only-b:M6: boot-control: only mirror B was usable; selected it (generation 7), marker:boot-control-stale:M6: boot-control: selected mirror B (generation 7), marker:boot-control-unusable:M6: boot-control: NO usable mirror; nothing written
+**Evidence:** file:crates/formats/fjell-upgrade-format/src/lib.rs, file:crates/services/fjell-init/src/boot_control.rs, file:crates/services/fjell-bootctl/src/lib.rs, test:crates/services/fjell-init/src/boot_control/tests.rs::the_next_boot_reads_the_block_and_writes_nothing, test:crates/services/fjell-init/src/boot_control/tests.rs::what_a_block_holds_survives_the_boot, marker:boot-control:M6: boot-control: selected mirror A (generation 3), marker:boot-control-damaged:M6: boot-control: neither mirror was usable; new block written (generation 1), marker:boot-control-only-a:M6: boot-control: only mirror A was usable; selected it (generation 7), marker:boot-control-only-b:M6: boot-control: only mirror B was usable; selected it (generation 7), marker:boot-control-stale:M6: boot-control: selected mirror B (generation 7), marker:boot-control-unusable:M6: boot-control: NO usable mirror; nothing written
 **Tracks.** Scope `.git-exclude/handoff/scope-0.55.md`, items 1-3, 5 and 6 (items 4, 7 and 8 are companion work, not this RFC). The owner authorised proceeding on 2026-12-05 and **accepted this RFC the same day**. Scope item 4 — the audit-persistence correction — landed with the filing of **E-156** before acceptance; items 7 (the ADR) and 8 (host-side read-only inspection) are **not yet ruled on** and are not this RFC's.
 **Errata:** closes **E-157** — the boot-control write-before-read and its false marker, filed OPEN against this RFC — if its requirements are met. (D10 settles one other entry's disposition and the final section names one this RFC deliberately leaves standing; neither is claimed here.)
 **Touches (proposed):** `crates/formats/fjell-upgrade-format/src/lib.rs` (a `decode`, and nothing else of the format); `crates/services/fjell-init/src/main.rs` (the boot-control block, lines 728-744); `crates/services/fjell-bootctl/src/main.rs` (where its block comes from, line 87); a boot-control module beside `fjell-init/src/store_boot.rs`; `tests/qemu/profiles/` (one new profile); `crates/fjell-tools/src/staged_disk.rs` (a boot-control case); `tools/fjell-consistency-check/src/errata_tracking.rs` (the population).
@@ -467,3 +467,34 @@ prerequisite (A1-2, A2-3), the ungated faithful duplicate (A1-10, item C), the u
 `neg-test` holds a `CALL` on `bootctl` and could send a handover; the host test `only_init_is_believed`
 holds the refusal and no boot tier does. That is a gap in tier coverage, named here, and small enough to
 belong to whoever next touches `neg-test` rather than to this line.
+
+---
+
+## Amendment 3 — 2026-12-08, at the RFC-0.55-003 review: one cited marker moved, and this is why
+
+*Appended and dated. D1-D10 and Amendments 1-2 are unchanged. No claim of this RFC is withdrawn or
+widened, and no prose about what 0.55.0 did is altered.*
+
+**A3-1. The `boot-control` marker this RFC cites reads `(generation 3)` from 0.56, and read
+`(generation 1)` when this RFC shipped.** The `**Evidence:**` field's
+`marker:boot-control:M6: boot-control: selected mirror A (generation ...)` was updated from `1` to `3` in
+the review of **RFC-0.55-003**, which makes `bootctl` write the block back on every boot (a try consumed
+at the handover, then its confirmation). The `boot-control` tier's second boot therefore selects mirror A
+at generation 3, and `(generation 1)` is no longer a line of
+`tests/qemu/artifacts/boot-control/expected-markers.txt`. `consistency-check`'s `rfc-evidence` subcheck
+read the stale citation as a failure, correctly, from commit `e35d67a`.
+
+**A3-2. What the citation evidences is unchanged.** The claim is that the boot *reads* the block before it
+overwrites it; the marker evidences that the second boot **selected** an existing mirror instead of
+writing a new block. That is as true at generation 3 as at generation 1 — the number is a count of
+write-backs, not part of the property. Only the pointer moved. The implementer who hit the failure
+declined to edit a released RFC's evidence and escalated it, which was right: this amendment, not a
+silent substitution, is the record of the change.
+
+**A3-3. The brittleness is not repaired by this amendment, and is filed as E-170.** A `marker:` citation
+must match a line of a tracked, re-recordable artefact exactly, so any later line that re-records a tier's
+expected markers invalidates every citation naming a changed line. `rfc-evidence` resolves **46** marker
+citations across the RFCs it evidences (its own count, `cargo xtask consistency-check rfc-evidence`), and
+each is exposed to this. A future line that changes how many write-backs a boot performs will move this
+citation again. The class, and the remedy, belong to **E-170** and to RFC-0.56-002's subject matter, not
+here.
