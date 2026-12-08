@@ -8,6 +8,12 @@ same day the scheduling was ruled; line 3 carries the date in the mechanical for
 **Ships in:** 0.56
 **Author:** architect
 **Errata:** closes nothing on its own. **E-160** is not a prerequisite of this line, it is its foundation (D2).
+**Evidence:** file:crates/services/fjell-storaged/src/lib.rs, file:crates/services/fjell-bootctl/src/write_back.rs, file:crates/fjell-tools/src/staged_disk.rs, test:crates/services/fjell-storaged/src/lib.rs::a_second_clients_begin_does_not_redirect_the_first_clients_write, test:crates/services/fjell-storaged/src/lib.rs::bootctl_may_write_lba_1_and_33_and_no_other, test:crates/services/fjell-storaged/src/lib.rs::the_policy_table_is_read_at_one_place, test:crates/services/fjell-bootctl/src/tests_write_back.rs::a_write_back_writes_mirror_a_then_mirror_b_at_the_next_generation, test:crates/services/fjell-bootctl/src/tests_write_back.rs::an_interruption_between_the_mirrors_is_resolved_to_the_completed_one, test:crates/services/fjell-bootctl/src/tests_health.rs::a_verdict_before_the_handover_is_held_and_then_applied, test:crates/services/fjell-bootctl/src/tests_health.rs::a_rollback_is_written_as_the_rolled_back_block, test:crates/services/fjell-bootctl/src/tests_health.rs::a_restart_report_is_answered_recorded_or_refused, marker:boot-control-interrupted-during:boot-control: mirror A: checksum mismatch, marker:boot-control-interrupted-during:M6: boot-control: only mirror B was usable; selected it (generation 9), marker:boot-control-interrupted-between:M6: boot-control: selected mirror A (generation 8)
+**Evidence note (E-170).** The three marker citations are chosen to resist the failure that falsified
+RFC-0.55-001's: each names a generation the **staged disk** fixes (8 and 9) or no generation at all, so it
+moves only if the staged case changes, not when a later line changes how many times a boot writes back. The
+write-back lines of the same tiers (`generation 9`, `10`, `11`) are deliberately **not** cited for that
+reason. This is a mitigation, not the remedy E-170 is open for.
 
 RFC-0.55-001 made the boot-control region survive a boot. It deliberately did not make it carry a change
 (its A1-2). This RFC is the other half: a try consumed, a confirmation, a rollback decision reaching the
