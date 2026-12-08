@@ -9,6 +9,7 @@
 //!
 //! ```text
 //! { "schema_version": 1,
+//!   "run": "20261208-114824",             // the run's identity: the name of the directory it was written into (D1)
 //!   "planned": ["01-host-lib", ...],      // the tier ids the tree planned when the run was made (D3)
 //!   "rows":    [ {"id":..,"label":..,"passed":..,"duration_ms":..,"log":..,"skip_note"?:..,"not_gated_reason"?:..}, ... ] }
 //! ```
@@ -52,15 +53,19 @@ pub struct Row {
 #[serde(deny_unknown_fields)]
 pub struct Summary {
     pub schema_version: u32,
+    /// **Which run this is** (D1): the name of the run directory it was written into. The reader refuses a summary found under another
+    /// name, so a summary copied into a later-named directory does not become that directory's evidence.
+    pub run: String,
     /// The tier ids this tree planned when the run was made (D3).
     pub planned: Vec<String>,
     pub rows: Vec<Row>,
 }
 
 impl Summary {
-    pub fn new(planned: Vec<String>, rows: Vec<Row>) -> Self {
+    pub fn new(run: impl Into<String>, planned: Vec<String>, rows: Vec<Row>) -> Self {
         Summary {
             schema_version: SCHEMA_VERSION,
+            run: run.into(),
             planned,
             rows,
         }
@@ -355,7 +360,7 @@ mod tests {
         (0..n).map(|i| format!("t{i:02}")).collect()
     }
     fn run(n: usize) -> Summary {
-        Summary::new(ids(n), ids(n).iter().map(|i| row(i)).collect())
+        Summary::new("r", ids(n), ids(n).iter().map(|i| row(i)).collect())
     }
 
     // ── D1, D7: the type round-trips, and the validity test parses ───────────────────────────────
@@ -405,7 +410,15 @@ mod tests {
         let json = run(1).to_json();
         let v: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert_eq!(v["schema_version"], SCHEMA_VERSION);
+        assert_eq!(v["run"], "r");
         assert!(v["planned"].is_array() && v["rows"].is_array());
+        // a summary that does not say which run it is, is not this schema's shape
+        let mut anonymous = v.clone();
+        anonymous.as_object_mut().unwrap().remove("run");
+        assert!(matches!(
+            parse(&anonymous.to_string()),
+            Err(Refusal::Malformed(ref why)) if why.contains("run")
+        ));
         // an absent optional key is absent, not null
         assert!(v["rows"][0].get("skip_note").is_none(), "{json}");
     }
@@ -448,11 +461,11 @@ mod tests {
     fn an_object_with_no_version_a_wrong_shape_and_a_non_summary_are_each_named() {
         assert_eq!(parse("{}"), Err(Refusal::NoVersion));
         assert!(matches!(
-            parse(r#"{"schema_version":1,"planned":[],"rows":[{"id":"a"}]}"#),
+            parse(r#"{"schema_version":1,"run":"r","planned":[],"rows":[{"id":"a"}]}"#),
             Err(Refusal::Malformed(_))
         ));
         assert!(matches!(
-            parse(r#"{"schema_version":1,"planned":[],"rows":[],"surprise":1}"#),
+            parse(r#"{"schema_version":1,"run":"r","planned":[],"rows":[],"surprise":1}"#),
             Err(Refusal::Malformed(_))
         ));
         assert!(matches!(parse("3"), Err(Refusal::NotASummary(_))));
@@ -629,7 +642,7 @@ mod tests {
 
     #[test]
     fn a_summary_that_declares_nothing_is_not_judged_by_its_rows() {
-        let s = Summary::new(vec![], vec![row("a")]);
+        let s = Summary::new("r", vec![], vec![row("a")]);
         assert_eq!(
             judge(&Parsed::Current(s), &["a".into()]),
             Judgement::NoPlanDeclared

@@ -412,6 +412,14 @@ fn read_run(dir: &Path, name: &str, tree_planned: &[String]) -> Reading {
         Err(e) => return Reading::Refused(format!("{}: cannot be read ({e})", path.display())),
     };
     match run_summary::parse(&text) {
+        // The file says which run it is; the directory it is in must agree (D1), or a copy would be that directory's evidence.
+        Ok(run_summary::Parsed::Current(summary)) if summary.run != name => {
+            Reading::Refused(format!(
+                "{}: refused -- it says it is run {:?}, which is not the directory it is in",
+                path.display(),
+                summary.run
+            ))
+        }
         Ok(parsed) => Reading::Judged(run_summary::judge(&parsed, tree_planned)),
         Err(refusal) => Reading::Refused(format!("{}: refused -- {refusal}", path.display())),
     }
@@ -739,9 +747,11 @@ mod tests {
             not_gated_reason: None,
         }
     }
+    /// What a fixture's `run` says until [`runs_dir`] puts it in a directory and it takes that name, as a real run does.
+    const RUN: &str = "@RUN@";
     /// A full run of `n` tiers: the plan declared, every row present and gated.
     fn full(n: usize) -> String {
-        Summary::new(plan(n), plan(n).iter().map(|i| row(i)).collect()).to_json()
+        Summary::new(RUN, plan(n), plan(n).iter().map(|i| row(i)).collect()).to_json()
     }
     /// What `--no-qemu` writes: every tier is a row under its own id, and the skipped ones carry `skip_note`.
     fn no_qemu(ran: usize, skipped: usize) -> String {
@@ -751,7 +761,7 @@ mod tests {
             r.passed = false;
             r.skip_note = Some("skipped via --no-qemu".into());
         }
-        Summary::new(plan(n), rows).to_json()
+        Summary::new(RUN, plan(n), rows).to_json()
     }
     fn runs_dir(tag: &str, runs: &[(&str, String)]) -> PathBuf {
         let d =
@@ -759,7 +769,7 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         for (name, json) in runs {
             fs::create_dir_all(d.join(name)).unwrap();
-            fs::write(d.join(name).join("summary.json"), json).unwrap();
+            fs::write(d.join(name).join("summary.json"), json.replace(RUN, name)).unwrap();
         }
         d
     }
@@ -792,7 +802,7 @@ mod tests {
         rows[1].passed = false;
         rows[2].passed = false;
         rows[2].not_gated_reason = Some("disclosed".into());
-        let json = Summary::new(plan(3), rows).to_json();
+        let json = Summary::new(RUN, plan(3), rows).to_json();
         let Judgement::Full(c) = judged(&json, 3) else {
             panic!()
         };
@@ -881,7 +891,11 @@ mod tests {
         }
         // The control: the same code path accepts a well-formed current-schema summary.
         fs::create_dir_all(d.join("20261208-000004")).unwrap();
-        fs::write(d.join("20261208-000004").join("summary.json"), full(5)).unwrap();
+        fs::write(
+            d.join("20261208-000004").join("summary.json"),
+            full(5).replace(RUN, "20261208-000004"),
+        )
+        .unwrap();
         assert!(matches!(
             read_run(&d, "20261208-000004", &plan(5)),
             Reading::Judged(Judgement::Full(_))
@@ -989,6 +1003,30 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
 
+    /// **D1: a summary is the evidence of the run it names.** A full run's file copied into a later-named directory -- the case the 0.55.0
+    /// record notes is selected -- is refused by name, and the run it came from is cited instead.
+    #[test]
+    fn a_summary_copied_into_another_directory_is_not_that_directorys_evidence() {
+        let d = runs_dir("copied", &[("20261207-000000", full(46))]);
+        fs::create_dir_all(d.join("20261299-999999")).unwrap();
+        fs::copy(
+            d.join("20261207-000000").join("summary.json"),
+            d.join("20261299-999999").join("summary.json"),
+        )
+        .unwrap();
+        let lines = ci_run_lines(&d, &Ok(plan(46)));
+        assert!(
+            lines.contains("Latest full test-all run: 20261207-000000"),
+            "{lines}"
+        );
+        assert!(
+            lines.contains("20261299-999999")
+                && lines.contains("it says it is run \"20261207-000000\""),
+            "{lines}"
+        );
+        let _ = fs::remove_dir_all(&d);
+    }
+
     /// A tier that ran and is not release-gated is not described as gated on the line that counts it as not gated.
     #[test]
     fn a_not_gated_tier_does_not_make_the_coverage_line_contradict_itself() {
@@ -996,7 +1034,10 @@ mod tests {
         rows[2].not_gated_reason = Some("disclosed".into());
         let d = runs_dir(
             "notgated",
-            &[("20261208-000000", Summary::new(plan(3), rows).to_json())],
+            &[(
+                "20261208-000000",
+                Summary::new(RUN, plan(3), rows).to_json(),
+            )],
         );
         let lines = ci_run_lines(&d, &Ok(plan(3)));
         assert!(

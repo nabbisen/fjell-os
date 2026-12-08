@@ -372,7 +372,7 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
 
     let txt = format_summary(&results, passed, skipped, not_gated, failed);
     // RFC-0.56-001 D3: the run declares the tier set it ran against -- the tree's plan at write time -- beside the rows it produced.
-    let json = summary_of(&results, Path::new(".")).to_json();
+    let json = summary_of(&results, &run_dir, Path::new(".")).to_json();
 
     let txt_path = run_dir.join("summary.txt");
     let json_path = run_dir.join("summary.json");
@@ -668,14 +668,20 @@ fn format_summary(
 /// **The plan it declares is derived here, from `root`'s tree, and is not a parameter**: a caller that handed in the plan could hand in the
 /// rows' own ids, which is the tautology RFC-0.56-001 item 7 names, moved to the writer. If the plan cannot be derived the summary
 /// declares none, and says so; the reader then refuses it by name rather than judge its rows by themselves.
-fn summary_of(results: &[TierResult], root: &Path) -> run_summary::Summary {
+fn summary_of(results: &[TierResult], run_dir: &Path, root: &Path) -> run_summary::Summary {
     let planned = planned_tier_ids(root).unwrap_or_else(|e| {
         println!(
             "[test-all] note: cannot derive the planned tier ids: {e}; the summary declares none"
         );
         Vec::new()
     });
+    // The run's identity is its directory's name (D1): what a release record cites, and what the reader checks the file against.
+    let run = run_dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     run_summary::Summary::new(
+        run,
         planned,
         results
             .iter()
@@ -803,7 +809,8 @@ mod tests {
             skipped,
             not_gated,
         ];
-        let written = summary_of(&results, &workspace_root());
+        let run_dir = Path::new("tests/runs/20261208-000000");
+        let written = summary_of(&results, run_dir, &workspace_root());
         let planned = planned_tier_ids(&workspace_root()).unwrap();
         let json = written.to_json();
         let parsed = run_summary::parse(&json).expect("what test-all writes, the reader parses");
@@ -811,6 +818,7 @@ mod tests {
         let run_summary::Parsed::Current(back) = parsed else {
             unreachable!()
         };
+        assert_eq!(back.run, "20261208-000000", "the run's identity");
         assert_eq!(back.planned, planned);
         assert_eq!(
             back.rows[1].label,
@@ -832,7 +840,7 @@ mod tests {
     #[test]
     fn the_run_declares_the_trees_plan_and_not_the_rows_it_produced() {
         let results = vec![tier("01-host-lib", "a"), tier("02-proptest", "b")];
-        let written = summary_of(&results, &workspace_root());
+        let written = summary_of(&results, Path::new("r"), &workspace_root());
         assert_eq!(written.rows.len(), 2);
         assert_eq!(
             written.planned,
