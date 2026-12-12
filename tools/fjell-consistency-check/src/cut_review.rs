@@ -39,7 +39,8 @@
 //!
 //! **RFC-0.56-002 D3: from [`RESOLVE_FLOOR`] the path is resolved, and the check reports rather than guesses.** A record's path that is in the
 //! *published* tree (a file the checked-in tree contains: **not** one that merely exists here and is ignored, which is what `.git-exclude/`
-//! is) is the *resolved* case. A path the tree does not contain is not a failure for being absent: it fails when the record **says nothing
+//! is; the gate asks `git check-ignore`, so every `.gitignore` rule is honoured and none is re-implemented) is the *resolved* case. When it
+//! cannot be asked, the record **fails** saying so: an unanswerable question is never answered "published". A path the tree does not contain is not a failure for being absent: it fails when the record **says nothing
 //! about it**, and passes when the header carries a [`NOT_IN_TREE_FIELD`] line giving the reason -- the *stated* case. The report counts the
 //! two apart so the PASS line says which it saw. This is not a proof: a stated reason can be untrue, and an author can still name a file
 //! of the right name that holds no review. What it removes is the third state, a path that is neither there nor said to be absent, which
@@ -263,58 +264,11 @@ pub fn not_in_tree_reason(record: &str) -> Result<Option<String>, String> {
     }
 }
 
-/// Whether `path`, which the published tree is read for, is **ignored by the repository's own `.gitignore`**, so that a clone does not
-/// contain it however plainly it exists on the machine that wrote the record.
-///
-/// This is the half of "resolves" that a plain existence test gets wrong: on the cutter's machine `.git-exclude/reviewed/<x>.md` **exists**,
-/// and a check that opened it would pass the very citation that fails in the clean clone -- passing because of the working directory, not
-/// because of what is published. (It is *not* `git check-ignore`: no subcheck shells out to git except `evidence`, for a question with no
-/// git-free answer, and this one has one.)
-///
-/// **A subset, said so.** A line with a glob character (`*`, `?`, `[`) or a negation (`!`) is not read, and a path ignored only by one is
-/// reported as not ignored -- the false-resolve direction. The repository's `.gitignore` carries two such lines (`**/lib*.rlib`,
-/// `*.local.json`), neither of which can match a `.md` file under `releases/`; [`Report`]-level callers say what the subset is.
-pub fn ignored_by(gitignore: &str, path: &str) -> bool {
-    let path = path.trim_start_matches("./");
-    for raw in gitignore.lines() {
-        let line = raw.trim();
-        if line.is_empty() || line.starts_with('#') || line.starts_with('!') {
-            continue;
-        }
-        if line.contains(['*', '?', '[']) {
-            continue;
-        }
-        let dir_only = line.ends_with('/');
-        let pat = line.trim_end_matches('/');
-        // A pattern with a `/` at the start or in the middle is anchored to the repository root; one without matches a name at any depth.
-        let anchored = pat.starts_with('/') || pat.contains('/');
-        let pat = pat.trim_start_matches('/');
-        if pat.is_empty() {
-            continue;
-        }
-        if anchored {
-            let hit = path == pat || path.starts_with(&format!("{pat}/"));
-            // `path == pat` is the entry itself: a directory pattern ignores what is *under* it, and a bare file path cannot equal one.
-            if hit && !(dir_only && path == pat) {
-                return true;
-            }
-        } else {
-            let segs: Vec<&str> = path.split('/').collect();
-            let n = segs.len();
-            // a name pattern matches a directory segment (anything under it) or, if not dir-only, the final file name
-            if segs[..n - 1].contains(&pat) || (!dir_only && segs[n - 1] == pat) {
-                return true;
-            }
-        }
-    }
-    false
-}
-
 /// Judge every record. `records` is `(version, text)`. A record below [`FLOOR`] is not asked (so the same text that fails at the floor
 /// is green below it -- the control that shows the floor is doing the work).
 ///
-/// `published(path)` answers **"is this repository-relative path in the tree the record is published in"** and is the only thing here that
-/// is not text: it is injected so the judgement stays pure and a test can say what a clean clone would contain. From [`RESOLVE_FLOOR`] a
+/// `published(path)` answers **"is this repository-relative path in the tree the record is published in"** -- `Ok(bool)`, or `Err` when it
+/// cannot tell, which fails the record rather than guessing -- and is the only thing here that is not text: it is injected so the judgement stays pure and a test can say what a clean clone would contain. From [`RESOLVE_FLOOR`] a
 /// record naming a path is judged by it (RFC-0.56-002 D3):
 ///
 /// * the path **resolves** -> pass, counted as `resolved`; a stated reason beside it is then **false** and fails (it would make the PASS
@@ -324,7 +278,7 @@ pub fn ignored_by(gitignore: &str, path: &str) -> bool {
 ///   *statement* is -- so a clean clone passes because the citation resolves or says why it does not, never because nothing looked.
 pub fn evaluate(
     records: &[(String, String)],
-    published: &dyn Fn(&str) -> bool,
+    published: &dyn Fn(&str) -> Result<bool, String>,
 ) -> Result<Report, Vec<String>> {
     let floor = version_key(FLOOR).expect("the floor is a bare tag");
     let resolve_floor = version_key(RESOLVE_FLOOR).expect("the resolve floor is a bare tag");
@@ -362,7 +316,18 @@ pub fn evaluate(
                         continue;
                     }
                 };
-                match (published(&path), reason) {
+                // `Err` is the probe saying it **cannot decide** (git could not be asked). That is a failure of the record's check, never a
+                // guess in either direction: answering "published" is the false-resolve this line exists to remove.
+                let present = match published(&path) {
+                    Ok(p) => p,
+                    Err(why) => {
+                        problems.push(format!(
+                            "releases/{v}.md: cannot decide whether the `{FIELD}` path {path:?} is in the tree this record is published in: {why}"
+                        ));
+                        continue;
+                    }
+                };
+                match (present, reason) {
                     (true, None) => r.resolved += 1,
                     (false, Some(_)) => r.stated_absent += 1,
                     (false, None) => problems.push(format!(
@@ -408,7 +373,7 @@ mod tests {
     /// [`RESOLVE_FLOOR`] and is what makes a `0.56.0` test here say so explicitly. Tests about resolution call [`evaluate`] with
     /// their own tree.
     fn ev(records: &[(String, String)]) -> Result<Report, Vec<String>> {
-        evaluate(records, &|_| false)
+        evaluate(records, &|_| Ok(false))
     }
 
     /// A record at `v` with the given header field line and optional extra body.
@@ -638,11 +603,11 @@ mod tests {
     const NOT_THERE: &str = "**Cut review:** releases/reviews/0.56.0-acceptance.md";
     const STATED: &str = "**Cut review not in this tree:** the cut review is held by the owner and is not published; the cut says so here";
 
-    fn nothing(_: &str) -> bool {
-        false
+    fn nothing(_: &str) -> Result<bool, String> {
+        Ok(false)
     }
-    fn only(paths: &'static [&'static str]) -> impl Fn(&str) -> bool {
-        move |p| paths.contains(&p)
+    fn only(paths: &'static [&'static str]) -> impl Fn(&str) -> Result<bool, String> {
+        move |p| Ok(paths.contains(&p))
     }
 
     /// Demonstration 1, acceptance 2: **a record naming a path the tree does not contain, with no stated reason, FAILS** -- and the
@@ -754,57 +719,22 @@ mod tests {
         assert!(e[0].contains("review-record-0.55.0-candidat.md"), "{e:?}");
     }
 
-    /// `ignored_by` against the repository's real `.gitignore`: the paths a record could cite, and are or are not in a clone.
+    /// The probe cannot tell (git could not be run): the record **fails** and says why. It is not "published" -- the false-resolve this line exists
+    /// to remove -- and not "absent" either, which would send the author to write a reason for an absence that may not be there.
     #[test]
-    fn the_real_gitignore_says_which_citable_paths_a_clone_does_not_contain() {
-        let gi = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.gitignore"),
-        )
-        .unwrap();
-        for (path, ignored) in [
-            (
-                ".git-exclude/reviewed/review-record-0.55.0-candidate.md",
-                true,
-            ),
-            ("./.git-exclude/reviewed/x.md", true),
-            ("tests/runs/20261208-143446/summary.json", true),
-            ("docs/book/index.html", true),
-            ("releases/reviews/0.56.0-acceptance.md", false),
-            ("releases/0.55.0.md", false),
-            (
-                "tests/evidence/RFC-0.28-001/svc-ready-accepted-unauthorized-rejected.log",
-                false,
-            ),
-            ("docs/src/releasing/v1-limitations.md", false),
-            // a name that merely *starts* like an ignored directory is not under it
-            (".git-exclude-notes/x.md", false),
-            ("a/.git-exclude/x.md", false),
-        ] {
-            assert_eq!(ignored_by(&gi, path), ignored, "{path}");
-        }
-    }
-
-    /// The shapes of pattern the function reads, on a small text of its own -- including that a directory pattern ignores what is under it,
-    /// an unanchored name matches at any depth, and a glob or a negation line is *not read* (so it never ignores anything here).
-    #[test]
-    fn ignored_by_reads_anchored_and_unanchored_names_and_skips_globs_and_negations() {
-        let gi = "# c\n/a/\nb/c/\nname\n*.x\n!/a/keep.md\n\n";
-        assert!(ignored_by(gi, "a/z.md") && ignored_by(gi, "a/d/z.md"));
+    fn a_probe_that_cannot_decide_fails_the_record_and_says_so() {
+        let e = evaluate(&one("0.56.0", rec(NOT_THERE, "")), &|_| {
+            Err("`git check-ignore` exited 128: fatal: not a git repository".to_string())
+        })
+        .unwrap_err();
         assert!(
-            !ignored_by(gi, "a"),
-            "a bare file `a` is not under the directory `a/`"
+            e.len() == 1
+                && e[0].contains("cannot decide whether")
+                && e[0].contains("not a git repository"),
+            "{e:?}"
         );
-        assert!(ignored_by(gi, "b/c/q.md") && !ignored_by(gi, "x/b/c/q.md"));
-        assert!(
-            ignored_by(gi, "p/name") && ignored_by(gi, "name/q.md") && !ignored_by(gi, "p/names")
-        );
-        assert!(
-            !ignored_by(gi, "z.x"),
-            "a glob line is not read, and the subset says so"
-        );
-        assert!(
-            ignored_by(gi, "a/keep.md"),
-            "a negation line is not read either"
-        );
+        // and a stated reason does not paper over it: nothing was decided
+        let stated = rec(&format!("{NOT_THERE}\n{STATED}"), "");
+        assert!(evaluate(&one("0.56.0", stated), &|_| Err("x".into())).is_err());
     }
 }

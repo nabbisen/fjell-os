@@ -65,10 +65,7 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
     // RFC-0.55-005 Item D (E-166): from the written floor, a record names who reviewed its cut, or says `none` and carries the owner's accepted-risk statement.
     // RFC-0.56-002 D3: from `RESOLVE_FLOOR` the path is also *resolved* -- in the tree this record is published in, which is the checked-in tree
     // and not whatever the working directory happens to hold: an ignored file that exists here (`.git-exclude/...`) is not in a clone.
-    let Some(gitignore) = crate::read_file(NAME, &at(".gitignore")) else {
-        return ExitCode::FAILURE;
-    };
-    let published = |rel: &str| published_in(root, &gitignore, rel);
+    let published = |rel: &str| published_in(root, rel);
     let cr = cut_review::evaluate(&records, &published);
     match evaluate(&Inputs {
         records: &records,
@@ -134,7 +131,7 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
                  {} are below it and carry the field without being asked to resolve it (a released record is not edited); of the {} asked, {} name a path that RESOLVES in the checked-in tree \
                  and {} name one that does not and STATE SO and why (`{}`). {}NOT covered: that the review found anything, that the named party \
                  is independent of whoever produced the candidate (an author who names a confederate's path passes), that a path that resolves holds a review \
-                 and not a file of that name, that a stated reason is true, that `.gitignore` is read as a subset (lines with a glob or a negation are not), or that a `none` carries the owner's own signature",
+                 and not a file of that name, that a stated reason is true, or that a `none` carries the owner's own signature",
                 w.records,
                 w.asked,
                 cut_review::FLOOR,
@@ -188,14 +185,39 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
     }
 }
 
-/// Whether `rel` is in the tree a record is **published** in: a non-empty regular file under `root` that the repository's own `.gitignore`
-/// does not ignore. The second half is the point -- `.git-exclude/reviewed/<x>.md` exists on the machine that wrote the record and is
-/// absent from every clone, so existence alone would pass the citation that fails where it is read.
-fn published_in(root: &std::path::Path, gitignore: &str, rel: &str) -> bool {
-    if cut_review::ignored_by(gitignore, rel) {
-        return false;
+/// Whether `rel` is in the tree a record is **published** in: a non-empty regular file under `root` that git does not ignore. The second half is
+/// the point -- `.git-exclude/reviewed/<x>.md` exists on the machine that wrote the record and is absent from every clone, so existence alone
+/// would pass the citation that fails where it is read.
+///
+/// **Git decides it** (`git check-ignore -q`: 0 ignored, 1 not ignored, anything else *cannot say*), so every `.gitignore` rule is honoured --
+/// globs, negations, nested files, `info/exclude`. An earlier form here read a subset of `.gitignore` by hand and answered "not ignored" for the
+/// lines it could not read, which turned `releases/reviews/*-draft.md` into a *published* path: the defect this check exists to remove, with the
+/// gate green. The suite already needs a git tree (`evidence` asks `git merge-base --is-ancestor`, `security-advisories` runs `git tag --list`), so
+/// there was no portability to protect. A file that exists and whose ignore status git **cannot give** is an `Err`, which fails the record.
+fn published_in(root: &std::path::Path, rel: &str) -> Result<bool, String> {
+    let dir = if root.as_os_str().is_empty() {
+        std::path::Path::new(".")
+    } else {
+        root
+    };
+    if !std::fs::metadata(dir.join(rel)).is_ok_and(|m| m.is_file() && m.len() > 0) {
+        return Ok(false);
     }
-    std::fs::metadata(root.join(rel)).is_ok_and(|m| m.is_file() && m.len() > 0)
+    let out = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["check-ignore", "-q", "--", rel])
+        .output()
+        .map_err(|e| format!("`git` could not be run ({e})"))?;
+    match out.status.code() {
+        Some(0) => Ok(false),
+        Some(1) => Ok(true),
+        _ => Err(format!(
+            "`git check-ignore` did not answer ({}): {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        )),
+    }
 }
 
 /// **Records at or above the derived floor that do not name both runs, by version and reason.** The shape of `unsafe-audit`'s
@@ -338,6 +360,16 @@ mod tests {
         out.push_str(&rec[i..]);
         out.push_str(extra_section);
         fs::write(root.join(format!("releases/{V}.md")), out).unwrap();
+        // The tree is a git tree, as the real one is: resolution asks `git check-ignore`, which needs a repository to read `.gitignore` in.
+        assert!(
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(&root)
+                .args(["init", "-q"])
+                .status()
+                .unwrap()
+                .success()
+        );
         root
     }
 
@@ -397,7 +429,10 @@ mod tests {
     ///
     /// * under `releases/reviews/` it **resolves** (D2's location) and the record passes;
     /// * under `.git-exclude/` it **exists in the scratch tree too** -- exactly as on the cutter's machine -- and the record still FAILS,
-    ///   because `.gitignore` says a clone does not contain it. This is the case a plain existence test passes and the clean clone does not.
+    ///   because `.gitignore` says a clone does not contain it. This is the case a plain existence test passes and the clean clone does not;
+    /// * **under a `.gitignore` line with a glob** (`releases/reviews/*-draft.md`, round 2 of this line) the record FAILS, with `git check-ignore -v`
+    ///   as the control that git itself ignores it -- and the sibling `-final.md`, which the glob does not match, passes. A hand-read subset of
+    ///   `.gitignore` answered "published" for the first: the defect this line exists to remove, with the gate green.
     #[test]
     fn a_path_resolves_in_the_published_tree_and_an_ignored_file_that_exists_does_not() {
         for (tag, rel, want) in [
@@ -411,9 +446,25 @@ mod tests {
                 ".git-exclude/reviewed/review-record-0.99.0.md",
                 ExitCode::FAILURE,
             ),
+            (
+                "glob-ignored",
+                "releases/reviews/0.99.0-draft.md",
+                ExitCode::FAILURE,
+            ),
+            (
+                "glob-sibling",
+                "releases/reviews/0.99.0-final.md",
+                ExitCode::SUCCESS,
+            ),
         ] {
             let field = format!("**Cut review:** {rel}");
             let root = scratch(tag, &field, "");
+            let gi = fs::read_to_string(root.join(".gitignore")).unwrap();
+            fs::write(
+                root.join(".gitignore"),
+                format!("{gi}\nreleases/reviews/*-draft.md\n"),
+            )
+            .unwrap();
             let file = root.join(rel);
             fs::create_dir_all(file.parent().unwrap()).unwrap();
             fs::write(&file, "# a review\n\nreal text\n").unwrap();
@@ -421,8 +472,35 @@ mod tests {
                 file.is_file(),
                 "{tag}: the control: the file exists in the scratch tree"
             );
+            // the control: git's own answer, which the gate's answer must equal
+            let git_ignores = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&root)
+                .args(["check-ignore", "-q", "--", rel])
+                .status()
+                .unwrap()
+                .success();
+            assert_eq!(
+                git_ignores,
+                want == ExitCode::FAILURE,
+                "{tag}: git's answer"
+            );
             assert_eq!(check_in(&root), want, "{tag}");
             let _ = fs::remove_dir_all(&root);
         }
+    }
+
+    /// `published_in` decides by git, and **cannot decide without it**: in a directory that is not a git tree the answer is an `Err`, not
+    /// `Ok(true)`. An absent file is `Ok(false)` without asking.
+    #[test]
+    fn published_in_asks_git_and_does_not_guess_when_git_cannot_answer() {
+        let root = std::env::temp_dir().join(format!("fjell-published-in-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("releases/reviews")).unwrap();
+        fs::write(root.join("releases/reviews/x.md"), "text\n").unwrap();
+        let e = published_in(&root, "releases/reviews/x.md").unwrap_err();
+        assert!(e.contains("git check-ignore"), "{e}");
+        assert_eq!(published_in(&root, "releases/reviews/gone.md"), Ok(false));
+        let _ = fs::remove_dir_all(&root);
     }
 }
