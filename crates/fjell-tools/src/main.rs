@@ -66,6 +66,7 @@ mod registry;
 mod release_preflight; // RFC-0.48-003: what judges a release tag before a Release is created from it
 mod release_rehearsal; // RFC-v0.16-008 release gate runner
 mod rfc_promote; // RFC-0.43-004 rfc promote (step 7 of the cut)
+mod run_info; // RFC-0.56-002 D4: one definition of run-info.txt, written by qemu_run and test_all
 mod run_summary; // RFC-0.56-001: one definition of a test-all run's summary.json
 mod schema; // RFC-0.33-003: generated .frozen files
 mod sign_bundle;

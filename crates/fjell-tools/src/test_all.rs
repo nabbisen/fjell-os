@@ -80,8 +80,12 @@ pub const FIXED_TIER_IDS: [&str; 6] = [
 /// The id of the QEMU smoke tier for `profile`. **One function, used by the run and by the plan**, so the id a row carries and the id the
 /// plan names cannot be spelled two ways.
 fn smoke_tier_id(profile: &str) -> String {
-    format!("04-qemu-smoke-{}", profile.replace('.', "_"))
+    format!("{SMOKE_TIER_PREFIX}{}", profile.replace('.', "_"))
 }
+
+/// What every QEMU smoke tier's id starts with. One definition: [`smoke_tier_id`] writes it and the trust report reads a run summary's
+/// smoke verdicts by it (RFC-0.56-002 D4), so neither can drift from the other.
+pub const SMOKE_TIER_PREFIX: &str = "04-qemu-smoke-";
 
 /// The id of the QEMU negative tier for the category `name` (see [`smoke_tier_id`]).
 fn negative_tier_id(name: &str) -> String {
@@ -137,6 +141,15 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
     // Create the dated run directory.
     let run_dir = make_run_dir();
     println!("[test-all] run dir: {}", run_dir.display());
+    // RFC-0.56-002 D4: the run says what it ran *at*. Written first, before any tier can change the tree, because the sha and the dirty bit
+    // are true only at this moment -- and through the one `RunInfo` that `qemu_run` also writes, so `evidence promote --run-dir` can read it.
+    if let Err(e) = fs::write(
+        run_dir.join("run-info.txt"),
+        run_info_of(&run_dir, args, no_qemu, qemu_available).render(),
+    ) {
+        eprintln!("[test-all] cannot write run-info.txt: {e}");
+        return ExitCode::FAILURE;
+    }
     println!(
         "[test-all] QEMU: {}",
         if qemu_available { "enabled" } else { "skipped" }
@@ -545,6 +558,39 @@ fn run_silent(argv: &[&str]) -> bool {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/// The provenance of this run, in the shape `qemu_run` writes ([`crate::run_info::RunInfo`]). `profile` is `test-all`; `emulator` is what
+/// QEMU reported, or -- when no QEMU tier can run -- the reason, never the version of a program that did not run.
+fn run_info_of(
+    run_dir: &Path,
+    args: &[String],
+    no_qemu: bool,
+    qemu_available: bool,
+) -> crate::run_info::RunInfo {
+    use crate::run_info as ri;
+    let command = std::iter::once("cargo xtask test-all".to_string())
+        .chain(args.iter().cloned())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let emulator = if qemu_available {
+        ri::emulator_version()
+    } else if no_qemu {
+        "not run (--no-qemu)".into()
+    } else {
+        "not run (qemu-system-riscv64 not on PATH)".into()
+    };
+    ri::RunInfo {
+        run_id: run_dir
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default(),
+        profile: "test-all".into(),
+        commit_sha: ri::git_head_sha(),
+        tree_dirty_at_run_time: ri::git_tree_dirty(),
+        emulator,
+        command,
+    }
+}
+
 fn make_run_dir() -> PathBuf {
     let ts = timestamp_str();
     let dir = PathBuf::from("tests/runs").join(&ts);
@@ -940,5 +986,27 @@ mod tests {
     #[test]
     fn smoke_profiles_non_empty() {
         assert!(!SMOKE_PROFILES.is_empty());
+    }
+
+    /// RFC-0.56-002 D4: a `test-all` run's provenance is the one `RunInfo` shape -- `evidence promote --run-dir` reads it back -- and says
+    /// what ran: the run's own directory name as its id, `test-all` as its profile, and **why there is no emulator** when none ran, rather
+    /// than the version of a program that was not started.
+    #[test]
+    fn the_runs_provenance_is_the_shared_shape_and_says_why_there_was_no_emulator() {
+        let dir = Path::new("tests/runs/20261209-101500");
+        let args = vec!["--no-qemu".to_string()];
+        let info = run_info_of(dir, &args, true, false);
+        let parsed = crate::run_info::RunInfo::parse(&info.render()).unwrap();
+        assert_eq!(parsed.run_id, "20261209-101500");
+        assert_eq!(parsed.profile, "test-all");
+        assert_eq!(parsed.command, "cargo xtask test-all --no-qemu");
+        assert_eq!(parsed.emulator.as_deref(), Some("not run (--no-qemu)"));
+        assert!(
+            parsed.tree_dirty_at_run_time.is_some(),
+            "the dirty bit travels with the sha"
+        );
+        let absent = run_info_of(dir, &[], false, false);
+        assert_eq!(absent.emulator, "not run (qemu-system-riscv64 not on PATH)");
+        assert_eq!(absent.command, "cargo xtask test-all");
     }
 }
