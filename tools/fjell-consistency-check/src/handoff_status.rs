@@ -131,9 +131,15 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
 /// derives** ([`handoff_dir_name`] -- the function `rfc promote` finds a handoff by), as one message each.
 /// `derived` is the derived name of every RFC file in `proposed/`, `accepted/`, `done/` and `archive/`.
 ///
-/// **One direction only**: not every RFC has a handoff (RFC-0.55-003 has none, and nothing in `proposed/`
-/// does), and a symmetric check would be red on an honest tree and "fixed" with an exemption list. `rfc
-/// promote` already refuses an RFC *it promotes* that has no handoff, which is where that rule lives.
+/// **One direction only**: not every RFC has a handoff, and a symmetric check would be red on an honest
+/// tree and "fixed" with an exemption list. `rfc promote` already refuses an RFC *it promotes* that has no
+/// handoff, which is where that rule lives.
+///
+/// **No example is named here, on purpose.** The one that stood here -- RFC-0.55-003, "deliberately has
+/// none" -- acquired a handoff during 0.56, and this sentence and the PASS line below both went false
+/// while the subcheck stayed green. An illustration in a diagnostic is hand-maintained state; the dated
+/// records that describe the 0.55 tree (RFC-0.55-005 and its handoff) are correct about *then* and are
+/// not edited.
 pub fn underived_handoff_dirs(dirs: &[String], derived: &[String]) -> Vec<String> {
     dirs.iter()
         .filter(|d| !derived.contains(d))
@@ -207,8 +213,8 @@ fn report(
             Some(n) => println!(
                 "handoff-status: PASS ({} handoffs checked; {n} handoff directories under rfcs/handoffs/, each \
                 the derived name of an RFC file in proposed/, accepted/, done/ or archive/. NOT checked: that \
-                every RFC has a handoff (RFC-0.55-003 has none, by design; `rfc promote` requires one of what \
-                it promotes), or the contents of a handoff beyond the lines the cut reads)",
+                every RFC has a handoff -- only `rfc promote` asks that, of what it promotes -- or the \
+                contents of a handoff beyond the lines the cut reads)",
                 pairs.len()
             ),
             None => println!("handoff-status: PASS ({} handoffs checked)", pairs.len()),
