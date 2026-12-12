@@ -63,6 +63,10 @@ const REQUIRED_PROVENANCE_FIELDS: &[&str] = &[
     "run_id",
     "profile",
     "commit_sha",
+    // RFC-0.56-002 round 2 (R2-2): a commit sha without whether the tree was that sha is false precision. Required unconditionally, as
+    // `toolchain` was: the seven files that predate it carry the honest `unknown (predates this field; not recoverable)` -- one rule,
+    // no legacy carve-out.
+    "tree_dirty_at_run_time",
     "command",
     "instrumented",
     "toolchain",
@@ -70,11 +74,20 @@ const REQUIRED_PROVENANCE_FIELDS: &[&str] = &[
 
 const NAME: &str = "evidence";
 
+/// The committed trust report, whose `Published copy: <path>` line cites the promoted run summary (RFC-0.56-002 D4).
+const TRUST_REPORT: &str = "releases/trust-report.txt";
+
 pub fn check() -> ExitCode {
     let mut files: Vec<(PathBuf, String)> = Vec::new();
     if let Err(e) = crate::doc_links::repo_markdown(&mut files) {
         eprintln!("{NAME}: FAIL — cannot walk repository tree: {e}");
         return ExitCode::FAILURE;
+    }
+    // RFC-0.56-002 round 2: the trust report is a tracked **`.txt`**, not markdown, and it is where a promoted run summary is cited (its
+    // `Published copy:` line). `repo_markdown` does not return it, so it is read here: without this a summary cited only by the report would
+    // be an orphan the day it is promoted, and the instruction to promote it would end in a red gate.
+    if let Ok(report) = fs::read_to_string(TRUST_REPORT) {
+        files.push((PathBuf::from(TRUST_REPORT), report));
     }
     let docs: Vec<(&Path, &str)> = files
         .iter()
@@ -279,6 +292,15 @@ fn run_check_with(
                 targets.push((file_label.clone(), resolved_str));
             }
         }
+        // `Published copy: <path> (...)` -- the trust report's citation of a promoted summary, as `trust_report.rs` writes it.
+        for line in content.lines() {
+            if let Some(rest) = line.trim_start().strip_prefix("Published copy: ")
+                && let Some(p) = rest.split_whitespace().next()
+                && p.starts_with(&prefix_slash)
+            {
+                targets.push((file_label.clone(), p.to_string()));
+            }
+        }
         if let Ok(Some(field)) = fjell_consistency_check::rfc_evidence::evidence_field(content)
             && let Ok(cs) = fjell_consistency_check::rfc_evidence::parse_citations(&field)
         {
@@ -390,7 +412,7 @@ mod tests {
     }
 
     fn full_provenance() -> String {
-        "run_id = 20260101-000000\nprofile = smoke-m8\ncommit_sha = deadbeef\ncommand = cargo xtask qemu-test m8\ninstrumented = none\ntoolchain = 1.91.1 / ed61e7d7e / x86_64-unknown-linux-gnu / LLVM 21.1.2\n".to_string()
+        "run_id = 20260101-000000\nprofile = smoke-m8\ncommit_sha = deadbeef\ntree_dirty_at_run_time = false\ncommand = cargo xtask qemu-test m8\ninstrumented = none\ntoolchain = 1.91.1 / ed61e7d7e / x86_64-unknown-linux-gnu / LLVM 21.1.2\n".to_string()
     }
 
     /// Isolated temp dir per test so `tests/evidence/` on the real
@@ -651,6 +673,77 @@ mod tests {
         let docs = [(Path::new("rfcs/done/RFC-9.md"), gone)];
         assert_eq!(
             run_check(&docs, &logs, &d, always_ancestor),
+            ExitCode::FAILURE
+        );
+    }
+
+    /// RFC-0.56-002 round 2: a sidecar with every field *but* `tree_dirty_at_run_time` is refused, naming it -- so a later promotion path
+    /// that omits the dirty bit does not pass. Control: the same sidecar with the field passes.
+    #[test]
+    fn a_sidecar_without_the_dirty_bit_is_refused_and_the_same_one_with_it_passes() {
+        let dir = tmp_evidence_dir("dirtybit");
+        let without: String = full_provenance()
+            .lines()
+            .filter(|l| !l.starts_with("tree_dirty_at_run_time"))
+            .map(|l| format!("{l}\n"))
+            .collect();
+        let d = dir.to_string_lossy().replace('\\', "/");
+        let doc = format!("[x]({d}/RFC-1/x.log)");
+        let docs = [(Path::new("some/doc.md"), doc.as_str())];
+        let logs = vec![format!("{d}/RFC-1/x.log")];
+        write_evidence(&dir, "RFC-1", "x", "log body", Some(&without));
+        assert_eq!(
+            run_check(&docs, &logs, &d, always_ancestor),
+            ExitCode::FAILURE
+        );
+        write_evidence(&dir, "RFC-1", "x", "log body", Some(&full_provenance()));
+        assert_eq!(
+            run_check(&docs, &logs, &d, always_ancestor),
+            ExitCode::SUCCESS
+        );
+        // and the honest value for a file that predates the field is accepted: one rule, no carve-out
+        let predates = full_provenance().replace(
+            "tree_dirty_at_run_time = false",
+            "tree_dirty_at_run_time = unknown (predates this field; not recoverable)",
+        );
+        write_evidence(&dir, "RFC-1", "x", "log body", Some(&predates));
+        assert_eq!(
+            run_check(&docs, &logs, &d, always_ancestor),
+            ExitCode::SUCCESS
+        );
+    }
+
+    /// RFC-0.56-002 round 2: a promoted run summary cited **only** by the trust report's `Published copy:` line -- a `.txt`, not markdown -- is
+    /// not an orphan, and its provenance is read. Control: the same summary with no such line is an orphan.
+    #[test]
+    fn a_summary_cited_only_by_the_trust_reports_published_copy_line_is_not_an_orphan() {
+        let dir = tmp_evidence_dir("report-cite");
+        let d = dir.to_string_lossy().replace('\\', "/");
+        let fs_dir = dir.join("test-all");
+        fs::create_dir_all(&fs_dir).unwrap();
+        fs::write(fs_dir.join("20261209-101500.summary.json"), "{}").unwrap();
+        fs::write(
+            fs_dir.join("20261209-101500.provenance.txt"),
+            full_provenance(),
+        )
+        .unwrap();
+        let listed = vec![format!("{d}/test-all/20261209-101500.summary.json")];
+        let report = format!(
+            "  Latest full test-all run: 20261209-101500\n  Published copy: {d}/test-all/20261209-101500.summary.json (provenance: x; commit abc, tree clean at run time)\n"
+        );
+        let docs = [(Path::new("releases/trust-report.txt"), report.as_str())];
+        assert_eq!(
+            run_check(&docs, &listed, &d, always_ancestor),
+            ExitCode::SUCCESS
+        );
+        assert_eq!(
+            run_check(&docs, &listed, &d, always_not_ancestor),
+            ExitCode::FAILURE
+        );
+        let none = "  Published copy: none -- run x's summary is under tests/runs\n";
+        let docs = [(Path::new("releases/trust-report.txt"), none)];
+        assert_eq!(
+            run_check(&docs, &listed, &d, always_ancestor),
             ExitCode::FAILURE
         );
     }

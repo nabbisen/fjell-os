@@ -28,8 +28,13 @@ bug in this design, not a feature of it.
 
 ```
 tests/evidence/<rfc-id>/<name>.log               the promoted serial log, byte-for-byte
-tests/evidence/<rfc-id>/<name>.provenance.txt    run_id, profile, commit_sha, command, instrumented
+tests/evidence/<rfc-id>/<name>.provenance.txt    run_id, profile, commit_sha, tree_dirty_at_run_time, command, emulator, instrumented, toolchain
+tests/evidence/test-all/<run-id>.summary.json    a test-all run's summary.json, byte-for-byte (RFC-0.56-002 D4) -- evidences a release, so it is keyed by kind, not RFC id
+tests/evidence/test-all/<run-id>.provenance.txt  the same fields, with profile = test-all
 ```
+
+A run summary is promoted with `cargo xtask evidence promote --summary --run-dir tests/runs/<run-id> --instrumented none` (no `--rfc`, no `--name`)
+and is cited by the trust report's `Published copy:` line, which the `evidence` subcheck reads.
 
 ## What committing a log here does and does not prove
 
