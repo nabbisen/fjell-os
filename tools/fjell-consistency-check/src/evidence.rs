@@ -103,7 +103,14 @@ pub fn check() -> ExitCode {
     )
 }
 
-/// Every `.log` file under `tests/evidence/`, repo-root-relative, forward
+/// A promoted artefact's path without the suffix its provenance sidecar is named from: `x.log` and (RFC-0.56-002 D4) `x.summary.json` are
+/// the two kinds `evidence promote` writes, each with `x.provenance.txt` beside it. `None` for the sidecar itself and for anything else.
+fn promoted_stem(path: &str) -> Option<&str> {
+    path.strip_suffix(".log")
+        .or_else(|| path.strip_suffix(".summary.json"))
+}
+
+/// Every promoted artefact (`.log`, and `.summary.json` from RFC-0.56-002 D4) under `tests/evidence/`, repo-root-relative, forward
 /// slashed. Sidecars (`.provenance.txt`) and `README.md` are not evidence
 /// files themselves and are not subject to direction B.
 fn walk_evidence_logs(dir: &Path, out: &mut Vec<String>) -> std::io::Result<()> {
@@ -115,8 +122,11 @@ fn walk_evidence_logs(dir: &Path, out: &mut Vec<String>) -> std::io::Result<()> 
         let path = entry.path();
         if path.is_dir() {
             walk_evidence_logs(&path, out)?;
-        } else if path.extension().is_some_and(|e| e == "log") {
-            out.push(path.to_string_lossy().replace('\\', "/"));
+        } else {
+            let shown = path.to_string_lossy().replace('\\', "/");
+            if promoted_stem(&shown).is_some() {
+                out.push(shown);
+            }
         }
     }
     Ok(())
@@ -271,12 +281,10 @@ fn run_check_with(
                 ));
                 continue;
             }
-            if !resolved_str.ends_with(".log") {
+            let Some(stem) = promoted_stem(&resolved_str) else {
                 continue; // a citation of the directory itself, or a provenance file directly
-            }
-            let prov_path = PathBuf::from(
-                resolved_str.trim_end_matches(".log").to_string() + ".provenance.txt",
-            );
+            };
+            let prov_path = PathBuf::from(stem.to_string() + ".provenance.txt");
             let Ok(prov_src) = fs::read_to_string(&prov_path) else {
                 problems.push(format!(
                     "{file_label}: cites {resolved_str:?}, which has no provenance sidecar ({})",
@@ -521,6 +529,70 @@ mod tests {
         let docs = [(Path::new("./doc.md"), doc.as_str())];
         assert_eq!(
             run_check(&docs, &[], &evidence_dir_str, always_ancestor),
+            ExitCode::FAILURE
+        );
+    }
+
+    // ── RFC-0.56-002 D4: a promoted run summary is evidence of the same kind as a promoted log ──────────────────────────────────
+
+    fn write_summary(dir: &Path, rfc: &str, name: &str, provenance: Option<&str>) {
+        let d = dir.join(rfc);
+        fs::create_dir_all(&d).unwrap();
+        fs::write(d.join(format!("{name}.summary.json")), "{}").unwrap();
+        if let Some(p) = provenance {
+            fs::write(d.join(format!("{name}.provenance.txt")), p).unwrap();
+        }
+    }
+
+    /// The walk finds a promoted summary, and not its sidecar or the README: so direction B can orphan-check it.
+    #[test]
+    fn the_walk_finds_summaries_beside_logs_and_not_sidecars() {
+        let dir = tmp_evidence_dir("walk-summary");
+        write_evidence(&dir, "RFC-1", "a", "x", Some(&full_provenance()));
+        write_summary(&dir, "RFC-1", "b", Some(&full_provenance()));
+        fs::write(dir.join("README.md"), "r").unwrap();
+        let mut found = Vec::new();
+        walk_evidence_logs(&dir, &mut found).unwrap();
+        found.sort();
+        let tail = |p: &String| p.rsplit('/').next().unwrap().to_string();
+        assert_eq!(
+            found.iter().map(tail).collect::<Vec<_>>(),
+            ["a.log", "b.summary.json"]
+        );
+    }
+
+    #[test]
+    fn a_cited_summary_with_valid_provenance_passes_and_one_without_fails_and_an_uncited_one_is_an_orphan()
+     {
+        let dir = tmp_evidence_dir("summary");
+        write_summary(&dir, "RFC-1", "ok", Some(&full_provenance()));
+        write_summary(&dir, "RFC-1", "bare", None);
+        let d = dir.to_string_lossy().replace('\\', "/");
+        let cite = |n: &str| format!("[x]({d}/RFC-1/{n}.summary.json)");
+        let listed = |n: &str| format!("{d}/RFC-1/{n}.summary.json");
+
+        let doc = cite("ok");
+        let docs = [(Path::new("some/doc.md"), doc.as_str())];
+        assert_eq!(
+            run_check(&docs, &[listed("ok")], &d, always_ancestor),
+            ExitCode::SUCCESS
+        );
+        // the same file, its commit not an ancestor: refused -- the provenance is read, not only the file's presence
+        assert_eq!(
+            run_check(&docs, &[listed("ok")], &d, always_not_ancestor),
+            ExitCode::FAILURE
+        );
+
+        let doc = cite("bare");
+        let docs = [(Path::new("some/doc.md"), doc.as_str())];
+        assert_eq!(
+            run_check(&docs, &[listed("bare")], &d, always_ancestor),
+            ExitCode::FAILURE
+        );
+
+        // uncited: direction B
+        assert_eq!(
+            run_check(&[], &[listed("ok")], &d, always_ancestor),
             ExitCode::FAILURE
         );
     }

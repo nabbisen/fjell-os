@@ -27,6 +27,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Entry point for `cargo xtask trust-report`.
 pub fn cmd_trust_report(args: &[String]) -> ExitCode {
+    if args.iter().any(|a| a == "--verify") {
+        return cmd_verify(args);
+    }
     let dry_run = args.iter().any(|a| a == "--dry-run");
     let out_path = args
         .windows(2)
@@ -54,6 +57,54 @@ pub fn cmd_trust_report(args: &[String]) -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// `cargo xtask trust-report --verify [--report <file>] [--require-published]` (RFC-0.56-002 acceptance 5): read the committed report against
+/// the published run summary it cites. Exit 1 when a figure disagrees or the file does not read -- and, with `--require-published`, when the
+/// report publishes no summary at all, which is the cut's question (a report that cites nothing is not what a cut ships).
+fn cmd_verify(args: &[String]) -> ExitCode {
+    let report_path = args
+        .windows(2)
+        .find(|w| w[0] == "--report")
+        .map(|w| w[1].as_str())
+        .unwrap_or("releases/trust-report.txt");
+    let require = args.iter().any(|a| a == "--require-published");
+    let Ok(report) = fs::read_to_string(report_path) else {
+        eprintln!("[trust-report] --verify: cannot read {report_path}");
+        return ExitCode::FAILURE;
+    };
+    match verify_report(&report, Path::new(".")) {
+        Verification::Verified {
+            run,
+            path,
+            compared,
+        } => {
+            println!(
+                "[trust-report] --verify: {report_path} cites run {run} at {path}; read from the file's own rows, the report's figures equal it ({})",
+                compared.join("; ")
+            );
+            ExitCode::SUCCESS
+        }
+        Verification::NothingPublished(why) if require => {
+            eprintln!(
+                "[trust-report] --verify: FAIL -- {report_path} publishes no run summary ({why})"
+            );
+            ExitCode::FAILURE
+        }
+        Verification::NothingPublished(why) => {
+            println!(
+                "[trust-report] --verify: NOTHING COMPARED -- {report_path} publishes no run summary ({why}). This is not a pass of the figures; pass --require-published to make it a failure"
+            );
+            ExitCode::SUCCESS
+        }
+        Verification::Disagrees(problems) => {
+            eprintln!("[trust-report] --verify: FAIL");
+            for p in problems {
+                eprintln!("  {p}");
+            }
+            ExitCode::FAILURE
+        }
+    }
 }
 
 // ── Report assembly ───────────────────────────────────────────────────────────
@@ -313,10 +364,9 @@ fn section_6_ci_evidence() -> String {
     // last. The line this section prints is derived from the summary that was read -- not copied
     // from the run's own footer, which is that run's true statement about *its* invocation and
     // would say "N total, 6 passed" under "ALL REQUIRED TIERS PASSED" for a run that skipped 40.
-    s.push_str(&ci_run_lines(
-        Path::new("tests/runs"),
-        &crate::test_all::planned_tier_ids(Path::new(".")),
-    ));
+    let planned = crate::test_all::planned_tier_ids(Path::new("."));
+    let (runs, evidence) = (Path::new("tests/runs"), Path::new(PUBLISHED_DIR));
+    s.push_str(&ci_evidence_block(runs, evidence, &planned));
 
     // Host test count from a live run. **The argv is the one Gate 1 derives**
     // (`cargo_metadata::host_lib_test_argv`) — one computation with two callers, not a second
@@ -347,7 +397,8 @@ fn section_6_ci_evidence() -> String {
         }
     }
     s.push_str("    Proptest     : 10 properties × 1000 cases\n");
-    s.push_str("    QEMU smoke   : see last test-all run for live verdicts\n\n");
+    s.push_str(&smoke_line(evidence, chosen_run(runs, &planned).as_deref()));
+    s.push('\n');
     s
 }
 
@@ -542,6 +593,324 @@ fn ci_run_lines(dir: &Path, tree_planned: &Result<Vec<String>, String>) -> Strin
         s.push_str(&format!("  Not cited: {why}\n"));
     }
     s
+}
+
+// ── RFC-0.56-002 D4: §6 cites what it publishes ──────────────────────────────────────────────────────────────────────────────────
+
+/// Where `evidence promote --summary` puts a run summary: `tests/evidence/<rfc-id>/<name>.summary.json` with `<name>.provenance.txt` beside it.
+const PUBLISHED_DIR: &str = "tests/evidence";
+const PUBLISHED_SUFFIX: &str = ".summary.json";
+
+/// The run §6 cites, if any -- the same one [`ci_run_lines`] names, from the same derivation.
+fn chosen_run(runs_dir: &Path, tree_planned: &Result<Vec<String>, String>) -> Option<String> {
+    let planned = tree_planned.as_ref().ok()?;
+    latest_full_run(runs_dir, planned)
+        .full
+        .map(|(name, _)| name)
+}
+
+/// A published copy of a run's summary, found and read.
+struct PublishedCopy {
+    /// The summary's path as the report cites it, forward-slashed.
+    path: String,
+    provenance_path: String,
+    read: run_summary::PublishedSummary,
+}
+
+enum Published {
+    Found(Box<PublishedCopy>),
+    /// No promoted summary in the tree names this run.
+    Absent,
+    /// One names it and is not a readable, attested copy -- said, not skipped.
+    Refused(String),
+}
+
+/// Look for a promoted summary of `run` under `evidence_dir`. A candidate is **any `*.summary.json` whose provenance names that run**; one
+/// that names it and does not read (a summary beside another run's provenance is found by the *provenance*, then refused by
+/// [`run_summary::read_published`]) is a refusal, not an absence.
+fn find_published(evidence_dir: &Path, run: &str) -> Published {
+    let mut refused: Option<String> = None;
+    let mut dirs: Vec<_> = fs::read_dir(evidence_dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .collect();
+    dirs.sort_by_key(|e| e.file_name());
+    for d in dirs {
+        let mut files: Vec<_> = fs::read_dir(d.path())
+            .into_iter()
+            .flatten()
+            .flatten()
+            .collect();
+        files.sort_by_key(|e| e.file_name());
+        for f in files {
+            let file = f.file_name().to_string_lossy().to_string();
+            let Some(stem) = file.strip_suffix(PUBLISHED_SUFFIX) else {
+                continue;
+            };
+            let shown = format!(
+                "{}/{}/{file}",
+                PUBLISHED_DIR,
+                d.file_name().to_string_lossy()
+            );
+            let prov_file = format!("{stem}.provenance.txt");
+            let provenance_path = format!(
+                "{}/{}/{prov_file}",
+                PUBLISHED_DIR,
+                d.file_name().to_string_lossy()
+            );
+            let prov = fs::read_to_string(d.path().join(&prov_file)).unwrap_or_default();
+            let names_run = prov.lines().any(|l| {
+                l.split_once('=')
+                    .is_some_and(|(k, v)| k.trim() == "run_id" && v.trim() == run)
+            });
+            let text = fs::read_to_string(f.path()).unwrap_or_default();
+            // a summary that says it is this run, whatever its provenance says, is also a candidate: it must not be skipped over
+            let says_run = matches!(run_summary::parse(&text), Ok(run_summary::Parsed::Current(ref x)) if x.run == run);
+            if !names_run && !says_run {
+                continue;
+            }
+            match run_summary::read_published(&text, &prov) {
+                Ok(read) if read.summary.run == run => {
+                    return Published::Found(Box::new(PublishedCopy {
+                        path: shown,
+                        provenance_path,
+                        read,
+                    }));
+                }
+                Ok(_) => {}
+                Err(why) => refused = Some(format!("{shown}: {why}")),
+            }
+        }
+    }
+    match refused {
+        Some(why) => Published::Refused(why),
+        None => Published::Absent,
+    }
+}
+
+/// §6's run lines (see [`ci_run_lines`]) followed by **where a reader can open the summary they came from**: the promoted copy and its
+/// provenance, or the statement that there is none and why (RFC-0.56-002 D1: a citation resolves in the published tree, or the document
+/// says in the same place that it does not and why). `tests/runs/` is gitignored, so a run cited only there is a name a clone cannot open.
+fn ci_evidence_block(
+    runs_dir: &Path,
+    evidence_dir: &Path,
+    tree_planned: &Result<Vec<String>, String>,
+) -> String {
+    let mut s = ci_run_lines(runs_dir, tree_planned);
+    let Some(run) = chosen_run(runs_dir, tree_planned) else {
+        return s;
+    };
+    match find_published(evidence_dir, &run) {
+        Published::Found(p) => s.push_str(&format!(
+            "  Published copy: {} (provenance: {}; commit {}, tree {} at run time)\n",
+            p.path,
+            p.provenance_path,
+            p.read.commit_sha,
+            if p.read.tree_dirty_at_run_time { "DIRTY" } else { "clean" }
+        )),
+        Published::Absent => s.push_str(&format!(
+            "  Published copy: none -- run {run}'s summary is under tests/runs, which is gitignored and not in a clone, so a reader cannot recompute the figures above from this tree. `cargo xtask evidence promote --summary --run-dir tests/runs/{run}` publishes it\n"
+        )),
+        Published::Refused(why) => s.push_str(&format!(
+            "  Published copy: refused -- {why}\n"
+        )),
+    }
+    s
+}
+
+/// The `QEMU smoke` line: **the verdicts, read from the published summary, or the statement that they are not published** -- never the
+/// instruction to open something the tree does not contain (RFC-0.56-002 D4, which found `see last test-all run for live verdicts`).
+fn smoke_line(evidence_dir: &Path, run: Option<&str>) -> String {
+    let Some(run) = run else {
+        return "    QEMU smoke   : not published -- no run is cited above, so there are no verdicts to print\n".into();
+    };
+    match find_published(evidence_dir, run) {
+        Published::Found(p) => {
+            let smoke: Vec<_> = p
+                .read
+                .summary
+                .rows
+                .iter()
+                .filter(|r| r.id.starts_with(crate::test_all::SMOKE_TIER_PREFIX))
+                .collect();
+            let passed = smoke.iter().filter(|r| r.passed).count();
+            format!(
+                "    QEMU smoke   : {} smoke tiers, {passed} passed, {} failed (run {run}, from the published copy above)\n",
+                smoke.len(),
+                smoke.len() - passed
+            )
+        }
+        _ => format!(
+            "    QEMU smoke   : not published -- the verdicts are in run {run}'s summary, which is not in this tree (see `Published copy` above)\n"
+        ),
+    }
+}
+
+/// What reading a trust report against the summary it cites found.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Verification {
+    /// The report cites a published copy, the copy reads, and every figure the report prints equals what the copy says.
+    Verified {
+        run: String,
+        path: String,
+        compared: Vec<String>,
+    },
+    /// The report says it publishes nothing (or the §6 block is absent): nothing was compared, and this says so rather than passing.
+    NothingPublished(String),
+    /// A figure the report prints is not what the file says, or the file does not read.
+    Disagrees(Vec<String>),
+}
+
+/// `all T tiers ran -- P passed, F failed, N not release-gated`, read strictly from the word after `): ` -- the line [`ci_run_lines`] writes.
+fn parse_coverage(line: &str) -> Option<(usize, usize, usize, usize)> {
+    let w: Vec<&str> = line.split_once("): all ")?.1.split_whitespace().collect();
+    let n = |i: usize| w.get(i)?.trim_end_matches(',').parse::<usize>().ok();
+    let shape = w.get(1) == Some(&"tiers")
+        && w.get(2) == Some(&"ran")
+        && w.get(3) == Some(&"--")
+        && w.get(5) == Some(&"passed,")
+        && w.get(7) == Some(&"failed,")
+        && w.get(9) == Some(&"not");
+    shape.then_some((n(0)?, n(4)?, n(6)?, n(8)?))
+}
+
+/// `N smoke tiers, P passed, F failed (run ...)`, as [`smoke_line`] writes it.
+fn parse_smoke(line: &str) -> Option<(usize, usize, usize)> {
+    let w: Vec<&str> = line.split_whitespace().collect();
+    let n = |i: usize| w.get(i)?.trim_end_matches(',').parse::<usize>().ok();
+    let shape = w.get(1) == Some(&"smoke")
+        && w.get(2) == Some(&"tiers,")
+        && w.get(4) == Some(&"passed,")
+        && w.get(6) == Some(&"failed");
+    shape.then_some((n(0)?, n(3)?, n(5)?))
+}
+
+/// RFC-0.56-002 acceptance 5: **§6's cited run summary is in the tree, parses, and its figures equal the line §6 prints.**
+///
+/// Reads `report` (the trust report's text) for the run it names, the published copy it cites and the figures it prints, then reads the
+/// copy through [`run_summary::read_published`] and **recomputes the figures from the file's rows** ([`run_summary::judge`] against the
+/// file's own declared tier set). The report's figures are never used to derive the file's. `root` is the tree the cited path is
+/// relative to.
+///
+/// **What this compares, and what it cannot.** It compares the report's printed counts (total, passed, failed, not release-gated, and the
+/// smoke tallies) with the file's. It does **not** compare the file's tier set with *this tree's* -- the report's `Comparison performed`
+/// line says the generator did that, at generation, against the tree it was generated from; a later tree plans a later set, and that is
+/// not a disagreement. Nor can it show the provenance is honest.
+pub fn verify_report(report: &str, root: &Path) -> Verification {
+    let line_of = |prefix: &str| {
+        report
+            .lines()
+            .map(str::trim_start)
+            .find_map(|l| l.strip_prefix(prefix))
+    };
+    let Some(run) = line_of("Latest full test-all run: ").map(|r| r.trim().to_string()) else {
+        return Verification::NothingPublished("the report cites no test-all run".into());
+    };
+    let Some(cited) = line_of("Published copy: ") else {
+        return Verification::NothingPublished(format!(
+            "the report names run {run} and carries no `Published copy:` line (it was written before the line existed, or by a generator that does not publish)"
+        ));
+    };
+    if cited.starts_with("none") || cited.starts_with("refused") {
+        return Verification::NothingPublished(format!("the report says: {cited}"));
+    }
+    let path = cited.split(" (").next().unwrap_or(cited).trim().to_string();
+    if !path.starts_with(&format!("{PUBLISHED_DIR}/"))
+        || !path.ends_with(PUBLISHED_SUFFIX)
+        || path.contains("..")
+    {
+        return Verification::Disagrees(vec![format!(
+            "the cited path {path:?} is not a promoted summary under {PUBLISHED_DIR}/ (`<rfc-id>/<name>{PUBLISHED_SUFFIX}`)"
+        )]);
+    }
+    let prov_path = format!("{}.provenance.txt", path.trim_end_matches(PUBLISHED_SUFFIX));
+    let Ok(text) = fs::read_to_string(root.join(&path)) else {
+        return Verification::Disagrees(vec![format!(
+            "the report cites {path}, which is not in the tree"
+        )]);
+    };
+    let prov = fs::read_to_string(root.join(&prov_path)).unwrap_or_default();
+    let read = match run_summary::read_published(&text, &prov) {
+        Ok(r) => r,
+        Err(why) => return Verification::Disagrees(vec![format!("{path}: {why}")]),
+    };
+    let mut problems = Vec::new();
+    if read.summary.run != run {
+        problems.push(format!(
+            "the report cites run {run} and {path} is run {}",
+            read.summary.run
+        ));
+    }
+    let cov = match run_summary::judge(
+        &run_summary::Parsed::Current(read.summary.clone()),
+        &read.summary.planned,
+    ) {
+        run_summary::Judgement::Full(c) => Some(c),
+        other => {
+            problems.push(format!(
+                "{path} is not a run of every tier it declares: {}",
+                other.said()
+            ));
+            None
+        }
+    };
+    let mut compared = Vec::new();
+    match (&cov, line_of("Coverage (")) {
+        (Some(c), Some(line)) => {
+            let line = format!("Coverage ({line}");
+            if parse_coverage(&line) == Some((c.total, c.passed, c.failed, c.not_gated)) {
+                compared.push(format!(
+                    "coverage: {} tiers, {} passed, {} failed, {} not release-gated",
+                    c.total, c.passed, c.failed, c.not_gated
+                ));
+            } else {
+                problems.push(format!(
+                    "the report prints `{}` and {path} says total {}, passed {}, failed {}, not release-gated {}",
+                    line.trim(),
+                    c.total,
+                    c.passed,
+                    c.failed,
+                    c.not_gated
+                ));
+            }
+        }
+        (Some(_), None) => problems.push(
+            "the report cites a published copy and prints no `Coverage (` line to compare with it"
+                .into(),
+        ),
+        _ => {}
+    }
+    if let Some(line) = line_of("QEMU smoke   : ") {
+        let smoke: Vec<_> = read
+            .summary
+            .rows
+            .iter()
+            .filter(|r| r.id.starts_with(crate::test_all::SMOKE_TIER_PREFIX))
+            .collect();
+        let passed = smoke.iter().filter(|r| r.passed).count();
+        let want = (smoke.len(), passed, smoke.len() - passed);
+        if parse_smoke(line) == Some(want) {
+            compared.push(format!("smoke: {} tiers, {passed} passed", smoke.len()));
+        } else {
+            problems.push(format!(
+                "the report prints `{}` and {path} has {} smoke tiers, {passed} passed, {} failed",
+                line.trim(),
+                want.0,
+                want.2
+            ));
+        }
+    }
+    if problems.is_empty() {
+        Verification::Verified {
+            run,
+            path,
+            compared,
+        }
+    } else {
+        Verification::Disagrees(problems)
+    }
 }
 
 fn count_pattern_in_workspace(pattern: &str) -> usize {
@@ -1138,5 +1507,190 @@ mod tests {
             )
             .contains("No test-all run")
         );
+    }
+
+    // ── RFC-0.56-002 D4: §6 cites what it publishes, and a reader can recompute it ────────────────────────────────────────────────
+
+    const PUB_RUN: &str = "20261209-101500";
+
+    /// A tier set with two smoke tiers among others, so the smoke line has something to count.
+    fn pub_plan() -> Vec<String> {
+        [
+            "01-host",
+            "04-qemu-smoke-m8",
+            "04-qemu-smoke-m9",
+            "05-qemu-neg-x",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+    }
+
+    fn pub_summary(run: &str) -> Summary {
+        Summary::new(run, pub_plan(), pub_plan().iter().map(|i| row(i)).collect())
+    }
+
+    fn pub_provenance(run: &str, profile: &str) -> String {
+        format!(
+            "run_id = {run}\nprofile = {profile}\ncommit_sha = abc123\ntree_dirty_at_run_time = false\ncommand = cargo xtask test-all\nemulator = e\ninstrumented = none\ntoolchain = t\n"
+        )
+    }
+
+    /// A scratch tree with `tests/runs/<PUB_RUN>/summary.json` (the run §6 will cite) and, if `published`, its promoted copy at
+    /// `tests/evidence/RFC-9/the-run.summary.json`. Returns `(root, runs, evidence)`.
+    fn pub_tree(tag: &str, published: Option<(&Summary, &str)>) -> (PathBuf, PathBuf, PathBuf) {
+        let root = std::env::temp_dir().join(format!("fjell-pubtree-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let runs = root.join("tests/runs");
+        let ev = root.join("tests/evidence");
+        fs::create_dir_all(runs.join(PUB_RUN)).unwrap();
+        fs::write(
+            runs.join(PUB_RUN).join("summary.json"),
+            pub_summary(PUB_RUN).to_json(),
+        )
+        .unwrap();
+        if let Some((s, prov)) = published {
+            fs::create_dir_all(ev.join("RFC-9")).unwrap();
+            fs::write(ev.join("RFC-9/the-run.summary.json"), s.to_json()).unwrap();
+            fs::write(ev.join("RFC-9/the-run.provenance.txt"), prov).unwrap();
+        }
+        (root, runs, ev)
+    }
+
+    /// What §6 prints about the run, from the real generator functions over the scratch tree -- the report's own words, which
+    /// `verify_report` must then read back.
+    fn pub_report(runs: &Path, ev: &Path) -> String {
+        let plan = Ok(pub_plan());
+        format!(
+            "{}{}",
+            ci_evidence_block(runs, ev, &plan),
+            smoke_line(ev, chosen_run(runs, &plan).as_deref())
+        )
+    }
+
+    /// The paths in the generator's output are the real tree's (`tests/evidence/...`), relative to the scratch root.
+    #[test]
+    fn a_promoted_run_is_cited_by_path_and_its_smoke_verdicts_are_printed() {
+        let good = pub_summary(PUB_RUN);
+        let (root, runs, ev) =
+            pub_tree("cited", Some((&good, &pub_provenance(PUB_RUN, "test-all"))));
+        let r = pub_report(&runs, &ev);
+        assert!(
+            r.contains("Published copy: tests/evidence/RFC-9/the-run.summary.json (provenance: tests/evidence/RFC-9/the-run.provenance.txt; commit abc123, tree clean at run time)"),
+            "{r}"
+        );
+        assert!(r.contains("QEMU smoke   : 2 smoke tiers, 2 passed, 0 failed (run 20261209-101500, from the published copy above)"), "{r}");
+        assert!(
+            !r.contains("see last test-all run"),
+            "the instruction to open what the tree lacks is gone: {r}"
+        );
+        let v = verify_report(&r, &root);
+        assert!(
+            matches!(&v, Verification::Verified { run, compared, .. } if run == PUB_RUN && compared.len() == 2),
+            "{v:?}"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// **Required demonstration 4's control, both directions.** Mutate one figure in the promoted copy -- a smoke tier recorded as failed -- and
+    /// the report's line and the file disagree, **detected**; the report the generator wrote did not move, the file did.
+    #[test]
+    fn one_figure_changed_in_the_promoted_copy_is_detected_and_so_is_one_changed_in_the_report() {
+        let good = pub_summary(PUB_RUN);
+        let (root, runs, ev) = pub_tree(
+            "mutate",
+            Some((&good, &pub_provenance(PUB_RUN, "test-all"))),
+        );
+        let r = pub_report(&runs, &ev);
+        assert!(matches!(
+            verify_report(&r, &root),
+            Verification::Verified { .. }
+        ));
+
+        let mut bad = good.clone();
+        bad.rows[1].passed = false; // a smoke tier
+        fs::write(ev.join("RFC-9/the-run.summary.json"), bad.to_json()).unwrap();
+        let Verification::Disagrees(p) = verify_report(&r, &root) else {
+            panic!("a changed file must disagree");
+        };
+        assert!(
+            p.iter().any(|m| m.contains("failed 1")) && p.iter().any(|m| m.contains("smoke")),
+            "{p:?}"
+        );
+
+        // and the other direction: the file is right, the printed figure is not
+        fs::write(ev.join("RFC-9/the-run.summary.json"), good.to_json()).unwrap();
+        let lie = r.replace("4 passed, 0 failed", "3 passed, 1 failed");
+        assert_ne!(lie, r, "the fixture line really carries those figures");
+        assert!(matches!(
+            verify_report(&lie, &root),
+            Verification::Disagrees(_)
+        ));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// Nothing promoted: the report says so and why, the smoke line says its verdicts are not published, and the verifier says **nothing
+    /// was compared** -- it does not pass.
+    #[test]
+    fn a_run_nobody_promoted_is_said_to_be_unpublished_and_nothing_is_passed() {
+        let (root, runs, ev) = pub_tree("unpublished", None);
+        let r = pub_report(&runs, &ev);
+        assert!(r.contains("Published copy: none -- run 20261209-101500's summary is under tests/runs, which is gitignored and not in a clone"), "{r}");
+        assert!(
+            r.contains("evidence promote --summary --run-dir tests/runs/20261209-101500"),
+            "{r}"
+        );
+        assert!(r.contains("QEMU smoke   : not published"), "{r}");
+        assert!(matches!(
+            verify_report(&r, &root),
+            Verification::NothingPublished(_)
+        ));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A summary beside another run's provenance is **found and refused**, not skipped as absent -- and the verifier refuses what the
+    /// report cites by a path that is not in the tree, or is not a promoted summary at all.
+    #[test]
+    fn a_misattested_copy_is_refused_by_name_and_a_citation_that_leads_nowhere_fails() {
+        let other = pub_provenance("20990101-000000", "test-all");
+        let (root, runs, ev) = pub_tree("misattested", Some((&pub_summary(PUB_RUN), &other)));
+        let r = pub_report(&runs, &ev);
+        assert!(r.contains("Published copy: refused -- tests/evidence/RFC-9/the-run.summary.json: the summary says it is run \"20261209-101500\" and the provenance beside it says run \"20990101-000000\""), "{r}");
+        assert!(matches!(
+            verify_report(&r, &root),
+            Verification::NothingPublished(_)
+        ));
+        let _ = fs::remove_dir_all(&root);
+
+        let report = format!(
+            "  Latest full test-all run: {PUB_RUN}\n  Published copy: tests/evidence/RFC-9/gone.summary.json (provenance: x)\n"
+        );
+        let (root, ..) = pub_tree("gone", None);
+        let Verification::Disagrees(p) = verify_report(&report, &root) else {
+            panic!()
+        };
+        assert!(p[0].contains("not in the tree"), "{p:?}");
+        let outside = format!(
+            "  Latest full test-all run: {PUB_RUN}\n  Published copy: ../elsewhere.summary.json\n"
+        );
+        assert!(matches!(
+            verify_report(&outside, &root),
+            Verification::Disagrees(_)
+        ));
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// The committed report, as it stands: **it publishes no summary, so nothing is compared and this test says so** rather than reading as a
+    /// pass of the figures. It fails if the committed report cites a published copy that disagrees -- the day one does.
+    #[test]
+    fn the_committed_report_does_not_disagree_with_the_summary_it_cites_if_it_cites_one() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let report = fs::read_to_string(root.join("releases/trust-report.txt")).unwrap();
+        match verify_report(&report, &root) {
+            Verification::Verified { .. } | Verification::NothingPublished(_) => {}
+            Verification::Disagrees(p) => {
+                panic!("the committed report disagrees with the summary it cites: {p:?}")
+            }
+        }
     }
 }

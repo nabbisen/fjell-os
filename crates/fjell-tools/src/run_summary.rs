@@ -163,6 +163,75 @@ pub fn parse(text: &str) -> Result<Parsed, Refusal> {
     }
 }
 
+/// A summary **published** in the tree (RFC-0.56-002 D4), read with the provenance file beside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublishedSummary {
+    pub summary: Summary,
+    /// The commit the run started at, from the provenance.
+    pub commit_sha: String,
+    /// Whether the tree differed from `commit_sha` when the run started -- the dirty bit travels with the sha (a sha alone is false precision).
+    pub tree_dirty_at_run_time: bool,
+}
+
+/// **The published copy's own reader -- not [`crate::trust_report`]'s `read_run`, which is unchanged and still refuses a summary found
+/// under another directory's name.** That refusal is what closed the copied-directory case (RFC-0.56-001 D1), and a copy published as
+/// `tests/evidence/<rfc>/<name>.summary.json` is, by construction, not under its run's name.
+///
+/// So the published copy's identity is attested the way the rest of `tests/evidence/` is: by the **provenance file beside it**, whose
+/// `run_id` the promotion tool read from the run's own `run-info.txt`. This reader requires that the summary's `run` equal that `run_id`,
+/// that the provenance say it is a `test-all` run, and that it carry the commit and the dirty bit. A summary placed beside another run's
+/// provenance, or beside none, is refused by name. **Not** covered, and not claimable: that the provenance is honest -- a hand-edited
+/// sidecar passes, exactly as `tests/evidence/README.md` says of every sidecar.
+pub fn read_published(
+    summary_text: &str,
+    provenance_text: &str,
+) -> Result<PublishedSummary, String> {
+    let summary = match parse(summary_text) {
+        Ok(Parsed::Current(s)) => s,
+        Ok(Parsed::PreSchema(_)) => {
+            return Err("the published file is a pre-schema summary (no `run`, no declared tier set); a published copy is a current-schema one".into());
+        }
+        Err(r) => return Err(format!("the published file is not a readable summary: {r}")),
+    };
+    let field = |k: &str| -> Option<String> {
+        provenance_text.lines().find_map(|l| {
+            let (key, v) = l.split_once('=')?;
+            (key.trim() == k).then(|| v.trim().to_string())
+        })
+    };
+    let Some(run_id) = field("run_id") else {
+        return Err(
+            "its provenance file has no `run_id`, so the copy's identity is unattested".into(),
+        );
+    };
+    if run_id != summary.run {
+        return Err(format!(
+            "the summary says it is run {:?} and the provenance beside it says run {run_id:?}: a summary published beside another run's provenance",
+            summary.run
+        ));
+    }
+    match field("profile").as_deref() {
+        Some("test-all") => {}
+        other => {
+            return Err(format!(
+                "its provenance names profile {other:?}, not `test-all`: this is not the record of a full-runner run"
+            ));
+        }
+    }
+    let Some(commit_sha) = field("commit_sha").filter(|c| !c.is_empty()) else {
+        return Err("its provenance carries no `commit_sha`".into());
+    };
+    let Some(tree_dirty_at_run_time) = field("tree_dirty_at_run_time").and_then(|v| v.parse().ok())
+    else {
+        return Err("its provenance carries no readable `tree_dirty_at_run_time`: a commit sha without the dirty bit names a tree that may not have been that sha".into());
+    };
+    Ok(PublishedSummary {
+        summary,
+        commit_sha,
+        tree_dirty_at_run_time,
+    })
+}
+
 /// What a run covered, counted from its rows. Meaningful only inside [`Judgement::Full`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Coverage {
@@ -654,5 +723,78 @@ mod tests {
         let j = judge(&Parsed::Current(run(1)), &ids(30));
         let said = j.said();
         assert!(said.contains("and 23 more"), "{said}");
+    }
+
+    // ── RFC-0.56-002 D4: the published copy has its own reader, and identity comes from the provenance ─────────────────────────────
+
+    fn provenance(run: &str, profile: &str, dirty: &str) -> String {
+        format!(
+            "run_id = {run}\nprofile = {profile}\ncommit_sha = abc\ntree_dirty_at_run_time = {dirty}\nemulator = e\ncommand = c\ninstrumented = none\ntoolchain = t\n"
+        )
+    }
+
+    #[test]
+    fn a_published_copy_is_read_with_the_commit_and_the_dirty_bit() {
+        let r = read_published(&run(3).to_json(), &provenance("r", "test-all", "true")).unwrap();
+        assert_eq!(r.summary, run(3));
+        assert_eq!(
+            (r.commit_sha.as_str(), r.tree_dirty_at_run_time),
+            ("abc", true)
+        );
+    }
+
+    /// The identity is the provenance's: a summary beside another run's provenance is refused **by name**, which is the published-location
+    /// form of what `read_run` does for a copied directory -- and `read_run` itself is not loosened to allow this path.
+    #[test]
+    fn a_summary_beside_another_runs_provenance_is_refused_and_so_is_every_missing_attestation() {
+        let json = run(2).to_json();
+        let e = read_published(&json, &provenance("other", "test-all", "false")).unwrap_err();
+        assert!(
+            e.contains("\"r\"")
+                && e.contains("\"other\"")
+                && e.contains("another run's provenance"),
+            "{e}"
+        );
+        let e = read_published(&json, &provenance("r", "boot-control", "false")).unwrap_err();
+        assert!(e.contains("not `test-all`"), "{e}");
+        let no_id = "profile = test-all\ncommit_sha = a\ntree_dirty_at_run_time = false\n";
+        assert!(
+            read_published(&json, no_id)
+                .unwrap_err()
+                .contains("no `run_id`")
+        );
+        let no_dirty = "run_id = r\nprofile = test-all\ncommit_sha = a\n";
+        assert!(
+            read_published(&json, no_dirty)
+                .unwrap_err()
+                .contains("dirty bit")
+        );
+        let bad_dirty = provenance("r", "test-all", "maybe");
+        assert!(
+            read_published(&json, &bad_dirty)
+                .unwrap_err()
+                .contains("dirty bit")
+        );
+        let no_sha = "run_id = r\nprofile = test-all\ntree_dirty_at_run_time = false\n";
+        assert!(
+            read_published(&json, no_sha)
+                .unwrap_err()
+                .contains("no `commit_sha`")
+        );
+    }
+
+    #[test]
+    fn a_published_pre_schema_or_unparseable_file_is_refused() {
+        let pre = r#"[{"id":"a","label":"a","passed":true,"duration_ms":1,"log":"a.log"}]"#;
+        assert!(
+            read_published(pre, &provenance("r", "test-all", "false"))
+                .unwrap_err()
+                .contains("pre-schema")
+        );
+        assert!(
+            read_published("{", &provenance("r", "test-all", "false"))
+                .unwrap_err()
+                .contains("not a readable summary")
+        );
     }
 }
