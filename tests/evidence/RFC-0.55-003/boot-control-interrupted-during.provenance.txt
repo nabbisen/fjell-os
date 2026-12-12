@@ -1,0 +1,8 @@
+run_id = 20261212-134138
+profile = boot-control-interrupted-during
+commit_sha = bfa77dfecf00c991441cb02fc961f289c0ac2917
+tree_dirty_at_run_time = false
+command = 60 qemu-system-riscv64 -machine virt -bios none -nographic -kernel target/riscv64gc-unknown-none-elf/release/fjell-kernel -drive file=fjell-disk.img,format=raw,if=none,id=hd0 -device virtio-blk-device,drive=hd0
+emulator = QEMU emulator version 11.1.4
+instrumented = none
+toolchain = 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-linux-gnu / LLVM 23.1.5
