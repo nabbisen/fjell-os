@@ -28,9 +28,10 @@
 //!                                        the one definition test-all, CI and Gate 1 share
 //!   test-all [--no-qemu]              — run every test tier; write
 //!                                        dated log bundle to tests/runs/
-//!   evidence promote ...               — promote a QEMU serial log into
-//!                                        tests/evidence/ with provenance
-//!                                        (RFC-0.27-004)
+//!   evidence promote ...               — promote a QEMU serial log (or, with
+//!                                        `--summary`, a test-all run's summary.json)
+//!                                        into tests/evidence/ with provenance
+//!                                        (RFC-0.27-004, RFC-0.56-002)
 //!   schema dump|check|show <id>        — the .frozen files are generated from the
 //!                                        encoders; check fails on drift (RFC-0.33-003)
 //!   repro-check                        — fast staleness check: committed
@@ -329,8 +330,8 @@ Release:
   release-preflight <tag> [--dry-run] [--main <ref>]  judge a release tag before a GitHub Release is created from it (RFC-0.48-003)
   release-notes <version>        the Release body: that version's CHANGELOG section + a link to its release record (RFC-0.48-003)
   package-release
-  trust-report [--dry-run]       RFC 061 §6 six-section trust report
-  evidence promote ...           promote a QEMU log into tests/evidence/ (RFC-0.27-004)
+  trust-report [--dry-run]       RFC 061 §6 six-section trust report; `--verify [--require-published]` reads the committed report against the run summary it cites (RFC-0.56-002)
+  evidence promote ...           promote a QEMU log, or with `--summary` a test-all run's summary.json, into tests/evidence/ (RFC-0.27-004, RFC-0.56-002)
   provision-dev"
     );
 }

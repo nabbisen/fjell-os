@@ -1,4 +1,5 @@
 //! `cargo xtask trust-report [--dry-run] [--out <file>]`
+//! `cargo xtask trust-report --verify [--report <file>] [--require-published]` (RFC-0.56-002: the report read against the summary it cites)
 //!
 //! Generates the Fjell Trust Report (RFC 061 §6): a six-section
 //! machine-readable artefact that operationalises the "explainable"
