@@ -253,9 +253,17 @@ fn run_check_with(
     let mut citations_checked = 0usize;
     let prefix_slash = format!("{evidence_prefix}/");
 
-    // Direction A.
+    // Direction A. **Two ways a document cites a promoted artefact**, one check for both: a markdown link into `tests/evidence/`, and
+    // (RFC-0.56-002 D6) an `evidence:<rfc-id>/<name>:<LINE>` citation in an `**Evidence:**` header line, which `rfc-evidence` resolves to a
+    // line of the log and this subcheck holds to the log's provenance and ancestry -- so a log cited that way is neither unattested nor an orphan.
+    let mut targets: Vec<(String, String)> = Vec::new(); // (citing file, resolved path)
     for (path, content) in docs {
         let dir = path.parent().unwrap_or(Path::new("."));
+        let file_label = path.to_string_lossy().replace('\\', "/");
+        let file_label = file_label
+            .strip_prefix("./")
+            .unwrap_or(&file_label)
+            .to_string();
         for link in extract_links(content) {
             let resolved = match classify(&link, repository_url) {
                 Citation::Relative(rel) => {
@@ -267,56 +275,72 @@ fn run_check_with(
                 Citation::Foreign(_) => continue,
             };
             let resolved_str = resolved.to_string_lossy().replace('\\', "/");
-            if !resolved_str.starts_with(&prefix_slash) {
-                continue;
+            if resolved_str.starts_with(&prefix_slash) {
+                targets.push((file_label.clone(), resolved_str));
             }
-            let file_label = path.to_string_lossy().replace('\\', "/");
-            let file_label = file_label.strip_prefix("./").unwrap_or(&file_label);
-            cited.insert(resolved_str.clone());
-            citations_checked += 1;
+        }
+        if let Ok(Some(field)) = fjell_consistency_check::rfc_evidence::evidence_field(content)
+            && let Ok(cs) = fjell_consistency_check::rfc_evidence::parse_citations(&field)
+        {
+            for c in cs {
+                if let fjell_consistency_check::rfc_evidence::Citation::Evidence {
+                    rfc, name, ..
+                } = c
+                {
+                    targets.push((
+                        file_label.clone(),
+                        format!("{evidence_prefix}/{rfc}/{name}.log"),
+                    ));
+                }
+            }
+        }
+    }
+    for (file_label, resolved_str) in &targets {
+        let resolved = Path::new(resolved_str);
+        cited.insert(resolved_str.clone());
+        citations_checked += 1;
 
-            if !resolved.exists() {
+        if !resolved.exists() {
+            problems.push(format!(
+                "{file_label}: cites {resolved_str:?}, which does not exist"
+            ));
+            continue;
+        }
+        let Some(stem) = promoted_stem(resolved_str) else {
+            continue; // a citation of the directory itself, or a provenance file directly
+        };
+        let prov_path = PathBuf::from(stem.to_string() + ".provenance.txt");
+        let Ok(prov_src) = fs::read_to_string(&prov_path) else {
+            problems.push(format!(
+                "{file_label}: cites {resolved_str:?}, which has no provenance sidecar ({})",
+                prov_path.display()
+            ));
+            continue;
+        };
+        let fields = parse_provenance(&prov_src);
+        let missing: Vec<&str> = REQUIRED_PROVENANCE_FIELDS
+            .iter()
+            .filter(|f| !fields.contains_key(**f))
+            .copied()
+            .collect();
+        if !missing.is_empty() {
+            problems.push(format!(
+                "{file_label}: {resolved_str:?}'s provenance is missing field(s) {missing:?}"
+            ));
+            continue;
+        }
+        let sha = &fields["commit_sha"];
+        match ancestor_check(sha) {
+            AncestorResult::Ancestor => {}
+            AncestorResult::NotAncestor => {
                 problems.push(format!(
-                    "{file_label}: cites {resolved_str:?}, which does not exist"
+                    "{file_label}: {resolved_str:?}'s provenance names commit {sha:?}, which is NOT an ancestor of HEAD"
                 ));
-                continue;
             }
-            let Some(stem) = promoted_stem(&resolved_str) else {
-                continue; // a citation of the directory itself, or a provenance file directly
-            };
-            let prov_path = PathBuf::from(stem.to_string() + ".provenance.txt");
-            let Ok(prov_src) = fs::read_to_string(&prov_path) else {
+            AncestorResult::Inconclusive(reason) => {
                 problems.push(format!(
-                    "{file_label}: cites {resolved_str:?}, which has no provenance sidecar ({})",
-                    prov_path.display()
+                    "{file_label}: {resolved_str:?}'s provenance commit {sha:?} could not be verified as an ancestor of HEAD ({reason})"
                 ));
-                continue;
-            };
-            let fields = parse_provenance(&prov_src);
-            let missing: Vec<&str> = REQUIRED_PROVENANCE_FIELDS
-                .iter()
-                .filter(|f| !fields.contains_key(**f))
-                .copied()
-                .collect();
-            if !missing.is_empty() {
-                problems.push(format!(
-                    "{file_label}: {resolved_str:?}'s provenance is missing field(s) {missing:?}"
-                ));
-                continue;
-            }
-            let sha = &fields["commit_sha"];
-            match ancestor_check(sha) {
-                AncestorResult::Ancestor => {}
-                AncestorResult::NotAncestor => {
-                    problems.push(format!(
-                        "{file_label}: {resolved_str:?}'s provenance names commit {sha:?}, which is NOT an ancestor of HEAD"
-                    ));
-                }
-                AncestorResult::Inconclusive(reason) => {
-                    problems.push(format!(
-                        "{file_label}: {resolved_str:?}'s provenance commit {sha:?} could not be verified as an ancestor of HEAD ({reason})"
-                    ));
-                }
             }
         }
     }
@@ -593,6 +617,40 @@ mod tests {
         // uncited: direction B
         assert_eq!(
             run_check(&[], &[listed("ok")], &d, always_ancestor),
+            ExitCode::FAILURE
+        );
+    }
+
+    /// RFC-0.56-002 D6: an `evidence:` citation in an RFC's `**Evidence:**` header counts as a citation of the promoted log -- the log is not an
+    /// orphan, its provenance is read, and a citation of a log that is not there is a problem naming it.
+    #[test]
+    fn an_evidence_header_citation_holds_the_log_to_its_provenance_and_is_not_an_orphan() {
+        let dir = tmp_evidence_dir("header-cite");
+        write_evidence(&dir, "RFC-1", "x", "a line\n", Some(&full_provenance()));
+        let d = dir.to_string_lossy().replace('\\', "/");
+        let rfc =
+            "# RFC\n\n**Status:** Implemented\n**Evidence:** evidence:RFC-1/x:a line\n\n## s\n";
+        let docs = [(Path::new("rfcs/done/RFC-9.md"), rfc)];
+        let logs = vec![format!("{d}/RFC-1/x.log")];
+        assert_eq!(
+            run_check(&docs, &logs, &d, always_ancestor),
+            ExitCode::SUCCESS
+        );
+        // the same citation with a commit that is not an ancestor: the log's provenance was read
+        assert_eq!(
+            run_check(&docs, &logs, &d, always_not_ancestor),
+            ExitCode::FAILURE
+        );
+        // the same log with no citation at all is an orphan (control: it is the citation that clears direction B)
+        assert_eq!(
+            run_check(&[], &logs, &d, always_ancestor),
+            ExitCode::FAILURE
+        );
+        // a citation of a log nobody promoted
+        let gone = "# RFC\n\n**Evidence:** evidence:RFC-1/gone:a line\n\n## s\n";
+        let docs = [(Path::new("rfcs/done/RFC-9.md"), gone)];
+        assert_eq!(
+            run_check(&docs, &logs, &d, always_ancestor),
             ExitCode::FAILURE
         );
     }

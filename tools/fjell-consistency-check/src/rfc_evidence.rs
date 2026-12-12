@@ -22,7 +22,7 @@
 //! 3. **Forward-only.** The field is required of RFCs from 0.45 on. Older RFCs are counted and
 //!    reported as declaring none -- never failed. Backfilling 229 is not this check's job.
 //!
-//! # The four kinds, and what each resolves against
+//! # The five kinds, and what each resolves against
 //!
 //! | Citation | Resolves when | Resolved against |
 //! |---|---|---|
@@ -60,6 +60,8 @@ pub const FIRST_REQUIRED: (u32, u32) = (0, 45);
 pub const ABI_SYSCALL_PATH: &str = "crates/fjell-abi/src/syscall.rs";
 pub const EXPECTED_PATH: &str = "tests/syscall/expected.toml";
 pub const MARKERS_DIR: &str = "tests/qemu/artifacts";
+/// Where `evidence promote` commits a serial log, with its provenance beside it (RFC-0.27-004).
+pub const PROMOTED_DIR: &str = "tests/evidence";
 
 // ── The two lists ─────────────────────────────────────────────────────────────
 
@@ -101,6 +103,8 @@ pub enum Kind {
     Marker,
     File,
     Test,
+    /// RFC-0.56-002 D6: a line of a **promoted** log.
+    Evidence,
 }
 
 impl Kind {
@@ -110,6 +114,7 @@ impl Kind {
             Kind::Marker => "marker",
             Kind::File => "file",
             Kind::Test => "test",
+            Kind::Evidence => "evidence",
         }
     }
 }
@@ -117,9 +122,21 @@ impl Kind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Citation {
     Syscall(String),
-    Marker { profile: String, marker: String },
+    Marker {
+        profile: String,
+        marker: String,
+    },
     File(String),
-    Test { path: String, name: String },
+    Test {
+        path: String,
+        name: String,
+    },
+    /// `evidence:<rfc-id>/<name>:<line>` -- a full line of `tests/evidence/<rfc-id>/<name>.log`.
+    Evidence {
+        rfc: String,
+        name: String,
+        line: String,
+    },
 }
 
 impl Citation {
@@ -129,6 +146,7 @@ impl Citation {
             Citation::Marker { .. } => Kind::Marker,
             Citation::File(_) => Kind::File,
             Citation::Test { .. } => Kind::Test,
+            Citation::Evidence { .. } => Kind::Evidence,
         }
     }
 
@@ -138,6 +156,7 @@ impl Citation {
             Citation::Marker { profile, marker } => format!("marker:{profile}:{marker}"),
             Citation::File(p) => format!("file:{p}"),
             Citation::Test { path, name } => format!("test:{path}::{name}"),
+            Citation::Evidence { rfc, name, line } => format!("evidence:{rfc}/{name}:{line}"),
         }
     }
 }
@@ -146,7 +165,7 @@ impl Citation {
 pub fn parse_citation(s: &str) -> Result<Citation, String> {
     let Some((kind, rest)) = s.split_once(':') else {
         return Err(format!(
-            "`{s}` is not `kind:value` (kinds: syscall, marker, file, test)"
+            "`{s}` is not `kind:value` (kinds: syscall, marker, file, test, evidence)"
         ));
     };
     if rest.trim().is_empty() {
@@ -185,10 +204,35 @@ pub fn parse_citation(s: &str) -> Result<Citation, String> {
                 "`{s}`: a test citation is `test:<path>::<fn_name>`"
             )),
         },
+        "evidence" => match parse_evidence(rest) {
+            Some((rfc, name, line)) => Ok(Citation::Evidence { rfc, name, line }),
+            None => Err(format!(
+                "`{s}`: an evidence citation is `evidence:<rfc-id>/<name>:<LINE>` -- the promoted log \
+                 `{PROMOTED_DIR}/<rfc-id>/<name>.log` and one full line of it (a bare path would only show the log is non-empty)"
+            )),
+        },
         other => Err(format!(
-            "`{s}`: unknown citation kind `{other}` (kinds: syscall, marker, file, test)"
+            "`{s}`: unknown citation kind `{other}` (kinds: syscall, marker, file, test, evidence)"
         )),
     }
+}
+
+/// `<rfc-id>/<name>:<LINE>` -> its three parts. The directory and the log are one path segment each from a restricted alphabet (so a
+/// citation cannot name a path outside `tests/evidence/<rfc-id>/`); the line is everything after the first `:` of the remainder, as
+/// `marker:` takes its marker.
+fn parse_evidence(rest: &str) -> Option<(String, String, String)> {
+    let (rfc, tail) = rest.split_once('/')?;
+    let (name, line) = tail.split_once(':')?;
+    (is_segment(rfc) && is_segment(name) && !line.trim().is_empty())
+        .then(|| (rfc.to_string(), name.to_string(), line.to_string()))
+}
+
+/// One path segment of a promoted log's location: letters, digits and `-` `_` `.`, not starting with a `.`.
+fn is_segment(s: &str) -> bool {
+    !s.is_empty()
+        && !s.starts_with('.')
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
 }
 
 fn is_ident(s: &str) -> bool {
@@ -322,6 +366,11 @@ pub trait World {
     /// `None` = no such file; `Some(n)` = a file of `n` bytes.
     fn file_size(&self, rel: &str) -> Option<u64>;
     fn read(&self, rel: &str) -> Option<String>;
+    /// The text of the promoted log `tests/evidence/<rfc>/<name>.log` (RFC-0.56-002 D6), if it exists. **Defaults to `None`**: a world that
+    /// has no promoted logs says so, and an `evidence:` citation then fails naming the missing log rather than resolving by omission.
+    fn promoted_log(&self, _rfc: &str, _name: &str) -> Option<String> {
+        None
+    }
 }
 
 /// The real tree under `root`.
@@ -397,6 +446,19 @@ impl World for FsWorld {
             return None;
         }
         std::fs::read_to_string(self.root.join(rel)).ok()
+    }
+
+    fn promoted_log(&self, rfc: &str, name: &str) -> Option<String> {
+        if !is_segment(rfc) || !is_segment(name) {
+            return None;
+        }
+        std::fs::read_to_string(
+            self.root
+                .join(PROMOTED_DIR)
+                .join(rfc)
+                .join(format!("{name}.log")),
+        )
+        .ok()
     }
 }
 
@@ -481,6 +543,31 @@ pub fn resolve(c: &Citation, w: &dyn World) -> Result<(), String> {
                 } else {
                     Err(format!(
                         "`{}`: `{marker}` is not a line of `{MARKERS_DIR}/{profile}/expected-markers.txt`",
+                        c.render()
+                    ))
+                }
+            }
+        },
+        Citation::Evidence { rfc, name, line } => match w.promoted_log(rfc, name) {
+            None => Err(format!(
+                "`{}`: there is no promoted log `{PROMOTED_DIR}/{rfc}/{name}.log` -- `cargo xtask evidence promote` commits one, with its provenance, \
+                 and a citation of a log that was never promoted names nothing a reader can open",
+                c.render()
+            )),
+            Some(text) => {
+                // `\r` is the serial line's own terminator on a console that sends `\r\n`; it is not part of what a citation can say.
+                let lines = || text.lines().map(|l| l.strip_suffix('\r').unwrap_or(l));
+                if lines().any(|l| l == line) {
+                    Ok(())
+                } else if let Some(near) = lines().find(|l| l.trim() == line.trim()) {
+                    Err(format!(
+                        "`{}`: the line is there but cannot be cited -- `{PROMOTED_DIR}/{rfc}/{name}.log` holds {near:?}, which has leading or trailing \
+                         whitespace, and a citation is trimmed before it is read. Cite a different line",
+                        c.render()
+                    ))
+                } else {
+                    Err(format!(
+                        "`{}`: `{line}` is not a line of `{PROMOTED_DIR}/{rfc}/{name}.log` -- the whole line, exactly: no prefix, no substring",
                         c.render()
                     ))
                 }
@@ -602,7 +689,7 @@ pub struct Report {
     /// RFCs with at least one citation, all of which resolve.
     pub evidenced: usize,
     /// Resolved citations, by kind (over every evidenced RFC).
-    pub by_kind: [usize; 4],
+    pub by_kind: [usize; 5],
     /// `Implemented*` RFCs in `done/`, before 0.45, declaring no evidence, and on neither list.
     pub uncovered_pre: usize,
     pub known_false: Vec<String>,
@@ -615,6 +702,7 @@ fn kind_index(k: Kind) -> usize {
         Kind::Marker => 1,
         Kind::File => 2,
         Kind::Test => 3,
+        Kind::Evidence => 4,
     }
 }
 
@@ -725,8 +813,9 @@ pub fn judge(
 /// does not cover, every run, in words.
 pub fn render_pass(r: &Report) -> String {
     let kinds = format!(
-        "by kind: syscall {}, marker {}, file {}, test {} -- `test:` is the weakest",
-        r.by_kind[0], r.by_kind[1], r.by_kind[2], r.by_kind[3]
+        "by kind: syscall {}, marker {}, file {}, test {}, evidence {} -- `test:` is the weakest; `evidence:` is a line of a promoted log, \
+         `marker:` a line of a file the next test-all rewrites",
+        r.by_kind[0], r.by_kind[1], r.by_kind[2], r.by_kind[3], r.by_kind[4]
     );
     let required = if r.required == 0 {
         "0 RFCs are REQUIRED to carry evidence yet (no RFC from 0.45 on is `Implemented`), so \
@@ -772,9 +861,17 @@ mod tests {
         undispatched: Vec<&'static str>,
         markers: BTreeMap<&'static str, &'static str>,
         files: BTreeMap<&'static str, &'static str>,
+        /// `(rfc, name) -> the promoted log's text` (RFC-0.56-002 D6).
+        promoted: BTreeMap<(&'static str, &'static str), &'static str>,
     }
 
     impl World for Fake {
+        fn promoted_log(&self, rfc: &str, name: &str) -> Option<String> {
+            self.promoted
+                .iter()
+                .find(|((r, n), _)| *r == rfc && *n == name)
+                .map(|(_, t)| t.to_string())
+        }
         fn syscall(&self, name: &str) -> SyscallState {
             if !self.declared.contains(&name) {
                 SyscallState::Undeclared
@@ -1266,7 +1363,11 @@ mod tests {
         let r = judge(&files_of(&t), &w, &[], KF).unwrap();
         assert_eq!(r.required, 1);
         assert_eq!(r.evidenced, 1);
-        assert_eq!(r.by_kind, [1, 0, 1, 1], "syscall, marker, file, test");
+        assert_eq!(
+            r.by_kind,
+            [1, 0, 1, 1, 0],
+            "syscall, marker, file, test, evidence"
+        );
         assert_eq!(
             r.uncovered_pre, 2,
             "the two 0.44 RFCs; the two known-false are not double-counted"
@@ -1431,5 +1532,171 @@ mod tests {
         for k in KNOWN_FALSE {
             assert!(!k.reason.is_empty());
         }
+    }
+
+    // ── RFC-0.56-002 D6: `evidence:<rfc-id>/<name>:<LINE>` ───────────────────────────────────────────────────────────────────────
+
+    const PROMOTED: &str =
+        "boot line\nM6: boot-control: selected mirror A (generation 3)\r\ntrailing   \nother\n";
+
+    fn ev(line: &str) -> Citation {
+        Citation::Evidence {
+            rfc: "RFC-0.99-001".into(),
+            name: "the-log".into(),
+            line: line.into(),
+        }
+    }
+    fn with_promoted() -> Fake {
+        let mut w = Fake::default();
+        w.promoted.insert(("RFC-0.99-001", "the-log"), PROMOTED);
+        w
+    }
+
+    #[test]
+    fn the_evidence_kind_parses_keeps_the_whole_line_and_round_trips() {
+        let c = parse_citation(
+            "evidence:RFC-0.55-001/boot-control:M6: boot-control: selected mirror A (generation 3)",
+        )
+        .unwrap();
+        assert_eq!(
+            c,
+            Citation::Evidence {
+                rfc: "RFC-0.55-001".into(),
+                name: "boot-control".into(),
+                line: "M6: boot-control: selected mirror A (generation 3)".into()
+            }
+        );
+        assert_eq!(c.kind(), Kind::Evidence);
+        assert_eq!(parse_citation(&c.render()).unwrap(), c);
+        // each malformed shape is named, none is a skip: no directory, no name, no line, a path that leaves the directory
+        for bad in [
+            "evidence:the-log:line",
+            "evidence:RFC-1/the-log",
+            "evidence:RFC-1/the-log:",
+            "evidence:RFC-1/the-log:   ",
+            "evidence:../RFC-1/the-log:x",
+            "evidence:RFC-1/../the-log:x",
+            "evidence:RFC-1/sub/the-log:x",
+            "evidence:/the-log:x",
+            "evidence:RFC-1/.hidden:x",
+        ] {
+            let e = parse_citation(bad).unwrap_err();
+            assert!(e.contains("an evidence citation is"), "{bad}: {e}");
+        }
+    }
+
+    /// **The full-line rule, exactly as `marker:` has it** (trap 6): the whole line resolves; a prefix, a suffix and a substring do not; and a
+    /// line a console ended with `\r\n` is still citable without the `\r`.
+    #[test]
+    fn an_evidence_citation_resolves_by_exact_full_line_and_by_nothing_weaker() {
+        let w = with_promoted();
+        assert!(
+            resolve(
+                &ev("M6: boot-control: selected mirror A (generation 3)"),
+                &w
+            )
+            .is_ok()
+        );
+        assert!(resolve(&ev("boot line"), &w).is_ok());
+        for weaker in [
+            "M6: boot-control: selected mirror A",
+            "boot-control: selected mirror A (generation 3)",
+            "selected mirror A (generation 3)",
+            "M6: boot-control: selected mirror A (generation 3) ",
+            "other lines",
+        ] {
+            let e = resolve(&ev(weaker), &w);
+            assert!(e.is_err(), "{weaker:?} must not resolve");
+        }
+        let e = resolve(&ev("M6: boot-control: selected mirror A"), &w).unwrap_err();
+        assert!(e.contains("no prefix, no substring"), "{e}");
+        // a line with trailing whitespace is there and cannot be cited -- said, not "absent"
+        let e = resolve(&ev("trailing"), &w).unwrap_err();
+        assert!(
+            e.contains("cannot be cited") && e.contains("trailing   "),
+            "{e}"
+        );
+    }
+
+    #[test]
+    fn a_log_that_was_never_promoted_is_named_not_resolved_by_omission() {
+        let w = Fake::default();
+        let e = resolve(&ev("anything"), &w).unwrap_err();
+        assert!(
+            e.contains("no promoted log") && e.contains("evidence promote"),
+            "{e}"
+        );
+        // and the real tree's world will not read outside tests/evidence
+        let fs = FsWorld::load(Path::new("."));
+        assert!(resolve(&ev("x"), &fs).is_err());
+    }
+
+    /// **Required demonstration 6, as a unit.** A mutation rewrites the live line `(generation 3)` to `(generation 4)` in the profile's
+    /// `expected-markers.txt`. The `marker:` citation of that line goes RED -- **and stays RED for an `Accepted` RFC**, which is the
+    /// distinction D6 keeps: an RFC still being worked may cite the live file, and the gate says when the file moved under it. The
+    /// `evidence:` citation of the same line, against the promoted log, **does not move**.
+    #[test]
+    fn rewriting_the_live_marker_keeps_a_promoted_citation_resolving_and_still_reddens_the_live_one()
+     {
+        const LINE: &str = "M6: boot-control: selected mirror A (generation 3)";
+        let mut w = with_promoted();
+        w.markers.insert(
+            "boot-control",
+            "M6: boot-control: selected mirror A (generation 3)\n",
+        );
+        let live = Citation::Marker {
+            profile: "boot-control".into(),
+            marker: LINE.into(),
+        };
+        let promoted = ev(LINE);
+        assert!(
+            resolve(&live, &w).is_ok() && resolve(&promoted, &w).is_ok(),
+            "before the mutation both resolve"
+        );
+
+        // the mutation: what the next test-all writes
+        w.markers.insert(
+            "boot-control",
+            "M6: boot-control: selected mirror A (generation 4)\n",
+        );
+        let e = resolve(&live, &w).unwrap_err();
+        assert!(
+            e.contains("is not a line of") && e.contains("expected-markers.txt"),
+            "the live citation is RED: {e}"
+        );
+        assert!(
+            resolve(&promoted, &w).is_ok(),
+            "the promoted citation did not move"
+        );
+
+        // the same two citations, written the way an RFC writes them, in the two folders
+        let accepted = format!(
+            "# a\n\n**Status:** Accepted\n**Evidence:** marker:boot-control:{LINE}\n\n## x\n"
+        );
+        let ex = examine(
+            Folder::Accepted,
+            "RFC-0.99-002-a.md",
+            &accepted,
+            Some("Accepted"),
+            &w,
+        );
+        assert!(
+            !ex.problems.is_empty(),
+            "an Accepted RFC citing the live file is still RED: {:?}",
+            ex.problems
+        );
+        let done = "# d\n\n**Status:** Implemented\n**Evidence:** evidence:RFC-0.99-001/the-log:M6: boot-control: selected mirror A (generation 3)\n\n## x\n";
+        let ex = examine(
+            Folder::Done,
+            "RFC-0.99-003-b.md",
+            done,
+            Some("Implemented"),
+            &w,
+        );
+        assert!(
+            ex.problems.is_empty() && ex.evidenced(),
+            "{:?}",
+            ex.problems
+        );
     }
 }
