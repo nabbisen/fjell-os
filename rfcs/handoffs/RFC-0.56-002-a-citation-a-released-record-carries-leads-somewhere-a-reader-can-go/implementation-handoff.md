@@ -163,3 +163,107 @@ tip; stage 5 additionally needs one `boot-control` QEMU run.
 
 Write `.git-exclude/review-requests/review-request-0.56-002.md`, hand the owner that one path, and do not
 push. The review is the gate on the shared branch.
+
+---
+
+## Round 2 — 2026-12-12, after reviewing `92517ff..f07cdef`
+
+**Verdict: ACCEPTED with two corrections.** Record:
+`.git-exclude/reviewed/review-record-0.56-002.md`. The design is right and three of the four things you
+flagged as unsaid in the handoff were my omissions, not yours — §1.2 above all. Two corrections follow;
+C3-C5 in the record are mine and you should not touch them.
+
+### R2-1 — Resolution must not answer "published" on a `.gitignore` line it cannot read
+
+Your §1.2 is the best finding in this line. It is not carried all the way. `ignored_by`
+(`cut_review.rs:277`) skips any line containing `*`, `?` or `[`, and any negation, then answers *not
+ignored*, which `published_in` turns into *published*.
+
+I ran it with a control. `.gitignore` line `releases/reviews/*-draft.md`, path
+`releases/reviews/0.56.0-draft.md` — a glob under the very directory D2 creates:
+
+* `ignored_by` → **false**, the path is reported **published** (probe test compiled into the crate; it passed);
+* `git check-ignore -v` on the same line and path → **`.gitignore:1:releases/reviews/*-draft.md`**, git
+  ignores it, it is absent from every clone.
+
+**One `.gitignore` line and the defect this line exists to remove is back, green.** You named the
+direction yourself (*"the false-resolve direction"*), which is why this is a correction and not a
+disagreement.
+
+**And the stated reason for avoiding git is wrong.** `cut_review.rs:271` says *"no subcheck shells out to
+git except `evidence`"*. `security_advisories.rs:113` runs `git tag --list`, and `evidence` runs `git
+merge-base --is-ancestor` — so **the suite already requires a git tree**. There is no portability argument
+to protect. `doc_links.rs:16` records this project already being burned by a hand-rolled "verified
+equivalent to `git ls-files`".
+
+**Either remedy is acceptable.** (a) Decide it with `git check-ignore` — authoritative, one subprocess, all
+of gitignore's semantics, and the subset and its prose note both go away. (b) Keep the subset and make it
+**refuse to decide**: when a line it cannot read exists, report that it cannot answer and fail the record.
+What must not survive is a silent guess in the false-resolve direction. **Show the failure case above
+going the other way**, with `git check-ignore` as the control.
+
+### R2-2 — `tree_dirty_at_run_time` joins the required-provenance list; backfill the seven
+
+Your §5.5 leaves `REQUIRED_PROVENANCE_FIELDS` unextended because the pre-existing files would fail. **The
+project decided this exact question one field earlier, and the decision is written in the file you
+edited** (`tools/fjell-consistency-check/src/evidence.rs:56-61`):
+
+> RFC-0.30-003 R2: `toolchain` added. All seven files that existed before this field were backfilled with
+> an honest `unknown (predates this field; not recoverable)` value (D2 — a guessed real version would be a
+> worse record than admitting it cannot be recovered), so the field is **required unconditionally rather
+> than exempting pre-existing files — one rule, no legacy carve-out for the checker to special-case.**
+
+Measured: 7 sidecars lack the field, 3 carry it. `PREDATES` (`crates/fjell-tools/src/evidence.rs:128`)
+already holds the honest string and `evidence promote` already emits it. Add the field to the list and
+write `tree_dirty_at_run_time = unknown (predates this field; not recoverable)` into the seven.
+
+As it stands the tool writes a field no gate requires, so a later promotion path that omits it passes —
+while §5.6 refuses a run-info without the dirty bit for *summaries*. Resolve the asymmetry in favour of
+the stricter side.
+
+### R2-3 — §6 tells the cut operator to run a command that does not work
+
+`trust_report.rs:715` prints, as the operator's instruction when nothing is published:
+
+```
+cargo xtask evidence promote --summary --run-dir tests/runs/<run>
+```
+
+I ran it verbatim at the tip:
+
+```
+$ cargo xtask evidence promote --summary --run-dir tests/runs/20261212-134534
+[xtask] evidence promote: --rfc <id> is required
+```
+
+**The artefact built to make a citation resolvable instructs its reader to run a command that fails**, and
+`trust_report.rs:1641` is a test asserting the message contains that command — so the broken instruction is
+held in place by a test. This is the owner's *"APIs and UI/UX for users not to be confused or
+misunderstand"* clause, which decides reviews here.
+
+**The incompleteness is a symptom, not the defect.** `trust_report.rs:601` documents the destination as
+`tests/evidence/<rfc-id>/<name>.summary.json`, and a release's `test-all` summary **evidences a release,
+not an RFC** — there is no honest id to print, which is why the printed command has none. `--rfc 0.56.0`
+would be a false label in a flag named `--rfc`.
+
+**Ruling: give the promoted run summary a location that does not require an RFC id**, and have §6 print the
+complete command for it. The `evidence` subcheck already asks only that a file be cited by a tracked
+document, and `releases/trust-report.txt` is tracked, so a release-keyed directory is not an orphan. **If
+you think the minimum fix is better — keep `--rfc`/`--name` and print them in the message — argue it in the
+request rather than choosing silently; what must not ship is a printed command that errors.** Either way,
+run the printed command verbatim and paste the result.
+
+### R2-4 — Ratified, do not revisit
+
+§5.1 (the `**Cut review not in this tree:**` form, including failing when the path resolves), §5.3 (trap
+3's second option; `read_run` unchanged), §5.4 (a new kind, `marker:` taught nothing), §5.8 (the
+self-comparison in `--verify` — correct, and the verdict actually rests on report-vs-file, not on it),
+§5.9. Your reading of D6 as exactly four citations is right, and **my "one `qemu-run`" was wrong: three
+profiles.**
+
+### R2-5 — Required evidence for round 2
+
+The R2-1 failure case going the other way with `git check-ignore` as the control; the seven backfilled
+sidecars with `evidence` green; `consistency-check --all`, `fmt`, `test-all --no-qemu`,
+`repro-check --skip-build`. **No new full `test-all` and no new QEMU run** — neither correction touches a
+tier, a prebuilt or a promoted log, and the machine-cost policy applies. Say so rather than running them.
