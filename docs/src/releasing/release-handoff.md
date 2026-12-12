@@ -454,7 +454,12 @@ The release record at `releases/<version>.md` carries:
     review record of the cut, or `none` with the reason; a section of the record
     itself is not a path and the check refuses it. `none` additionally requires
     the **owner's** accepted-risk statement (item 7) naming this field, which is
-    never yours to write (§5). Released records `0.42.0`-`0.54.0` are not
+    never yours to write (§5). **From `0.56.0` the path must also resolve in the
+    published tree** (RFC-0.56-002 D3): a non-empty file `.gitignore` does not
+    exclude. Cut reviews are committed at `releases/reviews/<version>-<round>.md`
+    from that floor, so the ordinary case resolves; a path outside the tree
+    requires a second header line, `**Cut review not in this tree:** <reason>`,
+    and a record naming an unresolvable path and stating nothing fails. Released records `0.42.0`-`0.54.0` are not
     back-filled.
 
 Follow the shape of the most recent record in

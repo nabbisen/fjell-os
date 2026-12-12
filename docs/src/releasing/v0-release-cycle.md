@@ -809,6 +809,20 @@ repro-baseline step cost a red tier before anyone recorded it.*
      `release-records` refuses it until the cut fills it. Gate 12's
      `release-records` asserts it; it checks that a reviewer is named, not that
      the review found anything
+   - **from `0.56.0`** (RFC-0.56-002 D3, D5), that path must **resolve in the
+     tree the record is published in** — a non-empty file the repository's
+     `.gitignore` does not exclude. A path outside the published tree is still
+     allowed, but the record must then carry a second header line,
+     `**Cut review not in this tree:** <reason>`, saying so and why; a record
+     naming a path the tree lacks and stating nothing **fails**. That reason
+     line is refused beside a path that does resolve, and beside `none`.
+     Records below `0.56.0` are judged only on carrying the field, so `0.55.0`
+     — whose value is a `.git-exclude/` path — still passes and is not
+     retargeted. **Why the floor is not retroactive:** a released record is
+     never rewritten, and the published `0.55.0` record names a path no clone
+     contains. Cut reviews from `0.56.0` are committed in the tree at
+     `releases/reviews/<version>-<round>.md` (D2), so the ordinary case is that
+     the path resolves and no second line is needed
    - an accepted-risk statement, if and only if a gate that should block did
      not pass and the owner explicitly accepted the risk — never written
      unilaterally to paper over a red gate
