@@ -63,7 +63,13 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
     };
     let cl = closes_claims::evaluate(&records, &errata);
     // RFC-0.55-005 Item D (E-166): from the written floor, a record names who reviewed its cut, or says `none` and carries the owner's accepted-risk statement.
-    let cr = cut_review::evaluate(&records);
+    // RFC-0.56-002 D3: from `RESOLVE_FLOOR` the path is also *resolved* -- in the tree this record is published in, which is the checked-in tree
+    // and not whatever the working directory happens to hold: an ignored file that exists here (`.git-exclude/...`) is not in a clone.
+    let Some(gitignore) = crate::read_file(NAME, &at(".gitignore")) else {
+        return ExitCode::FAILURE;
+    };
+    let published = |rel: &str| published_in(root, &gitignore, rel);
+    let cr = cut_review::evaluate(&records, &published);
     match evaluate(&Inputs {
         records: &records,
         changelog: &changelog,
@@ -124,15 +130,29 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
             println!(
                 "{NAME}: cut review -- of the {} records, {} are at or above the WRITTEN floor {} (not derived: a floor derived as \"the first record to carry the field\" is \
                  satisfied by nobody ever carrying it) and each of those names a review path ({}) or says `none` with the owner's accepted-risk statement naming the field ({}); \
-                 the {} below it, `0.42.0`-`0.54.0` among them, are not asked and are not back-filled. NOT covered: that the review found anything, that the named party \
-                 is independent of whoever produced the candidate (an author who names a confederate's path passes), that the path resolves (it is normally under the \
-                 ignored `.git-exclude/`, absent from a fresh clone), or that a `none` carries the owner's own signature",
+                 the {} below it, `0.42.0`-`0.54.0` among them, are not asked and are not back-filled. RESOLUTION, a second and later floor {}: of the {} path-naming records, \
+                 {} are below it and carry the field without being asked to resolve it (a released record is not edited); of the {} asked, {} name a path that RESOLVES in the checked-in tree \
+                 and {} name one that does not and STATE SO and why (`{}`). {}NOT covered: that the review found anything, that the named party \
+                 is independent of whoever produced the candidate (an author who names a confederate's path passes), that a path that resolves holds a review \
+                 and not a file of that name, that a stated reason is true, that `.gitignore` is read as a subset (lines with a glob or a negation are not), or that a `none` carries the owner's own signature",
                 w.records,
                 w.asked,
                 cut_review::FLOOR,
                 w.paths,
                 w.none,
-                w.below_floor
+                w.below_floor,
+                cut_review::RESOLVE_FLOOR,
+                w.paths,
+                w.not_asked_to_resolve,
+                w.resolved + w.stated_absent,
+                w.resolved,
+                w.stated_absent,
+                cut_review::NOT_IN_TREE_FIELD,
+                if w.resolved + w.stated_absent == 0 {
+                    "NOTHING WAS ASKED TO RESOLVE in this tree -- no record is yet at or above that floor, so this part passed by looking at nothing; the control is the unit tests that run the same judgement on a constructed record. "
+                } else {
+                    ""
+                }
             );
             ExitCode::SUCCESS
         }
@@ -166,6 +186,16 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Whether `rel` is in the tree a record is **published** in: a non-empty regular file under `root` that the repository's own `.gitignore`
+/// does not ignore. The second half is the point -- `.git-exclude/reviewed/<x>.md` exists on the machine that wrote the record and is
+/// absent from every clone, so existence alone would pass the citation that fails where it is read.
+fn published_in(root: &std::path::Path, gitignore: &str, rel: &str) -> bool {
+    if cut_review::ignored_by(gitignore, rel) {
+        return false;
+    }
+    std::fs::metadata(root.join(rel)).is_ok_and(|m| m.is_file() && m.len() > 0)
 }
 
 /// **Records at or above the derived floor that do not name both runs, by version and reason.** The shape of `unsafe-audit`'s
@@ -234,6 +264,7 @@ mod tests {
             fs::create_dir_all(root.join(d)).unwrap();
         }
         for f in [
+            ".gitignore",
             "CHANGELOG.md",
             "Cargo.toml",
             ".github/workflows/release.yml",
@@ -319,10 +350,15 @@ mod tests {
         let review = "**Cut review:** test-fixture-only/not-a-real-review-record.md";
         let none = "**Cut review:** none — fixture";
         let risk = "\n## Accepted risk\n\nTEST FIXTURE ONLY: the `Cut review` field.\n";
-        let cases: [(&str, &str, &str, ExitCode); 8] = [
-            ("path", review, "", ExitCode::SUCCESS),
+        // From `RESOLVE_FLOOR` (RFC-0.56-002 D3) a path the tree does not contain needs its stated reason; the fixture path does not exist.
+        let stated = format!(
+            "{review}\n**Cut review not in this tree:** fixture -- the review is held by the owner and not published"
+        );
+        let cases: [(&str, &str, &str, ExitCode); 9] = [
+            ("path-absent-no-reason", review, "", ExitCode::FAILURE),
+            ("path-absent-stated", &stated, "", ExitCode::SUCCESS),
             ("none-with-statement", none, risk, ExitCode::SUCCESS),
-            ("absent", "", "", ExitCode::FAILURE),
+            ("field-absent", "", "", ExitCode::FAILURE),
             ("none-without-statement", none, "", ExitCode::FAILURE),
             (
                 "own-section",
@@ -352,6 +388,39 @@ mod tests {
         ];
         for (tag, field, section, want) in cases {
             let root = scratch(tag, field, section);
+            assert_eq!(check_in(&root), want, "{tag}");
+            let _ = fs::remove_dir_all(&root);
+        }
+    }
+
+    /// RFC-0.56-002 D3, at the reading half, on a scratch tree where the cited file really is a file:
+    ///
+    /// * under `releases/reviews/` it **resolves** (D2's location) and the record passes;
+    /// * under `.git-exclude/` it **exists in the scratch tree too** -- exactly as on the cutter's machine -- and the record still FAILS,
+    ///   because `.gitignore` says a clone does not contain it. This is the case a plain existence test passes and the clean clone does not.
+    #[test]
+    fn a_path_resolves_in_the_published_tree_and_an_ignored_file_that_exists_does_not() {
+        for (tag, rel, want) in [
+            (
+                "reviews",
+                "releases/reviews/0.99.0-acceptance.md",
+                ExitCode::SUCCESS,
+            ),
+            (
+                "ignored",
+                ".git-exclude/reviewed/review-record-0.99.0.md",
+                ExitCode::FAILURE,
+            ),
+        ] {
+            let field = format!("**Cut review:** {rel}");
+            let root = scratch(tag, &field, "");
+            let file = root.join(rel);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(&file, "# a review\n\nreal text\n").unwrap();
+            assert!(
+                file.is_file(),
+                "{tag}: the control: the file exists in the scratch tree"
+            );
             assert_eq!(check_in(&root), want, "{tag}");
             let _ = fs::remove_dir_all(&root);
         }
