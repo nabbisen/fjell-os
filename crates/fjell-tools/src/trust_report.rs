@@ -598,7 +598,8 @@ fn ci_run_lines(dir: &Path, tree_planned: &Result<Vec<String>, String>) -> Strin
 
 // ── RFC-0.56-002 D4: §6 cites what it publishes ──────────────────────────────────────────────────────────────────────────────────
 
-/// Where `evidence promote --summary` puts a run summary: `tests/evidence/<rfc-id>/<name>.summary.json` with `<name>.provenance.txt` beside it.
+/// Where `evidence promote --summary` puts a run summary: `tests/evidence/test-all/<run-id>.summary.json` with `<run-id>.provenance.txt` beside it
+/// (a release's summary evidences a release, so the directory is the artefact's kind, not an RFC id). This module reads any `*.summary.json` under it.
 const PUBLISHED_DIR: &str = "tests/evidence";
 const PUBLISHED_SUFFIX: &str = ".summary.json";
 
@@ -712,7 +713,8 @@ fn ci_evidence_block(
             if p.read.tree_dirty_at_run_time { "DIRTY" } else { "clean" }
         )),
         Published::Absent => s.push_str(&format!(
-            "  Published copy: none -- run {run}'s summary is under tests/runs, which is gitignored and not in a clone, so a reader cannot recompute the figures above from this tree. `cargo xtask evidence promote --summary --run-dir tests/runs/{run}` publishes it\n"
+            "  Published copy: none -- run {run}'s summary is under tests/runs, which is gitignored and not in a clone, so a reader cannot recompute the figures above from this tree. To publish it, run `{cmd}` (say what was instrumented in place of `none` if anything was), then regenerate this report\n",
+            cmd = crate::evidence::promote_summary_command(&run)
         )),
         Published::Refused(why) => s.push_str(&format!(
             "  Published copy: refused -- {why}\n"
@@ -1638,7 +1640,10 @@ mod tests {
         let r = pub_report(&runs, &ev);
         assert!(r.contains("Published copy: none -- run 20261209-101500's summary is under tests/runs, which is gitignored and not in a clone"), "{r}");
         assert!(
-            r.contains("evidence promote --summary --run-dir tests/runs/20261209-101500"),
+            r.contains(&format!(
+                "`{}`",
+                crate::evidence::promote_summary_command(PUB_RUN)
+            )),
             "{r}"
         );
         assert!(r.contains("QEMU smoke   : not published"), "{r}");

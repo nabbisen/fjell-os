@@ -85,8 +85,9 @@ pub fn cmd_evidence(args: &[String]) -> ExitCode {
                 "Usage: cargo xtask evidence promote --rfc <id> --name <name> \
                  --instrumented <none|description> \
                  (--run-dir <tests/qemu/artifacts/<profile>/runs/<run-id>> \
-                 | --source <log> --run-id <id> --profile <name> --commit <sha> --command <cmd> \
-                 | --summary --run-dir <tests/runs/<run-id>>)"
+                 | --source <log> --run-id <id> --profile <name> --commit <sha> --command <cmd>)\n       \
+                 cargo xtask evidence promote --summary --run-dir <tests/runs/<run-id>> \
+                 --instrumented <none|description>"
             );
             ExitCode::FAILURE
         }
@@ -125,6 +126,17 @@ struct Source {
     dirty: Option<bool>,
 }
 
+/// Where a promoted `test-all` run summary goes: `tests/evidence/test-all/<run-id>.summary.json` and `<run-id>.provenance.txt` beside it.
+/// The directory is the **kind** of artefact, not an RFC id, because a release's run summary evidences a release.
+pub const SUMMARY_DIR: &str = "test-all";
+
+/// The complete command that publishes a `test-all` run's summary -- **the one definition**, printed by the trust report and run by a test, so
+/// what the report tells the cut operator to type is what the tool accepts (RFC-0.56-002 round 2: it once printed a command that failed with
+/// `--rfc <id> is required`, and a test held the failing text in place).
+pub fn promote_summary_command(run: &str) -> String {
+    format!("cargo xtask evidence promote --summary --run-dir tests/runs/{run} --instrumented none")
+}
+
 const PREDATES: &str = "unknown (predates this field; not recoverable)";
 
 /// The promotion, with the destination root, the toolchain observation and the ancestry check **injected**, so each refusal is a test and
@@ -137,8 +149,22 @@ fn promote_at(
     observe: fn() -> Option<String>,
     ancestor: fn(&str) -> AncestorCheck,
 ) -> Result<String, String> {
-    let rfc = a.rfc.as_deref().ok_or("--rfc <id> is required")?;
-    let name = a.name.as_deref().ok_or("--name <name> is required")?;
+    // A log is promoted *for an RFC that cites it*, so it needs that RFC's id and a name. A run summary evidences a **release**, not an RFC (RFC-0.56-002
+    // round 2): it has no honest RFC id, and `--rfc 0.56.0` would be a false label in a flag named `--rfc`. So `--summary` takes neither, and the
+    // copy's place is fixed by the run it is a copy of.
+    if a.summary && (a.rfc.is_some() || a.name.is_some()) {
+        return Err(format!(
+            "--summary places the copy at {SUMMARY_DIR}/<run-id>.summary.json, named by the run; --rfc and --name belong to a log promoted for an RFC and do not apply"
+        ));
+    }
+    let log_target = if a.summary {
+        None
+    } else {
+        Some((
+            a.rfc.as_deref().ok_or("--rfc <id> is required")?,
+            a.name.as_deref().ok_or("--name <name> is required")?,
+        ))
+    };
     let instrumented = a.instrumented.as_deref().ok_or(
         "--instrumented <none|description> is required — D3: an instrumented build must say so, and there is no default answer",
     )?;
@@ -279,7 +305,8 @@ fn promote_at(
         }
     }
 
-    let dest_dir = root.join("tests/evidence").join(rfc);
+    let (dir_key, name) = log_target.unwrap_or((SUMMARY_DIR, src.run_id.as_str()));
+    let dest_dir = root.join("tests/evidence").join(dir_key);
     fs::create_dir_all(&dest_dir)
         .map_err(|e| format!("cannot create {}: {e}", dest_dir.display()))?;
     let ext = if a.summary { "summary.json" } else { "log" };
@@ -418,8 +445,10 @@ mod tests {
     fn args(dir: &Path, summary: bool) -> PromoteArgs {
         let mut a = parse_args(&[]);
         a.run_dir = Some(dir.to_string_lossy().to_string());
-        a.rfc = Some("RFC-0.99-001".into());
-        a.name = Some("the-run".into());
+        if !summary {
+            a.rfc = Some("RFC-0.99-001".into());
+            a.name = Some("the-run".into());
+        }
         a.instrumented = Some("none".into());
         a.summary = summary;
         a
@@ -444,9 +473,9 @@ mod tests {
         );
         fs::write(d.join("run-info.txt"), info("test-all").render()).unwrap();
         let ok = promote_at(&root, &args(&d, true), tc, anc).unwrap();
-        assert!(ok.contains("the-run.summary.json"), "{ok}");
-        let dest = root.join("tests/evidence/RFC-0.99-001");
-        let prov = fs::read_to_string(dest.join("the-run.provenance.txt")).unwrap();
+        assert!(ok.contains("test-all/20261209-101500.summary.json"), "{ok}");
+        let dest = root.join("tests/evidence/test-all");
+        let prov = fs::read_to_string(dest.join("20261209-101500.provenance.txt")).unwrap();
         assert!(
             prov.contains("run_id = 20261209-101500\n")
                 && prov.contains("profile = test-all\n")
@@ -456,11 +485,11 @@ mod tests {
         );
         // byte-for-byte the run's summary, and the published copy reads back through its own reader
         assert_eq!(
-            fs::read(dest.join("the-run.summary.json")).unwrap(),
+            fs::read(dest.join("20261209-101500.summary.json")).unwrap(),
             fs::read(d.join("summary.json")).unwrap()
         );
         let read = crate::run_summary::read_published(
-            &fs::read_to_string(dest.join("the-run.summary.json")).unwrap(),
+            &fs::read_to_string(dest.join("20261209-101500.summary.json")).unwrap(),
             &prov,
         )
         .unwrap();
@@ -524,8 +553,6 @@ mod tests {
         // `--summary` with no run directory
         let mut a = parse_args(&[]);
         a.summary = true;
-        a.rfc = Some("R".into());
-        a.name = Some("n".into());
         a.instrumented = Some("none".into());
         a.source = Some("x".into());
         assert!(
@@ -568,6 +595,78 @@ mod tests {
                 .unwrap_err()
                 .contains("--instrumented")
         );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// RFC-0.56-002 round 2 (R2-3): a run summary evidences a release, not an RFC, so `--summary` is complete **without** `--rfc` and `--name`, puts
+    /// the copy at `tests/evidence/test-all/<run-id>.summary.json`, and **refuses** the two flags rather than accepting a false label.
+    #[test]
+    fn a_summary_is_promoted_without_an_rfc_id_and_refuses_the_flags_that_would_label_it_with_one()
+    {
+        let root = scratch("no-rfc");
+        let d = run_dir(&root, Some(info("test-all")), RUN);
+        // exactly the arguments the trust report prints, and nothing else
+        let mut printed = parse_args(&[
+            "--summary".to_string(),
+            "--run-dir".to_string(),
+            d.to_string_lossy().to_string(),
+            "--instrumented".to_string(),
+            "none".to_string(),
+        ]);
+        assert!(printed.rfc.is_none() && printed.name.is_none());
+        promote_at(&root, &printed, tc, anc).unwrap();
+        assert!(
+            root.join("tests/evidence/test-all/20261209-101500.summary.json")
+                .is_file()
+        );
+        assert!(
+            root.join("tests/evidence/test-all/20261209-101500.provenance.txt")
+                .is_file()
+        );
+        for (what, rfc, name) in [("--rfc", Some("0.56.0"), None), ("--name", None, Some("x"))] {
+            printed.rfc = rfc.map(String::from);
+            printed.name = name.map(String::from);
+            let e = promote_at(&root, &printed, tc, anc).unwrap_err();
+            assert!(
+                e.contains("--rfc and --name") && e.contains("do not apply"),
+                "{what}: {e}"
+            );
+        }
+        // and a log still needs both: the old refusals are unchanged
+        let mut log = args(&d, false);
+        log.rfc = None;
+        assert!(
+            promote_at(&root, &log, tc, anc)
+                .unwrap_err()
+                .contains("--rfc <id> is required")
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// **The printed command is run.** The words after `evidence promote` in what the report prints are parsed exactly as the tool parses its
+    /// argv and promoted -- with only the run directory pointed at a scratch copy of the run -- so a printed command that errors cannot be held
+    /// in place by a test asserting its text.
+    #[test]
+    fn the_command_the_report_prints_is_accepted_by_the_tool() {
+        let printed = promote_summary_command(RUN);
+        let argv: Vec<String> = printed
+            .split_once("evidence promote ")
+            .expect("it is an `evidence promote` command")
+            .1
+            .split_whitespace()
+            .map(String::from)
+            .collect();
+        let mut a = parse_args(&argv);
+        assert!(a.summary && a.rfc.is_none() && a.name.is_none());
+        assert_eq!(
+            a.run_dir.as_deref(),
+            Some(format!("tests/runs/{RUN}").as_str())
+        );
+        let root = scratch("printed");
+        let d = run_dir(&root, Some(info("test-all")), RUN);
+        a.run_dir = Some(d.to_string_lossy().to_string());
+        let ok = promote_at(&root, &a, tc, anc).unwrap();
+        assert!(ok.contains("test-all/20261209-101500.summary.json"), "{ok}");
         let _ = fs::remove_dir_all(&root);
     }
 }
