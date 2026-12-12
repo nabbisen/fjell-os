@@ -498,3 +498,38 @@ citations across the RFCs it evidences (its own count, `cargo xtask consistency-
 each is exposed to this. A future line that changes how many write-backs a boot performs will move this
 citation again. The class, and the remedy, belong to **E-170** and to RFC-0.56-002's subject matter, not
 here.
+
+---
+
+## Amendment 4 — 2026-12-12, at the RFC-0.56-002 review: the moved citation now names a log that cannot move
+
+*Appended and dated. D1-D10 and Amendments 1-3 are unchanged. No claim of this RFC is withdrawn or
+widened, and no prose about what 0.55.0 did is altered.*
+
+**A4-1. What changed in the header.** One citation, the one Amendment 3 moved:
+
+| | |
+|---|---|
+| was | `marker:boot-control:M6: boot-control: selected mirror A (generation 3)` |
+| now | `evidence:RFC-0.55-001/boot-control:M6: boot-control: selected mirror A (generation 3)` |
+
+The line of text cited is **identical**. What changed is the file it resolves against:
+`tests/qemu/artifacts/boot-control/expected-markers.txt`, which the next `test-all` rewrites, has become
+`tests/evidence/RFC-0.55-001/boot-control.log`, a serial log committed by `cargo xtask evidence promote`
+with `boot-control.provenance.txt` beside it naming the run, the commit (`bfa77df`), the emulator, the
+toolchain and `tree_dirty_at_run_time = false`.
+
+**A4-2. Why, in one sentence.** Amendment 3 moved this citation because the project's own later work
+falsified it; a citation that a later line can falsify by changing a file it does not read is not
+provenance, and **RFC-0.56-002 D6** is the rule that removes the class rather than the instance.
+
+**A4-3. The five sister citations are deliberately untouched.** `boot-control-damaged`,
+`boot-control-only-a`, `boot-control-only-b`, `boot-control-stale` and `boot-control-unusable` still cite
+the live `expected-markers.txt`. They resolve, nothing has falsified them, and D6 explicitly leaves
+`Accepted`-RFC marker citations alone. The historical sweep is **E-170**'s and is not RFC-0.56-002's.
+
+**A4-4. The distinction was demonstrated, not asserted.** At the review the live `boot-control`
+`expected-markers.txt` M6 line was rewritten to `(generation 4)`: `rfc-evidence` **PASSed**, this
+citation resolving against the promoted bytes. The same line, with this one citation reverted to the
+`marker:` kind, gave `rfc-evidence: FAIL` naming the line and the live file. Both files were restored
+byte-identical.

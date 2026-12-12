@@ -198,3 +198,30 @@ sed -n '645,651p' crates/fjell-kernel/src/cap/syscall.rs
 # fact 8: the higher generation wins
 sed -n '470,477p' crates/formats/fjell-upgrade-format/src/lib.rs
 ```
+
+---
+
+## Amendment 1 — 2026-12-12, at the RFC-0.56-002 review: three cited markers now name logs that cannot move
+
+*Appended and dated. No decision, round-1 or round-2 ruling of this RFC is withdrawn or widened.*
+
+**A1-1. What changed in the header.** Three citations, the three naming this line's own new tiers:
+
+| was | now |
+|---|---|
+| `marker:boot-control-interrupted-during:boot-control: mirror A: checksum mismatch` | `evidence:RFC-0.55-003/boot-control-interrupted-during:` *(same line)* |
+| `marker:boot-control-interrupted-during:M6: … selected it (generation 9)` | `evidence:RFC-0.55-003/boot-control-interrupted-during:` *(same line)* |
+| `marker:boot-control-interrupted-between:M6: … selected mirror A (generation 8)` | `evidence:RFC-0.55-003/boot-control-interrupted-between:` *(same line)* |
+
+The cited text is unchanged in all three. They now resolve against
+`tests/evidence/RFC-0.55-003/boot-control-interrupted-{during,between}.log`, promoted by
+`cargo xtask evidence promote` with a provenance file each, instead of against
+`expected-markers.txt` files the next `test-all` rewrites.
+
+**A1-2. Why this RFC and not the rest.** **RFC-0.56-002 D6** repoints the citations of the two RFCs *this
+milestone's own work falsified and mitigated*. This line created the two interrupted tiers, and
+RFC-0.55-001's single `boot-control` citation had already been moved once (its Amendment 3) for the same
+reason. The other 45 historical `marker:` citations are **E-170**'s, still OPEN, and were not swept.
+
+**A1-3. What this does not change.** No behaviour, no ABI, no tier. The two profiles remain
+`release_gated = true`. This RFC's status line is untouched; it becomes `Implemented` at a cut, as before.
