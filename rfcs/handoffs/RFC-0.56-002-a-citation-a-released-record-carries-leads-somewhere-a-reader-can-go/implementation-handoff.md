@@ -267,3 +267,62 @@ The R2-1 failure case going the other way with `git check-ignore` as the control
 sidecars with `evidence` green; `consistency-check --all`, `fmt`, `test-all --no-qemu`,
 `repro-check --skip-build`. **No new full `test-all` and no new QEMU run** — neither correction touches a
 tier, a prebuilt or a promoted log, and the machine-cost policy applies. Say so rather than running them.
+
+---
+
+## Round 3 — 2026-12-14, after reviewing `c42e77a..e7cd373`
+
+**Verdict: ACCEPTED. All three corrections land.** Record:
+`.git-exclude/reviewed/review-record-0.56-002-round-2.md`. I re-ran my own C1 failure case against the new
+code and mutated it twice — both RED by name — ran the C2 control, and ran the whole cut sequence end to
+end from §6's printed instruction through `--verify --require-published`. **C3's ruling contained a false
+premise of mine and you caught it**: `repo_markdown` collects `"md"` only, so the trust report was not a
+citing document and the summary would have been an orphan. Your fix is right.
+
+**One correction remains, and it is small.**
+
+### R3-1 — the printed command pre-answers `--instrumented`, which the README forbids on the same page
+
+`tests/evidence/README.md:20-22` says, unchanged:
+
+> there is **no default source, no default `--instrumented` answer**, and no code path from `test-all` or
+> `release-rehearsal` that populates this directory as a side effect
+
+`tests/evidence/README.md:36`, which you added in `0cceae9`, and §6's printed instruction both now say
+`--instrumented none`. **The page states both things**, and `:51` — *"Read the `instrumented` field in the
+provenance sidecar before trusting"* — is why it matters: a cutter who pastes the line asserts "none"
+without having decided it.
+
+**Your defence is partly good and I checked it.** For a `test-all` summary, instrumentation would usually
+imply a dirty tree, and `tree_dirty_at_run_time` is required and recorded. But **nothing enforces that
+correlation**, and instrumentation that was committed runs on a clean tree. The default rests on a
+convention the tool does not check.
+
+**Two acceptable remedies. Choose one and say which; the contradiction is what cannot stand.**
+
+1. **Do not pre-answer it.** Print a placeholder the tool refuses, so pasting produces a message naming the
+   decision instead of a sidecar asserting a fact nobody chose. You already refuse `--rfc` for a summary
+   with a clear message — the same shape, and it keeps "the printed command is the accepted command" as a
+   statement about *shape*.
+2. **Pre-answer it and make the correlation an invariant the tool checks** — refuse `--instrumented none`
+   for a summary whose `run-info.txt` records a dirty tree — then narrow the README sentence to state the
+   rule you actually enforce. **This is the stronger answer**, and the one more in keeping with what the
+   rest of this line did: it turns a convention into something checked.
+
+Either way, `tests/evidence/README.md` must stop saying both things, and the test that holds the printed
+command equal to the accepted command must still hold under the choice you make.
+
+### R3-2 — required evidence
+
+The remedy with its control (a paste that cannot assert an unchosen answer, or a dirty-tree summary
+refused), the README reading one way, `consistency-check --all`, `fmt`, `test-all --no-qemu`,
+`repro-check --skip-build`. **No full `test-all` and no QEMU run** — nothing touches a tier, a prebuilt or
+a promoted log.
+
+### R3-3 — C6 is done, and the cut procedure now points at your printed command
+
+`docs/src/releasing/v0-release-cycle.md` carries the three cut steps in order — run the command §6 prints,
+regenerate, then `trust-report --verify --require-published`. **The procedure deliberately does not repeat
+the promote command**, because the generator and the tool already share one definition of it and a test
+holds them equal; a copy in a procedure document would be a third place to go stale. It also records that
+`evidence` is red between steps 1 and 2 by design, so a cutter does not revert step 1.
