@@ -826,6 +826,38 @@ repro-baseline step cost a red tier before anyone recorded it.*
    - an accepted-risk statement, if and only if a gate that should block did
      not pass and the owner explicitly accepted the risk — never written
      unilaterally to paper over a red gate
+4. **From `0.56.0`, the run summary the trust report cites, promoted into the
+   tree** (RFC-0.56-002 D4). `releases/trust-report.txt` §6 names a `test-all`
+   run, and a run lives under the gitignored `tests/runs/`, so a reader of the
+   published tree cannot recompute §6's figures from it. Three steps, **in this
+   order**, after the full `test-all` whose run the record cites:
+
+   1. **Run the command §6 itself prints.** When nothing is published, §6's
+      `Published copy:` line carries the exact `cargo xtask evidence promote
+      --summary --run-dir tests/runs/<run-id> …` invocation for that run. Paste
+      it rather than reconstructing it: the generator and the tool share one
+      definition of that command and a test holds them equal, so a command
+      copied from the report is one the tool accepts. Promotion is a deliberate
+      act — there is no path to it from `test-all` or `release-rehearsal`
+      (`tests/evidence/README.md`).
+   2. **Regenerate the report**, so `Published copy:` names the promoted file
+      and the QEMU smoke line carries the verdicts instead of pointing at a run
+      directory no clone contains.
+   3. **Verify it:**
+
+      ```
+      cargo xtask trust-report --verify --require-published
+      ```
+
+      which reads the committed report against the summary it cites and exits
+      non-zero when a figure disagrees, when the file does not read, or when
+      the report publishes nothing. **`--require-published` is not optional
+      here**: without it the command exits 0 with `NOTHING COMPARED`, which is
+      not a pass of the figures and says so itself.
+
+   Between steps 1 and 2 the `evidence` subcheck is **red**, by design: the
+   promoted summary is not yet cited by anything, which is what that subcheck
+   refuses. Finish the sequence rather than reverting step 1.
 
 `v1.0.0` remains under explicit owner publication control (DEC-002),
 unaffected by this cycle: everything is prepared, and the owner alone applies
