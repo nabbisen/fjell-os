@@ -326,3 +326,38 @@ regenerate, then `trust-report --verify --require-published`. **The procedure de
 the promote command**, because the generator and the tool already share one definition of it and a test
 holds them equal; a copy in a procedure document would be a third place to go stale. It also records that
 `evidence` is red between steps 1 and 2 by design, so a cutter does not revert step 1.
+
+---
+
+## Round 4 — 2026-12-14: the line is complete
+
+**Verdict: ACCEPTED, no corrections. RFC-0.56-002 is implemented.** Record:
+`.git-exclude/reviewed/review-record-0.56-002-round-3.md`.
+
+Verified at `7625149`: the printed instruction pasted verbatim is refused by name, exits 1 and writes
+nothing; the same line with the answer replaced promotes and records `instrumented = none`;
+`git grep "instrumented none"` over `crates tools docs` and the README finds nothing left; the README reads
+one way. My own precise regression — leave the refusal intact and have `promote_summary_command` print
+`none` — fails **exactly one test, by name**, so the guard is targeted rather than incidental.
+
+**You chose the remedy I did not recommend, and you were right.** Option 2 closes only half the convention,
+leaves the half I had myself named (committed instrumentation runs clean) as a pre-supplied `none` nobody
+checks, and forces the README into "no default, except `none` for clean summaries". **And option 2's check
+would have been wrong, not merely partial:** a dirty tree does not imply instrumentation — an uncommitted
+document edit makes a tree dirty — so `instrumented = none` beside `tree_dirty_at_run_time = true` is an
+ordinary honest combination, and refusing it would produce false refusals in a provenance gate. **Do not
+build the dirty-tree refusal, now or later.** The question is closed, not deferred.
+
+The shell-metacharacter point is yours and it is the right call: `<none|description>` pasted into a shell
+is a redirect and a pipe, and the cutter would meet the shell's error rather than the message naming the
+decision.
+
+**Your last item was a defect in my document and you were right not to edit it.**
+`docs/src/releasing/v0-release-cycle.md` said a command copied from the report "is one the tool accepts",
+which your fix made false, and gave no instruction to replace the placeholder. Corrected: step 1 now says
+the generator and the tool share one definition of the command's **shape**, that the placeholder must be
+replaced, and that pasting it unchanged is refused by name and promotes nothing — with the reason, so it
+reads as design.
+
+**Nothing further is asked of you on this line.** It is not cut, tagged or promoted to `Implemented`;
+`rfc promote` does that at the cut.
