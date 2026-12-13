@@ -164,10 +164,11 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
                 }
             );
             println!(
-                "{NAME}: required evidence -- release-handoff.md section 4 lists {} items, READ FROM THAT DOCUMENT (a parse that finds none, or numbers them with a gap, refuses); of the {} records, \
+                "{NAME}: required evidence -- release-handoff.md section 4 lists {} items, numbered 1-{}, READ FROM THAT DOCUMENT (a parse that finds none, or numbers them with a gap, refuses); of the {} records, \
                  {} are at or above the WRITTEN floor {} (not derived: a floor derived as \"the first record to carry every anchor\" is satisfied by nobody ever carrying it) and {} of those anchor all {} \
                  in a `{}` table and {} are exempt by name: {}; the {} below it, `0.21.3`-`0.55.0` among them, are not asked and are not back-filled. {}NOT covered: that an anchor is true -- a record satisfies \
                  this by writing the words, and a clean clone that was never run can be anchored; this removes the silent omission, which is what nine records did -- and whether section 4's items are the right ones",
+                q.items,
                 q.items,
                 q.records,
                 q.records - q.below_floor,
