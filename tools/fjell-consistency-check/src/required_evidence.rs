@@ -1,0 +1,576 @@
+//! RFC-0.56-003 Item A (D1-D4): **a release record is held to the evidence its own handoff requires.**
+//!
+//! `docs/src/releasing/release-handoff.md` section 4 lists what a record carries -- thirteen numbered items. Three had an instrument
+//! (item 2 the exit-criteria table, item 10 criterion 9's two run ids, item 13 the cut review). **Item 9, the clean-clone check, had none,** and nine
+//! records since it entered the document (`0.42.0`-`0.44.0`, `0.49.0`-`0.54.0`) carry no trace of it; four of those were the architect's own cuts.
+//! This is the part that reads the rest.
+//!
+//! **What it judges, and where each figure comes from -- none is typed here:**
+//!
+//! * **The population is section 4's numbered items, read from the document** (D2). The items are the lines of that section that begin
+//!   `N. ` at the left margin. A fourteenth item makes every record at or above the floor red until it anchors fourteen -- shown by a test on a
+//!   scratch handoff, because a count typed into a checker is the E-125 shape. No title is typed either: the failure text quotes the item's own first line.
+//! * **A parse that finds nothing refuses.** This is the first parser of `release-handoff.md`; one that returned an empty list would hold every
+//!   record to zero items and pass. So the parse **fails** -- with the reason -- when the section is absent or appears twice, has no numbered item,
+//!   numbers them with a gap or a repeat, or contains a line numbered a different way (`1)`) that it would otherwise silently not count.
+//! * **An anchor is a row of the record's `## Required evidence` section** -- the shape `exit_criteria` uses for an evidence cell:
+//!   `| # | Item | Where in this record |`, one row per item number, whose third cell is non-empty and not a placeholder. The cell says *where* in the
+//!   record the item's evidence is (a heading, a header line, a table), or *why there is none* (item 7 is "if and only if"; "none -- no gate was
+//!   red" is an anchor, a bare `n/a` is not).
+//! * **The floor is written, not derived** (D3), and injected into [`evaluate`] so a test states what a constructed record contains. A floor
+//!   derived as "the first record to carry every anchor" is undefined until one does, and so is satisfied by none ever doing -- nothing
+//!   satisfies this requirement yet, which is exactly why deriving it would make it unsatisfiable. Records below it are not asked and not back-filled.
+//! * **An omission is an exemption with a reason, and it goes stale** (D4): hand-written, one reason each, **naming the items** it covers (a
+//!   record exempt "as a whole" would also hide an item added to section 4 later), and red once it is no longer true -- the record now anchors
+//!   them, or is below the floor, or does not exist, or the exemption names an item the handoff does not have.
+//!
+//! **Not covered, and said in the PASS line:** that the anchor is *true* -- a record satisfies this by writing the words, and a clean clone that was
+//! never run can be anchored. What it removes is the *silent* omission. Nor whether section 4's items are the right ones.
+
+use crate::exit_criteria::{cells, is_evidence};
+use crate::release_records::version_key;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The written floor (D3). Not derived; see the module docs.
+pub const FLOOR: &str = "0.56.0";
+
+/// The heading, in a release record, of the table that anchors section 4's items.
+pub const RECORD_SECTION: &str = "## Required evidence";
+
+/// One exemption: a record at or above the floor that does not anchor `items`, with the reason.
+pub struct Exemption<'a> {
+    pub version: &'a str,
+    pub items: &'a [u32],
+    pub reason: &'a str,
+}
+
+/// Section 4 of `release-handoff.md`: `item number -> the item's first line` (the quoted text of a failure). `Err` -- never an empty `Ok` -- when
+/// the section cannot be read as a numbered list; see the module docs.
+pub fn items_of_handoff(handoff: &str) -> Result<BTreeMap<u32, String>, String> {
+    let headings: Vec<usize> = handoff
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| l.starts_with("## ") && l.contains("Required evidence"))
+        .map(|(i, _)| i)
+        .collect();
+    let start = match headings.as_slice() {
+        [one] => *one,
+        [] => return Err("release-handoff.md has no `## ... Required evidence` heading, so section 4 was not found and there is nothing to hold a record to: a renamed section is a failure, not a pass over nothing".into()),
+        many => return Err(format!("release-handoff.md has {} headings containing `Required evidence` (lines {}); which one is section 4 is ambiguous, and guessing would hold records to the wrong list", many.len(), many.iter().map(|i| (i + 1).to_string()).collect::<Vec<_>>().join(", "))),
+    };
+    let mut items = BTreeMap::new();
+    let mut seen = Vec::new();
+    for line in handoff.lines().skip(start + 1) {
+        if line.starts_with("## ") {
+            break;
+        }
+        if let Some((n, rest)) = numbered_at_margin(line) {
+            seen.push(n);
+            items.entry(n).or_insert_with(|| first_line(rest));
+        } else if let Some(n) = other_numbering(line) {
+            return Err(format!(
+                "release-handoff.md section 4 has a line numbered `{n})` -- a style this parse does not read, so those items would be silently left out of the population and every record held to fewer; use `{n}. ` at the left margin, or teach the parse the new form"
+            ));
+        }
+    }
+    if seen.is_empty() {
+        return Err("release-handoff.md section 4 has no numbered item (`N. ` at the left margin), so the population is empty and every record would trivially anchor every one of zero items: refused, not passed".into());
+    }
+    let want: Vec<u32> = (1..=seen.len() as u32).collect();
+    if seen != want {
+        return Err(format!(
+            "release-handoff.md section 4's items are numbered {seen:?}, not 1..={} in order without a gap or a repeat, so the population cannot be trusted to be the whole list",
+            seen.len()
+        ));
+    }
+    Ok(items)
+}
+
+fn numbered_at_margin(line: &str) -> Option<(u32, &str)> {
+    let digits = line.chars().take_while(char::is_ascii_digit).count();
+    if digits == 0 {
+        return None;
+    }
+    let rest = line[digits..].strip_prefix(". ")?;
+    Some((line[..digits].parse().ok()?, rest))
+}
+
+fn other_numbering(line: &str) -> Option<u32> {
+    let t = line.trim_start();
+    let digits = t.chars().take_while(char::is_ascii_digit).count();
+    if digits == 0 || !t[digits..].starts_with(") ") {
+        return None;
+    }
+    t[..digits].parse().ok()
+}
+
+fn first_line(rest: &str) -> String {
+    let t: String = rest.trim().chars().take(90).collect();
+    t
+}
+
+/// A record's anchors: `item number -> the row carries a non-placeholder third cell`. `None` when the record has no `## Required evidence`
+/// section. Rows are those of the contiguous `| N | ... |` lines under it, up to the next `## ` heading.
+pub fn rows_of_record(record: &str) -> Option<Vec<(u32, bool)>> {
+    let mut in_section = false;
+    let mut found = false;
+    let mut out = Vec::new();
+    for line in record.lines() {
+        if line.starts_with("## ") {
+            if in_section {
+                break;
+            }
+            in_section = line.starts_with(RECORD_SECTION);
+            found |= in_section;
+            continue;
+        }
+        if !in_section || !line.trim_start().starts_with('|') {
+            continue;
+        }
+        let c = cells(line);
+        let Some(n) = c.first().and_then(|x| x.parse::<u32>().ok()) else {
+            continue;
+        };
+        out.push((n, is_evidence(c.get(2).map(String::as_str).unwrap_or(""))));
+    }
+    found.then_some(out)
+}
+
+/// Which of `items` the record does not anchor (no row, or a row with a placeholder), in order.
+pub fn missing(record: &str, items: &BTreeSet<u32>) -> Vec<u32> {
+    let rows = rows_of_record(record).unwrap_or_default();
+    items
+        .iter()
+        .copied()
+        .filter(|n| !rows.iter().any(|(m, ok)| m == n && *ok))
+        .collect()
+}
+
+#[derive(Debug)]
+pub struct Report {
+    /// The items read from the handoff -- the number the PASS line prints.
+    pub items: usize,
+    pub records: usize,
+    pub floor: String,
+    pub below_floor: usize,
+    /// At or above the floor and anchoring every item.
+    pub carrying: usize,
+    /// `(version, items, reason)`.
+    pub exempt: Vec<(String, Vec<u32>, String)>,
+}
+
+/// Judge every record. `records` is `(version, text)`; `handoff` is `release-handoff.md`; `floor` is a bare tag (the caller passes [`FLOOR`]).
+pub fn evaluate(
+    records: &[(String, String)],
+    handoff: &str,
+    exemptions: &[Exemption<'_>],
+    floor: &str,
+) -> Result<Report, Vec<String>> {
+    let floor_key = version_key(floor).expect("the floor is a bare tag");
+    let titles = items_of_handoff(handoff).map_err(|e| vec![e])?;
+    let items: BTreeSet<u32> = titles.keys().copied().collect();
+    let mut problems = Vec::new();
+    let (mut records_n, mut below, mut carrying) = (0usize, 0usize, 0usize);
+    let mut exempt_used = Vec::new();
+    for (v, text) in records {
+        let Some(k) = version_key(v) else { continue };
+        records_n += 1;
+        if k < floor_key {
+            below += 1;
+            continue;
+        }
+        let miss = missing(text, &items);
+        let ex = exemptions.iter().find(|e| e.version == v);
+        if miss.is_empty() {
+            carrying += 1;
+            if let Some(e) = ex {
+                problems.push(format!("stale exemption for {v}: it now anchors every item of section 4, so the exemption (\"{}\") is retired", e.reason));
+            }
+            continue;
+        }
+        let quoted = miss
+            .iter()
+            .map(|n| format!("item {n} (\"{}\")", titles[n]))
+            .collect::<Vec<_>>()
+            .join("; ");
+        match ex {
+            None => problems.push(format!(
+                "release record {v}: its `{RECORD_SECTION}` section {} -- no anchor for {quoted}. release-handoff.md section 4 says a record carries each; from {floor} a record has a row for each, naming where in the record it is (or why there is none), or an exemption with a reason is written for it",
+                if rows_of_record(text).is_none() { "does not exist" } else { "does not anchor every item" },
+            )),
+            Some(e) => {
+                let unlisted: Vec<u32> = miss.iter().copied().filter(|n| !e.items.contains(n)).collect();
+                let now_anchored: Vec<u32> = e.items.iter().copied().filter(|n| !miss.contains(n)).collect();
+                if !unlisted.is_empty() {
+                    problems.push(format!("release record {v}: no anchor for {quoted}; its exemption covers only item(s) {:?}, so {unlisted:?} is red", e.items));
+                }
+                if !now_anchored.is_empty() {
+                    problems.push(format!("stale exemption for {v}: item(s) {now_anchored:?} are anchored now, so that part of the exemption (\"{}\") is retired", e.reason));
+                }
+                if unlisted.is_empty() && now_anchored.is_empty() {
+                    exempt_used.push((v.to_string(), e.items.to_vec(), e.reason.to_string()));
+                }
+            }
+        }
+    }
+    let mut named = BTreeSet::new();
+    for e in exemptions {
+        if !named.insert(e.version) {
+            problems.push(format!(
+                "two exemptions for {}: one entry per record, listing its items",
+                e.version
+            ));
+        }
+        match records.iter().find(|(v, _)| v == e.version).and_then(|(v, _)| version_key(v)) {
+            None => problems.push(format!("stale exemption for {}: there is no such release record", e.version)),
+            Some(k) if k < floor_key => problems.push(format!("stale exemption for {}: it is below the floor {floor}, which is not asked for anchors", e.version)),
+            Some(_) => {}
+        }
+        if e.reason.trim().is_empty() {
+            problems.push(format!("exemption for {} has no reason: an exemption without one is a record, not an exception", e.version));
+        }
+        if e.items.is_empty() {
+            problems.push(format!(
+                "exemption for {} names no item: it must say which anchors are omitted",
+                e.version
+            ));
+        }
+        for n in e.items {
+            if !items.contains(n) {
+                problems.push(format!(
+                    "stale exemption for {}: section 4 has no item {n}",
+                    e.version
+                ));
+            }
+        }
+    }
+    if problems.is_empty() {
+        Ok(Report {
+            items: items.len(),
+            records: records_n,
+            floor: floor.to_string(),
+            below_floor: below,
+            carrying,
+            exempt: exempt_used,
+        })
+    } else {
+        Err(problems)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A constructed `release-handoff.md`: `n` numbered items in section 4, an item-shaped line in the next section that must not count, and a
+    /// numbered line *before* section 4 that must not either.
+    fn handoff(n: u32) -> String {
+        let mut s = String::from(
+            "# h\n\n1. not section four\n\n## 4. Required evidence\n\nThe record carries:\n\n",
+        );
+        for i in 1..=n {
+            s.push_str(&format!(
+                "{i}. The **item {i}** text\n   continued, indented.\n"
+            ));
+        }
+        s.push_str("\nprose\n\n## 5. Prohibited\n\n1. also not section four\n");
+        s
+    }
+
+    /// A constructed record carrying a `## Required evidence` row for each of `rows`.
+    fn record(rows: &[u32]) -> String {
+        let mut s = String::from(
+            "# r\n\n## Required evidence\n\n| # | Item | Where in this record |\n|---|---|---|\n",
+        );
+        for i in rows {
+            s.push_str(&format!("| {i} | item | `## Somewhere {i}` |\n"));
+        }
+        s.push_str("\n## Next\n\n| 99 | not | this |\n");
+        s
+    }
+    fn full(n: u32) -> Vec<u32> {
+        (1..=n).collect()
+    }
+    fn rec(v: &str, t: String) -> (String, String) {
+        (v.to_string(), t)
+    }
+    const F: &str = "0.56.0";
+
+    #[test]
+    fn the_population_is_section_four_and_nothing_before_or_after_it() {
+        let items = items_of_handoff(&handoff(13)).unwrap();
+        assert_eq!(items.keys().copied().collect::<Vec<_>>(), full(13));
+        assert!(
+            items[&9].contains("item 9"),
+            "the quoted text is the item's own first line"
+        );
+    }
+
+    /// The parse is held to the **real** document: thirteen items, numbered `1..=13`. (The count is typed here, in the test that holds the parse
+    /// to the document, and nowhere in the checker -- when section 4 grows this test is the one that says so.)
+    #[test]
+    fn the_parse_reads_the_current_release_handoff() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/src/releasing/release-handoff.md");
+        let items = items_of_handoff(&std::fs::read_to_string(path).unwrap()).unwrap();
+        assert_eq!(items.keys().copied().collect::<Vec<_>>(), full(13));
+        assert!(
+            items[&9].contains("clean-clone check"),
+            "item 9 is the one nine records omitted: {:?}",
+            items[&9]
+        );
+    }
+
+    #[test]
+    fn a_parse_that_would_find_nothing_or_the_wrong_thing_refuses() {
+        let cases: [(&str, String); 6] = [
+            ("no section", "# h\n\n## 4. Evidence\n\n1. x\n".into()),
+            (
+                "section but no item",
+                "# h\n\n## 4. Required evidence\n\nprose only\n\n## 5. Next\n".into(),
+            ),
+            (
+                "a gap",
+                handoff(13).replace("\n7. The **item 7**", "\n8. The **item 7**"),
+            ),
+            (
+                "a repeat",
+                handoff(3).replace("\n3. The **item 3**", "\n2. The **item 3**"),
+            ),
+            (
+                "another numbering style",
+                handoff(3).replace("\n2. The", "\n2) The"),
+            ),
+            (
+                "two sections",
+                format!("{}\n## 6. Required evidence again\n\n1. y\n", handoff(3)),
+            ),
+        ];
+        for (what, h) in cases {
+            let e = items_of_handoff(&h).unwrap_err();
+            assert!(!e.is_empty(), "{what}");
+            // and through `evaluate`: a refusal is a FAIL with the reason, never an Ok over an empty list
+            let r = evaluate(&[rec("0.56.0", record(&[1]))], &h, &[], F).unwrap_err();
+            assert_eq!(r, vec![e], "{what}");
+        }
+        // the control: the same shapes, well-formed, parse
+        assert!(items_of_handoff(&handoff(3)).is_ok());
+        assert!(items_of_handoff(&handoff(13)).is_ok());
+    }
+
+    #[test]
+    fn a_record_missing_item_nine_is_red_naming_it_and_the_same_record_with_the_anchor_passes() {
+        let h = handoff(13);
+        let without_9: Vec<u32> = full(13).into_iter().filter(|n| *n != 9).collect();
+        let e = evaluate(&[rec("0.56.0", record(&without_9))], &h, &[], F).unwrap_err();
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!(
+            e[0].contains("item 9 (\"The **item 9** text\")")
+                && e[0].contains("0.56.0")
+                && !e[0].contains("item 8"),
+            "{}",
+            e[0]
+        );
+        let r = evaluate(&[rec("0.56.0", record(&full(13)))], &h, &[], F).unwrap();
+        assert_eq!(
+            (r.items, r.carrying, r.records, r.below_floor),
+            (13, 1, 1, 0)
+        );
+    }
+
+    #[test]
+    fn a_record_with_no_section_is_red_and_says_the_section_does_not_exist() {
+        let e = evaluate(
+            &[rec("0.56.0", "# r\n\n## Exit criteria\n".into())],
+            &handoff(13),
+            &[],
+            F,
+        )
+        .unwrap_err();
+        assert!(
+            e[0].contains("does not exist")
+                && e[0].contains("item 1 ")
+                && e[0].contains("item 13 "),
+            "{}",
+            e[0]
+        );
+    }
+
+    /// RFC-0.56-003 acceptance 3: the population is derived. A fourteenth item turns a record that anchored thirteen red; taking it away again
+    /// turns it green, so the redness was the population's and not the edit's.
+    #[test]
+    fn a_fourteenth_item_turns_a_thirteen_row_record_red_and_removing_it_turns_it_green() {
+        let rec13 = [rec("0.56.0", record(&full(13)))];
+        assert!(evaluate(&rec13, &handoff(13), &[], F).is_ok());
+        let e = evaluate(&rec13, &handoff(14), &[], F).unwrap_err();
+        assert!(
+            e[0].contains("item 14 ") && !e[0].contains("item 13 "),
+            "{}",
+            e[0]
+        );
+        assert!(evaluate(&rec13, &handoff(13), &[], F).is_ok());
+        assert_eq!(
+            evaluate(&[rec("0.56.0", record(&full(14)))], &handoff(14), &[], F)
+                .unwrap()
+                .items,
+            14
+        );
+    }
+
+    #[test]
+    fn a_record_below_the_floor_is_not_asked_whatever_it_lacks() {
+        let recs = [
+            rec("0.55.0", "# r\n\nnothing at all\n".into()),
+            rec("0.42.0", record(&[])),
+        ];
+        let r = evaluate(&recs, &handoff(13), &[], F).unwrap();
+        assert_eq!((r.records, r.below_floor, r.carrying), (2, 2, 0));
+        // the control: the identical text at the floor is red
+        assert!(
+            evaluate(
+                &[rec("0.56.0", "# r\n\nnothing at all\n".into())],
+                &handoff(13),
+                &[],
+                F
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn a_placeholder_prose_or_a_row_in_another_section_is_not_an_anchor() {
+        let items: BTreeSet<u32> = [1].into();
+        for cell in ["", "-", "—", "n/a", "TBD", "**TODO**"] {
+            let r = format!(
+                "## Required evidence\n\n| # | Item | Where |\n|---|---|---|\n| 1 | x | {cell} |\n"
+            );
+            assert_eq!(missing(&r, &items), [1], "cell {cell:?}");
+        }
+        for ok in [
+            "`## Somewhere`",
+            "none -- no gate was red",
+            "n/a -- the header line `**Cut review:**`",
+        ] {
+            let r = format!(
+                "## Required evidence\n\n| # | Item | Where |\n|---|---|---|\n| 1 | x | {ok} |\n"
+            );
+            assert!(missing(&r, &items).is_empty(), "cell {ok:?}");
+        }
+        assert_eq!(
+            missing(
+                "## Required evidence\n\nAll thirteen are present.\n",
+                &items
+            ),
+            [1]
+        );
+        assert_eq!(
+            missing("## Other\n\n| 1 | x | `y` |\n", &items),
+            [1],
+            "a row under another heading"
+        );
+        assert_eq!(
+            missing("## Required evidence\n\n| 1 | x |\n", &items),
+            [1],
+            "a row with no third cell"
+        );
+    }
+
+    #[test]
+    fn an_exemption_that_is_still_true_passes_and_one_that_is_not_fails() {
+        let h = handoff(13);
+        let only_9_missing: Vec<u32> = full(13).into_iter().filter(|n| *n != 9).collect();
+        let ex = |items: &'static [u32], reason: &'static str| {
+            [Exemption {
+                version: "0.56.0",
+                items,
+                reason,
+            }]
+        };
+        // true: the record omits 9, and the exemption says 9 and why
+        let r = evaluate(
+            &[rec("0.56.0", record(&only_9_missing))],
+            &h,
+            &ex(&[9], "fixture"),
+            F,
+        )
+        .unwrap();
+        assert_eq!((r.carrying, r.exempt.len()), (0, 1));
+        assert_eq!(r.exempt[0].1, [9]);
+        // stale: the record now anchors 9 -> red, naming the exemption
+        let e = evaluate(
+            &[rec("0.56.0", record(&full(13)))],
+            &h,
+            &ex(&[9], "fixture"),
+            F,
+        )
+        .unwrap_err();
+        assert!(e[0].contains("stale exemption for 0.56.0"), "{e:?}");
+        // stale in part: omits 9 only but the exemption also claims 3
+        let e = evaluate(
+            &[rec("0.56.0", record(&only_9_missing))],
+            &h,
+            &ex(&[3, 9], "fixture"),
+            F,
+        )
+        .unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("stale exemption") && p.contains("[3]")),
+            "{e:?}"
+        );
+        // an exemption for 9 does not cover a record that also omits 3
+        let omits_3_and_9: Vec<u32> = full(13)
+            .into_iter()
+            .filter(|n| *n != 9 && *n != 3)
+            .collect();
+        let e = evaluate(
+            &[rec("0.56.0", record(&omits_3_and_9))],
+            &h,
+            &ex(&[9], "fixture"),
+            F,
+        )
+        .unwrap_err();
+        assert!(
+            e[0].contains("covers only item(s) [9]") && e[0].contains("[3]"),
+            "{e:?}"
+        );
+        // stale: no such record, or below the floor, or no reason, or no items, or an item section 4 does not have
+        for (what, v, items, reason) in [
+            ("no such record", "0.77.0", &[9u32][..], "fixture"),
+            ("below the floor", "0.55.0", &[9][..], "fixture"),
+            ("no reason", "0.56.0", &[9][..], "  "),
+            ("no items", "0.56.0", &[][..], "fixture"),
+            ("an item the handoff lacks", "0.56.0", &[40][..], "fixture"),
+        ] {
+            let recs = [
+                rec("0.55.0", "# r\n".into()),
+                rec("0.56.0", record(&only_9_missing)),
+            ];
+            let e = evaluate(
+                &recs,
+                &h,
+                &[Exemption {
+                    version: v,
+                    items,
+                    reason,
+                }],
+                F,
+            );
+            assert!(e.is_err(), "{what}");
+        }
+    }
+
+    #[test]
+    fn the_floor_is_injected() {
+        let recs = [rec("0.60.0", "# r\n".into())];
+        assert!(
+            evaluate(&recs, &handoff(13), &[], "0.61.0").is_ok(),
+            "below an injected floor it is not asked"
+        );
+        assert!(
+            evaluate(&recs, &handoff(13), &[], "0.60.0").is_err(),
+            "at it, it is"
+        );
+        assert_eq!(FLOOR, "0.56.0", "the written floor (D3)");
+    }
+}

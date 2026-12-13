@@ -31,6 +31,7 @@ pub mod landing_page; // 0.48 small item A (E-130): the crates.io landing page's
 pub mod qemu_records; // E-135: the gated profiles and the recorded ones are compared, as three sets
 pub mod readme_counts;
 pub mod release_records; // RFC-0.48-003: a release has a CHANGELOG section and a record; the workflow is the one described
+pub mod required_evidence; // RFC-0.56-003 Item A: a release record from 0.56.0 anchors every item of release-handoff.md section 4
 pub mod rfc_evidence; // RFC-0.45-003: what an `Implemented` RFC cites, and whether it resolves
 pub mod rfc_policy; // RFC-0.47-002: the lifecycle policy's kept rules are written down, and a check can find them missing
 pub mod rights_census; // 0.52 small item C: the set of rights nothing checks, derived from the tree over grants and requests

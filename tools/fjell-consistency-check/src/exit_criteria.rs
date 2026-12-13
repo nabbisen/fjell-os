@@ -112,7 +112,7 @@ pub fn criteria_table(cycle: &str) -> Option<Vec<(u32, String, String)>> {
     (!out.is_empty()).then_some(out)
 }
 
-fn cells(line: &str) -> Vec<String> {
+pub(crate) fn cells(line: &str) -> Vec<String> {
     let t = line.trim();
     let t = t.strip_prefix('|').unwrap_or(t);
     let t = t.strip_suffix('|').unwrap_or(t);
@@ -149,7 +149,7 @@ pub fn rows_of_record(record: &str) -> Option<Vec<(u32, bool)>> {
 }
 
 /// A non-empty cell that is not a placeholder. Whether it is *real* is not a machine's question.
-fn is_evidence(cell: &str) -> bool {
+pub(crate) fn is_evidence(cell: &str) -> bool {
     let t = cell.trim().trim_matches('*').trim();
     !(t.is_empty()
         || matches!(
