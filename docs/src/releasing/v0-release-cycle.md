@@ -832,14 +832,20 @@ repro-baseline step cost a red tier before anyone recorded it.*
    published tree cannot recompute §6's figures from it. Three steps, **in this
    order**, after the full `test-all` whose run the record cites:
 
-   1. **Run the command §6 itself prints.** When nothing is published, §6's
-      `Published copy:` line carries the exact `cargo xtask evidence promote
-      --summary --run-dir tests/runs/<run-id> …` invocation for that run. Paste
-      it rather than reconstructing it: the generator and the tool share one
-      definition of that command and a test holds them equal, so a command
-      copied from the report is one the tool accepts. Promotion is a deliberate
-      act — there is no path to it from `test-all` or `release-rehearsal`
-      (`tests/evidence/README.md`).
+   1. **Run the command §6 prints, with one word replaced.** When nothing is
+      published, §6's `Published copy:` line carries the exact
+      `cargo xtask evidence promote --summary --run-dir tests/runs/<run-id>
+      --instrumented DECIDE-none-or-describe` invocation for that run. Paste it
+      rather than reconstructing it — the generator and the tool share one
+      definition of its **shape**, and a test holds them equal — then **replace
+      `DECIDE-none-or-describe`**, with `none` if the run was of an unmodified
+      build, or with a description of what was instrumented and that it is gone.
+      **Pasting it unchanged is refused by name and promotes nothing**, on
+      purpose: `--instrumented` has no default answer
+      (`tests/evidence/README.md`), and a printed command that pre-filled it
+      would let a paste assert a provenance fact nobody decided. Promotion is a
+      deliberate act — there is no path to it from `test-all` or
+      `release-rehearsal`.
    2. **Regenerate the report**, so `Published copy:` names the promoted file
       and the QEMU smoke line carries the verdicts instead of pointing at a run
       directory no clone contains.
