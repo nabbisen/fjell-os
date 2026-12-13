@@ -713,8 +713,9 @@ fn ci_evidence_block(
             if p.read.tree_dirty_at_run_time { "DIRTY" } else { "clean" }
         )),
         Published::Absent => s.push_str(&format!(
-            "  Published copy: none -- run {run}'s summary is under tests/runs, which is gitignored and not in a clone, so a reader cannot recompute the figures above from this tree. To publish it, run `{cmd}` (say what was instrumented in place of `none` if anything was), then regenerate this report\n",
-            cmd = crate::evidence::promote_summary_command(&run)
+            "  Published copy: none -- run {run}'s summary is under tests/runs, which is gitignored and not in a clone, so a reader cannot recompute the figures above from this tree. To publish it, run `{cmd}` (replace `{ph}` with `none`, or with what was instrumented and that it is gone -- the tool refuses the placeholder, the answer is yours), then regenerate this report\n",
+            cmd = crate::evidence::promote_summary_command(&run),
+            ph = crate::evidence::INSTRUMENTED_PLACEHOLDER
         )),
         Published::Refused(why) => s.push_str(&format!(
             "  Published copy: refused -- {why}\n"

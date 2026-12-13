@@ -23,7 +23,9 @@
 //!
 //! `--instrumented <text>` is mandatory in both shapes. Write the literal
 //! `none` for a clean build, or a description of what existed and that it
-//! is gone. There is no flag that promotes without answering this.
+//! is gone. There is no flag that promotes without answering this, and the
+//! command the trust report prints carries a placeholder the tool refuses
+//! by name -- the answer is the cutter's, never pasted in.
 
 use std::fs;
 use std::path::Path;
@@ -130,11 +132,19 @@ struct Source {
 /// The directory is the **kind** of artefact, not an RFC id, because a release's run summary evidences a release.
 pub const SUMMARY_DIR: &str = "test-all";
 
-/// The complete command that publishes a `test-all` run's summary -- **the one definition**, printed by the trust report and run by a test, so
-/// what the report tells the cut operator to type is what the tool accepts (RFC-0.56-002 round 2: it once printed a command that failed with
-/// `--rfc <id> is required`, and a test held the failing text in place).
+/// What the printed command carries in the place of the `--instrumented` answer. **It is not an answer and the tool refuses it by name**, so
+/// pasting the printed line produces a message that names the decision, never a sidecar asserting "none" that nobody chose (RFC-0.56-002
+/// round 3, R3-1: README "no default `--instrumented` answer"). It has no shell metacharacters on purpose: `<none|description>` pasted into a
+/// shell is a redirect and a pipe, and the cutter would meet the shell's error and not ours.
+pub const INSTRUMENTED_PLACEHOLDER: &str = "DECIDE-none-or-describe";
+
+/// The command that publishes a `test-all` run's summary, **complete except for the one answer only the cutter has** -- the one definition,
+/// printed by the trust report and parsed by a test, so what the report tells the cut operator to type is what the tool accepts *in shape*
+/// (RFC-0.56-002 round 2: it once printed a command that failed with `--rfc <id> is required`, and a test held the failing text in place).
 pub fn promote_summary_command(run: &str) -> String {
-    format!("cargo xtask evidence promote --summary --run-dir tests/runs/{run} --instrumented none")
+    format!(
+        "cargo xtask evidence promote --summary --run-dir tests/runs/{run} --instrumented {INSTRUMENTED_PLACEHOLDER}"
+    )
 }
 
 const PREDATES: &str = "unknown (predates this field; not recoverable)";
@@ -170,6 +180,11 @@ fn promote_at(
     )?;
     if instrumented.trim().is_empty() {
         return Err("--instrumented must not be empty".into());
+    }
+    if instrumented.trim() == INSTRUMENTED_PLACEHOLDER {
+        return Err(format!(
+            "--instrumented {INSTRUMENTED_PLACEHOLDER} is the placeholder the trust report prints, not an answer. Decide it: `none` if the run was of an unmodified build, or a description of what was instrumented and that it is gone (D3: an instrumented build must say so, and there is no default answer). Nothing was promoted"
+        ));
     }
 
     let src = if let Some(run_dir) = &a.run_dir {
@@ -647,7 +662,8 @@ mod tests {
     /// argv and promoted -- with only the run directory pointed at a scratch copy of the run -- so a printed command that errors cannot be held
     /// in place by a test asserting its text.
     #[test]
-    fn the_command_the_report_prints_is_accepted_by_the_tool() {
+    fn the_command_the_report_prints_has_the_tools_shape_and_cannot_assert_an_answer_nobody_chose()
+    {
         let printed = promote_summary_command(RUN);
         let argv: Vec<String> = printed
             .split_once("evidence promote ")
@@ -665,8 +681,32 @@ mod tests {
         let root = scratch("printed");
         let d = run_dir(&root, Some(info("test-all")), RUN);
         a.run_dir = Some(d.to_string_lossy().to_string());
-        let ok = promote_at(&root, &a, tc, anc).unwrap();
-        assert!(ok.contains("test-all/20261209-101500.summary.json"), "{ok}");
+        // R3-1: pasted as printed, it is refused by name and writes nothing -- the one thing it carries is not an answer
+        assert_eq!(a.instrumented.as_deref(), Some(INSTRUMENTED_PLACEHOLDER));
+        let e = promote_at(&root, &a, tc, anc).unwrap_err();
+        assert!(
+            e.contains("not an answer") && e.contains("Nothing was promoted"),
+            "{e}"
+        );
+        assert!(
+            !root.join("tests/evidence").exists(),
+            "a refused paste wrote something"
+        );
+        // control: the same printed command with only the answer supplied is accepted, for `none` and for a description alike
+        for answer in ["none", "a debug counter in svc-init, since removed"] {
+            a.instrumented = Some(answer.into());
+            let ok = promote_at(&root, &a, tc, anc).unwrap();
+            assert!(ok.contains("test-all/20261209-101500.summary.json"), "{ok}");
+            let prov = fs::read_to_string(
+                root.join("tests/evidence/test-all/20261209-101500.provenance.txt"),
+            )
+            .unwrap();
+            assert!(
+                prov.contains(&format!("instrumented = {answer}\n")),
+                "{prov}"
+            );
+            let _ = fs::remove_dir_all(root.join("tests/evidence"));
+        }
         let _ = fs::remove_dir_all(&root);
     }
 }

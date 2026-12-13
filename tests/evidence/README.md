@@ -33,8 +33,9 @@ tests/evidence/test-all/<run-id>.summary.json    a test-all run's summary.json, 
 tests/evidence/test-all/<run-id>.provenance.txt  the same fields, with profile = test-all
 ```
 
-A run summary is promoted with `cargo xtask evidence promote --summary --run-dir tests/runs/<run-id> --instrumented none` (no `--rfc`, no `--name`)
-and is cited by the trust report's `Published copy:` line, which the `evidence` subcheck reads.
+A run summary is promoted with `cargo xtask evidence promote --summary --run-dir tests/runs/<run-id> --instrumented <answer>` (no `--rfc`, no `--name`;
+`<answer>` is `none` or a description, and is yours to give: the command the trust report prints carries the placeholder `DECIDE-none-or-describe`, which the
+tool refuses by name, so pasting it cannot assert one). It is cited by the trust report's `Published copy:` line, which the `evidence` subcheck reads.
 
 ## What committing a log here does and does not prove
 
