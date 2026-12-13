@@ -8,6 +8,7 @@ use fjell_consistency_check::exit_criteria::{self, Exemption as TableExemption};
 use fjell_consistency_check::release_records::{
     Inputs, WORKFLOW_PATH, evaluate, is_bare_tag, workspace_version,
 };
+use fjell_consistency_check::required_evidence::{self, Exemption as AnchorExemption};
 use std::process::ExitCode;
 
 const NAME: &str = "release-records";
@@ -67,17 +68,28 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
     // and not whatever the working directory happens to hold: an ignored file that exists here (`.git-exclude/...`) is not in a clone.
     let published = |rel: &str| published_in(root, rel);
     let cr = cut_review::evaluate(&records, &published);
+    // RFC-0.56-003 Item A (D1-D4): from the written floor, a record anchors every item of `release-handoff.md` section 4 -- the list read from that document.
+    let Some(handoff) = crate::read_file(NAME, &at("docs/src/releasing/release-handoff.md")) else {
+        return ExitCode::FAILURE;
+    };
+    let re = required_evidence::evaluate(
+        &records,
+        &handoff,
+        REQUIRED_EVIDENCE_EXEMPTIONS,
+        required_evidence::FLOOR,
+    );
     match evaluate(&Inputs {
         records: &records,
         changelog: &changelog,
         workspace_version: &ws,
         workflow: &workflow,
     }) {
-        Ok(r) if c9.is_ok() && ec.is_ok() && cl.is_ok() && cr.is_ok() => {
+        Ok(r) if c9.is_ok() && ec.is_ok() && cl.is_ok() && cr.is_ok() && re.is_ok() => {
             let c = c9.as_ref().unwrap();
             let e = ec.as_ref().unwrap();
             let k = cl.as_ref().unwrap();
             let w = cr.as_ref().unwrap();
+            let q = re.as_ref().unwrap();
             println!(
                 "{NAME}: PASS ({} release records, each with a CHANGELOG section; {} released sections from the derived floor {} each with a record; \
                  {WORKFLOW_PATH} triggers on exactly the bare tag filter, holds `contents: write` once in a job that needs `verify`, and pins every \
@@ -151,6 +163,35 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
                     ""
                 }
             );
+            println!(
+                "{NAME}: required evidence -- release-handoff.md section 4 lists {} items, READ FROM THAT DOCUMENT (a parse that finds none, or numbers them with a gap, refuses); of the {} records, \
+                 {} are at or above the WRITTEN floor {} (not derived: a floor derived as \"the first record to carry every anchor\" is satisfied by nobody ever carrying it) and {} of those anchor all {} \
+                 in a `{}` table and {} are exempt by name: {}; the {} below it, `0.21.3`-`0.55.0` among them, are not asked and are not back-filled. {}NOT covered: that an anchor is true -- a record satisfies \
+                 this by writing the words, and a clean clone that was never run can be anchored; this removes the silent omission, which is what nine records did -- and whether section 4's items are the right ones",
+                q.items,
+                q.records,
+                q.records - q.below_floor,
+                q.floor,
+                q.carrying,
+                q.items,
+                required_evidence::RECORD_SECTION,
+                q.exempt.len(),
+                if q.exempt.is_empty() {
+                    "none".to_string()
+                } else {
+                    q.exempt
+                        .iter()
+                        .map(|(v, items, why)| format!("{v} items {items:?} ({why})"))
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                },
+                q.below_floor,
+                if q.records == q.below_floor {
+                    "NOTHING WAS ASKED in this tree -- no record is yet at or above that floor, so this part passed by looking at nothing; the control is the unit tests that run the same judgement on a constructed record, and the parse of section 4 above is the one thing it did read. "
+                } else {
+                    ""
+                }
+            );
             ExitCode::SUCCESS
         }
         r => {
@@ -178,6 +219,11 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
             if let Err(problems) = &cr {
                 for p in problems {
                     eprintln!("  cut review: {p}");
+                }
+            }
+            if let Err(problems) = &re {
+                for p in problems {
+                    eprintln!("  required evidence: {p}");
                 }
             }
             ExitCode::FAILURE
@@ -250,6 +296,12 @@ const EXIT_CRITERIA_EXEMPTIONS: &[TableExemption<'static>] = &[
     },
 ];
 
+/// **Records at or above the written floor that do not anchor a §4 item, by version, items and reason** (RFC-0.56-003 D4). The shape of
+/// `CRITERION_9_EXEMPTIONS` -- hand-written, a reason each, a stale entry fails -- plus the items each one covers, so an exempt record cannot
+/// also hide an item added to §4 later. **Empty, and it stays empty to make today's tree green: the floor is above every released record, so
+/// nothing needs one.** An entry is for a record at or above `0.56.0` that really omits an item and says why.
+const REQUIRED_EVIDENCE_EXEMPTIONS: &[AnchorExemption<'static>] = &[];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,6 +323,34 @@ mod tests {
     /// section for [`V`] added above the first section, the workspace version moved to [`V`], and `field` (and optionally a section)
     /// inserted into its header.
     fn scratch(tag: &str, field: &str, extra_section: &str) -> std::path::PathBuf {
+        scratch_anchors(tag, field, extra_section, Some(&anchor_rows(&[])))
+    }
+
+    /// A `## Required evidence` section anchoring every item of the scratch tree's own `release-handoff.md` section 4 **except** `leave_out`.
+    fn anchor_rows(leave_out: &[u32]) -> String {
+        let h =
+            fs::read_to_string(real_root().join("docs/src/releasing/release-handoff.md")).unwrap();
+        let mut s = String::from(
+            "\n## Required evidence\n\n| # | Item | Where in this record |\n|---|---|---|\n",
+        );
+        for n in fjell_consistency_check::required_evidence::items_of_handoff(&h)
+            .unwrap()
+            .keys()
+        {
+            if !leave_out.contains(n) {
+                s.push_str(&format!("| {n} | item | `## Somewhere {n}` |\n"));
+            }
+        }
+        s
+    }
+
+    /// [`scratch`], with the record's `## Required evidence` section given (`None`: the record has none).
+    fn scratch_anchors(
+        tag: &str,
+        field: &str,
+        extra_section: &str,
+        anchors: Option<&str>,
+    ) -> std::path::PathBuf {
         let root = std::env::temp_dir().join(format!(
             "fjell-release-records-{tag}-{}",
             std::process::id()
@@ -291,6 +371,7 @@ mod tests {
             "Cargo.toml",
             ".github/workflows/release.yml",
             "docs/src/releasing/v0-release-cycle.md",
+            "docs/src/releasing/release-handoff.md",
             "rfcs/ERRATA.md",
         ] {
             fs::copy(real.join(f), root.join(f)).unwrap();
@@ -359,6 +440,9 @@ mod tests {
         out.push('\n');
         out.push_str(&rec[i..]);
         out.push_str(extra_section);
+        if let Some(a) = anchors {
+            out.push_str(a);
+        }
         fs::write(root.join(format!("releases/{V}.md")), out).unwrap();
         // The tree is a git tree, as the real one is: resolution asks `git check-ignore`, which needs a repository to read `.gitignore` in.
         assert!(
@@ -502,5 +586,92 @@ mod tests {
         assert!(e.contains("git check-ignore"), "{e}");
         assert_eq!(published_in(&root, "releases/reviews/gone.md"), Ok(false));
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// RFC-0.56-003 Item A, at the reading half, on a scratch tree: demonstrations 1-4 as tests on `check_in`.
+    ///
+    /// * a record at `0.99.0` (at or above the floor) with every anchor passes; **missing item 9's** it FAILS -- the baseline matters: with the
+    ///   anchors written every other sub-assertion passes on the scratch record, so the red is this part's;
+    /// * **a fourteenth item** added to the scratch tree's own section 4 turns the thirteen-anchor record red, and removing it turns it green;
+    /// * a section 4 that cannot be parsed makes the part **refuse**, even with a record that would otherwise pass;
+    /// * a record **below** the floor missing every anchor is not asked (`0.99.0` is replaced by a below-floor version in the copied tree).
+    #[test]
+    fn release_records_asks_a_record_at_the_floor_for_every_item_of_section_four() {
+        for (tag, leave_out, want) in [
+            ("anchors-all", vec![], ExitCode::SUCCESS),
+            ("anchors-no-9", vec![9], ExitCode::FAILURE),
+            ("anchors-no-1-and-13", vec![1, 13], ExitCode::FAILURE),
+        ] {
+            let root = scratch_anchors(
+                tag,
+                "**Cut review:** none \u{2014} fixture",
+                &risk_section(),
+                Some(&anchor_rows(&leave_out)),
+            );
+            assert_eq!(check_in(&root), want, "{tag}");
+            let _ = fs::remove_dir_all(&root);
+        }
+        // no section at all
+        let root = scratch_anchors(
+            "anchors-none",
+            "**Cut review:** none \u{2014} fixture",
+            &risk_section(),
+            None,
+        );
+        assert_eq!(check_in(&root), ExitCode::FAILURE, "no section");
+        let _ = fs::remove_dir_all(&root);
+
+        // acceptance 3: a fourteenth item in the tree's own handoff
+        let root = scratch_anchors(
+            "fourteenth",
+            "**Cut review:** none \u{2014} fixture",
+            &risk_section(),
+            Some(&anchor_rows(&[])),
+        );
+        assert_eq!(
+            check_in(&root),
+            ExitCode::SUCCESS,
+            "baseline: thirteen anchors, thirteen items"
+        );
+        let hp = root.join("docs/src/releasing/release-handoff.md");
+        let original = fs::read_to_string(&hp).unwrap();
+        let marker = "\nFollow the shape of the most recent record in";
+        assert!(
+            original.contains(marker),
+            "the anchor point for the scratch edit exists"
+        );
+        fs::write(&hp, original.replacen(marker, "14. A fourteenth item, added in a scratch tree.\n\nFollow the shape of the most recent record in", 1)).unwrap();
+        assert_eq!(
+            check_in(&root),
+            ExitCode::FAILURE,
+            "a fourteenth item turns the record red"
+        );
+        fs::write(&hp, &original).unwrap();
+        assert_eq!(
+            check_in(&root),
+            ExitCode::SUCCESS,
+            "put back, green again: the redness was the population's"
+        );
+
+        // a section 4 that cannot be read refuses
+        for (what, broken) in [
+            (
+                "no section",
+                original.replace("## 4. Required evidence", "## 4. Something else"),
+            ),
+            (
+                "a gap",
+                original.replacen("\n3. The **full", "\n4. The **full", 1),
+            ),
+        ] {
+            assert_ne!(broken, original, "{what}: the scratch edit applied");
+            fs::write(&hp, broken).unwrap();
+            assert_eq!(check_in(&root), ExitCode::FAILURE, "{what}");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    fn risk_section() -> String {
+        "\n## Accepted risk\n\nTEST FIXTURE ONLY: the `Cut review` field.\n".to_string()
     }
 }
