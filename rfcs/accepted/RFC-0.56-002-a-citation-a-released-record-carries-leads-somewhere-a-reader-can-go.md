@@ -7,6 +7,7 @@
 **Author:** architect
 **Errata:** **E-170** is tracked by this RFC from 2026-12-08 (Amendment 1, D6). Its register status stays
 OPEN and the register's Summary table is where it moves.
+**Evidence:** file:tools/fjell-consistency-check/src/cut_review.rs, file:crates/fjell-tools/src/run_info.rs, test:tools/fjell-consistency-check/src/cut_review.rs::a_record_naming_a_path_the_tree_lacks_with_no_stated_reason_fails_and_names_the_path, test:tools/fjell-consistency-check/src/cut_review.rs::the_floor_for_carrying_and_the_floor_for_resolving_are_different_and_ordered, test:tools/fjell-consistency-check/src/release_records_gate.rs::a_path_resolves_in_the_published_tree_and_an_ignored_file_that_exists_does_not, test:tools/fjell-consistency-check/src/release_records_gate.rs::published_in_asks_git_and_does_not_guess_when_git_cannot_answer, test:crates/fjell-tools/src/evidence.rs::promotion_refuses_a_run_directory_with_no_run_info_and_promotes_the_same_one_with_it, test:crates/fjell-tools/src/evidence.rs::the_command_the_report_prints_has_the_tools_shape_and_cannot_assert_an_answer_nobody_chose
 
 **Context, not a claim.** **E-026** — *no QEMU evidence this project cites has ever been committed with
 the document citing it* — is the **same class**: found 2026-08 and settled by RFC-0.27-004, it has

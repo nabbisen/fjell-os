@@ -6,6 +6,7 @@
 **Written:** 2026-12-07, in the 0.55 line, at `3f968f5`
 **Author:** architect
 **Errata:** this RFC resolves no register entry on its own.
+**Evidence:** file:crates/fjell-tools/src/run_summary.rs, test:crates/fjell-tools/src/run_summary.rs::the_json_is_one_object_with_the_schema_first, test:crates/fjell-tools/src/run_summary.rs::a_truncated_summary_is_refused_as_not_json, test:crates/fjell-tools/src/run_summary.rs::an_unknown_schema_version_is_refused_naming_both, test:crates/fjell-tools/src/run_summary.rs::an_internally_consistent_run_of_eighteen_tiers_is_not_the_trees_forty_eight, test:crates/fjell-tools/src/trust_report.rs::the_verdict_moves_with_the_trees_plan, test:crates/fjell-tools/src/trust_report.rs::a_stale_full_run_is_named_even_behind_a_newer_partial_one
 
 **Context, not a claim.** **E-168**'s remedy shipped in `0.55.0` and its register status is final; this
 line is about what that remedy could not reach, which the `0.55.0` record carries as a residue. **E-014**
