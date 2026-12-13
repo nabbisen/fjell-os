@@ -1,0 +1,156 @@
+# Developer Handoff — RFC-0.56-003 Item A
+
+**Governing RFC:** [RFC-0.56-003](../../accepted/RFC-0.56-003-the-small-items-said-plainly.md)
+**Milestone:** 0.56
+**Status:** inherited from the governing RFC (Accepted, 0.56)
+**Audience:** implementation model
+
+| | |
+|---|---|
+| **Line** | 3 of 4 in milestone 0.56 |
+| **Scope** | **Item A only — D1, D2, D3, D4**, and Item A's four acceptance criteria |
+| **Depends on** | lines 1 and 2, both **complete and pushed** (RFC-0.56-001 at `06576c8`, RFC-0.56-002 at `7625149`). Item A is independent of both and its files are disjoint from theirs |
+| **Not yours** | **Item B (D5-D8)** — the Pages remedy. It is line 4 and is **gated on the owner filing the Pages defect**, which has not happened. Do not touch `.github/workflows/`, `v1-limitations.md`'s Pages row, or anything in Item B's decisions |
+| **Not yours** | released records `0.21.3`-`0.55.0` — not back-filled, not rewritten (D3); the register; whether §4's thirteen items are the right thirteen (the RFC says so) |
+
+**On the RFC's shape.** RFC-0.56-003 carries two unrelated items under one number, and whether it splits —
+Item B becoming `RFC-0.56-005` — is an open question for the owner. **It does not affect you.** This handoff
+is Item A's, the schedule already treats the items as separate lines, and a split would rename Item B's
+future RFC without touching anything here.
+
+## §0 What makes this line different
+
+**The instrument you build will bind the next release record, which the architect writes.** Its floor is
+`0.56.0` (D3), so it governs the very cut it ships in. That is deliberate pressure, not an accident of
+scheduling — and it means a shortcut here is a shortcut the architect pays for first.
+
+**It is also the fourth instance of a pattern this project has run three times.** `release-records` already
+prints five parts; you are adding a sixth, and two of the five (criterion 9, exit criteria) were each built
+*after* a record omitted something. Read all five before writing one: the house style — a floor, named
+exemptions that go stale, and a PASS line that states what it does not cover — is not advice, it is what
+the existing parts do, and acceptance 1 requires yours to do it too.
+
+## §0.1 Figures, re-measured at `6dee33a` before this was written
+
+The RFC measured on 2026-12-07. I re-ran every measurement; **all of Item A's figures hold.**
+
+| RFC's figure | At the tip |
+|---|---|
+| §4 item 9 at `release-handoff.md:419-420` | **still `:419`** — I edited that file last round, but downstream of §4 |
+| §4's numbered items are the population | **13**, numbered `1.`-`13.` with no gaps, each matching `^[0-9]+\. ` |
+| nine records score 0 on both probes | **confirmed exactly**: `0.42.0`, `0.43.0`, `0.44.0`, `0.49.0`-`0.54.0` |
+| six of them consecutive | **confirmed**: `0.49.0`-`0.54.0` |
+| controls `0.33.0`-`0.41.0` ≥ 1, `0.45.0` = 6, `0.55.0` = 9 | **all confirmed** |
+| `release-records` prints five parts | **five**: structure, criterion 9, exit criteria, closes claims, cut review |
+| nothing in the tree mentions the clean clone | **still nothing** that reads it; see trap 1 |
+
+**One figure of mine you may see elsewhere and should not reuse.** The schedule says *"18 of the 35 release
+records carry no clean-clone result"*. That is the count over **all** records; the RFC's **nine** is the
+count **since the requirement entered the document** (2026-09-16). Both are true of different populations.
+Item A is about the nine. If you quote a figure, say which population it is over.
+
+## §0.2 Traps
+
+**1. You are writing the first parser of `release-handoff.md`, and a parser that finds nothing passes
+everything.** Three modules name that file — `cut_review.rs:23`, `release_records.rs:7`,
+`release_records_gate.rs:301` — and **all three only mention it in a comment. No instrument reads it.** So
+if your §4 parse returns an empty list, every record trivially carries an anchor for every one of zero
+items and the part is green while checking nothing. **The PASS line must name the count it read** (acceptance
+1 requires this), and a parse that yields an implausible count should **refuse**, not proceed. This is the
+*check that passes on evidence it supplies itself* shape, and it is the one way this line fails silently.
+
+**2. Acceptance 3 is the control that D2 is real, and it is not optional.** Adding a fourteenth item to §4
+in a scratch tree must turn the check red for `0.56.0`. If it does not, the population is not derived
+however the code is written. Run it, record it, and keep the scratch tree out of the repository.
+
+**3. A written floor, with the written reason.** D3 is explicit, and `cut_review.rs` is the precedent: its
+PASS line says *"the WRITTEN floor 0.55.0 (not derived: a floor derived as 'the first record to carry the
+field' is satisfied by nobody ever carrying it)"*. Do not derive this one. Criterion 9 and exit criteria
+derive theirs because a record already satisfied them; **nothing satisfies this one yet, which is exactly
+why deriving it would make it unsatisfiable.**
+
+**4. Nothing is at or above `0.56.0`, so your part will pass by looking at nothing — say so.** Line 2 hit
+this and answered it well; copy the shape. Its cut-review part prints *"NOTHING WAS ASKED TO RESOLVE in
+this tree -- no record is yet at or above that floor, so this part passed by looking at nothing; the
+control is the unit tests that run the same judgement on a constructed record."* A green that means
+"nobody asked" must not read as a green that means "everybody complied".
+
+**5. Presence is not truth, and the PASS line must concede it.** D1 is presence of an anchor, not a
+judgement of content: **a record satisfies it by writing the words.** The RFC says this cannot be fixed and
+requires the PASS line to admit it. What the part removes is the *silent* omission. Every existing part
+concedes its own limit in the same place — read their `NOT covered:` clauses and write yours as plainly.
+
+**6. The anchor's form is yours to design, and to state.** The RFC asks for *"a nameable anchor for every
+one of §4's enumerated items"* in *"the shape `exit_criteria` already uses for an evidence cell"*, and does
+not fix the form. Choose one, make it work for all thirteen items rather than only the easy ones, and
+**state it in the review request as a decision I can reverse** — the way line 2's implementer did with
+`**Cut review not in this tree:**`. A form that works for item 9 and is unusable for item 3 is not a form.
+
+**7. Do not touch a released record to make your own check green.** If a record at or above the floor ever
+lacks an anchor, that is D4's exemption with a reason, not an edit. `0.55.0` is below the floor and is not
+asked at all.
+
+## §0.3 Settled, do not re-litigate
+
+- The floor is `0.56.0` and is written (D3). Records below it are not asked and not back-filled.
+- The population is §4's numbered items, read from the document (D2). A count typed into the checker is the
+  **E-125** shape and is refused.
+- An omission is an exemption with a reason that goes stale (D4), in `CRITERION_9_EXEMPTIONS`' exact shape
+  (`release_records_gate.rs`): hand-written, a reason each, and red once no longer true.
+- The part does not verify a clean clone was run, and does not judge whether §4's thirteen are the right
+  thirteen.
+
+## §1 Order
+
+Run the host tiers (`cargo xtask test-all --no-qemu`) between stages. **One full `test-all` is bought for
+the tip; no QEMU run is needed** — nothing here touches a tier, a prebuilt or a promoted log. Say so rather
+than running one.
+
+1. **The §4 parse**, with the count it read exposed, and a test holding it to the current document (13
+   items, numbered without gaps). Make the implausible-count refusal part of this stage, not an
+   afterthought.
+2. **The anchor form** and the presence judgement over a record's text, as a pure function with the floor
+   injected, the way `cut_review::evaluate` takes `published` — so a test can state what a constructed
+   record contains.
+3. **The sixth part of `release-records`**: the floor, the item count, the exemptions, and the
+   `NOT covered:` clause.
+4. **D4's exemption list**, empty today, with a test that a stale entry fails.
+
+## §2 Required demonstrations, each with a control
+
+| # | Show | Control |
+|---|---|---|
+| 1 | a constructed `0.56.0` record missing item 9's anchor is **red**, failure text quoted | the same record with the anchor **passes**, and the PASS line says which items it read |
+| 2 | a fourteenth item added to §4 in a scratch tree turns the check **red** for `0.56.0` (acceptance 3) | removing it again turns it green, so the redness came from the population and not from the edit |
+| 3 | the PASS line names the item count **read from the document** | a scratch `release-handoff.md` whose §4 is unparseable makes the part **refuse**, not pass |
+| 4 | `0.55.0` and every earlier record are **unchanged** and not asked | a constructed `0.55.0` record missing every anchor still passes, because it is below the floor |
+| 5 | a D4 exemption that is no longer true **fails** | the same exemption while still true passes |
+
+## §3 Prohibited
+
+- Editing any file under `releases/`, `rfcs/ERRATA.md`, `docs/src/releasing/v1-limitations.md`,
+  `crates/fjell-os/README.md`, or `.github/workflows/`.
+- Anything in Item B's scope (D5-D8).
+- A count of §4's items typed into the checker, or a hardcoded list of item titles.
+- An exemption list used to make today's tree green.
+- A text scan of a source file as a guard — line 1 removed one for cause (E-014's shape).
+
+## §4 Required evidence in the review request
+
+1. `consistency-check --all`, `cargo fmt --all --check`, `test-all` (full, at the tip), `test-all
+   --no-qemu`, `repro-check --skip-build`, `abi-snapshot --verify`.
+2. The five demonstrations with their controls, as transcripts.
+3. A mutation table: a named RED test per row, **GREEN rows reported as GREEN**, and a compile error
+   recorded as **INVALID** and re-run rather than counted. Both previous lines did this correctly.
+4. **The anchor form you chose, stated as a decision I can reverse**, with what it does for the awkward
+   items (1, 3-8, 11, 12), not only item 9.
+5. The full `release-records` output at the tip, so I can read the sixth part beside the other five.
+6. What you consider still open.
+7. **Anything in this handoff you found to be wrong.** Line 1's implementer corrected a figure I had
+   measured with the instrument the line was commissioned to replace; line 2's corrected a premise I had
+   asserted about a subcheck without reading it. Both were right to.
+
+## §5 When done
+
+Write `.git-exclude/review-requests/review-request-0.56-003.md`, hand the owner that one path, and do not
+push. The review is the gate on the shared branch.
