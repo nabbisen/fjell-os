@@ -339,7 +339,8 @@ mod tests {
             ),
             (
                 "another numbering style",
-                handoff(3).replace("\n2. The", "\n2) The"),
+                // the LAST item, so the numbers read stay 1..=2 and only the `)` check can refuse it
+                handoff(3).replace("\n3. The", "\n3) The"),
             ),
             (
                 "two sections",
@@ -467,6 +468,23 @@ mod tests {
             missing("## Other\n\n| 1 | x | `y` |\n", &items),
             [1],
             "a row under another heading"
+        );
+        let two: BTreeSet<u32> = [1, 2].into();
+        assert_eq!(
+            missing(
+                "## Required evidence\n\n| 1 | x | `y` |\n\n## Next\n\n| 2 | x | `y` |\n",
+                &two
+            ),
+            [2],
+            "a row after the section's end is not its anchor"
+        );
+        assert_eq!(
+            missing(
+                "# r\n\n| 2 | x | `y` |\n\n## Required evidence\n\n| 1 | x | `y` |\n",
+                &two
+            ),
+            [2],
+            "a row before the section begins is not its anchor"
         );
         assert_eq!(
             missing("## Required evidence\n\n| 1 | x |\n", &items),
