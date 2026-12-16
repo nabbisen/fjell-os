@@ -71,6 +71,11 @@ pub fn items_of_handoff(handoff: &str) -> Result<BTreeMap<u32, String>, String> 
             return Err(format!(
                 "release-handoff.md section 4 has a line numbered `{n})` -- a style this parse does not read, so those items would be silently left out of the population and every record held to fewer; use `{n}. ` at the left margin, or teach the parse the new form"
             ));
+        } else if let Some(what) = item_shaped_but_unread(line) {
+            return Err(format!(
+                "release-handoff.md section 4 has a left-margin line that looks like a list item but is not `N. ` ({what}: {:?}) -- a style this parse does not read, so an item written so would be silently left out of the population and every record held to fewer; write it `N. ` at the left margin, or teach the parse the new form. (Prose at the left margin must not begin with a digit, a list marker or a bold number; indented continuations are not touched)",
+                line.chars().take(60).collect::<String>()
+            ));
         }
     }
     if seen.is_empty() {
@@ -102,6 +107,25 @@ fn other_numbering(line: &str) -> Option<u32> {
         return None;
     }
     t[..digits].parse().ok()
+}
+
+/// A **left-margin** line of section 4 that has the look of a list item and is not one the parse reads (RFC-0.56-003 round 2, A1). The rule is
+/// closed at the margin rather than enumerating spellings: a final item in an unread style leaves the numbering `1..=N` contiguous, so the
+/// contiguity check cannot answer for it (A5's lesson). Every test below is anchored at column 0, so an indented continuation (`   - a sub-bullet`, `   2026 ...`) is not touched.
+fn item_shaped_but_unread(line: &str) -> Option<&'static str> {
+    if line.starts_with(|c: char| c.is_ascii_digit()) {
+        return Some("begins with a digit but not `N. `");
+    }
+    if ["- ", "* ", "+ "].iter().any(|m| line.starts_with(m)) {
+        return Some("a list marker");
+    }
+    if line
+        .strip_prefix("**")
+        .is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
+    {
+        return Some("a bold number");
+    }
+    None
 }
 
 fn first_line(rest: &str) -> String {
@@ -321,9 +345,23 @@ mod tests {
         );
     }
 
+    /// The margin rule touches the margin only: indented continuations that begin with a list marker, a digit or a bold number are prose of the
+    /// item above them (today's section 4 has 44 such lines) and still parse to the same thirteen items.
+    #[test]
+    fn indented_continuations_that_look_like_items_are_left_alone() {
+        let h = handoff(13).replace(
+            "   continued, indented.\n",
+            "   continued, indented.\n   - a sub-bullet\n   2026 was the year\n   **14.** bold, indented\n    3) not an item\n",
+        );
+        let _ = items_of_handoff(&h)
+            .expect_err("the `3)` line is refused wherever it is indented (other_numbering trims)");
+        let h = h.replace("    3) not an item\n", "");
+        assert_eq!(items_of_handoff(&h).unwrap().len(), 13);
+    }
+
     #[test]
     fn a_parse_that_would_find_nothing_or_the_wrong_thing_refuses() {
-        let cases: [(&str, String); 6] = [
+        let cases: [(&str, String); 9] = [
             ("no section", "# h\n\n## 4. Evidence\n\n1. x\n".into()),
             (
                 "section but no item",
@@ -336,6 +374,18 @@ mod tests {
             (
                 "a repeat",
                 handoff(3).replace("\n3. The **item 3**", "\n2. The **item 3**"),
+            ),
+            (
+                "no space after the dot (final item)",
+                handoff(13).replace("\n13. The **item 13**", "\n13.The **item 13**"),
+            ),
+            (
+                "a dash bullet as a fourteenth item",
+                handoff(13).replace("\nprose\n", "- A fourteenth item.\nprose\n"),
+            ),
+            (
+                "a bold-numbered fourteenth item",
+                handoff(13).replace("\nprose\n", "**14.** A fourteenth item.\nprose\n"),
             ),
             (
                 "another numbering style",
