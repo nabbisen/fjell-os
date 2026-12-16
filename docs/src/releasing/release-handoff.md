@@ -462,6 +462,17 @@ The release record at `releases/<version>.md` carries:
     and a record naming an unresolvable path and stating nothing fails. Released records `0.42.0`-`0.54.0` are not
     back-filled.
 
+From `0.56.0` the record also carries a `## Required evidence` section: a table
+`| # | Item | Where in this record |` with one row per numbered item above,
+whose third cell names **where** that evidence is — a heading, a header line, a
+table — or, for an item that does not apply, says so **with the reason**
+(`n/a -- no gate was red`; a bare `n/a`, `-`, `TBD` or an empty cell is a
+placeholder and fails). Gate 12's `release-records` reads the item numbers
+**from the list above, in this document**, so adding an item there makes every
+record from `0.56.0` red until it carries a row for it (RFC-0.56-003 Item A).
+Presence is all it checks: a row can name a clean clone nobody ran, which is why
+item 9 asks for the result and not merely for a pointer.
+
 Follow the shape of the most recent record in
 [`releases/`](https://github.com/nabbisen/fjell-os/tree/main/releases).
 *(This named `0.29.0.md` as "the most recent" through two later cuts; a
