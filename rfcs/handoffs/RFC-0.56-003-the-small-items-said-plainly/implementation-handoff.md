@@ -154,3 +154,70 @@ than running one.
 
 Write `.git-exclude/review-requests/review-request-0.56-003.md`, hand the owner that one path, and do not
 push. The review is the gate on the shared branch.
+
+---
+
+## Round 2 — 2026-12-16, after reviewing `bcb1c6f..9975166`
+
+**Verdict: ACCEPTED with one correction.** Record: `.git-exclude/reviewed/review-record-0.56-003.md`.
+The anchor form is **ratified**, both of your reversible decisions stand, and D2 is real rather than
+asserted — `release_records_gate.rs:72` reads the handoff from disk and no item list, count or title
+appears anywhere in the checker.
+
+### A1 — the A5 class survives in three other spellings
+
+Your own refusal message for an `N)` item states the principle: *"a style this parse does not read, so those
+items would be silently left out of the population and every record held to fewer"*.
+`numbered_at_margin` requires `". "` exactly and `other_numbering` requires `") "` exactly, so a fourteenth
+item written any other way is **neither read nor refused**. Run against the real `items_of_handoff`, on a
+§4 of thirteen good items plus one more:
+
+| Fourteenth item written as | Result |
+|---|---|
+| `14.A fourteenth item.` (no space after the dot) | **`Ok`, 13 items** — the document has 14 |
+| `- A fourteenth item.` | **`Ok`, 13 items** |
+| `**14.** A fourteenth item.` | **`Ok`, 13 items** |
+
+This is **A5 in a different spelling**: a non-final item in an unread style trips the contiguity check, and
+a **final** one does not. Your own diagnosis of A5 — that the gap check was answering for the `)` check —
+is exactly right, and this is its unfinished half. It defeats D2 for those inputs: the point of reading the
+population from the document is that adding an item turns records red, and added as a dash bullet it does
+not.
+
+**Remedy: close the rule at the left margin rather than enumerate spellings.** Within §4, refuse a
+left-margin line that begins with a digit but does not parse as `N. `, and refuse a left-margin list marker
+(`- `, `* `, `+ `). **I measured that this is green on today's §4**: of its 66 non-blank lines, 22 are at
+the left margin — one intro sentence beginning *"The release record at …"*, the thirteen items, and the
+closing prose — and 44 are indented continuations, which the rule does not touch. No dash bullets, no
+bold-numbered items. So it is not an exemption list on an honest tree.
+
+**Required evidence:** each of the three spellings above refusing, a control that the house style still
+parses to 13, and `consistency-check --all` green. **No full `test-all`, no QEMU run** — nothing here
+touches a tier, a prebuilt or a promoted log. Note that `docs/src/releasing/release-handoff.md` changed
+under B1 below, so re-read §4 rather than working from a cached copy.
+
+### A2 — ratified, do not revisit
+
+The anchor form (the `## Required evidence` table keyed by item number, `is_evidence` reused); pricing item
+7's conditionality as `n/a -- <why>` so **the reason is the anchor**; naming the header line for item 13
+rather than assuming every item has a heading; and `Exemption { version, items, reason }`, whose per-item
+staleness is stricter than `CRITERION_9_EXEMPTIONS` and right for the reason you gave. **Your "not done and
+reversible" — the cell is not resolved against the record — stands as you left it**: resolving it is a
+judgement of content beyond D1, and it would need a per-item exemption by form, which is the shape this
+line exists to avoid. Not wanted.
+
+### B1 — done, and your parenthetical was the sharp part
+
+§4 now documents the form, as you said it must, because a cutter reads §4 and the table was described only
+in a module doc and a PASS line. **Your warning that the sentence must not begin `N. ` at the left margin —
+a document explaining the rule can break it — is the detail that made it worth doing carefully.** It is
+left-margin prose (also safe under A1's remedy, which would refuse a list marker there), and I verified
+after writing it that the part still reads **13 items, numbered 1-13**.
+
+### B2 — my handoff contradicted itself, and you read it the sensible way
+
+§1 said *"One full `test-all` is bought for the tip; no QEMU run is needed"* while §4.1 asked for
+`test-all (full, at the tip)` — **and a full `test-all` runs the QEMU tiers.** I meant "no additional
+per-profile `qemu-run`" and wrote something that cannot be read that way with certainty. The wording was
+mine and it was wrong; your one full run was the right call. §0.1's "five parts" reading six is your own
+change, not an error.
