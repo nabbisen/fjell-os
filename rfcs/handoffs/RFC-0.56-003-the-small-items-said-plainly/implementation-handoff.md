@@ -221,3 +221,46 @@ after writing it that the part still reads **13 items, numbered 1-13**.
 per-profile `qemu-run`" and wrote something that cannot be read that way with certainty. The wording was
 mine and it was wrong; your one full run was the right call. §0.1's "five parts" reading six is your own
 change, not an error.
+
+---
+
+## Round 3 — 2026-12-16, after reviewing `c8e911a..b547b45`
+
+**Verdict: ACCEPTED. A1 is closed. One clause remains (A2), and it is the last thing asked of this line.**
+Record: `.git-exclude/reviewed/review-record-0.56-003-round-2.md`.
+
+Verified against the real `items_of_handoff`: all three spellings **refuse**, the house-style control reads
+**14 items** — so the refusal comes from the spelling and not from the addition — and the repository's real
+§4, re-read after my B1 edit, reads **13, numbered 1-13**. You added the bold-number class because my own
+table listed it and it begins with neither a digit nor a marker: correct, and I had named a remedy that
+would not have covered one of my own examples.
+
+**B4's GREEN was handled the right way.** You established the margin guard was redundant, deleted it, and
+re-posed the mutation against the property instead of recording a GREEN row. Third time you have turned a
+GREEN into information.
+
+### A2 — disclose the bound in the PASS line
+
+The part reads *"READ FROM THAT DOCUMENT (a parse that finds none, or numbers them with a gap, refuses)"*,
+and its `NOT covered:` clause names presence-versus-truth and whether §4's items are the right ones.
+**Neither mentions the look-alike rule or its limit**, so a reader takes the population to be reliably the
+document's. Add one clause naming that the look-alike rule is a **closed list** and that an unrecognised
+spelling of a **final** item would be unread. Every other part states its own limit in its PASS line; this
+one states two of its refusals and is silent about its weakest point.
+
+**Required evidence: the amended line, `consistency-check --all`, `fmt`.** Nothing else — no test, no
+mutation, no `test-all`.
+
+### Your open question, ruled: keep the closed list; do not build the stronger rule
+
+I found the four spellings that still escape — `(14) …`, `#14 …`, `| 14 | … |`, `Item 14: …`, each unread as
+a final item — so your disclosure is accurate and I add one to it. **But "refuse all non-letter starts" is
+red on an honest tree today.** §4 holds five left-margin lines beginning with neither an item nor a letter:
+three are **mine**, from the B1 prose I wrote last round (a wrapped line starting `` ` ``, one starting `(`,
+one starting `**from`), and two predate it (the `[releases/](…)` link line and the `*(This named …` italic
+note). The stronger rule would need an exemption list on a tree where nothing is wrong.
+
+I also considered requiring every left-margin line after item 1 to be an item: that catches all four
+escapes and is also red today, because three prose paragraphs legitimately follow item 13. **There is no
+complete rule available that is green on an honest §4.** The bound cannot be closed by pattern-matching,
+which is exactly why A2 asks you to state it rather than chase it. **Do not widen the rule.**
