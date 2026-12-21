@@ -66,7 +66,11 @@ twenty-eight releases in the roadmap manufactures the second copy this project e
 `docs/src/history/` is where this project keeps those (11 pages today, including `v0.7-release-notes.md`).
 It does not stay inside the document whose job is the present, wearing a note that says to disregard it.
 **Which of the two it is — rewritten or retired — is the owner's, not the implementer's**, because the
-forward plan is the owner's to state. The implementation may not invent one.
+forward plan is the owner's to state. The implementation may not invent one. **What it may not produce is
+the third outcome**: the snapshot retired and nothing in its place. A file named `ROADMAP.md` holding only
+a shipped-release table is a history page wearing a plan's name, and it would pass D3 while answering none
+of *"where is this going"*. If there is to be no forward plan, the document is renamed or merged into the
+history it actually is.
 
 **D3 — a `roadmap-currency` subcheck, deriving its population from the tree.** Every shipped milestone,
 read from `releases/*.md` **file names** via the derivation `errata_tracking` already uses, appears in
@@ -75,21 +79,40 @@ would be the E-125 shape — a population typed into a checker instead of derive
 about. It **fails closed**: a table it cannot find or parse is a disagreement, not a skip, in the shape
 `readme_counts` established (*"A claim that cannot be found or parsed is a disagreement, not a skip"*).
 
-**D4 — the check's own bound is stated in its PASS line.** It judges that every shipped milestone is
-*present*, and it cannot judge that a row's subject is *true*, that the forward plan is current, or that
-the links resolve to the right record. That is the same weak predicate `standards-mapping` discloses
+**D4 — the forward plan carries the milestone it was last affirmed at, and the check reads it.**
+`ROADMAP.md` carries one field — `**Forward plan affirmed:** <milestone>` — and `roadmap-currency` compares
+it with the latest shipped milestone, from the same `releases/*.md` file names D3 derives. Behind is **red**.
+
+This judges **no content whatsoever**: it cannot know whether the plan is good, or right, or followed. What
+it converts is the one thing that actually went wrong here — *"the plan might be from August, and no one
+can tell"* becomes *"the plan was read and affirmed at 0.56.0, or the gate is failing."* Twenty-eight
+releases passed with nobody remembering to look; a design that answers that by asking the owner to remember
+next time is not a design.
+
+**The cost, stated.** This project cuts a release every few days, so *affirmed at the latest shipped
+milestone* means reading the plan at every cut and touching one line — usually to confirm it, occasionally
+to change it. That is the cadence the cut already runs at, and the cut is the only moment the project
+reliably stops to check anything. **A looser rule is available and is the owner's to choose** (affirmed
+within the last N milestones, N written and not derived); the recommendation is per-cut, because any N
+above one re-admits a window in which the plan is stale and the gate is green.
+
+**D5 — the check's own bound is stated in its PASS line.** With D4 in place, what it still cannot judge is
+the plan's *content* — only its age. It cannot judge that a row's subject is *true*, that the plan is any
+good, or that the links resolve to the right record. That is the same weak predicate `standards-mapping` discloses
 (*"a path that resolves is not the same thing as a row that is still true"*), and it is disclosed the same
 way, in the module doc and in the line the subcheck prints. A reader must not be able to take a green
 `roadmap-currency` for a current roadmap.
 
-**D5 — `version-currency` is not widened.** Its scoping to `README.md` is reasoned and stands. This
+**D6 — `version-currency` is not widened.** Its scoping to `README.md` is reasoned and stands. This
 subcheck reads the roadmap for *presence of shipped milestones*, not for *absence of stale version
 strings*, so the two do not overlap and neither needs the other's exemption.
 
 ## What this does not do, so a green is not over-read
 
-- It does not make the roadmap's forward half correct, or check it. Nothing can; that half is the owner's
-  statement of intent, and an instrument that claimed to judge it would be the self-supplying shape.
+- It does not make the roadmap's forward half correct, or judge a word of it. Nothing can; that half is the
+  owner's statement of intent, and an instrument that claimed to judge it would be the self-supplying
+  shape. D4 holds its **age**, which is a different and checkable fact, and a reader must not take a green
+  for a good plan — only for a recently-read one.
 - It does not check the `CHANGELOG.md` or the documentation corpus. Those are their own subjects — the
   changelog's duplication of the release records is measured and still awaiting the owner's ruling, and
   the corpus sweep is RFC-0.57-002.
@@ -105,9 +128,13 @@ strings*, so the two do not overlap and neither needs the other's exemption.
    `docs/src/history/` with its links repointed, per the owner's ruling on D2.
 3. `roadmap-currency` exists, derives the shipped set from `releases/*.md` file names by the same function
    `errata_tracking` calls, and holds no version string or count of its own.
-4. **A mutation of the shipped table makes it RED by name**, and a mutation of the *forward* half does not
-   (the control that the check is about what it claims to be about, and nothing wider).
+4. **A mutation of the shipped table makes it RED by name**, and a mutation of the forward plan's *prose*
+   does not (the control that the check judges presence and age, not content).
 5. A table that cannot be found or parsed is RED, not a skip, with its own named test.
-6. The subcheck's PASS line states what it did not judge, per D4.
-7. `consistency-check --all` passes at 38 subchecks, with every document asserting the count moved in the
+6. **An affirmation field naming a milestone behind the latest record is RED by name**, and one naming the
+   latest is green — both shown, since a check that cannot go red on the thing it was built for is the
+   shape this project keeps finding. A missing field is RED, not a skip.
+7. The subcheck's PASS line states what it did not judge, per D5 — in particular that it holds the plan's
+   age and not its worth.
+8. `consistency-check --all` passes at 38 subchecks, with every document asserting the count moved in the
    same commit; `cargo fmt --all --check` clean; `cargo xtask test-all --no-qemu` exit 0.

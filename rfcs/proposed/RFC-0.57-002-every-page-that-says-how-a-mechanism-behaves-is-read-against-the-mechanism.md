@@ -45,6 +45,16 @@ Measured at `12cc7a0` on 2026-12-22.
    it audits, and four green subchecks sit beside it saying nothing — because none of them reads what a
    page *says*.
 
+6. **Nothing in the corpus records when a page was last read against the tree.** Of the 177 pages,
+   **exactly one** carries an as-of, reviewed or verified marker of any kind
+   (`docs/src/security/advisory-process.md`). The two documents exit criterion 8 re-reads by hand are the
+   sharpest case: `standards-mapping.md` carries `**Re-verified at:** every release cut, per the v0 release
+   cycle (R5)` — a claim about a *practice*, with no instance recorded against it anywhere, so a cut that
+   skipped the reading would leave the tree saying exactly what a cut that did it says; and
+   `v1-limitations.md` carries no marker at all. **This is RFC-0.56-004's subject** — *a procedure document
+   does not get to assert what happened* — sitting in the two documents the cut's doc-truth criterion is
+   built on.
+
 ## Why this fails the project's design bar
 
 Item 5 is the whole argument. The project built four instruments to answer *"is the documentation
@@ -66,7 +76,9 @@ a mechanism behaves, or states a figure about the tree) or *not* (narrative, his
 its reason**. No page is passed over silently. Completeness is therefore checkable — 177 pages, 177
 verdicts — even though no instrument can make the per-page judgement. **This is the bound, and the pass
 states it**: the judgement of *which* pages bear claims is a reader's, and a wrong verdict leaves a page
-unread.
+unread. **The error is one-sided, so the review is too**: a page wrongly called claim-bearing costs reading
+time and nothing else, while a page wrongly excluded is dropped silently and looks identical to one that
+was read. The architect therefore reviews the **exclusions**, not the inclusions.
 
 **D2 — a finding is corrected where the tree determines the correction, and filed where it does not.** The
 owner's standing instruction is to fix defects found in passing rather than flag them, and it holds here:
@@ -84,16 +96,35 @@ two days).
 currently the most-wrong page in the corpus about the corpus, and every later verdict is easier to trust
 once the page describing the shape agrees with the shape.
 
-**D5 — nothing here becomes a standing guarantee.** This is a dated pass by a reader, not an instrument.
-Its record states its date, its population, its verdicts and its bound, and says plainly that a page can
-go stale the day after. Exit criterion 8 is **not** widened by this RFC: the owner ruled for the
-claim-bearing pass over widening the by-hand list, and a criterion naming 177 pages would be one no cutter
-could honestly discharge — the exact shape this project withdrew when it stopped reciting *"three of
-twelve"*.
+**D5 — a page that bears a claim records the milestone it was last read against, and a subcheck holds the
+field's presence.** Every page verdicted claim-bearing carries `**Read against the tree at:** <milestone>`,
+and a new subcheck fails when such a page carries none. The population is the sweep's own verdict list, so
+the check derives it and types nothing; it **fails closed** on a page it cannot parse.
+
+**It judges no truth, and cannot.** A stamp can be present and the page beneath it wrong — item 2 says why
+no instrument will ever close that. What the stamp closes is the *unknown*: the difference between
+*"nobody can tell when this was last true"* and *"this was read at 0.57.0."* Item 5's audit page would
+have carried `2026-09-16` against a 0.55 tree, in public, on the page itself, for the three months it was
+wrong — and item 6 is the same absence measured across the whole corpus.
+
+**A dated pass with no stamp was considered and rejected**, because it is precisely the shape that produced
+item 5: RFC-0.32-003 turned E-050's *structural* findings into four subchecks that still hold today, and
+left the audit page describing them with no marker of its own, and that page is what rotted. Repeating the
+half that worked without the half that failed is not a remedy, and it is the kind of first-cost-driven
+choice this project does not make.
+
+**D6 — the sweep is not a standing guarantee of truth, and criterion 8 is not widened.** The pass itself is
+dated work by a reader. Its record states its date, population, verdicts and bound, and says plainly that a
+page can go stale the day after — now with a stamp that makes *how far* after visible. Exit criterion 8 is
+**not** widened: the owner ruled for the claim-bearing pass over widening the by-hand list, and a criterion
+naming 177 pages would be one no cutter could honestly discharge — the exact shape this project withdrew
+when it stopped reciting *"three of twelve"*. The stamps give the cut a **derived list** of pages older
+than the current milestone instead of a hand-kept list of two.
 
 ## What this does not do, so a green is not over-read
 
-- It builds no instrument and makes no gate stronger. A completed sweep is a measurement of one day.
+- It builds one instrument, and that instrument reads a date, never a claim. A completed sweep is still a
+  measurement of one day; what D5 adds is that the day is written down where a reader sees it.
 - It does not read `rfcs/` (434 files), which are historical by design, nor `CHANGELOG.md` or
   `releases/`, which are records of their moment.
 - It does not re-litigate narrative or history pages; those are read for their **pointers** only, per the
@@ -112,5 +143,13 @@ twelve"*.
 4. `docs/src/assurance/documentation-structure-audit.md` agrees with the tree, or is superseded by a page
    that does, with its stale figures removed rather than annotated.
 5. The pass's record states its date, population, per-page verdicts, and the D1 bound — that a wrong
-   verdict leaves a page unread — in the record itself, not only in this RFC.
-6. `consistency-check --all` passes; `cargo fmt --all --check` clean; no change to the subcheck count.
+   verdict leaves a page unread — in the record itself, not only in this RFC; and the exclusions carry the
+   architect's review, per D1.
+6. Every claim-bearing page carries `**Read against the tree at:** <milestone>`, and **removing the field
+   from one page makes the subcheck RED by name**; a page it cannot parse is RED, not a skip. The
+   subcheck's population is the verdict list, derived, with no page named in its source.
+7. `standards-mapping.md`'s `**Re-verified at:** every release cut` either becomes a record of the cut it
+   was last read at or is removed as a claim the tree cannot support (item 6, RFC-0.56-004's class).
+8. `consistency-check --all` passes; `cargo fmt --all --check` clean. This RFC adds one subcheck; with
+   RFC-0.57-001's it is 37 → 39 if both ship in 0.57, and whichever lands second moves the documents
+   asserting the count.
