@@ -571,12 +571,12 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — 4 RFCs
+## Accepted (accepted/) — 6 RFCs
 
-**The 0.56 line, accepted and awaiting implementation.** RFC-0.55-003 was accepted on 2026-12-05 and the
-three written for this line on 2026-12-08, the day after `0.55.0` shipped. None is promoted by filename:
-`rfc promote` selects on the declared `**Ships in:**` field (RFC-0.55-004), which is why RFC-0.55-003
-carries a 0.55 number and ships in 0.56.
+**Two lines, accepted and awaiting implementation.** RFC-0.55-003 was accepted on 2026-12-05 and the three
+written for the 0.56 line on 2026-12-08, the day after `0.55.0` shipped; the two 0.57 RFCs were accepted on
+2026-12-22, before the 0.56.0 cut. None is promoted by filename: `rfc promote` selects on the declared
+`**Ships in:**` field (RFC-0.55-004), which is why RFC-0.55-003 carries a 0.55 number and ships in 0.56.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
@@ -584,28 +584,27 @@ carries a 0.55 number and ships in 0.56.
 | 0.56-001 | [One definition of a run's summary, and a run that declares what it ran against](./accepted/RFC-0.56-001-one-definition-of-a-runs-summary-and-a-run-that-declares-what-it-ran.md) | 0.56 |
 | 0.56-002 | [A citation a released record carries leads somewhere a reader can go](./accepted/RFC-0.56-002-a-citation-a-released-record-carries-leads-somewhere-a-reader-can-go.md) | 0.56 |
 | 0.56-003 | [The small items said plainly — an unread requirement, and a published remedy that cannot work](./accepted/RFC-0.56-003-the-small-items-said-plainly.md) | 0.56 |
+| 0.57-001 | [The roadmap says where the project is going, and a check knows when it stopped saying](./accepted/RFC-0.57-001-the-roadmap-says-where-the-project-is-going-and-a-check-knows-when-it-stopped.md) | 0.57 |
+| 0.57-002 | [Every page that says how a mechanism behaves is read against the mechanism](./accepted/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism.md) | 0.57 |
 
-The line's entry point for the implementation model is
+The 0.56 line's entry point for the implementation model is
 [RFC-0.55-003's handoff](./handoffs/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot/implementation-handoff.md);
-the other three are reachable from it, and only that one has a handoff so far.
+the other three are reachable from it. **The two 0.57 RFCs have no handoff yet** — they are written and
+accepted ahead of the 0.56.0 cut, and their handoffs are the architect's to write once that cut is done, so
+that nothing competes with the 0.56 line for the implementation model's attention.
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
-## Proposed (proposed/) — 3 RFCs
+## Proposed (proposed/) — 1 RFC
 
-Written in the 0.56 line and awaiting the owner's acceptance. RFC-0.56-004 was split out of RFC-0.56-003
-rather than added to it, because its subject is neither small nor one rule. The two 0.57 RFCs answer the
-owner's housekeeping note of 2026-12-16 and are written before the 0.56.0 cut, the way RFC-0.55-003 was
-written in the 0.55 line and ships in 0.56 — the number names the line an RFC was written in, and
-`**Ships in:**` decides what promotes (RFC-0.55-004).
+Written in the 0.56 line and awaiting the owner's acceptance. Split out of RFC-0.56-003 rather than added
+to it, because its subject is neither small nor one rule.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
 | 0.56-004 | [A procedure document does not get to assert what happened](./proposed/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md) | 0.56 |
-| 0.57-001 | [The roadmap says where the project is going, and a check knows when it stopped saying](./proposed/RFC-0.57-001-the-roadmap-says-where-the-project-is-going-and-a-check-knows-when-it-stopped.md) | 0.57 |
-| 0.57-002 | [Every page that says how a mechanism behaves is read against the mechanism](./proposed/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism.md) | 0.57 |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 

@@ -1,6 +1,6 @@
 # RFC-0.57-001: The roadmap says where the project is going, and a check knows when it stopped saying
 
-**Status:** Proposed
+**Status:** Accepted — accepted 2026-12-22
 **Milestone:** 0.57
 **Ships in:** 0.57
 **Written:** 2026-12-22, in the 0.56 line, before the 0.56.0 cut
@@ -95,6 +95,10 @@ to change it. That is the cadence the cut already runs at, and the cut is the on
 reliably stops to check anything. **A looser rule is available and is the owner's to choose** (affirmed
 within the last N milestones, N written and not derived); the recommendation is per-cut, because any N
 above one re-admits a window in which the plan is stale and the gate is green.
+
+**Accepted as written on 2026-12-22**, which carries the recommendation: **per-cut**. The cadence stays the
+owner's to loosen, and doing so costs one written constant — but it is settled unless they say otherwise,
+and the implementation builds per-cut.
 
 **D5 — the check's own bound is stated in its PASS line.** With D4 in place, what it still cannot judge is
 the plan's *content* — only its age. It cannot judge that a row's subject is *true*, that the plan is any

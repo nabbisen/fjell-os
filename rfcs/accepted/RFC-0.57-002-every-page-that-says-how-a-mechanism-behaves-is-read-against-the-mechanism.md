@@ -1,6 +1,6 @@
 # RFC-0.57-002: Every page that says how a mechanism behaves is read against the mechanism
 
-**Status:** Proposed
+**Status:** Accepted — accepted 2026-12-22
 **Milestone:** 0.57
 **Ships in:** 0.57
 **Written:** 2026-12-22, in the 0.56 line, before the 0.56.0 cut
