@@ -1,7 +1,7 @@
 # RFC-0.50-003: A driver gives back the device memory it does not use — and `storaged`'s scan says what it does
 
 **Status:** Implemented (0.50.0) — accepted 2026-11-27
-**Evidence:** syscall:MmioUnmap, marker:transport-order:kernel: MMIO unmap: 1 page(s) of region 3 at 0x70000000 from task    [exactly 1x], evidence:RFC-0.50-003/transport-order:TEST:M8:PASS, evidence:RFC-0.50-003/mmio:NEG:MMIO:UNMAP_OK:PASS, file:crates/services/fjell-storaged/src/main.rs
+**Evidence:** syscall:MmioUnmap, evidence:RFC-0.50-003/transport-order:kernel: MMIO unmap: 1 page(s) of region 3 at 0x70000000 from task 13; allocator free frames 30589 -> 30589 (unchanged), evidence:RFC-0.50-003/transport-order:TEST:M8:PASS, evidence:RFC-0.50-003/mmio:NEG:MMIO:UNMAP_OK:PASS, file:crates/services/fjell-storaged/src/main.rs
 **Milestone:** 0.50
 **Tracks.** Handoff line 3 (`.git-exclude/handoff/handoff-0.50.md`); the follow-up named by `crates/fjell-frame-alloc/src/mmio_mappings.rs:21`–`:22` (*"Having those drivers unmap the transports they do not use is now possible and is a follow-up, not this line."*).
 **Errata:** none filed by this RFC. Finding 2 (a comment contradicted by the loop beside it, and a constant the crate-level `allow(dead_code)` hides) is the E-014 class in one function; whether it is an entry is the architect's.
@@ -178,3 +178,35 @@ re-manufacturing a lost log a forgery, and none of these was lost.
 `marker:transport-order:kernel: MMIO unmap: 1 page(s) of region 3 at 0x70000000 from task    [exactly 1x]` stays as it is, because the cited text is **not a line of any run**. It is a **count assertion** — `[exactly 1x]` is the marker file's own grammar, not console output — and the text before it is a *prefix* of the real lines, which continue `… from task 13; allocator free frames 30589 -> 30589 (unchanged)`. The "exactly once" claim is enforced by the tier's own verification, never by this citation. Repointing it would mean changing **what this RFC cites**. It is therefore still exposed to E-170, which stays
 `OPEN`; how an assertion-shaped marker should be cited is referred to RFC-0.56-006 and is the
 owner's to settle. Recorded here rather than resolved quietly.
+
+---
+
+## Amendment 2 — 2026-12-23, RFC-0.56-006: the count assertion moves to the line the run printed
+
+*Appended and dated. Nothing above is rewritten. Amendment 1 moved this RFC's other citations and recorded
+that **one deliberately did not move**. This amendment moves it; the **cited text changes**, and what happens
+to the "exactly once" claim is the whole point of this note.*
+
+**A2-1. What changed.**
+`marker:transport-order:kernel: MMIO unmap: 1 page(s) of region 3 at 0x70000000 from task    [exactly 1x]`
+becomes `evidence:RFC-0.50-003/transport-order:kernel: MMIO unmap: 1 page(s) of region 3 at 0x70000000 from
+task 13; allocator free frames 30589 -> 30589 (unchanged)`, read from
+`tests/evidence/RFC-0.50-003/transport-order.log` (line 53), promoted from run `20261214-004149`.
+
+**A2-2. Why the text had to change.** The old cited text was **never a console line**. `[exactly 1x]` is the
+marker file's own grammar, and the text before it is a *prefix* of the real lines, which continue with the
+task id and the allocator figures. There was nothing in any run to repoint it at.
+
+**A2-3. The "exactly once" claim does not move into the citation, because it was never there and does not
+need to be.** The assertion is declared in `tests/qemu/profiles/transport-order.toml` as `once_markers`, and
+it is **enforced on every run** by `qemu_run.rs` — *"D5: each once-marker appears exactly once (a second
+writer is a failure)"* — via `count_boots` and `judge_once` against the live console. The `[exactly 1x]` text
+in `expected-markers.txt` is a **rendering of that declaration**, written by the same function, never its
+enforcement. So this citation never carried the guarantee: the tier does, on every run, and still does.
+
+**A2-4. Putting an occurrence count into the citation was considered and rejected.** It was the architect's
+own recommendation and is withdrawn. Against a **frozen** log a count **can never fail** — it is fixed at
+the moment of promotion — so it would assert a guarantee while checking nothing, and a future reader would
+read it as the project still verifying the unmap happens once. The real verifier is `judge_once`, which runs
+every time. A second, frozen copy of a live assertion is the **E-030**/**E-037** shape that RFC-0.56-006's
+own D7 rejects, and a check that passes on evidence it supplies itself.

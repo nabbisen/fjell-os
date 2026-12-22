@@ -305,3 +305,39 @@ exact shape of **E-170** itself.*
 **Acceptance criterion 12, added here:** a citation naming a profile the tree does not have is **RED**,
 shown by deleting a profile in a fixture and naming it in the failure; and the real tree's 47 `evidence:`
 citations all name live profiles, shown by the binary.
+
+
+---
+
+## The two stragglers, settled — 2026-12-23, and option (d) is withdrawn
+
+*The owner accepted the architect's recommendation of **(a)** for RFC-0.45-001 and **(d)** — an
+occurrence-counting `evidence:` citation — for RFC-0.50-003, and asked that each be verified against the
+design bar before it was built. **(d) does not survive that check and is withdrawn here.** Both took (a).*
+
+**W-1. Why (d) fails, measured.** The claim (d) was invented to preserve is declared in
+`tests/qemu/profiles/transport-order.toml` as `once_markers`, and it is **enforced on every run** by
+`qemu_run.rs` — *"D5: each once-marker appears exactly once (a second writer is a failure)"* — through
+`count_boots` and `judge_once`, against the live console. The `[exactly 1x]` string in
+`expected-markers.txt` is a **rendering** of that declaration by the same function, never its enforcement.
+So the citation never carried the guarantee and (a) does not drop it. **(d) would have added a count against
+an immutable log, where it can never fail** — fixed at the moment of promotion, asserting a guarantee while
+checking nothing, and reading to a future maintainer as though the project still verified the once-ness
+here. That is a second, frozen copy of a live assertion (**E-030**/**E-037**, which D7 rejects by name) and a
+check that passes on evidence it supplies itself. It would also have added an optional token to a citation
+grammar whose virtue is one form per kind — the closed-list-of-spellings shape RFC-0.57-003 exists to delete.
+
+*The architect proposed (d) while arguing, in the same message, that the count "was never proved by the
+citation". Both cannot be true. The error was reaching for a mechanism to protect a guarantee that was
+already protected somewhere better.*
+
+**W-2. What was done.** Both citations now name the console line the run actually printed; the `net` log was
+promoted for RFC-0.45-001 from run `20261214-002445`. **Unlike stage 1's 38, the cited text changed in both**
+— neither old text was ever a console line — and each RFC carries an Amendment 2 saying so and why.
+`rfc-evidence` PASS: by kind **`marker:` 0**, `evidence:` **49**. **Acceptance criterion 2's after-figure of
+0 is reached.**
+
+**W-3. What is still open.** E-170 stays **OPEN**: its closing condition is criterion 2's count at 0 **and**
+D3 and D5 in place, and D3, D5 and the new criterion 12 are stage 2, which has not been built. Stage 2 is no
+longer blocked — there is nothing left for D5 to redden — so the implementation model can now take the whole
+of it.

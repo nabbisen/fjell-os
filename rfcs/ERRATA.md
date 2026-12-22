@@ -11938,6 +11938,17 @@ which is history removes the disagreement instead of detecting it, and needs no 
   changing what a released RFC cites, which RFC-0.56-006 D6 forbids. **This entry stays OPEN on those two
   alone**; RFC-0.56-006's "Stage 1, as executed" names the three ways to settle them and they are the
   owner's, because each alters what a released document claims.
+- **2026-12-23 — the last two citations are settled and no `marker:` citation remains anywhere.** Both took
+  the observed console line (`rfc-evidence`: by kind **`marker:` 0**, `evidence:` **49**). The counting
+  citation the architect had recommended for RFC-0.50-003 was **withdrawn on verification**: the "exactly
+  once" assertion is declared in `tests/qemu/profiles/transport-order.toml` as `once_markers` and enforced
+  on **every run** by `qemu_run.rs` (`count_boots`/`judge_once`), so the `[exactly 1x]` string in
+  `expected-markers.txt` was only a rendering of that declaration and the citation never carried the
+  guarantee — while a count against a frozen log could never fail, asserting a guarantee and checking
+  nothing. Both RFCs carry an Amendment 2; in both the **cited text changed**, because neither old text was
+  ever a console line. **This entry stays `OPEN`**: its closing condition is RFC-0.56-006's criterion 2 at 0
+  — now reached — **and** D3, D5 and criterion 12, which are stage 2 and not yet built. Stage 2 is no longer
+  blocked.
 
 ## E-171 — the parse that holds every release record to section 4's items reads that list from prose, so a fourteenth item written any other way is unread and every record is held to one item fewer
 

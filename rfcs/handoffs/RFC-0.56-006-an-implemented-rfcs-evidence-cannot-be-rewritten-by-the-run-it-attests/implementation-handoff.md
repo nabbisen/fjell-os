@@ -42,19 +42,22 @@ instrument ask the question the rule already answers.
 **No new subcheck.** The count stays at **37** (criterion 9). If you find yourself adding one, re-read D7 —
 a third mechanism for this fact is the **E-030**/**E-037** shape and the RFC rejects it by name.
 
-### Updated 2026-12-23, after stage 1: D3 is yours to start, D5 is blocked
+### Updated 2026-12-23, after stage 1: all of stage 2 is yours, and nothing is blocked
 
-Stage 1 landed at `64ca350` — 38 of 40 citations migrated — and found that `expected-markers.txt` holds more
-than console lines. **Two citations could not move** without changing what a released RFC cites:
-`RFC-0.45-001`'s `marker:net:magic=0x74726976` (a bare substring fragment) and `RFC-0.50-003`'s
-`… from task    [exactly 1x]` (a count assertion). Read *"Stage 1, as executed"* in the RFC before you begin.
+Stage 1 is complete. **Every `marker:` citation in the tree is gone — `rfc-evidence` reads `marker:` 0,
+`evidence:` 49** — so there is nothing left for D5 to redden and you can take D3, D5 and criterion 12
+together. Read *"Stage 1, as executed"* and *"The two stragglers, settled"* in the RFC before you begin.
 
-- **D3 is unaffected and you can build it now.** It fires only on an RFC *becoming* `Implemented`; both
-  stragglers are already in `done/`, so D3 never sees them.
-- **D5 is blocked and must not be shipped yet.** It would redden those two RFCs the day it lands. **The owner
-  is settling how an assertion-shaped marker is cited**, and D5 lands with, or after, that ruling. Do not
-  resolve it by loosening D5, by exempting the two by name, or by editing anything in `rfcs/done/` —
-  **if D5's tests force you to touch either RFC, stop and say so.**
+Two things from that history matter to your work:
+
+- **`expected-markers.txt` holds more than console lines** — bare fragments, `[exactly 1x]` counts,
+  `[absent: …]`. A `marker:` citation only ever established that *a string is listed among a tier's
+  expectations*. Two citations were therefore moved onto the console line the run printed, with their **text
+  changed**; both RFCs carry an Amendment 2 explaining it.
+- **Do not reintroduce a count into the citation grammar.** It was recommended, then withdrawn: the
+  once-marker assertion is declared in the profile TOML and enforced on **every run** by `qemu_run.rs`
+  (`count_boots` / `judge_once`), so a count against a frozen log could never fail and would assert a
+  guarantee while checking nothing. If a test seems to want one, re-read W-1 in the RFC.
 
 ## §2 The thing to get right, and the thing not to break
 

@@ -1,7 +1,7 @@
 # RFC-0.45-001: The test environment presents a NIC, and the driver reports only what it read
 
 **Status:** Implemented (0.45.0) — accepted 2026-11-17
-**Evidence:** marker:net:magic=0x74726976, evidence:RFC-0.45-001/net-absent:driver-virtio-net: no virtio-net device found (scanned 8 transports), test:crates/fjell-tools/src/qemu_run.rs::the_loader_rejects_expect_absent_with_no_required_marker
+**Evidence:** evidence:RFC-0.45-001/net:driver-virtio-net: found virtio-mmio device id=1 at slot 6 magic=0x74726976, evidence:RFC-0.45-001/net-absent:driver-virtio-net: no virtio-net device found (scanned 8 transports), test:crates/fjell-tools/src/qemu_run.rs::the_loader_rejects_expect_absent_with_no_required_marker
 **Milestone:** 0.45
 **Tracks.** **E-122** — narrows its foundation half: no test environment has ever presented a network
 device. Follows through on **E-118** (RFC-0.43-003), whose authority list it explicitly neither took
@@ -211,3 +211,28 @@ re-manufacturing a lost log a forgery, and none of these was lost.
 `marker:net:magic=0x74726976` stays as it is, because the cited text is **not a line of any run**. `magic=0x74726976` is a **substring fragment** that the tier matches inside a longer console line — the run prints `driver-virtio-net: found virtio-mmio device id=1 at slot 6 magic=0x74726976`. Repointing it at the promoted log would mean changing **what this RFC cites**, not merely where that citation is read from. It is therefore still exposed to E-170, which stays
 `OPEN`; how an assertion-shaped marker should be cited is referred to RFC-0.56-006 and is the
 owner's to settle. Recorded here rather than resolved quietly.
+
+---
+
+## Amendment 2 — 2026-12-23, RFC-0.56-006: the last citation moves, and its text changes
+
+*Appended and dated. Nothing above is rewritten. Amendment 1 moved this RFC's `net-absent` citation and
+recorded that **one citation deliberately did not move**. This amendment moves it, and unlike every citation
+in stage 1 the **cited text changes** — so it is recorded separately and says why.*
+
+**A2-1. What changed.** `marker:net:magic=0x74726976` becomes
+`evidence:RFC-0.45-001/net:driver-virtio-net: found virtio-mmio device id=1 at slot 6 magic=0x74726976`,
+read from `tests/evidence/RFC-0.45-001/net.log`, promoted from run `20261214-002445` at commit `9975166`
+(clean tree, `instrumented = none`).
+
+**A2-2. Why the text had to change.** The old cited text was **never a console line**. `magic=0x74726976`
+is a bare substring fragment that the tier matches *inside* a longer line, so there was nothing in any run
+to repoint it at. The new citation is the whole line the run actually printed; it **contains** the old
+fragment, and adds the device id and the slot. The fragment was presumably chosen to survive slot
+renumbering — in a frozen log that robustness buys nothing, because the bytes cannot move.
+
+**A2-3. Why it was moved rather than retired.** Retiring it was considered and **rejected on a measurement**:
+this RFC's three evidence items are this citation, an `evidence:` citation of the **`net-absent`** case, and
+a host test about the loader rejecting `expect-absent`. This is therefore the RFC's **only** evidence that a
+NIC is *presented* — the positive half of its own title. Retiring it would have left *"The test environment
+presents a NIC"* evidenced by the absence case and a loader test.
