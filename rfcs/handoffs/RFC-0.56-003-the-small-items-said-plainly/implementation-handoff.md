@@ -858,3 +858,61 @@ changes.
 **After B5 Item B closes and nothing is outstanding.** The live refusal stays the cut rehearsal's, the
 `.id`/`.created_at`/`.size_in_bytes` exemption of round 3 stands for the *message*, and B5 is the reason it
 can stand: once the count comes from the data, those three fields are display and nothing else reads them.
+
+## Item B — Round 6 (B6, and Item B closes on it)
+
+**Reviewed:** `9aca1e4..ce7a345`, one commit, tree clean, `ci.yml` untouched. **B5 is done**, and holding the
+selection once in `sel` so the count and the display cannot disagree about what *"of this run"* means is
+better than what I asked for. Verified here: **17** JSON fixtures, each found in the README by name, file by
+file; the refusal's test file **9 passed**; `consistency-check --all` PASS (37); `fmt` clean.
+
+### B6 — the `ids` line is not display
+
+**You named this residue and scoped it as the message. It is a correction, and the reason is one word in my
+own round-5 ruling that I got wrong.** I wrote that `mine` *"stays exactly as it is and becomes display
+only"*. That is right about the human-readable listing and wrong about `ids`, which is derived from it:
+`ids` is the **argument list for a `DELETE`**, in a message that says *"once per id above"*, beside a row
+that says the same. It is the one place in this line where output becomes a destructive act.
+
+**Measured, with a newline inside the `created_at` of one of two real duplicates:**
+
+```
+::error::This run (47737872383) has 2 unexpired artifacts named github-pages (ids 16027393536,16025318999,16025318186)
+```
+
+The ids in the listing are `16027393536` and `16025318186`. So the message **says two and names three**, and
+the third does not exist — a self-contradicting instruction to delete something that is not there. Either
+half of that fails the bar about output that cannot mislead; together they fail it in a command.
+
+**And after B5 the script holds two idioms for one question.** The count reads the data; the ids read the
+rendering of the data. Two mechanisms for one fact is the register's E-114 family, and that argument does
+not depend on any input being reachable — it is about what the script would teach the next person who reads
+it.
+
+**The fix is the jq call you offered, using the `sel` you already extracted** — run here, and it also
+removes `paste` and `sed` from the tools this script needs on the runner, leaving `jq`, `timeout` and
+`mktemp`. That shrinks the residue you named in round 1, where a missing `paste` already degraded this exact
+line in silence:
+
+```
+  ids="$(printf '%s' "$reply" | jq -r --arg run "$run" "[.artifacts[] | objects | select($sel) | .id] | join(\",\")" 2>/dev/null)"
+```
+
+**Evidence I ran before writing this:** all **28** cases — your 17 checked-in fixtures and 11 of mine — with
+the current script and the prototype side by side, comparing **exit status and the whole output**, not just
+the verdict. Twenty-seven are byte-identical. The twenty-eighth is the newline-in-a-real-duplicate case,
+whose exit stays **1** and whose ids go from three to the two that exist.
+
+**Asked, and Item B closes on it:**
+
+1. The `ids` line read from the data through `sel`.
+2. One fixture: two real duplicates, one carrying a newline in `created_at` shaped like a listing line.
+   Assert the exit status **and** that the ids named are exactly the two in the listing.
+3. **One mutation:** `ids` taken from `mine` again → RED by that fixture's test.
+4. The 28-case comparison re-run, output compared whole, with the 27 shown unchanged.
+5. Gates: `consistency-check --all`, `fmt`, the test file's count. **No `test-all`, no QEMU, no `ci.yml`.**
+
+**Then Item B is finished and RFC-0.56-003 is complete.** What remains on this RFC is mine and not yours:
+the `0.56.0` release record with its 13-anchor `## Required evidence` table, the RFC's `**Evidence:**` line,
+and `cargo xtask rfc promote 0.56.0`. The live refusal stays the cut rehearsal's, as it has been since
+round 1.
