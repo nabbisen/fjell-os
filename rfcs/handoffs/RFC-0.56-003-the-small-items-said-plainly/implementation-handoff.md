@@ -783,3 +783,78 @@ not scope the guard.
 
 **Item B closes on B4**, and the closing argument is the one the script has held since round 1: a positive
 observation is never invalidated by what the rest of the listing failed to say.
+
+## Item B — Round 5 (B5, the last)
+
+**Reviewed:** `19df3e3..710d1b8`, one commit, 5 files, `ci.yml` untouched, tree clean. **B4 is done.** The
+ordering is right, the note is on the refusal, the guard is not scoped, and the fixtures' README lists all
+**16** JSON files — I checked each file against the table by name rather than counting rows.
+
+**The matrix, re-run here on your script with your eight fixtures and six of mine:**
+
+| Case | Result |
+|---|---|
+| `two-unexpired` · `incomplete-with-duplicate` | 1, **no note** — nothing was unreadable |
+| `one-artifact` · `workflow-run-null` | `ok:` |
+| `shape-workflow-run-no-id` · `not-the-listing` · `no-duplicate-with-unreadable-third` | cannot answer |
+| `incomplete-no-duplicate` | 0, loud |
+| `duplicate-with-unreadable-third` | 1 **+ the note** |
+| my `workflow_run: null` beside a duplicate | 1, **no note** — `null` is readable |
+| my object-without-`id` beside a duplicate · my **string** beside a duplicate · my bare `42` element | 1 **+ the note**, all three |
+| my `expired`-absent · my one-of-this-run-plus-malformed | cannot answer |
+
+The note appears on exactly the four refusals where something could not be read and on none of the other
+three. That precision is worth more than the exit status: a cutter reading `::error::` with no note knows the
+listing was clean.
+
+**You found something my fix needed that I did not list, and you were right to say so.** The selection read
+`.workflow_run.id`, which errors on a string, and that error aborted to *"the artifact listing could not be
+read"* **before** the decision — so the reordering alone would not have refused beside a string-valued third
+artifact. I confirmed it against my own prototype rather than taking your word: with a string `workflow_run`
+on a third artifact beside the real duplicate, **my prototype exits 0, *"the artifact listing could not be
+read"***, and your script exits 1. My eleven-case matrix tested an object without `id` and not a string, so
+the error path never fired. **That is the fourth defect you have found unprompted and the second inside an
+instrument of mine.**
+
+### B5 — the count is parsed from the script's own output
+
+`count` is `wc -l` over the formatted display lines. **The decision therefore reads its own rendering rather
+than the data.** Measured here, not reasoned about — **one** artifact of this run whose `created_at` carries
+a newline and a plausible continuation:
+
+```
+exit=1   ::error::This run (47737872383) has 2 unexpired artifacts named github-pages (ids …)
+```
+
+**State what this is and is not.** It is **not** in the B1-B4 class: the direction is fail-**closed**, the
+message lists the ids so a cutter sees the phantom beside the probe's own listing, and **no reply GitHub
+documents puts a newline in a timestamp** — I am not calling that input reachable. The reason to fix it is
+structural, and it is the reason the project fixes this shape elsewhere: `id`, `created_at`,
+`size_in_bytes` and `workflow_run.id` are exactly the four interpolated fields the guard does **not**
+type-check, and the count is taken from text built out of them. Counting from the data closes the class
+rather than the one input.
+
+**The fix, run against all fifteen cases above before it was written here** — only the newline case changes,
+from a false refusal to `ok: 1`:
+
+```
+count="$(printf '%s' "$reply" | jq -r --arg run "$run" '
+  [.artifacts[] | objects
+   | select(.name == "github-pages" and .expired == false and ((((.workflow_run | objects | .id) // "none")) | tostring) == $run)] | length' 2>/dev/null)"
+[ $? -eq 0 ] && [ -n "$count" ] || cannot_answer "the artifacts of this run could not be counted"
+```
+
+`mine` stays exactly as it is and becomes **display only** — it is a good display and nothing about it
+changes.
+
+**Asked, and this is the whole of it:**
+
+1. The count read from the data, `mine` kept for the message.
+2. One fixture: a single artifact of this run with a newline inside `created_at`, asserted `ok:` and exit 0.
+3. **One mutation:** the count taken from `mine` again → RED by that fixture's test.
+4. The matrix re-run, the other fifteen rows shown unchanged.
+5. Gates: `consistency-check --all`, `fmt`, the test file's count. **No `test-all`, no QEMU, no `ci.yml`.**
+
+**After B5 Item B closes and nothing is outstanding.** The live refusal stays the cut rehearsal's, the
+`.id`/`.created_at`/`.size_in_bytes` exemption of round 3 stands for the *message*, and B5 is the reason it
+can stand: once the count comes from the data, those three fields are display and nothing else reads them.
