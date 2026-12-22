@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# E-172 / RFC-0.56-003 D6: REFUSE, by name, the one condition measured to make `deploy-pages` fail on a re-run -- and say what to do.
+#
+# The condition: more than one UNEXPIRED artifact named `github-pages` carrying THIS run's id. A job re-run and a "Re-run all jobs" are
+# both new attempts of the same run, so each inherits the prior attempt's retained artifact and `deploy-pages` refuses with
+# "Multiple artifacts named "github-pages" were unexpectedly found for this workflow run". Measured at the 0.55.0 cut (run 47737872383):
+# the run-scoped endpoint listed ONE of the two artifacts; only the repository-wide query listed both, so that is the query used here.
+#
+# This is a REFUSAL, where `pages-artifact-probe.sh` is EVIDENCE: two roles, two steps. The probe stays read-only and never fails the job;
+# this script fails the job, and only on a positive observation of the condition above.
+#
+#   exit 1  a duplicate was OBSERVED (two or more unexpired `github-pages` artifacts of this run in the listing read)
+#   exit 0  everything else -- including every case in which the question could not be answered. It FAILS OPEN, loudly: an unreachable API,
+#           an unreadable reply, a missing tool or id, or a listing that cannot be shown complete is not the condition, and refusing on it
+#           would turn a GitHub outage into a deadlock (attempt 1 has already uploaded; the "re-run" the refusal would send the cutter to
+#           uploads a second artifact and is then refused correctly, with the manual deletion as its only exit). The residue is accepted
+#           and named: a duplicate that exists while the API is unreachable is not caught here, and stays the probe's territory.
+#
+# PAGINATION: one request, `per_page=100`, newest first, repository-wide. The reply's `total_count` is compared with the number of artifacts
+# it carries; where they differ the listing is NOT complete, and then
+#   * a duplicate seen in the part read is still a duplicate (a positive observation does not need the rest of the list), and refuses;
+#   * none seen cannot mean none exist, so it says so in a loud line and does not refuse.
+# The probe's own `per_page=5` is not inherited, and is not changed (it is not this step's).
+#
+# NO MECHANISM IS CLAIMED for the other signature measured at that cut (`Deployment failed, try again later.` on a created deployment
+# with a resolved artifact): D6 refuses a KNOWN condition, and E-133's lesson is that the offered explanations were each refuted.
+#
+# The API call is `gh api ...`, so a test puts a `gh` of its own first on PATH and the decision below is exercised on checked-in fixtures
+# (.github/scripts/fixtures/pages-duplicate-refusal/); the call itself is exercised only in CI.
+#
+# Reads: GITHUB_RUN_ID GITHUB_REPOSITORY (set by Actions) and GH_TOKEN (`permissions: actions: read` suffices; nothing here writes or deletes).
+set +e
+
+cannot_answer() {
+  echo "::warning::pages duplicate-artifact check could NOT answer ($1); it is NOT refusing, and does NOT mean there is no duplicate. deploy-pages will do what it would have done without this step. A duplicate that exists now is not caught by this step -- see the artifact listing the probe steps print."
+  exit 0
+}
+
+run="${GITHUB_RUN_ID:-}"
+repo="${GITHUB_REPOSITORY:-}"
+[ -n "$run" ] && [ -n "$repo" ] || cannot_answer "GITHUB_RUN_ID or GITHUB_REPOSITORY is not set"
+command -v jq >/dev/null 2>&1 || cannot_answer "jq is not available"
+
+echo "== pages duplicate-artifact check (E-172) run=$run"
+# stderr is kept APART from the reply: a notice `gh` prints there (an upgrade hint, a deprecation) must not turn a valid listing into
+# something that cannot be read -- that would hide a real duplicate behind a warning.
+errf="$(mktemp 2>/dev/null)" || errf=/dev/null
+reply="$(timeout 60 gh api "repos/${repo}/actions/artifacts?name=github-pages&per_page=100" 2>"$errf")"
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  why="$(head -c 300 "$errf" 2>/dev/null | tr '\n' ' ')"
+  [ "$errf" = /dev/null ] || rm -f "$errf"
+  cannot_answer "gh api exited $rc: ${why:-no message}"
+fi
+[ "$errf" = /dev/null ] || rm -f "$errf"
+
+total="$(printf '%s' "$reply" | jq -er '.total_count' 2>/dev/null)" || cannot_answer "the reply has no total_count (not the artifact listing)"
+listed="$(printf '%s' "$reply" | jq -er '.artifacts | length' 2>/dev/null)" || cannot_answer "the reply has no artifacts array"
+
+# Unexpired (`expired` is exactly false), named github-pages, belonging to THIS run (any attempt: the run id is the same across attempts).
+mine="$(printf '%s' "$reply" | jq -r --arg run "$run" '
+  .artifacts[]
+  | select(.name == "github-pages" and .expired == false and ((.workflow_run.id // "none") | tostring) == $run)
+  | "  id=\(.id) created=\(.created_at) size=\(.size_in_bytes) expired=\(.expired) run=\(.workflow_run.id)"' 2>/dev/null)"
+[ $? -eq 0 ] || cannot_answer "the artifact listing could not be read"
+count=0
+[ -n "$mine" ] && count="$(printf '%s\n' "$mine" | wc -l | tr -d ' ')"
+complete=yes
+[ "$total" -gt "$listed" ] 2>/dev/null && complete=no
+
+if [ "$count" -ge 2 ]; then
+  ids="$(printf '%s\n' "$mine" | sed 's/^  id=\([0-9]*\) .*/\1/' | paste -sd, -)"
+  echo "::error::This run (${run}) has ${count} unexpired artifacts named github-pages (ids ${ids}); deploy-pages refuses a run with more than one. Delete them, then re-run THIS job. Re-running without deleting them fails the same way, and dispatching the workflow again deploys nothing (ci-pages is skipped on workflow_dispatch)."
+  echo "Artifacts of this run, newest listing first:"
+  echo "$mine"
+  [ "$complete" = no ] && echo "(the listing read is not complete -- total_count=${total}, listed=${listed} -- so there may be more than these)"
+  echo
+  echo "Why: a job re-run and a 'Re-run all jobs' are both new attempts of the SAME run, and the earlier attempt's artifact is still retained (observed unexpired for at least 12 h 54 m)."
+  echo "To remove them: Actions -> run ${run} -> Artifacts, or, once per id above:"
+  echo "  gh api -X DELETE repos/${repo}/actions/artifacts/<id>"
+  echo "Deleting is a deliberate act this workflow cannot do for you (it holds actions: read only, by design); record that you did it and which ids."
+  echo "Register entry: E-172 (rfcs/ERRATA.md); the row: docs/src/releasing/v1-limitations.md."
+  exit 1
+fi
+
+if [ "$complete" = no ]; then
+  echo "::warning::pages duplicate-artifact check: the listing is NOT complete (total_count=${total}, listed=${listed}); this run's artifacts seen: ${count}. It cannot show that there is no duplicate, so it says so and does not refuse."
+  exit 0
+fi
+echo "ok: ${count} unexpired github-pages artifact(s) for run ${run}; listing complete (${listed} of ${total}). Not a duplicate."
+exit 0
