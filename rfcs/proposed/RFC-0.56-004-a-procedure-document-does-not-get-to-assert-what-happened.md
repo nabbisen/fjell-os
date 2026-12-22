@@ -62,10 +62,22 @@ of the release checklist gets a row: the release at which it was last exercised,
 **in-tree locator**. The prose links to the table and stops restating it. A step never run has a row that
 says so, and so cannot quietly become a past-tense claim.
 
-**D2 — Locators are only the kinds a gate can resolve offline.** A release record path plus a heading in
-it; a file path; an errata id. **No network and no phrase matching** — the Releases' asset counts that
-caught item 1 came from an authenticated API call, which a Gate-12 subcheck must not depend on, so what the
-gate verifies is that the cited evidence exists in the tree, not that GitHub agrees.
+**D2 — Locators are only the kinds a gate can resolve offline, and each kind resolves through the
+definition the project already has.** A release record path plus a heading in it; a file path; an errata id.
+**No network and no phrase matching** — the Releases' asset counts that caught item 1 came from an
+authenticated API call, which a Gate-12 subcheck must not depend on, so what the gate verifies is that the
+cited evidence exists in the tree, not that GitHub agrees. **The path half of a locator resolves through
+`citation.rs`** — RFC-0.33-004 D4, E-052, whose own documentation calls it the one definition of *"what a
+citation in a document may look like"* and which `standards-mapping` and `evidence` already share — and an
+errata id resolves through `errata::parse_summary_rows`, the single live-status parser the register's own
+header names. Only the heading half is this line's own work: a read of the file the path resolved to.
+
+*Revised 2026-12-22, at the owner's instruction to verify the open items against the design bar. D2 as first
+written named its locator kinds and named neither module, which would have given the tree a **third**
+resolver for one question — what E-030 and E-037 warn against, and a risk the 0.56 schedule document raised
+about this RFC's family and then left as a note rather than resolving. Neither this RFC nor RFC-0.56-002
+mentioned `citation.rs` once. The decision D2 serves is unchanged; what changed is that it now says which
+existing definition it uses.*
 
 **D3 — The population is derived, not typed.** The rows are the checklist's own numbered steps, so adding a
 step adds a row with no answer and the subcheck is **red until it is answered**. This is `exit_criteria`'s

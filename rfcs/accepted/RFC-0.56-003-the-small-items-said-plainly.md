@@ -5,10 +5,13 @@
 **Ships in:** 0.56
 **Written:** 2026-12-07, in the 0.55 line, at `3f968f5`
 **Author:** continuing RFC-0.55-002's shape — the architect
-**Errata:** **Item B's defect is not filed.** Whether it is, and at what status, is the owner's: `OPEN`
-re-blocks a tag through Gate 7, and `ACCEPTED` is the owner's alone. The architect caused its second
-occurrence by following the published remedy, so the architect is not the right party to choose its status
-unseen.
+**Errata:** **Item B's defect is now filed as E-172** (2026-12-22, at `OPEN`), and Item B is its remedy.
+`ACCEPTED` remains the owner's alone and would remove the tag-blocking pressure deliberately. *Amended
+2026-12-22: this field read "Item B's defect is not filed. Whether it is, and at what status, is the
+owner's." The conflict of interest it names is real — the architect caused the second occurrence by
+following the published remedy — but it covers the **status word**, which `OPEN` leaves untouched, not
+whether an entry exists. Extending it to filing was the architect's own invention and cost fifteen days of
+a live wrong instruction with nothing in the register pointing at it; see E-172's own entry.*
 
 **Context, not a claim.** **E-133** — whose register status is final, recorded there as *two misdiagnoses,
 not a solved problem* — is adjacent and **is not this**: a different signature and a different mechanism,

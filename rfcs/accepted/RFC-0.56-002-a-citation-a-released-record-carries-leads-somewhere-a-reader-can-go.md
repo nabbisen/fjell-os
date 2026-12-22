@@ -182,3 +182,41 @@ those are the two this milestone's own work falsified and mitigated.
 **Acceptance, in addition to the five above.** A mutation that rewrites a live `expected-markers.txt` line
 leaves a promoted citation resolving — and the same mutation is still RED for an `Accepted` RFC citing the
 live file, so the distinction is shown and not asserted.
+
+---
+
+## Amendment 2 — 2026-12-22, at the owner's instruction to verify the open items against the design bar: this RFC never named the module that already answers its title
+
+*Appended and dated. D1-D6 are unchanged and nothing is withdrawn or narrowed. This amendment names a
+constraint on the implementation; it is the architect's and the owner may overrule it.*
+
+**A2-1. There is already one definition of what a citation in a document may look like, and this RFC does
+not mention it.** `tools/fjell-consistency-check/src/citation.rs` was written for **RFC-0.33-004 D4**
+(**E-052**) and its own documentation states its purpose: *"Two subchecks, each its own instrument, share
+this one small function rather than each carrying a copy of the rule."* `standards-mapping` and `evidence`
+resolve through it today. Measured 2026-12-22, **on the text above this amendment**: this RFC — titled *a
+citation a released record carries leads somewhere a reader can go* — carried **zero** mentions of
+`citation.rs`, `citation::`, `E-052` or RFC-0.33-004, and RFC-0.56-004 carried none either, while its D2
+defined locator kinds of its own. (This amendment is itself the first mention, so the figure is of the text
+it was taken from and not of the file as it now stands.)
+
+**A2-2. The milestone was on course to hold three resolvers for one question.** `citation.rs` answers *does
+this path exist on disk*. D3's published-tree rule needs a stricter answer — a `.gitignore`d file exists on
+disk and is not in the published tree — and `published_in` answers it by asking git. Those two are a genuine
+strengthening and not a duplicate, **but nothing reconciles them**: a `standards-mapping` citation to an
+ignored path still passes the weaker test. Add RFC-0.56-004's D2 vocabulary and the count is three. The 0.56
+schedule document raised this family risk on 2026-12-08 — *"solving it in three vehicles across two
+milestones is what E-030 and E-037 warn against"* — and left it as a note for the owner instead of resolving
+it, which is the defect this amendment corrects.
+
+**A2-3. The constraint on this line's implementation.** D1, D3 and D6 resolve a citation **through
+`citation.rs`**, extending that module where a new kind is needed, and the published-tree test becomes part
+of what it offers rather than a second resolver beside it — so the stricter answer is available to every
+subcheck that resolves a citation, not only to the one that asked for it. No new module parses a citation,
+and the handoff for this line states which function each decision calls. RFC-0.56-004's D2 was revised the
+same day to name the same module.
+
+**A2-4. What this amendment does not claim.** It does not say the two existing resolvers disagree today on
+any live citation; that was not measured, and a sweep for an ignored path cited by `standards-mapping` is
+the implementation's first task, not this amendment's. It settles which module the work extends, which is
+all a handoff needs to stop a third from appearing.

@@ -11953,6 +11953,65 @@ which is history removes the disagreement instead of detecting it, and needs no 
   entry: section 4's margin reserved, the indent rule derived rather than typed, the real document still
   parsing to thirteen items, and a mutation table showing each of the four measured spellings RED by name.
 
+## E-172 — the published remedy for a failed Pages deploy cannot work, and following it at the 0.55.0 cut produced a second failure
+
+- **RFC:** none — a published document. The Pages row of `docs/src/releasing/v1-limitations.md`
+  (lines 1834-1849 at `e17c6ad`), whose closing sentence instructs a cutter what to do.
+- **Filed:** 2026-12-22, by the architect, on the owner's instruction to verify the open items against the
+  project's design bar. **Measured 2026-12-07 at the 0.55.0 cut and left unfiled for fifteen days** — the
+  reason, and its retraction, are below.
+- **The mechanism.** The published row says the remedy is to *"re-run the job and record that it did"*.
+  Measured from run `47737872383`'s own logs on 2026-12-07 (`gh api --allow-escape-sequences`; without that
+  flag the endpoint emits zero bytes and exits 1, so a grep over it returns a clean no-hit): attempt 1
+  failed with a signature the row does not describe — `Found 6 artifact(s)`, artifact `16025318186`
+  resolved, `Created deployment` at `03:15:11Z`, then `Deployment failed, try again later.` at `03:15:17Z`.
+  **Attempt 2, the re-run the row prescribes, failed on a condition the row does not mention:** *"Multiple
+  artifacts named `github-pages` were unexpectedly found for this workflow run. Artifact count is 2."* A job
+  re-run and a *Re-run all jobs* are both new attempts of the **same run**, so each inherits the prior
+  attempt's retained artifact and meets the same refusal. Retention outlasts a working session: an artifact
+  created `2026-12-06T15:03:37Z` was still `expired=false` at `2026-12-07T03:58:00Z`, **at least 12 h 54 m**.
+  A re-dispatch is not an escape either — `.github/workflows/ci.yml:242` guards `ci-pages` with
+  `github.event_name != 'workflow_dispatch'`, so a dispatched run goes green **without deploying the
+  documentation**. Attempt 3 succeeded only once both retained artifacts were deleted (`Found 43
+  artifact(s)`). **So the only remedy that works at a cut is: delete the run's retained `github-pages`
+  artifacts, then re-run the job.**
+- **This is not E-133**, whose status is final and whose signature is `Found 0 artifact(s)` with no
+  mechanism claimed. Different signature, different mechanism, and E-133's own remedy sentence is the one
+  measured here to fail. The two are adjacent and must not be merged: E-133 records an unexplained
+  intermittent failure; this entry records a **verified** condition with a known remedy.
+- **The direction of the error is the worst available.** This is not a stale figure on a page a reader
+  misreads — it is an instruction in the document a cutter **follows**, in the section that tells them what
+  a release costs. The architect followed it at the 0.55.0 cut and caused the second failure, then deleted
+  two artifacts where one had been authorised, because deleting one would have left a pair
+  (`releases/0.55.0.md` records both). It fails *"APIs and UI/UX for users not to be confused or
+  misunderstand"* as directly as a published document can.
+- **The evidence was printed and nothing could act on it.** `.github/scripts/pages-artifact-probe.sh` is
+  read-only, `continue-on-error`, and exits 0 whatever happens, deliberately. At attempt 2 its **run-scoped**
+  query listed one `github-pages` artifact; the **repository-wide** query listed both, each carrying this
+  run's id. The run-scoped endpoint and `deploy-pages` disagree about what belongs to a run, and only the
+  repository-wide query can predict the refusal.
+- **Why it was unfiled for fifteen days, and the retraction.** RFC-0.56-003's header reserved to the owner
+  *"whether it is [filed], and at what status"*, on the ground that the architect caused the second
+  occurrence by following the published remedy and so is not the right party to choose its status unseen.
+  **The conflict of interest is real and covers the status word only.** `ACCEPTED` would remove the
+  tag-blocking pressure and is the owner's alone; `OPEN` is the register's default and removes no option
+  from anyone. Extending that reservation to *whether an entry exists at all* was the architect's own
+  invention, and its cost was fifteen days in which a measured, live, wrong instruction stayed published
+  with nothing in the register pointing at it — while eight entries filed at `OPEN` in the same period were
+  routine architect work, **E-171** of 2026-12-22 among them. **The filing half is retracted and done here;
+  the status half stands and is still the owner's.**
+- **The remedy is already decided and accepted.** **RFC-0.56-003 Item B**, accepted 2026-12-08: **D5**
+  replaces the row — fix forward, not annotate — so it names both signatures, the verified mechanism, the
+  retention measurement, that a re-dispatch does not deploy, and the remedy that works; **D6** has
+  `ci-pages` refuse the known condition by name through the repository-wide query, leaving E-133's probe
+  untouched because evidence-gathering and refusal are two roles; **D7** refuses `actions: write`, so the
+  workflow cannot delete evidence and the deletion stays a deliberate recorded act; **D8** writes the
+  architect's own error where the next cutter reads it.
+- **Status: OPEN**, tracked by **RFC-0.56-003**, whose Item B is its remedy. Resolved by code and by the
+  corrected row, not by this entry. `OPEN` re-blocks a tag through Gate 7 until Item B lands, which is the
+  pressure this class should have had since 2026-12-07; moving it to `ACCEPTED` is the owner's alone and
+  would remove that pressure deliberately.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12166,3 +12225,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-169 **a gate's own test built its fixture from the live workspace version, so it was green on every tree except the one a cut stands on** — `release_records_gate.rs`'s `scratch` builder looked up `releases/<live workspace version>.md` and that version's CHANGELOG section and copied every real record, so it passed on an ordinary tree, failed `test-all --no-qemu` on a tree with the version bumped and the record not yet written (where a cut stands for the whole of it), and would have run against a duplicate of the real record once written; and because every real record was copied, a candidate record at or above the floor lacking its `**Cut review:**` line would have turned the **host tiers** red beside Gate 12, against RFC-0.55-005's D-R9. **The class:** a fixture read from the live tree is not hermetic, and the state it cannot survive is the state the thing under test exists for — the field is only ever asked of a record at a cut, and its test was the one test that could not be run at a cut. Found and fixed by the implementer at the first cut that ran through it, reported as the first item of their candidate review request. Fixed in `c20d6e7`: a fixed fictitious version from a released source record, copying only records below the floor, with the reason at the constants | 0.55 | CLOSED |
 | E-170 **a released RFC's evidence citation names a line of a re-recordable artefact, so a later line's routine marker re-record falsifies it** — a `marker:<profile>:<line>` citation resolves by **exact full-line match** against `tests/qemu/artifacts/<profile>/expected-markers.txt` (`rfc_evidence.rs:470`; no prefix form exists), and those files are tracked **derived** artefacts that `test-all` rewrites in place. Any line that legitimately changes what a tier prints therefore invalidates every citation naming a changed line, **including citations in released RFCs**. RFC-0.55-001 (Implemented, 0.55.0) cited `marker:boot-control:M6: boot-control: selected mirror A (generation 1)`; RFC-0.55-003's per-boot write-backs make the tier's second boot select at generation 3, and the citation stopped resolving at `e35d67a`. **46** marker citations across 27 evidenced RFCs are exposed (the subcheck's own count). The gate firing is correct; what is wrong is that the only repair is to edit a released document, so a historical record is asked to track the current tree. Found by the implementer, who refused to make that edit and escalated it. Repaired for this one citation — moved to `(generation 3)`, with **RFC-0.55-001 Amendment 3** recording what it read at 0.55.0 and why it moved — and **not** repaired as a class. Remedy recommended as an amendment to **RFC-0.56-002**, whose D1 already rules on citations that must resolve, and left to the owner. **That recommendation is retracted 2026-12-08:** the project decided this at **0.27** and built the tool — `evidence promote` commits a serial log to `tests/evidence/<rfc-id>/` with provenance precisely *"because a document cited it"*, and `tests/evidence/README.md` names the overwriting this entry rediscovered. The real defect is **two mechanisms for one purpose with the gate reading the fragile one**: promoted logs exist for six RFCs, all from 0.27-0.28 and **none cited by any `**Evidence:**` field**, while `rfc-evidence` (0.45) resolves 49 marker citations against the overwritable file. There was no design question for the owner and asking them to arbitrate it was the architect asking them to rule on his own invention. Remedy written as **D6 of RFC-0.56-002** (Amendment 1): a marker citation of an `Implemented` RFC resolves against a promoted log, keeping line-level checking, since a bare `file:` citation would only prove the log non-empty | RFC-0.56-002 | OPEN |
 | E-171 **the parse that holds every release record to section 4's items reads that list from prose, so a fourteenth item written any other way is unread** — `required_evidence::items_of_handoff` reads section 4's population as left-margin `N. ` lines, guarded by an enumeration of three spellings (`required_evidence.rs:115`); measured at `999949a`, a fourteenth item written `(14) ...`, `#14 ...`, as a table row, or `Item 14: ...` each leave the gate printing *"section 4 lists 13 items"* while the control `14. ...` reads 14, so every record from the `0.56.0` floor would be held to one item fewer and pass. One-sided and silent, in the instrument built because nine records silently omitted item 9. Stated in the PASS line before it was filed here; the round-2 ruling that said no pattern could reach the bound was the architect's and is retracted — each of the four narrow rules collides with 0 of section 4's 77 body lines | RFC-0.57-003 | OPEN |
+| E-172 **the published remedy for a failed Pages deploy cannot work, and following it at the 0.55.0 cut produced a second failure** — `v1-limitations.md`'s Pages row tells a cutter to *"re-run the job"*; measured from run `47737872383`'s own logs, a job re-run is another attempt of the same run and fails with *"Multiple artifacts named `github-pages` were unexpectedly found"* while the prior attempt's artifact is retained (at least 12 h 54 m observed), and a re-dispatch goes green without deploying at all (`ci.yml:242`). The only remedy that works is to delete the run's retained artifacts first. Not E-133: different signature, verified mechanism. Measured 2026-12-07 and left unfiled for fifteen days because the architect extended a conflict-of-interest reservation over the **status** word to cover **filing** as well; that half is retracted here | RFC-0.56-003 | OPEN |
