@@ -1,7 +1,7 @@
 # RFC-0.54-001: The boot reads the store before it formats it — and a store it cannot read is not formatted at all
 
 **Status:** Implemented (0.54.0) — accepted 2026-12-03
-**Evidence:** file:crates/formats/fjell-store-format/src/lib.rs, file:crates/services/fjell-init/src/main.rs, file:crates/services/fjell-storaged/src/main.rs, file:tests/qemu/profiles/store.toml, marker:store:NEG:STORE:VALID_PREFIX_RECOVERED:PASS
+**Evidence:** file:crates/formats/fjell-store-format/src/lib.rs, file:crates/services/fjell-init/src/main.rs, file:crates/services/fjell-storaged/src/main.rs, file:tests/qemu/profiles/store.toml, evidence:RFC-0.54-001/store:NEG:STORE:VALID_PREFIX_RECOVERED:PASS
 **Milestone:** 0.54
 **Tracks.** Scope `.git-exclude/handoff/scope-0.54.md` line 1 (a)–(e), authorised 2026-12-03. Closes **E-149** and **E-150**, both ACCEPTED at 0.53 as rows 34 and 35 of `v1-limitations.md`. **D1 is the owner's ruling, made 2026-12-03**, not a recommendation this RFC is still asking for.
 **Errata:** closes E-149, E-150 and E-153 if its requirements are met.
@@ -443,3 +443,31 @@ clear it, and only a formatting boot proves the block path.
 *Implemented* at the cut, by `cargo xtask rfc promote`, which is also where the release record,
 `v1-readiness.md`'s next re-taking and the CHANGELOG entry are written — each from instruments re-run
 at that commit rather than from this review's figures.
+
+---
+
+## Amendment 3 — 2026-12-23, RFC-0.56-006 stage 1: 1 evidence citation moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A3-1. What changed.** 1 citation, from `marker:<profile>:<line>` to
+`evidence:RFC-0.54-001/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `store` | `NEG:STORE:VALID_PREFIX_RECOVERED:PASS` | `20261214-003519` |
+
+**A3-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A3-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

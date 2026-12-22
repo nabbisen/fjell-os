@@ -1,7 +1,7 @@
 # RFC-0.51-001: A task the system can bring back — the frames, the restart, and the bound, as one design
 
 **Status:** Implemented (0.51.0) — accepted 2026-11-30
-**Evidence:** marker:health-fail:NEG:SVC:FAULTED_TASK_DESTROYED:PASS, marker:task-lifecycle:NEG:TASK:SLOT_REUSED_GENERATION_ADVANCED:PASS, marker:svc:NEG:SVC:TIMEOUT_CHILD_IN_REUSED_SLOT:PASS, file:crates/fjell-kernel/src/task/destroy.rs, file:crates/fjell-task/src/scheduler.rs, test:crates/fjell-cap/src/cspace.rs::a_new_incarnations_grants_are_addressable_by_the_raw_slot_numbers_its_image_uses, test:crates/fjell-task/src/scheduler.rs::forget_removes_a_queued_task_and_clears_current_only_if_it_is_current
+**Evidence:** evidence:RFC-0.51-001/health-fail:NEG:SVC:FAULTED_TASK_DESTROYED:PASS, evidence:RFC-0.51-001/task-lifecycle:NEG:TASK:SLOT_REUSED_GENERATION_ADVANCED:PASS, evidence:RFC-0.51-001/svc:NEG:SVC:TIMEOUT_CHILD_IN_REUSED_SLOT:PASS, file:crates/fjell-kernel/src/task/destroy.rs, file:crates/fjell-task/src/scheduler.rs, test:crates/fjell-cap/src/cspace.rs::a_new_incarnations_grants_are_addressable_by_the_raw_slot_numbers_its_image_uses, test:crates/fjell-task/src/scheduler.rs::forget_removes_a_queued_task_and_clears_current_only_if_it_is_current
 **Milestone:** 0.51
 **Tracks.** Handoff line 1 (`.git-exclude/handoff/handoff-0.51.md`); RFC-0.49-001 **D4** (the page-table frames it deferred) and **D6** (the quota it declined *"until a third `TaskCreate` holder exists"*).
 **Errata:** none filed by this RFC. Findings 2 and 4 are E-014-class (a model of a mechanism that nothing exercises; an identity that nothing reads) — whether either is an entry is the architect's.
@@ -177,3 +177,33 @@ git grep -n "set_current(" -- crates/fjell-kernel/src                           
 
 **No drain — because no sender can enter the window; and the window is also sub-millisecond.** *In that order, on purpose:* a drain is needed when something can *enter* the window, and nothing in this tree re-resolves a service's endpoint across a restart (the only restarted service is the `svc-fault` fixture, and no client of it exists). The measured figure — **258,300–504,900 ns over nine restarts in three boots, a lower bound, host-dependent, printed not pinned** — tells only that the window is not seconds; it is **not** the reason, and it must not become one: stated as a threshold, the next reader would revisit it when a host gets slower rather than when a re-resolving sender appears. **The trigger for revisiting D13 is a real sender that re-resolves the endpoint across a restart — not a number.** **No re-resolving sender is built to observe the consequence**: that would be a fixture invented to satisfy a test, proving only itself. *Which boots I read and which I inferred, for the "no cooldown wait occurred" sentence above:* the **third** boot's log was read directly (no cooldown refusal in it); the **first two** boots' logs were overwritten by the next run, so for those the evidence is the numbers (a deferred restart waits up to 10 ms; the largest figure is 0.5 ms).
 
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 3 evidence citations moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 3 citations, from `marker:<profile>:<line>` to
+`evidence:RFC-0.51-001/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `health-fail` | `NEG:SVC:FAULTED_TASK_DESTROYED:PASS` | `20261214-001851` |
+| `task-lifecycle` | `NEG:TASK:SLOT_REUSED_GENERATION_ADVANCED:PASS` | `20261214-004019` |
+| `svc` | `NEG:SVC:TIMEOUT_CHILD_IN_REUSED_SLOT:PASS` | `20261214-003849` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

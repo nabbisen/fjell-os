@@ -1,7 +1,7 @@
 # RFC-0.46-002: An installer derives a capability it holds; it does not fabricate one from an integer
 
 **Status:** Implemented (0.46.0) — accepted 2026-11-21
-**Evidence:** marker:policy:NEG:POLICY:GRANT_INSTALLS_USABLE_CAP:PASS, marker:policy:NEG:POLICY:GRANT_REVOKE_KILLS_CAP:PASS, syscall:CapInstall, test:crates/fjell-cap/src/install.rs::rights_the_source_does_not_hold_are_refused_even_inside_the_envelope
+**Evidence:** evidence:RFC-0.46-002/policy:NEG:POLICY:GRANT_INSTALLS_USABLE_CAP:PASS, evidence:RFC-0.46-002/policy:NEG:POLICY:GRANT_REVOKE_KILLS_CAP:PASS, syscall:CapInstall, test:crates/fjell-cap/src/install.rs::rights_the_source_does_not_hold_are_refused_even_inside_the_envelope
 **Milestone:** 0.46
 **Tracks.** The first of the three places 0.45 put cap-broker inside the kernel's trust boundary: *"install
 a capability to object N"* is accepted without the kernel asking whether the broker holds anything on N.
@@ -182,3 +182,32 @@ would be worse than either, because it would refuse every grant.
   receive what; the table says what the broker holds. **0.46 small item C's subcheck then compares the
   two** — the comparer that makes keeping them separate safe.
 * **002 remains the droppable line.** If dropped: say so, and the architect moves row 26's schedule.
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 2 evidence citations moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 2 citations, from `marker:<profile>:<line>` to
+`evidence:RFC-0.46-002/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `policy` | `NEG:POLICY:GRANT_INSTALLS_USABLE_CAP:PASS` | `20261214-002715` |
+| `policy` | `NEG:POLICY:GRANT_REVOKE_KILLS_CAP:PASS` | `20261214-002715` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

@@ -1,7 +1,7 @@
 # RFC-0.46-001: Lease slots are recycled, and the proof says why that is safe
 
 **Status:** Implemented (0.46.0) — accepted 2026-11-21
-**Evidence:** marker:policy:NEG:LEASE:SLOTS_RECYCLED:PASS, marker:policy:NEG:LEASE:STALE_BINDING_STAYS_REVOKED:PASS, marker:policy:NEG:LEASE:OWNER_QUOTA_ENFORCED:PASS, marker:policy:NEG:POLICY:ABANDON_LOOP_BOUNDED:PASS, test:crates/fjell-cap/tests/lease_conformance.rs::recycled_slot_is_not_its_predecessor_for_any_new_epoch, file:verification/verus/lease/lease_epoch.rs
+**Evidence:** evidence:RFC-0.46-001/policy:NEG:LEASE:SLOTS_RECYCLED:PASS, evidence:RFC-0.46-001/policy:NEG:LEASE:STALE_BINDING_STAYS_REVOKED:PASS, evidence:RFC-0.46-001/policy:NEG:LEASE:OWNER_QUOTA_ENFORCED:PASS, evidence:RFC-0.46-001/policy:NEG:POLICY:ABANDON_LOOP_BOUNDED:PASS, test:crates/fjell-cap/tests/lease_conformance.rs::recycled_slot_is_not_its_predecessor_for_any_new_epoch, file:verification/verus/lease/lease_epoch.rs
 **Milestone:** 0.46
 **Tracks.** **E-110** — `MAX_LEASES = 32` slots, never recycled; 0.45 made the limit reachable from a
 production path. Does **not** by itself close the reachable denial of service (see §"A premise this RFC
@@ -197,3 +197,34 @@ mirrored host-side").
 * **E-110 closes on this line only if R-Q and R-R both land.** With recycling alone it does not. The
   erratum's closing condition names both. If R-Q is dropped, E-110 stays ACCEPTED and the RFC says so.
 * The Verus prototype is the feasibility evidence; Gate 10 must come back green on the new obligations.
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 4 evidence citations moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 4 citations, from `marker:<profile>:<line>` to
+`evidence:RFC-0.46-001/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `policy` | `NEG:LEASE:SLOTS_RECYCLED:PASS` | `20261214-002715` |
+| `policy` | `NEG:LEASE:STALE_BINDING_STAYS_REVOKED:PASS` | `20261214-002715` |
+| `policy` | `NEG:LEASE:OWNER_QUOTA_ENFORCED:PASS` | `20261214-002715` |
+| `policy` | `NEG:POLICY:ABANDON_LOOP_BOUNDED:PASS` | `20261214-002715` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

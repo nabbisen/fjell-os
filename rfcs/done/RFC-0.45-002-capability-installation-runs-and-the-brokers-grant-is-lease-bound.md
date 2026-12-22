@@ -1,7 +1,7 @@
 # RFC-0.45-002: Capability installation is made to run — narrowly — and the broker's grant is lease-bound
 
 **Status:** Implemented (0.45.0) — accepted 2026-11-17
-**Evidence:** syscall:CapInstall, marker:policy:NEG:POLICY:GRANT_INSTALLS_USABLE_CAP:PASS, marker:policy:NEG:POLICY:GRANT_REVOKE_KILLS_CAP:PASS, marker:policy:NEG:CAP_INSTALL:WITHOUT_RIGHT_REJECTED:PASS, test:crates/fjell-cap/src/install.rs::the_checks_run_in_the_documented_order
+**Evidence:** syscall:CapInstall, evidence:RFC-0.45-002/policy:NEG:POLICY:GRANT_INSTALLS_USABLE_CAP:PASS, evidence:RFC-0.45-002/policy:NEG:POLICY:GRANT_REVOKE_KILLS_CAP:PASS, evidence:RFC-0.45-002/policy:NEG:CAP_INSTALL:WITHOUT_RIGHT_REJECTED:PASS, test:crates/fjell-cap/src/install.rs::the_checks_run_in_the_documented_order
 **Milestone:** 0.45
 **Tracks.** **E-123** — `rfcs/done/056-…` says `Implemented` and the kernel rejects its primitive.
 **E-011** — narrows it: its live half, the rights validation that has never executed, becomes real.
@@ -204,3 +204,33 @@ exists to be); and the happy path — the installed capability is usable.
 **E-123 was amended in the same review**, because the ten absent links showed its closing conditions
 were necessary and not sufficient: with the grants as they stand, dispatch plus validation refuses
 **every** caller.
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 3 evidence citations moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 3 citations, from `marker:<profile>:<line>` to
+`evidence:RFC-0.45-002/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `policy` | `NEG:POLICY:GRANT_INSTALLS_USABLE_CAP:PASS` | `20261214-002715` |
+| `policy` | `NEG:POLICY:GRANT_REVOKE_KILLS_CAP:PASS` | `20261214-002715` |
+| `policy` | `NEG:CAP_INSTALL:WITHOUT_RIGHT_REJECTED:PASS` | `20261214-002715` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

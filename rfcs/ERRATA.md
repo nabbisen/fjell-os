@@ -11924,6 +11924,20 @@ which is history removes the disagreement instead of detecting it, and needs no 
   RFC-0.56-006's acceptance criteria, not the 2026-12-08 bullet above: criterion 2's count of `marker:`
   citations in `Implemented` RFCs at **0**, with D3 (the refusal at the status transition) and D5 (the
   refusal in `done/`) both in place. Status stays **OPEN** until then.
+- **2026-12-23 — RFC-0.56-006 stage 1 landed, and 2 of the 40 citations could not move.** 20 logs promoted
+  from runs already on disk (no QEMU run), **38 of 40** `marker:` citations repointed across **15** released
+  RFCs, each with a dated amendment; `marker:` 40 → **2**, `evidence:` 9 → **47**, `rfc-evidence` PASS. Two
+  things were found. **First, this entry's own exposure figure was wrong and the tool's was right:** the
+  architect's extractor did not strip the `**Evidence:** ` label before splitting the field, so every
+  citation in first position was invisible to it — seven were, and the "46"/"33" figures quoted in this entry
+  and in RFC-0.56-006 understated the population. **Second, `expected-markers.txt` holds more than console
+  lines** — bare substring fragments, `[exactly 1x]` count assertions and `[absent: …]` absence assertions —
+  so a `marker:` citation established only that *a string is listed among a tier's expectations*, never that
+  a run printed it. The two that remain (`RFC-0.45-001`'s `marker:net:magic=0x74726976`, a fragment, and
+  `RFC-0.50-003`'s `[exactly 1x]` count assertion) are not console lines and cannot be repointed without
+  changing what a released RFC cites, which RFC-0.56-006 D6 forbids. **This entry stays OPEN on those two
+  alone**; RFC-0.56-006's "Stage 1, as executed" names the three ways to settle them and they are the
+  owner's, because each alters what a released document claims.
 
 ## E-171 — the parse that holds every release record to section 4's items reads that list from prose, so a fourteenth item written any other way is unread and every record is held to one item fewer
 

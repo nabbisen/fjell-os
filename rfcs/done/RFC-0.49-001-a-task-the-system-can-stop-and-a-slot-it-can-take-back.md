@@ -1,7 +1,7 @@
 # RFC-0.49-001: A task the system can stop, and a slot it can take back — measured first, designed second
 
 **Status:** Implemented (0.49.0) — accepted 2026-11-26
-**Evidence:** syscall:TaskKill, marker:health-fail:NEG:SVC:FAULTED_TASK_DESTROYED:PASS, marker:health-fail:NEG:SVC:DESTROYED_HANDLE_NAMES_NOTHING:PASS, file:crates/fjell-kernel/src/task/destroy.rs, file:tests/qemu/profiles/task-lifecycle.toml, test:crates/fjell-cap/src/cspace.rs::reset_empties_every_slot_and_bumps_each_generation, test:crates/fjell-cap/src/cspace.rs::a_capability_nobody_granted_is_a_leftover_and_refuses_the_section
+**Evidence:** syscall:TaskKill, evidence:RFC-0.49-001/health-fail:NEG:SVC:FAULTED_TASK_DESTROYED:PASS, evidence:RFC-0.49-001/health-fail:NEG:SVC:DESTROYED_HANDLE_NAMES_NOTHING:PASS, file:crates/fjell-kernel/src/task/destroy.rs, file:tests/qemu/profiles/task-lifecycle.toml, test:crates/fjell-cap/src/cspace.rs::reset_empties_every_slot_and_bumps_each_generation, test:crates/fjell-cap/src/cspace.rs::a_capability_nobody_granted_is_a_leftover_and_refuses_the_section
 **Milestone:** 0.49
 **Tracks.** Handoff line 1 (`.git-exclude/handoff/handoff-0.49.md`): *a task cannot be stopped by anything but itself, and
 every task that stops costs a slot that never returns.* Closes the first of the three syscalls `v1-limitations.md` row 7
@@ -332,3 +332,32 @@ can be stopped and its slot reclaimed, **and nothing restarts it**. Automatic re
   lease — a third fixture exemption; shown in `fjell_cap::task_kill`'s host tests on the exact capability and rights); the explicit
   endpoint/reply-edge purge for an *unbound* waiter; reply-edge purge generally. The kernel crate has no host tests, so the scheduler's
   `remove` is covered by the boot only.
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 2 evidence citations moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 2 citations, from `marker:<profile>:<line>` to
+`evidence:RFC-0.49-001/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `health-fail` | `NEG:SVC:FAULTED_TASK_DESTROYED:PASS` | `20261214-001851` |
+| `health-fail` | `NEG:SVC:DESTROYED_HANDLE_NAMES_NOTHING:PASS` | `20261214-001851` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

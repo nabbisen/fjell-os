@@ -1,7 +1,7 @@
 # RFC-0.49-002: The ABI declares only syscalls the kernel dispatches — `MmioUnmap` built, `DmaShare` decided, the gate made a rule
 
 **Status:** Implemented (0.49.0) — accepted 2026-11-26
-**Evidence:** syscall:MmioUnmap, marker:mmio:NEG:MMIO:UNMAP_OK:PASS, marker:mmio:NEG:MMIO:UNMAP_WITH_ANOTHER_REGIONS_CAPABILITY_REFUSED:PASS, marker:mmio:NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS, test:crates/fjell-frame-alloc/src/mmio_mappings.rs::four_owners_at_their_shares_fill_the_table_and_a_fifth_is_refused_full_not_quota, marker:mmio:NEG:MMIO:MAP_SUCCEEDS_AGAIN_AFTER_UNMAP:PASS, file:crates/fjell-frame-alloc/src/mmio_mappings.rs, file:tests/syscall/expected.toml
+**Evidence:** syscall:MmioUnmap, evidence:RFC-0.49-002/mmio:NEG:MMIO:UNMAP_OK:PASS, evidence:RFC-0.49-002/mmio:NEG:MMIO:UNMAP_WITH_ANOTHER_REGIONS_CAPABILITY_REFUSED:PASS, evidence:RFC-0.49-002/mmio:NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS, test:crates/fjell-frame-alloc/src/mmio_mappings.rs::four_owners_at_their_shares_fill_the_table_and_a_fifth_is_refused_full_not_quota, evidence:RFC-0.49-002/mmio:NEG:MMIO:MAP_SUCCEEDS_AGAIN_AFTER_UNMAP:PASS, file:crates/fjell-frame-alloc/src/mmio_mappings.rs, file:tests/syscall/expected.toml
 **Milestone:** 0.49
 **Tracks.** Handoff line 2 (`.git-exclude/handoff/handoff-0.49.md`): *every declared syscall is dispatched, or it is retired.*
 `v1-limitations.md` row 7 records three declared-and-never-dispatched syscalls; `TaskKill` is RFC-0.49-001's, and this RFC takes
@@ -263,3 +263,34 @@ dated hold is kept, and tested (`CapInstall`-shaped fixtures), because a milesto
 
 **This RFC's `**Evidence:**` line was edited after it was `Implemented`**, by RFC-0.51-002 (E-138), and this section is the record of it so the edit is not silent. *What changed:* the citation `marker:mmio:NEG:MMIO:MAP_REFUSED_WHEN_TABLE_FULL:PASS` was **replaced** by `marker:mmio:NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS` **and** `test:crates/fjell-frame-alloc/src/mmio_mappings.rs::four_owners_at_their_shares_fill_the_table_and_a_fifth_is_refused_full_not_quota`. *Why:* the old marker **no longer exists, by design** — the fixture that printed it filled the *whole* 64-entry table, which let one task starve every other (E-138), so it now stops at its own share (16) and prints the new marker; a stale citation fails `rfc-evidence`. *What the claim it supported is, and that it still holds:* **"a full table refuses the map before any PTE is written"** (Requirement 4 above) — the quota refusal is raised by the same `reserve` step, before the page-table walk, and the host test cited now shows the **table-full** refusal itself (a fifth owner, at the table's bound, is refused `Full`, not `OwnerQuota`). *What was not touched:* this RFC's status (`Implemented (0.49.0)`), its body, and its other citations. *Why it matters that it is recorded:* a settled document edited by a later milestone with nothing in it saying so is the shape E-136 is about.
 
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 4 evidence citations moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 4 citations, from `marker:<profile>:<line>` to
+`evidence:RFC-0.49-002/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `mmio` | `NEG:MMIO:UNMAP_OK:PASS` | `20261214-002221` |
+| `mmio` | `NEG:MMIO:UNMAP_WITH_ANOTHER_REGIONS_CAPABILITY_REFUSED:PASS` | `20261214-002221` |
+| `mmio` | `NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS` | `20261214-002221` |
+| `mmio` | `NEG:MMIO:MAP_SUCCEEDS_AGAIN_AFTER_UNMAP:PASS` | `20261214-002221` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

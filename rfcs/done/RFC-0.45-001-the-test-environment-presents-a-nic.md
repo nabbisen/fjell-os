@@ -1,7 +1,7 @@
 # RFC-0.45-001: The test environment presents a NIC, and the driver reports only what it read
 
 **Status:** Implemented (0.45.0) — accepted 2026-11-17
-**Evidence:** marker:net:magic=0x74726976, marker:net-absent:driver-virtio-net: no virtio-net device found (scanned 8 transports), test:crates/fjell-tools/src/qemu_run.rs::the_loader_rejects_expect_absent_with_no_required_marker
+**Evidence:** marker:net:magic=0x74726976, evidence:RFC-0.45-001/net-absent:driver-virtio-net: no virtio-net device found (scanned 8 transports), test:crates/fjell-tools/src/qemu_run.rs::the_loader_rejects_expect_absent_with_no_required_marker
 **Milestone:** 0.45
 **Tracks.** **E-122** — narrows its foundation half: no test environment has ever presented a network
 device. Follows through on **E-118** (RFC-0.43-003), whose authority list it explicitly neither took
@@ -178,3 +178,36 @@ not write a frame); feature negotiation; interrupts; the per-transport region (n
 * **The three distinct driver lines — found / none-after-a-full-scan / cannot-scan: accepted**, and
   this is the part the architect would have asked for had it not been proposed. "No device found"
   printed when the grant is missing would be **E-118 from the other side**.
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 1 evidence citation moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 1 citation, from `marker:<profile>:<line>` to
+`evidence:RFC-0.45-001/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `net-absent` | `driver-virtio-net: no virtio-net device found (scanned 8 transports)` | `20261214-002545` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.
+
+**A1-4. One citation deliberately did not move, and this RFC still carries it.**
+`marker:net:magic=0x74726976` stays as it is, because the cited text is **not a line of any run**. `magic=0x74726976` is a **substring fragment** that the tier matches inside a longer console line — the run prints `driver-virtio-net: found virtio-mmio device id=1 at slot 6 magic=0x74726976`. Repointing it at the promoted log would mean changing **what this RFC cites**, not merely where that citation is read from. It is therefore still exposed to E-170, which stays
+`OPEN`; how an assertion-shaped marker should be cited is referred to RFC-0.56-006 and is the
+owner's to settle. Recorded here rather than resolved quietly.

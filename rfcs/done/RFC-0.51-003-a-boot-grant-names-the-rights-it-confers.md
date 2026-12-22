@@ -1,7 +1,7 @@
 # RFC-0.51-003: A boot grant names the rights it confers — nineteen sites, no default set
 
 **Status:** Implemented (0.51.0) — accepted 2026-11-30
-**Evidence:** file:tools/fjell-consistency-check/src/capability_topology.rs, file:crates/fjell-kernel/src/task/spawn.rs, marker:health-fail:NEG:SVC:FAULTED_TASK_DESTROYED:PASS
+**Evidence:** file:tools/fjell-consistency-check/src/capability_topology.rs, file:crates/fjell-kernel/src/task/spawn.rs, evidence:RFC-0.51-003/health-fail:NEG:SVC:FAULTED_TASK_DESTROYED:PASS
 **Milestone:** 0.51
 **Tracks.** Handoff line 3 (`.git-exclude/handoff/handoff-0.51.md`); deferred at 0.47, 0.48, 0.49 and 0.50. **`DELEGATE_ONLY` is decided here (D6), not deferred a fifth time** — and the decision is *not* the one the handoff guessed, for a reason I tested.
 **Errata:** none filed by this RFC.
@@ -155,3 +155,31 @@ sed -n '160,180p' crates/fjell-cap/src/install.rs                               
 
 **What it does not do.** *Checked* means *named in a funnel call's arguments*; a check made some other way (a bit-mask test written out by hand) would read as unchecked and surface as a grant finding, **which is the safe direction** (a false finding costs a look; a false pass would hide a right). The principals are `services/` and `drivers/`; a task-image crate elsewhere would not be read — none exists today, and the gate prints how many files it read so a new location shows as a count that did not move. The `IRQ_UNBIND` change touched kernel source, so `uart-rx` (the profile that exercises that driver) was run — and passed — and the prebuilts are bit-identical.
 
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 1 evidence citation moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 1 citation, from `marker:<profile>:<line>` to
+`evidence:RFC-0.51-003/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `health-fail` | `NEG:SVC:FAULTED_TASK_DESTROYED:PASS` | `20261214-001851` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

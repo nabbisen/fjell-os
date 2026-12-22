@@ -1,7 +1,7 @@
 # RFC-0.50-003: A driver gives back the device memory it does not use — and `storaged`'s scan says what it does
 
 **Status:** Implemented (0.50.0) — accepted 2026-11-27
-**Evidence:** syscall:MmioUnmap, marker:transport-order:kernel: MMIO unmap: 1 page(s) of region 3 at 0x70000000 from task    [exactly 1x], marker:transport-order:TEST:M8:PASS, marker:mmio:NEG:MMIO:UNMAP_OK:PASS, file:crates/services/fjell-storaged/src/main.rs
+**Evidence:** syscall:MmioUnmap, marker:transport-order:kernel: MMIO unmap: 1 page(s) of region 3 at 0x70000000 from task    [exactly 1x], evidence:RFC-0.50-003/transport-order:TEST:M8:PASS, evidence:RFC-0.50-003/mmio:NEG:MMIO:UNMAP_OK:PASS, file:crates/services/fjell-storaged/src/main.rs
 **Milestone:** 0.50
 **Tracks.** Handoff line 3 (`.git-exclude/handoff/handoff-0.50.md`); the follow-up named by `crates/fjell-frame-alloc/src/mmio_mappings.rs:21`–`:22` (*"Having those drivers unmap the transports they do not use is now possible and is a follow-up, not this line."*).
 **Errata:** none filed by this RFC. Finding 2 (a comment contradicted by the loop beside it, and a constant the crate-level `allow(dead_code)` hides) is the E-014 class in one function; whether it is an entry is the architect's.
@@ -144,3 +144,37 @@ for fn in $(/usr/bin/grep -o -E '^pub fn sys_[a-z0-9_]+' crates/fjell-syscall/sr
 * **`pre_blk_args` and the prebuilts:** exactly **one** prebuilt changed (`fjell-storaged.bin`), baseline re-recorded in the same commit, numstat 1/1; two-build `repro-check` PASS (34), `--skip-build` against the baseline PASS (33). `crates/fjell-os/README.md`'s tier figure (37 → **38**) moved with the new gated profile; it is derived and a test said so.
 * **A defect of mine from 0.49, found by measuring, not fixed here:** the instrumented *baseline* `net` boot had `driver-virtio-net` report `cannot scan the virtio-mmio region (read 5 of 8 transports, last error code -30)` — **`NoMemory`, the mapping table full**. `neg-test`'s capacity fixture (which I wrote at 0.49 stage 2) fills the whole 64-entry table without yielding while production drivers are still scanning, on one hart under a timer: a driver that maps during the window is refused. **`storaged`'s scan has the same exposure** (a refused map is counted *unmappable* and the scan carries on; if it were refused on blk's own transport the result is `storaged: no blk` and a failed boot). It has not flaked in `test-all` or in any run in this stage — it needs the timer to land inside the fill — but it is a real race between a negative-test scenario and production services, introduced by my fixture, and it **appeared once, in the instrumented baseline `net` boot** (extra `kprintln`s inside the syscalls shift timing; one boot is an observation, not a rate). Not fixed: the fixture must prove `NoMemory` surfaces at the bound, and ordering it after the drivers settle is `init`'s sequencing, not this line's. **Banked for 0.51, with the instrumented log lines as the evidence.** The change here reduces what `storaged` holds (8 → 1) and does not touch the window.
 * **Not done:** `driver-virtio-net` (D1); adoption as a rule (D6, **not 0.50**). The census stands: nine wrappers with no production caller, **`DmaRevoke` the one to look at first** (the architect's note), in the 0.51 bank.
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 2 evidence citations moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 2 citations, from `marker:<profile>:<line>` to
+`evidence:RFC-0.50-003/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `transport-order` | `TEST:M8:PASS` | `20261214-004149` |
+| `mmio` | `NEG:MMIO:UNMAP_OK:PASS` | `20261214-002221` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.
+
+**A1-4. One citation deliberately did not move, and this RFC still carries it.**
+`marker:transport-order:kernel: MMIO unmap: 1 page(s) of region 3 at 0x70000000 from task    [exactly 1x]` stays as it is, because the cited text is **not a line of any run**. It is a **count assertion** — `[exactly 1x]` is the marker file's own grammar, not console output — and the text before it is a *prefix* of the real lines, which continue `… from task 13; allocator free frames 30589 -> 30589 (unchanged)`. The "exactly once" claim is enforced by the tier's own verification, never by this citation. Repointing it would mean changing **what this RFC cites**. It is therefore still exposed to E-170, which stays
+`OPEN`; how an assertion-shaped marker should be cited is referred to RFC-0.56-006 and is the
+owner's to settle. Recorded here rather than resolved quietly.

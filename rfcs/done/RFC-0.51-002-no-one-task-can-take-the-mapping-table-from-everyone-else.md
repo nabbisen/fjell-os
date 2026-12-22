@@ -1,7 +1,7 @@
 # RFC-0.51-002: No one task can take the mapping table from everyone else — a per-owner quota with its own refusal
 
 **Status:** Implemented (0.51.0) — accepted 2026-11-30
-**Evidence:** marker:mmio:NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS, marker:mmio:NEG:MMIO:PEER_COMPLETED_WHILE_OWNER_AT_QUOTA:PASS, file:crates/fjell-frame-alloc/src/mmio_mappings.rs, test:crates/fjell-frame-alloc/src/mmio_mappings.rs::a_holder_at_its_share_is_refused_while_entries_remain_and_another_owner_still_maps, test:crates/fjell-frame-alloc/src/mmio_mappings.rs::four_owners_at_their_shares_fill_the_table_and_a_fifth_is_refused_full_not_quota
+**Evidence:** evidence:RFC-0.51-002/mmio:NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS, evidence:RFC-0.51-002/mmio:NEG:MMIO:PEER_COMPLETED_WHILE_OWNER_AT_QUOTA:PASS, file:crates/fjell-frame-alloc/src/mmio_mappings.rs, test:crates/fjell-frame-alloc/src/mmio_mappings.rs::a_holder_at_its_share_is_refused_while_entries_remain_and_another_owner_still_maps, test:crates/fjell-frame-alloc/src/mmio_mappings.rs::four_owners_at_their_shares_fill_the_table_and_a_fifth_is_refused_full_not_quota
 **Milestone:** 0.51
 **Tracks.** Handoff line 2 (`.git-exclude/handoff/handoff-0.51.md`); **E-138 is the subject** (ACCEPTED at 0.50, `v1-limitations.md` row 31). Whether it is ever marked resolved is the architect's, at a cut.
 **Errata:** none filed by this RFC. Finding 3 below (the allocator's `NoMemory` is used for a table-full condition the kernel has a name for elsewhere) is the E-014 class in one error code; whether it is an entry is the architect's.
@@ -120,3 +120,32 @@ sed -n '1888,1896p' crates/services/fjell-neg-test/src/main.rs
 * **Findings in passing.** **(1)** `docs/src/abi/v0.1-inventory.md` documented **20 of 29** error codes (it stopped at `-33`) and `docs/src/reference/syscall-abi.md` **6 of 29**: both tables completed, and **held to the enum by the `syscall-doc` subcheck** (value and all) — red against the old tables with **32** missing, restored; `docs/src/reference/syscall-abi.md`'s *"M2 syscalls"* section gains a pointer to the full catalogue. **(2)** `sys_mmio_map` has a **third** refusal that answers `NoMemory`: the task's *device virtual-address window* is exhausted (`end > DEVICE_VMA_END`). That is a per-task address-space bound, not the allocator; **it still says `NoMemory` and I did not change it** — the same defect the line fixes, one limit over. Named, not fixed (a window of 256 MiB takes 65,536 single-page maps; unreachable by the quota). **(3)** `Duplicate` (the same `(owner, va)` twice) used to answer `NoMemory`; it now answers `AlreadyMapped`, which is what it means. Unreachable today (the window's bump allocator never repeats an address).
 * **Measured at the tip:** the ABI snapshot **600 → 605 items** (6 added: `fjell_abi::mmio::{MAX_MMIO_MAPPINGS, MAX_MMIO_MAPPINGS_PER_OWNER}` and four markers; **1 removed**: the renamed `MMIO_MAP_TABLE_FULL_REFUSED`) and **`SysError`'s signature changed** (27 → 29 variants); **nine prebuilts changed** (`attestd`, `cap-broker`, `diagnosticsd`, `driver-virtio-net`, `init`, `neg-test`, `sample-service`, `service-manager`, `storaged`) — the services that link `SysError`'s decode, not only the two whose source I edited — and the repro baseline is re-recorded in the same commit (numstat **9/9**).
 * **Who may call the GitHub API, and for what (stated because the stage-1 ruling asked for it to be, not left a habit).** **This project's code and its implementing agent make no API call that names its own repository** -- not to read a CI run, not to list one, not to dispatch one. **The architect does, at a cut, because exit criterion 9 requires it** (two recorded CI runs, push and dispatch): that is the one place a cut-time reading of the repository's own runs is part of the procedure, and it is theirs. The consequence in this RFC is exactly what stage 1 did: the CI evidence for E-138 is **cited as the architect's** (run `45845212495`), the **mechanism is re-derived locally** (the fill loop with no yield; the peer demonstration above), and **nothing here depends on the run having been seen by me.**
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 2 evidence citations moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 2 citations, from `marker:<profile>:<line>` to
+`evidence:RFC-0.51-002/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `mmio` | `NEG:MMIO:MAP_REFUSED_AT_OWNER_QUOTA:PASS` | `20261214-002221` |
+| `mmio` | `NEG:MMIO:PEER_COMPLETED_WHILE_OWNER_AT_QUOTA:PASS` | `20261214-002221` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

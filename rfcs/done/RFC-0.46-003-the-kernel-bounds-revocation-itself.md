@@ -1,7 +1,7 @@
 # RFC-0.46-003: The kernel bounds revocation itself — a lease is revoked by its owner
 
 **Status:** Implemented (0.46.0) — accepted 2026-11-21
-**Evidence:** marker:ipc:NEG:LEASE:REVOKE_NOT_OWNER_REFUSED:PASS, test:crates/fjell-cap/src/lease_revoke.rs::a_non_owner_without_the_named_right_is_refused, test:tools/fjell-consistency-check/src/capability_topology.rs::by_name_right_holders_counts_the_holders_and_refuses_a_second
+**Evidence:** evidence:RFC-0.46-003/ipc:NEG:LEASE:REVOKE_NOT_OWNER_REFUSED:PASS, test:crates/fjell-cap/src/lease_revoke.rs::a_non_owner_without_the_named_right_is_refused, test:tools/fjell-consistency-check/src/capability_topology.rs::by_name_right_holders_counts_the_holders_and_refuses_a_second
 **Milestone:** 0.46
 **Tracks.** The second of the three places 0.45 put cap-broker inside the kernel's trust boundary: *"I
 revoke lease L"* is accepted without the kernel asking whether the revoker owns L. Narrows the
@@ -153,3 +153,31 @@ R5.1, as it does for `cap.install_rejected`.
   on any other than `neg-test`. A bound nobody checks is not a bound.
 * **R5's mutation table is kept exactly as written** — with two independent bounds neither single mutation
   goes red and *both off* does, and it says so.
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 1 evidence citation moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 1 citation, from `marker:<profile>:<line>` to
+`evidence:RFC-0.46-003/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `ipc` | `NEG:LEASE:REVOKE_NOT_OWNER_REFUSED:PASS` | `20261214-002021` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

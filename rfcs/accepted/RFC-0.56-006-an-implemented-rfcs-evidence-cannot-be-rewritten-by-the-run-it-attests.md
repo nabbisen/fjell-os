@@ -106,6 +106,14 @@ promoted log. The cited text does not change: only the file a reader opens. Each
 changes carries an **amendment** recording what moved, what it read before, and why — the form
 RFC-0.55-001's Amendment 5 established on 2026-12-23.
 
+*Clarified 2026-12-23, before stage 1 was executed, because D6 as first written said "for each of the ten
+profiles" and the unit is not a profile.* **A citation names `evidence:<rfc-id>/<name>`, so a promoted log
+lives under the id of the RFC that cites it.** The unit of promotion is therefore the **(RFC, profile)
+pair**, and there are **18** of them over the 10 runs — `policy` is cited by four RFCs, `mmio` by three. So
+stage 1 promotes 18 logs from 10 runs, and one run's bytes are committed more than once. **Measured:
+3,342,279 bytes (3,263 KiB) in total, against 1,879,913 for one copy of each run.** This is accepted, for
+the reason in D7's fourth entry.
+
 **D7 — considered and rejected, each with its reason.**
 
 - **A subcheck that compares the live marker file against the promoted log.** Rejected: it adds a third
@@ -119,6 +127,19 @@ RFC-0.55-001's Amendment 5 established on 2026-12-23.
 - **Teaching `marker:` to resolve against a promoted log once an RFC is `Implemented`** (D6's own alternative
   phrasing). Rejected: it makes one spelling mean two targets depending on a status the reader must look up,
   which fails the bar's second half. A citation should say where it points.
+- **Keying promoted logs by run instead of by RFC**, so one run's log is committed once and cited by every
+  RFC that needs it — the shape `tests/evidence/test-all/<run-id>.summary.json` already uses, and for the
+  stated reason that a run summary *"evidences a release, so it is keyed by kind, not RFC id."* The same
+  argument reaches a tier's serial log. **Rejected for this line, and the reason is not the byte count.**
+  It is a redesign of a layout that shipped at 0.27 (RFC-0.27-004), is documented in
+  `tests/evidence/README.md`, and was reaffirmed by RFC-0.56-002 D6 five days ago; it changes the citation
+  spelling, so it would have to land *before* the migration, inverting this RFC's stages and holding the
+  0.56.0 tag open longer for an improvement that fixes no defect. **The duplication it would remove cannot
+  drift** — every copy is immutable, byte-identical and provenance-stamped, so it is not the **E-114** shape,
+  which is about two copies that can disagree. The 1,462,366 duplicated bytes buy a citation that names the
+  file it reads with no indirection, which is the clearer surface for a reader. *Recorded here rather than
+  left implicit: if the owner prefers the run-keyed layout, it is a clean separate line and this RFC's
+  migration is what it would rewrite.*
 
 ## What this does not do, so a green is not over-read
 
@@ -143,8 +164,10 @@ RFC-0.55-001's Amendment 5 established on 2026-12-23.
    command for it. Shown on a constructed RFC, and shown **not** to fire for an `Accepted` RFC carrying the
    same citation. A compile error is `INVALID`, not RED.
 2. **The population comes from the binary, not from this document.** State the `marker:`-in-`Implemented`
-   count as the instrument reports it, before and after, and either explain this RFC's 33-vs-40 gap or show
-   that it does not exist. The after-figure is **0**.
+   count as the instrument reports it, before and after. The after-figure is **0**. *(The 33-vs-40 gap this
+   criterion was written to chase was* **reconciled on 2026-12-23** *— see "Stage 1, as executed" below. The
+   criterion stands as written, and the reason it was right to write it is that the document's figure was the
+   wrong one.)*
 3. **The ten profiles are promoted from runs already on disk**, each `provenance.txt` naming a commit that
    is an ancestor of `HEAD` with `tree_dirty_at_run_time = false`, and **no QEMU run is performed**. State
    the run id used per profile.
@@ -168,3 +191,59 @@ RFC-0.55-001's Amendment 5 established on 2026-12-23.
 11. **E-170's closing condition is met as this RFC restates it** — not as the 2026-12-08 bullet stated it.
     The entry's dated note of 2026-12-23 records why that bullet was too narrow; closing the entry requires
     the count in criterion 2 to be 0 and D3 and D5 both in place.
+
+
+---
+
+## Stage 1, as executed — 2026-12-23
+
+*Appended the day this RFC was accepted, by the architect who performed stage 1, before stage 2 was handed
+over. Nothing in D1-D7 is withdrawn. Two things were found while executing it, and both change what stage 2
+is asked to do.*
+
+**S1-1. What was done.** **20** logs promoted from runs already on disk — the 18 (RFC, profile) pairs D6's
+clarification names, plus `RFC-0.46-003/ipc` and `RFC-0.51-001/health-fail`, which the architect's own parse
+had missed. **38 of 40** `marker:` citations repointed, across **15** released RFCs, each carrying a dated
+amendment naming what moved and what it read before. `rfc-evidence` PASS throughout; by kind `marker:` 40 →
+**2**, `evidence:` 9 → **47**. No QEMU run was performed.
+
+**S1-2. The 33-vs-40 gap is reconciled, and the cause was the architect's reader.** The count written into
+this RFC — 33 citations across 14 RFCs — was produced by a shell extractor that **did not strip the
+`**Evidence:** ` label before splitting the field**, so every citation in *first position* was invisible to
+it. Seven were. The instrument's **40** was correct from the start, and so was the decision to write
+criterion 2 so that the population comes from the binary: this document's figure was the wrong one, and a
+document that had been trusted instead of the tool would have under-migrated by seven citations in seven
+RFCs. *This is the project's own standing rule — measure with the parser that owns the question, never with
+a reader built for the occasion — and it was broken here by the person who wrote the rule into the criterion.*
+
+**S1-3. The finding that changes stage 2: `expected-markers.txt` has a wider grammar than console lines, so
+a `marker:` citation never proved an observation.** The file holds at least four shapes: full console lines,
+**bare substring fragments**, **count assertions** (`<text>    [exactly 1x]`) and **absence assertions**
+(`<text>    [absent: …]`). `rfc-evidence` resolves a `marker:` citation by exact full-line match **against
+that file**, so what such a citation establishes is *"this string is listed among the tier's expectations"* —
+not *"this line was printed by a run."* For 38 of the 40 the expectation text happened to be a full console
+line, which is why repointing them at the promoted log preserved the cited text byte-for-byte. **Two are not
+console lines at all** and cannot be repointed without changing what their RFC cites:
+
+| RFC | Citation | Shape | What the run actually prints |
+|---|---|---|---|
+| RFC-0.45-001 | `marker:net:magic=0x74726976` | substring fragment | `driver-virtio-net: found virtio-mmio device id=1 at slot 6 magic=0x74726976` |
+| RFC-0.50-003 | `marker:transport-order:kernel: MMIO unmap: 1 page(s) of region 3 at 0x70000000 from task    [exactly 1x]` | count assertion over a prefix | `kernel: MMIO unmap: 1 page(s) of region 3 at 0x70000000 from task 13; allocator free frames 30589 -> 30589 (unchanged)` |
+
+**S1-4. What this means for criterion 2, stated and not worked around.** The after-figure of **0** is not
+reachable for those two by a text-preserving move, and **moving them anyway would change what a released RFC
+cites** — which D6 forbids and which stage 1 therefore did not do. They are left as `marker:`, recorded in
+their own RFCs' amendments, and **E-170 stays `OPEN`** on their account alone. Three ways to settle them,
+none taken here because each changes what a released document claims:
+
+- **(a) Cite the observed console line instead.** Strictly more informative and immutable, but the cited text
+  changes, and for RFC-0.50-003 the *"exactly once"* claim is no longer in the citation — it would rest on
+  the tier's own verification, which is in fact where it has always rested.
+- **(b) Carve assertion-shaped markers out of D2, D3 and D5 by a named rule** — a `marker:` citation whose
+  target is not a console line stays legal. Honest, but it keeps the fragile kind alive for exactly the
+  citations whose text a later run is *most* likely to move, and the file is still `test-all`-rewritable.
+- **(c) Retire the two citations** in favour of the host tests both RFCs already carry, leaving the tier to
+  gate the behaviour without a document citing its expectation file.
+
+**This is the owner's to settle**, because every option alters what a released RFC says. Until it is settled,
+stage 2 (D3 and D5) would redden these two: whichever is chosen must land with, or before, stage 2.

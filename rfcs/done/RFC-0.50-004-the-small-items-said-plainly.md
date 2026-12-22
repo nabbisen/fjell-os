@@ -1,7 +1,7 @@
 # RFC-0.50-004: The small items said plainly — E-135's repair and its three-set check, the `MmioUnmap` comments and the sweep for their shape, criterion 9's classification, and the figure that is not mine
 
 **Status:** Implemented (0.50.0) — accepted 2026-11-27
-**Evidence:** file:tools/fjell-consistency-check/src/qemu_records.rs, file:tools/fjell-consistency-check/src/criterion9.rs, file:tools/fjell-consistency-check/src/service_table.rs, marker:task-lifecycle:NEG:TASK:HUNG_TASK_KILLED:PASS, marker:mmio-unmap:NEG:MMIO:UNMAPPED_VA_READ_ATTEMPTED
+**Evidence:** file:tools/fjell-consistency-check/src/qemu_records.rs, file:tools/fjell-consistency-check/src/criterion9.rs, file:tools/fjell-consistency-check/src/service_table.rs, evidence:RFC-0.50-004/task-lifecycle:NEG:TASK:HUNG_TASK_KILLED:PASS, evidence:RFC-0.50-004/mmio-unmap:NEG:MMIO:UNMAPPED_VA_READ_ATTEMPTED
 **Milestone:** 0.50
 **Tracks.** Handoff small items **A** (E-135), **B** (the two stale `MmioUnmap` comments), **C** (criterion 9), **D** (the readiness figure).
 **Errata:** **E-135** is item A's subject; its headline and one figure in its body are corrected in the register by this stage (the amendment the handoff asked for, and only that: no status line, no limitations row, no released record). Item C asks the architect for a new erratum (the 0.49.0 record's criterion 9), **CLOSED as a record**; this RFC does not file it.
@@ -159,3 +159,32 @@ git grep -n -i -E 'never dispatched|not dispatched|undispatched|no dispatch arm|
 3. **The criterion-9 check as first specified (the architect's).** A document-scoped count of run ids passes `0.49.0.md`, because the record contains three long numbers — a push run, a *different workflow's* run, and a Pages artifact id — and the check counted the decoys. **Fixed** by scoping to the section and requiring a `push` and a `dispatch` label; E-137 records that the weaker form was specified first and tested against the very record it was for.
 
 **What to do about it, which is a habit and not a mechanism:** for any new assertion or gate, name *where its evidence comes from* and ask whether the thing under test can supply it. Then run the mutation that removes the thing under test and check that the evidence disappears with it. A green result is information about the assertion only after that has been done. (There is no instrument for this; the three were found by the mutation rule, which is why it is the project's rule.)
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 2 evidence citations moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 2 citations, from `marker:<profile>:<line>` to
+`evidence:RFC-0.50-004/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `task-lifecycle` | `NEG:TASK:HUNG_TASK_KILLED:PASS` | `20261214-004019` |
+| `mmio-unmap` | `NEG:MMIO:UNMAPPED_VA_READ_ATTEMPTED` | `20261214-002344` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

@@ -1,7 +1,7 @@
 # RFC-0.47-001: `require_cap` becomes the sole authority path, in fact
 
 **Status:** Implemented (0.47.0) — accepted 2026-11-23
-**Evidence:** syscall:CapDelete, marker:capability:NEG:CAP:RECV_REFUSES_NON_ENDPOINT:PASS, marker:capability:NEG:CAP:RIGHT_BEFORE_LEASE:COPY:PASS, marker:capability:NEG:CAP:DELETE_RELEASES_REVOKED_LEASE:PASS, marker:capability:NEG:CAP:BIND_LEASE_WITHOUT_AUTHORITY_REJECTED:PASS, marker:capability:NEG:CAP:STALE_HANDLE_GENERATION_MISMATCH:PASS, file:tools/fjell-consistency-check/src/authority_funnel.rs, test:tools/fjell-consistency-check/src/authority_funnel.rs::an_inline_rights_check_is_red_and_named
+**Evidence:** syscall:CapDelete, evidence:RFC-0.47-001/capability:NEG:CAP:RECV_REFUSES_NON_ENDPOINT:PASS, evidence:RFC-0.47-001/capability:NEG:CAP:RIGHT_BEFORE_LEASE:COPY:PASS, evidence:RFC-0.47-001/capability:NEG:CAP:DELETE_RELEASES_REVOKED_LEASE:PASS, evidence:RFC-0.47-001/capability:NEG:CAP:BIND_LEASE_WITHOUT_AUTHORITY_REJECTED:PASS, evidence:RFC-0.47-001/capability:NEG:CAP:STALE_HANDLE_GENERATION_MISMATCH:PASS, file:tools/fjell-consistency-check/src/authority_funnel.rs, test:tools/fjell-consistency-check/src/authority_funnel.rs::an_inline_rights_check_is_red_and_named
 **Milestone:** 0.47
 **Tracks.** **E-126** — the funnel exists, declares itself sole, and is not. **E-129** — the receive path takes
 no kind (§F5), filed as its own entry at the stage-1 review. Also carries, as findings the
@@ -335,3 +335,35 @@ git ls-files -z '*.rs' | xargs -0 /usr/bin/grep -an 'SysError::GenerationMismatc
 
 F5 is reproduced by one added `neg-test` scenario calling `sys_ipc_try_recv` on slots 4, 5, 6, 16 under
 `cargo xtask qemu-negative ipc` and reading `serial.log`; the committed scenario of R11 case 2 replaces it.
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 5 evidence citations moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 5 citations, from `marker:<profile>:<line>` to
+`evidence:RFC-0.47-001/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `capability` | `NEG:CAP:RECV_REFUSES_NON_ENDPOINT:PASS` | `20261214-001551` |
+| `capability` | `NEG:CAP:RIGHT_BEFORE_LEASE:COPY:PASS` | `20261214-001551` |
+| `capability` | `NEG:CAP:DELETE_RELEASES_REVOKED_LEASE:PASS` | `20261214-001551` |
+| `capability` | `NEG:CAP:BIND_LEASE_WITHOUT_AUTHORITY_REJECTED:PASS` | `20261214-001551` |
+| `capability` | `NEG:CAP:STALE_HANDLE_GENERATION_MISMATCH:PASS` | `20261214-001551` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.

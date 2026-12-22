@@ -1,7 +1,7 @@
 # RFC-0.48-001: A bootstrap capability can be taken back — measured first, designed second
 
 **Status:** Implemented (0.48.0) — accepted 2026-11-25
-**Evidence:** marker:svc:NEG:BOOTLEASE:OWNER_REVOKE_OK:PASS, marker:svc:NEG:BOOTLEASE:ENDS_WITH_SUBJECT_FAULT:PASS, marker:svc:NEG:BOOTLEASE:CHILD_SEND_REFUSED_LEASE_REVOKED:PASS, marker:policy:NEG:LEASE:INSPECT_REPORTS_EPOCH:PASS, marker:policy:NEG:LEASE:SLOTS_RECYCLED:PASS, file:tools/fjell-consistency-check/src/bootstrap_leases.rs, test:tools/fjell-consistency-check/src/bootstrap_leases.rs::an_unbound_literal_in_a_new_function_is_red_and_named
+**Evidence:** evidence:RFC-0.48-001/svc:NEG:BOOTLEASE:OWNER_REVOKE_OK:PASS, evidence:RFC-0.48-001/svc:NEG:BOOTLEASE:ENDS_WITH_SUBJECT_FAULT:PASS, evidence:RFC-0.48-001/svc:NEG:BOOTLEASE:CHILD_SEND_REFUSED_LEASE_REVOKED:PASS, evidence:RFC-0.48-001/policy:NEG:LEASE:INSPECT_REPORTS_EPOCH:PASS, evidence:RFC-0.48-001/policy:NEG:LEASE:SLOTS_RECYCLED:PASS, file:tools/fjell-consistency-check/src/bootstrap_leases.rs, test:tools/fjell-consistency-check/src/bootstrap_leases.rs::an_unbound_literal_in_a_new_function_is_red_and_named
 **Milestone:** 0.48
 **Tracks.** **E-093** — `RFC-v0.7.4-003` removed kernel-local recursive revocation on the premise that *"every
 meaningful cap MUST have a lease"*. The premise is false for **boot-time grants**, and this RFC measures how
@@ -304,3 +304,35 @@ The **boot** figures (30 tasks, 101 capabilities, 104 / 7 / 2 lease creations, p
 to `spawn()` and `LeaseTable::create` in a scratch worktree, run under `cargo xtask qemu-test m8`; the patch was
 never committed, and the implementation commits the measurement as a host test over the same counts rather than as
 one-off output.
+
+---
+
+## Amendment 1 — 2026-12-23, RFC-0.56-006 stage 1: 5 evidence citations moved to a promoted log
+
+*Appended and dated. Nothing above is rewritten. This amendment changes exactly one line of this
+document — the `**Evidence:**` field — and records what that line read before.*
+
+**A1-1. What changed.** 5 citations, from `marker:<profile>:<line>` to
+`evidence:RFC-0.48-001/<profile>:<line>`. **The cited text is byte-identical in every case**; only the file a
+reader opens has changed, so what this RFC claimed at its release is unaltered.
+
+| Profile | Cited line, unchanged | Promoted from run |
+|---|---|---|
+| `svc` | `NEG:BOOTLEASE:OWNER_REVOKE_OK:PASS` | `20261214-003849` |
+| `svc` | `NEG:BOOTLEASE:ENDS_WITH_SUBJECT_FAULT:PASS` | `20261214-003849` |
+| `svc` | `NEG:BOOTLEASE:CHILD_SEND_REFUSED_LEASE_REVOKED:PASS` | `20261214-003849` |
+| `policy` | `NEG:LEASE:INSPECT_REPORTS_EPOCH:PASS` | `20261214-002715` |
+| `policy` | `NEG:LEASE:SLOTS_RECYCLED:PASS` | `20261214-002715` |
+
+**A1-2. Why.** **RFC-0.56-006 D1**: an `Implemented` RFC's evidence must not be rewritable by the
+run it attests. A `marker:` citation resolves by exact full-line match against
+`tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that
+`test-all` rewrites in place — so any line that legitimately changes what the tier prints falsifies
+the citation, and the only repair is to edit a released document. That is **E-170**, and it happened
+once already to RFC-0.55-001. The repair is made once, here, so that it need not be made again.
+
+**A1-3. The logs were promoted, not manufactured.** Each came from a run **already on disk**, at
+commit `9975166` with `tree_dirty_at_run_time = false` and `instrumented = none`, committed by
+`cargo xtask evidence promote` with its `.provenance.txt` naming the run, the commit, the emulator
+and the toolchain. No run was produced in order to be cited — `tests/evidence/README.md` calls
+re-manufacturing a lost log a forgery, and none of these was lost.
