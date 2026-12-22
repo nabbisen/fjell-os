@@ -1,0 +1,170 @@
+# RFC-0.56-006: An implemented RFC's evidence cannot be rewritten by the run that attests it
+
+**Status:** Accepted — accepted 2026-12-23
+**Milestone:** 0.56
+**Ships in:** 0.56
+**Written:** 2026-12-23, in the 0.56 line, before the 0.56.0 cut, at `fb57a22`
+**Author:** architect
+**Errata:** this RFC becomes the tracking RFC of **E-170**, re-tracked from **RFC-0.56-002** on 2026-12-23.
+D6 of that RFC is unchanged and nothing it shipped is withdrawn: what moves here is the remainder D6
+declined by name and E-170's own closing condition never asked for. The register's Summary table is where
+the status moves, and it stays `OPEN` until the code lands.
+
+**Why this ships in 0.56 and not 0.57.** Gate 7 refuses a tag while any erratum is `OPEN`. A remedy
+scheduled for 0.57 would therefore mean `0.56.0` ships only after `0.57`, which is incoherent — so the
+remedy for a tag-blocking erratum ships in the milestone whose tag it blocks, or the erratum is moved to
+`ACCEPTED` and published as a deliberate v1.0 limitation. **The owner chose the former on 2026-12-23**, and
+the 0.56.0 tag is held until this lands.
+
+## What is true now, measured at `fb57a22`
+
+1. **14 `Implemented` RFCs carry 33 `marker:` citations** that resolve against
+   `tests/qemu/artifacts/<profile>/expected-markers.txt` — a tracked **derived** artefact that `test-all`
+   rewrites in place (E-170). They are spread over ten profiles: `policy` (9), `mmio` (6), `capability` (5),
+   `svc` (3), `health-fail` (3), `transport-order` (2), `task-lifecycle` (2), `store`, `net-absent`,
+   `mmio-unmap` (1 each).
+2. **`rfc-evidence` passes on every one of them**, because `Citation::Marker`'s resolution arm consults no
+   status at all: it reads the live marker file and compares full lines. Nothing in the resolution path
+   knows whether the citing RFC is `Accepted` or `Implemented`.
+3. **RFC-0.56-002 D6 states the rule that would forbid this** — *"a marker citation of an RFC that is or
+   becomes `Implemented` resolves against a promoted log, not a live marker file"* — **and no instrument
+   reads it.** The mechanism D6 built (the `evidence:` kind) exists and is in use; the rule is prose.
+4. **`rfc promote` already has the hook and does not ask this question.**
+   `rfc_evidence::promotion_problems` is documented as *"what `rfc promote` asks of an RFC about to become
+   `Implemented` in `done/`"*, and it refuses in practice — on 2026-12-23 it refused RFC-0.57-003 for a
+   missing `**Evidence:**` line. It does not ask whether the citations are durable.
+5. **Every one of the ten profiles can be promoted from a run already on disk.** Each has a newest run
+   directory with `run-info.txt`, `tree_dirty_at_run_time = false`, commit `9975166`, which is an ancestor of
+   `HEAD`. **No QEMU run is required by this RFC.**
+6. **The class has struck once already and was repaired by hand.** RFC-0.55-001's
+   `marker:boot-control:…(generation 1)` citation stopped resolving at `e35d67a` when RFC-0.55-003's
+   per-boot write-backs changed what the tier prints. The repair was an edit to a **released** document
+   (Amendment 3), which is what E-170 was filed about.
+
+**One figure is deliberately not asserted.** The count above is the architect's parse — 33 across 14 RFCs,
+reproduced under two split rules including the instrument's own (comma split, surrounding backticks
+stripped). `rfc-evidence`'s by-kind tally reads **40**, and the 7-citation difference was **not
+reconciled**. The implementation takes its population from the instrument, not from this document:
+acceptance criterion 2 requires the figure to be produced by the binary and the gap explained or shown not
+to exist. A count typed into a document and trusted is the **E-125** shape, and this RFC will not commit one.
+
+## Why this fails the project's design bar
+
+**Two mechanisms for one purpose, with the gate reading the fragile one.** That is E-170's own sentence, and
+it is the **E-030**/**E-037** shape the project has warned about since 0.29. `marker:` and `evidence:` answer
+one question — *where does a reader go to see that this ran?* — and the kind the gate resolves for released
+RFCs is the one a routine test run overwrites.
+
+**A rule stated in an accepted RFC and enforced by nothing is not a remedy.** D6 is correct and was accepted;
+the 33 citations do not know it exists. The project's standing diagnostic applies: ask what mechanism stops
+this recurring, and if the answer is "the rule says so", there is no design.
+
+**The two documents hand the remainder to each other.** D6 says the historical citations *"are named by
+E-170 and are not this line's to sweep."* E-170's closing condition names only the boot-control work and the
+mutation. Both can be satisfied in full while nobody ever sweeps them — and the register would then read
+`CLOSED` over drift that is live in 14 released documents. That loop was found on 2026-12-23, when the
+boot-control half was completed and the entry was deliberately **not** closed.
+
+**And the user-surface half of the bar.** The `**Evidence:**` field is the one line a reader trusts without
+checking — it is the project's answer to *"show me this ran."* A citation that names a file the next
+`test-all` rewrites claims a permanence it does not have. That is an API that misleads precisely the
+careful reader, which this project treats as a defect and not polish.
+
+## The decisions
+
+**D1 — the criterion: an `Implemented` RFC's evidence must not be rewritable by the run it attests.** Every
+clause below is justified by that sentence and nothing else. It is written into the module documentation as
+the rule the refusal serves, so the rule and the instrument cannot drift apart again — which is the whole
+subject of this RFC.
+
+**D2 — `marker:` is legal only for an RFC that is not yet `Implemented`.** An `Accepted` RFC keeps it, for
+D6's reason, restated here and not re-decided: the tier output such an RFC cites is *about to change by
+definition*, and forcing a promoted log before the work lands would promote a log of the wrong build. The
+kind is not retired from the grammar; it is retired from a status.
+
+**D3 — the refusal lives at the status transition, in `promotion_problems`.** An RFC about to become
+`Implemented` that carries a `marker:` citation is **refused by `rfc promote`**, with each offending
+citation named and the exact `cargo xtask evidence promote --rfc <id> --name <profile> --run-dir <dir>
+--instrumented <none|description>` command printed for it. This is the one moment the fact changes, the gate
+already runs there, and it cannot be spelled around: there is no path to `Implemented` that does not pass
+through it. No new subcheck is added.
+
+**D4 — the migration precedes the tightening, and the order is load-bearing.** D5 reddens every unmigrated
+citation the day it ships. Applied before the migration it would turn **14 released RFCs** red at once, and
+the pressure would be to loosen the rule rather than finish the work. Stage 1 is the migration; stage 2 is
+D3 and D5. A single commit containing both is a refusal to sequence, not an efficiency.
+
+**D5 — after the migration, `rfc-evidence` refuses a `marker:` citation in a `done/` RFC that is
+`Implemented*`.** D3 stops a new one being created at the transition; D5 stops one being reintroduced by a
+hand edit afterwards. Both are needed and neither is sufficient: D3 alone leaves the file editable, D5 alone
+would let `rfc promote` create exactly what the next run of the gate refuses.
+
+**D6 — the migration's form.** For each of the ten profiles: promote the run **already on disk**, never
+re-manufacture one — `tests/evidence/README.md` calls re-producing a lost log a forgery, and none of these
+is lost. Before a citation moves, the cited line is verified present as an **exact full line** of the
+promoted log. The cited text does not change: only the file a reader opens. Each released RFC whose header
+changes carries an **amendment** recording what moved, what it read before, and why — the form
+RFC-0.55-001's Amendment 5 established on 2026-12-23.
+
+**D7 — considered and rejected, each with its reason.**
+
+- **A subcheck that compares the live marker file against the promoted log.** Rejected: it adds a third
+  mechanism to police a fact that should have one, which is what E-030 and E-037 exist to warn against, and
+  it still leaves the fragile citation resolving.
+- **Retiring `marker:` from the grammar entirely.** Rejected: it breaks D2's reason. An `Accepted` RFC has
+  no durable log to cite yet, and forcing one would promote a log of a build that is about to change.
+- **A waiver list naming the 33.** Rejected: a hand-written list of exemptions goes stale and names items
+  rather than stating a rule — the shape RFC-0.56-003 Item A already found and the project already pays for
+  elsewhere.
+- **Teaching `marker:` to resolve against a promoted log once an RFC is `Implemented`** (D6's own alternative
+  phrasing). Rejected: it makes one spelling mean two targets depending on a status the reader must look up,
+  which fails the bar's second half. A citation should say where it points.
+
+## What this does not do, so a green is not over-read
+
+- **It does not rewrite a released claim.** Every cited line stays byte-identical; only the file it is read
+  from changes. A reader checking what an RFC showed at its release reads the same words.
+- **It does not make a promoted log honest.** `tests/evidence/README.md` says so already: the `evidence`
+  subcheck verifies structure and ancestry, not truth, and a hand-edited provenance claiming a real ancestor
+  would pass. This RFC moves citations onto immutable bytes; it does not verify what those bytes mean.
+- **It does not close E-026's class** — that no QEMU evidence was committed with the document citing it. It
+  reduces the surface, and E-026's own history (settled once, returned twice) is the reason this one is
+  enforced at a gate rather than stated as a rule.
+- **It does not retire `marker:` for `Accepted` RFCs,** and does not touch the `evidence` subcheck, the
+  promotion tool, or `expected-markers.txt` as a test artefact. The marker files remain what they are: the
+  tier's own expectations, rewritten by the tier.
+- **It does not judge whether a cited line is the right line to cite.** That was never machine-checkable and
+  is not made so here.
+
+## Acceptance criteria
+
+1. **The refusal is shown, RED by name.** `rfc promote` refuses an RFC about to become `Implemented` that
+   carries a `marker:` citation, naming **each** offending citation and printing the `evidence promote`
+   command for it. Shown on a constructed RFC, and shown **not** to fire for an `Accepted` RFC carrying the
+   same citation. A compile error is `INVALID`, not RED.
+2. **The population comes from the binary, not from this document.** State the `marker:`-in-`Implemented`
+   count as the instrument reports it, before and after, and either explain this RFC's 33-vs-40 gap or show
+   that it does not exist. The after-figure is **0**.
+3. **The ten profiles are promoted from runs already on disk**, each `provenance.txt` naming a commit that
+   is an ancestor of `HEAD` with `tree_dirty_at_run_time = false`, and **no QEMU run is performed**. State
+   the run id used per profile.
+4. **Every cited line is verified present as an exact full line of its promoted log before its citation
+   moves**, and the cited text is unchanged — shown by a diff that touches only the citation kind and target.
+5. **Each released RFC whose header changed carries an amendment** naming what moved and what it read
+   before, following RFC-0.55-001's Amendment 5. **14 RFCs, 14 amendments** (or the instrument's figure from
+   criterion 2, if it differs).
+6. **The distinction is demonstrated, not asserted,** on at least one migrated profile: with the live
+   `expected-markers.txt` line mutated, the promoted citation still resolves; with that one citation alone
+   reverted to `marker:`, `rfc-evidence` fails naming the live file. Both files restored byte-identically,
+   shown by an empty `git diff`.
+7. **D5 is shown both ways:** a `done/` `Implemented` RFC carrying a `marker:` citation is RED after
+   migration, and the same citation in an `accepted/` RFC is GREEN.
+8. **D4's order is visible in the history** — the migration lands before D3 and D5, in separate commits, and
+   the evidence says which commit is which.
+9. **`cargo xtask consistency-check --all` PASS**, with the subcheck count **unchanged at 37**: this RFC adds
+   no subcheck.
+10. **`cargo fmt --all --check` clean** and `cargo test -p fjell-consistency-check` green, with the test
+    counts before and after and the new cases named.
+11. **E-170's closing condition is met as this RFC restates it** — not as the 2026-12-08 bullet stated it.
+    The entry's dated note of 2026-12-23 records why that bullet was too narrow; closing the entry requires
+    the count in criterion 2 to be 0 and D3 and D5 both in place.
