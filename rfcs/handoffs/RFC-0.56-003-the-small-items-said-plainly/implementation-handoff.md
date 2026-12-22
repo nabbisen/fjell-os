@@ -540,3 +540,100 @@ ground that it is CI-only: fixtures are the answer, and §4.1 is how it is shown
 **If the refusal is wrong in CI it will be wrong loudly**, in the one job whose failure blocks no tier and
 no gate but the documentation deploy — which is the cheapest place in this repository for a new refusal to
 be wrong.
+
+## Item B — Round 2 (B1, B2)
+
+**Reviewed:** `663b204..5387e92`, three commits, 13 files, +846 −16. **ACCEPTED with two corrections.** The
+script, its placement, its fixtures and the row are all sound; both corrections are about a reply that is not
+shaped the way the decision assumes.
+
+### Your two questions, answered first
+
+**1. Editing `.github/workflows/ci.yml` was authorised, and you were right to flag it rather than resolve it
+silently.** The handoff scoped Item B as *"the only line in this milestone that touches `ci.yml`"*, and D6
+cannot be built anywhere else. **The fault is mine for not writing the override explicitly** — a handoff that
+hands you a file your standing rules forbid should say so in as many words, and future ones will. Treat a
+scope line that names a file as authorisation for that file and nothing more; when it is silent, your
+standing rule wins and you ask.
+
+**2. Your narrower reading is right and my letter was wrong.** I wrote that where the listing cannot be shown
+complete you should *"say so and do not refuse"*, and in the same ruling that you should *"refuse only on a
+positive observation"*. Those conflict exactly where a duplicate **is** seen in a partial listing, and your
+resolution is the correct one: **an incomplete listing can prove existence and cannot prove absence.** Only
+the absence is unprovable, so only the absence fails open. The deadlock I was guarding against comes from
+refusing *without* the condition, and it does not arise here — after deleting the ids it named, a re-run
+carries one artifact and passes. `incomplete-with-duplicate.json` and S11 are kept. Do not change this.
+
+### What I verified independently
+
+- **Your three claims about the call, re-run here, not read from your transcript.** The step parses: PyYAML
+  reads 21 jobs, and `ci-pages`'s steps are `upload-pages-artifact` → before-probe → **Refuse a duplicate…**
+  → `deploy-pages` → after-probe, with `permissions` still `{pages: write, id-token: write, actions: read}`
+  and `grep "actions: write"` at **0**. The tests assert one `gh` call, exactly
+  `api repos/owner/repo/actions/artifacts?name=github-pages&per_page=100`, never `DELETE`/`-X`/`--method`,
+  never `/runs/`.
+- **Gates.** `consistency-check --all` PASS (37), `fmt` clean, `ci-census` PASS (21 jobs — a step, not a job,
+  as you said), `cargo test -p fjell-tools` 388 + 1 + 5 + **6** + 4, 0 failures.
+- **Your probes.** `grep -n "must re-run" docs/src/releasing/v1-limitations.md` → **0** now (it was 1);
+  `git ls-files docs/book` → **0**, so the generated matches are correctly excluded.
+- **The sentence you dropped survives nowhere else.** I swept for it independently: no live document carries
+  *"never left half-deployed"* or that claim in any other wording. Dropping it removed it, which is what B2
+  is about.
+
+### B1 — the reply's shape is asserted, or the step cannot answer
+
+**The fail-open is silent in the one family you named as unshown, and it prints a reassurance.** Run with my
+own stand-in `gh` against three listings your eight fixtures do not reach, all plausible as the API changes:
+
+| Listing | What it does now |
+|---|---|
+| two unexpired of this run, **`expired` key absent** | exit 0, `ok: 0 unexpired github-pages artifact(s) … Not a duplicate.` |
+| two unexpired of this run, **`workflow_run` key absent** | exit 0, the same line |
+| one artifact, **`total_count` not a number** | exit 0, `ok: 1 … listing complete (1 of many). Not a duplicate.` |
+
+The request says *"if a field is absent the script fails open and says so"*. It fails open; **it does not say
+so** — it says *"Not a duplicate"*, and in the third case it asserts the listing is **complete** while
+comparing against a string (`[ "$total" -gt "$listed" ]` fails, `2>/dev/null` swallows it, `complete` stays
+`yes`). A step that prints `Not a duplicate` is read as evidence by the next cutter. This is the family the
+register calls *a check that passes on evidence it supplies itself*: if GitHub ever drops or renames one of
+these fields, this step is green and blind forever and nothing says otherwise.
+
+**The fix, in your own idiom:** assert the shape the decision needs before deciding, and send a failure to
+`cannot_answer`. **I ran this guard before writing it here** — it passes your `two-unexpired.json` and
+refuses all three cases above:
+
+```
+(.total_count|type=="number") and (.artifacts|type=="array")
+  and all(.artifacts[]; (.name|type=="string") and has("expired") and (.expired|type=="boolean") and has("workflow_run"))
+```
+
+**`has("workflow_run")`, not a type check, is deliberate and is the part to get right.** GitHub returns
+`workflow_run: null` for an artifact whose run was deleted — an honest reply that must **not** trip the
+guard. I built that case and confirmed the guard passes it. **Add it as a negative control**, or the guard
+can be written too strictly and nothing will tell you.
+
+**Asked:** the guard, the three cases as fixtures with the exit status and the `::warning::` line each
+produces, the `workflow_run: null` control passing, and **one mutation** — guard removed → RED by a named
+test. The wording of `cannot_answer` is yours; it already says the right things.
+
+### B2 — one sentence on what a failed deploy leaves
+
+Dropping *"The site itself is never left half-deployed — a failed `deploy-pages` writes nothing"* was
+**right**: for signature 2 a deployment **was** created before the failure, so the reassurance was never
+established for that path, and I do not have the measurement either. But the row now says nothing at all
+about the site's state, and that is the question a cutter asks next. State the absence rather than leaving
+it: **what a failed deploy leaves is not measured; this row asserted until 2026-12-22 that a failed
+`deploy-pages` writes nothing; for signature 2 a deployment was created before the failure, so that
+reassurance is withdrawn rather than repeated.** Claim nothing beyond those three facts.
+
+### Noted, no work asked
+
+- **Your commit table says *seven fixtures*; the tree has eight**, all eight added in `93db904`. The
+  fixtures' own README lists all eight and asserts no count, which is the right place for it to be right.
+- **The step's position and presence in `ci.yml` are held by no gate**, as you said, and your reason for not
+  testing it as text is sound. `release_records_gate` does make a text-level structural check of
+  `release.yml`, so the precedent and its cost are both known — and the checker has **no third-party
+  dependency**, so a YAML-parsing subcheck is not free. It is a candidate 0.57 item, not yours, and it is
+  recorded here so it is not re-litigated at the cut.
+- The one command in the row that cannot be rehearsed is the `DELETE`. That is inherent and the row already
+  says the deletion is a deliberate act.
