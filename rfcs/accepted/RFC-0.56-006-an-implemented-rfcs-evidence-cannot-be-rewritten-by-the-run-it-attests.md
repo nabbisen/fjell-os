@@ -136,10 +136,21 @@ the reason in D7's fourth entry.
   spelling, so it would have to land *before* the migration, inverting this RFC's stages and holding the
   0.56.0 tag open longer for an improvement that fixes no defect. **The duplication it would remove cannot
   drift** — every copy is immutable, byte-identical and provenance-stamped, so it is not the **E-114** shape,
-  which is about two copies that can disagree. The 1,462,366 duplicated bytes buy a citation that names the
-  file it reads with no indirection, which is the clearer surface for a reader. *Recorded here rather than
-  left implicit: if the owner prefers the run-keyed layout, it is a clean separate line and this RFC's
-  migration is what it would rewrite.*
+  which is about two copies that can disagree. The duplicated bytes buy a citation that names the file it
+  reads with no indirection, which is the clearer surface for a reader. *Recorded here rather than left
+  implicit: if the owner prefers the run-keyed layout, it is a clean separate line and this RFC's migration
+  is what it would rewrite.*
+
+  *Corrected 2026-12-23, after stage 1, on two counts.* **First, the byte figures above were the wrong
+  measure.** Copies of one run's log are **byte-identical**, so git stores them as **one blob**: the 35
+  promoted logs in the tree resolve to **26 distinct blobs** (`git hash-object`, measured — the four
+  `policy.log` copies all hash to `003ec0f5`). The ~1.46 MB "duplication" is a working-tree figure and costs
+  the repository essentially nothing, so it should never have been offered as a reason either way.
+  **Second, and worse, one of the reasons given was the wrong *kind* of reason.** "Holding the 0.56.0 tag
+  open longer" is a decision made on immediate cost, which this project's design bar excludes in as many
+  words. The rejection stands, but it stands on **one** ground only: a citation that names the file it reads,
+  with no indirection, is the clearer surface for a reader, and that is the half of the bar about not
+  misleading. If the run-keyed layout is adopted later, the tag date must not be an argument against it.
 
 ## What this does not do, so a green is not over-read
 
@@ -247,3 +258,50 @@ none taken here because each changes what a released document claims:
 
 **This is the owner's to settle**, because every option alters what a released RFC says. Until it is settled,
 stage 2 (D3 and D5) would redden these two: whichever is chosen must land with, or before, stage 2.
+
+
+---
+
+## What this does to the future, written down because a green gate will not say it — 2026-12-23
+
+*Appended after stage 1, at the owner's instruction to judge this line from a future perspective and not
+only from today's. Nothing in D1-D7 changes. Two consequences of the migration were not stated when it was
+designed, and a third is a gap this RFC should close rather than leave for whoever finds it.*
+
+**F-1. A promoted log is immune to reality, and that is the point and the cost.** The old `marker:` citation
+pointed at a file the next `test-all` rewrote; that is what made it fragile, and it is also what made it
+**loud** — E-170 exists because a citation went RED when the project's own later work changed a tier's
+output. A promoted log is frozen, so a citation of one **can never go red again**. For a provenance field
+that is correct: a reader is owed the bytes a run actually produced. But it must be said plainly that the
+citation is no longer any kind of alarm. **The alarm is the tier**: `test-all` still runs each profile and
+still gates on its `expected-markers.txt`, so behaviour that stops happening is still caught there, by the
+mechanism whose job that is. This RFC moves provenance to immutable bytes; it does not move detection, and
+it must not be read as having strengthened detection.
+
+**F-2. Thirty-eight citations in released RFCs now attest a tree later than the one they shipped in.** Every
+log promoted by stage 1 came from run-day **2026-12-14**, commit `9975166` — for RFC-0.45-001 that is nine
+milestones after its release. The provenance names the run, the commit and the date, and each amendment
+names the run id, so nothing is hidden; but the citation now answers *"does this mechanism run?"* and not
+*"did it run at 0.45.0?"*. That was already true of the marker file, which was always the current tree — the
+migration did not cause the mismatch, it **froze** it, and froze it at a visible, checkable commit instead of
+a moving one. Stated here so that no future reader has to deduce it from a provenance file.
+
+**F-3. The gap to close: nothing ties a promoted log to a profile that still exists.** Measured at
+`2921cbb`: the `evidence` subcheck verifies that a citation resolves, that provenance is well-formed, and
+that its `commit_sha` is a real ancestor of `HEAD`; its orphan test is **one-directional** — it catches an
+evidence file *no document cites*, not a citation naming a profile that is gone. The provenance's `profile`
+field is checked for **presence**, never against the live profile set. So if a profile is deleted or
+renamed, a released RFC's `evidence:` citation **keeps resolving forever** against the frozen log, while the
+tier it names no longer exists. Under the old `marker:` kind that was loud: the file would not be there and
+the citation would go red.
+
+**This is a defect the migration introduces, and it is narrow enough to close with it.** Stage 2 should also
+require that **a cited profile names a profile the tree still has** — the profile set is already derived by
+`qemu-records`, so the fact is available and nothing new needs to be invented or counted. *This is the
+architect's addition to the acceptance criteria and the owner may overrule it; it is written here rather
+than raised as a question, because leaving a known silent gap for a later milestone to rediscover is the
+exact shape of **E-170** itself.*
+
+**Acceptance criterion 12, added here:** a citation naming a profile the tree does not have is **RED**,
+shown by deleting a profile in a fixture and naming it in the failure; and the real tree's 47 `evidence:`
+citations all name live profiles, shown by the binary.

@@ -70,7 +70,19 @@ the **E-014** shape this project has already paid for.
 
 ## §3 What the evidence must show
 
-Read the RFC's eleven acceptance criteria; yours are **1, 2, 7, 9 and 10**. Three notes:
+Read the RFC's acceptance criteria; yours are **1, 2, 7, 9, 10 and 12**.
+
+**Criterion 12 was added on 2026-12-23, after stage 1, and it is a third piece of work — read F-3 in the RFC
+first.** The migration made one thing silent that used to be loud: nothing ties a promoted log to a profile
+the tree still has. The `evidence` subcheck's orphan test is one-directional (it catches an evidence file no
+document cites, not a citation naming a profile that is gone), and provenance's `profile` field is checked
+for presence only. So a deleted or renamed profile leaves a released RFC's citation resolving forever against
+a frozen log. **A citation naming a profile the tree does not have must be RED**, shown by deleting a profile
+in a fixture; and all 47 real `evidence:` citations must be shown to name live profiles, by the binary. The
+profile set is already derived by `qemu-records` — **read it from there, do not build a second list** (that
+would be the E-030/E-037 shape this RFC rejects in D7).
+
+Three notes on the rest:
 
 - **Criterion 1 must be RED by name, per citation** — each offending citation named, not just "this RFC has
   marker citations", and the `evidence promote` command printed for each. Shown on a constructed RFC, and
