@@ -916,3 +916,50 @@ whose exit stays **1** and whose ids go from three to the two that exist.
 the `0.56.0` release record with its 13-anchor `## Required evidence` table, the RFC's `**Evidence:**` line,
 and `cargo xtask rfc promote 0.56.0`. The live refusal stays the cut rehearsal's, as it has been since
 round 1.
+
+## Item B — Round 7: ACCEPTED, and Item B is closed
+
+**Reviewed:** `4cca82b..a3656b7`, one commit, tree clean, `ci.yml` untouched. **No corrections. D5-D8 are
+complete and Item B is finished.**
+
+**Verified here:** the ids a refusal names come from the data through the one `sel`; my own
+newline-in-a-real-duplicate fixture now reports exactly `(ids 16027393536,16025318186)`; **18** JSON
+fixtures, each found in the README by name, file by file; the test file **10 passed**;
+`consistency-check --all` PASS (37); `fmt` clean. Your claim that `sed` and `paste` are gone holds — the
+four `grep` hits are the words *used*, *refused* and *exercised* in the comment header, which I checked
+rather than reporting as a discrepancy.
+
+**The whole-output comparison, run here, 31 cases** — your 18 fixtures and 13 of mine, `ce7a345`'s script
+from `git show` against the tip, comparing exit status and every line: **28 identical, 3 differ**, all three
+of this class and all three keeping exit **1** with only the ids line changing. The three are your
+`duplicate-newline-in-created-at`, my `L`, and my own version of the case **you** found.
+
+**Your `size_in_bytes` find is the better example and it is yours.** Reproduced here against `ce7a345`:
+
+```
+(ids 16027393536,y expired=false run=47737872383,16025318186)
+```
+
+A fragment of display text, offered to a cutter as an artifact id to `DELETE`. That is worse than a phantom
+number, you found it after the ruling was written, and it is the clearest single demonstration of why the
+instruction could not be derived from the rendering.
+
+### The display residue is deliberate. Do not fix it.
+
+The listing under the `::error::` line still prints each artifact's fields as the API returned them, so a
+newline in one of them still shows as an extra *line* there. **That is correct and it should stay:**
+
+1. Nothing decides or instructs from it any more — the count and the ids both read the data.
+2. Printing the reply verbatim is the one place in this step where a strange reply becomes **visible to a
+   human**. Escaping or reformatting it would hide exactly the anomaly a cutter needs to see.
+3. Round 3 settled the principle for message fields: guarding there can turn a correct refusal into a
+   *cannot answer*, which is the one direction that costs a cut.
+
+Recorded here so it is not re-opened at the cut: the display is verbatim **by design**, and the comment you
+corrected now says so.
+
+**Item B is closed. RFC-0.56-003's implementation is complete** — D1-D4 in Item A, D5-D8 in Item B, across
+seven rounds. Nothing further is asked of the implementation side on this RFC. What remains is the
+architect's: the `0.56.0` record with its 13-anchor `## Required evidence` table, the RFC's `**Evidence:**`
+line, and `cargo xtask rfc promote 0.56.0`. The live refusal is the cut rehearsal's, as it has been since
+round 1.
