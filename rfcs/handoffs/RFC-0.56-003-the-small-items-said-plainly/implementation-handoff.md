@@ -708,3 +708,78 @@ and cannot cause a silent pass. Do not guard them — a guard there could turn a
 *cannot answer*, which is the one direction that costs something.
 
 **Item B closes on B3.** Nothing else is outstanding, and the live refusal remains the cut rehearsal's.
+
+## Item B — Round 4 (B4)
+
+**Reviewed:** `1079327..55c7a24`, one commit, `ci.yml` untouched, tree clean. B3 is done — the chain is
+walked in three named links with three distinct sentences, the string case is separated so the next jq
+expression's error is not swallowed into someone else's reason, and H3 applies G6's lesson to the new link.
+Verified here: the hole case says it cannot answer; `workflow-run-null.json` and my null-beside-a-duplicate
+control are unchanged at `ok:` and exit 1; the test file is **8 passed**; `consistency-check --all` PASS
+(37); 14 fixtures.
+
+**The consequence you flagged is a defect, you were right to flag it, and you were right not to soften it.**
+I reproduced it with a fixture of my own — the real duplicate fully readable, an **unrelated third** artifact
+carrying `workflow_run: {"head_branch": "main"}`:
+
+```
+exit=0   ::warning::pages duplicate-artifact check could NOT answer (… a workflow_run object with no id …)
+```
+
+A step that can see two unexpired `github-pages` artifacts of this run, and says it cannot answer because a
+third artifact of somebody else's run is malformed, has stopped doing its job in the direction that costs a
+cut. **This is the second time in this line that your flag found a defect in my ruling rather than in your
+own work.**
+
+### B4 — the rule is yours, from round 1, one layer down
+
+You taught me in round 1 that **an incomplete listing can prove existence and cannot prove absence**, so
+only the absence fails open. **A malformed artifact is a locally incomplete listing** — and the same
+asymmetry governs it:
+
+* two artifacts that positively satisfy all four fields **are** two artifacts. Nothing a *third* entry is
+  missing can un-match them; the condition is observed and the step refuses.
+* none seen cannot mean none exist when an entry could not be read — it might have been the second match.
+  That is the absence, and it cannot answer.
+
+The script already encodes exactly this for `total_count`: the refusal is decided **before** `complete=no`
+is reported, and incompleteness becomes a *note on the refusal* rather than a veto over it. B3's per-artifact
+checks were placed **before** the decision, which breaks that ordering for the same reason in a different
+field. **Put them where the completeness test already is**, and the two degradations behave identically.
+
+**The fix, which I ran against eleven cases on a copy of your own script before writing it here:**
+
+1. **Fatal, and stay before the decision:** `total_count` is a number and `artifacts` is an array. Without
+   those there is no listing to decide anything on.
+2. **The four per-artifact checks move after the count**, yielding a reason string rather than exiting.
+3. **The order of judgement becomes:** `count >= 2` → **refuse**, adding a note that names what could not be
+   read (*"part of the listing could not be read — … — so there may be more than these; it does not change
+   what is seen above"*) → else something unreadable → **cannot answer** → else `complete = no` → the
+   existing warning → else `ok:`.
+
+| Case | Now (`55c7a24`) | With the reordering |
+|---|---|---|
+| the seven round-1/2 fixtures (`two-unexpired`, `one-artifact`, `workflow-run-null`, `shape-workflow-run-no-id`, `incomplete-with-duplicate`, `incomplete-no-duplicate`, `not-the-listing`) | 1 · 0 · 0 · ca · 1 · 0 loud · ca | **identical** |
+| **duplicate + unrelated malformed third** (mine) | **0, cannot answer** | **1, refuses**, with the note |
+| **no duplicate + malformed third** (mine) | 0, cannot answer | **0, cannot answer** — the B3 hole stays shut |
+| `workflow_run: null` beside a real duplicate (mine) | 1 | 1 |
+| `expired` absent, no duplicate | ca | ca |
+
+**Your alternative is rejected, and your reason for rejecting it is right.** Scoping the guard to artifacts
+that *could* be this run's would let a malformed `workflow_run` hide the artifact it describes — the hole B3
+closed. The reordering keeps it closed: that case is the second row above, and it still cannot answer. Do
+not scope the guard.
+
+**Asked:**
+
+1. The reordering above, with the refusal's note.
+2. Two fixtures: the duplicate with an unrelated malformed third artifact, and the same listing with no
+   duplicate. Both are the point of this round and neither exists yet.
+3. **One mutation:** the per-artifact probe moved back ahead of the count → RED by the test that owns the
+   first of those two fixtures.
+4. The eleven-case matrix above, re-run, with the seven existing fixtures shown unchanged — that table is
+   the evidence for "identical", and it is the half that a reordering can break silently.
+5. Gates: `consistency-check --all`, `fmt`, the test file's count. **No `test-all`, no QEMU, no `ci.yml`.**
+
+**Item B closes on B4**, and the closing argument is the one the script has held since round 1: a positive
+observation is never invalidated by what the rest of the listing failed to say.
