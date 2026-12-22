@@ -597,14 +597,18 @@ that nothing competes with the 0.56 line for the implementation model's attentio
 
 ---
 
-## Proposed (proposed/) — 1 RFC
+## Proposed (proposed/) — 2 RFCs
 
-Written in the 0.56 line and awaiting the owner's acceptance. Split out of RFC-0.56-003 rather than added
-to it, because its subject is neither small nor one rule.
+**Both await the owner's acceptance.** RFC-0.56-004 was split out of RFC-0.56-003 rather than added to it,
+because its subject is neither small nor one rule. RFC-0.57-003 was written on 2026-12-22, on the owner's
+instruction, about `release-handoff.md` section 4's item list; it **proposes a different instrument from
+the one the question asked about** — a reserved margin rather than a declared table — and records the table
+as considered and rejected, which is why it is proposed rather than written as settled.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
 | 0.56-004 | [A procedure document does not get to assert what happened](./proposed/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md) | 0.56 |
+| 0.57-003 | [The list a page shows a reader is the list the parse reads](./proposed/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads.md) | 0.57 |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 

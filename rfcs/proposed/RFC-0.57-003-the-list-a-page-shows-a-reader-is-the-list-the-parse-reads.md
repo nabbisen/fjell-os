@@ -1,0 +1,189 @@
+# RFC-0.57-003: The list a page shows a reader is the list the parse reads
+
+**Status:** Proposed
+**Milestone:** 0.57
+**Ships in:** 0.57
+**Written:** 2026-12-22, in the 0.56 line, before the 0.56.0 cut
+**Author:** architect
+
+**Errata:** this RFC resolves no register entry and expects to file one: the parse that holds every release
+record to section 4's items can read fewer items than the page shows, and a record is then held to the
+smaller list and passes. The register's last entry is **E-170**; the number is assigned at filing, which is
+the owner's call at acceptance. The defect is the **E-125** shape seen from the other side — not a count
+typed into a checker, but a count a checker infers from prose it cannot fully read — and the same
+two-sided reading failure as **E-163**, where selection by filename both missed RFCs and included one.
+
+**What the owner asked for, and what this proposes instead.** The question put to the owner on 2026-12-22
+was whether section 4's items should be *declared in a table*, as a release record's already are. This RFC
+proposes a different instrument and records the table as considered and rejected (D6), for one structural
+reason: **the table does not remove the need for the rule below, and the rule below does not need the
+table.** The owner may overrule; D6 names exactly what the table would buy.
+
+## What is true now, measured
+
+All figures taken at `999949a`, in this tree, with the real binary.
+
+1. **`required_evidence::items_of_handoff` reads section 4's population from prose**, and its guard against
+   a line it would not read is an enumeration of three spellings at the left margin: begins with a digit
+   and is not `N. `, begins with `- `/`* `/`+ `, or begins with `**` and a digit
+   (`required_evidence.rs:115`). A fourteenth item written in any other spelling is read as prose. Measured,
+   one spelling at a time, inserted after item 13, with the tree restored after each: `(14) …`, `#14 …`,
+   `| 14 | … |` and `Item 14: …` each leave `release-records` printing *"section 4 lists 13 items, numbered
+   1-13"*; the house-style control `14. …` prints *"14 items, numbered 1-14"*. **The error is one-sided and
+   silent:** every record from the `0.56.0` floor is then held to thirteen anchors and passes.
+2. **A narrow pattern for each of those four would be green on section 4 as it stands.** Each of `^\(\d`,
+   `^#\d`, `^\|\s*\d+\s*\|` and `^Item \d+:` collides with **0** of section 4's 77 body lines (404–480).
+   So the bound is not *"no pattern can reach it"* — the architect's round-2 ruling on RFC-0.56-003 Item A
+   said so and was too strong, and
+   the correction is part of this RFC's premise. The bound is that **a list of spellings is never
+   finished**, which is a different and weaker claim, and one an instrument can be built against.
+3. **Section 4's left-margin content is: one intro line, the thirteen items, and fifteen lines of trailing
+   notes** (lines 465–479, two paragraphs). Nothing else is at the margin. The trailing notes are the only
+   honest margin content that a total rule would refuse today.
+4. **Indentation in the item region: 5 lines at 3 spaces, 39 at 4.** Item-shaped indented lines: exactly
+   **one**, `    12).** At the cut, by` at indent 4, which escapes today's refusal of `N)` numbering only
+   because the character after `)` is `.` and not a space. The present rule is heuristic in both
+   directions, and its false-refusal side is one line-wrap away from firing on the real document.
+5. **The same three-space indent means two different things inside this one section.** Items 1–9 carry a
+   single-digit marker, so their content column is 3; items 10–13 carry two digits, so theirs is 4. A line
+   indented three spaces is therefore *inside* item 9 and *outside* item 13. It cannot be judged against a
+   constant — but it can be judged exactly, against the content column of the item it follows, which is the
+   width of that item's own marker and needs no parser to compute.
+6. **A test comment overstates the document.** `indented_continuations_that_look_like_items_are_left_alone`
+   says *"today's section 4 has 44 such lines"* of lines beginning with a list marker, a digit or a bold
+   number; measured, section 4 has **one** (item 4 above). 44 is the count of *all* indented lines, 5 + 39.
+7. **The module's own shared test fixture ends section 4 with a margin line.** `handoff(n)` emits
+   `"\nprose\n\n## 5. Prohibited"` after the items (`required_evidence.rs:300`), so the pattern D2 must
+   refuse is one the fixture's author wrote by reflex — which is the evidence that D4's home for trailing
+   notes is needed and not decorative. Every test built on that fixture is touched; see criterion 5.
+8. **One instrument reads this document** — `required_evidence.rs`; no other `.rs` in `tools/` parses it.
+9. **The checker has no third-party dependency** (`tools/fjell-consistency-check/Cargo.toml`: four path
+   dependencies on sibling crates, nothing else), and `Cargo.lock` holds no Markdown parser of any kind.
+   *(Numbering here is this RFC's own list, not section 4's.)*
+
+## Why this fails the project's design bar
+
+The module's own documentation states the right rule and the code does not implement it. It says the guard
+is *"closed at the margin rather than enumerating spellings"* (`required_evidence.rs:113`); the code
+enumerates three spellings at the margin. The gap between the two is the defect, and the remedy shipped for
+it in the 0.56 line was a sentence in the PASS line saying the gap is there. **A statement that a mechanism
+is missing is not the mechanism** — it is the same move this project has refused elsewhere, and it leaves a
+reader of a green run to decide how much of the green to believe.
+
+It also fails *"APIs and UI/UX for users not to be confused"* from the writer's side. The writer of section
+4 cannot tell, from the page, which spellings are load-bearing. The page shows a numbered list; the
+instrument reads a subset of the ways to write one; nothing on the page says so.
+
+## The decisions
+
+**D1 — the criterion: the population is what the page shows a reader.** The items the parse reads must be
+exactly the lines a reader of the published page counts as numbered items of section 4. Every clause below
+is justified by that sentence and by nothing else, and it is written into the module documentation as the
+rule the guard serves — which makes the existing "closed at the margin" claim true instead of aspirational.
+
+**D2 — the margin is reserved, with no enumeration.** From the first `N. ` line to the end of the section,
+a non-blank line at column 0 that is not `N. ` is a **refusal**, whatever it looks like. The message quotes
+the line and names the three remedies: write it `N. ` at the margin, indent it into the item it belongs to,
+or put it below the list under the heading D4 adds. The intro paragraph, which precedes the first item, is
+outside the region and untouched.
+
+**D3 — an item-shaped line is judged against the content column of the item it follows, not against a
+constant.** While walking the region the parse carries one integer: the width of the open item's marker,
+which is its content column. An **item-shaped** line (the same shapes D2 names at the margin) indented at or
+beyond that column is a continuation or a nested list — the renderer puts it inside the item, the parse
+reads it inside the item, and the two agree, so it is untouched, as today. One indented **below** that
+column is **refused**: the renderer puts it outside the open item, and whether a reader then counts it as a
+fourteenth item of the same list is the thing that cannot be known from the line. A line that is not
+item-shaped is prose at any indent and is never judged. A constant of 3 would be the single-digit marker's
+column typed in — the E-125 shape, and wrong for items 10–13 — and would refuse content legitimately nested
+under items 1–9. Today the exact rule refuses **nothing**: section 4 has one item-shaped indented line, at
+indent 4 under a two-digit item (measured item 4), and its five three-space lines are prose.
+
+**D3a — `other_numbering`'s standalone rule goes, because D2 and D3 subsume it and it is wrong where they
+disagree with it.** That rule trims leading whitespace and refuses `N) ` at any indent, so it refuses a
+`12) …` the renderer nests inside item 13 — and the real document carries `    12).** At the cut, by`, which
+it misses today by one character (measured item 4). Under D2, `N) ` at the margin is refused as any
+non-`N. ` margin line is; under D3, indented it is judged by column like every other item-shaped line. The
+standalone check is removed rather than kept beside them, because two rules for one question is how the
+present enumeration grew, and that real line is its regression case.
+
+**D4 — section 4's trailing notes move under `## 4.1`, which the parse already ends the region at.** The
+document's own style for a subsection is `## N.M` (`## 0.1`, `## 0.1.1`); it contains zero `### ` headings,
+so no new terminator is needed and the parse's region end is unchanged. Sections 5 and 6 are **not**
+renumbered: prose across the document cites them by number. One constraint on the new heading: its text
+must not contain *"Required evidence"*, or the heading finder sees two candidates and refuses as ambiguous
+— `## 4.1 How a record anchors them` is the proposed title.
+
+**D5 — the PASS line's statement is replaced, not extended.** Once D2, D3 and D3a hold, the sentence about a
+closed list of spellings and a final item in another spelling is **false** and must go. What replaces it is
+what is still not covered: that section 4's items are the *right* ones, and that the margin rule is this
+project's reading of how the page renders rather than the renderer itself. RFC-0.56-003 Item A's amended
+wording stands until this ships; the two are sequenced, not competing, and this RFC's implementation is
+where that sentence is retired.
+
+**D6 — considered and rejected, each with its reason.**
+
+- **A declared table for section 4's items**, `| # | Item |`, matching the record's
+  `| # | Item | Where in this record |`. **Insufficient alone:** a fourteenth item written `14. …` inside a
+  table-form section renders to a reader as an item and is read by no row parser, so a reserved region is
+  load-bearing with or without the table. **Costly when added:** items 7, 10, 11, 12 and 13 carry
+  multi-paragraph normative text — item 13 alone is 22 lines — which a cell cannot hold without either
+  truncating it, so a reader follows a cell that does not state the whole rule, or restating it below,
+  which is the E-114 shape of two copies that drift. What the table *would* buy is explicit row identity;
+  `N. ` plus the existing contiguity check already supplies it, and a wrong number there is loud, not
+  silent.
+- **A real Markdown parser**, which would make D1 true by construction. The checker has no third-party
+  dependency at all (measured item 9), and this is the instrument that judges the project, in a repository
+  that gates on `dependency-advisories`: widening its trusted base to settle a 13-item list is the wrong
+  trade. The margin rule is the dependency-free route to the same criterion, and the one place the renderer
+  is context-dependent is computed rather than guessed (D3).
+- **A declared count**, `**Items:** 13`, held against the parse. It fails open for the one writer it must
+  catch: whoever adds an item in a spelling the parse does not read is also whoever does not update the
+  count, and parse and declaration then agree at thirteen. A second statement of one fact is also the E-114
+  shape.
+- **A new subcheck.** None is added; this is a refusal added to a parse that already runs on every
+  `consistency-check --all`. That is not the shape this RFC was in danger of taking — it changes behaviour
+  rather than recording an absence — and the distinction is the point of D5.
+
+## What this does not do, so a green is not over-read
+
+- It does not judge whether section 4's thirteen items are the right thirteen. Nothing proposed here reads
+  the items' content.
+- It does not make an anchor true. A record still satisfies the rule by writing the words, and a clean
+  clone nobody ran can still be anchored. That is RFC-0.56-003 Item A's stated bound and it is unchanged.
+- **An item written `    14. …` at indent 4 is not a hole.** The parse reads it as a continuation of item
+  13 and the page renders it nested under item 13; parse and reader agree, which is D1 satisfied. The
+  writer who wrote it wrote a sub-point of item 13, and the page says so.
+- It accepts three **false refusals** at the margin, each named here with its remedy, which the message
+  must state: a thematic break (`---`), a fenced code block, and a short note written between two items.
+  Each is written indented into the item it belongs to, or placed under `## 4.1`. Section 4 contains none of
+  the three today, and D3 means none of them is refused when indented.
+
+## Acceptance criteria
+
+1. A mutation table, **RED by name**, one row per spelling, each refusal quoting the offending line:
+   `(14) …`, `#14 …`, `| 14 | … |`, `Item 14: …`, `---`, a plain margin paragraph after item 13, and an
+   item-shaped line indented below the open item's content column. The first four are measured green today
+   (measured item 1), so each of those rows is a behaviour change and not a restatement.
+2. Section 4, after D4's move, parses to **exactly 13 items, numbered 1-13**, with item 9 still the
+   clean-clone check — the existing real-document test, unchanged in intent, is the control.
+3. The five three-space prose continuations stay exactly where they are and the document stays green: the
+   rule must not force a reflow of prose it does not govern.
+4. **One test carries both halves of D3 against the same line.** `   - a sub-bullet` at indent 3 is GREEN
+   under item 9, whose content column is 3, and RED under item 13, whose content column is 4, with the
+   parse still reading 13 in the green case. A constant threshold cannot pass this test in both
+   directions, which is why it is the criterion rather than a restatement of D3.
+5. `indented_continuations_that_look_like_items_are_left_alone` is **re-stated, not deleted**: D3 narrows
+   the property it asserts, so it keeps its name, says the new thing, and its comment's *"44 such lines"* is
+   corrected to the measured figure (measured item 6). The shared `handoff(n)` fixture's trailing `prose`
+   line (measured item 7) is moved or indented **in the fixture** — never by loosening D2 — and the evidence
+   states how many tests that touched. A test whose meaning changes is rewritten, never dropped.
+6. The `release-records` PASS line carries D5's replacement wording, and the sentence about a closed list of
+   spellings is **absent from the binary's output** — shown with a grep of a real run, not of the source.
+7. `cargo xtask consistency-check --all` PASS. This RFC adds **no subcheck**: the count is whatever the
+   other two 0.57 RFCs leave it at — 37 → 39 if both ship in 0.57 — and this one does not move it.
+8. **D3a shown both ways:** `12) x` at the margin inside the region is RED, and `    12) x` indented to the
+   open item's content column is GREEN, with the real document's `    12).** At the cut, by` line named as
+   the case that motivated it and still parsing to 13.
+9. `cargo fmt --all --check` clean, and `cargo test -p fjell-consistency-check` green, with the new cases
+   named in the evidence and the count of tests before and after both given.
