@@ -637,3 +637,74 @@ reassurance is withdrawn rather than repeated.** Claim nothing beyond those thre
   recorded here so it is not re-litigated at the cut.
 - The one command in the row that cannot be rehearsed is the `DELETE`. That is inherent and the row already
   says the deletion is a deliberate act.
+
+## Item B — Round 3 (B3)
+
+**Reviewed:** `868a6b1..ee854ca`, two commits, tree clean, `ci.yml` untouched. **ACCEPTED with one
+correction, and the correction is in a clause I wrote.** B1 and B2 are both done as ruled.
+
+### Verified here, with my own fixtures from round 2 re-run against the new script
+
+| Reply | Round 1 (`5387e92`) | Now |
+|---|---|---|
+| `expired` key absent | `ok: 0 unexpired … Not a duplicate.` | `::warning::… could NOT answer`, exit 0 |
+| `workflow_run` key absent | the same `ok:` line | `::warning::… no workflow_run key (null is fine; absent is not)` |
+| `total_count` not a number | `ok: 1 … listing complete (1 of many).` | `::warning::… not the artifact listing` |
+| **my own `name`-absent case**, built here | — | `::warning::… could NOT answer`, exit 0 (your G3 fix holds against a fixture that is not yours) |
+| **`workflow_run: null` beside a real duplicate**, my round-2 control | exit 1 | **exit 1** — the null does not block a refusal, which your own null fixture (null beside *one* artifact) cannot show |
+| the real duplicate · one artifact | 1 · 0 | **1 · 0**, unchanged |
+
+Gates re-run: `consistency-check --all` PASS (37), `fmt` clean, the refusal's own test file **7 passed**.
+B2's sentence is at `v1-limitations.md:1877-1880`, your three facts and nothing more, and a sweep for
+`writes nothing` across live sources returns **only that sentence** for any Pages claim.
+
+**G3 is the find of this round and it is yours.** A GREEN mutation on the `name` check, because no fixture
+lacked a `name` — the same blindness in a fourth field, caught by posing the mutation honestly rather than
+by anything I asked for.
+
+### B3 — `has("workflow_run")` is a neighbour of the field the decision reads
+
+The decision reads `.workflow_run.id`. The guard asserts that `workflow_run` **exists**. An artifact whose
+`workflow_run` is an **object without `id`** passes the guard, selects nothing, and reproduces round 1
+exactly — measured here, with the two artifacts of run `47737872383` carrying
+`workflow_run: {"head_branch": "main"}`:
+
+```
+exit=0    ok: 0 unexpired github-pages artifact(s) for run 47737872383; listing complete (3 of 3). Not a duplicate.
+```
+
+**That clause is mine.** I wrote *"`has("workflow_run")`, not a type test, is deliberate and is the part to
+get right"*, to keep a legitimate `workflow_run: null` from tripping the guard, and stopped there — so the
+guard allows `{}` as readily as `null`. You implemented what I handed you. **The lesson is G3's, one level
+down: a guard must assert every link of the chain the decision walks, not the first link.**
+
+**The clause, which I ran against four cases before writing it here:**
+
+```
+all(.artifacts[]; (.workflow_run == null) or ((.workflow_run|type == "object") and (.workflow_run.id != null)))
+```
+
+| Reply | With the clause |
+|---|---|
+| `two-unexpired.json` (real) | passes the guard, still refuses |
+| `workflow-run-null.json` (yours) | passes — `null` is still fine |
+| my null-beside-a-duplicate control | passes, still refuses |
+| `workflow_run` an object without `id` | **cannot answer** |
+
+**Asked, and nothing else:**
+
+1. The clause folded into the existing `workflow_run` check, its message naming what it saw — *absent*,
+   *null is fine*, and *present but with no id* are three different sentences to a reader mid-cut.
+2. A fixture for the object-without-`id` case, and **the `null` control kept green beside it** — the clause
+   can be written to reject `null` and only that control says so (your G6's lesson).
+3. **One mutation:** the `id != null` half removed → RED by a named test.
+4. A test that walks the chain the decision reads — `.workflow_run` absent · `null` · object without `id` ·
+   `id` present — so the next field this script reads gets the same treatment without being asked.
+5. Gates: `consistency-check --all`, `fmt`, the test file's count. **No `test-all`, no QEMU, no `ci.yml`.**
+
+**Checked and deliberately not asked for:** `.id`, `.created_at` and `.size_in_bytes` are read **only in the
+refusal message**, on a path that has already decided to refuse, so a missing one degrades a line of output
+and cannot cause a silent pass. Do not guard them — a guard there could turn a correct refusal into a
+*cannot answer*, which is the one direction that costs something.
+
+**Item B closes on B3.** Nothing else is outstanding, and the live refusal remains the cut rehearsal's.
