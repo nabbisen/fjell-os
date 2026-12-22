@@ -571,11 +571,14 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — 7 RFCs
+## Accepted (accepted/) — 8 RFCs
 
 **Two lines, accepted and awaiting implementation.** RFC-0.55-003 was accepted on 2026-12-05 and the three
-written for the 0.56 line on 2026-12-08, the day after `0.55.0` shipped; the two 0.57 RFCs were accepted on
-2026-12-22, before the 0.56.0 cut. **RFC-0.56-005 is the fourth of the 0.56 line and carries that same
+written for the 0.56 line on 2026-12-08, the day after `0.55.0` shipped; RFC-0.57-001 and -002 were accepted on
+2026-12-22, before the 0.56.0 cut. **RFC-0.57-003 was accepted on 2026-12-23 and ships in 0.56, not 0.57** —
+the owner pulled it forward because **E-171** is live drift and Gate 7 refuses a tag while any erratum is
+`OPEN`, so a defect in the instrument that governs the `0.56.0` record could not stay tracked to a milestone
+after the tag it affects. **RFC-0.56-005 is the fourth of the 0.56 line and carries that same
 2026-12-08 date**: it was RFC-0.56-003's Item B until the owner made it its own RFC on 2026-12-22, and the
 date is when the text was accepted, not when it was re-homed. None is promoted by filename: `rfc promote` selects on the declared
 `**Ships in:**` field (RFC-0.55-004), which is why RFC-0.55-003 carries a 0.55 number and ships in 0.56.
@@ -589,32 +592,33 @@ date is when the text was accepted, not when it was re-homed. None is promoted b
 | 0.56-005 | [The published Pages remedy cannot work, and a job re-run is not a re-dispatch](./accepted/RFC-0.56-005-the-published-pages-remedy-cannot-work.md) — RFC-0.56-003's Item B until 2026-12-22; keeps **D5-D8** and acceptance criteria **5-8** | 0.56 |
 | 0.57-001 | [The roadmap says where the project is going, and a check knows when it stopped saying](./accepted/RFC-0.57-001-the-roadmap-says-where-the-project-is-going-and-a-check-knows-when-it-stopped.md) | 0.57 |
 | 0.57-002 | [Every page that says how a mechanism behaves is read against the mechanism](./accepted/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism.md) | 0.57 |
+| 0.57-003 | [The list a page shows a reader is the list the parse reads](./accepted/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads.md) — closes **E-171** | **0.56** (owner, 2026-12-23); written for the 0.57 line |
 
 The 0.56 line's entry point for the implementation model is
 [RFC-0.55-003's handoff](./handoffs/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot/implementation-handoff.md);
 the others are reachable from it. **RFC-0.56-005 asks nothing of the implementation model** — D5-D8 are
-implemented and reviewed, and its handoff links the record rather than copying it. **The two 0.57 RFCs have no handoff yet** — they are written and
-accepted ahead of the 0.56.0 cut, and their handoffs are the architect's to write once that cut is done, so
-that nothing competes with the 0.56 line for the implementation model's attention.
+implemented and reviewed, and its handoff links the record rather than copying it. **RFC-0.57-003 has a handoff and is the 0.56 line's last
+open implementation work** — it ships in 0.56, so it is written now rather than after the cut. **RFC-0.57-001
+and -002 have no handoff yet** — they are written and accepted ahead of the 0.56.0 cut, and their handoffs
+are the architect's to write once that cut is done, so that nothing competes for the implementation model's
+attention.
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
-## Proposed (proposed/) — 3 RFCs
+## Proposed (proposed/) — 2 RFCs
 
-**All three await the owner's acceptance.** RFC-0.56-004 was split out of RFC-0.56-003 rather than added to
-it, because its subject is neither small nor one rule. RFC-0.57-003 and RFC-0.57-004 were both written on
-2026-12-22, on the owner's instruction. **-003** is about `release-handoff.md` section 4's item list and
-**proposes a different instrument from the one the question asked about** — a reserved margin rather than a
-declared table — recording the table as considered and rejected. **-004** answers the owner's note that
+**Both await the owner's acceptance.** RFC-0.56-004 was split out of RFC-0.56-003 rather than added to
+it, because its subject is neither small nor one rule. RFC-0.57-004 was written on 2026-12-22, on the
+owner's instruction. *(RFC-0.57-003 was written the same day and is no longer here: the owner accepted it on
+2026-12-23 and scheduled it into 0.56, so it is listed above.)* **-004** answers the owner's note that
 `CHANGELOG.md` *"tends to become bloated"*: no section links its own release record, and the file holds every
 release rather than a window.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
 | 0.56-004 | [A procedure document does not get to assert what happened](./proposed/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md) | 0.56 |
-| 0.57-003 | [The list a page shows a reader is the list the parse reads](./proposed/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads.md) | 0.57 |
 | 0.57-004 | [The changelog points at the record, and holds a window rather than everything](./proposed/RFC-0.57-004-the-changelog-points-at-the-record-and-holds-a-window-rather-than-everything.md) | 0.57 |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.

@@ -1,8 +1,8 @@
 # RFC-0.57-003: The list a page shows a reader is the list the parse reads
 
-**Status:** Proposed
-**Milestone:** 0.57
-**Ships in:** 0.57
+**Status:** Accepted — accepted 2026-12-23
+**Milestone:** **0.56 — DECIDED BY THE OWNER, 2026-12-23.** Written for the 0.57 line and pulled forward, because its subject is the instrument that holds the `0.56.0` record to section 4's items and **E-171** blocks the 0.56.0 tag through Gate 7. The number still names the line it was written in, not what it ships in (RFC-0.55-004, E-163); line 3 carries the date in the mechanical form the cut tool reads.
+**Ships in:** 0.56
 **Written:** 2026-12-22, in the 0.56 line, before the 0.56.0 cut
 **Author:** architect
 
@@ -18,6 +18,15 @@ was whether section 4's items should be *declared in a table*, as a release reco
 proposes a different instrument and records the table as considered and rejected (D6), for one structural
 reason: **the table does not remove the need for the rule below, and the rule below does not need the
 table.** The owner may overrule; D6 names exactly what the table would buy.
+
+**Accepted 2026-12-23, and what acceptance settled.** The owner accepted this RFC as written and scheduled
+it into **0.56** rather than 0.57. Two things follow, recorded here so no later reader has to infer them.
+**The instrument is decided:** the reserved margin, not the declared table — D6 stands as written and the
+table stays considered and rejected. **The schedule changed for a stated reason:** **E-171** is live drift
+and Gate 7 refuses a tag while any erratum is `OPEN`, so a defect in the instrument that governs the
+`0.56.0` record could not be left tracked to a milestone after the tag it affects. The `0.56.0` record is
+the **first** record the `required_evidence` floor has ever governed, which is why this is not a cosmetic
+ordering point. Nothing in D1-D6 was renegotiated as the price of moving it.
 
 ## What is true now, measured
 
@@ -181,7 +190,7 @@ where that sentence is retired.
 6. The `release-records` PASS line carries D5's replacement wording, and the sentence about a closed list of
    spellings is **absent from the binary's output** — shown with a grep of a real run, not of the source.
 7. `cargo xtask consistency-check --all` PASS. This RFC adds **no subcheck**: the count is whatever the
-   other two 0.57 RFCs leave it at — 37 → 39 if both ship in 0.57 — and this one does not move it.
+   other two 0.57 RFCs leave it at — 37 → 39 if both ship in 0.57 — and this one does not move it. *(Corrected 2026-12-23, when the owner scheduled this into 0.56: it now ships* **before** *RFC-0.57-001 and -002, so the figure to hold is* **37**, *and the 39 is theirs to reach in 0.57. The decision — that this RFC adds no subcheck — is unchanged; only the arithmetic around it moved.)*
 8. **D3a shown both ways:** `12) x` at the margin inside the region is RED, and `    12) x` indented to the
    open item's content column is GREEN, with the real document's `    12).** At the cut, by` line named as
    the case that motivated it and still parsing to 13.

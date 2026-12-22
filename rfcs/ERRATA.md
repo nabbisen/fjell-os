@@ -11897,6 +11897,23 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Status: OPEN**, tracked by **RFC-0.56-002**. Closed by code, not by this entry: the boot-control logs
   promoted, RFC-0.55-001's and RFC-0.55-003's marker citations repointed at them, and a mutation showing a
   rewritten live marker file no longer falsifies a promoted citation.
+- **2026-12-23 — the boot-control half is done, and what finishing it revealed. This entry is deliberately
+  NOT closed.** `evidence promote` committed RFC-0.55-001's five remaining `boot-control*` logs from existing
+  clean-tree runs at `9975166` (`tree_dirty_at_run_time = false`, `instrumented = none`, so no run was
+  manufactured for the purpose — D4's forgery rule), and its header's five `marker:` citations were repointed
+  at them. RFC-0.55-001 and RFC-0.55-003 now carry `evidence:` citations and no `marker:` ones;
+  `rfc-evidence` PASS, by kind `marker:` 45 → 40 and `evidence:` 4 → 9. **The closing condition in the bullet
+  above is thereby met literally — and the drift this entry describes is still live.** Measured the same
+  day: **14 `Implemented` RFCs still carry 33 `marker:` citations** resolving against
+  `tests/qemu/artifacts/<profile>/expected-markers.txt`, the file `test-all` rewrites, and `rfc-evidence`
+  passes on every one of them, because `Citation::Marker`'s resolution arm consults no status at all. So
+  **D6's rule — *"a marker citation of an RFC that is or becomes `Implemented` resolves against a promoted
+  log, not a live marker file"* — is stated in an accepted RFC and enforced by nothing.** The two documents
+  hand the remainder to each other: D6 says the historical citations *"are named by E-170 and are not this
+  line's to sweep"*, and the bullet above says this entry closes on the boot-control work. Satisfy both and
+  nobody sweeps them, while this register reads CLOSED. The closing condition above was written too narrowly
+  for the defect this entry names in its own title, and that is recorded here rather than repaired by
+  closing. **Scope and schedule of the sweep, and of enforcing D6, are the owner's; status stays OPEN.**
 
 ## E-171 — the parse that holds every release record to section 4's items reads that list from prose, so a fourteenth item written any other way is unread and every record is held to one item fewer
 
@@ -11955,6 +11972,15 @@ which is history removes the disagreement instead of detecting it, and needs no 
   rejects it this entry needs another tracking RFC, not a quiet disposal. Resolved by code, not by this
   entry: section 4's margin reserved, the indent rule derived rather than typed, the real document still
   parsing to thirteen items, and a mutation table showing each of the four measured spellings RED by name.
+- **2026-12-23 — the tracking RFC was accepted, and into this milestone.** The owner accepted
+  **RFC-0.57-003** and scheduled it into **0.56**, not the 0.57 line it was written for: this entry is live
+  drift, Gate 7 refuses a tag while any erratum is `OPEN`, and a defect in the instrument that holds every
+  release record to section 4's items could not stay tracked to a milestone after the tag it affects — the
+  more so because the `0.56.0` record is the first the `required_evidence` floor has ever governed. The
+  *"proposed and not yet accepted"* clause above was true when written and is kept as the dated fact it is;
+  the contingency it names did not arise. The RFC's number still reads 0.57 because a number names the line
+  an RFC was written in and `**Ships in:**` decides what ships (RFC-0.55-004, E-163). Status unchanged:
+  **OPEN** until the code lands.
 
 ## E-172 — the published remedy for a failed Pages deploy cannot work, and following it at the 0.55.0 cut produced a second failure
 

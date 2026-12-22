@@ -3,7 +3,7 @@
 **Status:** Implemented (0.55.0) — accepted 2026-12-05
 **Milestone:** 0.55
 **Ships in:** 0.55
-**Evidence:** file:crates/formats/fjell-upgrade-format/src/lib.rs, file:crates/services/fjell-init/src/boot_control.rs, file:crates/services/fjell-bootctl/src/lib.rs, test:crates/services/fjell-init/src/boot_control/tests.rs::the_next_boot_reads_the_block_and_writes_nothing, test:crates/services/fjell-init/src/boot_control/tests.rs::what_a_block_holds_survives_the_boot, evidence:RFC-0.55-001/boot-control:M6: boot-control: selected mirror A (generation 3), marker:boot-control-damaged:M6: boot-control: neither mirror was usable; new block written (generation 1), marker:boot-control-only-a:M6: boot-control: only mirror A was usable; selected it (generation 7), marker:boot-control-only-b:M6: boot-control: only mirror B was usable; selected it (generation 7), marker:boot-control-stale:M6: boot-control: selected mirror B (generation 7), marker:boot-control-unusable:M6: boot-control: NO usable mirror; nothing written
+**Evidence:** file:crates/formats/fjell-upgrade-format/src/lib.rs, file:crates/services/fjell-init/src/boot_control.rs, file:crates/services/fjell-bootctl/src/lib.rs, test:crates/services/fjell-init/src/boot_control/tests.rs::the_next_boot_reads_the_block_and_writes_nothing, test:crates/services/fjell-init/src/boot_control/tests.rs::what_a_block_holds_survives_the_boot, evidence:RFC-0.55-001/boot-control:M6: boot-control: selected mirror A (generation 3), evidence:RFC-0.55-001/boot-control-damaged:M6: boot-control: neither mirror was usable; new block written (generation 1), evidence:RFC-0.55-001/boot-control-only-a:M6: boot-control: only mirror A was usable; selected it (generation 7), evidence:RFC-0.55-001/boot-control-only-b:M6: boot-control: only mirror B was usable; selected it (generation 7), evidence:RFC-0.55-001/boot-control-stale:M6: boot-control: selected mirror B (generation 7), evidence:RFC-0.55-001/boot-control-unusable:M6: boot-control: NO usable mirror; nothing written
 **Tracks.** Scope `.git-exclude/handoff/scope-0.55.md`, items 1-3, 5 and 6 (items 4, 7 and 8 are companion work, not this RFC). The owner authorised proceeding on 2026-12-05 and **accepted this RFC the same day**. Scope item 4 — the audit-persistence correction — landed with the filing of **E-156** before acceptance; items 7 (the ADR) and 8 (host-side read-only inspection) are **not yet ruled on** and are not this RFC's.
 **Errata:** closes **E-157** — the boot-control write-before-read and its false marker, filed OPEN against this RFC — if its requirements are met. (D10 settles one other entry's disposition and the final section names one this RFC deliberately leaves standing; neither is claimed here.)
 **Touches (proposed):** `crates/formats/fjell-upgrade-format/src/lib.rs` (a `decode`, and nothing else of the format); `crates/services/fjell-init/src/main.rs` (the boot-control block, lines 728-744); `crates/services/fjell-bootctl/src/main.rs` (where its block comes from, line 87); a boot-control module beside `fjell-init/src/store_boot.rs`; `tests/qemu/profiles/` (one new profile); `crates/fjell-tools/src/staged_disk.rs` (a boot-control case); `tools/fjell-consistency-check/src/errata_tracking.rs` (the population).
@@ -533,3 +533,52 @@ the live `expected-markers.txt`. They resolve, nothing has falsified them, and D
 citation resolving against the promoted bytes. The same line, with this one citation reverted to the
 `marker:` kind, gave `rfc-evidence: FAIL` naming the line and the live file. Both files were restored
 byte-identical.
+
+---
+
+## Amendment 5 — 2026-12-23, completing RFC-0.56-002 D6: the five sister citations moved, and A4-3's reason for leaving them was wrong
+
+*Appended and dated. Nothing above is rewritten. This amendment changes one line of the header — the
+`**Evidence:**` field — and records what it read before, as Amendment 3 did for the citation it moved.*
+
+**A5-1. What changed in the header.** Five citations, from the live marker file to a promoted log. The cited
+**lines are byte-identical**; only the file a reader opens has changed:
+
+| Profile | Cited line, unchanged | Was | Is |
+|---|---|---|---|
+| `boot-control-damaged` | `M6: boot-control: neither mirror was usable; new block written (generation 1)` | `marker:` | `evidence:RFC-0.55-001/…` |
+| `boot-control-only-a` | `M6: boot-control: only mirror A was usable; selected it (generation 7)` | `marker:` | `evidence:RFC-0.55-001/…` |
+| `boot-control-only-b` | `M6: boot-control: only mirror B was usable; selected it (generation 7)` | `marker:` | `evidence:RFC-0.55-001/…` |
+| `boot-control-stale` | `M6: boot-control: selected mirror B (generation 7)` | `marker:` | `evidence:RFC-0.55-001/…` |
+| `boot-control-unusable` | `M6: boot-control: NO usable mirror; nothing written` | `marker:` | `evidence:RFC-0.55-001/…` |
+
+So **what this RFC claimed at 0.55.0 is unaltered.** No generation, no wording and no claim moved; a reader
+checking what was shown at 0.55.0 reads the same five lines. What changed is that they are now read from
+bytes committed with provenance instead of from a file `test-all` rewrites.
+
+**A5-2. A4-3's stated reason does not hold, and is corrected here.** Amendment 4 left these five untouched on
+the ground that *"D6 explicitly leaves `Accepted`-RFC marker citations alone"*. **This RFC is
+`Implemented (0.55.0)`, not `Accepted`** — so that clause never covered them. D6's rule is written for *"an
+RFC that is or becomes `Implemented`"*, and D6 says in as many words that it *"does repoint RFC-0.55-001's
+and RFC-0.55-003's boot-control citations, because those are the two this milestone's own work falsified and
+mitigated."* The five were in D6's scope from the day it was accepted and were missed. A4-3's other
+sentence — that the historical sweep is **E-170**'s and not RFC-0.56-002's — stands and is untouched; it is
+about *other* RFCs' citations, not this one's.
+
+**A5-3. The logs were promoted, not manufactured.** Each came from a run already on disk, at commit
+`9975166`, with `tree_dirty_at_run_time = false` and `instrumented = none`: run ids `20261214-000820`
+(damaged), `-001120` (only-a), `-001220` (only-b), `-001320` (stale), `-001420` (unusable). No run was
+produced for the purpose of being cited — `tests/evidence/README.md` D4 calls re-manufacturing a lost log a
+forgery, and nothing here was lost. Each cited line was verified present as an exact full line of its
+promoted log before the citation moved. `rfc-evidence` PASS; by kind `marker:` 45 → 40, `evidence:` 4 → 9.
+
+**A5-5. The move was demonstrated, not asserted** — the control Amendment 4 ran, on one of these five. The
+live `boot-control-stale` `expected-markers.txt` M6 line was rewritten to `(generation 99)`:
+`rfc-evidence` **PASSed**, the citation resolving against the promoted bytes. With the file still mutated and
+that one citation alone reverted to the `marker:` kind, `rfc-evidence` **FAILed**, naming the citation and
+the live file. Both files were then restored byte-identically (`git diff` empty).
+
+**A5-4. What this does not do.** It does not close **E-170**. Measured the same day, **14 `Implemented` RFCs
+still carry 33 `marker:` citations** resolving against the live `expected-markers.txt`, and `rfc-evidence`
+passes on all of them because the marker arm consults no status — so D6's rule is enforced by nothing. This
+RFC's own header is now clean; the class is not. That is recorded in E-170 and is the owner's to scope.
