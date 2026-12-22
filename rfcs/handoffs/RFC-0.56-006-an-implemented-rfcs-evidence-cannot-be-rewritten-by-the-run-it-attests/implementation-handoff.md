@@ -42,6 +42,20 @@ instrument ask the question the rule already answers.
 **No new subcheck.** The count stays at **37** (criterion 9). If you find yourself adding one, re-read D7 —
 a third mechanism for this fact is the **E-030**/**E-037** shape and the RFC rejects it by name.
 
+### Updated 2026-12-23, after stage 1: D3 is yours to start, D5 is blocked
+
+Stage 1 landed at `64ca350` — 38 of 40 citations migrated — and found that `expected-markers.txt` holds more
+than console lines. **Two citations could not move** without changing what a released RFC cites:
+`RFC-0.45-001`'s `marker:net:magic=0x74726976` (a bare substring fragment) and `RFC-0.50-003`'s
+`… from task    [exactly 1x]` (a count assertion). Read *"Stage 1, as executed"* in the RFC before you begin.
+
+- **D3 is unaffected and you can build it now.** It fires only on an RFC *becoming* `Implemented`; both
+  stragglers are already in `done/`, so D3 never sees them.
+- **D5 is blocked and must not be shipped yet.** It would redden those two RFCs the day it lands. **The owner
+  is settling how an assertion-shaped marker is cited**, and D5 lands with, or after, that ruling. Do not
+  resolve it by loosening D5, by exempting the two by name, or by editing anything in `rfcs/done/` —
+  **if D5's tests force you to touch either RFC, stop and say so.**
+
 ## §2 The thing to get right, and the thing not to break
 
 **`Accepted` RFCs keep `marker:`, and that is not a loophole.** D2's reason: an RFC that has not shipped
