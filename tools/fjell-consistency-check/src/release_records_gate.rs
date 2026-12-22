@@ -169,7 +169,7 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
                  in a `{}` table and {} are exempt by name: {}; the {} below it, `0.21.3`-`0.55.0` among them, are not asked and are not back-filled. {}NOT covered: that an anchor is true -- a record satisfies \
                  this by writing the words, and a clean clone that was never run can be anchored; this removes the silent omission, which is what nine records did -- whether section 4's items are the right ones -- \
                  and that the population is COMPLETE: the parse refuses a left-margin line that begins with a digit, a list marker or a bold number and is not `N. `, but that is a CLOSED LIST, so a final item written \
-                 in any other spelling (`(14) ...`, `#14 ...`, a table row, `Item 14: ...`) is unread and the records are held to one item fewer, and no pattern green on an honest section 4 can close it",
+                 in any other spelling (`(14) ...`, `#14 ...`, a table row, `Item 14: ...`) is unread and the records are held to one item fewer. Each spelling named here could be added to the list, and section 4 as it stands collides with none of them; what no list reaches is completeness, so the limit is stated and not chased",
                 q.items,
                 q.items,
                 q.records,
