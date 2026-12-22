@@ -335,10 +335,13 @@ under `tools/` and `crates/`; `CLOSED LIST` and the four-spelling enumeration ar
 re-run here: `consistency-check --all` PASS (37), `fmt` clean, **293 lib + 333 bin, 0 failures** — the same
 counts as round 2, which is the control for a wording-only change.
 
-**What remains of RFC-0.56-003 is Item B**, and it is not yours yet. Its defect was filed as **E-172** on
-2026-12-22 at `OPEN`, which re-blocks a tag through Gate 7 until Item B lands; the status word is the owner's
-and the line is still gated on them. **Do not start Item B from this document** — it will get its own entry
-point when it is scheduled.
+**What remains of RFC-0.56-003 is Item B, and it is now yours.** Its defect was filed as **E-172** on
+2026-12-22 at `OPEN`, which re-blocks a tag through Gate 7 until Item B lands. **The filing was the gate**,
+and it is released; the status word (`OPEN` as filed, or `ACCEPTED`) stays the owner's and does not hold the
+line up. Item B's handoff is **the last section of this document** — written 2026-12-22, below round 5.
+*(This paragraph first said Item B would get its own entry point when scheduled. Every handoff directory in
+this repository holds exactly one `implementation-handoff.md`, and `rfc promote` reads that name, so a second
+file would have invented a convention for one RFC. One document, two parts.)*
 
 **What is cut work and not yours:** the RFC's `**Evidence:**` header line and this handoff directory's
 inheritance at promotion. `cargo xtask rfc promote 0.56.0 --dry-run` refuses for that one reason, correctly,
@@ -350,3 +353,190 @@ widening the rule. That was the right call twice over: the rule should not widen
 **E-171** (filed 2026-12-22), with **RFC-0.57-003** proposed as the remedy — a reserved margin rather than
 four more patterns, with the declared table recorded there as considered and rejected. Neither is Item A's
 work, and the architect's round-2 ruling that produced the overclaim is retracted in E-171 by name.
+
+---
+
+# Developer Handoff — RFC-0.56-003 Item B
+
+**Governing RFC:** [RFC-0.56-003](../../accepted/RFC-0.56-003-the-small-items-said-plainly.md) (Item B, D5-D8)
+**Written:** 2026-12-22, after Item A closed at `c226b77`
+**Audience:** implementation model
+
+| | |
+|---|---|
+| **Line** | 4 of 4 in milestone 0.56 — **the last** |
+| **Scope** | **Item B only — D5, D6, D7, D8.** Item A is closed; do not reopen it |
+| **Depends on** | nothing. Lines 1, 2 and 3 are complete and pushed; Item B shares no file with any of them |
+| **Gate** | **released.** The line was gated on the owner filing the Pages defect. It is filed: **E-172**, 2026-12-22, at `OPEN` |
+| **Not yours** | **E-172's status word.** `OPEN` as filed re-blocks a tag through Gate 7 until this line lands; moving it to `ACCEPTED` is the owner's alone. Do not touch the register |
+| **Not yours** | **the live CI evidence.** D6's refusal can only be seen firing on a dispatched or pushed run, and you make no API call naming this repository. §5 says exactly where the line falls |
+| **Not yours** | `permissions:` (D7 forbids widening it), the E-133 probe steps (D6 forbids touching them), released records, and `crates/fjell-os/README.md` |
+
+## §0 What makes this line different
+
+**You are correcting an instruction, not only adding a check.** D5 rewrites a row of
+`docs/src/releasing/v1-limitations.md` that tells a cutter what to do when a Pages deploy fails. The present
+sentence — *"a cut that hits this must re-run the job and record that it did"* — is **measured not to
+work**, and the architect followed it at the `0.55.0` cut and caused a second failure. The words you write
+there matter more than the YAML: the next person to read them will be mid-cut with a red gate.
+
+**It is the only line in this milestone that touches `.github/workflows/ci.yml`,** and a workflow change
+cannot be shown green on your machine. That is not a reason to show less; it is a reason to put the decision
+somewhere a local test can reach it (§2, D6).
+
+**It is the last line, and E-172 is `OPEN`.** Nothing else stands between the milestone and its cut.
+
+## §1 Figures, re-measured at `b0649ec` before this was written
+
+The RFC measured Item B on 2026-12-07 from run `47737872383`'s own logs. I re-measured **everything that is
+in the tree**; the log-derived figures stand on the RFC and on `releases/0.55.0.md`, and I did not re-read
+the API to confirm history I would not act on.
+
+| RFC's figure | At this tip |
+|---|---|
+| the guard `github.event_name != 'workflow_dispatch'` at `ci.yml:242` | **still `:242`**, unchanged |
+| `actions: read` already held, `ci.yml:248` | **still `:248`** |
+| the probe is read-only, `continue-on-error`, exits 0 whatever happens | **confirmed** at `ci.yml:294` and `:304` and in the script's own header; `set +e`, and the block's comment says *"They are not a fix and do not try to be"* |
+| the published remedy sentence | **still live**, `v1-limitations.md:1834-1849`, ending *"a failed `deploy-pages` writes nothing."* The wrong instruction is at `:1846-1848` |
+| the repository-wide query is the only one that sees both artifacts | **the probe already makes it** — `GET /actions/artifacts?name=github-pages`, `pages-artifact-probe.sh:30` onward. The query exists; nothing acts on it |
+| `upload-pages-artifact` at `ci.yml:280` (`id: upload`), `deploy-pages` at `:297` (`id: deploy`) | **confirmed** — so D6's step goes **between `:294` and `:297`** |
+
+**What this means for your work:** every input D6 needs is already in the job. The permission is held, the
+query is written, the step order has a gap in the right place. What is missing is a step that *decides*.
+
+## §2 The work
+
+### D6 — the refusal, and where its logic lives
+
+**Put the decision in a script, not in the YAML.** `.github/scripts/` already holds the probe; add a sibling
+— the name is yours — whose job is to answer one question and exit non-zero when the answer is yes. Inline
+`run:` logic would be untestable on your machine, and this is the one line of the milestone where that
+matters.
+
+**Make the API call injectable.** The script should take the artifact listing from an overridable command or
+a file, so the *decision* can be exercised locally against captured JSON while the *call* is exercised only
+in CI. A fixture per case, checked in beside the script, is what makes §4's evidence possible at all.
+
+**The condition, exactly:** more than one **unexpired** artifact named `github-pages` carrying **this run's
+id**. Measured in E-172: at attempt 2 both artifacts reported `run=47737872383`, and the run-scoped endpoint
+listed only one of them — so the repository-wide query is not an optimisation, it is the only query that can
+answer. `expired` matters: a retained artifact from an earlier attempt is the whole condition, and an expired
+one is not it.
+
+**The message is the deliverable.** It names the artifact ids it found, which run they belong to, and the
+remedy that works — delete the run's retained `github-pages` artifacts, then re-run the job. A refusal that
+says only *"duplicate artifact"* leaves the cutter where the old sentence left them.
+
+**Ruling you do not have to make, because it is made here: fail open when the API cannot be reached.** Refuse
+only on a positive observation of the duplicate. An unreachable API is not the condition D6 names, and
+treating it as one is worse than it looks: attempt 1 has already uploaded, so a refusal that is not the
+condition sends the cutter to a re-run, which uploads a second artifact and then refuses *correctly* —
+converting a GitHub outage into a deadlock whose only exit is the manual deletion. Print loudly that the
+check could not answer, and let `deploy-pages` do what it would have done. **The residue is named and
+accepted:** a duplicate that exists while the API is unreachable is not caught; that case stays the probe's
+territory, which is what the probe is for. Say so in the step's own output. If you think this is wrong, say
+why in the review request rather than implementing the other rule silently — it is a judgement, not a fact.
+
+**Pagination is part of the condition, not a detail, and the bound is measured.** The probe's own
+repository-wide call is `?name=github-pages&per_page=5` (`pages-artifact-probe.sh:31`) — **five**, newest
+first, repository-wide. So the probe's listing at attempt 2 happening to show both of this run's artifacts
+was timing, not a guarantee, and your refusal must not inherit that bound by copying the line. Decide what
+happens when this run's artifacts could lie beyond the page you read, and make the answer the same as the
+unreachable case: if the listing cannot be shown complete, say so and do not refuse. State the bound you
+chose and why, and do not raise the probe's — that step is not yours (D6).
+
+**Do not touch the two probe steps.** D6 is explicit: evidence-gathering and refusal are two roles with two
+steps. The probe stays read-only, `continue-on-error`, exit 0.
+
+### D7 — `permissions:` is not widened
+
+`actions: read` is already there (`:248`) and is all the refusal needs. **Deleting** the stale artifact
+automatically would need `actions: write`, and the RFC rejects it in its own words: it *"buys convenience at
+a cut in exchange for a workflow that can destroy evidence"*. The deletion stays a human act that gets
+recorded. If you find yourself wanting `actions: write`, stop and ask.
+
+### D5 — the row is replaced, not annotated
+
+Rewrite `v1-limitations.md:1834-1849` so it names, in this order and in plain words:
+
+1. **Two signatures, not one** — E-133's `Found 0 artifact(s)`, unexplained; **and** *artifact found,
+   deployment created, `Deployment failed, try again later.`* six seconds later, which is a different thing.
+2. **The verified mechanism** — a job re-run and a *Re-run all jobs* are both new attempts of the **same
+   run**, so each meets `Multiple artifacts named "github-pages" were unexpectedly found` while the prior
+   attempt's artifact is retained.
+3. **The retention measurement** — an artifact created `2026-12-06T15:03:37Z` was still `expired=false` at
+   `2026-12-07T03:58:00Z`: **at least 12 h 54 m**, longer than a working session.
+4. **A re-dispatch does not deploy at all** — `ci.yml:242`'s guard, so dispatching makes the run green
+   without deploying the documentation. Green for the wrong reason.
+5. **The remedy that works** — delete the run's retained `github-pages` artifacts, then re-run the job.
+6. **E-172**, by id, as the register entry for this. The row currently cites only E-133; both belong, and
+   the row must say which is which. **If the owner moves E-172 to `ACCEPTED`, `errata-limitations` requires
+   it to be referenced on this page — write the reference now and that requirement is satisfied whichever
+   way the status goes.**
+
+**Fix forward: the wrong sentence is replaced, not struck through and not footnoted.** It is an instruction,
+and a reader mid-cut follows the first thing that looks like one.
+
+**Sweep for a second copy anyway, and here is what mine found.** RFC-0.56-004's first measured item is a
+prediction that stood in **two** documents for seven releases, where the second copy was found only by
+sweeping after the first was fixed. I swept: the one other live *"re-run the job"* instruction is
+`v0-release-cycle.md:414`, and it is **a different job** — `release.yml`'s `verify`, where a re-run is
+genuinely safe because a tag with a Release is never ready. **It needs no change.** Re-run the sweep at your
+tip and say what you found; a sweep whose result you inherited from me is not a sweep.
+
+### D8 — the architect's own error, where the next cutter reads it
+
+The row says that the published remedy was wrong, that **following it produced the second failure**, and on
+what date (2026-12-07, the `0.55.0` cut). Not in a release record only — on the page a cutter reads. Write it
+plainly; it is not your error to soften.
+
+## §3 Prohibited
+
+- **No `actions: write`** anywhere in this job, and no automatic deletion of any artifact (D7).
+- **No change to the two probe steps or to `pages-artifact-probe.sh`** (D6).
+- **No change to the `workflow_dispatch` guard** at `:242`. It has a recorded reason and criterion 9 depends
+  on it; the RFC says so in its own non-goals.
+- **No mechanism claimed for attempt 1's signature.** `Deployment failed, try again later.` on a created
+  deployment with a resolved artifact has no explanation here, and E-133's lesson is that two offered
+  explanations were each refuted by the next run. D6 refuses a **known** condition; do not write a third
+  theory into a comment.
+- **No edit to the register, to `releases/0.55.0.md`, or to any released record.**
+- **No new `ci.yml` job.** `ci-census` holds that every job is classified in the cycle document's census;
+  a *step* adds nothing to that count, a job would. Check the census line is still green and say so.
+
+## §4 Evidence asked
+
+Hand over a review request with:
+
+1. **The refusal firing on fixtures, locally, with the real script**: two unexpired artifacts carrying this
+   run's id → non-zero exit, with the printed message quoted in full; **and three controls** — one artifact
+   → zero; two where the earlier is `expired: true` → zero; a listing that cannot be read or completed →
+   zero, with the loud line. Each from the checked-in fixture, each run and pasted, not described.
+2. **The step is in the right place**: the `ci.yml` diff, showing it between the before-deploy probe and
+   `deploy-pages`, and that the probe steps are byte-identical.
+3. **The row, as a diff**, with the six elements of D5 pointed at by line, and the old remedy sentence shown
+   gone. **The probe, with its control, because I got this wrong writing it:** `grep -n "must re-run the
+   job" docs/` returns **nothing today** — the published sentence wraps across `:1847-1848`, so the phrase
+   never appears on one line and a zero result would prove only that I chose a bad pattern. What matches
+   now is `grep -n "must re-run" docs/src/releasing/v1-limitations.md` → `1847`. Run that before your edit
+   and after it: **1 hit, then 0.** A probe whose before-state you have not seen is not evidence.
+4. **Gates:** `cargo xtask consistency-check --all` PASS with the subcheck count, `cargo fmt --all --check`,
+   and the `ci-census` line quoted. **No `test-all` and no QEMU run** — nothing here touches a tier, a
+   prebuilt or a promoted log. If you believe something does, say so instead of running one.
+5. **A YAML sanity check of `ci.yml`** by whatever means you have locally, named. A workflow that does not
+   parse fails every job on push, and this is a cut-adjacent change.
+6. **What you could not show**, in your own words, with the reason — the live refusal, and anything the
+   fixtures cannot reach.
+
+## §5 Where the line falls between you and the architect
+
+**You show the decision; the architect shows the deployment.** The refusal's logic, its message, its
+controls and the row's words are all yours and all demonstrable on your machine with fixtures. What you
+cannot do is cause a real duplicate artifact on a real run — that needs an API call naming this repository,
+which is the architect's, and it is obtained **once, at the cut rehearsal**, where a dispatched run is being
+made anyway. Do not simulate it, do not ask for a token, and do not leave the condition untested on the
+ground that it is CI-only: fixtures are the answer, and §4.1 is how it is shown.
+
+**If the refusal is wrong in CI it will be wrong loudly**, in the one job whose failure blocks no tier and
+no gate but the documentation deploy — which is the cheapest place in this repository for a new refusal to
+be wrong.
