@@ -20,4 +20,5 @@ with a stand-in `gh`, and states which exit status each must give.
 | `shape-workflow-run-no-id.json` | the two of this run carry `workflow_run: {"head_branch": "main"}` -- an object with no `id`, which the decision reads | 0, loud |
 | `duplicate-with-unreadable-third.json` | the real duplicate, fully readable, plus an UNRELATED third artifact with `workflow_run: {"head_branch": "main"}` | **1** (refuses), with the note that part of the listing could not be read |
 | `no-duplicate-with-unreadable-third.json` | one artifact of this run plus an unreadable one -- it might have been the second match | 0, loud: cannot answer (the absence cannot be shown) |
+| `one-artifact-newline-in-created-at.json` | ONE artifact of this run whose `created_at` holds a newline and a plausible second display line (the count must come from the data, not the rendering) | 0, `ok: 1` |
 | `workflow-run-null.json` | one of this run, one with `workflow_run: null` (what GitHub returns for an artifact whose run was deleted) | 0, **`ok:`** -- the guard must NOT trip on an honest reply |

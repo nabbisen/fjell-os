@@ -487,3 +487,21 @@ fn the_guard_walks_every_link_and_an_unreadable_neighbour_never_unrefuses_a_dupl
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// **B5 (round 5): the count is read from the data, not from the script's own display.** ONE artifact of this run whose `created_at` holds a newline and
+/// a plausible second display line: the old count (`wc -l` over the formatted lines) said two and refused; the count from the data says one.
+#[test]
+fn one_artifact_is_one_however_its_fields_render() {
+    let o = run(
+        "newline",
+        "file",
+        Some("one-artifact-newline-in-created-at.json"),
+        Some(RUN),
+    );
+    assert_eq!(o.code, 0, "{}", o.text);
+    assert!(
+        o.text.contains("ok: 1 unexpired") && !o.text.contains("::error::"),
+        "{}",
+        o.text
+    );
+}

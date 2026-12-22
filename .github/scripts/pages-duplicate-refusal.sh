@@ -82,13 +82,15 @@ total="$(printf '%s' "$reply" | jq -er '.total_count')" || cannot_answer "total_
 listed="$(printf '%s' "$reply" | jq -er '.artifacts | length')" || cannot_answer "the artifacts array could not be read"
 
 # Unexpired (`expired` is exactly false), named github-pages, belonging to THIS run (any attempt: the run id is the same across attempts).
-mine="$(printf '%s' "$reply" | jq -r --arg run "$run" '
-  .artifacts[] | objects
-  | select(.name == "github-pages" and .expired == false and ((((.workflow_run | objects | .id) // "none")) | tostring) == $run)
-  | "  id=\(.id) created=\(.created_at) size=\(.size_in_bytes) expired=\(.expired) run=\(.workflow_run.id)"' 2>/dev/null)"
+# THE COUNT IS READ FROM THE DATA, never from the display: `mine` below is text built out of fields this script does not type-check (`id`, `created_at`,
+# `size_in_bytes`, `workflow_run.id`), and counting its lines made the decision read its own rendering -- one artifact whose `created_at` held a newline
+# was reported as two. `mine` is display only: the message below and nothing else reads it.
+sel='.name == "github-pages" and .expired == false and ((((.workflow_run | objects | .id) // "none")) | tostring) == $run'
+count="$(printf '%s' "$reply" | jq -r --arg run "$run" "[.artifacts[] | objects | select($sel)] | length" 2>/dev/null)"
+[ $? -eq 0 ] && [ -n "$count" ] || cannot_answer "the artifacts of this run could not be counted"
+mine="$(printf '%s' "$reply" | jq -r --arg run "$run" ".artifacts[] | objects | select($sel)
+  | \"  id=\\(.id) created=\\(.created_at) size=\\(.size_in_bytes) expired=\\(.expired) run=\\(.workflow_run.id)\"" 2>/dev/null)"
 [ $? -eq 0 ] || cannot_answer "the artifact listing could not be read"
-count=0
-[ -n "$mine" ] && count="$(printf '%s\n' "$mine" | wc -l | tr -d ' ')"
 complete=yes
 [ "$total" -gt "$listed" ] 2>/dev/null && complete=no
 
