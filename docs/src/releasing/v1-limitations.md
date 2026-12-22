@@ -1831,19 +1831,52 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   counts the same way, and **fails if either page states a count of gates** — so
   *"eleven mechanical gates, one manual check"* was reworded to carry no number.
 
-- **Documentation deployment fails intermittently, on GitHub's side, and a cut
-  may need a job re-run** (Errata **E-133**, CLOSED — recorded there as two
-  misdiagnoses, not a solved problem). `ci-pages` builds the book and deploys it
-  to GitHub Pages. `upload-pages-artifact` succeeds and finalises an artifact
-  with an id and a byte count; `deploy-pages` then reports **`Found 0
-  artifact(s)`** for that same artifact, in that same run. Observed five times
-  (0.44.0; 0.46.0; two dispatched runs and one push run at the 0.48.0 cut)
-  against push runs the same day that succeeded, in **both** event types, so it
-  is intermittent rather than structural. **Two explanations have been offered
-  and both were refuted by the next run** — a transient artifact-store race, and
-  the theory that only a *second*, queued deploy could fail — so no mechanism is
-  claimed here either; the action's own error text names `githubstatus.com` and
-  says to re-run the deployment, which is the remedy. **What it costs a release:**
-  criterion 9 reads the release commit's CI, so a cut that hits this must re-run
-  the job and record that it did. The site itself is never left half-deployed — a
-  failed `deploy-pages` writes nothing.
+- **A failed documentation deployment has two known signatures, and "re-run the
+  job" is not the remedy for either** (Errata **E-133**, CLOSED, and **E-172**,
+  OPEN). `ci-pages` builds the book and deploys it to GitHub Pages. Criterion 9
+  reads the release commit's CI, so a cut that meets either signature must clear
+  it and record what it did.
+
+  **Signature 1 — `Found 0 artifact(s)`** (E-133, recorded there as two
+  misdiagnoses, not a solved problem). `upload-pages-artifact` succeeds and
+  finalises an artifact with an id and a byte count; `deploy-pages` then reports
+  `Found 0 artifact(s)` for that same artifact, in that same run. Observed five
+  times (0.44.0; 0.46.0; two dispatched runs and one push run at the 0.48.0 cut)
+  against push runs the same day that succeeded, in **both** event types. Two
+  explanations were offered and both were refuted by the next run, so no
+  mechanism is claimed.
+
+  **Signature 2 — artifact found, deployment created, then `Deployment failed,
+  try again later.`** (E-172). At the 0.55.0 cut (run `47737872383`) the first
+  attempt printed `Found 6 artifact(s)`, resolved an artifact id, printed
+  `Created deployment`, and six seconds later failed. The artifact **was** found,
+  so this is not signature 1. No mechanism is claimed for it either.
+
+  **Why "re-run the job" does not work (verified, E-172).** A job re-run and a
+  *Re-run all jobs* are both new attempts of the **same run**. The earlier
+  attempt's artifact is still retained, so the new attempt uploads a second one
+  and `deploy-pages` refuses: *Multiple artifacts named `github-pages` were
+  unexpectedly found for this workflow run*. Retention outlasts a working session:
+  an artifact created `2026-12-06T15:03:37Z` was still `expired=false` at
+  `2026-12-07T03:58:00Z`, **at least 12 h 54 m**. **A re-dispatch is no way out
+  either:** `ci-pages` is skipped on `workflow_dispatch` (`ci.yml`), so a
+  dispatched run goes green **without deploying the documentation** — green for
+  the wrong reason.
+
+  **The remedy that works:** delete the run's retained `github-pages` artifacts
+  (Actions → the run → Artifacts, or `gh api -X DELETE
+  repos/{owner}/{repo}/actions/artifacts/{id}` once per id), **then** re-run the
+  `pages` job, and record that you did and which ids. The workflow cannot do the
+  deletion for you and is not meant to (`ci-pages` holds `actions: read` only): it
+  is a deliberate act. Since RFC-0.56-003 the job **refuses by name** before
+  `deploy-pages` when it can see the duplicate — the step *Refuse a duplicate
+  github-pages artifact for this run* fails with the artifact ids and this remedy.
+  It refuses only on seeing the duplicate; where the API cannot be reached or the
+  listing cannot be shown complete it says so and lets the deploy run.
+
+  **This row used to say the opposite, and that was wrong.** It told a cutter,
+  in as many words, to re-run the job and record that it did.
+  Following that instruction at the 0.55.0 cut, on 2026-12-07, produced the second
+  failure above and is how the condition was found; the instruction was the
+  architect's, and it was published in the document a cutter reads at that moment.
+  It is replaced, not annotated.
