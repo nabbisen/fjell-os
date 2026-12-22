@@ -505,3 +505,28 @@ fn one_artifact_is_one_however_its_fields_render() {
         o.text
     );
 }
+
+/// **B6 (round 6): the ids a refusal tells the cutter to delete come from the data, not from the display.** One of the two real duplicates has a newline
+/// in `created_at` shaped like a third listing line. The verdict is still a refusal, and the ids named -- the argument list of a `DELETE` -- are exactly the
+/// two in the listing: the phantom `16025318999` is not among them.
+#[test]
+fn the_ids_a_refusal_names_are_the_ids_in_the_listing() {
+    let o = run(
+        "idsnl",
+        "file",
+        Some("duplicate-newline-in-created-at.json"),
+        Some(RUN),
+    );
+    assert_eq!(o.code, 1, "{}", o.text);
+    assert!(
+        o.text
+            .contains("has 2 unexpired artifacts named github-pages (ids 16027393536,16025318186)"),
+        "the ids are not exactly the two in the listing:\n{}",
+        o.text
+    );
+    let named = o.text.lines().find(|l| l.starts_with("::error::")).unwrap();
+    assert!(
+        !named.contains("16025318999"),
+        "a phantom id in the instruction: {named}"
+    );
+}

@@ -84,7 +84,7 @@ listed="$(printf '%s' "$reply" | jq -er '.artifacts | length')" || cannot_answer
 # Unexpired (`expired` is exactly false), named github-pages, belonging to THIS run (any attempt: the run id is the same across attempts).
 # THE COUNT IS READ FROM THE DATA, never from the display: `mine` below is text built out of fields this script does not type-check (`id`, `created_at`,
 # `size_in_bytes`, `workflow_run.id`), and counting its lines made the decision read its own rendering -- one artifact whose `created_at` held a newline
-# was reported as two. `mine` is display only: the message below and nothing else reads it.
+# was reported as two. `mine` is the human-readable LISTING only -- nothing decides from it, and the ids a cutter is told to delete are not taken from it.
 sel='.name == "github-pages" and .expired == false and ((((.workflow_run | objects | .id) // "none")) | tostring) == $run'
 count="$(printf '%s' "$reply" | jq -r --arg run "$run" "[.artifacts[] | objects | select($sel)] | length" 2>/dev/null)"
 [ $? -eq 0 ] && [ -n "$count" ] || cannot_answer "the artifacts of this run could not be counted"
@@ -95,7 +95,10 @@ complete=yes
 [ "$total" -gt "$listed" ] 2>/dev/null && complete=no
 
 if [ "$count" -ge 2 ]; then
-  ids="$(printf '%s\n' "$mine" | sed 's/^  id=\([0-9]*\) .*/\1/' | paste -sd, -)"
+  # The ids are the argument list of a DELETE ("once per id above"), so they come from the DATA through the same selection as the count -- never from
+  # the rendering in `mine`, where a newline inside a field could name an artifact that does not exist.
+  ids="$(printf '%s' "$reply" | jq -r --arg run "$run" "[.artifacts[] | objects | select($sel) | .id] | join(\",\")" 2>/dev/null)"
+  [ -n "$ids" ] || ids="(could not be read from the listing; see the artifacts below)"
   echo "::error::This run (${run}) has ${count} unexpired artifacts named github-pages (ids ${ids}); deploy-pages refuses a run with more than one. Delete them, then re-run THIS job. Re-running without deleting them fails the same way, and dispatching the workflow again deploys nothing (ci-pages is skipped on workflow_dispatch)."
   echo "Artifacts of this run, newest listing first:"
   echo "$mine"
