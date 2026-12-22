@@ -11898,6 +11898,61 @@ which is history removes the disagreement instead of detecting it, and needs no 
   promoted, RFC-0.55-001's and RFC-0.55-003's marker citations repointed at them, and a mutation showing a
   rewritten live marker file no longer falsifies a promoted citation.
 
+## E-171 — the parse that holds every release record to section 4's items reads that list from prose, so a fourteenth item written any other way is unread and every record is held to one item fewer
+
+- **RFC:** none — an instrument. The required-evidence part of `release-records` (RFC-0.56-003 Item A, D1-D4).
+- **Filed:** 2026-12-22, by the architect, on the owner's instruction, at the round-3 review of RFC-0.56-003
+  Item A. **The defect was stated in the instrument's own PASS line before it was filed here**, and that is
+  the part needing correction: a sentence saying a mechanism is absent is not the mechanism, and publishing
+  the gap as a disclosure removed the forcing function without removing the gap.
+- **The mechanism.** `required_evidence::items_of_handoff` derives the population of required items from
+  `docs/src/releasing/release-handoff.md` section 4 by reading left-margin lines of the form `N. `. Its guard
+  against a line it would *not* read is an enumeration of three spellings (`required_evidence.rs:115`):
+  begins with a digit and is not `N. `, begins with `- `/`* `/`+ `, or begins with `**` and a digit.
+  Measured at `999949a`, one spelling at a time, inserted after item 13, with the tree restored after each:
+  a fourteenth item written `(14) ...`, `#14 ...`, `| 14 | ... |` or `Item 14: ...` each leave
+  `release-records` printing *"section 4 lists 13 items, numbered 1-13"*; the house-style control `14. ...`
+  prints *"14 items, numbered 1-14"*.
+- **The direction of the error is the bad one.** It is **one-sided and silent**: the parse reads *fewer*
+  items than the page shows, so every record from the written floor `0.56.0` is held to thirteen anchors and
+  **passes**. Item 9 is why this instrument exists at all — nine records since the clean-clone check entered
+  the document carry no trace of it, four of them the architect's own cuts — and a fourteenth requirement
+  added the wrong way would be omitted exactly as item 9 was, with a green gate over it.
+- **The scale, and why nothing is wrong in the tree yet.** No release record is at or above the `0.56.0`
+  floor, so no record has yet been held to a short list; the exposure begins at the next cut. Thirteen items,
+  thirty-five records, one instrument (`required_evidence.rs`; no other `.rs` under `tools/` parses this
+  document).
+- **The class.** **E-125** seen from the other side — not a count typed into a checker, but a count a checker
+  infers from prose it cannot fully read — and the same two-sided reading failure as **E-163**, where
+  selection by filename both missed RFCs and included one. The instrument's own documentation already states
+  the right rule: `required_evidence.rs:113` calls the guard *"closed at the margin rather than enumerating
+  spellings"*, and the code enumerates three spellings at the margin. The gap between that sentence and that
+  code is the entry.
+- **The overclaim is the architect's, and is retracted here.** The round-2 ruling on Item A said the bound
+  *"cannot be closed by pattern-matching ... do not widen the rule"* — on evidence that only the two
+  **complete** rules go red on section 4. Narrow per-spelling rules were never tested. Measured at `999949a`,
+  each of `^\(\d`, `^#\d`, `^\|\s*\d+\s*\|` and `^Item \d+:` collides with **0** of section 4's 77 body
+  lines (404-480), so each could have been added that day without a red. The implementation model wrote the
+  PASS line faithfully from the architect's words; the words were wrong, not the work.
+- **What was done now, and what was not.** Round 4 of the Item A review (2026-12-22) replaces the PASS line's
+  final clause, so the published statement no longer claims no pattern can reach the bound. **The parse is
+  unchanged**, and a fourteenth item in any of the four spellings is still read as prose. Nothing was
+  back-filled and no record was edited.
+- **The remedy, as the architect's design decision rather than a question.** **RFC-0.57-003**: the population
+  the parse reads must be the lines a reader of the published page counts (D1); the margin inside the item
+  region is reserved, with no enumeration of spellings (D2); an item-shaped indented line is judged against
+  the content column of the item it follows rather than a constant (D3); `other_numbering`'s standalone rule
+  goes, because those two subsume it and it refuses an indented `N)` the renderer nests (D3a); section 4's
+  trailing notes get a home at `## 4.1`, the document's own subsection style, which the parse already ends
+  the region at (D4); and the PASS line's statement is replaced rather than extended (D5). A **declared
+  table** for section 4's items — the owner's own question on 2026-12-22 — is recorded there as considered
+  and rejected: it does not remove the need for the reserved region, and items 7 and 10-13 carry
+  multi-paragraph normative text a cell cannot hold without truncating or duplicating it.
+- **Status: OPEN**, tracked by **RFC-0.57-003**, which is **proposed and not yet accepted**: if the owner
+  rejects it this entry needs another tracking RFC, not a quiet disposal. Resolved by code, not by this
+  entry: section 4's margin reserved, the indent rule derived rather than typed, the real document still
+  parsing to thirteen items, and a mutation table showing each of the four measured spellings RED by name.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12110,3 +12165,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-168 **the trust report's CI-evidence section names "the latest test-all run" and means the latest directory, so a `--no-qemu` run can become a release's test evidence** — `trust_report.rs:403`'s `latest_run` sorts the `tests/runs` directories by name and returns the last, guarded only by `summary.json` existing, which a `--no-qemu` run writes — both arrays hold 46 rows and a skipped tier is a row carrying a `skip_note` key, so the selector reads that key and not the row count *(the filing said 6 rows and absent tiers, inferred from the log count rather than measured; corrected by the implementer, who found it while building the selector)*; §6 then copies that run's footer verbatim. Measured at the candidate with the tree clean: `trust-report --dry-run` prints `Latest test-all run: 20261206-160537` and a footer reading `Total: 46`, `PASS: 6`, `FAIL: 0`, `SKIP: 40` under `✓ ALL REQUIRED TIERS PASSED`. The committed artefact is right only because a full `test-all` ran between the two rehearsals — Gate 6 writes the report (`release_rehearsal.rs:214`) before Gate 15 runs `--no-qemu` (`:380`), so the order of two gates holds it, not the tool. It lands in this cut's own continuation: §1 step 12 re-runs the rehearsal after the record with no full run in between, and step 10 commits what Gate 6 writes. **Two defects:** the run is chosen by name instead of by coverage, and the footer is the chosen run's own true statement about its own invocation — so fixing the choice still leaves §6 asserting a coverage it never read. Remedy: select the latest run that gated every tier its summary defines, say which run and how much of the suite it covered in the report's own derived words, say so plainly when there is none, and do not depend on gate order | 0.55 | CLOSED |
 | E-169 **a gate's own test built its fixture from the live workspace version, so it was green on every tree except the one a cut stands on** — `release_records_gate.rs`'s `scratch` builder looked up `releases/<live workspace version>.md` and that version's CHANGELOG section and copied every real record, so it passed on an ordinary tree, failed `test-all --no-qemu` on a tree with the version bumped and the record not yet written (where a cut stands for the whole of it), and would have run against a duplicate of the real record once written; and because every real record was copied, a candidate record at or above the floor lacking its `**Cut review:**` line would have turned the **host tiers** red beside Gate 12, against RFC-0.55-005's D-R9. **The class:** a fixture read from the live tree is not hermetic, and the state it cannot survive is the state the thing under test exists for — the field is only ever asked of a record at a cut, and its test was the one test that could not be run at a cut. Found and fixed by the implementer at the first cut that ran through it, reported as the first item of their candidate review request. Fixed in `c20d6e7`: a fixed fictitious version from a released source record, copying only records below the floor, with the reason at the constants | 0.55 | CLOSED |
 | E-170 **a released RFC's evidence citation names a line of a re-recordable artefact, so a later line's routine marker re-record falsifies it** — a `marker:<profile>:<line>` citation resolves by **exact full-line match** against `tests/qemu/artifacts/<profile>/expected-markers.txt` (`rfc_evidence.rs:470`; no prefix form exists), and those files are tracked **derived** artefacts that `test-all` rewrites in place. Any line that legitimately changes what a tier prints therefore invalidates every citation naming a changed line, **including citations in released RFCs**. RFC-0.55-001 (Implemented, 0.55.0) cited `marker:boot-control:M6: boot-control: selected mirror A (generation 1)`; RFC-0.55-003's per-boot write-backs make the tier's second boot select at generation 3, and the citation stopped resolving at `e35d67a`. **46** marker citations across 27 evidenced RFCs are exposed (the subcheck's own count). The gate firing is correct; what is wrong is that the only repair is to edit a released document, so a historical record is asked to track the current tree. Found by the implementer, who refused to make that edit and escalated it. Repaired for this one citation — moved to `(generation 3)`, with **RFC-0.55-001 Amendment 3** recording what it read at 0.55.0 and why it moved — and **not** repaired as a class. Remedy recommended as an amendment to **RFC-0.56-002**, whose D1 already rules on citations that must resolve, and left to the owner. **That recommendation is retracted 2026-12-08:** the project decided this at **0.27** and built the tool — `evidence promote` commits a serial log to `tests/evidence/<rfc-id>/` with provenance precisely *"because a document cited it"*, and `tests/evidence/README.md` names the overwriting this entry rediscovered. The real defect is **two mechanisms for one purpose with the gate reading the fragile one**: promoted logs exist for six RFCs, all from 0.27-0.28 and **none cited by any `**Evidence:**` field**, while `rfc-evidence` (0.45) resolves 49 marker citations against the overwritable file. There was no design question for the owner and asking them to arbitrate it was the architect asking them to rule on his own invention. Remedy written as **D6 of RFC-0.56-002** (Amendment 1): a marker citation of an `Implemented` RFC resolves against a promoted log, keeping line-level checking, since a bare `file:` citation would only prove the log non-empty | RFC-0.56-002 | OPEN |
+| E-171 **the parse that holds every release record to section 4's items reads that list from prose, so a fourteenth item written any other way is unread** — `required_evidence::items_of_handoff` reads section 4's population as left-margin `N. ` lines, guarded by an enumeration of three spellings (`required_evidence.rs:115`); measured at `999949a`, a fourteenth item written `(14) ...`, `#14 ...`, as a table row, or `Item 14: ...` each leave the gate printing *"section 4 lists 13 items"* while the control `14. ...` reads 14, so every record from the `0.56.0` floor would be held to one item fewer and pass. One-sided and silent, in the instrument built because nine records silently omitted item 9. Stated in the PASS line before it was filed here; the round-2 ruling that said no pattern could reach the bound was the architect's and is retracted — each of the four narrow rules collides with 0 of section 4's 77 body lines | RFC-0.57-003 | OPEN |

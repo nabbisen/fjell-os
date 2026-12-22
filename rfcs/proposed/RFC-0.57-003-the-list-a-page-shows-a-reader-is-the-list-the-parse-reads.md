@@ -6,12 +6,12 @@
 **Written:** 2026-12-22, in the 0.56 line, before the 0.56.0 cut
 **Author:** architect
 
-**Errata:** this RFC resolves no register entry and expects to file one: the parse that holds every release
-record to section 4's items can read fewer items than the page shows, and a record is then held to the
-smaller list and passes. The register's last entry is **E-170**; the number is assigned at filing, which is
-the owner's call at acceptance. The defect is the **E-125** shape seen from the other side — not a count
-typed into a checker, but a count a checker infers from prose it cannot fully read — and the same
-two-sided reading failure as **E-163**, where selection by filename both missed RFCs and included one.
+**Errata:** this RFC resolves no register entry and is the tracking RFC of the one it files, **E-171** — the
+parse that holds every release record to section 4's items reads that list from prose, so a fourteenth item
+written any other way is unread and every record is held to one item fewer. The defect is the **E-125** shape
+seen from the other side — not a count typed into a checker, but a count a checker infers from prose it
+cannot fully read — and the same two-sided reading failure as **E-163**, where selection by filename both
+missed RFCs and included one.
 
 **What the owner asked for, and what this proposes instead.** The question put to the owner on 2026-12-22
 was whether section 4's items should be *declared in a table*, as a release record's already are. This RFC
