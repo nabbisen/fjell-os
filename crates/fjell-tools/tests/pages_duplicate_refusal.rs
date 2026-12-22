@@ -329,27 +329,34 @@ fn a_stderr_notice_from_gh_does_not_hide_a_duplicate() {
     assert!(o.text.contains("16027393536"), "{}", o.text);
 }
 
-/// **B3 (round 3): the guard walks every link of the chain the decision reads, `.workflow_run.id`** -- not only the first. The same reply with
-/// ONE artifact's `workflow_run` varied through its four states, the artifact being a third one beside the real duplicate so that what the
-/// state does to the *decision* is visible:
+/// **B3 (round 3) and B4 (round 4): the guard walks every link of the chain the decision reads, `.workflow_run.id`, and what an unreadable artifact
+/// does depends on whether a duplicate is already in hand.**
 ///
-/// | `workflow_run` of the third artifact | answer |
-/// |---|---|
-/// | absent | cannot answer (no key) |
-/// | `null` | **answered**: the duplicate is refused, the null does not block it |
-/// | an object **without `id`** | cannot answer (no id) -- round 2's hole: the object passed `has(..)`, selected nothing, and printed `Not a duplicate` |
-/// | an object with an `id` (another run's) | answered: the duplicate is refused |
+/// One artifact's `workflow_run` is varied through its states, in two listings:
 ///
-/// Built with `jq` from the checked-in fixture, so the next field the script reads can be added to this table and get the same treatment.
+/// * **beside a real duplicate** (`two-unexpired.json`, the third artifact varied): two artifacts that positively satisfy every field ARE two artifacts,
+///   so the step **refuses** whatever a third entry is missing; where the third is unreadable it adds the note that part of the listing could not be read;
+/// * **beside one artifact of this run** (`one-artifact.json`, the second varied): an unreadable entry might have been the second match, so the absence
+///   cannot be shown and the step **cannot answer** -- B3's hole stays shut. `null` and an `id` are readable and are answered `ok:`.
+///
+/// | `workflow_run` of the varied artifact | beside a duplicate | beside one |
+/// |---|---|---|
+/// | absent | 1, refuses, with the note | 0, cannot answer (no key) |
+/// | `null` | 1, no note | 0, `ok:` |
+/// | an object **without `id`** | 1, with the note | 0, cannot answer (no id) |
+/// | a string | 1, with the note | 0, cannot answer (neither null nor object) |
+/// | an object with an `id` (another run's) | 1, no note | 0, `ok:` |
+///
+/// Built with `jq` from the checked-in fixtures, so the next field the script reads can be added to this table.
 #[test]
-fn the_guard_walks_every_link_of_the_chain_the_decision_reads() {
+fn the_guard_walks_every_link_and_an_unreadable_neighbour_never_unrefuses_a_duplicate() {
     let dir = std::env::temp_dir().join(format!("fjell-pages-chain-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let variant = |tag: &str, filter: &str| -> String {
+    let variant = |tag: &str, base: &str, filter: &str| -> String {
         let o = Command::new("jq")
             .arg(filter)
-            .arg(fixture("two-unexpired.json"))
+            .arg(fixture(base))
             .output()
             .expect("jq runs");
         assert!(
@@ -361,59 +368,111 @@ fn the_guard_walks_every_link_of_the_chain_the_decision_reads() {
         std::fs::write(&p, o.stdout).unwrap();
         p.to_string_lossy().to_string()
     };
-    // artifacts[2] is the other run's; the real duplicate is [0] and [1]
-    let cases = [
+    const NOTE: &str = "part of the listing could not be read";
+    // (state, jq edit of `.artifacts[N].workflow_run`, says-when-unreadable)
+    let states = [
         (
             "absent",
-            "del(.artifacts[2].workflow_run)",
-            0,
+            "del(.artifacts[N].workflow_run)",
             Some("an artifact has no workflow_run key"),
         ),
-        ("null", ".artifacts[2].workflow_run = null", 1, None),
+        ("null", ".artifacts[N].workflow_run = null", None),
         (
             "no-id",
-            ".artifacts[2].workflow_run = {\"head_branch\": \"main\"}",
-            0,
+            ".artifacts[N].workflow_run = {\"head_branch\": \"main\"}",
             Some("a workflow_run object with no id"),
         ),
         (
             "string",
-            ".artifacts[2].workflow_run = \"x\"",
-            0,
+            ".artifacts[N].workflow_run = \"x\"",
             Some("neither null nor an object"),
         ),
         (
             "with-id",
-            ".artifacts[2].workflow_run.id = 47700000001",
-            1,
+            ".artifacts[N].workflow_run.id = 47700000001",
             None,
         ),
     ];
-    for (tag, filter, want, says) in cases {
-        let f = variant(tag, filter);
-        let o = run(&format!("chain-{tag}"), "file", Some(&f), Some(RUN));
-        assert_eq!(o.code, want, "{tag}: {}", o.text);
-        match says {
+    for (state, edit, unreadable) in states {
+        // beside a real duplicate: always refuses; the note appears exactly when the varied artifact is unreadable
+        let f = variant(
+            &format!("dup-{state}"),
+            "two-unexpired.json",
+            &edit.replace('N', "2"),
+        );
+        let o = run(&format!("chain-dup-{state}"), "file", Some(&f), Some(RUN));
+        assert_eq!(o.code, 1, "beside a duplicate / {state}: {}", o.text);
+        assert!(
+            o.text.contains("16027393536")
+                && o.text.contains("16025318186")
+                && !o.text.contains("could NOT answer"),
+            "{state}: {}",
+            o.text
+        );
+        match unreadable {
+            Some(_) => assert!(o.text.contains(NOTE), "{state}: no note:\n{}", o.text),
+            None => assert!(
+                !o.text.contains(NOTE),
+                "{state}: a spurious note:\n{}",
+                o.text
+            ),
+        }
+        // beside one artifact: an unreadable entry might have been the second match, so the absence cannot be shown
+        let f = variant(
+            &format!("one-{state}"),
+            "one-artifact.json",
+            &edit.replace('N', "1"),
+        );
+        let o = run(&format!("chain-one-{state}"), "file", Some(&f), Some(RUN));
+        assert_eq!(o.code, 0, "beside one / {state}: {}", o.text);
+        match unreadable {
             Some(m) => {
                 assert!(
                     o.text.contains("could NOT answer") && o.text.contains(m),
-                    "{tag}: lacks {m:?}:\n{}",
+                    "{state}: lacks {m:?}:\n{}",
                     o.text
                 );
                 assert!(
                     !o.text.contains("Not a duplicate"),
-                    "{tag}: it reassured:\n{}",
+                    "{state}: it reassured:\n{}",
                     o.text
                 );
             }
             None => assert!(
-                o.text.contains("16027393536") && !o.text.contains("could NOT answer"),
-                "{tag}: {}",
+                o.text.contains("ok: 1 unexpired") && !o.text.contains("could NOT answer"),
+                "{state}: {}",
                 o.text
             ),
         }
     }
-    // the named fixture for the same hole, on the artifacts that matter: the two of this run carry an object with no id
+    // the named fixtures for the same two cases, the point of round 4
+    let o = run(
+        "dup-unreadable-third",
+        "file",
+        Some("duplicate-with-unreadable-third.json"),
+        Some(RUN),
+    );
+    assert_eq!(o.code, 1, "{}", o.text);
+    assert!(
+        o.text.contains(NOTE)
+            && o.text
+                .contains("so there may be more than these; it does not change what is seen above"),
+        "{}",
+        o.text
+    );
+    let o = run(
+        "nodup-unreadable-third",
+        "file",
+        Some("no-duplicate-with-unreadable-third.json"),
+        Some(RUN),
+    );
+    assert_eq!(o.code, 0, "{}", o.text);
+    assert!(
+        o.text.contains("could NOT answer") && !o.text.contains("Not a duplicate"),
+        "{}",
+        o.text
+    );
+    // and the round-3 fixture, the two of THIS run unreadable: nothing positive is in hand, so it cannot answer
     let o = run(
         "chain-fixture",
         "file",

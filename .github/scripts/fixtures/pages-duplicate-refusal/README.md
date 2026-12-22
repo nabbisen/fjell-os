@@ -18,4 +18,6 @@ with a stand-in `gh`, and states which exit status each must give.
 | `shape-workflow-run-absent.json` | the same, no `workflow_run` key | 0, loud |
 | `shape-total-count-not-a-number.json` | one artifact, `total_count` is a string (the old script called this listing "complete") | 0, loud |
 | `shape-workflow-run-no-id.json` | the two of this run carry `workflow_run: {"head_branch": "main"}` -- an object with no `id`, which the decision reads | 0, loud |
+| `duplicate-with-unreadable-third.json` | the real duplicate, fully readable, plus an UNRELATED third artifact with `workflow_run: {"head_branch": "main"}` | **1** (refuses), with the note that part of the listing could not be read |
+| `no-duplicate-with-unreadable-third.json` | one artifact of this run plus an unreadable one -- it might have been the second match | 0, loud: cannot answer (the absence cannot be shown) |
 | `workflow-run-null.json` | one of this run, one with `workflow_run: null` (what GitHub returns for an artifact whose run was deleted) | 0, **`ok:`** -- the guard must NOT trip on an honest reply |

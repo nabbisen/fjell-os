@@ -9,7 +9,8 @@
 # This is a REFUSAL, where `pages-artifact-probe.sh` is EVIDENCE: two roles, two steps. The probe stays read-only and never fails the job;
 # this script fails the job, and only on a positive observation of the condition above.
 #
-#   exit 1  a duplicate was OBSERVED (two or more unexpired `github-pages` artifacts of this run in the listing read)
+#   exit 1  a duplicate was OBSERVED (two or more unexpired `github-pages` artifacts of this run in the listing read) -- even if part of the
+#           listing could not be read or is not complete: a positive observation is never invalidated by what the rest of the listing failed to say
 #   exit 0  everything else -- including every case in which the question could not be answered. It FAILS OPEN, loudly: an unreachable API,
 #           an unreadable reply, a missing tool or id, or a listing that cannot be shown complete is not the condition, and refusing on it
 #           would turn a GitHub outage into a deadlock (attempt 1 has already uploaded; the "re-run" the refusal would send the cutter to
@@ -54,27 +55,36 @@ if [ "$rc" -ne 0 ]; then
 fi
 [ "$errf" = /dev/null ] || rm -f "$errf"
 
-# THE SHAPE IS ASSERTED BEFORE IT IS TRUSTED. Every field the decision reads must be present and of the right type, or this cannot answer -- and
-# says so. Without this, a reply from which GitHub had dropped or renamed `expired` or `workflow_run` selected nothing, counted zero, and printed
-# "Not a duplicate": green and blind, a reassurance supplied by the step's own blindness. `has("workflow_run")` and not a type test is deliberate:
-# GitHub returns `workflow_run: null` for an artifact whose run was deleted, an honest reply that must not trip the guard (fixture workflow-run-null.json).
-shape() { printf '%s' "$reply" | jq -e "$1" >/dev/null 2>&1 || cannot_answer "the reply is not shaped as this decision needs: $2"; }
-shape '(.total_count | type == "number") and (.artifacts | type == "array")' 'no numeric total_count and artifacts array -- not the artifact listing'
-shape 'all(.artifacts[]; .name | type == "string")' 'an artifact has no string name'
-shape 'all(.artifacts[]; has("expired") and (.expired | type == "boolean"))' 'an artifact has no boolean expired'
-# `workflow_run` is read as `.workflow_run.id`, so the guard walks that chain link by link -- present, then null-or-object, then (if an object) carrying
-# an id -- and says which link is missing. Asserting only that the key exists let `{}` through as readily as `null` and reproduced the blindness above.
-# `null` stays acceptable at every link: GitHub returns it for an artifact whose run was deleted, and such an artifact simply is not this run's.
-shape 'all(.artifacts[]; has("workflow_run"))' 'an artifact has no workflow_run key (null is fine; absent is not)'
-shape 'all(.artifacts[]; .workflow_run == null or (.workflow_run | type == "object"))' 'an artifact has a workflow_run that is neither null nor an object'
-shape 'all(.artifacts[]; .workflow_run == null or .workflow_run.id != null)' 'an artifact has a workflow_run object with no id (null is fine; an object without id is not)'
+# THE SHAPE IS ASSERTED BEFORE IT IS TRUSTED, in two tiers, because the two failures differ in what they can still prove.
+#
+# FATAL, and decided before anything else: `total_count` is a number and `artifacts` is an array. Without them there is no listing to decide on.
+#
+# PER-ARTIFACT (name, expired, and the chain `.workflow_run.id`): a reply from which GitHub had dropped or renamed one of these selected nothing,
+# counted zero and printed "Not a duplicate" -- green and blind, a reassurance supplied by the step's own blindness. So an unreadable artifact must
+# stop the step from CLAIMING there is no duplicate. But it must not stop it from REFUSING one it can see: two artifacts that positively satisfy every
+# field ARE two artifacts, whatever a third entry is missing. An unreadable artifact is a locally incomplete listing, and the rule for an incomplete one
+# applies (round 1): it can prove existence and cannot prove absence. So these checks only RECORD a reason, and the decision below takes it AFTER the
+# count -- the same place, and the same asymmetry, as `total_count` greater than the artifacts listed.
+#   `has("workflow_run")` and `null` are deliberate: GitHub returns `workflow_run: null` for an artifact whose run was deleted, an honest reply that is
+#   simply not this run's (fixture workflow-run-null.json). `workflow_run` is read as `.workflow_run.id`, so it is walked link by link -- present, then
+#   null-or-object, then (if an object) carrying an id -- and says which link is missing; `{}` is not `null`.
+printf '%s' "$reply" | jq -e '(.total_count | type == "number") and (.artifacts | type == "array")' >/dev/null 2>&1 \
+  || cannot_answer "the reply is not shaped as this decision needs: no numeric total_count and artifacts array -- not the artifact listing"
+unreadable=""
+soft_shape() { [ -n "$unreadable" ] || printf '%s' "$reply" | jq -e "$1" >/dev/null 2>&1 || { [ -n "$unreadable" ] || unreadable="$2"; }; }
+soft_shape 'all(.artifacts[]; type == "object")' 'an artifact is not an object'
+soft_shape 'all(.artifacts[]; .name | type == "string")' 'an artifact has no string name'
+soft_shape 'all(.artifacts[]; has("expired") and (.expired | type == "boolean"))' 'an artifact has no boolean expired'
+soft_shape 'all(.artifacts[]; has("workflow_run"))' 'an artifact has no workflow_run key (null is fine; absent is not)'
+soft_shape 'all(.artifacts[]; .workflow_run == null or (.workflow_run | type == "object"))' 'an artifact has a workflow_run that is neither null nor an object'
+soft_shape 'all(.artifacts[]; .workflow_run == null or .workflow_run.id != null)' 'an artifact has a workflow_run object with no id (null is fine; an object without id is not)'
 total="$(printf '%s' "$reply" | jq -er '.total_count')" || cannot_answer "total_count could not be read"
 listed="$(printf '%s' "$reply" | jq -er '.artifacts | length')" || cannot_answer "the artifacts array could not be read"
 
 # Unexpired (`expired` is exactly false), named github-pages, belonging to THIS run (any attempt: the run id is the same across attempts).
 mine="$(printf '%s' "$reply" | jq -r --arg run "$run" '
-  .artifacts[]
-  | select(.name == "github-pages" and .expired == false and ((.workflow_run.id // "none") | tostring) == $run)
+  .artifacts[] | objects
+  | select(.name == "github-pages" and .expired == false and ((((.workflow_run | objects | .id) // "none")) | tostring) == $run)
   | "  id=\(.id) created=\(.created_at) size=\(.size_in_bytes) expired=\(.expired) run=\(.workflow_run.id)"' 2>/dev/null)"
 [ $? -eq 0 ] || cannot_answer "the artifact listing could not be read"
 count=0
@@ -88,6 +98,7 @@ if [ "$count" -ge 2 ]; then
   echo "Artifacts of this run, newest listing first:"
   echo "$mine"
   [ "$complete" = no ] && echo "(the listing read is not complete -- total_count=${total}, listed=${listed} -- so there may be more than these)"
+  [ -z "$unreadable" ] || echo "(part of the listing could not be read -- ${unreadable} -- so there may be more than these; it does not change what is seen above)"
   echo
   echo "Why: a job re-run and a 'Re-run all jobs' are both new attempts of the SAME run, and the earlier attempt's artifact is still retained (observed unexpired for at least 12 h 54 m)."
   echo "To remove them: Actions -> run ${run} -> Artifacts, or, once per id above:"
@@ -96,6 +107,8 @@ if [ "$count" -ge 2 ]; then
   echo "Register entry: E-172 (rfcs/ERRATA.md); the row: docs/src/releasing/v1-limitations.md."
   exit 1
 fi
+
+[ -z "$unreadable" ] || cannot_answer "the reply is not shaped as this decision needs: ${unreadable}"
 
 if [ "$complete" = no ]; then
   echo "::warning::pages duplicate-artifact check: the listing is NOT complete (total_count=${total}, listed=${listed}); this run's artifacts seen: ${count}. It cannot show that there is no duplicate, so it says so and does not refuse."
