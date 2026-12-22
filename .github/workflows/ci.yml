@@ -292,6 +292,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           UPLOAD_ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
         run: .github/scripts/pages-artifact-probe.sh before-deploy
+      # E-172 (RFC-0.56-003 D6): a REFUSAL, where the probe above is evidence -- two roles, two steps. It fails this job, by name and with the
+      # ids and the remedy, when more than one UNEXPIRED `github-pages` artifact carries THIS run's id: the condition `deploy-pages` refuses on
+      # a job re-run or a "Re-run all jobs" (both are new attempts of the same run, and the earlier attempt's artifact is still retained). It
+      # asks the repository-wide listing, because the run-scoped one does not show the second artifact. It refuses ONLY on a positive
+      # observation: where the API cannot be reached, or the listing cannot be shown complete, it says so loudly and lets the deploy run.
+      # It needs `actions: read` and nothing more; it deletes nothing (the deletion is a deliberate, recorded act). The other signature
+      # (`Deployment failed, try again later.`) is not refused here: no mechanism is claimed for it.
+      - name: Refuse a duplicate github-pages artifact for this run (E-172)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/pages-duplicate-refusal.sh
       - name: Deploy to GitHub Pages
         id: deploy
         uses: actions/deploy-pages@v5
