@@ -11997,8 +11997,13 @@ which is history removes the disagreement instead of detecting it, and needs no 
   tag-blocking pressure and is the owner's alone; `OPEN` is the register's default and removes no option
   from anyone. Extending that reservation to *whether an entry exists at all* was the architect's own
   invention, and its cost was fifteen days in which a measured, live, wrong instruction stayed published
-  with nothing in the register pointing at it — while eight entries filed at `OPEN` in the same period were
-  routine architect work, **E-171** of 2026-12-22 among them. **The filing half is retracted and done here;
+  with nothing in the register pointing at it. Measured over those fifteen days (`Filed:`/`Found` dates in
+  this register, 2026-12-08 to 2026-12-22 inclusive): the architect filed **three** entries, **E-170** at
+  `OPEN` on the first day of the window and **E-171** and this one on the last — so filing at `OPEN` was
+  being done by the same party, inside the same window, for every defect but this one. *(An earlier draft of
+  this bullet said "eight entries filed at `OPEN` in the same period", carried over from the 0.56 schedule
+  document's "eight entries in the last four days"; that figure is from 2026-12-04 to 2026-12-08, is not
+  confined to `OPEN`, and did not belong here. Corrected 2026-12-22 by counting.)* **The filing half is retracted and done here;
   the status half stands and is still the owner's.**
 - **The remedy is already decided and accepted.** **RFC-0.56-003 Item B**, accepted 2026-12-08: **D5**
   replaces the row — fix forward, not annotate — so it names both signatures, the verified mechanism, the
