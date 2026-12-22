@@ -1874,6 +1874,11 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   It refuses only on seeing the duplicate; where the API cannot be reached or the
   listing cannot be shown complete it says so and lets the deploy run.
 
+  **What a failed deploy leaves on the site is not measured.** This row asserted,
+  until 2026-12-22, that a failed `deploy-pages` writes nothing. For signature 2 a
+  deployment was created before the failure, so that reassurance is withdrawn
+  rather than repeated.
+
   **This row used to say the opposite, and that was wrong.** It told a cutter,
   in as many words, to re-run the job and record that it did.
   Following that instruction at the 0.55.0 cut, on 2026-12-07, produced the second
