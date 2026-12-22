@@ -74,7 +74,15 @@ fn run(tag: &str, mode: &str, file: Option<&str>, env_run: Option<&str>) -> Out 
         c.env("GITHUB_RUN_ID", r);
     }
     if let Some(f) = file {
-        c.env("FAKE_GH_FILE", fixture(f));
+        // a bare name is a checked-in fixture; an absolute path is a variant the test built
+        c.env(
+            "FAKE_GH_FILE",
+            if f.starts_with('/') {
+                PathBuf::from(f)
+            } else {
+                fixture(f)
+            },
+        );
     }
     let o = c.output().expect("bash runs");
     let calls = std::fs::read_to_string(&log)
@@ -319,4 +327,104 @@ fn a_stderr_notice_from_gh_does_not_hide_a_duplicate() {
     );
     assert_eq!(o.code, 1, "{}", o.text);
     assert!(o.text.contains("16027393536"), "{}", o.text);
+}
+
+/// **B3 (round 3): the guard walks every link of the chain the decision reads, `.workflow_run.id`** -- not only the first. The same reply with
+/// ONE artifact's `workflow_run` varied through its four states, the artifact being a third one beside the real duplicate so that what the
+/// state does to the *decision* is visible:
+///
+/// | `workflow_run` of the third artifact | answer |
+/// |---|---|
+/// | absent | cannot answer (no key) |
+/// | `null` | **answered**: the duplicate is refused, the null does not block it |
+/// | an object **without `id`** | cannot answer (no id) -- round 2's hole: the object passed `has(..)`, selected nothing, and printed `Not a duplicate` |
+/// | an object with an `id` (another run's) | answered: the duplicate is refused |
+///
+/// Built with `jq` from the checked-in fixture, so the next field the script reads can be added to this table and get the same treatment.
+#[test]
+fn the_guard_walks_every_link_of_the_chain_the_decision_reads() {
+    let dir = std::env::temp_dir().join(format!("fjell-pages-chain-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let variant = |tag: &str, filter: &str| -> String {
+        let o = Command::new("jq")
+            .arg(filter)
+            .arg(fixture("two-unexpired.json"))
+            .output()
+            .expect("jq runs");
+        assert!(
+            o.status.success(),
+            "{tag}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        let p = dir.join(format!("{tag}.json"));
+        std::fs::write(&p, o.stdout).unwrap();
+        p.to_string_lossy().to_string()
+    };
+    // artifacts[2] is the other run's; the real duplicate is [0] and [1]
+    let cases = [
+        (
+            "absent",
+            "del(.artifacts[2].workflow_run)",
+            0,
+            Some("an artifact has no workflow_run key"),
+        ),
+        ("null", ".artifacts[2].workflow_run = null", 1, None),
+        (
+            "no-id",
+            ".artifacts[2].workflow_run = {\"head_branch\": \"main\"}",
+            0,
+            Some("a workflow_run object with no id"),
+        ),
+        (
+            "string",
+            ".artifacts[2].workflow_run = \"x\"",
+            0,
+            Some("neither null nor an object"),
+        ),
+        (
+            "with-id",
+            ".artifacts[2].workflow_run.id = 47700000001",
+            1,
+            None,
+        ),
+    ];
+    for (tag, filter, want, says) in cases {
+        let f = variant(tag, filter);
+        let o = run(&format!("chain-{tag}"), "file", Some(&f), Some(RUN));
+        assert_eq!(o.code, want, "{tag}: {}", o.text);
+        match says {
+            Some(m) => {
+                assert!(
+                    o.text.contains("could NOT answer") && o.text.contains(m),
+                    "{tag}: lacks {m:?}:\n{}",
+                    o.text
+                );
+                assert!(
+                    !o.text.contains("Not a duplicate"),
+                    "{tag}: it reassured:\n{}",
+                    o.text
+                );
+            }
+            None => assert!(
+                o.text.contains("16027393536") && !o.text.contains("could NOT answer"),
+                "{tag}: {}",
+                o.text
+            ),
+        }
+    }
+    // the named fixture for the same hole, on the artifacts that matter: the two of this run carry an object with no id
+    let o = run(
+        "chain-fixture",
+        "file",
+        Some("shape-workflow-run-no-id.json"),
+        Some(RUN),
+    );
+    assert_eq!(o.code, 0, "{}", o.text);
+    assert!(
+        o.text.contains("a workflow_run object with no id") && !o.text.contains("Not a duplicate"),
+        "{}",
+        o.text
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }

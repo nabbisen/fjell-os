@@ -62,7 +62,12 @@ shape() { printf '%s' "$reply" | jq -e "$1" >/dev/null 2>&1 || cannot_answer "th
 shape '(.total_count | type == "number") and (.artifacts | type == "array")' 'no numeric total_count and artifacts array -- not the artifact listing'
 shape 'all(.artifacts[]; .name | type == "string")' 'an artifact has no string name'
 shape 'all(.artifacts[]; has("expired") and (.expired | type == "boolean"))' 'an artifact has no boolean expired'
+# `workflow_run` is read as `.workflow_run.id`, so the guard walks that chain link by link -- present, then null-or-object, then (if an object) carrying
+# an id -- and says which link is missing. Asserting only that the key exists let `{}` through as readily as `null` and reproduced the blindness above.
+# `null` stays acceptable at every link: GitHub returns it for an artifact whose run was deleted, and such an artifact simply is not this run's.
 shape 'all(.artifacts[]; has("workflow_run"))' 'an artifact has no workflow_run key (null is fine; absent is not)'
+shape 'all(.artifacts[]; .workflow_run == null or (.workflow_run | type == "object"))' 'an artifact has a workflow_run that is neither null nor an object'
+shape 'all(.artifacts[]; .workflow_run == null or .workflow_run.id != null)' 'an artifact has a workflow_run object with no id (null is fine; an object without id is not)'
 total="$(printf '%s' "$reply" | jq -er '.total_count')" || cannot_answer "total_count could not be read"
 listed="$(printf '%s' "$reply" | jq -er '.artifacts | length')" || cannot_answer "the artifacts array could not be read"
 
