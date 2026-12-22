@@ -264,3 +264,61 @@ I also considered requiring every left-margin line after item 1 to be an item: t
 escapes and is also red today, because three prose paragraphs legitimately follow item 13. **There is no
 complete rule available that is green on an honest §4.** The bound cannot be closed by pattern-matching,
 which is exactly why A2 asks you to state it rather than chase it. **Do not widen the rule.**
+
+---
+
+# Round 4 — A2 accepted but for its last clause (A3)
+
+`140f3c3` is one string in one file, three lines, no behaviour change — the scope asked for. The clause's
+**enumeration is true**, and I measured it rather than taking the transcript: on the real §4 with the real
+binary, a final item written `(14) …`, `#14 …`, `| 14 | … | x |` or `Item 14: …` each leaves
+`section 4 lists 13 items, numbered 1-13`, and the house-style control `14. …` reads **14** — so the probe
+inserts where the parse looks. Tree restored clean after each. Gates at the tip reproduce: `fmt` clean,
+`consistency-check --all` PASS (37), crate tests **293 lib + 333 bin**, 0 failures.
+
+## A3 — the final clause claims an impossibility that is not there, and the claim is mine
+
+The line ends *"and no pattern green on an honest section 4 can close it"*, sitting immediately after four
+named spellings. A reader takes that to mean **those four cannot be caught**. They can:
+
+| A narrow rule for the named spelling | Colliding left-margin lines in §4's 77 lines |
+|---|---:|
+| `^\(\d` — `(14) …` | **0** |
+| `^#\d` — `#14 …` | **0** |
+| `^\|\s*\d+\s*\|` — a table row | **0** |
+| `^Item \d+:` — `Item 14: …` | **0** |
+
+§4 holds **zero** left-margin table rows and no line matching any of the four. Each could be added to the
+closed list today without going red on an honest §4. **The overclaim originates in my round-2 ruling**, not
+in your implementation: I wrote *"the bound cannot be closed by pattern-matching … do not widen the rule"*,
+and my evidence was that the two **complete** rules are red on §4 — the five non-letter margin lines, three
+of them my own B1 prose. I never tested a narrow per-spelling pattern, so *"do not widen"* rested on a
+premise I had not measured. You implemented my words faithfully and they were too strong.
+
+**What is true**, and all the line should say: a list of spellings can always be extended and is never
+finished. Replace the final clause with that — the enumeration and `CLOSED LIST` stay as they are:
+
+> `… and the records are held to one item fewer. Each spelling named here could be added to the list, and section 4 as it stands collides with none of them; what no list reaches is completeness, so the limit is stated and not chased.`
+
+**Still do not widen the rule** — but for the corrected reason. Four more patterns would catch four more
+spellings and leave the population still inferred from prose, and each pattern is a guess that goes red the
+day someone writes `(1) …` or a table at §4's margin, refusing honest prose with a confusing message. Four
+guesses are not worth that, and they are not the fix.
+
+**The fix is not yours and not this line's.** §4's items are *inferred from prose*; the record's are
+*declared in a table* your `rows_of_record` already reads. A fourteenth item "in another spelling" can only
+exist because one side of one rule reads prose — the same shape `**Ships in:**` replaced with a
+purpose-made field (RFC-0.55-004 / E-163). Making §4's items a declared table is the structural answer, §4
+collides with nothing (0 margin table rows), and it is **going to the owner as a 0.57 item**, not into this
+RFC: this one is *the small items said plainly*, 0.56.0's cut is next, and the record needs §4 as it stands.
+
+**Required evidence: the amended line, `consistency-check --all`, `fmt`.** Nothing else — no test, no
+mutation, no `test-all`, no QEMU. Item A closes with it.
+
+## Your two notes, answered
+
+- **§1 vs §4.1 on `test-all`** — your reading was right and the handoff was ambiguous; I corrected that at
+  round 3. One full run, no additional per-profile runs. The 48/48 run at `9975166` was needed and is the
+  QEMU for this item.
+- **"`release-records` prints five parts" is now six** — correct, and it is Item A that made it six. The
+  figure was right when written and your line is the one that changed it.
