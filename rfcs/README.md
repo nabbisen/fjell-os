@@ -597,18 +597,21 @@ that nothing competes with the 0.56 line for the implementation model's attentio
 
 ---
 
-## Proposed (proposed/) — 2 RFCs
+## Proposed (proposed/) — 3 RFCs
 
-**Both await the owner's acceptance.** RFC-0.56-004 was split out of RFC-0.56-003 rather than added to it,
-because its subject is neither small nor one rule. RFC-0.57-003 was written on 2026-12-22, on the owner's
-instruction, about `release-handoff.md` section 4's item list; it **proposes a different instrument from
-the one the question asked about** — a reserved margin rather than a declared table — and records the table
-as considered and rejected, which is why it is proposed rather than written as settled.
+**All three await the owner's acceptance.** RFC-0.56-004 was split out of RFC-0.56-003 rather than added to
+it, because its subject is neither small nor one rule. RFC-0.57-003 and RFC-0.57-004 were both written on
+2026-12-22, on the owner's instruction. **-003** is about `release-handoff.md` section 4's item list and
+**proposes a different instrument from the one the question asked about** — a reserved margin rather than a
+declared table — recording the table as considered and rejected. **-004** answers the owner's note that
+`CHANGELOG.md` *"tends to become bloated"*: no section links its own release record, and the file holds every
+release rather than a window.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
 | 0.56-004 | [A procedure document does not get to assert what happened](./proposed/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md) | 0.56 |
 | 0.57-003 | [The list a page shows a reader is the list the parse reads](./proposed/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads.md) | 0.57 |
+| 0.57-004 | [The changelog points at the record, and holds a window rather than everything](./proposed/RFC-0.57-004-the-changelog-points-at-the-record-and-holds-a-window-rather-than-everything.md) | 0.57 |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 
