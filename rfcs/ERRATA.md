@@ -11934,10 +11934,13 @@ which is history removes the disagreement instead of detecting it, and needs no 
   each of `^\(\d`, `^#\d`, `^\|\s*\d+\s*\|` and `^Item \d+:` collides with **0** of section 4's 77 body
   lines (404-480), so each could have been added that day without a red. The implementation model wrote the
   PASS line faithfully from the architect's words; the words were wrong, not the work.
-- **What was done now, and what was not.** Round 4 of the Item A review (2026-12-22) replaces the PASS line's
-  final clause, so the published statement no longer claims no pattern can reach the bound. **The parse is
-  unchanged**, and a fourteenth item in any of the four spellings is still read as prose. Nothing was
-  back-filled and no record was edited.
+- **What was done now, and what was not.** Round 4 of the Item A review (2026-12-22) replaced the PASS line's
+  final clause, so the published statement no longer claims no pattern can reach the bound; the implementing
+  commit is **`c226b77`**, one line of one string, verified against the binary's printed output. *(This
+  bullet was written when the ruling had issued and the code had not changed, which named a commit's effect
+  before the commit; the id above is what makes it checkable.)* **The parse is unchanged**, and a fourteenth
+  item in any of the four spellings is still read as prose. Nothing was back-filled and no record was
+  edited.
 - **The remedy, as the architect's design decision rather than a question.** **RFC-0.57-003**: the population
   the parse reads must be the lines a reader of the published page counts (D1); the margin inside the item
   region is reserved, with no enumeration of spellings (D2); an item-shaped indented line is judged against

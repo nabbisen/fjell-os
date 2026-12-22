@@ -322,3 +322,31 @@ mutation, no `test-all`, no QEMU. Item A closes with it.
   QEMU for this item.
 - **"`release-records` prints five parts" is now six** — correct, and it is Item A that made it six. The
   figure was right when written and your line is the one that changed it.
+
+---
+
+# Round 5 — Item A closes
+
+**Reviewed:** `c226b77`, one file, one line of one string. **ACCEPTED.** Nothing further is asked of Item A.
+
+**Verified against the printed line, not the diff.** The ruled sentence is in what `release-records` prints,
+word for word; *"no pattern green on an honest section 4 can close it"* is absent from it and from every file
+under `tools/` and `crates/`; `CLOSED LIST` and the four-spelling enumeration are unchanged, as ruled. Gates
+re-run here: `consistency-check --all` PASS (37), `fmt` clean, **293 lib + 333 bin, 0 failures** — the same
+counts as round 2, which is the control for a wording-only change.
+
+**What remains of RFC-0.56-003 is Item B**, and it is not yours yet. Its defect was filed as **E-172** on
+2026-12-22 at `OPEN`, which re-blocks a tag through Gate 7 until Item B lands; the status word is the owner's
+and the line is still gated on them. **Do not start Item B from this document** — it will get its own entry
+point when it is scheduled.
+
+**What is cut work and not yours:** the RFC's `**Evidence:**` header line and this handoff directory's
+inheritance at promotion. `cargo xtask rfc promote 0.56.0 --dry-run` refuses for that one reason, correctly,
+and it is the architect's at the cut.
+
+**The bound your round-2 note raised is now tracked.** You wrote that *"a fourth spelling I did not think of
+is still silently unread if it is the final item"*, and stopped at the remedy you were given rather than
+widening the rule. That was the right call twice over: the rule should not widen, and the gap is real. It is
+**E-171** (filed 2026-12-22), with **RFC-0.57-003** proposed as the remedy — a reserved margin rather than
+four more patterns, with the declared table recorded there as considered and rejected. Neither is Item A's
+work, and the architect's round-2 ruling that produced the overclaim is retracted in E-171 by name.
