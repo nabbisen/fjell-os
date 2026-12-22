@@ -54,8 +54,17 @@ if [ "$rc" -ne 0 ]; then
 fi
 [ "$errf" = /dev/null ] || rm -f "$errf"
 
-total="$(printf '%s' "$reply" | jq -er '.total_count' 2>/dev/null)" || cannot_answer "the reply has no total_count (not the artifact listing)"
-listed="$(printf '%s' "$reply" | jq -er '.artifacts | length' 2>/dev/null)" || cannot_answer "the reply has no artifacts array"
+# THE SHAPE IS ASSERTED BEFORE IT IS TRUSTED. Every field the decision reads must be present and of the right type, or this cannot answer -- and
+# says so. Without this, a reply from which GitHub had dropped or renamed `expired` or `workflow_run` selected nothing, counted zero, and printed
+# "Not a duplicate": green and blind, a reassurance supplied by the step's own blindness. `has("workflow_run")` and not a type test is deliberate:
+# GitHub returns `workflow_run: null` for an artifact whose run was deleted, an honest reply that must not trip the guard (fixture workflow-run-null.json).
+shape() { printf '%s' "$reply" | jq -e "$1" >/dev/null 2>&1 || cannot_answer "the reply is not shaped as this decision needs: $2"; }
+shape '(.total_count | type == "number") and (.artifacts | type == "array")' 'no numeric total_count and artifacts array -- not the artifact listing'
+shape 'all(.artifacts[]; .name | type == "string")' 'an artifact has no string name'
+shape 'all(.artifacts[]; has("expired") and (.expired | type == "boolean"))' 'an artifact has no boolean expired'
+shape 'all(.artifacts[]; has("workflow_run"))' 'an artifact has no workflow_run key (null is fine; absent is not)'
+total="$(printf '%s' "$reply" | jq -er '.total_count')" || cannot_answer "total_count could not be read"
+listed="$(printf '%s' "$reply" | jq -er '.artifacts | length')" || cannot_answer "the artifacts array could not be read"
 
 # Unexpired (`expired` is exactly false), named github-pages, belonging to THIS run (any attempt: the run id is the same across attempts).
 mine="$(printf '%s' "$reply" | jq -r --arg run "$run" '

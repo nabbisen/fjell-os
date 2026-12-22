@@ -13,3 +13,8 @@ with a stand-in `gh`, and states which exit status each must give.
 | `incomplete-no-duplicate.json` | `total_count` 120, two listed, no duplicate seen | 0, loud |
 | `incomplete-with-duplicate.json` | `total_count` 120, the part read holds the duplicate | 1 |
 | `not-the-listing.json` | a reply that is not the listing (a 401 body) | 0, loud |
+| `shape-expired-absent.json` | two of this run, but no `expired` key on any artifact | 0, loud: not shaped as the decision needs |
+| `shape-name-absent.json` | the same, no `name` key | 0, loud |
+| `shape-workflow-run-absent.json` | the same, no `workflow_run` key | 0, loud |
+| `shape-total-count-not-a-number.json` | one artifact, `total_count` is a string (the old script called this listing "complete") | 0, loud |
+| `workflow-run-null.json` | one of this run, one with `workflow_run: null` (what GitHub returns for an artifact whose run was deleted) | 0, **`ok:`** -- the guard must NOT trip on an honest reply |

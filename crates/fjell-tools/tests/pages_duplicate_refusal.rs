@@ -165,14 +165,14 @@ fn what_cannot_be_answered_fails_open_loudly() {
             "file",
             Some("not-the-listing.json"),
             Some(RUN),
-            "could NOT answer (the reply has no total_count",
+            "could NOT answer (the reply is not shaped as this decision needs: no numeric total_count",
         ),
         (
             "garbage",
             "garbage",
             None,
             Some(RUN),
-            "could NOT answer (the reply has no total_count",
+            "could NOT answer (the reply is not shaped as this decision needs: no numeric total_count",
         ),
         (
             "unreachable",
@@ -200,6 +200,64 @@ fn what_cannot_be_answered_fails_open_loudly() {
         assert!(o.text.contains(says), "{tag}: lacks {says:?}:\n{}", o.text);
         assert!(!o.text.contains("::error::"), "{tag}: {}", o.text);
     }
+}
+
+/// **B1 (round 2): the reply's shape is asserted, or the step cannot answer -- and says so.** Three replies that used to exit 0 with
+/// `ok: ... Not a duplicate.` (one of them asserting the listing complete while comparing against a string), each naming what is missing; and the
+/// negative control without which the guard could be written too strictly unnoticed: `workflow_run: null`, which GitHub returns for an artifact
+/// whose run was deleted, must still be answered.
+#[test]
+fn a_reply_missing_a_field_the_decision_reads_says_so_instead_of_reassuring() {
+    let cases = [
+        (
+            "expired",
+            "shape-expired-absent.json",
+            "an artifact has no boolean expired",
+        ),
+        (
+            "name",
+            "shape-name-absent.json",
+            "an artifact has no string name",
+        ),
+        (
+            "wrun",
+            "shape-workflow-run-absent.json",
+            "an artifact has no workflow_run key",
+        ),
+        (
+            "total",
+            "shape-total-count-not-a-number.json",
+            "no numeric total_count",
+        ),
+    ];
+    for (tag, file, says) in cases {
+        let o = run(&format!("shape-{tag}"), "file", Some(file), Some(RUN));
+        assert_eq!(o.code, 0, "{tag}: {}", o.text);
+        assert!(
+            o.text.contains("::warning::") && o.text.contains("could NOT answer"),
+            "{tag}: not loud:\n{}",
+            o.text
+        );
+        assert!(o.text.contains(says), "{tag}: lacks {says:?}:\n{}", o.text);
+        assert!(
+            !o.text.contains("Not a duplicate") && !o.text.contains("ok:"),
+            "{tag}: it reassured:\n{}",
+            o.text
+        );
+    }
+    // the control: an honest reply with `workflow_run: null` passes the guard and is decided (one of this run's: not a duplicate)
+    let o = run(
+        "wrun-null",
+        "file",
+        Some("workflow-run-null.json"),
+        Some(RUN),
+    );
+    assert_eq!(o.code, 0, "{}", o.text);
+    assert!(
+        o.text.contains("ok: 1 unexpired") && !o.text.contains("could NOT answer"),
+        "{}",
+        o.text
+    );
 }
 
 /// The residue of a page bound, stated and decided: a duplicate **seen** in an incomplete listing is still a duplicate, and refuses -- a positive
