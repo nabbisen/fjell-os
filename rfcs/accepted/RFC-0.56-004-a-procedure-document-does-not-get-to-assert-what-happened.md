@@ -128,6 +128,25 @@ instance of E-014, inside the line that cites E-014. The mechanism is derivation
 lands; nothing is reconstructed for past cuts beyond what records already say, and released records are not
 rewritten. The floor is written rather than derived, for RFC-0.55-005 D-R4's recorded reason.
 
+*Revised 2026-12-23, in review. D5 named a floor and not what it floors, and the first implementation
+reported — correctly — that it had nothing to attach to: the table is one document, not one per release, so a
+constant exempting nothing would be an assertion no instrument reads, the thing this RFC removes. **The floor
+is on which release a row may name, and it is `1.0.0`.** The table's own preface says "Running the same
+command inside the v0 cycle's own procedure is not this checklist's step performed", this checklist is scoped
+to `v1.0.0`, and **no record that exists may therefore be named at all** — yet the gate accepted
+`releases/0.48.0.md`, so that sentence was a rule enforced by nothing, in the preface of the table this RFC
+built. D-R4's reason transfers unchanged: derived here would be "the first release whose record says it
+followed this checklist", undefined until one does and so satisfied by nobody ever doing it. Write the
+constant, with the reason in the source.*
+
+**D5a — A row naming a release must cite a heading that carries that row's step id.** The floor refuses every
+record that exists; it does not keep the **first** post-floor green honest, because any real heading of the
+named record would still resolve. The cited heading must itself carry the step id, parsed by the same
+`Step <id>` parse the population derivation already uses — structure against structure, with the heading text
+already in hand where the own-record rule is decided. `Step ` is a structural key and not a fragment of
+anyone's prose, so **D4 is not breached**. This binds only rows that name a release: a `never` row makes no
+positive claim and its reason-citation is unaffected. *Added 2026-12-23, in review.*
+
 **D6 — The per-step claim this line derives is the one the documents already make, not a second one beside
 it.** Item 7 measures an existing per-step assertion — `run-verified`, one per fenced block, in exactly the
 documents D1 enumerates — whose runner was named in a released RFC and never built. Adding a *"last
@@ -162,11 +181,19 @@ owner may overrule; what is not open is leaving 17 blocks asserting a verificati
    architect at §1 step 16, not by the implementation model — the same boundary RFC-0.56-002's criterion 1
    draws. Noted 2026-12-23 so the handoff does not ask for it.)*
 7. **The case that produced this RFC is reconstructed and is RED**: a row naming `0.48.0` for the
-   archive-attach step, with a locator into `releases/0.48.0.md`, fails because that record carries no
-   heading recording an attach. A criterion that only asserts the corrected answer (`never`) would not show
-   the gate works.
+   archive-attach step, with a locator into `releases/0.48.0.md`, is refused **because that release's cut did
+   not follow this procedure** — it is below D5's floor. A criterion that only asserts the corrected answer
+   (`never`) would not show the gate works. *Corrected 2026-12-23, in review: as first written this criterion
+   said the row fails "because that record carries no heading recording an attach", which **no gate can know**
+   — reading what a heading records is the phrase predicate D4 forbids, and the first implementation said so
+   and demonstrated it (a row citing a real but unrelated heading of that record passed, exit 0). The red is
+   now for a reason that can be stated truthfully.*
 8. **A row naming a release whose locator resolves into a *different* release's record is RED**, naming both
    — the D1 revision's rule, shown rather than stated.
 9. **The `run-verified` tag no longer asserts anything unread**: either every tagged block is executed by a
    named command and compared with its documented output, or no block carries the tag that is not. State
    which of D6's two paths was taken, and the count of blocks before and after.
+10. **A row naming a release whose locator carries no step id is RED** (D5a), and **one control tells the two
+   rules apart**: a row naming `0.48.0` whose locator *does* carry the step id is still red at the floor,
+   while the same heading under a constructed `1.0.0` record passes. Without that control, D5's floor and
+   D5a's rule cannot be distinguished in evidence. *Added 2026-12-23, in review.*
