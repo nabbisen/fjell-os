@@ -140,7 +140,7 @@ intents = [0x0101, 0x0102]
 
 Validate before bundling:
 
-```bash run-verified
+```bash
 cargo xtask dev lint cap-manifest.toml
 # dev lint: OK  service=`my-service` sdk_api_rev=1
 ```
@@ -149,7 +149,7 @@ cargo xtask dev lint cap-manifest.toml
 
 ## R7 — Package and sign a bundle
 
-```bash run-verified
+```bash
 # Build the service binary
 cargo build --release -p my-service
 

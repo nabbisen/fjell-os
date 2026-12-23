@@ -59,6 +59,8 @@
 //!     with a reason; an unclassifiable walker fails (0.46 small item B, E-125)
 //!   - `ships-in` — every RFC in `proposed/` and `accepted/` declares `**Ships in:** <milestone>`, a bare milestone and nothing else;
 //!     `rfc promote` selects by it (RFC-0.55-004, E-163)
+//!   - `procedure-exercised` — every numbered step of `release-checklist.md` has a row in its table of what each step has been exercised at
+//!     (`never`, or a release whose own record holds the cited heading), and every locator resolves; derived from the step headings (RFC-0.56-004)
 //!
 //! `ALL_SUBCHECKS` is the authoritative list; the by-name dispatch and the
 //! usage string are both derived from it. **This comment is not** — it is
@@ -91,6 +93,7 @@ mod evidence;
 mod handoff_status;
 mod landing_page_gate; // 0.48 small item A (E-130): the subcheck's file-reading half (logic is in the lib)
 mod object_zero; // RFC-0.41-002 R5: nothing may receive on endpoint object 0
+mod procedure_exercised; // RFC-0.56-004: the checklist's table of what each step has been exercised at, and what each row cites resolves
 mod qemu_records_gate; // E-135: the subcheck's file-reading half (logic is in the lib)
 mod readiness_summary;
 mod release_records_gate; // RFC-0.48-003: the subcheck's file-reading half (logic is in the lib)
@@ -203,6 +206,8 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     ("ci-census", ci_census_gate::check),
     // RFC-0.55-004 (E-163): every RFC in proposed/ and accepted/ declares the one bare milestone it ships in; `rfc promote` selects by it.
     ("ships-in", ships_in_gate::check),
+    // RFC-0.56-004: every numbered step of the release checklist has a row of what it has been exercised at, and each row's locator resolves.
+    ("procedure-exercised", procedure_exercised::check),
 ];
 
 #[cfg(test)]

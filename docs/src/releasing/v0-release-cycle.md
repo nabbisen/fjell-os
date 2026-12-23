@@ -394,12 +394,11 @@ release key at Step 12b, *after* the tag; at the moment the push fires, the sign
 there, and an unsigned archive beside a trust report is the claim-without-enforcement this project spent a milestone deleting.
 **Attaching it with a CI-held signing key would trade the property Step 12b exists to keep — the release key offline — for a
 convenience, and is not an improvement.** The archive and its signature are attached as a cut step, after Step 12b, and verified
-by the `verify-bundle-sig` run the checklist already prescribes. *(That step — `gh release upload` — **has still not been
-run at any cut, and this note used to predict that it would be "exercised for the first time at the 0.48.0 cut"**.
-Measured at the 0.55.0 cut: the Releases `0.48.0`-`0.54.0` each carry **0 assets**. The reason is the one above — the release
-key is offline, so signing and attaching is the owner's step and not the cutter's — and a Release with no assets is therefore
-the expected state, not a cut that skipped something. Corrected here and in `release-checklist.md`'s copy of the same
-prediction, which had stood for seven releases.)*
+by the `verify-bundle-sig` run the checklist already prescribes. *(Whether that step — `gh release upload` — has ever been performed is
+row `12b` of [the checklist's table of what each step has been exercised at](./release-checklist.md#what-each-step-has-been-exercised-at), which
+cites the record that says so; this note does not restate it, because it used to predict a cut that never came and stood for seven releases
+as though it were a record. The reason a Release carries no assets is design, and stays here: the release key is offline, so signing and
+attaching is the owner's step and not the cutter's.)*
 
 **The signature is verified at the cut, not by the workflow.** The workflow does **not** check that the tag is signed, annotated or
 verifies against any key, and there is **no key in the repository** for it to check against. The signature is verified by the

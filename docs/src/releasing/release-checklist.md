@@ -5,6 +5,7 @@ signing, an offline release key, and attestation, which are deliberately
 heavier than any v0 release needs. Run this exactly to produce the v1.0.0
 release.*
 *Every command must produce the documented output or the step is FAIL.*
+*What each step has been exercised at is [one table](#what-each-step-has-been-exercised-at); no step's prose says it.*
 
 *For every release before `v1.0.0`, use the
 [v0 Development Release Cycle](./v0-release-cycle.md)
@@ -12,15 +13,46 @@ release.*
 
 ---
 
+## What each step has been exercised at
+
+A sentence in a procedure about what a cut *did* is a claim nothing reads, and it changes what the next cut does. So this document
+makes none: **this table is the one place it is said.** A step's row is `never`, or the release at whose cut a record says the step was
+performed as written here; either way it cites where. Running the same command inside the [v0 cycle](./v0-release-cycle.md)'s own
+procedure is not this checklist's step performed. The rows are derived from the step headings below (a step added without a row turns
+`cargo xtask consistency-check procedure-exercised` red), each locator is resolved offline, and **a row that names a release must cite a
+heading inside that release's own record**. What the check cannot do is tell that an answer is *true*: it resolves a locator.
+
+| Step | Last exercised at | Locator | Note |
+|---|---|---|---|
+| 1 | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 2 | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 3a | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 3b | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 3c | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 4 | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 5 | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 6 | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 7 | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 7b | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 7c | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 8 | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 9 | never | — | a pointer to Step 12b and holds no command of its own; this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 10 | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 11 | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 12 | never | — | this checklist is scoped to `v1.0.0`, which has not been cut; no record says this step was performed as written here |
+| 12b | never | [0.55.0 record: the signature was not performed and the attach never has been](https://github.com/nabbisen/fjell-os/blob/main/releases/0.55.0.md#step-12b-was-not-performed-and-the-procedure-said-it-already-had-been); [0.47.0 record: the sign and verify commands run with a throwaway key](https://github.com/nabbisen/fjell-os/blob/main/releases/0.47.0.md#the-four-small-items) | the archive attach (`gh release upload`) and the real-key signature have never been performed at any cut: the release key is offline by design, so signing and attaching is the owner's step and not the cutter's. A Release with no assets is the expected state, not a cut that skipped something |
+
+---
+
 ## Pre-flight (all steps must be PASS before continuing)
 
-```bash run-verified
+```bash
 # 1 — Verify clean working copy
 git status --short
 # Expected: empty output (no modified or untracked files)
 ```
 
-```bash run-verified
+```bash
 # 2 — Verify toolchain
 rustc --version | grep "1.100.0"
 # Expected: line containing "1.100.0"
@@ -30,7 +62,7 @@ rustc --version | grep "1.100.0"
 
 ## Step 1 — Host test suite
 
-```bash run-verified
+```bash
 cargo xtask host-lib-tests
 # Expected: test result: ok. N passed; 0 failed  (the workspace's lib tests: the
 # one definition test-all and CI also run — cargo_metadata::host_lib_test_argv)
@@ -40,7 +72,7 @@ cargo xtask host-lib-tests
 
 ## Step 2 — Property tests
 
-```bash run-verified
+```bash
 cargo test -p fjell-proptest --release
 # Expected: test result: ok.  (≥ 10 properties, 0 failed)
 ```
@@ -49,21 +81,21 @@ cargo test -p fjell-proptest --release
 
 ## Step 3a — Unsafe-audit gate
 
-```bash run-verified
+```bash
 cargo run -p fjell-unsafe-audit -- --root . --check
 # Expected: missing comment : 0
 ```
 
 ## Step 3b — Reproducible build gate
 
-```bash run-verified
+```bash
 cargo xtask repro-check
 # Expected: fjell-repro-check: PASS
 ```
 
 ## Step 3c — MMIO ordering audit gate
 
-```bash run-verified
+```bash
 cargo run -p fjell-mmio-audit -- --workspace . --check
 # Expected: missing annotation : 0
 ```
@@ -72,7 +104,7 @@ cargo run -p fjell-mmio-audit -- --workspace . --check
 
 ## Step 4 — ABI snapshot verification
 
-```bash run-verified
+```bash
 cargo xtask abi-snapshot --verify
 # Expected: Result : PASS
 ```
@@ -81,7 +113,7 @@ cargo xtask abi-snapshot --verify
 
 ## Step 5 — Trust Report
 
-```bash run-verified
+```bash
 cargo xtask trust-report
 # Expected: [trust-report] written to releases/trust-report.txt
 # Verify all 6 sections are non-empty:
@@ -95,7 +127,7 @@ grep "^§[1-6]\." releases/trust-report.txt
 There is no `cargo xtask docs` subcommand. Documentation is built directly
 with mdBook (see `.github/workflows/ci.yml` `ci-docs` job):
 
-```bash run-verified
+```bash
 cd docs && mdbook build && cd ..
 # Expected: "HTML book written to .../docs/book" and exit 0
 ```
@@ -146,7 +178,7 @@ is being corrected for.*
 
 All validation-closure drills must pass and emit their markers:
 
-```bash run-verified
+```bash
 cargo test -p fjell-sig-ed25519 from_seed_matches_tv1_public sign_tv1_produces_tv1_sig
 cargo test -p fjell-fleet-sync --test partition_drill -- --nocapture | grep DRILL:
 cargo test -p fjell-config-sync --test runtime_trial -- --nocapture | grep DRILL:
@@ -161,7 +193,7 @@ cargo test -p fjell-config-sync --test runtime_trial -- --nocapture | grep DRILL
 
 ## Step 8 — Release bundle
 
-```bash run-verified
+```bash
 cargo xtask build
 # Expected: Finished release [optimized]
 ```
@@ -229,7 +261,7 @@ convention; see the
 [v0 Development Release Cycle](./v0-release-cycle.md)
 §Release archive convention — the same convention applies to `v1.0.0`).
 
-```bash run-verified
+```bash
 cargo xtask package-release
 # Expected: "package-release: wrote fjell-os-v1.0.0.tar.gz (<size>)"
 ```
@@ -255,17 +287,14 @@ cargo xtask verify-bundle-sig \
 
 **Then attach the archive and its signature to the Release the tag created** — the one thing the workflow cannot do, because
 the signature did not exist when the tag was pushed: `gh release upload <version> fjell-os-v<version>.tar.gz
-fjell-os-v<version>.tar.gz.sig`. *(**Still not run, and the earlier note here predicted otherwise.** It said this line was
-*"exercised for the first time at the 0.48.0 cut"*; measured at the 0.55.0 cut, the Releases `0.48.0`-`0.54.0` each carry
-**0 assets**, so the attach has never been performed at any cut — a prediction left standing for seven releases as though it
-were a record. It is not run because the release key is **offline by design**, which is the property `v0-release-cycle.md`
-gives as the reason the workflow must not attach a signed archive with a CI-held key: signing is therefore the owner's step
-and not the cutter's. Do not read a Release with no assets as a cut that skipped something. The verification above **is**
-run.)*
+fjell-os-v<version>.tar.gz.sig`. *(Whether this line has ever been performed is row `12b` of [the table above](#what-each-step-has-been-exercised-at), which
+cites the record that says so; this paragraph does not restate it. What is design and not history: the release key is **offline by
+design** — the property [`v0-release-cycle.md`](./v0-release-cycle.md) gives as the reason the workflow must not attach a signed archive
+with a CI-held key — so signing is the owner's step and not the cutter's, and a Release with no assets is not by itself a cut that skipped
+something. The `verify-bundle-sig` above is a command and is run like any other.)*
 
-*Run verbatim at 0.47 against the real archive (`fjell-os-v0.46.0.tar.gz`, 5.9 MB) with a
-throwaway key, because the release key is offline: `sign-bundle` printed exactly the line above and
-`verify-bundle-sig` printed `PASS`. Two controls: the same signature against a wrong public key gave
+*Measured with a throwaway key, because the release key is offline (which release, and the record that says so, is row `12b` of the
+table, not this note): `sign-bundle` printed exactly the line above and `verify-bundle-sig` printed `PASS`. Two controls: the same signature against a wrong public key gave
 `FAIL — SigVerifyFailed`, and against the archive with one byte appended gave
 `FAIL — Tampered: bundle digest mismatch`.*
 
