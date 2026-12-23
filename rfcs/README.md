@@ -571,14 +571,16 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — 9 RFCs
+## Accepted (accepted/) — 10 RFCs
 
 **Two lines, accepted and awaiting implementation.** RFC-0.55-003 was accepted on 2026-12-05 and the three
 written for the 0.56 line on 2026-12-08, the day after `0.55.0` shipped; RFC-0.57-001 and -002 were accepted on
 2026-12-22, before the 0.56.0 cut. **RFC-0.57-003 was accepted on 2026-12-23 and ships in 0.56, not 0.57** —
 the owner pulled it forward because **E-171** is live drift and Gate 7 refuses a tag while any erratum is
 `OPEN`, so a defect in the instrument that governs the `0.56.0` record could not stay tracked to a milestone
-after the tag it affects. **RFC-0.56-005 is the fourth of the 0.56 line and carries that same
+after the tag it affects. **RFC-0.56-004 was accepted on 2026-12-23**, as revised that day: it was written on
+2026-12-08 and held while its D1 was tightened — a row naming a release must cite evidence inside that
+release's own record, without which the gate would not have caught the case that produced the RFC. **RFC-0.56-005 is the fourth of the 0.56 line and carries that same
 2026-12-08 date**: it was RFC-0.56-003's Item B until the owner made it its own RFC on 2026-12-22, and the
 date is when the text was accepted, not when it was re-homed. **RFC-0.56-006 was accepted on 2026-12-23**,
 the sixth of the 0.56 line and the last written: it takes over **E-170**'s remainder from RFC-0.56-002, and
@@ -591,6 +593,7 @@ it ships in 0.56 for the same reason RFC-0.57-003 does — the tag it blocks is 
 | 0.56-001 | [One definition of a run's summary, and a run that declares what it ran against](./accepted/RFC-0.56-001-one-definition-of-a-runs-summary-and-a-run-that-declares-what-it-ran.md) | 0.56 |
 | 0.56-002 | [A citation a released record carries leads somewhere a reader can go](./accepted/RFC-0.56-002-a-citation-a-released-record-carries-leads-somewhere-a-reader-can-go.md) | 0.56 |
 | 0.56-003 | [The small items said plainly — an unread requirement, and a published remedy that cannot work](./accepted/RFC-0.56-003-the-small-items-said-plainly.md) — Item A; its Item B is now RFC-0.56-005 (Amendment 3) | 0.56 |
+| 0.56-004 | [A procedure document does not get to assert what happened](./accepted/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md) — accepted as revised 2026-12-23 | 0.56 |
 | 0.56-005 | [The published Pages remedy cannot work, and a job re-run is not a re-dispatch](./accepted/RFC-0.56-005-the-published-pages-remedy-cannot-work.md) — RFC-0.56-003's Item B until 2026-12-22; keeps **D5-D8** and acceptance criteria **5-8** | 0.56 |
 | 0.56-006 | [An implemented RFC's evidence cannot be rewritten by the run that attests it](./accepted/RFC-0.56-006-an-implemented-rfcs-evidence-cannot-be-rewritten-by-the-run-it-attests.md) — tracks **E-170** (re-tracked from RFC-0.56-002) | 0.56 |
 | 0.57-001 | [The roadmap says where the project is going, and a check knows when it stopped saying](./accepted/RFC-0.57-001-the-roadmap-says-where-the-project-is-going-and-a-check-knows-when-it-stopped.md) | 0.57 |
@@ -600,13 +603,16 @@ it ships in 0.56 for the same reason RFC-0.57-003 does — the tag it blocks is 
 The 0.56 line's entry point for the implementation model is
 [RFC-0.55-003's handoff](./handoffs/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot/implementation-handoff.md);
 the others are reachable from it. **RFC-0.56-005 asks nothing of the implementation model** — D5-D8 are
-implemented and reviewed, and its handoff links the record rather than copying it. **Two lines are still open for the implementation model, and both
-block the 0.56.0 tag**: [RFC-0.57-003's handoff](./handoffs/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads/implementation-handoff.md)
-(E-171) and [RFC-0.56-006's](./handoffs/RFC-0.56-006-an-implemented-rfcs-evidence-cannot-be-rewritten-by-the-run-it-attests/implementation-handoff.md)
-(E-170). **RFC-0.56-006 is staged**: its stage 1 — ten promotions, 33 repointed citations and 14 amendments
-to released RFCs — is the **architect's**, because promotion is a deliberate act (RFC-0.27-004) and amending
-a released document is governance; only stage 2, the two refusals, is the implementation model's, and it
-starts after stage 1 lands. **RFC-0.57-001 and -002 have no handoff yet** — they are written and accepted
+implemented and reviewed, and its handoff links the record rather than copying it. **Three lines are still open for the implementation
+model, and all three block the 0.56.0 tag** — each declares `**Ships in:** 0.56`, so step 7 of the cut
+promotes it, and `rfc promote` refuses an RFC becoming `Implemented` without an `**Evidence:**` line:
+[RFC-0.57-003's handoff](./handoffs/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads/implementation-handoff.md)
+(E-171), [RFC-0.56-006's](./handoffs/RFC-0.56-006-an-implemented-rfcs-evidence-cannot-be-rewritten-by-the-run-it-attests/implementation-handoff.md)
+(E-170) and [RFC-0.56-004's](./handoffs/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened/implementation-handoff.md)
+(no erratum). **RFC-0.56-006's stage 1 is done and was the architect's** — promotion is a deliberate act
+(RFC-0.27-004) and amending a released document is governance — so **21 logs were promoted and 40 citations
+moved across 16 released RFCs**, each with a dated amendment; only stage 2, the two refusals and the
+profile-liveness criterion, is the implementation model's, and nothing blocks it. **RFC-0.57-001 and -002 have no handoff yet** — they are written and accepted
 ahead of the 0.56.0 cut, and their handoffs are the architect's to write once that cut is done, so that
 nothing competes for the implementation model's attention.
 
@@ -614,18 +620,17 @@ nothing competes for the implementation model's attention.
 
 ---
 
-## Proposed (proposed/) — 2 RFCs
+## Proposed (proposed/) — 1 RFC
 
-**Both await the owner's acceptance.** RFC-0.56-004 was split out of RFC-0.56-003 rather than added to
-it, because its subject is neither small nor one rule. RFC-0.57-004 was written on 2026-12-22, on the
-owner's instruction. *(RFC-0.57-003 was written the same day and is no longer here: the owner accepted it on
-2026-12-23 and scheduled it into 0.56, so it is listed above.)* **-004** answers the owner's note that
-`CHANGELOG.md` *"tends to become bloated"*: no section links its own release record, and the file holds every
-release rather than a window.
+**One awaits the owner's acceptance.** **RFC-0.57-004** was written on 2026-12-22, on the owner's
+instruction, and answers the owner's note that `CHANGELOG.md` *"tends to become bloated"*: no section links
+its own release record, and the file holds every release rather than a window. *(Two RFCs written in the same
+days are no longer here: RFC-0.57-003 was accepted on 2026-12-23 and scheduled into 0.56, and RFC-0.56-004 —
+split out of RFC-0.56-003 because its subject is neither small nor one rule — was accepted the same day as
+revised. Both are listed above.)*
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
-| 0.56-004 | [A procedure document does not get to assert what happened](./proposed/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md) | 0.56 |
 | 0.57-004 | [The changelog points at the record, and holds a window rather than everything](./proposed/RFC-0.57-004-the-changelog-points-at-the-record-and-holds-a-window-rather-than-everything.md) | 0.57 |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.

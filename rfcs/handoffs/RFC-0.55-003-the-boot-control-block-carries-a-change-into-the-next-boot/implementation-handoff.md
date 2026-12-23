@@ -21,7 +21,7 @@ refused after measuring, one per line, in the last milestone alone.
 | [RFC-0.56-001](../../accepted/RFC-0.56-001-one-definition-of-a-runs-summary-and-a-run-that-declares-what-it-ran.md) | one declared type for a run's summary. **Host-only, no QEMU, independent of every stage below — it can start at any time and in parallel** | **yes, separately** — no handoff of its own yet; ask for one |
 | [RFC-0.56-002](../../accepted/RFC-0.56-002-a-citation-a-released-record-carries-leads-somewhere-a-reader-can-go.md) | a released record's citations resolve. **D2 (where cut reviews live) is the owner's and the architect's, not yours**; D3's `cut_review` resolution and D4's trust-report promotion are implementation | **partly** — ask before starting; the governance half is not yours |
 | [RFC-0.56-003](../../accepted/RFC-0.56-003-the-small-items-said-plainly.md) | Item A a new subcheck, Item B the Pages remedy. **Item B touches `.github/workflows/ci.yml`; do not push a workflow change without the review round** | **yes, separately** — no handoff yet |
-| [RFC-0.56-004](../../proposed/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md) | **Proposed, not accepted.** Not yours, and not to be started | no |
+| [RFC-0.56-004](../../accepted/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md) | **Accepted 2026-12-23**, as revised that day. Its own [handoff](../RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened/implementation-handoff.md) governs it; nothing here does | no |
 
 **There is no `scope-0.56.md`.** This line's scoping produced accepted RFCs directly, so the RFCs and
 [the index](../../README.md) are the scope; there is no separate untracked scope document to read.

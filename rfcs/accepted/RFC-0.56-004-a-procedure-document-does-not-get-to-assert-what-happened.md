@@ -1,12 +1,17 @@
 # RFC-0.56-004: A procedure document does not get to assert what happened
 
-**Status:** Proposed
+**Status:** Accepted — accepted 2026-12-23
 **Milestone:** 0.56
 **Ships in:** 0.56
 **Written:** 2026-12-08, after the 0.55.0 tag and publish
 **Author:** architect
 
-**Errata:** this RFC resolves no register entry.
+**Errata:** this RFC resolves no register entry. **Accepted 2026-12-23**, into **0.56** as revised that day, with the
+D1 rule that a row naming a release must cite evidence inside that release's own record, and with **D6**
+as written — **the `run-verified` tag stops asserting what nothing reads, by being removed from every block
+no instrument runs**, which is the path D6 recommends. The owner may still overrule that half: if the
+runner is to be built instead, D6's first path replaces the second and acceptance criterion 9 is answered
+the other way. Nothing else in D1-D5 was renegotiated.
 
 **Context, not a claim.** **E-014** — *instruments deciding by fixed-string match*, ACCEPTED, tracked to
 RFC-0.29-002 — is both the family this belongs to **and the trap this design must avoid**: the obvious
