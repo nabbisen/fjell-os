@@ -105,19 +105,40 @@ cd docs && mdbook build && cd ..
 ## Step 7 — v1.0 Readiness Matrix: zero OPEN cells
 
 ```bash run-verified
-grep "OPEN" docs/src/releasing/v1-readiness.md
-# Expected: empty output (no OPEN cells)
+cargo xtask readiness-check
+# Expected: the last line reads `Result   : PASS — zero OPEN cells`
 ```
+
+*Corrected 2026-12-23. This step read `grep "OPEN" docs/src/releasing/v1-readiness.md`
+with "Expected: empty output", which **can never be satisfied**: the matrix states its
+own summary (`DONE 56 / IN PROGRESS 2 / DEFERRED 3 / OPEN 0`) and the words "Zero OPEN
+cells", so the grep matches **28** of the document's own lines while the instrument that
+owns the question reports **0 OPEN**. A step that cannot produce its documented output,
+under a header that says a step which does not is FAIL, is the defect RFC-0.56-004 is
+named for.*
 
 ---
 
 ## Step 7b — RFC Errata gate: zero OPEN errata (RFC-v0.16-004)
 
-```bash run-verified
-grep -E "\| (OPEN) \|" rfcs/ERRATA.md
-# Expected: empty output. ACCEPTED items are permitted but must each
-# appear in the release notes limitations section.
+The register's live status is its `## Summary` table, read through the one shared
+parser (`fjell_consistency_check::errata::parse_summary_rows`). The gate that owns this
+question is **Gate 7** of the rehearsal:
+
+```bash
+cargo xtask release-rehearsal
+# Expected: `[PASS] Gate 7  ERRATA register (0 OPEN)` reporting `0 OPEN errata`.
+# ACCEPTED items are permitted but must each appear in the release notes
+# limitations section — `consistency-check errata-limitations` holds that.
 ```
+
+*Corrected 2026-12-23. This step read `grep -E "\| (OPEN) \|" rfcs/ERRATA.md`. Measured:
+that pattern returns **0** for a row whose status reads `OPEN (blocked on the owner)`,
+where reading the status column returns **1** — the exact **E-014** defect RFC-0.29-002
+fixed inside Gate 7 itself, left live here. **Deliberately not tagged `run-verified`:** at
+the time of this correction the register carries 3 OPEN errata, so the documented output
+cannot be produced, and tagging it anyway would be precisely the assertion this checklist
+is being corrected for.*
 
 ---
 

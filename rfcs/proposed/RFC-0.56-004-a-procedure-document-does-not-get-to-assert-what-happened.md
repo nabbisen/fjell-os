@@ -44,6 +44,26 @@ at the file on 2026-12-08.
    derived integer. **A sentence about what a cut did is read by nothing.** `doc-links` resolves links,
    `no-stub-pages` and `prose-in-the-book` judge presence and placement — none of them judges a claim.
 
+7. **The project already has a per-step truth-bond in these very documents, and nothing enforces it.**
+   A fenced block tagged **`run-verified`** is RFC-v0.10-006's mechanism, and RFC-v0.15-004's acceptance
+   criterion 5 reads *"All `bash run-verified` blocks pass `cargo xtask docs build`."* Measured 2026-12-23 at
+   `749b84e`: there are **17** such blocks — **15 in `release-checklist.md`** and 2 in `docs/src/sdk/cookbook.md`
+   — **`cargo xtask docs build` does not exist** (the dispatch has no `docs` subcommand at all), no workflow
+   names the tag, and the only Rust source that contains the string is a *test fixture* in
+   `toolchain_declarations.rs`. So the tag asserts that a command was run and produced its documented output,
+   and **no instrument has ever read it**.
+8. **And two of those 15 blocks are wrong, in the two ways this RFC is about.** `release-checklist.md`
+   Step 7 ran `grep "OPEN" docs/src/releasing/v1-readiness.md` with *"Expected: empty output"* — which
+   **cannot ever be satisfied**, because the matrix states its own summary (`… / OPEN 0`) and the words
+   *"Zero OPEN cells"*, so the grep matched **28** of that document's own lines while `cargo xtask
+   readiness-check` reports **0 OPEN**. Step 7b ran `grep -E "\| (OPEN) \|" rfcs/ERRATA.md`, which returns
+   **0** for a row reading `OPEN (blocked on the owner)` where the status column reads **1** — the **E-014**
+   defect RFC-0.29-002 fixed *inside Gate 7* and left live here. Both corrected at this RFC's revision;
+   neither was caught by anything, for the reason in item 7.
+9. **The checklist's header makes this a contradiction, not an untidiness.** It states *"Every command must
+   produce the documented output or the step is FAIL."* Step 7 could not, for as long as the readiness
+   document has carried its own summary.
+
 ## Why this fails the project's design bar
 
 These documents are the ones a cutter *follows*. A stale count on a published page misinforms a reader; a
@@ -61,6 +81,16 @@ that to the one remaining kind of claim in the release documents that is still h
 of the release checklist gets a row: the release at which it was last exercised, or **`never`**, and an
 **in-tree locator**. The prose links to the table and stops restating it. A step never run has a row that
 says so, and so cannot quietly become a past-tense claim.
+
+*Revised 2026-12-23, at the owner's instruction to verify this RFC against the design bar. D1 as first
+written gave each row **two** cells for one fact — "the release at which it was last exercised" **and** a
+locator — and where the locator is a release record the release is already inside it. Two statements of one
+fact with nothing comparing them is the **E-114** shape, and it is why D1 as written **would not have caught
+the case that produced this RFC**: a row reading `0.48.0` beside a locator into `releases/0.48.0.md` resolves,
+the gate is green, and the 0.48.0 record still says 0 assets. Criterion 3 only recorded the corrected answer.
+**So a row that names a release must cite evidence inside that release's own record** — then the archive-attach
+row cannot say `0.48.0`, because no heading in `releases/0.48.0.md` records an attach, and the gate is the
+thing that says so rather than the next person to read carefully.*
 
 **D2 — Locators are only the kinds a gate can resolve offline, and each kind resolves through the
 definition the project already has.** A release record path plus a heading in it; a file path; an errata id.
@@ -92,6 +122,18 @@ instance of E-014, inside the line that cites E-014. The mechanism is derivation
 lands; nothing is reconstructed for past cuts beyond what records already say, and released records are not
 rewritten. The floor is written rather than derived, for RFC-0.55-005 D-R4's recorded reason.
 
+**D6 — The per-step claim this line derives is the one the documents already make, not a second one beside
+it.** Item 7 measures an existing per-step assertion — `run-verified`, one per fenced block, in exactly the
+documents D1 enumerates — whose runner was named in a released RFC and never built. Adding a *"last
+exercised"* column next to an unenforced *"was run and produced this output"* tag would give these documents
+**two** per-step truth claims, one checked and one not: **E-030**/**E-037**, and the same error D2's own
+2026-12-22 revision was made to correct. So the two are one line's work, and the tag must stop asserting what
+nothing reads. **Either** the missing runner is built, and the tag becomes a real bond; **or** the tag is
+removed from every block no instrument runs, and D1's table carries the claim with a locator a gate resolves.
+*The architect recommends the second: executing the blocks would mean a gate running `mdbook build` and
+`cargo test`, which is heavier than the defect and puts arbitrary documented commands inside Gate 12. The
+owner may overrule; what is not open is leaving 17 blocks asserting a verification nothing performs.*
+
 ## What this does not do, so a green is not over-read
 
 * **It cannot tell that a row's answer is true.** It resolves a locator. A cutter can write `0.55.0` beside
@@ -110,4 +152,15 @@ rewritten. The floor is written rather than derived, for RFC-0.55-005 D-R4's rec
 3. The archive-attach step's row reads `never`, with the reason — the case that produced this RFC.
 4. `grep` finds no phrase predicate in the new code: the check names no sentence fragment of any document.
 5. The PASS line states what it does not cover, in the words of *What this does not do* above.
-6. `cargo xtask consistency-check --all` green, and the clean clone green.
+6. `cargo xtask consistency-check --all` green. *(The clean clone is a **cut step**, performed by the
+   architect at §1 step 16, not by the implementation model — the same boundary RFC-0.56-002's criterion 1
+   draws. Noted 2026-12-23 so the handoff does not ask for it.)*
+7. **The case that produced this RFC is reconstructed and is RED**: a row naming `0.48.0` for the
+   archive-attach step, with a locator into `releases/0.48.0.md`, fails because that record carries no
+   heading recording an attach. A criterion that only asserts the corrected answer (`never`) would not show
+   the gate works.
+8. **A row naming a release whose locator resolves into a *different* release's record is RED**, naming both
+   — the D1 revision's rule, shown rather than stated.
+9. **The `run-verified` tag no longer asserts anything unread**: either every tagged block is executed by a
+   named command and compared with its documented output, or no block carries the tag that is not. State
+   which of D6's two paths was taken, and the count of blocks before and after.
