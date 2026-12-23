@@ -116,6 +116,29 @@ pub fn recorded_dir(path: &str) -> Option<&str> {
     (!dir.is_empty() && !dir.contains('/')).then_some(dir)
 }
 
+/// Where the profile TOMLs live.
+pub const PROFILE_DIR: &str = "tests/qemu/profiles";
+
+/// Whether a repository-relative path is one of the profile TOMLs: `tests/qemu/profiles/<name>.toml`, directly in the directory. **The one
+/// definition**: the `qemu-records` gate lists the tracked files through it, and `rfc-evidence` (RFC-0.56-006 criterion 12) lists the directory
+/// through it, so the two cannot disagree about what a profile is.
+pub fn is_profile_toml(rel: &str) -> bool {
+    rel.strip_prefix(PROFILE_DIR)
+        .and_then(|r| r.strip_prefix('/'))
+        .is_some_and(|f| f.ends_with(".toml") && !f.contains('/'))
+}
+
+/// **The names this tree owns: every profile TOML's `name`, and `smoke-<milestone>` for each smoke milestone `test-all` runs** -- exactly what
+/// [`evaluate`] treats as owned when it asks whether a recorded directory is an orphan (a test holds the two together). A promoted log whose provenance
+/// names anything else names a profile the tree no longer has.
+pub fn owned_names(profiles: &[ProfileInfo], smoke: &[String]) -> BTreeSet<String> {
+    profiles
+        .iter()
+        .map(|p| p.name.clone())
+        .chain(smoke.iter().map(|m| format!("smoke-{m}")))
+        .collect()
+}
+
 /// A `multi_node` profile with no record, accounted for by name and reason.
 pub struct Waiver<'a> {
     pub profile: &'a str,
@@ -257,6 +280,65 @@ pub fn evaluate(i: &Inputs) -> Result<Report, Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// RFC-0.56-006 criterion 12 reads the profile set through [`owned_names`]; `evaluate` owns names its own way. They must agree: every name
+    /// `owned_names` returns is accepted by `evaluate` as the owner of a recorded directory, and a name it does not return is an orphan.
+    #[test]
+    fn owned_names_is_what_evaluate_treats_as_owned() {
+        let profiles = vec![p("alpha", false, true), p("beta", false, false)];
+        let smoke = vec!["m8".to_string()];
+        let owned = owned_names(&profiles, &smoke);
+        assert_eq!(
+            owned.iter().map(String::as_str).collect::<Vec<_>>(),
+            ["alpha", "beta", "smoke-m8"]
+        );
+        for name in &owned {
+            let mut recorded: BTreeSet<String> = ["alpha", "smoke-m8"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            recorded.insert(name.clone());
+            let r = evaluate(&Inputs {
+                profiles: &profiles,
+                smoke: &smoke,
+                recorded: &recorded,
+                waivers: &[],
+            });
+            assert!(r.is_ok(), "{name}: {r:?}");
+        }
+        let mut recorded: BTreeSet<String> = ["alpha", "smoke-m8"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        recorded.insert("gone".to_string());
+        let bad = evaluate(&Inputs {
+            profiles: &profiles,
+            smoke: &smoke,
+            recorded: &recorded,
+            waivers: &[],
+        })
+        .unwrap_err();
+        assert!(
+            bad.iter()
+                .any(|m| m.contains("orphaned record") && m.contains("`gone`")),
+            "{bad:?}"
+        );
+        assert!(!owned.contains("gone"));
+    }
+
+    #[test]
+    fn a_profile_toml_is_directly_in_the_profile_directory() {
+        assert!(is_profile_toml("tests/qemu/profiles/net.toml"));
+        for no in [
+            "tests/qemu/profiles/README.md",
+            "tests/qemu/profiles/sub/net.toml",
+            "tests/qemu/profiles/",
+            "tests/qemu/profilesx/net.toml",
+            "tests/qemu/net.toml",
+        ] {
+            assert!(!is_profile_toml(no), "{no}");
+        }
+    }
 
     fn p(name: &str, multi_node: bool, release_gated: bool) -> ProfileInfo {
         ProfileInfo {

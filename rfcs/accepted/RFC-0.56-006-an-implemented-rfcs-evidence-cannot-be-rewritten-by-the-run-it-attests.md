@@ -5,6 +5,7 @@
 **Ships in:** 0.56
 **Written:** 2026-12-23, in the 0.56 line, before the 0.56.0 cut, at `fb57a22`
 **Author:** architect
+**Evidence:** file:tools/fjell-consistency-check/src/rfc_evidence.rs, file:tools/fjell-consistency-check/src/qemu_records.rs, test:tools/fjell-consistency-check/src/rfc_evidence.rs::the_same_marker_citation_is_red_when_implemented_and_green_when_accepted, test:tools/fjell-consistency-check/src/rfc_evidence.rs::promotion_refuses_each_marker_citation_by_name_with_the_command_that_fixes_it, test:tools/fjell-consistency-check/src/rfc_evidence.rs::a_marker_reintroduced_into_a_released_rfc_turns_the_gate_red_and_an_accepted_one_does_not, test:tools/fjell-consistency-check/src/rfc_evidence.rs::a_citation_of_a_log_whose_profile_is_gone_is_red_naming_it, test:tools/fjell-consistency-check/src/rfc_evidence.rs::deleting_a_profile_turns_its_promoted_citation_red_through_the_real_world, test:tools/fjell-consistency-check/src/rfc_evidence.rs::every_evidence_citation_in_the_real_tree_names_a_live_profile
 **Errata:** this RFC becomes the tracking RFC of **E-170**, re-tracked from **RFC-0.56-002** on 2026-12-23.
 D6 of that RFC is unchanged and nothing it shipped is withdrawn: what moves here is the remainder D6
 declined by name and E-170's own closing condition never asked for. The register's Summary table is where

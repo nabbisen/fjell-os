@@ -34,6 +34,22 @@
 //! Anything else -- an unknown kind, a malformed citation, an empty value, a path that leaves the
 //! repository -- is a **failure naming it**, never a skip.
 //!
+//! # The rule the refusals serve (RFC-0.56-006 D1)
+//!
+//! **An `Implemented` RFC's evidence must not be rewritable by the run it attests.** A `marker:` citation resolves against
+//! `tests/qemu/artifacts/<profile>/expected-markers.txt`, which `test-all` rewrites in place; a citation of it in a released RFC therefore goes false the
+//! day a tier legitimately changes what it prints, and the only repair is to edit a released document (E-170, RFC-0.55-001). So:
+//!
+//! * **`marker:` is legal only for an RFC that is not yet `Implemented`** (D2): an `Accepted` RFC cites output that is about to change by definition and has
+//!   no durable log to cite. The status is the whole discriminator, read through [`is_implemented`] -- the project's own vocabulary, so
+//!   `Implemented-with-Errata` counts -- and never by matching text.
+//! * **The refusal is one predicate, [`examine`], called at both moments** (D3, D5): `rfc promote` (through [`promotion_problems`]) refuses the transition
+//!   that would create the citation, and this subcheck refuses one introduced by a hand edit afterwards. Either alone leaves the other open.
+//! * **A promoted log is frozen, so a citation of one can never go red when the project's later work changes a tier** (F-1). That is the point of it, and the
+//!   price: it is provenance, not an alarm. The alarm is the tier itself, which `test-all` still gates against its own expectations. **What would otherwise
+//!   go quiet is a profile that no longer exists** (F-3): so an `evidence:` citation whose promoted log's provenance names a profile the tree does not own
+//!   is red too (criterion 12), the set read through `qemu_records::owned_names` and not built a second time.
+//!
 //! # Where the field lives
 //!
 //! In the **header block**: the lines before the first `---` line or the first `## ` heading,
@@ -371,12 +387,40 @@ pub trait World {
     fn promoted_log(&self, _rfc: &str, _name: &str) -> Option<String> {
         None
     }
+    /// The profile a promoted log's provenance says it ran, and whether the tree still owns it (RFC-0.56-006 criterion 12). **Defaults to
+    /// `Unknown`, which fails**: a world that cannot say must not let an `evidence:` citation resolve by omission.
+    fn promoted_profile(&self, _rfc: &str, _name: &str) -> PromotedProfile {
+        PromotedProfile::Unknown("this world cannot say which profile a promoted log ran".into())
+    }
+}
+
+/// What a promoted log's provenance says about the profile it ran.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PromotedProfile {
+    /// The provenance names this profile, and the tree owns it.
+    Live(String),
+    /// The provenance names this profile, and the tree does not own it (deleted, or renamed).
+    Gone(String),
+    /// It could not be determined, with the reason: no provenance sidecar, no `profile` line, or the live set unreadable.
+    Unknown(String),
+}
+
+/// The `profile = <name>` value of a provenance sidecar's text. The sidecar's well-formedness (every required key present) is the `evidence` subcheck's;
+/// this reads the one key the liveness question needs.
+pub fn provenance_profile(provenance: &str) -> Option<String> {
+    provenance
+        .lines()
+        .find_map(|l| l.strip_prefix("profile = "))
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
 }
 
 /// The real tree under `root`.
 pub struct FsWorld {
     root: PathBuf,
     surface: Result<(Vec<String>, Expected), String>,
+    /// The names the tree owns (`qemu_records::owned_names`), or why they could not be read.
+    owned: Result<std::collections::BTreeSet<String>, String>,
 }
 
 impl FsWorld {
@@ -394,8 +438,40 @@ impl FsWorld {
         FsWorld {
             root: root.to_path_buf(),
             surface,
+            owned: load_owned_names(root),
         }
     }
+}
+
+/// The names the tree owns, read the way `qemu-records` reads them: the profile TOMLs through [`crate::qemu_records::is_profile_toml`] and
+/// [`crate::qemu_records::parse_profile`], the smoke milestones through [`crate::qemu_records::parse_smoke_profiles`], joined by
+/// [`crate::qemu_records::owned_names`]. An empty set is an error, not a pass over nothing.
+fn load_owned_names(root: &Path) -> Result<std::collections::BTreeSet<String>, String> {
+    use crate::qemu_records::{
+        PROFILE_DIR, is_profile_toml, owned_names, parse_profile, parse_smoke_profiles,
+    };
+    let mut profiles = Vec::new();
+    let dir = root.join(PROFILE_DIR);
+    let entries = std::fs::read_dir(&dir).map_err(|e| format!("cannot read {PROFILE_DIR}: {e}"))?;
+    for e in entries {
+        let e = e.map_err(|e| format!("cannot read {PROFILE_DIR}: {e}"))?;
+        let file = e.file_name().to_string_lossy().to_string();
+        if !is_profile_toml(&format!("{PROFILE_DIR}/{file}")) {
+            continue;
+        }
+        let text = std::fs::read_to_string(e.path())
+            .map_err(|e| format!("cannot read {PROFILE_DIR}/{file}: {e}"))?;
+        profiles.push(parse_profile(&text).map_err(|e| format!("{PROFILE_DIR}/{file}: {e}"))?);
+    }
+    if profiles.is_empty() {
+        return Err(format!(
+            "no {PROFILE_DIR}/*.toml: a set of live profiles read from nothing would call every profile gone, or none"
+        ));
+    }
+    let test_all = std::fs::read_to_string(root.join("crates/fjell-tools/src/test_all.rs"))
+        .map_err(|e| format!("cannot read crates/fjell-tools/src/test_all.rs: {e}"))?;
+    let smoke = parse_smoke_profiles(&test_all)?;
+    Ok(owned_names(&profiles, &smoke))
 }
 
 /// A repository-relative path that cannot leave the repository.
@@ -446,6 +522,26 @@ impl World for FsWorld {
             return None;
         }
         std::fs::read_to_string(self.root.join(rel)).ok()
+    }
+
+    fn promoted_profile(&self, rfc: &str, name: &str) -> PromotedProfile {
+        if !is_segment(rfc) || !is_segment(name) {
+            return PromotedProfile::Unknown("not a path segment".into());
+        }
+        let sidecar = format!("{PROMOTED_DIR}/{rfc}/{name}.provenance.txt");
+        let Ok(text) = std::fs::read_to_string(self.root.join(&sidecar)) else {
+            return PromotedProfile::Unknown(format!("`{sidecar}` cannot be read"));
+        };
+        let Some(profile) = provenance_profile(&text) else {
+            return PromotedProfile::Unknown(format!("`{sidecar}` has no `profile = <name>` line"));
+        };
+        match &self.owned {
+            Err(why) => PromotedProfile::Unknown(format!(
+                "the profiles the tree owns could not be read: {why}"
+            )),
+            Ok(set) if set.contains(&profile) => PromotedProfile::Live(profile),
+            Ok(_) => PromotedProfile::Gone(profile),
+        }
     }
 
     fn promoted_log(&self, rfc: &str, name: &str) -> Option<String> {
@@ -558,7 +654,21 @@ pub fn resolve(c: &Citation, w: &dyn World) -> Result<(), String> {
                 // `\r` is the serial line's own terminator on a console that sends `\r\n`; it is not part of what a citation can say.
                 let lines = || text.lines().map(|l| l.strip_suffix('\r').unwrap_or(l));
                 if lines().any(|l| l == line) {
-                    Ok(())
+                    // The line is there. Criterion 12 (F-3): a frozen log can never go red, so the one thing that would otherwise go quiet -- the
+                    // profile it ran no longer existing -- is asked here, of the provenance, against the profiles the tree owns.
+                    match w.promoted_profile(rfc, name) {
+                        PromotedProfile::Live(_) => Ok(()),
+                        PromotedProfile::Gone(profile) => Err(format!(
+                            "`{}`: the promoted log `{PROMOTED_DIR}/{rfc}/{name}.log` ran profile `{profile}` (its provenance says so), and the tree has no profile of \
+                             that name any more -- deleted or renamed. A frozen log would keep resolving forever against a tier that no longer exists; \
+                             either the profile is restored, or this citation is retired with the RFC's own words about why",
+                            c.render()
+                        )),
+                        PromotedProfile::Unknown(why) => Err(format!(
+                            "`{}`: whether the promoted log's profile still exists could not be established ({why}) -- an unanswerable question is not a pass",
+                            c.render()
+                        )),
+                    }
                 } else if let Some(near) = lines().find(|l| l.trim() == line.trim()) {
                     Err(format!(
                         "`{}`: the line is there but cannot be cited -- `{PROMOTED_DIR}/{rfc}/{name}.log` holds {near:?}, which has leading or trailing \
@@ -655,7 +765,15 @@ pub fn examine(
             match parse_citations(&value) {
                 Err(bad) => ex.problems.extend(bad),
                 Ok(cs) => {
+                    // D2/D3/D5: **the status is the whole discriminator**, read through the project's vocabulary. Not the folder: `rfc-status-folder` owns the
+                    // pairing of the two, and a rule that also asked the folder would be a second reading of the same fact.
+                    let shipped = is_implemented(status);
                     for c in &cs {
+                        if shipped && let Citation::Marker { profile, marker } = c {
+                            ex.problems
+                                .push(marker_refusal(&rfc_id(file_name), profile, marker));
+                            continue;
+                        }
                         if let Err(why) = resolve(c, w) {
                             ex.problems.push(why);
                         }
@@ -666,6 +784,18 @@ pub fn examine(
         }
     }
     ex
+}
+
+/// The refusal of one `marker:` citation in an `Implemented` RFC, with the command that fixes it (RFC-0.56-006 D3). The run id and the instrumentation
+/// answer are the promoter's to give -- the tool refuses a default for the second -- so they stay placeholders; everything the tree can know is filled in.
+fn marker_refusal(rfc: &str, profile: &str, marker: &str) -> String {
+    format!(
+        "`marker:{profile}:{marker}`: an `Implemented` RFC may not cite a `marker:` -- it resolves against `{MARKERS_DIR}/{profile}/expected-markers.txt`, which the next \
+         `test-all` rewrites, so the claim would go false the day a tier legitimately changes what it prints and the only repair would be an edit to a released \
+         document (E-170). Promote the run, then cite the log: `cargo xtask evidence promote --rfc {rfc} --name {profile} --run-dir \
+         {MARKERS_DIR}/{profile}/runs/<run-id> --instrumented <none|description>` and replace this citation with `evidence:{rfc}/{profile}:<the whole console line \
+         the run printed>`. (An `Accepted` RFC keeps `marker:`: it has no durable log to cite yet.)"
+    )
 }
 
 /// What `rfc promote` asks of an RFC about to become `Implemented` in `done/`: the problems, empty
@@ -814,7 +944,8 @@ pub fn judge(
 pub fn render_pass(r: &Report) -> String {
     let kinds = format!(
         "by kind: syscall {}, marker {}, file {}, test {}, evidence {} -- `test:` is the weakest; `evidence:` is a line of a promoted log, \
-         `marker:` a line of a file the next test-all rewrites",
+         `marker:` a line of a file the next test-all rewrites, and so is refused in an `Implemented` RFC; \
+         every `evidence:` citation's log ran a profile the tree still owns",
         r.by_kind[0], r.by_kind[1], r.by_kind[2], r.by_kind[3], r.by_kind[4]
     );
     let required = if r.required == 0 {
@@ -863,9 +994,27 @@ mod tests {
         files: BTreeMap<&'static str, &'static str>,
         /// `(rfc, name) -> the promoted log's text` (RFC-0.56-002 D6).
         promoted: BTreeMap<(&'static str, &'static str), &'static str>,
+        /// `(rfc, name) -> the profile its provenance says it ran`; absent means the provenance names `name` itself, as every real one does.
+        profile_of: BTreeMap<(&'static str, &'static str), &'static str>,
+        /// The names the tree owns (RFC-0.56-006 criterion 12).
+        owned: BTreeSet<&'static str>,
     }
 
     impl World for Fake {
+        fn promoted_profile(&self, rfc: &str, name: &str) -> PromotedProfile {
+            let p = self
+                .profile_of
+                .iter()
+                .find(|((r, n), _)| *r == rfc && *n == name)
+                .map(|(_, p)| *p)
+                .unwrap_or("");
+            let profile = if p.is_empty() { name } else { p };
+            if self.owned.contains(profile) {
+                PromotedProfile::Live(profile.into())
+            } else {
+                PromotedProfile::Gone(profile.into())
+            }
+        }
         fn promoted_log(&self, rfc: &str, name: &str) -> Option<String> {
             self.promoted
                 .iter()
@@ -1251,7 +1400,7 @@ mod tests {
         let w = world();
         let text = rfc(
             "Implemented",
-            "**Evidence:** syscall:CapMint, marker:policy:NEG:POLICY:A:PASS",
+            "**Evidence:** syscall:CapMint, file:docs/x.md",
         );
         let ex = examine(
             Folder::Done,
@@ -1549,6 +1698,7 @@ mod tests {
     fn with_promoted() -> Fake {
         let mut w = Fake::default();
         w.promoted.insert(("RFC-0.99-001", "the-log"), PROMOTED);
+        w.owned.insert("the-log");
         w
     }
 
@@ -1698,5 +1848,433 @@ mod tests {
             "{:?}",
             ex.problems
         );
+    }
+
+    // ── RFC-0.56-006: an Implemented RFC's evidence cannot be rewritten by the run it attests ─────────────────────────────────────────────────────
+
+    /// A world where the marker the citations name exists live, so a refusal is the *rule's* and never a failure to resolve.
+    fn world_with_markers() -> Fake {
+        let mut w = world();
+        w.markers
+            .insert("policy", "NEG:POLICY:A:PASS\nNEG:POLICY:B:PASS\n");
+        w.markers.insert("mmio", "MMIO:ONE\n");
+        w
+    }
+    const TWO_MARKERS: &str =
+        "**Evidence:** syscall:CapMint, marker:policy:NEG:POLICY:A:PASS, marker:mmio:MMIO:ONE";
+
+    /// **Criterion 7, the boundary, written first: the status is the whole discriminator.** The same two citations are RED in a `done/` RFC that is
+    /// `Implemented` and GREEN in an `accepted/` one -- same text, same world, nothing else differs.
+    #[test]
+    fn the_same_marker_citation_is_red_when_implemented_and_green_when_accepted() {
+        let w = world_with_markers();
+        let implemented = examine(
+            Folder::Done,
+            "RFC-0.45-001-x.md",
+            &rfc("Implemented", TWO_MARKERS),
+            Some("Implemented"),
+            &w,
+        );
+        assert_eq!(implemented.problems.len(), 2, "{:#?}", implemented.problems);
+        let accepted = examine(
+            Folder::Accepted,
+            "RFC-0.45-001-x.md",
+            &rfc("Accepted — accepted 2026-12-23", TWO_MARKERS),
+            Some("Accepted"),
+            &w,
+        );
+        assert!(accepted.problems.is_empty(), "{:#?}", accepted.problems);
+        assert!(accepted.evidenced());
+        // and the proposed folder, whose RFC has not shipped either
+        let proposed = examine(
+            Folder::Proposed,
+            "RFC-0.45-001-x.md",
+            &rfc("Proposed", TWO_MARKERS),
+            Some("Proposed"),
+            &w,
+        );
+        assert!(proposed.problems.is_empty(), "{:#?}", proposed.problems);
+    }
+
+    /// **Criterion 1, RED by name and per citation, the fix printed for each; and `rfc promote`'s own predicate says the same.** Each offending citation
+    /// is named (profile and marker text), each carries its own `evidence promote` command with its own profile, and the citation that is not a marker is
+    /// not named. `promotion_problems` is the function `rfc promote` calls, so what it refuses and what the gate rejects cannot differ.
+    #[test]
+    fn promotion_refuses_each_marker_citation_by_name_with_the_command_that_fixes_it() {
+        let w = world_with_markers();
+        let text = rfc("Accepted", TWO_MARKERS);
+        let found = promotion_problems("RFC-0.45-001-x.md", &text, &w);
+        assert_eq!(
+            found.len(),
+            2,
+            "one per offending citation, none for the syscall: {found:#?}"
+        );
+        for (profile, marker) in [("policy", "NEG:POLICY:A:PASS"), ("mmio", "MMIO:ONE")] {
+            let m = found
+                .iter()
+                .find(|m| m.starts_with(&format!("`marker:{profile}:{marker}`")))
+                .unwrap_or_else(|| panic!("no refusal naming {profile}/{marker}: {found:#?}"));
+            assert!(
+                m.contains(&format!(
+                    "cargo xtask evidence promote --rfc RFC-0.45-001 --name {profile} --run-dir tests/qemu/artifacts/{profile}/runs/<run-id> --instrumented <none|description>"
+                )),
+                "{m}"
+            );
+            assert!(
+                m.contains(&format!("evidence:RFC-0.45-001/{profile}:")),
+                "{m}"
+            );
+            assert!(!m.contains("syscall"), "{m}");
+        }
+        // a marker that does not even resolve is refused ONCE, by the rule: the stale-line message must not be stacked on top of it
+        let stale = rfc("Accepted", "**Evidence:** marker:policy:NOT:A:LINE");
+        let one = promotion_problems("RFC-0.45-001-x.md", &stale, &w);
+        assert_eq!(one.len(), 1, "{one:#?}");
+        assert!(
+            one[0].contains("may not cite a `marker:`") && !one[0].contains("is not a line of"),
+            "{one:#?}"
+        );
+        // the same RFC with the markers replaced by the promoted citation may move
+        let mut w2 = world_with_markers();
+        w2.promoted
+            .insert(("RFC-0.45-001", "policy"), "NEG:POLICY:A:PASS\n");
+        w2.owned.insert("policy");
+        let moved = rfc(
+            "Accepted",
+            "**Evidence:** syscall:CapMint, evidence:RFC-0.45-001/policy:NEG:POLICY:A:PASS",
+        );
+        assert!(promotion_problems("RFC-0.45-001-x.md", &moved, &w2).is_empty());
+    }
+
+    /// The folder is not the discriminator -- the status is (D2). An RFC whose status line says `Implemented` is refused wherever it sits, so a hand edit
+    /// that left a released RFC in `accepted/` cannot be the way round the rule; `rfc-status-folder` is what notices the mismatch.
+    #[test]
+    fn an_implemented_status_is_refused_whatever_folder_the_file_is_in() {
+        let w = world_with_markers();
+        for folder in [Folder::Done, Folder::Accepted, Folder::Proposed] {
+            let ex = examine(
+                folder,
+                "RFC-0.45-001-x.md",
+                &rfc("Implemented", TWO_MARKERS),
+                Some("Implemented"),
+                &w,
+            );
+            assert_eq!(ex.problems.len(), 2, "{folder:?}: {:#?}", ex.problems);
+        }
+    }
+
+    /// The status is **read**, not guessed: `Implemented-with-Errata` is `Implemented*` and is refused; an `Accepted` RFC whose prose says "Implemented" is not,
+    /// because the whole tree is judged through `judge`, which reads the status line through the project's vocabulary (E-014's shape is a substring match).
+    #[test]
+    fn the_status_is_read_through_the_vocabulary_and_not_matched_as_text() {
+        let w = world_with_markers();
+        fn file(folder: Folder, text: &str) -> RfcFile<'_> {
+            RfcFile {
+                folder,
+                name: "RFC-0.45-001-x.md",
+                text,
+            }
+        }
+        let with_errata = rfc("Implemented-with-Errata", TWO_MARKERS);
+        let err = judge(&[file(Folder::Done, &with_errata)], &w, &[], &[]).unwrap_err();
+        assert_eq!(err.len(), 2, "{err:#?}");
+        assert!(
+            err.iter()
+                .all(|m| m.starts_with("RFC-0.45-001-x.md: `marker:")),
+            "{err:#?}"
+        );
+        // an Accepted RFC that talks about being Implemented, in its status line and out of it
+        let talking = rfc(
+            "Accepted — will be Implemented in 0.57, not before",
+            TWO_MARKERS,
+        );
+        assert!(judge(&[file(Folder::Accepted, &talking)], &w, &[], &[]).is_ok());
+        let body = format!(
+            "{}\nThe mechanism is Implemented once the log is promoted.\n",
+            rfc("Accepted", TWO_MARKERS)
+        );
+        assert!(judge(&[file(Folder::Accepted, &body)], &w, &[], &[]).is_ok());
+    }
+
+    /// **D5, both ways, over the whole tree's judgement:** a hand edit that puts a `marker:` back into a released RFC turns the gate red naming that RFC; the
+    /// same citation in an `accepted/` RFC beside it is green; and a `done/` RFC with no markers is untouched. The by-kind tally shows the marker kind
+    /// still exists in the grammar (D2: retired from a status, not from the language).
+    #[test]
+    fn a_marker_reintroduced_into_a_released_rfc_turns_the_gate_red_and_an_accepted_one_does_not() {
+        let mut w = world_with_markers();
+        w.promoted
+            .insert(("RFC-0.45-002", "policy"), "NEG:POLICY:A:PASS\n");
+        w.owned.insert("policy");
+        let clean = rfc(
+            "Implemented",
+            "**Evidence:** evidence:RFC-0.45-002/policy:NEG:POLICY:A:PASS",
+        );
+        let edited = rfc(
+            "Implemented",
+            "**Evidence:** marker:policy:NEG:POLICY:A:PASS",
+        );
+        let accepted = rfc("Accepted", "**Evidence:** marker:policy:NEG:POLICY:A:PASS");
+        let tree = |released: &str| -> Result<Report, Vec<String>> {
+            let fs = [
+                RfcFile {
+                    folder: Folder::Done,
+                    name: "RFC-0.45-002-x.md",
+                    text: released,
+                },
+                RfcFile {
+                    folder: Folder::Accepted,
+                    name: "RFC-0.57-001-y.md",
+                    text: &accepted,
+                },
+            ];
+            judge(&fs, &w, &[], &[])
+        };
+        let ok = tree(&clean).unwrap();
+        assert_eq!(
+            ok.by_kind[kind_index(Kind::Marker)],
+            1,
+            "the Accepted RFC's marker still counts, and still resolves"
+        );
+        let err = tree(&edited).unwrap_err();
+        assert_eq!(err.len(), 1, "{err:#?}");
+        assert!(
+            err[0].starts_with("RFC-0.45-002-x.md: `marker:policy:NEG:POLICY:A:PASS`"),
+            "{err:#?}"
+        );
+    }
+
+    /// **Criterion 12, in a fake world:** a promoted log whose provenance names a profile the tree does not own is RED, naming the profile; a live one passes;
+    /// a world that cannot say fails rather than passing; and the line must still be a line of the log first (the old failure is not masked by the new one).
+    #[test]
+    fn a_citation_of_a_log_whose_profile_is_gone_is_red_naming_it() {
+        let mut w = with_promoted();
+        w.profile_of
+            .insert(("RFC-0.99-001", "the-log"), "boot-control");
+        // the tree does not own `boot-control` (only `the-log`): deleted, or renamed to `the-log`
+        let e = resolve(&ev("boot line"), &w).unwrap_err();
+        assert!(
+            e.contains("ran profile `boot-control`")
+                && e.contains("no profile of that name any more")
+                && e.contains("evidence:RFC-0.99-001/the-log:boot line"),
+            "{e}"
+        );
+        w.owned.insert("boot-control");
+        assert!(resolve(&ev("boot line"), &w).is_ok());
+        // a line that is not there is still the first failure, not the profile
+        let missing = resolve(&ev("not a line"), &with_promoted()).unwrap_err();
+        assert!(missing.contains("is not a line of"), "{missing}");
+        // a world that cannot say (the default) does not resolve by omission
+        struct Mute(Fake);
+        impl World for Mute {
+            fn syscall(&self, n: &str) -> SyscallState {
+                self.0.syscall(n)
+            }
+            fn profile_markers(&self, p: &str) -> Option<String> {
+                self.0.profile_markers(p)
+            }
+            fn file_size(&self, r: &str) -> Option<u64> {
+                self.0.file_size(r)
+            }
+            fn read(&self, r: &str) -> Option<String> {
+                self.0.read(r)
+            }
+            fn promoted_log(&self, a: &str, b: &str) -> Option<String> {
+                self.0.promoted_log(a, b)
+            }
+        }
+        let e = resolve(&ev("boot line"), &Mute(with_promoted())).unwrap_err();
+        assert!(
+            e.contains("could not be established")
+                && e.contains("an unanswerable question is not a pass"),
+            "{e}"
+        );
+    }
+
+    fn scratch_tree(tag: &str) -> PathBuf {
+        let root =
+            std::env::temp_dir().join(format!("fjell-rfc-evidence-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in [
+            "tests/qemu/profiles",
+            "crates/fjell-tools/src",
+            "tests/evidence/RFC-0.99-001",
+        ] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        std::fs::write(
+            root.join("tests/qemu/profiles/alpha.toml"),
+            "name = \"alpha\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("tests/qemu/profiles/beta.toml"),
+            "name = \"beta\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("tests/qemu/profiles/README.md"),
+            "not a profile\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("crates/fjell-tools/src/test_all.rs"),
+            "const SMOKE_PROFILES: &[&str] = &[\"m8\"];\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("tests/evidence/RFC-0.99-001/alpha.log"),
+            "alpha line\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("tests/evidence/RFC-0.99-001/alpha.provenance.txt"),
+            "run_id = 1\nprofile = alpha\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("tests/evidence/RFC-0.99-001/smoke.log"),
+            "smoke line\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("tests/evidence/RFC-0.99-001/smoke.provenance.txt"),
+            "run_id = 2\nprofile = smoke-m8\n",
+        )
+        .unwrap();
+        root
+    }
+
+    /// **Criterion 12 by deleting a profile in a fixture, through the real `FsWorld`:** `alpha` is live and resolves; remove `alpha.toml` and the same citation
+    /// goes RED naming `alpha`; a smoke milestone's `smoke-m8` is live because `test-all` runs it; a provenance with no profile line, and no sidecar at all, are
+    /// unanswerable and fail. The set is read through `qemu_records`, so a `README.md` in the profile directory is not a profile.
+    #[test]
+    fn deleting_a_profile_turns_its_promoted_citation_red_through_the_real_world() {
+        let root = scratch_tree("del");
+        let cite = |name: &str, line: &str| Citation::Evidence {
+            rfc: "RFC-0.99-001".into(),
+            name: name.into(),
+            line: line.into(),
+        };
+        let w = FsWorld::load(&root);
+        assert!(resolve(&cite("alpha", "alpha line"), &w).is_ok());
+        assert!(
+            resolve(&cite("smoke", "smoke line"), &w).is_ok(),
+            "smoke-m8 is owned by the smoke tier"
+        );
+        std::fs::remove_file(root.join("tests/qemu/profiles/alpha.toml")).unwrap();
+        let e = resolve(&cite("alpha", "alpha line"), &FsWorld::load(&root)).unwrap_err();
+        assert!(
+            e.contains("ran profile `alpha`") && e.contains("no profile of that name any more"),
+            "{e}"
+        );
+        // renamed is the same as deleted: the provenance still says `alpha`
+        std::fs::write(
+            root.join("tests/qemu/profiles/alpha2.toml"),
+            "name = \"alpha2\"\n",
+        )
+        .unwrap();
+        assert!(resolve(&cite("alpha", "alpha line"), &FsWorld::load(&root)).is_err());
+        // the smoke milestone leaving `test-all` strands its logs the same way
+        std::fs::write(
+            root.join("crates/fjell-tools/src/test_all.rs"),
+            "const SMOKE_PROFILES: &[&str] = &[\"m9\"];\n",
+        )
+        .unwrap();
+        assert!(
+            resolve(&cite("smoke", "smoke line"), &FsWorld::load(&root))
+                .unwrap_err()
+                .contains("ran profile `smoke-m8`")
+        );
+        // unanswerable: no profile line, no sidecar, no profiles at all
+        std::fs::write(
+            root.join("tests/evidence/RFC-0.99-001/alpha.provenance.txt"),
+            "run_id = 1\n",
+        )
+        .unwrap();
+        assert!(
+            resolve(&cite("alpha", "alpha line"), &FsWorld::load(&root))
+                .unwrap_err()
+                .contains("has no `profile = <name>` line")
+        );
+        std::fs::remove_file(root.join("tests/evidence/RFC-0.99-001/alpha.provenance.txt"))
+            .unwrap();
+        assert!(
+            resolve(&cite("alpha", "alpha line"), &FsWorld::load(&root))
+                .unwrap_err()
+                .contains("cannot be read")
+        );
+        for f in ["alpha2", "beta"] {
+            std::fs::remove_file(root.join(format!("tests/qemu/profiles/{f}.toml"))).unwrap();
+        }
+        std::fs::write(
+            root.join("tests/evidence/RFC-0.99-001/alpha.provenance.txt"),
+            "profile = alpha\n",
+        )
+        .unwrap();
+        assert!(
+            resolve(&cite("alpha", "alpha line"), &FsWorld::load(&root))
+                .unwrap_err()
+                .contains("the profiles the tree owns could not be read")
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// **Criterion 12 on the real tree, by citation:** every `evidence:` citation of every RFC the gate reads names a promoted log whose provenance profile
+    /// the tree owns. The population is derived here from the RFCs themselves (never a typed figure), must be non-empty, and each is asked individually so a
+    /// failure names the citation.
+    #[test]
+    fn every_evidence_citation_in_the_real_tree_names_a_live_profile() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let w = FsWorld::load(&root);
+        let mut asked = 0usize;
+        for dir in ["rfcs/done", "rfcs/accepted", "rfcs/proposed"] {
+            for e in std::fs::read_dir(root.join(dir)).unwrap() {
+                let path = e.unwrap().path();
+                if path.extension().is_none_or(|x| x != "md") {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).unwrap();
+                let Ok(Some(field)) = evidence_field(&text) else {
+                    continue;
+                };
+                let Ok(cs) = parse_citations(&field) else {
+                    continue;
+                };
+                for c in cs {
+                    if let Citation::Evidence { rfc, name, .. } = &c {
+                        asked += 1;
+                        assert!(
+                            matches!(w.promoted_profile(rfc, name), PromotedProfile::Live(_)),
+                            "{}: {} -> {:?}",
+                            path.display(),
+                            c.render(),
+                            w.promoted_profile(rfc, name)
+                        );
+                    }
+                }
+            }
+        }
+        assert!(
+            asked > 0,
+            "a population of nothing would pass for the wrong reason"
+        );
+    }
+
+    #[test]
+    fn a_provenance_profile_is_read_from_its_one_line() {
+        assert_eq!(
+            provenance_profile("run_id = 1\nprofile = net-absent\ncommit_sha = x\n").as_deref(),
+            Some("net-absent")
+        );
+        for none in [
+            "",
+            "run_id = 1\n",
+            "profile =\n",
+            "profile = \n",
+            "  profile = x\n",
+            "xprofile = x\n",
+        ] {
+            assert_eq!(provenance_profile(none), None, "{none:?}");
+        }
     }
 }

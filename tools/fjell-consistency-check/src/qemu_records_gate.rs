@@ -2,7 +2,8 @@
 //! `fjell_consistency_check::qemu_records::evaluate`, in the library, where its tests are.
 
 use fjell_consistency_check::qemu_records::{
-    Inputs, ProfileInfo, Waiver, evaluate, parse_profile, parse_smoke_profiles, recorded_dir,
+    Inputs, ProfileInfo, Waiver, evaluate, is_profile_toml, parse_profile, parse_smoke_profiles,
+    recorded_dir,
 };
 use fjell_repo_scope::Scope;
 use std::collections::BTreeSet;
@@ -50,10 +51,7 @@ pub fn check() -> ExitCode {
             .replace('\\', "/");
         if let Some(d) = recorded_dir(&rel) {
             recorded.insert(d.to_string());
-        } else if rel.starts_with("tests/qemu/profiles/")
-            && rel.ends_with(".toml")
-            && rel.matches('/').count() == 3
-        {
+        } else if is_profile_toml(&rel) {
             let Some(text) = crate::read_file(NAME, &rel) else {
                 return ExitCode::FAILURE;
             };
