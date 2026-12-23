@@ -168,8 +168,7 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
                  {} are at or above the WRITTEN floor {} (not derived: a floor derived as \"the first record to carry every anchor\" is satisfied by nobody ever carrying it) and {} of those anchor all {} \
                  in a `{}` table and {} are exempt by name: {}; the {} below it, `0.21.3`-`0.55.0` among them, are not asked and are not back-filled. {}NOT covered: that an anchor is true -- a record satisfies \
                  this by writing the words, and a clean clone that was never run can be anchored; this removes the silent omission, which is what nine records did -- whether section 4's items are the right ones -- \
-                 and that the population is COMPLETE: the parse refuses a left-margin line that begins with a digit, a list marker or a bold number and is not `N. `, but that is a CLOSED LIST, so a final item written \
-                 in any other spelling (`(14) ...`, `#14 ...`, a table row, `Item 14: ...`) is unread and the records are held to one item fewer. Each spelling named here could be added to the list, and section 4 as it stands collides with none of them; what no list reaches is completeness, so the limit is stated and not chased",
+                 and that the margin rule is this project's READING of how the published page renders, not the renderer itself: from the first item every left-margin line must be `N. `, and an item-shaped line indented below its open item's content column is refused, so a list a reader counts differently from this reading would need a renderer this reading does not model. Three false refusals are accepted by design (`---`, a fenced block, a note written between two items) and each says where the line goes",
                 q.items,
                 q.items,
                 q.records,

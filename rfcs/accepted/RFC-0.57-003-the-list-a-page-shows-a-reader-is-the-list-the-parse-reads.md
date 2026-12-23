@@ -5,6 +5,7 @@
 **Ships in:** 0.56
 **Written:** 2026-12-22, in the 0.56 line, before the 0.56.0 cut
 **Author:** architect
+**Evidence:** file:tools/fjell-consistency-check/src/required_evidence.rs, file:tools/fjell-consistency-check/src/release_records_gate.rs, file:docs/src/releasing/release-handoff.md, test:tools/fjell-consistency-check/src/required_evidence.rs::a_margin_line_after_the_first_item_that_is_not_an_item_is_refused_whatever_it_looks_like, test:tools/fjell-consistency-check/src/required_evidence.rs::a_three_space_sub_bullet_is_inside_item_nine_and_outside_item_thirteen, test:tools/fjell-consistency-check/src/required_evidence.rs::the_content_column_is_the_open_items_own_marker_width_for_every_item, test:tools/fjell-consistency-check/src/required_evidence.rs::a_bracketed_number_is_judged_by_its_column_like_every_other_item_shaped_line, test:tools/fjell-consistency-check/src/required_evidence.rs::indented_continuations_that_look_like_items_are_left_alone, test:tools/fjell-consistency-check/src/required_evidence.rs::the_parse_reads_the_current_release_handoff
 
 **Errata:** this RFC resolves no register entry and is the tracking RFC of the one it files, **E-171** — the
 parse that holds every release record to section 4's items reads that list from prose, so a fourteenth item

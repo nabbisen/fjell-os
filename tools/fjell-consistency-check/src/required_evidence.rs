@@ -10,9 +10,23 @@
 //! * **The population is section 4's numbered items, read from the document** (D2). The items are the lines of that section that begin
 //!   `N. ` at the left margin. A fourteenth item makes every record at or above the floor red until it anchors fourteen -- shown by a test on a
 //!   scratch handoff, because a count typed into a checker is the E-125 shape. No title is typed either: the failure text quotes the item's own first line.
+//! * **The criterion the parse is held to (RFC-0.57-003 D1): the items it reads are exactly the lines a reader of the published page counts as numbered
+//!   items.** Three clauses serve it, and none is a list of spellings, because a list of spellings is never finished:
+//!   1. *The margin is reserved.* From the first `N. ` line to the end of the section a non-blank line at column 0 that is not `N. ` is a refusal,
+//!      whatever it looks like. The intro before the first item, and the notes under `## 4.1` (the heading the section ends at), are outside it.
+//!   2. *An item-shaped line is judged against the open item's content column.* The parse carries one integer, the width of the open item's own marker
+//!      (3 for items 1-9, 4 for 10-13 -- never a constant). A digit, a list marker or a bold number indented at or beyond it is the item's own continuation or
+//!      nested list: the renderer and the parse agree. Indented below it, it is refused, because whether a reader counts it as one more item cannot be known
+//!      from the line. Any other indented line is prose and is never judged.
+//!   3. *There is no standalone rule for `N) `.* A `12) x` is refused at the margin because anything is, and judged by its column when indented -- as the
+//!      real document's `    12).** At the cut, by` requires.
+//!
+//!   Three **false refusals** are accepted by design -- a thematic break (`---`), a fenced code block and a note written between two items at the margin --
+//!   and the refusal says where each goes. **Not covered:** that this is how the renderer reads the page (it is this project's reading, with no Markdown
+//!   parser behind it: the checker has no third-party dependency), and that the items are the right ones.
 //! * **A parse that finds nothing refuses.** This is the first parser of `release-handoff.md`; one that returned an empty list would hold every
 //!   record to zero items and pass. So the parse **fails** -- with the reason -- when the section is absent or appears twice, has no numbered item,
-//!   numbers them with a gap or a repeat, or contains a line numbered a different way (`1)`) that it would otherwise silently not count.
+//!   numbers them with a gap or a repeat, or contains, after its first item, a line at the margin that is not an item.
 //! * **An anchor is a row of the record's `## Required evidence` section** -- the shape `exit_criteria` uses for an evidence cell:
 //!   `| # | Item | Where in this record |`, one row per item number, whose third cell is non-empty and not a placeholder. The cell says *where* in the
 //!   record the item's evidence is (a heading, a header line, a table), or *why there is none* (item 7 is "if and only if"; "none -- no gate was
