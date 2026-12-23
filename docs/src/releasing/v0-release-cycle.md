@@ -464,11 +464,23 @@ It prints nothing and exits 1 unless `HEAD` **is** the tagged commit and the wor
 *the tag, `HEAD`, and the published tarball are one commit* a fact rather than a hope. *(Run at 0.48 against
 the real 0.47.0 situation, where `HEAD` was three commits ahead of the tag: it refuses. At the tag, clean: it
 prints the line. At the tag with one byte appended to a tracked file: it refuses.)*
-**If it refuses, stop: do not publish a tree the tag does not name.** The tag is the owner's; a correction that
-cannot wait is a new commit and a new tag, not a quiet divergence (E-130).
+**If it refuses, stop: do not publish a tree the tag does not name.** A correction that cannot wait is a new
+commit and a new tag, not a quiet divergence (E-130).
+
+**Who applies the tag (D3, ruled 2026-12-23).** The tag is the **owner's decision and the architect's act**:
+the architect applies it, per release, **only on the owner's explicit authorisation for that release**. This
+stood unruled from `0.52.0` to `0.55.0` — those four records recorded exactly this practice while this step
+said only *"the tag is the owner's"*, and `releases/0.55.0.md` left the step unedited rather than let a
+document assert a rule nobody had made. **Per release, not standing**, and the reason is the irreversibility:
+pushing the tag publishes a GitHub Release (RFC-0.48-003 — the tag *is* the authorization signal), so it is
+the one act in this cycle that cannot be taken back, and a version can be yanked but never deleted. A
+standing authorisation would remove the human decision immediately before the only unrepeatable step.
 
 **Publishing is irreversible.** A version can be yanked but never deleted, and
-the name cannot be released. This step is the owner's, like the tag.
+the name cannot be released. This step has the tag's shape: the owner's authorisation, per release, and the
+architect's act on it — which is what `0.52.0`–`0.55.0` record, where **one answer authorised both**
+(*"You may do the tag and publish of 0.55.0 if ready"*). *Recorded here as the practice those four records
+hold; D3's ruling of 2026-12-23 was put and answered about the tag, and this step was not separately ruled.*
 
 ### Before criterion 12 — read the action pins against upstream
 
