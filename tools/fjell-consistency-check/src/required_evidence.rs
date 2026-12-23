@@ -466,6 +466,26 @@ mod tests {
         }
     }
 
+    /// The region starts at the first `N. ` line, so a FIRST item written in another spelling cannot start it silently: item 1 is then missing and the
+    /// numbering check refuses (`[2, 3, ..]`, not `1..=n`), where the standalone `N) ` rule this replaced used to refuse it by shape. Shown for the spellings
+    /// the RFC measured, with the control that the same document with `1. ` parses.
+    #[test]
+    fn a_first_item_in_another_spelling_is_a_gap_and_not_a_silent_start() {
+        for first in [
+            "1) The **item 1** text",
+            "(1) The **item 1** text",
+            "#1 The **item 1** text",
+            "Item 1: The **item 1** text",
+            "- The **item 1** text",
+        ] {
+            let h = handoff(13).replace("1. The **item 1** text", first);
+            assert_ne!(h, handoff(13), "{first:?} was placed");
+            let e = items_of_handoff(&h).unwrap_err();
+            assert!(e.contains("numbered [2, 3,"), "{first:?}: {e}");
+        }
+        assert_eq!(items_of_handoff(&handoff(13)).unwrap().len(), 13);
+    }
+
     /// A tab in the indent advances to the next multiple of four, as the renderer reads it -- so a tab-indented sub-bullet is at item 13's column (4) and
     /// inside it, and a tab after two spaces does not overshoot.
     #[test]
