@@ -168,6 +168,12 @@ owner may overrule; what is not open is leaving 17 blocks asserting a verificati
   having.
 * It does not check the GitHub-side facts that found item 1. Those stay a cut-time reading by a person,
   which is why item 1 was found at a cut and not by a gate.
+* **Until `1.0.0`, no real row can name a release at all**, so the release-naming half of the gate — D5's
+  floor, D5a's step-id rule, the own-record rule — is held by tests and by the controls on the real
+  checklist, and by no live row. *Recorded 2026-12-23 at the implementation's own observation, as a property
+  and not a defect: the alternative is rows naming v0 cuts, which the preface refuses because a cut that
+  followed a different procedure cannot record a step of this one. **The `v1.0.0` cut is what exercises that
+  half**, and it is the cut this checklist exists for.*
 
 ## Acceptance criteria
 
