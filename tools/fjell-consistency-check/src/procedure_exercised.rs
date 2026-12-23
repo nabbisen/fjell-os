@@ -14,7 +14,8 @@
 //!   population passes.
 //! * **The table is found by its header cells** (`Step | Last exercised at | Locator | Note`), not by a heading or a sentence; none or two refuses.
 //! * **A row's answer is `never` or a release** (D1). `never` carries a reason in the *Note* cell. **A row that names a release must cite evidence
-//!   inside that release's own record** (the D1 revision): a heading in `releases/<that release>.md`. A locator into a *different* release's record is
+//!   inside that release's own record** (the D1 revision): a heading in `releases/<that release>.md` **that carries the row's step id** (D5a), and the
+//!   release must be at or above the written floor (D5). A locator into a *different* release's record is
 //!   red naming both; a release with no locator, or a record that does not exist, is red.
 //! * **A locator is only a kind a gate can resolve offline (D2), and each through the definition the tree already has:** a link whose target
 //!   [`crate::citation::classify`] turns into a repository path (an absolute repository URL, or a relative path -- *not* a foreign URL); an erratum id,
@@ -29,14 +30,20 @@
 //!
 //! This is a binary-crate module, beside `evidence`, because [`crate::citation`] is (the two subchecks that already shared it live here).
 //!
-//! **No floor.** D5 says *forward only, with a written floor*. This module has no constant for one: the table is one document, not one record per
-//! release, so there is nothing a floor would exempt -- a constant that judged nothing would be an assertion no instrument reads, which is what this RFC
-//! removes. See the review request for the question this leaves.
+//! **The floor is on which release a row may name, and it is [`FLOOR`] = `1.0.0` (D5, revised in review).** The first implementation reported, correctly,
+//! that a floor had nothing to attach to; it attaches here: the table's own preface says running the same command inside the v0 cycle's procedure is not
+//! this checklist's step performed, so a row naming any release that exists is refused, because that release's cut did not follow this procedure. Written,
+//! not derived (RFC-0.55-005 D-R4): the reason is in the constant's source.
+//!
+//! **D5a: a row naming a release must cite a heading that carries that row's step id** (`Step <id>`, by the same parse the population uses). The floor
+//! refuses every record that exists; it does not keep the *first* post-floor green honest, because any real heading of the named record would resolve.
+//! Still not a judgement of what a heading *says*: a heading `Step 12b -- anything` in the right record passes, and the PASS line says so. It binds only
+//! rows that name a release -- a `never` row makes no positive claim and its reason-citation needs no step id.
 
 use crate::citation::{Citation, classify};
 use fjell_consistency_check::errata::{extract_erratum_id, parse_summary_rows};
 use fjell_consistency_check::exit_criteria::{cells, is_evidence};
-use fjell_consistency_check::release_records::is_bare_tag;
+use fjell_consistency_check::release_records::{is_bare_tag, version_key};
 use std::collections::BTreeSet;
 use std::process::ExitCode;
 
@@ -45,6 +52,13 @@ pub const TABLE_HEADER: [&str; 4] = ["Step", "Last exercised at", "Locator", "No
 
 /// The answer for a step no record says was performed as written.
 pub const NEVER: &str = "never";
+
+/// **The floor: the lowest release a row may name (D5, revised in review).** This checklist is scoped to `v1.0.0` -- its own first lines say it does not
+/// apply to any release before it, and the table's preface says running the same command inside the v0 cycle's procedure is not this checklist's step
+/// performed. So **no record that exists may be named**: a row naming a release below this one is red, because that release's cut did not follow this
+/// procedure. **Written, not derived, for RFC-0.55-005 D-R4's reason:** a derived floor here would be "the first release whose record says it followed
+/// this checklist" -- undefined until one does, and so satisfied by nobody ever doing it.
+pub const FLOOR: &str = "1.0.0";
 
 /// Where a release's own record lives, relative to the repository root.
 const RECORD_DIR: &str = "releases/";
@@ -122,22 +136,41 @@ pub fn slug(heading: &str) -> String {
         .collect()
 }
 
+/// What a heading's text says about being a step: the one parse the population and the cited-heading rule share.
+#[derive(Debug, PartialEq, Eq)]
+enum StepHeading {
+    NotAStep,
+    Id(String),
+    /// Begins `Step ` but the id is not digits then optional lower-case letters.
+    Unreadable(String),
+}
+
+fn classify_step_heading(text: &str) -> StepHeading {
+    let Some(rest) = text.strip_prefix("Step ") else {
+        return StepHeading::NotAStep;
+    };
+    let id: String = rest.chars().take_while(|c| !c.is_whitespace()).collect();
+    let digits = id.chars().take_while(char::is_ascii_digit).count();
+    if digits == 0 || !id[digits..].chars().all(|c| c.is_ascii_lowercase()) {
+        return StepHeading::Unreadable(id);
+    }
+    StepHeading::Id(id)
+}
+
 /// The step ids of the checklist, in document order. `Err` -- never an empty `Ok` -- when none is found, when two share an id, or when a heading
 /// that begins `Step ` has an id this parse cannot read (a step silently left out of the population is a row nobody is asked for).
 pub fn steps_of_checklist(checklist: &str) -> Result<Vec<String>, String> {
     let mut ids: Vec<String> = Vec::new();
     for (line, _level, text) in headings(checklist) {
-        let Some(rest) = text.strip_prefix("Step ") else {
-            continue;
+        let id = match classify_step_heading(&text) {
+            StepHeading::NotAStep => continue,
+            StepHeading::Id(id) => id,
+            StepHeading::Unreadable(id) => {
+                return Err(format!(
+                    "line {line}: a heading begins `Step ` but its id ({id:?}) is not digits then optional lower-case letters (`3a`, `12b`), so the step would be left out of the population and no row would be asked for it; rename it or teach the parse the new form"
+                ));
+            }
         };
-        let id: String = rest.chars().take_while(|c| !c.is_whitespace()).collect();
-        let digits = id.chars().take_while(char::is_ascii_digit).count();
-        let tail_ok = id[digits..].chars().all(|c| c.is_ascii_lowercase());
-        if digits == 0 || !tail_ok {
-            return Err(format!(
-                "line {line}: a heading begins `Step ` but its id ({id:?}) is not digits then optional lower-case letters (`3a`, `12b`), so the step would be left out of the population and no row would be asked for it; rename it or teach the parse the new form"
-            ));
-        }
         if ids.contains(&id) {
             return Err(format!(
                 "line {line}: two step headings share the id `{id}`; which one a row answers is ambiguous"
@@ -305,8 +338,19 @@ fn record_version(path: &str) -> Option<&str> {
     is_bare_tag(v).then_some(v)
 }
 
-/// Every problem with the table, in the order a reader fixes them. Empty means the table is as the RFC asks.
+/// Every problem with the table, in the order a reader fixes them, at the written [`FLOOR`]. Empty means the table is as the RFC asks.
 pub fn problems(checklist: &str, errata: &str, repository_url: &str, w: &dyn World) -> Vec<String> {
+    problems_at(checklist, errata, repository_url, w, FLOOR)
+}
+
+/// [`problems`] with the floor injected, so a test states which releases a constructed table may name (the `required_evidence` shape).
+pub fn problems_at(
+    checklist: &str,
+    errata: &str,
+    repository_url: &str,
+    w: &dyn World,
+    floor: &str,
+) -> Vec<String> {
     let steps = match steps_of_checklist(checklist) {
         Ok(s) => s,
         Err(e) => return vec![e],
@@ -371,8 +415,11 @@ pub fn problems(checklist: &str, errata: &str, repository_url: &str, w: &dyn Wor
                     if let (Answer::Release(v), Some(rec)) = (&r.answer, record_version(path)) {
                         if rec != v {
                             out.push(format!("{who}: names release `{v}` but cites `{path}`, the record of `{rec}` -- evidence for a release is inside that release's own record"));
-                        } else if fragment.is_some() && heading_ok {
-                            own_record_heading = true;
+                        } else if let (Some(f), true) = (fragment, heading_ok) {
+                            // D5a: the cited heading must itself carry THIS row's step id -- structure against structure, the parse the population uses.
+                            own_record_heading |= headings(&text).iter().any(|(_, _, h)| {
+                                slug(h) == *f && classify_step_heading(h) == StepHeading::Id(r.step.clone())
+                            });
                         }
                     }
                 }
@@ -388,12 +435,17 @@ pub fn problems(checklist: &str, errata: &str, repository_url: &str, w: &dyn Wor
                 }
             }
             Answer::Release(v) => {
+                if let (Some(have), Some(want)) = (version_key(v), version_key(floor))
+                    && have < want
+                {
+                    out.push(format!("{who}: names release `{v}`, below the floor `{floor}`: that release's cut did not follow this procedure (this checklist is scoped to `v1.0.0`; running the same command inside the v0 cycle's procedure is not this step performed), so no record of it can be evidence that this step was exercised"));
+                }
                 if w.read(&format!("{RECORD_DIR}{v}.md")).is_none() {
                     out.push(format!(
                         "{who}: names release `{v}`, which has no record at `{RECORD_DIR}{v}.md`"
                     ));
                 } else if !own_record_heading {
-                    out.push(format!("{who}: names release `{v}` but cites no heading inside `{RECORD_DIR}{v}.md` that resolves -- a row that names a release must cite evidence in that release's own record"));
+                    out.push(format!("{who}: names release `{v}` but cites no heading inside `{RECORD_DIR}{v}.md` that resolves and carries this row's step id (a heading `Step {}`) -- a row that names a release must cite evidence in that release's own record, in the heading about this step", r.step));
                 }
             }
         }
@@ -663,49 +715,145 @@ mod tests {
         );
     }
 
+    /// A table whose row for step `12b` -- the step the attach lives under -- names `version`; the others are `never`.
     fn release_row(version: &str, locator: &str) -> String {
         checklist(
             "",
             &format!(
-                "| 1 | {version} | {locator} | n |\n| 3a | never | — | w |\n| 7b | never | — | w |\n| 12b | never | — | w |"
+                "| 1 | never | — | w |\n| 3a | never | — | w |\n| 7b | never | — | w |\n| 12b | {version} | {locator} | n |"
             ),
         )
     }
-    const REC_048: &str =
-        "# 0.48.0\n\n## What this release is\n\n### The GitHub Release — the first real fire\n";
+    /// A floor low enough that a constructed table may name the records below, so a test of one rule is not decided by the other.
+    const LOW: &str = "0.1.0";
+    fn pl(c: &str, files: &[(&str, &str)]) -> Vec<String> {
+        problems_at(c, ERRATA, REPO, &tree(files), LOW)
+    }
+    fn at_floor(c: &str, files: &[(&str, &str)]) -> Vec<String> {
+        problems(c, ERRATA, REPO, &tree(files))
+    }
+    const REC_048: &str = "# 0.48.0\n\n## What this release is\n\n### Step 12b — Sign the archive\n\n### The GitHub Release — the first real fire\n";
     const REC_055: &str = "# 0.55.0\n\n## Tag and publish\n\n### Step 12b was not performed\n";
+    const REC_100: &str = "# 1.0.0\n\n## Tag and publish\n\n### Step 12b — Sign the archive\n\n### What this release is\n";
+    const U: &str = "https://example.test/org/repo/blob/main/releases/";
 
-    /// Criterion 7: the case that produced the RFC. A row naming `0.48.0` for the archive attach, citing a heading into `releases/0.48.0.md` that
-    /// records an attach -- the record has none -- is RED. And the honest limit, stated by a control: citing a heading that *does* exist is green,
-    /// because the gate resolves a locator and cannot judge what a heading records.
+    /// Criterion 7, as the amended RFC states it. The row naming `0.48.0` for the archive attach is refused **because that release's cut did not follow
+    /// this procedure -- it is below D5's floor** -- and not because of what any heading records. The control that tells C1 from C2 (D-R5's shape): the
+    /// SAME row citing a heading that carries the step id is still red at the floor, and the same heading under a constructed `1.0.0` record passes.
     #[test]
-    fn the_case_that_produced_the_rfc_is_red() {
+    fn a_row_naming_a_release_below_the_floor_is_red_even_with_the_right_heading() {
+        let files = [
+            ("releases/0.48.0.md", REC_048),
+            ("releases/1.0.0.md", REC_100),
+        ];
+        let below = release_row(
+            "0.48.0",
+            &format!("[x]({U}0.48.0.md#step-12b--sign-the-archive)"),
+        );
+        let found = at_floor(&below, &files);
+        assert_eq!(
+            found.len(),
+            1,
+            "exactly the floor, and nothing about the heading: {found:?}"
+        );
+        assert!(
+            found[0].contains("row for step `12b`")
+                && found[0].contains("names release `0.48.0`, below the floor `1.0.0`")
+                && found[0].contains("did not follow this procedure"),
+            "{found:?}"
+        );
+        // the same heading, lifted from a record that exists to the first one that may be named
+        let at = release_row(
+            "1.0.0",
+            &format!("[x]({U}1.0.0.md#step-12b--sign-the-archive)"),
+        );
+        assert!(at_floor(&at, &files).is_empty());
+        // and the floor is a bare comparison: one release below it, one at it, one above
+        for (v, red) in [
+            ("0.99.9", true),
+            ("1.0.0", false),
+            ("1.0.1", false),
+            ("2.0.0", false),
+        ] {
+            let rec = REC_100.replace("1.0.0", v);
+            let path = format!("releases/{v}.md");
+            let c = release_row(v, &format!("[x]({U}{v}.md#step-12b--sign-the-archive)"));
+            let f = at_floor(&c, &[(path.as_str(), rec.as_str())]);
+            assert_eq!(!f.is_empty(), red, "{v}: {f:?}");
+        }
+    }
+
+    /// D5a: the criterion-7 reconstruction, with the floor lowered so the OTHER rule is the one under test. A fabricated heading is red as before; and the
+    /// control F of round 1 -- a real but unrelated heading -- is now red too, because it does not carry the row's step id.
+    #[test]
+    fn a_row_naming_a_release_must_cite_a_heading_carrying_its_step_id() {
         let files = [("releases/0.48.0.md", REC_048)];
         let fabricated = release_row(
             "0.48.0",
-            "[the attach](https://example.test/org/repo/blob/main/releases/0.48.0.md#the-archive-is-attached-to-the-release)",
+            &format!("[the attach]({U}0.48.0.md#the-archive-is-attached-to-the-release)"),
         );
-        let found = p(&fabricated, &files);
+        let found = pl(&fabricated, &files);
         assert_eq!(found.len(), 2, "{found:?}");
         assert!(
-            found[0].contains("row for step `1`")
+            found[0].contains("row for step `12b`")
                 && found[0].contains(
                     "no heading whose anchor is `#the-archive-is-attached-to-the-release`"
                 ),
             "{found:?}"
         );
-        assert!(
-            found[1].contains("cites no heading inside `releases/0.48.0.md` that resolves"),
-            "{found:?}"
-        );
+        assert!(found[1].contains("cites no heading inside `releases/0.48.0.md` that resolves and carries this row's step id"), "{found:?}");
         // the corrected answer
-        assert!(p(&release_row("never", "—"), &files).is_empty());
-        // THE LIMIT: a real but unrelated heading passes. This is why the PASS line says it cannot tell a row is true.
-        let irrelevant = release_row(
-            "0.48.0",
-            "[x](https://example.test/org/repo/blob/main/releases/0.48.0.md#what-this-release-is)",
+        assert!(pl(&release_row("never", "—"), &files).is_empty());
+        // control F: a real heading of the record that is not about this step
+        let unrelated = release_row("0.48.0", &format!("[x]({U}0.48.0.md#what-this-release-is)"));
+        assert!(
+            pl(&unrelated, &files)
+                .iter()
+                .any(|m| m.contains("carries this row's step id")),
+            "{:?}",
+            pl(&unrelated, &files)
         );
-        assert!(p(&irrelevant, &files).is_empty());
+        // a heading that carries ANOTHER step's id is not this step's
+        let rec = "# R\n\n### Step 7b — x\n";
+        let other_step = release_row("0.48.0", &format!("[x]({U}0.48.0.md#step-7b--x)"));
+        assert!(
+            pl(&other_step, &[("releases/0.48.0.md", rec)])
+                .iter()
+                .any(|m| m.contains("carries this row's step id"))
+        );
+        // the heading that carries the step id passes -- including one that says nothing: the gate parses a structural key, it does not read meaning
+        assert!(
+            pl(
+                &release_row(
+                    "0.48.0",
+                    &format!("[x]({U}0.48.0.md#step-12b--sign-the-archive)")
+                ),
+                &files
+            )
+            .is_empty()
+        );
+        let vacuous = "# R\n\n### Step 12b — nothing at all happened\n";
+        assert!(
+            pl(
+                &release_row(
+                    "0.48.0",
+                    &format!("[x]({U}0.48.0.md#step-12b--nothing-at-all-happened)")
+                ),
+                &[("releases/0.48.0.md", vacuous)]
+            )
+            .is_empty(),
+            "the stated limit: a step id is structure, not truth"
+        );
+        // it binds ONLY a row that names a release: a `never` row's reason-citation needs no step id (row 12b of the real table cites 0.47.0's "The four small items")
+        let never = checklist(
+            "",
+            "| 1 | never | — | w |\n| 3a | never | — | w |\n| 7b | never | — | w |\n| 12b | never | [r](https://example.test/org/repo/blob/main/releases/0.48.0.md#what-this-release-is) | w |",
+        );
+        assert!(
+            at_floor(&never, &files).is_empty(),
+            "{:?}",
+            at_floor(&never, &files)
+        );
     }
 
     /// Criterion 8: a row naming one release whose locator resolves into a *different* release's record is RED, naming both.
@@ -717,9 +865,9 @@ mod tests {
         ];
         let c = release_row(
             "0.55.0",
-            "[x](https://example.test/org/repo/blob/main/releases/0.48.0.md#what-this-release-is)",
+            &format!("[x]({U}0.48.0.md#step-12b--sign-the-archive)"),
         );
-        let found = p(&c, &files);
+        let found = pl(&c, &files);
         assert!(
             found.iter().any(|m| m.contains(
                 "names release `0.55.0` but cites `releases/0.48.0.md`, the record of `0.48.0`"
@@ -733,27 +881,27 @@ mod tests {
                 .any(|m| m.contains("cites no heading inside `releases/0.55.0.md`")),
             "{found:?}"
         );
-        // the same release, its own record, a real heading: green
+        // the same release, its own record, a heading carrying the step id: green
         let ok = release_row(
             "0.55.0",
-            "[x](https://example.test/org/repo/blob/main/releases/0.55.0.md#step-12b-was-not-performed)",
+            &format!("[x]({U}0.55.0.md#step-12b-was-not-performed)"),
         );
-        assert!(p(&ok, &files).is_empty());
+        assert!(pl(&ok, &files).is_empty());
         // a second locator that is not a release record (a file, an erratum) does not stand in for the own-record heading
         let other = release_row("0.55.0", "E-172");
         assert!(
-            p(&other, &files)
+            pl(&other, &files)
                 .iter()
                 .any(|m| m.contains("cites no heading inside `releases/0.55.0.md`"))
         );
         // no locator, and no record, are both red
         assert!(
-            p(&release_row("0.55.0", "—"), &files)
+            pl(&release_row("0.55.0", "—"), &files)
                 .iter()
                 .any(|m| m.contains("cites no heading"))
         );
         assert!(
-            p(&release_row("0.60.0", "—"), &files)
+            pl(&release_row("0.60.0", "—"), &files)
                 .iter()
                 .any(|m| m.contains("has no record at `releases/0.60.0.md`"))
         );
@@ -851,33 +999,51 @@ mod tests {
         assert!(row.locator.contains("releases/0.55.0.md#"), "{row:?}");
     }
 
-    /// Criterion 7 against the **real** `releases/0.48.0.md`, not a fixture: the reconstructed row is red, because that record has no such heading.
+    /// Criterion 7 against the **real** `releases/0.48.0.md`, not a fixture: the reconstructed row is red, and the reason is the floor -- that cut did not
+    /// follow this procedure. Control F of round 1 (a real but unrelated heading) is red too, by the floor **and** by the step-id rule.
     #[test]
     fn the_reconstructed_0_48_0_row_is_red_against_the_real_record() {
-        let real_0_48 = real("releases/0.48.0.md");
-        assert!(
-            !headings(&real_0_48)
-                .iter()
-                .any(|(_, _, h)| slug(h).contains("attach")),
-            "the real record would have to carry no heading about an attach for this reconstruction to mean what it says"
-        );
         let before = real(CHECKLIST);
-        let c: String = before
-            .lines()
-            .map(|l| if l.starts_with("| 12b |") { "| 12b | 0.48.0 | [the attach](https://github.com/nabbisen/fjell-os/blob/main/releases/0.48.0.md#the-archive-is-attached-to-the-release) | the attach was exercised |".to_string() } else { l.to_string() })
-            .collect::<Vec<_>>()
-            .join("\n");
-        assert_ne!(
-            c,
-            before.trim_end_matches('\n'),
-            "the replacement must have matched the real row"
-        );
-        let found = problems(&c, &real("rfcs/ERRATA.md"), REAL_REPO, &Disk);
-        assert!(
-            found.iter().any(|m| m.contains("row for step `12b`")
-                && m.contains("releases/0.48.0.md")
-                && m.contains("#the-archive-is-attached-to-the-release")),
-            "{found:#?}"
-        );
+        let with = |locator: &str| -> String {
+            before
+                .lines()
+                .map(|l| {
+                    if l.starts_with("| 12b |") {
+                        format!("| 12b | 0.48.0 | {locator} | the attach was exercised |")
+                    } else {
+                        l.to_string()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        let errata = real("rfcs/ERRATA.md");
+        for (what, locator, also) in [
+            (
+                "a fabricated attach heading",
+                "[the attach](https://github.com/nabbisen/fjell-os/blob/main/releases/0.48.0.md#the-archive-is-attached-to-the-release)",
+                "#the-archive-is-attached-to-the-release",
+            ),
+            (
+                "control F, a real heading of that record",
+                "[x](https://github.com/nabbisen/fjell-os/blob/main/releases/0.48.0.md#what-this-release-is)",
+                "carries this row's step id",
+            ),
+        ] {
+            let c = with(locator);
+            assert_ne!(
+                c,
+                before.trim_end_matches('\n'),
+                "the replacement must have matched the real row"
+            );
+            let found = problems(&c, &errata, REAL_REPO, &Disk);
+            assert!(
+                found.iter().any(|m| m.contains("row for step `12b`")
+                    && m.contains("names release `0.48.0`, below the floor `1.0.0`")
+                    && m.contains("did not follow this procedure")),
+                "{what}: the floor is the reason: {found:#?}"
+            );
+            assert!(found.iter().any(|m| m.contains(also)), "{what}: {found:#?}");
+        }
     }
 }

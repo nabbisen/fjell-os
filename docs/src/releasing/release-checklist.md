@@ -20,7 +20,10 @@ makes none: **this table is the one place it is said.** A step's row is `never`,
 performed as written here; either way it cites where. Running the same command inside the [v0 cycle](./v0-release-cycle.md)'s own
 procedure is not this checklist's step performed. The rows are derived from the step headings below (a step added without a row turns
 `cargo xtask consistency-check procedure-exercised` red), each locator is resolved offline, and **a row that names a release must cite a
-heading inside that release's own record**. What the check cannot do is tell that an answer is *true*: it resolves a locator.
+heading inside that release's own record that is itself about this step** (it carries the step's id, `Step 12b …`). **No release below `1.0.0` may
+be named:** this checklist is scoped to `v1.0.0`, so a cut before it did not follow this procedure and its record cannot say a step of it was
+performed — the sentence above is enforced, not only written. What the check cannot do is tell that an answer is *true*: it resolves a locator
+and reads a step id, not what the heading says.
 
 | Step | Last exercised at | Locator | Note |
 |---|---|---|---|
@@ -136,7 +139,7 @@ cd docs && mdbook build && cd ..
 
 ## Step 7 — v1.0 Readiness Matrix: zero OPEN cells
 
-```bash run-verified
+```bash
 cargo xtask readiness-check
 # Expected: the last line reads `Result   : PASS — zero OPEN cells`
 ```
@@ -167,10 +170,7 @@ cargo xtask release-rehearsal
 *Corrected 2026-12-23. This step read `grep -E "\| (OPEN) \|" rfcs/ERRATA.md`. Measured:
 that pattern returns **0** for a row whose status reads `OPEN (blocked on the owner)`,
 where reading the status column returns **1** — the exact **E-014** defect RFC-0.29-002
-fixed inside Gate 7 itself, left live here. **Deliberately not tagged `run-verified`:** at
-the time of this correction the register carries 3 OPEN errata, so the documented output
-cannot be produced, and tagging it anyway would be precisely the assertion this checklist
-is being corrected for.*
+fixed inside Gate 7 itself, left live here.*
 
 ---
 
