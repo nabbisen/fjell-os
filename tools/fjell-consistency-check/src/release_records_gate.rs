@@ -638,12 +638,21 @@ mod tests {
         );
         let hp = root.join("docs/src/releasing/release-handoff.md");
         let original = fs::read_to_string(&hp).unwrap();
-        let marker = "\nFollow the shape of the most recent record in";
+        // the end of the list is where `## 4.1` begins (RFC-0.57-003 D4): the item goes in front of that heading, still inside section 4
+        let marker = "\n## 4.1 How a record anchors them";
         assert!(
             original.contains(marker),
             "the anchor point for the scratch edit exists"
         );
-        fs::write(&hp, original.replacen(marker, "14. A fourteenth item, added in a scratch tree.\n\nFollow the shape of the most recent record in", 1)).unwrap();
+        fs::write(
+            &hp,
+            original.replacen(
+                marker,
+                &format!("\n14. A fourteenth item, added in a scratch tree.\n{marker}"),
+                1,
+            ),
+        )
+        .unwrap();
         assert_eq!(
             check_in(&root),
             ExitCode::FAILURE,

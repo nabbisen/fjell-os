@@ -71,11 +71,8 @@ pub fn items_of_handoff(handoff: &str) -> Result<BTreeMap<u32, String>, String> 
             return Err(format!(
                 "release-handoff.md section 4 has a line numbered `{n})` -- a style this parse does not read, so those items would be silently left out of the population and every record held to fewer; use `{n}. ` at the left margin, or teach the parse the new form"
             ));
-        } else if let Some(what) = item_shaped_but_unread(line) {
-            return Err(format!(
-                "release-handoff.md section 4 has a left-margin line that looks like a list item but is not `N. ` ({what}: {:?}) -- a style this parse does not read, so an item written so would be silently left out of the population and every record held to fewer; write it `N. ` at the left margin, or teach the parse the new form. (Prose at the left margin must not begin with a digit, a list marker or a bold number; indented continuations are not touched)",
-                line.chars().take(60).collect::<String>()
-            ));
+        } else if !seen.is_empty() && is_margin_content(line) {
+            return Err(margin_refusal(line, seen.len() as u32 + 1));
         }
     }
     if seen.is_empty() {
@@ -109,23 +106,22 @@ fn other_numbering(line: &str) -> Option<u32> {
     t[..digits].parse().ok()
 }
 
-/// A **left-margin** line of section 4 that has the look of a list item and is not one the parse reads (RFC-0.56-003 round 2, A1). The rule is
-/// closed at the margin rather than enumerating spellings: a final item in an unread style leaves the numbering `1..=N` contiguous, so the
-/// contiguity check cannot answer for it (A5's lesson). Every test below is anchored at column 0, so an indented continuation (`   - a sub-bullet`, `   2026 ...`) is not touched.
-fn item_shaped_but_unread(line: &str) -> Option<&'static str> {
-    if line.starts_with(|c: char| c.is_ascii_digit()) {
-        return Some("begins with a digit but not `N. `");
-    }
-    if ["- ", "* ", "+ "].iter().any(|m| line.starts_with(m)) {
-        return Some("a list marker");
-    }
-    if line
-        .strip_prefix("**")
-        .is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
-    {
-        return Some("a bold number");
-    }
-    None
+/// A line that stands at the left margin with something on it. Blank lines separate paragraphs and are not content; a line with leading
+/// whitespace is inside whatever item is open (D3 judges it).
+fn is_margin_content(line: &str) -> bool {
+    !line.is_empty() && !line.starts_with(char::is_whitespace)
+}
+
+/// The refusal of D2: after the first `N. ` item, **anything** at the left margin that is not `N. ` -- not a list of spellings. The page renders such a
+/// line outside the list or as a new block, and whether a reader then counts it as one more item cannot be known from the line.
+fn margin_refusal(line: &str, next: u32) -> String {
+    format!(
+        "release-handoff.md section 4 has a line at the left margin, after the first item, that is not `N. ` ({:?}) -- from the first item to the end of the section the left margin is reserved for the numbered items, because \
+         whether a reader of the published page counts this line as item {next} cannot be known from the line, and an item written so would be silently left out of the population and every record held to fewer. \
+         Write it `N. ` at the margin if it is an item, indent it into the item it belongs to if it is part of one, or put it below the list under the `## 4.1` heading if it is a note. \
+         (This also refuses, by design, a thematic break `---`, a fenced code block and a note written between two items at the margin: each is indented into its item, or placed under `## 4.1`.)",
+        line.chars().take(60).collect::<String>()
+    )
 }
 
 fn first_line(rest: &str) -> String {
@@ -286,9 +282,15 @@ pub fn evaluate(
 mod tests {
     use super::*;
 
-    /// A constructed `release-handoff.md`: `n` numbered items in section 4, an item-shaped line in the next section that must not count, and a
-    /// numbered line *before* section 4 that must not either.
+    /// A constructed `release-handoff.md`: `n` numbered items in section 4, a trailing note **under `## 4.1`** (where D4 puts a section 4 note -- never at
+    /// the margin of the list, which D2 reserves), an item-shaped line in the next section that must not count, and a numbered line *before* section 4
+    /// that must not either.
     fn handoff(n: u32) -> String {
+        handoff_with(n, "")
+    }
+
+    /// The same, with `after_items` spliced in immediately after the last item and still inside section 4's list region.
+    fn handoff_with(n: u32, after_items: &str) -> String {
         let mut s = String::from(
             "# h\n\n1. not section four\n\n## 4. Required evidence\n\nThe record carries:\n\n",
         );
@@ -297,7 +299,8 @@ mod tests {
                 "{i}. The **item {i}** text\n   continued, indented.\n"
             ));
         }
-        s.push_str("\nprose\n\n## 5. Prohibited\n\n1. also not section four\n");
+        s.push_str(after_items);
+        s.push_str("\n## 4.1 How a record anchors them\n\nprose\n\n## 5. Prohibited\n\n1. also not section four\n");
         s
     }
 
@@ -381,11 +384,11 @@ mod tests {
             ),
             (
                 "a dash bullet as a fourteenth item",
-                handoff(13).replace("\nprose\n", "- A fourteenth item.\nprose\n"),
+                handoff_with(13, "- A fourteenth item.\n"),
             ),
             (
                 "a bold-numbered fourteenth item",
-                handoff(13).replace("\nprose\n", "**14.** A fourteenth item.\nprose\n"),
+                handoff_with(13, "**14.** A fourteenth item.\n"),
             ),
             (
                 "another numbering style",
@@ -407,6 +410,73 @@ mod tests {
         // the control: the same shapes, well-formed, parse
         assert!(items_of_handoff(&handoff(3)).is_ok());
         assert!(items_of_handoff(&handoff(13)).is_ok());
+    }
+
+    /// **D2, criterion 1: the margin is reserved, with no list of spellings.** From the first `N. ` item to the end of the section a non-blank line at column 0
+    /// that is not `N. ` is a refusal *whatever it looks like*. One row per spelling the RFC measured; the first four are green under the enumeration this
+    /// replaced (`(14) ...`, `#14 ...`, a table row and `Item 14: ...` each left `release-records` printing "13 items"), so each is a behaviour change and not
+    /// a restatement. Every refusal quotes the line and names the three remedies. The rows that fail to be refused are collected and named, so a red run says which.
+    #[test]
+    fn a_margin_line_after_the_first_item_that_is_not_an_item_is_refused_whatever_it_looks_like() {
+        let rows: [(&str, &str); 6] = [
+            ("parenthesised number", "(14) A fourteenth item."),
+            ("hash number", "#14 A fourteenth item."),
+            ("table row", "| 14 | A fourteenth item. |"),
+            ("`Item N:` label", "Item 14: A fourteenth item."),
+            ("thematic break", "---"),
+            (
+                "a plain margin paragraph after item 13",
+                "A note that belongs under 4.1.",
+            ),
+        ];
+        let mut not_refused = Vec::new();
+        for (what, line) in rows {
+            match items_of_handoff(&handoff_with(13, &format!("{line}\n"))) {
+                Err(e) => {
+                    assert!(
+                        e.contains(line),
+                        "{what}: the refusal must quote the offending line: {e}"
+                    );
+                    for remedy in [
+                        "Write it `N. ` at the margin",
+                        "indent it into the item",
+                        "below the list under the `## 4.1` heading",
+                    ] {
+                        assert!(
+                            e.contains(remedy),
+                            "{what}: the refusal must name the remedy {remedy:?}: {e}"
+                        );
+                    }
+                }
+                Ok(items) => not_refused.push(format!(
+                    "{what} ({line:?}) -> parsed as {} items",
+                    items.len()
+                )),
+            }
+        }
+        assert!(
+            not_refused.is_empty(),
+            "left unread at the margin: {not_refused:#?}"
+        );
+        // the control: the identical document without the line parses
+        assert_eq!(items_of_handoff(&handoff_with(13, "")).unwrap().len(), 13);
+    }
+
+    /// D2's region is *from the first item to the end of the section*: the intro paragraph before it and a note below the list under `## 4.1` are outside it
+    /// and are untouched, whatever they begin with. (The enumeration this replaced refused a digit, a list marker or a bold number at the margin
+    /// *anywhere* in the section, intro included.)
+    #[test]
+    fn the_intro_before_the_first_item_and_the_notes_under_4_1_are_not_in_the_reserved_region() {
+        let h = handoff(13)
+            .replace(
+                "The record carries:\n",
+                "The record carries:\n- a bullet in the intro\n2026 was the year\n",
+            )
+            .replace(
+                "prose\n",
+                "14 items, and **14.** bold, and - a dash\n---\n(14) all fine below the list\n",
+            );
+        assert_eq!(items_of_handoff(&h).unwrap().len(), 13);
     }
 
     #[test]
