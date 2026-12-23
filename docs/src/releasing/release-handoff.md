@@ -462,6 +462,8 @@ The release record at `releases/<version>.md` carries:
     and a record naming an unresolvable path and stating nothing fails. Released records `0.42.0`-`0.54.0` are not
     back-filled.
 
+## 4.1 How a record anchors them
+
 From `0.56.0` the record also carries a `## Required evidence` section: a table
 `| # | Item | Where in this record |` with one row per numbered item above,
 whose third cell names **where** that evidence is — a heading, a header line, a
