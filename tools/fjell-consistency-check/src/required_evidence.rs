@@ -60,19 +60,26 @@ pub fn items_of_handoff(handoff: &str) -> Result<BTreeMap<u32, String>, String> 
     };
     let mut items = BTreeMap::new();
     let mut seen = Vec::new();
+    // The open item's content column: the width of its own marker (`N. `), carried, never a constant -- items 1-9 have 3, items 10-13 have 4.
+    let mut column = 0usize;
     for line in handoff.lines().skip(start + 1) {
         if line.starts_with("## ") {
             break;
         }
         if let Some((n, rest)) = numbered_at_margin(line) {
             seen.push(n);
+            column = line.len() - rest.len();
             items.entry(n).or_insert_with(|| first_line(rest));
-        } else if let Some(n) = other_numbering(line) {
-            return Err(format!(
-                "release-handoff.md section 4 has a line numbered `{n})` -- a style this parse does not read, so those items would be silently left out of the population and every record held to fewer; use `{n}. ` at the left margin, or teach the parse the new form"
-            ));
-        } else if !seen.is_empty() && is_margin_content(line) {
+        } else if seen.is_empty() {
+            // the intro, before the first item, is outside the region
+        } else if is_margin_content(line) {
             return Err(margin_refusal(line, seen.len() as u32 + 1));
+        } else if is_item_shaped(line.trim_start()) && indent_width(line) < column {
+            return Err(column_refusal(
+                line,
+                *seen.last().expect("an item is open"),
+                column,
+            ));
         }
     }
     if seen.is_empty() {
@@ -97,19 +104,45 @@ fn numbered_at_margin(line: &str) -> Option<(u32, &str)> {
     Some((line[..digits].parse().ok()?, rest))
 }
 
-fn other_numbering(line: &str) -> Option<u32> {
-    let t = line.trim_start();
-    let digits = t.chars().take_while(char::is_ascii_digit).count();
-    if digits == 0 || !t[digits..].starts_with(") ") {
-        return None;
-    }
-    t[..digits].parse().ok()
-}
-
 /// A line that stands at the left margin with something on it. Blank lines separate paragraphs and are not content; a line with leading
 /// whitespace is inside whatever item is open (D3 judges it).
 fn is_margin_content(line: &str) -> bool {
     !line.is_empty() && !line.starts_with(char::is_whitespace)
+}
+
+/// What a reader of the page could take for the start of an item (the shapes D2's enumeration named, now used **only** to decide whether an *indented* line
+/// needs its column judged): a digit, a list marker, or a bold number. Any other indented line is prose and is never judged (D3).
+fn is_item_shaped(t: &str) -> bool {
+    t.starts_with(|c: char| c.is_ascii_digit())
+        || ["- ", "* ", "+ "].iter().any(|m| t.starts_with(m))
+        || t.strip_prefix("**")
+            .is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// The width of a line's leading whitespace in columns, a tab advancing to the next multiple of four (how the renderer reads it).
+fn indent_width(line: &str) -> usize {
+    let mut w = 0;
+    for c in line.chars() {
+        match c {
+            ' ' => w += 1,
+            '\t' => w = (w / 4 + 1) * 4,
+            c if c.is_whitespace() => w += 1,
+            _ => break,
+        }
+    }
+    w
+}
+
+/// The refusal of D3: an item-shaped line indented *below* the open item's content column. The renderer puts it outside that item, and whether a reader then
+/// counts it as one more item of the list cannot be known from the line.
+fn column_refusal(line: &str, item: u32, column: usize) -> String {
+    format!(
+        "release-handoff.md section 4 has an item-shaped line indented {} column(s) ({:?}), below item {item}'s content column {column} -- the renderer puts it outside item {item}, and whether a reader of the published page counts it as one more item \
+         cannot be known from the line, so an item written so would be silently left out of the population and every record held to fewer. \
+         Write it `N. ` at the margin if it is an item, indent it to column {column} or beyond if it is part of item {item}, or put it below the list under the `## 4.1` heading if it is a note",
+        indent_width(line),
+        line.trim_start().chars().take(60).collect::<String>()
+    )
 }
 
 /// The refusal of D2: after the first `N. ` item, **anything** at the left margin that is not `N. ` -- not a list of spellings. The page renders such a
@@ -348,18 +381,129 @@ mod tests {
         );
     }
 
-    /// The margin rule touches the margin only: indented continuations that begin with a list marker, a digit or a bold number are prose of the
-    /// item above them (today's section 4 has 44 such lines) and still parse to the same thirteen items.
+    /// **Restated by D3 (criterion 5); the name is kept.** The reserved margin does not reach an indented continuation: a line that looks like an item
+    /// (a list marker, a digit, a bold number, even `3)`) but is indented **to its open item's content column or beyond** is the item's own prose or
+    /// nested list -- the renderer puts it inside the item, the parse reads it inside the item, and the two agree. Each item gets the lines at *its own*
+    /// column, which is its marker's width (3 for items 1-9, 4 for 10-13). Section 4 as it stands has **one** such line, `    12).** At the cut, by` (measured
+    /// by RFC-0.57-003 item 4; the "44" this comment used to give is the count of *all* indented lines, 5 + 39). What D3 narrowed is the other direction,
+    /// which `a_three_space_sub_bullet_is_inside_item_nine_and_outside_item_thirteen` carries.
     #[test]
     fn indented_continuations_that_look_like_items_are_left_alone() {
-        let h = handoff(13).replace(
-            "   continued, indented.\n",
-            "   continued, indented.\n   - a sub-bullet\n   2026 was the year\n   **14.** bold, indented\n    3) not an item\n",
-        );
-        let _ = items_of_handoff(&h)
-            .expect_err("the `3)` line is refused wherever it is indented (other_numbering trims)");
-        let h = h.replace("    3) not an item\n", "");
+        let mut h = String::from("# h\n\n## 4. Required evidence\n\nThe record carries:\n\n");
+        for i in 1..=13u32 {
+            let pad = " ".repeat(i.to_string().len() + 2);
+            h.push_str(&format!(
+                "{i}. The **item {i}** text\n{pad}continued, indented.\n{pad}- a sub-bullet\n{pad}2026 was the year\n{pad}**14.** bold, indented\n{pad}3) not an item\n{pad}  - deeper still\n"
+            ));
+        }
+        h.push_str("\n## 4.1 How a record anchors them\n\nprose\n");
         assert_eq!(items_of_handoff(&h).unwrap().len(), 13);
+    }
+
+    /// **Criterion 4, D3's two halves against one line.** `   - a sub-bullet` (three spaces) is GREEN under item 9, whose content column is 3, and RED
+    /// under item 13, whose content column is 4, with the parse still reading 13 in the green case. A constant threshold passes in one direction only, so this
+    /// is the criterion rather than a restatement of D3. The refusal says which item, which column and how far short the line is.
+    #[test]
+    fn a_three_space_sub_bullet_is_inside_item_nine_and_outside_item_thirteen() {
+        let line = "   - a sub-bullet\n";
+        let under_9 = handoff(13).replace(
+            "9. The **item 9** text\n   continued, indented.\n",
+            &format!("9. The **item 9** text\n   continued, indented.\n{line}"),
+        );
+        assert_ne!(under_9, handoff(13), "the line was placed");
+        assert_eq!(
+            items_of_handoff(&under_9).unwrap().len(),
+            13,
+            "green under item 9"
+        );
+        let e = items_of_handoff(&handoff_with(13, line)).unwrap_err();
+        assert!(
+            e.contains("- a sub-bullet") && e.contains("item 13") && e.contains("content column 4"),
+            "red under item 13: {e}"
+        );
+        // and the same line under item 10, 11, 12 -- the other two-digit markers -- is red there too
+        for n in [10, 11, 12] {
+            let under = handoff(13).replace(
+                &format!("{n}. The **item {n}** text\n   continued, indented.\n"),
+                &format!("{n}. The **item {n}** text\n   continued, indented.\n{line}"),
+            );
+            let e = items_of_handoff(&under).unwrap_err();
+            assert!(e.contains(&format!("item {n}")), "item {n}: {e}");
+        }
+    }
+
+    /// The column is the **open item's** marker width, derived for every item and never typed as a number: one space short of it is refused, at it is
+    /// not. Nothing here is the constant 3 or 4.
+    #[test]
+    fn the_content_column_is_the_open_items_own_marker_width_for_every_item() {
+        for item in 1..=13u32 {
+            let column = item.to_string().len() + 2;
+            for (indent, ok) in [(column - 1, false), (column, true), (column + 1, true)] {
+                let line = format!("{}- a sub-bullet\n", " ".repeat(indent));
+                let marker = format!("{item}. The **item {item}** text\n   continued, indented.\n");
+                let h = handoff(13).replace(&marker, &format!("{marker}{line}"));
+                let r = items_of_handoff(&h);
+                assert_eq!(
+                    r.is_ok(),
+                    ok,
+                    "item {item}, content column {column}, line indented {indent}: {r:?}"
+                );
+            }
+        }
+    }
+
+    /// A tab in the indent advances to the next multiple of four, as the renderer reads it -- so a tab-indented sub-bullet is at item 13's column (4) and
+    /// inside it, and a tab after two spaces does not overshoot.
+    #[test]
+    fn a_tab_in_the_indent_advances_to_the_next_multiple_of_four() {
+        for (line, w) in [
+            ("\t- x", 4),
+            (" \t- x", 4),
+            ("  \t- x", 4),
+            ("    \t- x", 8),
+            ("   - x", 3),
+            ("- x", 0),
+        ] {
+            assert_eq!(indent_width(line), w, "{line:?}");
+        }
+        assert_eq!(
+            items_of_handoff(&handoff_with(13, "\t- a tab-indented sub-bullet\n"))
+                .unwrap()
+                .len(),
+            13
+        );
+    }
+
+    /// **Criterion 8, D3a both ways.** `12) x` at the margin inside the region is RED (the margin refuses anything); `    12) x` indented to item 13's
+    /// content column is GREEN (the renderer nests it in the item); one column short of it is RED (D3). The line that motivated the removal is in the real
+    /// document -- `    12).** At the cut, by`, which the standalone `N) ` rule missed by one character -- and the real document still parses to thirteen.
+    #[test]
+    fn a_bracketed_number_is_judged_by_its_column_like_every_other_item_shaped_line() {
+        assert!(
+            items_of_handoff(&handoff_with(13, "12) x\n")).is_err(),
+            "at the margin"
+        );
+        assert_eq!(
+            items_of_handoff(&handoff_with(13, "    12) x\n"))
+                .unwrap()
+                .len(),
+            13,
+            "indented to item 13's column"
+        );
+        assert!(
+            items_of_handoff(&handoff_with(13, "   12) x\n")).is_err(),
+            "one column short of it"
+        );
+        let doc = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../docs/src/releasing/release-handoff.md"),
+        )
+        .unwrap();
+        assert!(
+            doc.contains("\n    12).** At the cut, by\n"),
+            "the regression case moved: if section 4 was reflowed, re-point this test at the item-shaped indented line that is there; do not delete it"
+        );
+        assert_eq!(items_of_handoff(&doc).unwrap().len(), 13);
     }
 
     #[test]
@@ -418,7 +562,7 @@ mod tests {
     /// a restatement. Every refusal quotes the line and names the three remedies. The rows that fail to be refused are collected and named, so a red run says which.
     #[test]
     fn a_margin_line_after_the_first_item_that_is_not_an_item_is_refused_whatever_it_looks_like() {
-        let rows: [(&str, &str); 6] = [
+        let rows: [(&str, &str); 8] = [
             ("parenthesised number", "(14) A fourteenth item."),
             ("hash number", "#14 A fourteenth item."),
             ("table row", "| 14 | A fourteenth item. |"),
@@ -428,18 +572,28 @@ mod tests {
                 "a plain margin paragraph after item 13",
                 "A note that belongs under 4.1.",
             ),
+            // D3a: `N) ` is refused at the margin because *anything* is, not because of a rule about `)` (criterion 8)
+            (
+                "`N) ` at the margin",
+                "12) A twelfth, written with a bracket.",
+            ),
+            // D3: item-shaped and indented BELOW item 13's content column (4)
+            (
+                "an item-shaped line indented below the open item's column",
+                "   - a sub-bullet",
+            ),
         ];
         let mut not_refused = Vec::new();
         for (what, line) in rows {
             match items_of_handoff(&handoff_with(13, &format!("{line}\n"))) {
                 Err(e) => {
                     assert!(
-                        e.contains(line),
+                        e.contains(line.trim_start()),
                         "{what}: the refusal must quote the offending line: {e}"
                     );
                     for remedy in [
                         "Write it `N. ` at the margin",
-                        "indent it into the item",
+                        "indent it",
                         "below the list under the `## 4.1` heading",
                     ] {
                         assert!(
@@ -454,10 +608,7 @@ mod tests {
                 )),
             }
         }
-        assert!(
-            not_refused.is_empty(),
-            "left unread at the margin: {not_refused:#?}"
-        );
+        assert!(not_refused.is_empty(), "left unread: {not_refused:#?}");
         // the control: the identical document without the line parses
         assert_eq!(items_of_handoff(&handoff_with(13, "")).unwrap().len(), 13);
     }
