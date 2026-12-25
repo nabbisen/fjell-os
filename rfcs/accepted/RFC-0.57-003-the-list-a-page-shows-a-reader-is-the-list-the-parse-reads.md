@@ -197,3 +197,40 @@ where that sentence is retired.
    the case that motivated it and still parsing to 13.
 9. `cargo fmt --all --check` clean, and `cargo test -p fjell-consistency-check` green, with the new cases
    named in the evidence and the count of tests before and after both given.
+10. **D3b, RED by name on the real document's shape:** each of `(14) …`, `#14 …`, `| 14 | … |`, `Item 14: …`,
+    `---` and a plain note, placed after item 13 at **one** space and at **three**, is refused quoting the line;
+    each at item 13's content column is GREEN. `1.  text` (two spaces after the dot) is refused. Section 4
+    itself still parses to 13 with no reflow, and `is_item_shaped` is **gone from the code**.
+
+---
+
+## Amendment 1 — D3's shape list is withdrawn: the column is the whole rule (2026-12-26, in review)
+
+**A1-1. What was found.** The implementation built D3 as written, and D3 as written leaves E-171 open one space
+in from the margin. D3 judged only *item-shaped* indented lines and said a line that is not item-shaped "is
+prose at any indent and is never judged". Measured at `455b07e` with the real binary, each line inserted after
+item 13 and the document restored: ` (14) …`, ` #14 …`, ` | 14 | … |` at one space and `   Item 14: …` at three
+each leave `release-records` printing *"lists 13 items, numbered 1-13"*. Those are the **same four spellings**
+E-171 was filed on. After a blank line, a line indented short of item 13's content column is outside the item,
+so the page shows it beside the list and the parse calls it prose: D1 broken. **The fault is the RFC's, not the
+code's.** D2 deleted the list of spellings at the margin, and D3 kept the same list for every other column.
+
+**A1-2. D3b, replacing D2's and D3's tests with one.** From the first `N. ` line to the end of the region, every
+non-blank line is **either** an item, `N. ` at column 0, **or** indented to at least the open item's content
+column. Anything else is refused, whatever it looks like. The margin is the case where the indent is 0. No
+shape is consulted, so there is no list to finish, and `is_item_shaped` goes.
+
+**A1-3. An item's marker is followed by exactly one space.** The implementation reported that `digits + 2` is not
+the renderer's column when the marker is followed by two spaces, and it is right: a bullet at indent 3 under
+`9.  text` passes today and is outside item 9 on the page. The remedy is to refuse the second space, not to
+compute around it: one form, and `digits + 2` is then exact.
+
+**A1-4. What it costs today: nothing.** Measured on section 4 at `455b07e`: **0** lines are indented below their
+item's content column, and **0** markers are followed by two spaces. The five three-space lines are all under
+single-digit items, whose column is 3, so criterion 3 holds unchanged. One more false refusal is accepted: a
+wrapped line indented short of its item, with no blank line before it, which the renderer would join to the
+item. The remedy is the same as for the others, indent it. Test fixtures that continue items 10-13 at three
+spaces are corrected in the fixture.
+
+**A1-5. Criterion 7's figure is 38**, not 37: RFC-0.56-004's `procedure-exercised` landed first. This RFC still
+adds none.

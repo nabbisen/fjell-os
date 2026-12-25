@@ -342,3 +342,21 @@ promoted for RFC-0.45-001 from run `20261214-002445`. **Unlike stage 1's 38, the
 D3 and D5 in place, and D3, D5 and the new criterion 12 are stage 2, which has not been built. Stage 2 is no
 longer blocked — there is nothing left for D5 to redden — so the implementation model can now take the whole
 of it.
+
+
+---
+
+## Stage 2, as reviewed — 2026-12-26, and two figures corrected
+
+**D3, D5 and criterion 12 are in place at `c3836e2`**, and the review re-ran the controls on the real tree:
+a live `marker:` added to released RFC-0.47-001 is RED naming it; the same citation in an `accepted/` RFC is
+GREEN (`marker 1`); renaming the `net-absent` profile turns RFC-0.45-001's citation RED. All restored.
+
+- **Criterion 9's figure is 38**, not 37: RFC-0.56-004's subcheck landed first. This RFC adds none.
+- **Criterion 12's figure is 49**, not 47: the two stragglers moved after that sentence was written.
+- **The discriminator is the status alone.** D5 says "a `done/` RFC that is `Implemented*`"; the code refuses
+  an `Implemented*` RFC in any folder. That is D2's own wording and is the stricter reading, so it stands.
+- **Criterion 12 asks the provenance's `profile`, not the citation's `<name>`**, because a name is a free label.
+- **A cost of criterion 12, stated:** retiring or renaming a profile will redden the released RFCs that cite it,
+  and the repair is a dated amendment to each. That is deliberate. Removing a mechanism's only tier is an event
+  its RFC's reader should be told about, unlike the routine marker re-record E-170 was filed on.

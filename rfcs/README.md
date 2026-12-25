@@ -603,17 +603,11 @@ it ships in 0.56 for the same reason RFC-0.57-003 does — the tag it blocks is 
 The 0.56 line's entry point for the implementation model is
 [RFC-0.55-003's handoff](./handoffs/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot/implementation-handoff.md);
 the others are reachable from it. **RFC-0.56-005 asks nothing of the implementation model** — D5-D8 are
-implemented and reviewed, and its handoff links the record rather than copying it. **Two lines are still open for the implementation
-model, and both block the 0.56.0 tag** — each declares `**Ships in:** 0.56`, so step 7 of the cut
-promotes it, and `rfc promote` refuses an RFC becoming `Implemented` without an `**Evidence:**` line:
+implemented and reviewed, and its handoff links the record rather than copying it. **One line is still open for the
+implementation model, and it blocks the 0.56.0 tag**:
 [RFC-0.57-003's handoff](./handoffs/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads/implementation-handoff.md)
-(E-171), [RFC-0.56-006's](./handoffs/RFC-0.56-006-an-implemented-rfcs-evidence-cannot-be-rewritten-by-the-run-it-attests/implementation-handoff.md)
-(E-170). **RFC-0.56-004 is implemented and reviewed closed** (two rounds, 2026-12-23) and carries its
-`**Evidence:**` line, so `rfc promote 0.56.0 --dry-run` no longer names it; it resolves no register entry
-and waits only for the cut. **RFC-0.56-006's stage 1 is done and was the architect's** — promotion is a deliberate act
-(RFC-0.27-004) and amending a released document is governance — so **21 logs were promoted and 40 citations
-moved across 16 released RFCs**, each with a dated amendment; only stage 2, the two refusals and the
-profile-liveness criterion, is the implementation model's, and nothing blocks it. **RFC-0.57-001 and -002 have no handoff yet** — they are written and accepted
+(E-171), whose Amendment 1 asks for one more round. **RFC-0.56-004 (2026-12-23) and RFC-0.56-006 (2026-12-26,
+closing E-170) are implemented and reviewed closed**, and wait only for the cut. **RFC-0.57-001 and -002 have no handoff yet** — they are written and accepted
 ahead of the 0.56.0 cut, and their handoffs are the architect's to write once that cut is done, so that
 nothing competes for the implementation model's attention.
 
