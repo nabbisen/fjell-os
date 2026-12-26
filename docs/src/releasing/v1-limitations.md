@@ -1832,8 +1832,8 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   *"eleven mechanical gates, one manual check"* was reworded to carry no number.
 
 - **A failed documentation deployment has two known signatures, and "re-run the
-  job" is not the remedy for either** (Errata **E-133**, CLOSED, and **E-172**,
-  OPEN). `ci-pages` builds the book and deploys it to GitHub Pages. Criterion 9
+  job" is not the remedy for either** (Errata **E-133** and **E-172**, both
+  CLOSED). `ci-pages` builds the book and deploys it to GitHub Pages. Criterion 9
   reads the release commit's CI, so a cut that meets either signature must clear
   it and record what it did.
 

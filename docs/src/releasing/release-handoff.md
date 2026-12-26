@@ -251,7 +251,12 @@ order once.
    in the procedure, so the second cut rediscovered it from a red gate.)*
 8. **CHANGELOG entry**, dated, under the version being released.
 9. **Exit criteria 1-7**, capturing real command output for the record.
-10. **Regenerate and commit `trust-report.txt`** (§0.2).
+10. **Regenerate and commit `trust-report.txt`** (§0.2). **From `0.56.0`, promote the
+    run summary it cites first**, then regenerate, then
+    `cargo xtask trust-report --verify --require-published`: the three steps are in
+    [the cycle document](./v0-release-cycle.md#required-artifacts-per-release), item 4.
+    The full `test-all` they rest on is run on a **committed, clean** tree, because
+    its commit and dirty bit are published with it.
 11. **Release record** at `releases/<version>.md` (§4). **End it with a
     `## Tag and publish` section reading "Tag: Not applied."** — a record handed
     over at step 18 must show the tag as a *pending step*, not as a missing

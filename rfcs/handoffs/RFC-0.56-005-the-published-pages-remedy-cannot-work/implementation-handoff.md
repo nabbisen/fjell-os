@@ -27,14 +27,11 @@ through.
 | **D6** (the place) | one step in `.github/workflows/ci.yml`, between the before-deploy probe and `deploy-pages` |
 | **D7** | nothing widened: `ci-pages` still holds `pages: write, id-token: write, actions: read`, and the tests assert the step makes one read and never a write |
 
-## What is still open, and whose it is
+## What is still open
 
-* **Acceptance criteria 6 and 7 are the cut rehearsal's, not the implementation model's.** The refusal is
-  demonstrated red and green on checked-in fixtures; a **live** refusal needs a real run with a real
-  duplicate and a real token, which is the rehearsal's to produce and the architect's to record. This was
-  the split agreed in the Item B handoff's section 5 and it has not moved.
-* **E-172's status word.** The row and the register both say `OPEN`. Moving it to `ACCEPTED` is the owner's
-  alone, and the row will need the same word when they do.
+* **Nothing.** Criteria 6 and 7 were shown on 2026-12-26 and are recorded in
+  [the RFC](../../accepted/RFC-0.56-005-the-published-pages-remedy-cannot-work.md), with what they do not show: the
+  refusal is a replay, not a live run. **E-172 is CLOSED**, in the register and in the published row.
 
 **Nothing is asked of the implementation model on this RFC.** It is here so the RFC has the handoff every
 promoted RFC must have, and so the next reader finds the record rather than wondering where it went.

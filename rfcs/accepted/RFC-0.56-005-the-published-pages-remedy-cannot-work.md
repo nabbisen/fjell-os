@@ -110,3 +110,24 @@ record: the row says the remedy was wrong, that following it produced the second
    text quoted. A step that has never refused anything is not evidence that it would.
 7. D6's step is demonstrated **green** on an ordinary push run, so it is not a step that fails always.
 8. `ci-census` stays green — `ci.yml`'s job count is unchanged by D6 (a step, not a job).
+
+## Criteria 6 and 7, as shown — 2026-12-26
+
+**7, green on an ordinary push run.** Run `51868757731` (`push`, `d0a2a43`), job `160361371462`: *"ok: 1 unexpired
+github-pages artifact(s) for run 51868757731; listing complete (2 of 2). Not a duplicate."* The deploy that followed
+reported success.
+
+**6, red, by the replay the criterion admits.** `.github/scripts/pages-duplicate-refusal.sh`, with a stand-in `gh`
+that prints a stored reply:
+
+| Reply | Run id | Exit |
+|---|---|---|
+| `two-unexpired.json`: the two artifact ids of the 0.55.0 cut's attempt 2 (its sizes are filler) | `47737872383` | **1** |
+| the live API reply of 2026-12-26, both artifacts' run id set to one run | `51868757731` | **1** |
+| control: that live reply, unmodified | `51868757731` | 0 |
+
+The refusal: *"This run (47737872383) has 2 unexpired artifacts named github-pages (ids 16027393536,16025318186);
+deploy-pages refuses a run with more than one. Delete them, then re-run THIS job."*
+
+**What this does not show.** The step has not refused inside a real GitHub run. The live green exercised the API call
+and the token; the replays exercised the decision; no single run has exercised both on a duplicate.
