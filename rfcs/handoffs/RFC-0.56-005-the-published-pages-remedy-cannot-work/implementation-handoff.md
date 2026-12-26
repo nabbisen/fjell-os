@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.56-005
 
-**Governing RFC:** [RFC-0.56-005](../../accepted/RFC-0.56-005-the-published-pages-remedy-cannot-work.md)
+**Governing RFC:** [RFC-0.56-005](../../done/RFC-0.56-005-the-published-pages-remedy-cannot-work.md)
 **Milestone:** 0.56
-**Status:** inherited from the governing RFC (Accepted, 0.56)
+**Status:** inherited from the governing RFC (Implemented, 0.56.0)
 **Audience:** implementation model
 
 ## The work is done, and its record is one document away
@@ -30,7 +30,7 @@ through.
 ## What is still open
 
 * **Nothing.** Criteria 6 and 7 were shown on 2026-12-26 and are recorded in
-  [the RFC](../../accepted/RFC-0.56-005-the-published-pages-remedy-cannot-work.md), with what they do not show: the
+  [the RFC](../../done/RFC-0.56-005-the-published-pages-remedy-cannot-work.md), with what they do not show: the
   refusal is a replay, not a live run. **E-172 is CLOSED**, in the register and in the published row.
 
 **Nothing is asked of the implementation model on this RFC.** It is here so the RFC has the handoff every

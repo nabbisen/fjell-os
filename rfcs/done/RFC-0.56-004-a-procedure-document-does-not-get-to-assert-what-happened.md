@@ -1,6 +1,6 @@
 # RFC-0.56-004: A procedure document does not get to assert what happened
 
-**Status:** Accepted — accepted 2026-12-23
+**Status:** Implemented (0.56.0) — accepted 2026-12-23
 **Milestone:** 0.56
 **Ships in:** 0.56
 **Written:** 2026-12-08, after the 0.55.0 tag and publish

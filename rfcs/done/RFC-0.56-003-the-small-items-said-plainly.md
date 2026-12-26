@@ -1,6 +1,6 @@
 # RFC-0.56-003: The small items said plainly — an unread requirement, and a published remedy that cannot work
 
-**Status:** Accepted — accepted 2026-12-08
+**Status:** Implemented (0.56.0) — accepted 2026-12-08
 **Milestone:** 0.56
 **Ships in:** 0.56
 **Written:** 2026-12-07, in the 0.55 line, at `3f968f5`

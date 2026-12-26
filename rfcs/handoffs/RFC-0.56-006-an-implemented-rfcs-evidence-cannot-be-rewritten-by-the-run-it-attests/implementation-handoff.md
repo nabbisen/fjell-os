@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.56-006
 
-**Governing RFC:** [RFC-0.56-006](../../accepted/RFC-0.56-006-an-implemented-rfcs-evidence-cannot-be-rewritten-by-the-run-it-attests.md)
+**Governing RFC:** [RFC-0.56-006](../../done/RFC-0.56-006-an-implemented-rfcs-evidence-cannot-be-rewritten-by-the-run-it-attests.md)
 **Milestone:** 0.56
-**Status:** inherited from the governing RFC (Accepted, 0.56)
+**Status:** inherited from the governing RFC (Implemented, 0.56.0)
 **Audience:** implementation model
 
 | | |

@@ -1,6 +1,6 @@
 # RFC-0.57-003: The list a page shows a reader is the list the parse reads
 
-**Status:** Accepted — accepted 2026-12-23
+**Status:** Implemented (0.56.0) — accepted 2026-12-23
 **Milestone:** **0.56 — DECIDED BY THE OWNER, 2026-12-23.** Written for the 0.57 line and pulled forward, because its subject is the instrument that holds the `0.56.0` record to section 4's items and **E-171** blocks the 0.56.0 tag through Gate 7. The number still names the line it was written in, not what it ships in (RFC-0.55-004, E-163); line 3 carries the date in the mechanical form the cut tool reads.
 **Ships in:** 0.56
 **Written:** 2026-12-22, in the 0.56 line, before the 0.56.0 cut

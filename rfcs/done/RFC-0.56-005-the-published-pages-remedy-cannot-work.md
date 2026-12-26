@@ -1,6 +1,6 @@
 # RFC-0.56-005: The published Pages remedy cannot work, and a job re-run is not a re-dispatch
 
-**Status:** Accepted — accepted 2026-12-08
+**Status:** Implemented (0.56.0) — accepted 2026-12-08
 **Milestone:** 0.56
 **Ships in:** 0.56
 **Written:** 2026-12-07, in the 0.55 line, at `3f968f5`

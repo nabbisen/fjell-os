@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.56-002
 
-**Governing RFC:** [RFC-0.56-002](../../accepted/RFC-0.56-002-a-citation-a-released-record-carries-leads-somewhere-a-reader-can-go.md)
+**Governing RFC:** [RFC-0.56-002](../../done/RFC-0.56-002-a-citation-a-released-record-carries-leads-somewhere-a-reader-can-go.md)
 **Milestone:** 0.56
-**Status:** inherited from the governing RFC (Accepted, 0.56)
+**Status:** inherited from the governing RFC (Implemented, 0.56.0)
 **Audience:** implementation model
 
 | | |

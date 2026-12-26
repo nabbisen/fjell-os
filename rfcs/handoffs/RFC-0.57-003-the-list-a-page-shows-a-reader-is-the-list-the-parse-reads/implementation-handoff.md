@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.57-003
 
-**Governing RFC:** [RFC-0.57-003](../../accepted/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads.md)
+**Governing RFC:** [RFC-0.57-003](../../done/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads.md)
 **Milestone:** 0.56 — pulled from the 0.57 line by the owner on 2026-12-23
-**Status:** inherited from the governing RFC (Accepted, 0.56)
+**Status:** inherited from the governing RFC (Implemented, 0.56.0)
 **Audience:** implementation model
 
 | | |

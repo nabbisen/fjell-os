@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.56-003 Item A
 
-**Governing RFC:** [RFC-0.56-003](../../accepted/RFC-0.56-003-the-small-items-said-plainly.md)
+**Governing RFC:** [RFC-0.56-003](../../done/RFC-0.56-003-the-small-items-said-plainly.md)
 **Milestone:** 0.56
-**Status:** inherited from the governing RFC (Accepted, 0.56)
+**Status:** inherited from the governing RFC (Implemented, 0.56.0)
 **Audience:** implementation model
 
 | | |
@@ -358,7 +358,7 @@ work, and the architect's round-2 ruling that produced the overclaim is retracte
 
 # Developer Handoff — RFC-0.56-003 Item B
 
-**Governing RFC:** [RFC-0.56-003](../../accepted/RFC-0.56-003-the-small-items-said-plainly.md) (Item B, D5-D8)
+**Governing RFC:** [RFC-0.56-003](../../done/RFC-0.56-003-the-small-items-said-plainly.md) (Item B, D5-D8)
 **Written:** 2026-12-22, after Item A closed at `c226b77`
 **Audience:** implementation model
 

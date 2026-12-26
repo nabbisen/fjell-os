@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.56-004
 
-**Governing RFC:** [RFC-0.56-004](../../accepted/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md)
+**Governing RFC:** [RFC-0.56-004](../../done/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md)
 **Milestone:** 0.56
-**Status:** inherited from the governing RFC (Accepted, 0.56)
+**Status:** inherited from the governing RFC (Implemented, 0.56.0)
 **Audience:** implementation model
 
 | | |

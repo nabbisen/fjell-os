@@ -1,8 +1,8 @@
 # Developer Handoff — RFC-0.56-001
 
-**Governing RFC:** [RFC-0.56-001](../../accepted/RFC-0.56-001-one-definition-of-a-runs-summary-and-a-run-that-declares-what-it-ran.md)
+**Governing RFC:** [RFC-0.56-001](../../done/RFC-0.56-001-one-definition-of-a-runs-summary-and-a-run-that-declares-what-it-ran.md)
 **Milestone:** 0.56
-**Status:** inherited from the governing RFC (Accepted, 0.56)
+**Status:** inherited from the governing RFC (Implemented, 0.56.0)
 **Audience:** implementation model
 
 ---

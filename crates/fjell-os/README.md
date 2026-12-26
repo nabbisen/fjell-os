@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/nabbisen/fjell-os/0.55.0/assets/logo.png" alt="Fjell OS" width="180">
+  <img src="https://raw.githubusercontent.com/nabbisen/fjell-os/0.56.0/assets/logo.png" alt="Fjell OS" width="180">
 </p>
 
 # Fjell OS
@@ -57,6 +57,15 @@ of a version it does not implement is left alone too, and the node's `bootctl`
 then refuses to answer about A/B state and says why. Six test tiers boot a disk
 in each of those states. `cargo xtask disk explain` reads a node's image and
 says what the boot would do with it, without booting it.
+
+**New at 0.56:** the boot-control block now carries a change into the next boot. A
+try the boot consumes, and a rollback it decides, are written back to the disk —
+the whole block, at a higher generation, mirror A and then mirror B — by `bootctl`,
+and the next boot reads what was written. A write-back cut short between or during
+the two mirrors is recovered at the next boot without an operator. The service that
+owns the disk, `storaged`, now refuses a write to any sector its caller's image may
+not write: `bootctl` may write the two boot-control sectors and nothing else. The
+boot-control test tiers assert these by what a disk holds after the boot.
 
 ## What the project is for
 

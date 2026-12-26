@@ -23,9 +23,9 @@ enforces that each RFC's Status field matches its folder.
 
 ---
 
-## Implemented (done/) — 257 files
+## Implemented (done/) — 265 files
 
-256 RFCs plus `v0.7.x-index.md`, an overview page for the v0.7.x patch set
+264 RFCs plus `v0.7.x-index.md`, an overview page for the v0.7.x patch set
 below — it is not itself an RFC and carries no Status field.
 
 ### v0.1.0 — M0–M8 prototype (000–025, 048–059)
@@ -568,10 +568,18 @@ mid-milestone and blocked the cut.
 | 0.55-002 | [The small items said plainly](./done/RFC-0.55-002-the-small-items-said-plainly.md) — tracks 0.55 | 0.55.0 |
 | 0.55-004 | [What ships is decided by the record, not by the filename](./done/RFC-0.55-004-what-ships-is-decided-by-the-record-not-the-filename.md) — tracks **0.55**, before the cut — it closes E-163 and E-164, which Gate 7 refuses the tag over | 0.55.0 |
 | 0.55-005 | [One source for who does what — the repository stops keeping its own copy, and an unreviewed cut costs the owner's signature](./done/RFC-0.55-005-the-cut-is-the-architects-and-the-role-source-is-not-in-this-repository.md) — tracks **0.55**, before the cut — it closes **E-166**, which Gate 7 refuses the tag over | 0.55.0 |
+| 0.55-003 | [The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner](./done/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot.md) — tracks **0.56, its first line** (owner, 2026-12-05); written in the 0.55 line | 0.56.0 |
+| 0.56-001 | [One definition of a run's summary, and a run that declares what it ran against](./done/RFC-0.56-001-one-definition-of-a-runs-summary-and-a-run-that-declares-what-it-ran.md) — tracks 0.56 | 0.56.0 |
+| 0.56-002 | [A citation a released record carries leads somewhere a reader can go](./done/RFC-0.56-002-a-citation-a-released-record-carries-leads-somewhere-a-reader-can-go.md) — tracks 0.56 | 0.56.0 |
+| 0.56-003 | [The small items said plainly — an unread requirement, and a published remedy that cannot work](./done/RFC-0.56-003-the-small-items-said-plainly.md) — Item A; its Item B is now RFC-0.56-005 (Amendment 3) — tracks 0.56 | 0.56.0 |
+| 0.56-004 | [A procedure document does not get to assert what happened](./done/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md) — accepted as revised 2026-12-23 — tracks 0.56 | 0.56.0 |
+| 0.56-005 | [The published Pages remedy cannot work, and a job re-run is not a re-dispatch](./done/RFC-0.56-005-the-published-pages-remedy-cannot-work.md) — RFC-0.56-003's Item B until 2026-12-22; keeps **D5-D8** and acceptance criteria **5-8** — tracks 0.56 | 0.56.0 |
+| 0.56-006 | [An implemented RFC's evidence cannot be rewritten by the run that attests it](./done/RFC-0.56-006-an-implemented-rfcs-evidence-cannot-be-rewritten-by-the-run-it-attests.md) — tracks **E-170** (re-tracked from RFC-0.56-002) — tracks 0.56 | 0.56.0 |
+| 0.57-003 | [The list a page shows a reader is the list the parse reads](./done/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads.md) — closes **E-171** — tracks **0.56** (owner, 2026-12-23); written for the 0.57 line | 0.56.0 |
 
 ---
 
-## Accepted (accepted/) — 10 RFCs
+## Accepted (accepted/) — 2 RFCs
 
 **Two lines, accepted and awaiting implementation.** RFC-0.55-003 was accepted on 2026-12-05 and the three
 written for the 0.56 line on 2026-12-08, the day after `0.55.0` shipped; RFC-0.57-001 and -002 were accepted on
@@ -589,16 +597,8 @@ it ships in 0.56 for the same reason RFC-0.57-003 does — the tag it blocks is 
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
-| 0.55-003 | [The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner](./accepted/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot.md) | **0.56, its first line** (owner, 2026-12-05); written in the 0.55 line |
-| 0.56-001 | [One definition of a run's summary, and a run that declares what it ran against](./accepted/RFC-0.56-001-one-definition-of-a-runs-summary-and-a-run-that-declares-what-it-ran.md) | 0.56 |
-| 0.56-002 | [A citation a released record carries leads somewhere a reader can go](./accepted/RFC-0.56-002-a-citation-a-released-record-carries-leads-somewhere-a-reader-can-go.md) | 0.56 |
-| 0.56-003 | [The small items said plainly — an unread requirement, and a published remedy that cannot work](./accepted/RFC-0.56-003-the-small-items-said-plainly.md) — Item A; its Item B is now RFC-0.56-005 (Amendment 3) | 0.56 |
-| 0.56-004 | [A procedure document does not get to assert what happened](./accepted/RFC-0.56-004-a-procedure-document-does-not-get-to-assert-what-happened.md) — accepted as revised 2026-12-23 | 0.56 |
-| 0.56-005 | [The published Pages remedy cannot work, and a job re-run is not a re-dispatch](./accepted/RFC-0.56-005-the-published-pages-remedy-cannot-work.md) — RFC-0.56-003's Item B until 2026-12-22; keeps **D5-D8** and acceptance criteria **5-8** | 0.56 |
-| 0.56-006 | [An implemented RFC's evidence cannot be rewritten by the run that attests it](./accepted/RFC-0.56-006-an-implemented-rfcs-evidence-cannot-be-rewritten-by-the-run-it-attests.md) — tracks **E-170** (re-tracked from RFC-0.56-002) | 0.56 |
 | 0.57-001 | [The roadmap says where the project is going, and a check knows when it stopped saying](./accepted/RFC-0.57-001-the-roadmap-says-where-the-project-is-going-and-a-check-knows-when-it-stopped.md) | 0.57 |
 | 0.57-002 | [Every page that says how a mechanism behaves is read against the mechanism](./accepted/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism.md) | 0.57 |
-| 0.57-003 | [The list a page shows a reader is the list the parse reads](./accepted/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads.md) — closes **E-171** | **0.56** (owner, 2026-12-23); written for the 0.57 line |
 
 The 0.56 line's entry point for the implementation model is
 [RFC-0.55-003's handoff](./handoffs/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot/implementation-handoff.md);

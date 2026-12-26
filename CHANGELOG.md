@@ -5,6 +5,114 @@ Versions follow `MAJOR.MINOR.PATCH` semantics from v1.0.0 onward.
 
 ---
 
+## [0.56.0] — 2026-12-26 — The boot-control block carries a change into the next boot, and an Implemented RFC's evidence is no longer something a later run can rewrite
+
+**Eight RFCs.** RFC-0.55-003 (written in the 0.55 line, shipped here — E-163), RFC-0.56-001 to -006 and
+RFC-0.57-003 (written for 0.57 and pulled forward, because it closes **E-171**, which Gate 7 refuses a tag
+over) are Implemented; RFC-0.57-001 and -002 stay Accepted for 0.57. The errata register stands at **172
+entries, 166 closed, 6 accepted, 0 open**: **E-160, E-170, E-171, E-172** and **E-173** closed in this line
+(the last four were filed and closed within it), and the accepted count falls **7 → 6**. `v1-limitations.md`
+has **38 rows**, as at 0.55.0. `consistency-check` holds at **38 subchecks** (37 at 0.55.0, plus
+`procedure-exercised`); the ABI snapshot stands at **661** items with Added, Removed and Changed sig all 0 —
+643 at 0.55.0, the eighteen additive items arriving with RFC-0.55-003's stage 5 (the acknowledged health verdict)
+and its round 2, regenerated in that line, not at this cut.
+
+### The boot-control block carries a change into the next boot (RFC-0.55-003)
+
+RFC-0.55-001 made the boot read the block it writes. It deliberately did not make it *carry* anything: a try
+consumed, a confirmation or a rollback decided during a boot was gone at the next one.
+
+- **`bootctl` writes what it decides** — the whole block, at a raised generation, mirror A and then mirror B —
+  through a `CALL` on `storaged`. The order is the safety argument: a write cut short leaves A at *N* and B at
+  *N-1*, or A damaged and B intact, and selection recovers both with no operator action.
+- **`storaged` decides which sector a caller may write**, keyed on the image id the kernel attests: `bootctl`
+  may write LBA 1 and LBA 33 and nothing else, and an unlisted image writes nothing. **E-160 is closed with
+  it**: a session per sender, so a second client can no longer redirect a write in flight.
+- **The health verdict is acknowledged.** Its grant is a `CALL`, `service-manager` reads the reply, and a
+  verdict that arrives before `init`'s handover is held by `bootctl` and applied after it, not lost.
+- **Two more boot-control tiers** (`boot-control-interrupted-between`, `-interrupted-during`) boot the two
+  interruption points; the two-boot tier now asserts survival by what the first boot last wrote and not by the
+  generation being unchanged. Six profiles became eight.
+
+**What this does not do:** it does not write a destruction record or give the image authority to destroy a
+store (ADR-0.55-001 stands), and it does not repair a block.
+
+### One definition of a run's summary (RFC-0.56-001)
+
+`test-all` wrote its summary with a hand-rolled JSON writer and `trust-report` read it by matching substrings
+of a row. There is now one declared type, written and read through `serde_json` — **no package was added to
+`Cargo.lock`**. The summary declares the **set** of tiers it planned, the reader compares that set with the
+rows the run produced and with the tree being released, and **names the difference** instead of citing a count.
+A run from an older tier set is reported as evidence from an older tier set; the schema carries a version and
+an unknown one is refused by name; a summary from before the schema is never cited as a full run.
+
+### A citation a released record carries leads somewhere a reader can go (RFC-0.56-002)
+
+- **Cut reviews are published in the tree** at `releases/reviews/<version>-<round>.md`, committed at the cut.
+  `cut-review` resolves the path from `0.56.0`, says which case it saw, and fails a record that names a path
+  the tree does not contain without stating why. `0.55.0` is not rewritten.
+- **`releases/trust-report.txt` §6 cites what it publishes**: the summary of the run it names is promoted into
+  the tree, with a provenance file, as a deliberate act — there is no path to it from `test-all`.
+
+### An Implemented RFC's evidence cannot be rewritten by the run that attests it (RFC-0.56-006, E-170)
+
+A `marker:` citation named a line of `tests/qemu/artifacts/<profile>/expected-markers.txt`, which `test-all`
+rewrites in place, so a later line's routine re-record falsified a released RFC and the only repair was an edit
+to a released document. **Forty `marker:` citations in `Implemented` RFCs became `evidence:` citations of a log
+promoted under `tests/evidence/`**, each a line of the log with its provenance; `rfc-evidence` now reports
+**marker 0, evidence 49** across the RFCs it reads. The kind is retired *from a status*, not from the language:
+an `Accepted` RFC still cites `marker:`, and `rfc promote` and `rfc-evidence` refuse it in an `Implemented` one
+by one predicate, naming each citation and printing the `evidence promote` command that fixes it. A citation
+whose log ran a profile the tree no longer has is red.
+
+### A release record is held to the evidence its own handoff requires (RFC-0.56-003, Item A)
+
+`release-handoff.md` §4 lists thirteen things a record carries; item 9, the clean-clone check, had no
+instrument and nine records omitted it. From **`0.56.0`** a record carries a `## Required evidence` table, one
+row per item, whose third cell says where the evidence is or why there is none; the list is read **from the
+document**, not typed into the checker; the floor is written; an omission is an exemption with a reason and it
+goes stale. (Item B of this RFC is RFC-0.56-005.)
+
+### A procedure document does not get to assert what happened (RFC-0.56-004)
+
+`release-checklist.md` said an archive attach *"is exercised for the first time at the 0.48.0 cut"* for seven
+releases while every one of them carried 0 assets. The checklist's numbered steps are now a table keyed by
+release saying what has been exercised: a row says `never`, or names a release and cites a heading, in that
+release's own record, that carries the step's id. The new **`procedure-exercised`** subcheck holds it (17 steps, each with a row; floor `1.0.0`).
+It reads no fixed string.
+
+### The published Pages remedy can work (RFC-0.56-005, E-172)
+
+`v1-limitations.md` told a cutter to *"re-run the job"* after a failed Pages deploy. A job re-run is another
+attempt of the same run and fails with *Multiple artifacts named `github-pages`*; following it at the 0.55.0
+cut produced a second failure. The row now names two signatures, the mechanism that was verified, and the
+remedy that works (a re-dispatch), and `ci-pages` refuses the condition by name before `deploy-pages` can be
+confused with it.
+
+### The list a page shows a reader is the list the parse reads (RFC-0.57-003, E-171)
+
+The parse that holds every record to section 4's items read the list from prose and guarded it with three
+spellings, so `(14) …`, `#14 …`, a table row and `Item 14: …` were each read as nothing. After the first
+item, every non-blank line of section 4 is now `N. ` at the margin or is indented to the open item's content
+column — one comparison, no list of spellings — and the marker takes exactly one space, so the column is the
+renderer's. Four false refusals are accepted by design and named in the refusal: `---`, a fenced block, a note
+between two items, and a wrapped line indented short of its item. Section 4's trailing notes moved under
+`## 4.1`. **The rule is this project's reading of how the page renders, with no Markdown parser behind it.**
+
+### Found on the way
+
+**E-173:** `dependency-advisories` failed on 41 consecutive completed `ci` runs from the first push after the
+0.55.0 tag, and nobody read it. Three RustSec advisories against `serde_json 1.0.150`, in host tooling only;
+`serde_json` is now **1.0.157**. The local gates do not include that job.
+
+### At the cut
+
+The version bump moved **10** prebuilts (`fjell-bootctl`, `-devmgr`, `-diagnosticsd`, `-driver-virtio-net`,
+`-fleetd`, `-init`, `-sample-service`, `-semantic-stream`, `-service-manager`, `-storaged`); the repro baseline
+diff is exactly those 10 lines, and the pre-bump commit built in a scratch worktree reproduced its own prebuilts
+with 0 differences. `README.md`'s `done/` count and anchored `../../accepted/` links in two handoffs needed the
+repair `rfc promote` does not make, as at 0.55.0.
+
 ## [0.55.0] — 2026-12-07 — The boot reads the boot-control block before it writes one, and the cut stops being a thing the repository assigns
 
 **Four RFCs, and a line that ends by removing the repository's own statement of who performs the cut.**

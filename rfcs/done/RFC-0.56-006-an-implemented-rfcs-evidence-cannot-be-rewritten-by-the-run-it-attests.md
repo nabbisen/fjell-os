@@ -1,6 +1,6 @@
 # RFC-0.56-006: An implemented RFC's evidence cannot be rewritten by the run that attests it
 
-**Status:** Accepted — accepted 2026-12-23
+**Status:** Implemented (0.56.0) — accepted 2026-12-23
 **Milestone:** 0.56
 **Ships in:** 0.56
 **Written:** 2026-12-23, in the 0.56 line, before the 0.56.0 cut, at `fb57a22`
