@@ -1,0 +1,392 @@
+{
+  "schema_version": 1,
+  "run": "20261226-033959",
+  "planned": [
+    "01-host-lib",
+    "01b-host-bins",
+    "02-proptest",
+    "03-unsafe-audit",
+    "03c-mmio-audit",
+    "03b-repro-check",
+    "04-qemu-smoke-m8",
+    "04-qemu-smoke-v0_4-net",
+    "04-qemu-smoke-v0_5-platform",
+    "04-qemu-smoke-v0_7-sync",
+    "05-qemu-neg-audit",
+    "05-qemu-neg-boot-control",
+    "05-qemu-neg-boot-control-damaged",
+    "05-qemu-neg-boot-control-interrupted-between",
+    "05-qemu-neg-boot-control-interrupted-during",
+    "05-qemu-neg-boot-control-only-a",
+    "05-qemu-neg-boot-control-only-b",
+    "05-qemu-neg-boot-control-stale",
+    "05-qemu-neg-boot-control-unusable",
+    "05-qemu-neg-capability",
+    "05-qemu-neg-dma",
+    "05-qemu-neg-harness",
+    "05-qemu-neg-health-fail",
+    "05-qemu-neg-ipc",
+    "05-qemu-neg-measurement",
+    "05-qemu-neg-mmio",
+    "05-qemu-neg-mmio-unmap",
+    "05-qemu-neg-net",
+    "05-qemu-neg-net-absent",
+    "05-qemu-neg-policy",
+    "05-qemu-neg-reboot",
+    "05-qemu-neg-reboot-again",
+    "05-qemu-neg-remote-diag",
+    "05-qemu-neg-semantic",
+    "05-qemu-neg-semantic-absent",
+    "05-qemu-neg-semantic-braille",
+    "05-qemu-neg-semantic-crash",
+    "05-qemu-neg-semantic-liar",
+    "05-qemu-neg-store",
+    "05-qemu-neg-store-refused",
+    "05-qemu-neg-store-tail",
+    "05-qemu-neg-svc",
+    "05-qemu-neg-task-lifecycle",
+    "05-qemu-neg-transport-order",
+    "05-qemu-neg-uart-rx",
+    "05-qemu-neg-uart-rx-unbound",
+    "05-qemu-neg-upgrade",
+    "05-qemu-neg-user-copy"
+  ],
+  "rows": [
+    {
+      "id": "01-host-lib",
+      "label": "Host library tests",
+      "passed": true,
+      "duration_ms": 1149,
+      "log": "tests/runs/20261226-033959/01-host-lib.log"
+    },
+    {
+      "id": "01b-host-bins",
+      "label": "Host bin/integration tests",
+      "passed": true,
+      "duration_ms": 3979,
+      "log": "tests/runs/20261226-033959/01b-host-bins.log"
+    },
+    {
+      "id": "02-proptest",
+      "label": "Property tests (proptest)",
+      "passed": true,
+      "duration_ms": 84,
+      "log": "tests/runs/20261226-033959/02-proptest.log"
+    },
+    {
+      "id": "03-unsafe-audit",
+      "label": "Unsafe site audit",
+      "passed": true,
+      "duration_ms": 267,
+      "log": "tests/runs/20261226-033959/03-unsafe-audit.log"
+    },
+    {
+      "id": "03c-mmio-audit",
+      "label": "MMIO ordering audit",
+      "passed": true,
+      "duration_ms": 78,
+      "log": "tests/runs/20261226-033959/03c-mmio-audit.log"
+    },
+    {
+      "id": "03b-repro-check",
+      "label": "Reproducible build (skip-build)",
+      "passed": true,
+      "duration_ms": 32,
+      "log": "tests/runs/20261226-033959/03b-repro-check.log"
+    },
+    {
+      "id": "04-qemu-smoke-m8",
+      "label": "QEMU smoke: m8",
+      "passed": true,
+      "duration_ms": 61291,
+      "log": "tests/runs/20261226-033959/04-qemu-smoke-m8.log"
+    },
+    {
+      "id": "04-qemu-smoke-v0_4-net",
+      "label": "QEMU smoke: v0.4-net",
+      "passed": true,
+      "duration_ms": 61305,
+      "log": "tests/runs/20261226-033959/04-qemu-smoke-v0_4-net.log"
+    },
+    {
+      "id": "04-qemu-smoke-v0_5-platform",
+      "label": "QEMU smoke: v0.5-platform",
+      "passed": true,
+      "duration_ms": 61234,
+      "log": "tests/runs/20261226-033959/04-qemu-smoke-v0_5-platform.log"
+    },
+    {
+      "id": "04-qemu-smoke-v0_7-sync",
+      "label": "QEMU smoke: v0.7-sync",
+      "passed": true,
+      "duration_ms": 61310,
+      "log": "tests/runs/20261226-033959/04-qemu-smoke-v0_7-sync.log"
+    },
+    {
+      "id": "05-qemu-neg-audit",
+      "label": "QEMU negative: audit",
+      "passed": true,
+      "duration_ms": 90129,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-audit.log"
+    },
+    {
+      "id": "05-qemu-neg-boot-control",
+      "label": "QEMU negative: boot-control",
+      "passed": true,
+      "duration_ms": 60165,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-boot-control.log"
+    },
+    {
+      "id": "05-qemu-neg-boot-control-damaged",
+      "label": "QEMU negative: boot-control-damaged",
+      "passed": true,
+      "duration_ms": 60116,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-boot-control-damaged.log"
+    },
+    {
+      "id": "05-qemu-neg-boot-control-interrupted-between",
+      "label": "QEMU negative: boot-control-interrupted-between",
+      "passed": true,
+      "duration_ms": 60115,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-boot-control-interrupted-between.log"
+    },
+    {
+      "id": "05-qemu-neg-boot-control-interrupted-during",
+      "label": "QEMU negative: boot-control-interrupted-during",
+      "passed": true,
+      "duration_ms": 60106,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-boot-control-interrupted-during.log"
+    },
+    {
+      "id": "05-qemu-neg-boot-control-only-a",
+      "label": "QEMU negative: boot-control-only-a",
+      "passed": true,
+      "duration_ms": 60089,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-boot-control-only-a.log"
+    },
+    {
+      "id": "05-qemu-neg-boot-control-only-b",
+      "label": "QEMU negative: boot-control-only-b",
+      "passed": true,
+      "duration_ms": 60099,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-boot-control-only-b.log"
+    },
+    {
+      "id": "05-qemu-neg-boot-control-stale",
+      "label": "QEMU negative: boot-control-stale",
+      "passed": true,
+      "duration_ms": 60101,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-boot-control-stale.log"
+    },
+    {
+      "id": "05-qemu-neg-boot-control-unusable",
+      "label": "QEMU negative: boot-control-unusable",
+      "passed": true,
+      "duration_ms": 60087,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-boot-control-unusable.log"
+    },
+    {
+      "id": "05-qemu-neg-capability",
+      "label": "QEMU negative: capability",
+      "passed": true,
+      "duration_ms": 90125,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-capability.log"
+    },
+    {
+      "id": "05-qemu-neg-dma",
+      "label": "QEMU negative: dma",
+      "passed": true,
+      "duration_ms": 60113,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-dma.log"
+    },
+    {
+      "id": "05-qemu-neg-harness",
+      "label": "QEMU negative: harness",
+      "passed": true,
+      "duration_ms": 60107,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-harness.log"
+    },
+    {
+      "id": "05-qemu-neg-health-fail",
+      "label": "QEMU negative: health-fail",
+      "passed": true,
+      "duration_ms": 60140,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-health-fail.log"
+    },
+    {
+      "id": "05-qemu-neg-ipc",
+      "label": "QEMU negative: ipc",
+      "passed": true,
+      "duration_ms": 90202,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-ipc.log"
+    },
+    {
+      "id": "05-qemu-neg-measurement",
+      "label": "QEMU negative: measurement",
+      "passed": true,
+      "duration_ms": 60195,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-measurement.log"
+    },
+    {
+      "id": "05-qemu-neg-mmio",
+      "label": "QEMU negative: mmio",
+      "passed": true,
+      "duration_ms": 60136,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-mmio.log"
+    },
+    {
+      "id": "05-qemu-neg-mmio-unmap",
+      "label": "QEMU negative: mmio-unmap",
+      "passed": true,
+      "duration_ms": 60157,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-mmio-unmap.log"
+    },
+    {
+      "id": "05-qemu-neg-net",
+      "label": "QEMU negative: net",
+      "passed": true,
+      "duration_ms": 60165,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-net.log"
+    },
+    {
+      "id": "05-qemu-neg-net-absent",
+      "label": "QEMU negative: net-absent",
+      "passed": true,
+      "duration_ms": 60180,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-net-absent.log"
+    },
+    {
+      "id": "05-qemu-neg-policy",
+      "label": "QEMU negative: policy",
+      "passed": true,
+      "duration_ms": 90169,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-policy.log"
+    },
+    {
+      "id": "05-qemu-neg-reboot",
+      "label": "QEMU negative: reboot (ends by machine reset)",
+      "passed": true,
+      "duration_ms": 3957,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-reboot.log"
+    },
+    {
+      "id": "05-qemu-neg-reboot-again",
+      "label": "QEMU negative: reboot-again",
+      "passed": true,
+      "duration_ms": 60235,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-reboot-again.log"
+    },
+    {
+      "id": "05-qemu-neg-remote-diag",
+      "label": "QEMU negative: remote-diag",
+      "passed": true,
+      "duration_ms": 60174,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-remote-diag.log"
+    },
+    {
+      "id": "05-qemu-neg-semantic",
+      "label": "QEMU negative: semantic",
+      "passed": true,
+      "duration_ms": 60164,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-semantic.log"
+    },
+    {
+      "id": "05-qemu-neg-semantic-absent",
+      "label": "QEMU negative: semantic-absent",
+      "passed": true,
+      "duration_ms": 60135,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-semantic-absent.log"
+    },
+    {
+      "id": "05-qemu-neg-semantic-braille",
+      "label": "QEMU negative: semantic-braille",
+      "passed": true,
+      "duration_ms": 60136,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-semantic-braille.log"
+    },
+    {
+      "id": "05-qemu-neg-semantic-crash",
+      "label": "QEMU negative: semantic-crash",
+      "passed": true,
+      "duration_ms": 60117,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-semantic-crash.log"
+    },
+    {
+      "id": "05-qemu-neg-semantic-liar",
+      "label": "QEMU negative: semantic-liar",
+      "passed": true,
+      "duration_ms": 60101,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-semantic-liar.log"
+    },
+    {
+      "id": "05-qemu-neg-store",
+      "label": "QEMU negative: store",
+      "passed": true,
+      "duration_ms": 60102,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-store.log"
+    },
+    {
+      "id": "05-qemu-neg-store-refused",
+      "label": "QEMU negative: store-refused",
+      "passed": true,
+      "duration_ms": 60090,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-store-refused.log"
+    },
+    {
+      "id": "05-qemu-neg-store-tail",
+      "label": "QEMU negative: store-tail",
+      "passed": true,
+      "duration_ms": 60086,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-store-tail.log"
+    },
+    {
+      "id": "05-qemu-neg-svc",
+      "label": "QEMU negative: svc",
+      "passed": true,
+      "duration_ms": 90080,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-svc.log"
+    },
+    {
+      "id": "05-qemu-neg-task-lifecycle",
+      "label": "QEMU negative: task-lifecycle",
+      "passed": true,
+      "duration_ms": 90123,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-task-lifecycle.log"
+    },
+    {
+      "id": "05-qemu-neg-transport-order",
+      "label": "QEMU negative: transport-order",
+      "passed": true,
+      "duration_ms": 90100,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-transport-order.log"
+    },
+    {
+      "id": "05-qemu-neg-uart-rx",
+      "label": "QEMU negative: uart-rx",
+      "passed": true,
+      "duration_ms": 60085,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-uart-rx.log"
+    },
+    {
+      "id": "05-qemu-neg-uart-rx-unbound",
+      "label": "QEMU negative: uart-rx-unbound",
+      "passed": true,
+      "duration_ms": 60080,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-uart-rx-unbound.log"
+    },
+    {
+      "id": "05-qemu-neg-upgrade",
+      "label": "QEMU negative: upgrade",
+      "passed": true,
+      "duration_ms": 60103,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-upgrade.log"
+    },
+    {
+      "id": "05-qemu-neg-user-copy",
+      "label": "QEMU negative: user-copy",
+      "passed": true,
+      "duration_ms": 60081,
+      "log": "tests/runs/20261226-033959/05-qemu-neg-user-copy.log"
+    }
+  ]
+}

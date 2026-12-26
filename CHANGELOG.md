@@ -9,7 +9,10 @@ Versions follow `MAJOR.MINOR.PATCH` semantics from v1.0.0 onward.
 
 **Eight RFCs.** RFC-0.55-003 (written in the 0.55 line, shipped here — E-163), RFC-0.56-001 to -006 and
 RFC-0.57-003 (written for 0.57 and pulled forward, because it closes **E-171**, which Gate 7 refuses a tag
-over) are Implemented; RFC-0.57-001 and -002 stay Accepted for 0.57. The errata register stands at **172
+over) are Implemented; RFC-0.57-001 and -002 stay Accepted for 0.57. `cargo xtask test-all` reports **48
+tiers: 48 PASS, 0 FAIL, 0 SKIP, 0 NOT-GATED**, run `20261226-033959` on commit `fa66868` — two more tiers than
+0.55.0's 46, both the boot-control profiles below — and host tests rise from 1331 / 2065 to **1410 / 2200**. The
+errata register stands at **172
 entries, 166 closed, 6 accepted, 0 open**: **E-160, E-170, E-171, E-172** and **E-173** closed in this line
 (the last four were filed and closed within it), and the accepted count falls **7 → 6**. `v1-limitations.md`
 has **38 rows**, as at 0.55.0. `consistency-check` holds at **38 subchecks** (37 at 0.55.0, plus

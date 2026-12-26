@@ -1,8 +1,8 @@
 ═══════════════════════════════════════════════════════════════
                     FJELL OS TRUST REPORT
 ═══════════════════════════════════════════════════════════════
-Generated : 2026-12-07 00:48:25 UTC
-Version   : 0.55.0
+Generated : 2026-12-26 04:25:18 UTC
+Version   : 0.56.0
 Mode      : full
 Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-linux-gnu / LLVM 23.1.5
 
@@ -31,11 +31,11 @@ Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   Service binaries in prebuilt/: 33
-    fjell-init.bin (49480 bytes)
+    fjell-init.bin (49712 bytes)
     fjell-configd.bin (464 bytes)
     fjell-cap-broker.bin (3544 bytes)
     fjell-auditd.bin (3684 bytes)
-    fjell-service-manager.bin (6192 bytes)
+    fjell-service-manager.bin (7096 bytes)
     fjell-sample-service.bin (7224 bytes)
     fjell-neg-test.bin (26272 bytes)
     fjell-svc-timeout.bin (1828 bytes)
@@ -44,8 +44,8 @@ Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-
     fjell-proxy-text.bin (13648 bytes)
     fjell-devmgr.bin (5079 bytes)
     fjell-driver-virtio-blk.bin (54 bytes)
-    fjell-storaged.bin (5208 bytes)
-    fjell-bootctl.bin (12680 bytes)
+    fjell-storaged.bin (5744 bytes)
+    fjell-bootctl.bin (16200 bytes)
     fjell-upgraded.bin (4606 bytes)
     fjell-powerd.bin (134 bytes)
     fjell-verifyd.bin (3872 bytes)
@@ -88,11 +88,14 @@ Toolchain : 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-
 §6. CI EVIDENCE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  Latest full test-all run: 20261206-152218
-  Coverage (read from that run's summary.json): all 46 tiers gated -- 46 passed, 0 failed, 0 not gated
+  Latest full test-all run: 20261226-033959
+  Comparison performed: the run's declared tier set (48 ids) equals the ids its rows carry and equals this tree's planned set; no row is a skip
+  Coverage (read from that run's summary.json, schema 1): all 48 tiers ran -- 48 passed, 0 failed, 0 not release-gated
+  The newest run directory, 20261226-042500, is not cited: 42 tier(s) did not run: 04-qemu-smoke-m8, 04-qemu-smoke-v0_4-net, 04-qemu-smoke-v0_5-platform, 04-qemu-smoke-v0_7-sync, 05-qemu-neg-audit, 05-qemu-neg-boot-control, and 36 more
+  Published copy: tests/evidence/test-all/20261226-033959.summary.json (provenance: tests/evidence/test-all/20261226-033959.provenance.txt; commit fa6686854d4749c456257749bf1c28304f59119e, tree clean at run time)
 
   Live host test count:
-    Host tests   : 1331 passed, 0 failed, 65 target(s)  [PASS]
+    Host tests   : 1410 passed, 0 failed, 65 target(s)  [PASS]
     Proptest     : 10 properties × 1000 cases
-    QEMU smoke   : see last test-all run for live verdicts
+    QEMU smoke   : 4 smoke tiers, 4 passed, 0 failed (run 20261226-033959, from the published copy above)
 
