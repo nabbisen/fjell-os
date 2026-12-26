@@ -12,17 +12,18 @@
 //!   scratch handoff, because a count typed into a checker is the E-125 shape. No title is typed either: the failure text quotes the item's own first line.
 //! * **The criterion the parse is held to (RFC-0.57-003 D1): the items it reads are exactly the lines a reader of the published page counts as numbered
 //!   items.** Three clauses serve it, and none is a list of spellings, because a list of spellings is never finished:
-//!   1. *The margin is reserved.* From the first `N. ` line to the end of the section a non-blank line at column 0 that is not `N. ` is a refusal,
-//!      whatever it looks like. The intro before the first item, and the notes under `## 4.1` (the heading the section ends at), are outside it.
-//!   2. *An item-shaped line is judged against the open item's content column.* The parse carries one integer, the width of the open item's own marker
-//!      (3 for items 1-9, 4 for 10-13 -- never a constant). A digit, a list marker or a bold number indented at or beyond it is the item's own continuation or
-//!      nested list: the renderer and the parse agree. Indented below it, it is refused, because whether a reader counts it as one more item cannot be known
-//!      from the line. Any other indented line is prose and is never judged.
-//!   3. *There is no standalone rule for `N) `.* A `12) x` is refused at the margin because anything is, and judged by its column when indented -- as the
+//!   1. *One comparison, no shape.* From the first `N. ` line to the end of the section (the heading `## 4.1` ends it) every non-blank line is **either**
+//!      `N. ` at column 0 **or** indented to at least the open item's content column. Anything else is refused, whatever it looks like (RFC-0.57-003
+//!      D3b). The margin is the case where the indent is 0. The intro before the first item, and the notes under `## 4.1`, are outside the region.
+//!   2. *The column is carried, never typed.* The parse keeps one integer, the width of the open item's own marker (3 for items 1-9, 4 for 10-13).
+//!      **An item's marker is followed by exactly one space** and a second is refused, so `digits + 2` is the renderer's column exactly and nothing
+//!      has to be computed around it. A line indented at or beyond the column is the item's own continuation or nested list: the renderer and the parse agree.
+//!   3. *There is no standalone rule for `N) ` and no shape test.* A `12) x` is refused at the margin because anything is, and judged by its column when indented -- as the
 //!      real document's `    12).** At the cut, by` requires.
 //!
-//!   Three **false refusals** are accepted by design -- a thematic break (`---`), a fenced code block and a note written between two items at the margin --
-//!   and the refusal says where each goes. **Not covered:** that this is how the renderer reads the page (it is this project's reading, with no Markdown
+//!   Four **false refusals** are accepted by design -- a thematic break (`---`), a fenced code block, a note written between two items at the margin, and a
+//!   wrapped line indented short of its item with no blank line before it (which the renderer would join to the item) -- and the refusal says where each goes.
+//!   **Not covered:** that this is how the renderer reads the page (it is this project's reading, with no Markdown
 //!   parser behind it: the checker has no third-party dependency), and that the items are the right ones.
 //! * **A parse that finds nothing refuses.** This is the first parser of `release-handoff.md`; one that returned an empty list would hold every
 //!   record to zero items and pass. So the parse **fails** -- with the reason -- when the section is absent or appears twice, has no numbered item,
@@ -81,19 +82,24 @@ pub fn items_of_handoff(handoff: &str) -> Result<BTreeMap<u32, String>, String> 
             break;
         }
         if let Some((n, rest)) = numbered_at_margin(line) {
+            // exactly one space after the dot (D3b): then `digits + 2` IS the renderer's content column, and nothing has to be computed
+            if rest.starts_with(char::is_whitespace) {
+                return Err(spacing_refusal(line));
+            }
             seen.push(n);
             column = line.len() - rest.len();
             items.entry(n).or_insert_with(|| first_line(rest));
-        } else if seen.is_empty() {
-            // the intro, before the first item, is outside the region
-        } else if is_margin_content(line) {
-            return Err(margin_refusal(line, seen.len() as u32 + 1));
-        } else if is_item_shaped(line.trim_start()) && indent_width(line) < column {
-            return Err(column_refusal(
-                line,
-                *seen.last().expect("an item is open"),
-                column,
-            ));
+        } else if seen.is_empty() || line.trim().is_empty() {
+            // the intro, before the first item, is outside the region; a blank line separates paragraphs and is not content
+        } else if indent_width(line) < column {
+            // D3b, the whole rule: after the first item every non-blank line is `N. ` at column 0 or is indented to the open item's content column.
+            // No shape of the line is consulted, so there is no list of spellings to finish. The margin is the case where the indent is 0.
+            let open = *seen.last().expect("an item is open");
+            return Err(if indent_width(line) == 0 {
+                margin_refusal(line, seen.len() as u32 + 1)
+            } else {
+                column_refusal(line, open, column)
+            });
         }
     }
     if seen.is_empty() {
@@ -118,21 +124,6 @@ fn numbered_at_margin(line: &str) -> Option<(u32, &str)> {
     Some((line[..digits].parse().ok()?, rest))
 }
 
-/// A line that stands at the left margin with something on it. Blank lines separate paragraphs and are not content; a line with leading
-/// whitespace is inside whatever item is open (D3 judges it).
-fn is_margin_content(line: &str) -> bool {
-    !line.is_empty() && !line.starts_with(char::is_whitespace)
-}
-
-/// What a reader of the page could take for the start of an item (the shapes D2's enumeration named, now used **only** to decide whether an *indented* line
-/// needs its column judged): a digit, a list marker, or a bold number. Any other indented line is prose and is never judged (D3).
-fn is_item_shaped(t: &str) -> bool {
-    t.starts_with(|c: char| c.is_ascii_digit())
-        || ["- ", "* ", "+ "].iter().any(|m| t.starts_with(m))
-        || t.strip_prefix("**")
-            .is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()))
-}
-
 /// The width of a line's leading whitespace in columns, a tab advancing to the next multiple of four (how the renderer reads it).
 fn indent_width(line: &str) -> usize {
     let mut w = 0;
@@ -147,15 +138,26 @@ fn indent_width(line: &str) -> usize {
     w
 }
 
-/// The refusal of D3: an item-shaped line indented *below* the open item's content column. The renderer puts it outside that item, and whether a reader then
-/// counts it as one more item of the list cannot be known from the line.
+/// The refusal of D3b for an indented line: indented *below* the open item's content column. The renderer puts it outside that item, so the page shows it
+/// beside the list, and whether a reader then counts it as one more item cannot be known from the line.
 fn column_refusal(line: &str, item: u32, column: usize) -> String {
     format!(
-        "release-handoff.md section 4 has an item-shaped line indented {} column(s) ({:?}), below item {item}'s content column {column} -- the renderer puts it outside item {item}, and whether a reader of the published page counts it as one more item \
-         cannot be known from the line, so an item written so would be silently left out of the population and every record held to fewer. \
-         Write it `N. ` at the margin if it is an item, indent it to column {column} or beyond if it is part of item {item}, or put it below the list under the `## 4.1` heading if it is a note",
+        "release-handoff.md section 4 has a line indented {} column(s) ({:?}), below item {item}'s content column {column} -- after the first item every line is `N. ` at the margin or is indented to the open item's content column, \
+         because the renderer puts a line short of it outside item {item}, and whether a reader of the published page counts it as one more item cannot be known from the line, so an item written so would be silently left out of the population and every record held to fewer. \
+         Write it `N. ` at the margin if it is an item, indent it to column {column} or beyond if it is part of item {item}, or put it below the list under the `## 4.1` heading if it is a note. \
+         (This also refuses, by design, a wrapped line indented short of its item with no blank line before it, which the renderer would join to the item: indent it.)",
         indent_width(line),
         line.trim_start().chars().take(60).collect::<String>()
+    )
+}
+
+/// The refusal of a marker followed by more than one space (D3b): `1.  text` has a content column the page measures from the text, not from the marker, so the
+/// one form allowed is the one where the marker's width is the column.
+fn spacing_refusal(line: &str) -> String {
+    format!(
+        "release-handoff.md section 4 has an item whose marker is followed by more than one space ({:?}) -- write exactly one space after the dot (`N. text`): the renderer measures a \
+         line's content column from the first character of the text, so with two spaces a sub-bullet indented to the marker's width would sit outside the item on the page and inside it for this parse",
+        line.chars().take(60).collect::<String>()
     )
 }
 
@@ -336,15 +338,21 @@ mod tests {
         handoff_with(n, "")
     }
 
+    /// One fixture item: its first line and a continuation **indented to the item's own content column** (3 for items 1-9, 4 for 10-13 -- derived from the
+    /// marker's width, never typed). The fixture used to indent every continuation three spaces, which is short of the column for items 10-13 (RFC-0.57-003
+    /// Amendment 1: the fixture was wrong, not the rule).
+    fn item_text(i: u32) -> String {
+        let pad = " ".repeat(i.to_string().len() + 2);
+        format!("{i}. The **item {i}** text\n{pad}continued, indented.\n")
+    }
+
     /// The same, with `after_items` spliced in immediately after the last item and still inside section 4's list region.
     fn handoff_with(n: u32, after_items: &str) -> String {
         let mut s = String::from(
             "# h\n\n1. not section four\n\n## 4. Required evidence\n\nThe record carries:\n\n",
         );
         for i in 1..=n {
-            s.push_str(&format!(
-                "{i}. The **item {i}** text\n   continued, indented.\n"
-            ));
+            s.push_str(&item_text(i));
         }
         s.push_str(after_items);
         s.push_str("\n## 4.1 How a record anchors them\n\nprose\n\n## 5. Prohibited\n\n1. also not section four\n");
@@ -420,10 +428,7 @@ mod tests {
     #[test]
     fn a_three_space_sub_bullet_is_inside_item_nine_and_outside_item_thirteen() {
         let line = "   - a sub-bullet\n";
-        let under_9 = handoff(13).replace(
-            "9. The **item 9** text\n   continued, indented.\n",
-            &format!("9. The **item 9** text\n   continued, indented.\n{line}"),
-        );
+        let under_9 = handoff(13).replace(&item_text(9), &format!("{}{line}", item_text(9)));
         assert_ne!(under_9, handoff(13), "the line was placed");
         assert_eq!(
             items_of_handoff(&under_9).unwrap().len(),
@@ -437,10 +442,7 @@ mod tests {
         );
         // and the same line under item 10, 11, 12 -- the other two-digit markers -- is red there too
         for n in [10, 11, 12] {
-            let under = handoff(13).replace(
-                &format!("{n}. The **item {n}** text\n   continued, indented.\n"),
-                &format!("{n}. The **item {n}** text\n   continued, indented.\n{line}"),
-            );
+            let under = handoff(13).replace(&item_text(n), &format!("{}{line}", item_text(n)));
             let e = items_of_handoff(&under).unwrap_err();
             assert!(e.contains(&format!("item {n}")), "item {n}: {e}");
         }
@@ -454,7 +456,7 @@ mod tests {
             let column = item.to_string().len() + 2;
             for (indent, ok) in [(column - 1, false), (column, true), (column + 1, true)] {
                 let line = format!("{}- a sub-bullet\n", " ".repeat(indent));
-                let marker = format!("{item}. The **item {item}** text\n   continued, indented.\n");
+                let marker = item_text(item);
                 let h = handoff(13).replace(&marker, &format!("{marker}{line}"));
                 let r = items_of_handoff(&h);
                 assert_eq!(
@@ -590,61 +592,116 @@ mod tests {
         assert!(items_of_handoff(&handoff(13)).is_ok());
     }
 
-    /// **D2, criterion 1: the margin is reserved, with no list of spellings.** From the first `N. ` item to the end of the section a non-blank line at column 0
-    /// that is not `N. ` is a refusal *whatever it looks like*. One row per spelling the RFC measured; the first four are green under the enumeration this
-    /// replaced (`(14) ...`, `#14 ...`, a table row and `Item 14: ...` each left `release-records` printing "13 items"), so each is a behaviour change and not
-    /// a restatement. Every refusal quotes the line and names the three remedies. The rows that fail to be refused are collected and named, so a red run says which.
+    /// **Criterion 1 and 10 (D3b): one comparison, no shape.** After the first item every non-blank line is `N. ` at column 0 or is indented to the open
+    /// item's content column; anything else is refused *whatever it looks like*. One row per spelling the RFC measured -- `(14) ...`, `#14 ...`, a table row,
+    /// `Item 14: ...` (green under the enumerations this replaced), `---`, a plain note -- each at **margin, one space and three spaces**, with and without a
+    /// blank line before it (the real document's shape is with), each refusal quoting the line and naming the remedies. Item 13's column is 4, so
+    /// each at **column 4** is GREEN and the document still parses to 13. The rows left unrefused are collected and named, so a red run says which.
     #[test]
-    fn a_margin_line_after_the_first_item_that_is_not_an_item_is_refused_whatever_it_looks_like() {
-        let rows: [(&str, &str); 8] = [
+    fn a_line_short_of_the_open_items_column_is_refused_whatever_it_looks_like() {
+        let lines = [
             ("parenthesised number", "(14) A fourteenth item."),
             ("hash number", "#14 A fourteenth item."),
             ("table row", "| 14 | A fourteenth item. |"),
             ("`Item N:` label", "Item 14: A fourteenth item."),
             ("thematic break", "---"),
-            (
-                "a plain margin paragraph after item 13",
-                "A note that belongs under 4.1.",
-            ),
+            ("a plain note", "A note that belongs under 4.1."),
             // D3a: `N) ` is refused at the margin because *anything* is, not because of a rule about `)` (criterion 8)
-            (
-                "`N) ` at the margin",
-                "12) A twelfth, written with a bracket.",
-            ),
-            // D3: item-shaped and indented BELOW item 13's content column (4)
-            (
-                "an item-shaped line indented below the open item's column",
-                "   - a sub-bullet",
-            ),
+            ("`N) `", "12) A twelfth, written with a bracket."),
+            ("a sub-bullet", "- a sub-bullet"),
         ];
         let mut not_refused = Vec::new();
-        for (what, line) in rows {
-            match items_of_handoff(&handoff_with(13, &format!("{line}\n"))) {
-                Err(e) => {
-                    assert!(
-                        e.contains(line.trim_start()),
-                        "{what}: the refusal must quote the offending line: {e}"
+        let mut asked = 0;
+        for (what, line) in lines {
+            for indent in [0usize, 1, 3] {
+                for blank_before in [true, false] {
+                    asked += 1;
+                    let placed = format!(
+                        "{}{}{line}\n",
+                        if blank_before { "\n" } else { "" },
+                        " ".repeat(indent)
                     );
-                    for remedy in [
-                        "Write it `N. ` at the margin",
-                        "indent it",
-                        "below the list under the `## 4.1` heading",
-                    ] {
-                        assert!(
-                            e.contains(remedy),
-                            "{what}: the refusal must name the remedy {remedy:?}: {e}"
-                        );
+                    match items_of_handoff(&handoff_with(13, &placed)) {
+                        Err(e) => {
+                            assert!(
+                                e.contains(line),
+                                "{what} at {indent}: the refusal must quote the offending line: {e}"
+                            );
+                            for remedy in ["Write it `N. ` at the margin", "indent it", "below the list under the `## 4.1` heading"] {
+                                assert!(e.contains(remedy), "{what} at {indent}: the refusal must name the remedy {remedy:?}: {e}");
+                            }
+                        }
+                        Ok(items) => not_refused.push(format!("{what} at {indent} space(s), blank before: {blank_before} -> parsed as {} items", items.len())),
                     }
                 }
-                Ok(items) => not_refused.push(format!(
-                    "{what} ({line:?}) -> parsed as {} items",
-                    items.len()
-                )),
             }
+            // at item 13's own content column it is the item's own line
+            let at_column = format!("\n{}{line}\n", " ".repeat(4));
+            assert_eq!(
+                items_of_handoff(&handoff_with(13, &at_column))
+                    .unwrap()
+                    .len(),
+                13,
+                "{what} at column 4 is inside item 13"
+            );
         }
-        assert!(not_refused.is_empty(), "left unread: {not_refused:#?}");
+        assert!(
+            not_refused.is_empty(),
+            "left unread ({} of {asked} placements): {not_refused:#?}",
+            not_refused.len()
+        );
         // the control: the identical document without the line parses
         assert_eq!(items_of_handoff(&handoff_with(13, "")).unwrap().len(), 13);
+    }
+
+    /// **D3b, the second half: exactly one space after the dot.** `9.  text` has a content column the page measures from the text (4), not from the marker
+    /// (3), so a bullet at indent 3 under it would sit outside item 9 on the page and inside it for a parse that trusts the marker. The second space is
+    /// refused, the message says so, and the control -- one space -- parses.
+    #[test]
+    fn a_marker_followed_by_two_spaces_is_refused_and_the_message_says_so() {
+        for item in [1u32, 9, 10, 13] {
+            let two = item_text(item).replacen(&format!("{item}. "), &format!("{item}.  "), 1);
+            assert_ne!(two, item_text(item));
+            let h = handoff(13).replace(&item_text(item), &two);
+            let e = items_of_handoff(&h).unwrap_err();
+            assert!(
+                e.contains("more than one space") && e.contains("exactly one space"),
+                "item {item}: {e}"
+            );
+            assert!(
+                e.contains(&format!("{item}.  The **item {item}** text")),
+                "the refusal quotes the line: {e}"
+            );
+        }
+        // the worked case: the bullet that passed before the amendment
+        let h = handoff(13).replace(
+            &item_text(9),
+            "9.  The **item 9** text\n   - a bullet at indent 3\n",
+        );
+        assert!(items_of_handoff(&h).is_err());
+        assert_eq!(items_of_handoff(&handoff(13)).unwrap().len(), 13);
+    }
+
+    /// The fourth accepted false refusal, **pinned so it is a decision and not an accident**: a wrapped line indented short of its item with *no blank line
+    /// before it*, which the renderer would join to the item as a lazy continuation. Refused, the message tells the writer to indent it; indented, green.
+    #[test]
+    fn a_wrapped_line_indented_short_of_its_item_is_refused_and_says_to_indent_it() {
+        let h = handoff(13).replace(
+            &item_text(13),
+            "13. The **item 13** text\n  wrapped, two spaces in\n",
+        );
+        let e = items_of_handoff(&h).unwrap_err();
+        assert!(
+            e.contains("wrapped, two spaces in")
+                && e.contains("indent it")
+                && e.contains("wrapped line indented short of its item"),
+            "{e}"
+        );
+        let h = handoff(13).replace(
+            &item_text(13),
+            "13. The **item 13** text\n    wrapped, at the column\n",
+        );
+        assert_eq!(items_of_handoff(&h).unwrap().len(), 13);
     }
 
     /// D2's region is *from the first item to the end of the section*: the intro paragraph before it and a note below the list under `## 4.1` are outside it
