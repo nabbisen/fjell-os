@@ -125,13 +125,13 @@ fn numbered_at_margin(line: &str) -> Option<(u32, &str)> {
 }
 
 /// The width of a line's leading whitespace in columns, a tab advancing to the next multiple of four (how the renderer reads it).
+/// Spaces and tabs only: no other whitespace indents on the page.
 fn indent_width(line: &str) -> usize {
     let mut w = 0;
     for c in line.chars() {
         match c {
             ' ' => w += 1,
             '\t' => w = (w / 4 + 1) * 4,
-            c if c.is_whitespace() => w += 1,
             _ => break,
         }
     }
@@ -508,6 +508,20 @@ mod tests {
                 .len(),
             13
         );
+    }
+
+    /// Only a space and a tab indent on the page. A line led by any other whitespace (a non-breaking space, U+3000 from a Japanese input method) looks
+    /// indented in an editor and stands at the margin when rendered, so it is refused however many it has. Found at the round-2 review.
+    #[test]
+    fn whitespace_that_is_not_a_space_or_a_tab_does_not_indent() {
+        for lead in ['\u{00a0}', '\u{3000}', '\u{2003}'] {
+            let line = format!("{}(14) A fourteenth item.\n", lead.to_string().repeat(8));
+            assert_eq!(indent_width(&line), 0, "{lead:?}");
+            assert!(
+                items_of_handoff(&handoff_with(13, &line)).is_err(),
+                "{lead:?}"
+            );
+        }
     }
 
     /// **Criterion 8, D3a both ways.** `12) x` at the margin inside the region is RED (the margin refuses anything); `    12) x` indented to item 13's

@@ -234,3 +234,8 @@ spaces are corrected in the fixture.
 
 **A1-5. Criterion 7's figure is 38**, not 37: RFC-0.56-004's `procedure-exercised` landed first. This RFC still
 adds none.
+
+**A1-6. Reviewed closed, 2026-12-26.** Amendment 1 landed at `4d611eb`. Review found one remainder: the indent
+counted any Unicode whitespace, so a line led by non-breaking or ideographic (U+3000) spaces passed as indented
+while the page shows it at the margin. Fixed by the architect in the closing commit, with a test shown RED first:
+only a space and a tab indent.

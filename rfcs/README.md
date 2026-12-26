@@ -603,11 +603,9 @@ it ships in 0.56 for the same reason RFC-0.57-003 does — the tag it blocks is 
 The 0.56 line's entry point for the implementation model is
 [RFC-0.55-003's handoff](./handoffs/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot/implementation-handoff.md);
 the others are reachable from it. **RFC-0.56-005 asks nothing of the implementation model** — D5-D8 are
-implemented and reviewed, and its handoff links the record rather than copying it. **One line is still open for the
-implementation model, and it blocks the 0.56.0 tag**:
-[RFC-0.57-003's handoff](./handoffs/RFC-0.57-003-the-list-a-page-shows-a-reader-is-the-list-the-parse-reads/implementation-handoff.md)
-(E-171), whose Amendment 1 asks for one more round. **RFC-0.56-004 (2026-12-23) and RFC-0.56-006 (2026-12-26,
-closing E-170) are implemented and reviewed closed**, and wait only for the cut. **RFC-0.57-001 and -002 have no handoff yet** — they are written and accepted
+implemented and reviewed, and its handoff links the record rather than copying it. **No line is open for the
+implementation model.** RFC-0.56-004 (2026-12-23), RFC-0.56-006 (2026-12-26, closing E-170) and RFC-0.57-003
+(2026-12-26, closing E-171) are implemented and reviewed closed, and the whole milestone waits for the cut. **RFC-0.57-001 and -002 have no handoff yet** — they are written and accepted
 ahead of the 0.56.0 cut, and their handoffs are the architect's to write once that cut is done, so that
 nothing competes for the implementation model's attention.
 
