@@ -47,9 +47,18 @@ boot-control: slot B as read: Empty, confirmed no, tries left 3 of 3, image gene
 
 ## Reading the boot-control lines
 
-**The tries and the confirmation are what is on the disk, and nothing writes them back yet.** `bootctl` spends a try and confirms a
-slot in memory only, so a node that has booted many times shows the same counts as one that has booted once. Do not read them as a
-history of boots.
+**The tries and the confirmation are what the last boot left on the disk.** Since 0.56 `bootctl` writes the block back twice on a
+healthy boot, raising the generation each time: once when the boot spends a try, and once when the slot is confirmed, which restores the
+tries. So:
+
+- **Tries left at the maximum, and confirmed:** the last boot reached its health target. It does not say how many boots there have been.
+- **Tries left below the maximum:** the last boot spent a try and its confirmation did not reach the disk. It was cut short, it was not
+  healthy, or that write failed. The serial log says which.
+- **Tries left at 0 does not stop the node from booting.** The count stops there, and a healthy boot restores it.
+- **Mirror A one generation ahead of B, or A damaged and B intact:** a write-back was interrupted. The next boot selects the right one
+  and overwrites both; there is nothing to repair by hand.
+
+Up to 0.55 nothing was written back, so a node last booted by 0.55 or earlier shows the counts its block was created with.
 
 On a booting node these lines come before the boot does anything about them. Where they say a new block is permitted, the boot goes on to
 write one and says so on its next line; this command writes nothing.

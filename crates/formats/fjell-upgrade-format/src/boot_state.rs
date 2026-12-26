@@ -20,9 +20,9 @@
 //!
 //! It selects **state**, not an image. There is one kernel image in this system,
 //! so "the next boot's slot" is a field that nothing acts on (RFC-0.33-001 D7).
-//! And **no transition here is carried to disk**: since 0.55 `init` reads the
-//! block at boot and hands it to `bootctl` (RFC-0.55-001), but nothing writes a
-//! changed one back.
+//! And **nothing here writes to disk**: since 0.55 `init` reads the block at boot
+//! and hands it to `bootctl` (RFC-0.55-001), and since 0.56 `bootctl` writes a
+//! changed one back (RFC-0.55-003).
 //!
 //! Every transition is total — it returns an error rather than panicking, and a
 //! refused transition changes **nothing** (each test that asserts a refusal
@@ -249,8 +249,8 @@ impl BootControlBlock {
     ///   [`begin_boot`](Self::begin_boot) refuses failed slots would leave
     ///   nothing bootable. There is nowhere to roll back to, so the block is
     ///   unchanged — [`HealthOutcome::NothingToRollBackTo`] — and the caller
-    ///   must not reset on it: a reset that changes nothing, with no persisted
-    ///   try counter, is a boot loop.
+    ///   must not reset on it: a reset that changes nothing is a boot loop, and
+    ///   a persisted try counter does not bound it with nowhere to roll back to.
     ///
     /// This only records the verdict; what follows from it is
     /// [`reboot`](Self::reboot), so a caller that records a failure and then

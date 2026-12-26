@@ -148,3 +148,14 @@ store can corrupt records; CRC32 rejection limits replay of corrupt state.
 * **Nothing repairs a damaged mirror.** Both are written when a block is created and at no other time.
 * **`bootctl` decides with the block `init` read or wrote** and constructs none. `init` calls it with the outcome (a `CALL` capability the kernel grants it for that); told there is no usable mirror, or not yet told, `bootctl` refuses every A/B request.
 * **No change to the block is carried back to disk.** A try consumed, a confirmation or a rollback is in `bootctl`'s memory and is gone at the next reset.
+
+---
+
+## Amended at 0.56 (RFC-0.55-003) — a change to the boot-control block is written back
+
+*Appended and dated. It replaces three bullets of the 0.55 amendment above: that a boot which keeps its store and selects a block writes nothing to the disk, that both mirrors are written only when a block is created, and that no change to the block is carried back.*
+
+* **`bootctl` writes the whole block back**, at a generation raised by one, mirror A and then mirror B, when a boot spends a try, when a slot is confirmed, and when a rollback is decided. A healthy boot with a usable block therefore writes twice. The console line is `bootctl: boot-control written back: generation N, mirror A then mirror B`.
+* **A damaged mirror is overwritten by the next write-back**, as a consequence and not as a repair: selection has already chosen the intact one.
+* **The writes go through `storaged`**, which allows `bootctl` LBA 1 and LBA 33 and refuses it every other sector. The state store's sectors are not among them.
+* **A node with no usable mirror still writes nothing** in the region.

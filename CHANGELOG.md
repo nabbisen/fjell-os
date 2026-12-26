@@ -5,7 +5,7 @@ Versions follow `MAJOR.MINOR.PATCH` semantics from v1.0.0 onward.
 
 ---
 
-## [0.56.0] — 2026-12-26 — The boot-control block carries a change into the next boot, and an Implemented RFC's evidence is no longer something a later run can rewrite
+## [0.56.0] — 2026-12-27 — The boot-control block carries a change into the next boot, and an Implemented RFC's evidence is no longer something a later run can rewrite
 
 **Eight RFCs.** RFC-0.55-003 (written in the 0.55 line, shipped here — E-163), RFC-0.56-001 to -006 and
 RFC-0.57-003 (written for 0.57 and pulled forward, because it closes **E-171**, which Gate 7 refuses a tag
@@ -15,7 +15,7 @@ tiers: 48 PASS, 0 FAIL, 0 SKIP, 0 NOT-GATED**, run `20261226-033959` on commit `
 errata register stands at **172
 entries, 166 closed, 6 accepted, 0 open**: **E-160, E-170, E-171, E-172** and **E-173** closed in this line
 (the last four were filed and closed within it), and the accepted count falls **7 → 6**. `v1-limitations.md`
-has **38 rows**, as at 0.55.0. `consistency-check` holds at **38 subchecks** (37 at 0.55.0, plus
+has **38 rows**, as at 0.55.0. `consistency-check` rises to **38 subchecks** (37 at 0.55.0, plus
 `procedure-exercised`); the ABI snapshot stands at **661** items with Added, Removed and Changed sig all 0 —
 643 at 0.55.0, the eighteen additive items arriving with RFC-0.55-003's stage 5 (the acknowledged health verdict)
 and its round 2, regenerated in that line, not at this cut.
@@ -36,8 +36,12 @@ consumed, a confirmation or a rollback decided during a boot was gone at the nex
 - **Two more boot-control tiers** (`boot-control-interrupted-between`, `-interrupted-during`) boot the two
   interruption points; the two-boot tier now asserts survival by what the first boot last wrote and not by the
   generation being unchanged. Six profiles became eight.
+- **Every boot that has a usable block now writes to the disk**, twice when it is healthy: the try it spends,
+  then the confirmation that restores it. At 0.55 a boot that kept its store wrote nothing. A write-back that
+  fails is said on the console, and the boot goes on.
 
-**What this does not do:** it does not write a destruction record or give the image authority to destroy a
+**What this does not do:** no node reaches a rollback on its own, because nothing stages a second slot; that a
+rollback is written back is held by a host test and by no QEMU tier. It does not write a destruction record or give the image authority to destroy a
 store (ADR-0.55-001 stands), and it does not repair a block.
 
 ### One definition of a run's summary (RFC-0.56-001)
@@ -79,8 +83,8 @@ goes stale. (Item B of this RFC is RFC-0.56-005.)
 ### A procedure document does not get to assert what happened (RFC-0.56-004)
 
 `release-checklist.md` said an archive attach *"is exercised for the first time at the 0.48.0 cut"* for seven
-releases while every one of them carried 0 assets. The checklist's numbered steps are now a table keyed by
-release saying what has been exercised: a row says `never`, or names a release and cites a heading, in that
+releases while every one of them carried 0 assets. The checklist now carries one table with a row
+for each numbered step, saying what it was last exercised at: a row says `never`, or names a release and cites a heading, in that
 release's own record, that carries the step's id. The new **`procedure-exercised`** subcheck holds it (17 steps, each with a row; floor `1.0.0`).
 It reads no fixed string.
 
@@ -89,7 +93,8 @@ It reads no fixed string.
 `v1-limitations.md` told a cutter to *"re-run the job"* after a failed Pages deploy. A job re-run is another
 attempt of the same run and fails with *Multiple artifacts named `github-pages`*; following it at the 0.55.0
 cut produced a second failure. The row now names two signatures, the mechanism that was verified, and the
-remedy that works (a re-dispatch), and `ci-pages` refuses the condition by name before `deploy-pages` can be
+remedy that works: **delete the run's retained `github-pages` artifacts, then re-run the job**. Dispatching the
+workflow again is no remedy, because a dispatched run deploys nothing. `ci-pages` now refuses the condition by name before `deploy-pages` can be
 confused with it.
 
 ### The list a page shows a reader is the list the parse reads (RFC-0.57-003, E-171)
@@ -113,7 +118,7 @@ between two items, and a wrapped line indented short of its item. Section 4's tr
 The version bump moved **10** prebuilts (`fjell-bootctl`, `-devmgr`, `-diagnosticsd`, `-driver-virtio-net`,
 `-fleetd`, `-init`, `-sample-service`, `-semantic-stream`, `-service-manager`, `-storaged`); the repro baseline
 diff is exactly those 10 lines, and the pre-bump commit built in a scratch worktree reproduced its own prebuilts
-with 0 differences. `README.md`'s `done/` count and anchored `../../accepted/` links in two handoffs needed the
+with 0 differences. `README.md`'s `done/` count and anchored `../../accepted/` links in three handoffs needed the
 repair `rfc promote` does not make, as at 0.55.0.
 
 ## [0.55.0] — 2026-12-07 — The boot reads the boot-control block before it writes one, and the cut stops being a thing the repository assigns

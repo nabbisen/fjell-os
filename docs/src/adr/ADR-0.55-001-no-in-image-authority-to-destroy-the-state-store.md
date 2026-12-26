@@ -104,7 +104,8 @@ before it:
    destruction is not destroyed with its subject. **Blocked on write-back**, which RFC-0.55-001
    deliberately did not build (its A1-2): the region can now be read and preserved, and nothing yet
    *writes* a record into it, so there is a structure to hold an account and no way to put one there.
-   Write-back is owed its own RFC and is unscheduled.
+   Write-back is owed its own RFC and is unscheduled. *(Write-back exists since 0.56, RFC-0.55-003; the
+   record does not. See the 0.56 amendment below.)*
 3. **A single-use, node-bound, epoch-bound authorisation** verified against the existing trust anchor.
    The key epochs, the anchor and the signing machinery exist; a grant that cannot be replayed to
    another node or reused later does not. *An authorisation whose use cannot be proved is not yet
@@ -134,10 +135,12 @@ argument, not a schedule.
 ## Deferred Work
 
 * Prerequisites **2-4** above; 1 was met at 0.55 by RFC-0.55-001. 2-4 are unscheduled and need their own
-  ADR, which replaces this one rather than amending it, and 2 is additionally blocked on write-back.
+  ADR, which replaces this one rather than amending it. ~~2 is additionally blocked on write-back.~~ *(Lifted
+  at 0.56.)*
 * RFC 041's audit persistence — **E-156**, ACCEPTED, unscheduled.
-* Write-back for the boot-control block: nothing carries a try, a confirmation or a rollback into the next
-  boot's block (RFC-0.55-001 A1-2). This is what prerequisite 2 waits on, and it is unscheduled.
+* ~~Write-back for the boot-control block: nothing carries a try, a confirmation or a rollback into the next
+  boot's block (RFC-0.55-001 A1-2). This is what prerequisite 2 waits on, and it is unscheduled.~~ *(Done at 0.56
+  by RFC-0.55-003.)*
 * The boot-control block's read-before-write was **E-157**, closed 2026-12-05 by RFC-0.55-001.
 * Hardware-rooted trust and remote attestation, which prerequisite 4 depends on — **E-004**, v1.1.
 
@@ -187,3 +190,12 @@ and all eight refused shortcuts are still refused. Prerequisite 1 was the *first
 likely to be mistaken for the whole: a structure that survives is not a record, and **prerequisite 2 cannot
 begin until something can write to that structure**, which RFC-0.55-001 deliberately left out (A1-2). The
 gap between *the region is durable* and *a destruction can be accounted for* is three prerequisites wide.
+
+## Amended at 0.56 (RFC-0.55-003) — the region can be written, and prerequisite 2 is still not met
+
+*Appended and dated. The decision is unchanged, and no prerequisite is lifted.*
+
+`bootctl` now writes the boot-control block back, so what blocked prerequisite 2 is gone. **Prerequisite 2 itself
+is not met:** the block has no field for the account of a consequential event, and nothing writes one. RFC-0.55-003
+left that out by name. The write authority it added is confined to LBA 1 and LBA 33 by `storaged`, on the image id
+the kernel attests, so it cannot reach the state store, and the absence this ADR records stands as written.

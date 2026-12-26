@@ -247,6 +247,14 @@ but not enforced at the kernel level; `upgraded` is a stub.
 > to this ADR:** nothing writes a consumed try or a confirmation back, so every
 > boot decides from what the disk was last given.
 
+> **Note, 0.56 (RFC-0.55-003).** **The block is durable now**, which replaces the
+> last sentence of the 0.55 note and the *not durable* bullets of both corrections.
+> `bootctl` writes a consumed try, a confirmation and a rollback back to both
+> mirrors, mirror A first, at a generation raised by one, and the next boot decides
+> with it. What has not changed: there is one kernel image and nothing stages a
+> second slot, so `MustRollBack` is still unreachable on a node. That a rollback is
+> written back before the reset is held by a host test and by no QEMU tier.
+
 ## Security Boundary Impact
 
 Boot-control write must require a capability (v0.2: RFC 031 + RFC 038). At v0.1.x the barrier is policy-level only.
