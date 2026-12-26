@@ -12099,6 +12099,33 @@ which is history removes the disagreement instead of detecting it, and needs no 
   pressure this class should have had since 2026-12-07; moving it to `ACCEPTED` is the owner's alone and
   would remove that pressure deliberately.
 
+## E-173 — three RustSec advisories against `serde_json 1.0.150`, reported by CI for sixteen days and read by nobody
+
+- **RFC:** none — a dependency, and a red run nobody opened.
+- **Filed:** 2026-12-26, by the architect, who found it by checking the run of `406d074` after pushing it.
+- **The findings**, from CI's own runs:
+
+  | Advisory | Title | Patched |
+  |---|---|---|
+  | **RUSTSEC-2026-0649** | *Deserializing RawValue from Map skips JSON validation* | `>=1.0.157` |
+  | **RUSTSEC-2026-0650** | *Parsing Value from untrusted input can overflow stack* | `>=1.0.157` |
+  | **RUSTSEC-2026-0659** | *Deserialization of `bool` in a map key can produce non-UTF-8 error message* | `>=1.0.156` |
+
+- **Reach — host tooling only.** `serde_json` is reached from `fjell-tools`, directly since `ebc50a5`
+  (RFC-0.56-001), and through `criterion`. It is in neither published crate, the kernel nor `fuzz/Cargo.lock`.
+  `fjell-tools` parses run summaries with it (`run_summary.rs`), which this project writes itself, and uses no
+  `RawValue`. The stack overflow is the one that could be reached, by a summary file someone else supplied.
+- **The worse half is how long it stood.** `dependency-advisories` failed on **41 consecutive** completed runs of `ci`,
+  from `748c672` (2026-12-07, run `47832534150`, the first push after the 0.55.0 tag) to `d549d71` (2026-12-23).
+  `advisory-process.md` §7 says a finding is an erratum; none was filed. The gate worked every time. The
+  architect pushed onto a red `main` repeatedly and reported each push with the local gates green, which
+  do not include this check, and never said CI was red.
+- **Resolution:** **CLOSED 2026-12-26**, tracked **`0.56`**. `cargo update -p serde_json`: `1.0.150 → 1.0.157`, one
+  package, two lines of `Cargo.lock`. `cargo test -p fjell-tools` passes, and
+  `.github/scripts/dependency-advisories.sh`, run locally with the pinned `cargo-audit 0.22.2` against a database
+  one day old, reports *"PASS — 2 lockfile(s), no vulnerability and no unsoundness advisory"*.
+- **Status:** **CLOSED 2026-12-26**, milestone `0.56`.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12313,3 +12340,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-170 **a released RFC's evidence citation names a line of a re-recordable artefact, so a later line's routine marker re-record falsifies it** — a `marker:<profile>:<line>` citation resolves by **exact full-line match** against `tests/qemu/artifacts/<profile>/expected-markers.txt` (`rfc_evidence.rs:470`; no prefix form exists), and those files are tracked **derived** artefacts that `test-all` rewrites in place. Any line that legitimately changes what a tier prints therefore invalidates every citation naming a changed line, **including citations in released RFCs**. RFC-0.55-001 (Implemented, 0.55.0) cited `marker:boot-control:M6: boot-control: selected mirror A (generation 1)`; RFC-0.55-003's per-boot write-backs make the tier's second boot select at generation 3, and the citation stopped resolving at `e35d67a`. **46** marker citations across 27 evidenced RFCs are exposed (the subcheck's own count). The gate firing is correct; what is wrong is that the only repair is to edit a released document, so a historical record is asked to track the current tree. Found by the implementer, who refused to make that edit and escalated it. Repaired for this one citation — moved to `(generation 3)`, with **RFC-0.55-001 Amendment 3** recording what it read at 0.55.0 and why it moved — and **not** repaired as a class. Remedy recommended as an amendment to **RFC-0.56-002**, whose D1 already rules on citations that must resolve, and left to the owner. **That recommendation is retracted 2026-12-08:** the project decided this at **0.27** and built the tool — `evidence promote` commits a serial log to `tests/evidence/<rfc-id>/` with provenance precisely *"because a document cited it"*, and `tests/evidence/README.md` names the overwriting this entry rediscovered. The real defect is **two mechanisms for one purpose with the gate reading the fragile one**: promoted logs exist for six RFCs, all from 0.27-0.28 and **none cited by any `**Evidence:**` field**, while `rfc-evidence` (0.45) resolves 49 marker citations against the overwritable file. There was no design question for the owner and asking them to arbitrate it was the architect asking them to rule on his own invention. Remedy written as **D6 of RFC-0.56-002** (Amendment 1): a marker citation of an `Implemented` RFC resolves against a promoted log, keeping line-level checking, since a bare `file:` citation would only prove the log non-empty | RFC-0.56-006 | CLOSED |
 | E-171 **the parse that holds every release record to section 4's items reads that list from prose, so a fourteenth item written any other way is unread** — `required_evidence::items_of_handoff` reads section 4's population as left-margin `N. ` lines, guarded by an enumeration of three spellings (`required_evidence.rs:115`); measured at `999949a`, a fourteenth item written `(14) ...`, `#14 ...`, as a table row, or `Item 14: ...` each leave the gate printing *"section 4 lists 13 items"* while the control `14. ...` reads 14, so every record from the `0.56.0` floor would be held to one item fewer and pass. One-sided and silent, in the instrument built because nine records silently omitted item 9. Stated in the PASS line before it was filed here; the round-2 ruling that said no pattern could reach the bound was the architect's and is retracted — each of the four narrow rules collides with 0 of section 4's 77 body lines | RFC-0.57-003 | CLOSED |
 | E-172 **the published remedy for a failed Pages deploy cannot work, and following it at the 0.55.0 cut produced a second failure** — `v1-limitations.md`'s Pages row tells a cutter to *"re-run the job"*; measured from run `47737872383`'s own logs, a job re-run is another attempt of the same run and fails with *"Multiple artifacts named `github-pages` were unexpectedly found"* while the prior attempt's artifact is retained (at least 12 h 54 m observed), and a re-dispatch goes green without deploying at all (`ci.yml:242`). The only remedy that works is to delete the run's retained artifacts first. Not E-133: different signature, verified mechanism. Measured 2026-12-07 and left unfiled for fifteen days because the architect extended a conflict-of-interest reservation over the **status** word to cover **filing** as well; that half is retracted here | RFC-0.56-005 | OPEN |
+| E-173 **three RustSec advisories against `serde_json 1.0.150`, reported by CI for sixteen days and read by nobody** — RUSTSEC-2026-0649, -0650 and -0659, host tooling only (`fjell-tools`, `criterion`), in neither published crate nor the kernel. `dependency-advisories` failed on 41 consecutive completed `ci` runs from the first push after the 0.55.0 tag, while pushes continued and no erratum was filed as `advisory-process.md` §7 requires. Fixed by a one-package lockfile update to `1.0.157` | 0.56 | CLOSED |
