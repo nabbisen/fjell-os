@@ -10,7 +10,7 @@ mod report;
 pub mod rollback_record;
 
 pub use boot_state::{BootError, GenerationExhausted, HealthOutcome, HealthVerdict};
-pub use handover::{BootHandover, HANDOVER_BYTES, HandoverFault};
+pub use handover::{BootHandover, HANDOVER_BYTES, HandoverFault, OtherCopy};
 pub use release_metadata::{
     Provenance, RELEASE_METADATA_DOMAIN, RELEASE_METADATA_VERSION, ReleaseMetadata,
 };
@@ -528,6 +528,20 @@ pub enum BcbSectorFault {
     Undecodable(BcbFault),
 }
 
+impl BcbSectorFault {
+    /// **What a mirror that gave no block is, to whoever would write it** (RFC-0.57-005 D5, E-176): *damaged* holds nothing to keep, and
+    /// may be written; one that could not be read, or is a block this reader does not implement, **is not nothing** -- it may hold what a
+    /// newer version decided -- and is not. The one place this is said, beside [`select_bcb_sectors`], which says what a sector means.
+    pub const fn other_copy(self) -> OtherCopy {
+        match self {
+            BcbSectorFault::Undecodable(BcbFault::Damaged(_)) => OtherCopy::MayBeWritten,
+            BcbSectorFault::Unreadable | BcbSectorFault::Undecodable(BcbFault::Foreign(_)) => {
+                OtherCopy::MustNotBeWritten
+            }
+        }
+    }
+}
+
 /// What the two boot-control sectors amount to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BcbDiskSelection {
@@ -640,6 +654,37 @@ mod tests {
         bcb.seal(); // is_valid() now checks CRC32 (RFC 008)
         assert!(bcb.is_valid(), "sealed BCB must pass is_valid");
     }
+}
+
+/// RFC-0.57-005 D5: what each way a mirror can give no block says about writing it. *Damaged* is nothing to keep; a block of another version
+/// and a sector that could not be read are not nothing.
+#[test]
+fn only_a_damaged_mirror_may_be_written() {
+    use BcbSectorFault::{Undecodable, Unreadable};
+    for d in [BcbDamage::Short, BcbDamage::BadMagic, BcbDamage::BadCrc] {
+        assert_eq!(
+            Undecodable(BcbFault::Damaged(d)).other_copy(),
+            OtherCopy::MayBeWritten,
+            "{d:?}"
+        );
+    }
+    for f in [
+        BcbForeign::Version { found: 4 },
+        BcbForeign::SlotState { found: 9 },
+        BcbForeign::SlotId { found: 9 },
+        BcbForeign::Confirmed { found: 2 },
+        BcbForeign::Tries {
+            remaining: 4,
+            allowed: 3,
+        },
+    ] {
+        assert_eq!(
+            Undecodable(BcbFault::Foreign(f)).other_copy(),
+            OtherCopy::MustNotBeWritten,
+            "{f:?}"
+        );
+    }
+    assert_eq!(Unreadable.other_copy(), OtherCopy::MustNotBeWritten);
 }
 
 #[test]

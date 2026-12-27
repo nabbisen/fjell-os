@@ -21,7 +21,7 @@ use fjell_service_api::chunked::send_with;
 use fjell_service_api::tags;
 use fjell_store_format::{LBA_BOOT_CTL_A_START, LBA_BOOT_CTL_B_START, SECTOR_BYTES};
 use fjell_upgrade_format::{
-    BcbDiskSelection, BcbMirror, BootControlBlock, BootHandover, select_bcb_sectors,
+    BcbDiskSelection, BcbMirror, BootControlBlock, BootHandover, OtherCopy, select_bcb_sectors,
 };
 
 /// The generation of a new block, and of the image its slot A holds.
@@ -48,6 +48,8 @@ pub enum Outcome {
         /// The other mirror gave no block.
         only: bool,
         block: BootControlBlock,
+        /// What the other mirror was, to anything that would write it (RFC-0.57-005 D5): `bootctl` does not read the disk.
+        other: OtherCopy,
     },
     /// No block to use, and none written.
     NotUsable,
@@ -103,9 +105,16 @@ pub fn boot_control<S: Storaged>(s: &mut S, out: &mut dyn Write) -> Outcome {
     if let Some(permit) = CreatePermit::from_selection(&selection) {
         return create(s, permit, out);
     }
-    let (mirror, only, block) = match selection {
-        BcbDiskSelection::BothDecoded { mirror, block } => (mirror, false, block),
-        BcbDiskSelection::OnlyDecoded { mirror, block, .. } => (mirror, true, block),
+    let (mirror, only, block, other) = match selection {
+        // Both decoded: the other is a whole block, older or equal, and is written over by the next write-back.
+        BcbDiskSelection::BothDecoded { mirror, block } => {
+            (mirror, false, block, OtherCopy::MayBeWritten)
+        }
+        BcbDiskSelection::OnlyDecoded {
+            mirror,
+            block,
+            other,
+        } => (mirror, true, block, other.other_copy()),
         // `NoneValid` carries its permit and never reaches here; if that ever stops being true, writing nothing is the safe answer.
         BcbDiskSelection::NoneValid { .. } | BcbDiskSelection::Unusable { .. } => {
             let _ = writeln!(out, "{}", said::NOT_USABLE);
@@ -123,6 +132,7 @@ pub fn boot_control<S: Storaged>(s: &mut S, out: &mut dyn Write) -> Outcome {
         mirror,
         only,
         block,
+        other,
     }
 }
 
@@ -131,7 +141,16 @@ pub fn boot_control<S: Storaged>(s: &mut S, out: &mut dyn Write) -> Outcome {
 pub fn handover(outcome: &Outcome) -> Option<BootHandover> {
     match *outcome {
         Outcome::Created(block) => Some(BootHandover::Created(block)),
-        Outcome::Selected { mirror, block, .. } => Some(BootHandover::Selected { mirror, block }),
+        Outcome::Selected {
+            mirror,
+            block,
+            other,
+            ..
+        } => Some(BootHandover::Selected {
+            mirror,
+            block,
+            other,
+        }),
         Outcome::NotUsable => Some(BootHandover::NoUsableMirror),
         Outcome::WriteFailed => None,
     }

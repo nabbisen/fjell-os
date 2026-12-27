@@ -2,7 +2,7 @@
 
 use super::*;
 use fjell_service_api::chunked::send_with;
-use fjell_upgrade_format::{BcbMirror, SlotId, SlotState};
+use fjell_upgrade_format::{BcbMirror, OtherCopy, SlotId, SlotState};
 use std::string::String;
 use std::vec::Vec;
 
@@ -49,6 +49,7 @@ fn the_block_it_decides_with_is_the_one_it_was_handed() {
             BootHandover::Selected {
                 mirror: BcbMirror::B,
                 block: handed,
+                other: OtherCopy::MayBeWritten,
             },
             "bootctl: deciding with the block init read from mirror B: generation 7, slot A, tries left 1\n",
         ),

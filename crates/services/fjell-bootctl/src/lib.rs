@@ -272,7 +272,7 @@ impl Owner {
     fn take(&mut self, told: BootHandover, out: &mut dyn Write) {
         let (mut block, from) = match told {
             BootHandover::Created(block) => (block, None),
-            BootHandover::Selected { mirror, block } => (block, Some(mirror)),
+            BootHandover::Selected { mirror, block, .. } => (block, Some(mirror)),
             BootHandover::NoUsableMirror => {
                 self.held = Err(NoBlock::NoUsableMirror);
                 let _ = writeln!(

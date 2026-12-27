@@ -3,7 +3,8 @@
 use super::*;
 use crate::rig::{Io, Rig};
 use fjell_upgrade_format::{
-    BOOT_CONTROL_VERSION, BcbDamage, BcbFault, BcbForeign, BcbSectorFault, SlotState, crc32,
+    BOOT_CONTROL_VERSION, BcbDamage, BcbFault, BcbForeign, BcbSectorFault, OtherCopy, SlotState,
+    crc32,
 };
 use std::string::String;
 use std::vec::Vec;
@@ -133,7 +134,7 @@ fn the_next_boot_reads_the_block_and_writes_nothing() {
     boot(&mut r);
     let (o, out) = leaves_it(&mut r, "second boot");
     assert!(
-        matches!(o, Outcome::Selected { mirror: BcbMirror::A, only: false, block } if block.generation == 1),
+        matches!(o, Outcome::Selected { mirror: BcbMirror::A, only: false, block, other: OtherCopy::MayBeWritten } if block.generation == 1),
         "{o:?}"
     );
     assert_eq!(
@@ -157,7 +158,8 @@ fn what_a_block_holds_survives_the_boot() {
             Outcome::Selected {
                 mirror: BcbMirror::A,
                 only: false,
-                block: lived_in(7)
+                block: lived_in(7),
+                other: OtherCopy::MayBeWritten,
             },
             "{out}"
         );
@@ -194,7 +196,9 @@ fn a_damaged_mirror_is_passed_over_by_name_and_not_rewritten() {
             Outcome::Selected {
                 mirror,
                 only: true,
-                block: lived_in(7)
+                block: lived_in(7),
+                // A damaged copy holds nothing to keep.
+                other: OtherCopy::MayBeWritten,
             }
         );
         assert_eq!(claims(&out), [std::format!("{text} (generation 7)")]);
@@ -278,6 +282,7 @@ fn a_usable_mirror_beside_one_not_understood_is_selected_and_the_other_kept() {
             Outcome::Selected {
                 mirror: BcbMirror::A,
                 only: true,
+                other: OtherCopy::MustNotBeWritten,
                 ..
             }
         ),
@@ -296,6 +301,7 @@ fn a_usable_mirror_beside_one_not_understood_is_selected_and_the_other_kept() {
             Outcome::Selected {
                 mirror: BcbMirror::B,
                 only: true,
+                other: OtherCopy::MustNotBeWritten,
                 ..
             }
         ),

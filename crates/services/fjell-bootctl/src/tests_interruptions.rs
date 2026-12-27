@@ -13,7 +13,7 @@
 
 use super::*;
 use crate::tests_write_back::{Disk, Service};
-use fjell_upgrade_format::BcbDiskSelection;
+use fjell_upgrade_format::{BcbDiskSelection, OtherCopy};
 use std::format;
 use std::string::String;
 use std::vec::Vec;
@@ -41,10 +41,20 @@ const FATES: [Fate; 5] = [
 /// refuse, and it is refused before this is asked.
 fn told_from_the_disk(disk: &Disk) -> BootHandover {
     match disk.selection() {
-        BcbDiskSelection::BothDecoded { mirror, block }
-        | BcbDiskSelection::OnlyDecoded { mirror, block, .. } => {
-            BootHandover::Selected { mirror, block }
-        }
+        BcbDiskSelection::BothDecoded { mirror, block } => BootHandover::Selected {
+            mirror,
+            block,
+            other: OtherCopy::MayBeWritten,
+        },
+        BcbDiskSelection::OnlyDecoded {
+            mirror,
+            block,
+            other,
+        } => BootHandover::Selected {
+            mirror,
+            block,
+            other: other.other_copy(),
+        },
         other => panic!("a usable copy was expected, not {other:?}"),
     }
 }
