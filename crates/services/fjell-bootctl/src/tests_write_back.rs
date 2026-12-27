@@ -17,12 +17,12 @@ type Sector = [u8; SECTOR_BYTES];
 
 /// A disk that records the order of writes and can fail or **tear** one (half the new bytes, half the old: a checksum that no longer holds).
 pub(crate) struct Disk {
-    sectors: Vec<Sector>,
-    writes: Vec<u64>,
+    pub(crate) sectors: Vec<Sector>,
+    pub(crate) writes: Vec<u64>,
     /// The n-th write (0-based): fail, writing nothing.
-    fail: Option<usize>,
+    pub(crate) fail: Option<usize>,
     /// The n-th write (0-based): tear, and report failure.
-    tear: Option<usize>,
+    pub(crate) tear: Option<usize>,
 }
 
 impl Disk {

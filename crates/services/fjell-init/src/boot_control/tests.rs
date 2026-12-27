@@ -462,3 +462,87 @@ fn no_outcome_text_contains_another() {
         );
     }
 }
+
+/// **RFC-0.57-005 Amendment 1, criterion 7 (E-176): a copy the boot did not understand or could not read is not written over -- by `init`,
+/// and not by `bootctl` either.** `init` keeps its own half of this above; what `bootctl` does with the other half of the pair, when the good
+/// one has been handed over and its neighbour has not, is this test's: the boot, the handover and `bootctl`'s write-backs -- the try consumed
+/// at the handover, and a confirmation -- over one disk, **through the real `storaged` and its policy for each of them**. Each half passes alone
+/// (`init` writes nothing; `bootctl` writes what it is told to), and the overwrite is in neither.
+///
+/// The control is the case that is *not* kept: a **damaged** other copy is nothing to keep, is written, and ends equal to its neighbour -- so
+/// the test can see a write.
+#[test]
+fn a_copy_not_understood_or_not_read_is_byte_for_byte_what_it_was_after_the_whole_boot() {
+    use fjell_abi::service::ImageId;
+    use fjell_bootctl::Owner;
+    use fjell_storaged::sender_identity;
+    type Hurt = fn(&mut Rig);
+    // (what is wrong with the odd copy, how it is made so, whether it is meant to survive untouched)
+    let cases: [(&str, Hurt, bool); 5] = [
+        (
+            "mirror A of another version",
+            |r| another_version(r, A),
+            true,
+        ),
+        (
+            "mirror B of another version",
+            |r| another_version(r, B),
+            true,
+        ),
+        ("mirror A unreadable", |r| r.disk.bad_sector = Some(A), true),
+        ("mirror B unreadable", |r| r.disk.bad_sector = Some(B), true),
+        // The control: damaged is nothing to keep.
+        (
+            "mirror B damaged (the control: written)",
+            |r| r.flip(B, COVERED),
+            false,
+        ),
+    ];
+    let mut failures: Vec<String> = Vec::new();
+    for (what, hurt, kept) in cases {
+        let mut r = holding(7);
+        hurt(&mut r);
+        let before = (r.disk.sectors[A as usize], r.disk.sectors[B as usize]);
+        let (outcome, mut out) = boot(&mut r);
+        let told = handover(&outcome).expect("a boot that read says something");
+        let mut owner = Owner::new();
+        assert!(
+            tell(
+                |tag, words| owner.handover(ImageId::INIT.0, tag, words, &mut out),
+                &told
+            ),
+            "{what}:\n{out}"
+        );
+        // `bootctl`'s side of the boot: the try consumed is written back, then a health report confirms the slot and that is written back.
+        let session = &mut r.session;
+        let disk = &mut r.disk;
+        let mut call = |label: usize, w: [usize; 4]| {
+            let reply = session.handle(
+                sender_identity(ImageId::BOOTCTL, 2),
+                (label | (4 << 16), w[0], w[1], w[2], w[3]),
+                disk,
+            );
+            Some((reply.tag, reply.words))
+        };
+        owner.settle(&mut call, &mut out);
+        owner.decide(true, &mut call, &mut out);
+        let after = (r.disk.sectors[A as usize], r.disk.sectors[B as usize]);
+        if kept && after != before {
+            let (a, b) = (after.0 != before.0, after.1 != before.1);
+            failures.push(std::format!(
+                "{what}: sector A changed: {a}; sector B changed: {b}. Something was written over a copy that was not understood or not read."
+            ));
+        }
+        if !kept {
+            assert_eq!(after.0, after.1, "{what}: the pair is whole again:\n{out}");
+            assert_ne!(after, before, "{what}: the write was seen:\n{out}");
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} of {} cases:\n{}",
+        failures.len(),
+        cases.len(),
+        failures.join("\n")
+    );
+}
