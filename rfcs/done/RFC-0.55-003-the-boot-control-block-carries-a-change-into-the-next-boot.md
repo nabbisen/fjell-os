@@ -1,6 +1,6 @@
 # RFC-0.55-003: The boot-control block carries a change into the next boot, and the sector a service may write is decided by the disk's owner
 
-**Status:** Implemented-with-Errata (0.56.0) — accepted 2026-12-05; re-marked 2026-12-27: D7 argues that mirror A then mirror B is always recoverable, and two interrupted writes in a row can destroy both copies (**E-175**); and its write-back overwrites a copy it does not understand, which RFC-0.55-001 forbids (**E-176**). Both tracked by RFC-0.57-005
+**Status:** Implemented-with-Errata (0.56.0) — accepted 2026-12-05; re-marked 2026-12-27: D7 argues that mirror A then mirror B is always recoverable, and two interrupted writes in a row can destroy both copies (**E-175**); and its write-back overwrites a copy it does not understand, which RFC-0.55-001 forbids (**E-176**). And a rollback resets the machine even when it could not be recorded (**E-177**). All three tracked by RFC-0.57-005
 **Milestone:** **0.56, its first line — DECIDED BY THE OWNER, 2026-12-05.** Written in the 0.55 line and
 deliberately not in the 0.55 cut — so this RFC is **not promoted at the 0.55 cut**, though its filename
 matches that milestone's number (E-163). **D1-D9 were accepted as written by the owner on 2026-12-05**, the
@@ -8,7 +8,7 @@ same day the scheduling was ruled; line 3 carries the date in the mechanical for
 **Ships in:** 0.56
 **Author:** architect
 **Errata:** closes nothing on its own. **E-160** is not a prerequisite of this line, it is its foundation (D2).
-**Evidence:** file:crates/services/fjell-storaged/src/lib.rs, file:crates/services/fjell-bootctl/src/write_back.rs, file:crates/fjell-tools/src/staged_disk.rs, test:crates/services/fjell-storaged/src/lib.rs::a_second_clients_begin_does_not_redirect_the_first_clients_write, test:crates/services/fjell-storaged/src/lib.rs::bootctl_may_write_lba_1_and_33_and_no_other, test:crates/services/fjell-storaged/src/lib.rs::the_policy_table_is_read_at_one_place, test:crates/services/fjell-bootctl/src/tests_write_back.rs::a_write_back_writes_mirror_a_then_mirror_b_at_the_next_generation, test:crates/services/fjell-bootctl/src/tests_write_back.rs::an_interruption_between_the_mirrors_is_resolved_to_the_completed_one, test:crates/services/fjell-bootctl/src/tests_health.rs::a_verdict_before_the_handover_is_held_and_then_applied, test:crates/services/fjell-bootctl/src/tests_health.rs::a_rollback_is_written_as_the_rolled_back_block, test:crates/services/fjell-bootctl/src/tests_health.rs::a_restart_report_is_answered_recorded_or_refused, evidence:RFC-0.55-003/boot-control-interrupted-during:boot-control: mirror A: checksum mismatch, evidence:RFC-0.55-003/boot-control-interrupted-during:M6: boot-control: only mirror B was usable; selected it (generation 9), evidence:RFC-0.55-003/boot-control-interrupted-between:M6: boot-control: selected mirror A (generation 8)
+**Evidence:** file:crates/services/fjell-storaged/src/lib.rs, file:crates/services/fjell-bootctl/src/write_back.rs, file:crates/fjell-tools/src/staged_disk.rs, test:crates/services/fjell-storaged/src/lib.rs::a_second_clients_begin_does_not_redirect_the_first_clients_write, test:crates/services/fjell-storaged/src/lib.rs::bootctl_may_write_lba_1_and_33_and_no_other, test:crates/services/fjell-storaged/src/lib.rs::the_policy_table_is_read_at_one_place, test:crates/services/fjell-bootctl/src/tests_write_back.rs::a_write_back_writes_the_other_mirror_first_and_then_the_newest_at_the_next_generation, test:crates/services/fjell-bootctl/src/tests_write_back.rs::an_interruption_between_the_mirrors_is_resolved_to_the_completed_one, test:crates/services/fjell-bootctl/src/tests_health.rs::a_verdict_before_the_handover_is_held_and_then_applied, test:crates/services/fjell-bootctl/src/tests_health.rs::a_rollback_is_written_as_the_rolled_back_block, test:crates/services/fjell-bootctl/src/tests_health.rs::a_restart_report_is_answered_recorded_or_refused, evidence:RFC-0.55-003/boot-control-interrupted-during:boot-control: mirror A: checksum mismatch, evidence:RFC-0.55-003/boot-control-interrupted-during:M6: boot-control: only mirror B was usable; selected it (generation 9), evidence:RFC-0.55-003/boot-control-interrupted-between:M6: boot-control: selected mirror A (generation 8)
 **Evidence note (E-170).** The three marker citations are chosen to resist the failure that falsified
 RFC-0.55-001's: each names a generation the **staged disk** fixes (8 and 9) or no generation at all, so it
 moves only if the staged case changes, not when a later line changes how many times a boot writes back. The
@@ -225,3 +225,16 @@ reason. The other 45 historical `marker:` citations are **E-170**'s, still OPEN,
 
 **A1-3. What this does not change.** No behaviour, no ABI, no tier. The two profiles remain
 `release_gated = true`. This RFC's status line is untouched; it becomes `Implemented` at a cut, as before.
+
+---
+
+## Amendment 2 — 2026-12-28, at the RFC-0.57-005 review: the order in R3 and D7 is replaced
+
+*Appended and dated. The text above is kept as it was accepted.*
+
+R3 and D7 say *mirror A then mirror B*. **RFC-0.57-005 replaced that order**, because it could destroy both copies
+(**E-175**): the mirror that is not the newest is written first. The test that asserted the old order was deleted with it,
+so the citation in the header now names its replacement, in the same file:
+`a_write_back_writes_the_other_mirror_first_and_then_the_newest_at_the_next_generation`. It is evidence for the part of R3
+that still holds, a whole block at a raised generation in both mirrors. **It is not evidence for the old order, and
+nothing is.**

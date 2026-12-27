@@ -5,7 +5,7 @@
 **Ships in:** 0.57
 **Written:** 2026-12-27, after `0.56.0`, at `ed63ac8`
 **Author:** architect
-**Errata:** closes **E-175** and **E-176** (Amendment 1), which Gate 7 refuses a tag over while they are open.
+**Errata:** closes **E-175** and **E-176** (Amendment 1) and **E-177** (Amendment 2). Gate 7 refuses a tag over an open one.
 
 **Occasion.** The owner accepted that the boot-control proof should block a release, and asked that it be checked
 against the project's philosophy. Asking what the proof would have to say about an interrupted write found that the
@@ -106,3 +106,37 @@ goes to the copy that cannot be read.
   both sectors are byte-identical to what they were. It is a host test through `init`, the handover and `bootctl`
   together, because each half already passes alone.
 - **8.** The same test is **RED** when the handover drops the fact in D5.
+
+## Amendment 2 — 2026-12-28, at the review of the first round
+
+D1 to D5 are implemented and accepted, except for the reason on D4's console line. The implementation model asked what
+happens to a **rollback** under D4, which Amendment 1 did not say. **Where this section and the text above disagree, this
+section holds.**
+
+**What is true now, measured.** `bootctl` resets the machine after it decides a rollback, whether or not the rollback
+reached the disk. Run over six boots with the shipped `Owner`, a candidate that fails its health check, and a disk
+nothing is recorded on, every boot starts the same candidate, decides the same rollback and resets. **It never ends.**
+Two things cause it: a copy that must not be written over (D4), and a disk that refuses the writes. The second is in
+`0.56.0`. This is **E-177**. No node reaches it today, because nothing stages a second slot.
+
+**D6 — the machine resets for a rollback only when the rollback is on the disk.** On the disk means that at least one
+mirror's write completed, so the next boot selects it. Otherwise `bootctl` does not reset. It says that the health check
+failed, that the rollback could not be recorded, and why. This is the rule the code already has for `NoFallback`: a reset
+that would change nothing is not made. After it, what `bootctl` answers about the active slot is the slot that is running.
+
+**D7 — the handover says which of the two reasons it was.** D4 asks for the mirror and the reason, and a type with two
+cases cannot give the reason. A copy that was not understood means the node's software is older than its disk; one that
+could not be read may mean the disk is failing. An operator acts differently on each, so the line names the one it was.
+
+**What this does not settle, for whoever stages a second slot.** On a node that records nothing, tries are never spent on
+the disk, so a candidate that hangs without reporting is never given up on. **A candidate must not be staged on a node
+that cannot record what becomes of it.** Nothing stages one today, so there is no code to hold this yet.
+
+**Acceptance criteria, added:**
+
+- **9.** A host test over several boots, with a failing candidate: with a copy not understood, with one not read, and with
+  every write refused, `bootctl` does not ask for a reset. With the first write completed and the second refused it does,
+  and the next boot runs the last confirmed slot. With both completed, the same.
+- **10.** Asking for the reset regardless turns that test **RED**.
+- **11.** The console line gives the one reason that applies. `boot-control-only-a` shows *not understood*, and the unread
+  case is held by the host test of criterion 7.

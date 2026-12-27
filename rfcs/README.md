@@ -581,8 +581,8 @@ mid-milestone and blocked the cut.
 
 ## Accepted (accepted/) — 5 RFCs
 
-**RFC-0.57-005 comes first and has its handoff.** RFC-0.57-006 follows it. The other three have no handoff yet; each is
-the architect's to write before the implementation model starts on it. -005 and -006 close the three open errata, which
+**RFC-0.57-005 is in progress:** its first round is accepted, and Amendment 2 is the second. RFC-0.57-006 follows it. The other three have no handoff yet; each is
+the architect's to write before the implementation model starts on it. -005 and -006 close the two open errata, which
 block the next tag.
 
 | RFC | Title | Milestone |
@@ -590,7 +590,7 @@ block the next tag.
 | 0.57-001 | [The roadmap says where the project is going, and a check knows when it stopped saying](./accepted/RFC-0.57-001-the-roadmap-says-where-the-project-is-going-and-a-check-knows-when-it-stopped.md) | 0.57 |
 | 0.57-002 | [Every page that says how a mechanism behaves is read against the mechanism](./accepted/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism.md) | 0.57 |
 | 0.57-004 | [The changelog points at the record, and holds a window rather than everything](./accepted/RFC-0.57-004-the-changelog-points-at-the-record-and-holds-a-window-rather-than-everything.md) — accepted 2026-12-27, with Amendment 1 | 0.57 |
-| 0.57-005 | [The copy being written is never the one the node would need](./accepted/RFC-0.57-005-the-copy-being-written-is-never-the-one-the-node-would-need.md) — closes E-175 and E-176 | 0.57 |
+| 0.57-005 | [The copy being written is never the one the node would need](./accepted/RFC-0.57-005-the-copy-being-written-is-never-the-one-the-node-would-need.md) — closes E-175, E-176 and E-177 | 0.57 |
 | 0.57-006 | [The proof that blocks a release is of the decision the boot makes](./accepted/RFC-0.57-006-the-proof-that-blocks-a-release-is-of-the-decision-the-boot-makes.md) — closes E-174, and carries out the owner's ruling | 0.57 |
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.

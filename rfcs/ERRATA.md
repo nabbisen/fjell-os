@@ -12172,7 +12172,9 @@ which is history removes the disagreement instead of detecting it, and needs no 
   because nothing stages a second slot. Before `0.56.0` nothing was written back.
 - **Why no test caught it:** both interruption tiers and both host tests start from a healthy pair and interrupt once. The
   architect wrote D7 and accepted the line without asking what the second interruption does.
-- **Status:** **OPEN**, tracked **RFC-0.57-005**.
+- **Resolution:** the mirror that is not the newest is written first (`93f57bf`). The same 15,625 sequences, now a host
+  test through the shipped writer, end with a usable copy that never goes back. A fixed order turns it red.
+- **Status:** **CLOSED 2026-12-28**, tracked **RFC-0.57-005**.
 
 ## E-176 — a boot-control copy written by a newer version is overwritten when the other copy is good
 
@@ -12187,7 +12189,27 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Reach today:** none observed and none expected. `BOOT_CONTROL_VERSION` is 3 and no version 4 exists.
 - **Why no test caught it:** the rule was tested in `init` alone, and the line that added a second writer did not ask which
   of the first writer's rules it inherited.
-- **Status:** **OPEN**, tracked **RFC-0.57-005** (Amendment 1).
+- **Resolution:** the handover says whether the other copy may be written, and `bootctl` writes neither mirror when it may
+  not (`b31b7bd`, `93f57bf`). A host test through `init`, the handover and `bootctl` finds both sectors unchanged, and
+  `boot-control-only-a` now expects nothing written.
+- **Status:** **CLOSED 2026-12-28**, tracked **RFC-0.57-005** (Amendment 1).
+
+## E-177 — a rollback that could not be recorded still resets the machine, and the node repeats it for ever
+
+- **RFC:** RFC-0.55-003, which wrote the rollback back before the reset and did not say what happens when that write fails.
+- **Filed:** 2026-12-28, by the architect, at the RFC-0.57-005 review. **The implementation model raised the question**, by
+  asking what D4 means for a rollback.
+- **Claim:** `Owner::decide`'s comment: a rollback *"reaches it before the caller resets the machine, so the next boot
+  decides with it"*. `main.rs` says that *decided*, for a rollback, *"means the block on the disk says so"*.
+- **Tree:** `decide` drops the result of the write-back, and `main.rs` resets on every `MustRollBack`. If nothing reached the
+  disk, the next boot starts the same failed candidate.
+- **Measured** at `cd590a9` with the shipped `Owner`, `storaged` and selection, a failing candidate and six boots: with a
+  copy that must not be written over, and with every write failing, all six decide the same rollback. In the control, where
+  the writes work, the second boot runs the last confirmed slot.
+- **Reach:** none on a node today, because nothing stages a second slot. The failing-write half is in `0.56.0`. The other
+  half came with RFC-0.57-005 D4 and is in no release.
+- **Why no test caught it:** the rollback test uses a disk that works, and stops at the block rather than at the next boot.
+- **Status:** **OPEN**, tracked **RFC-0.57-005** (Amendment 2).
 
 ## Summary
 
@@ -12405,5 +12427,6 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-172 **the published remedy for a failed Pages deploy cannot work, and following it at the 0.55.0 cut produced a second failure** — `v1-limitations.md`'s Pages row tells a cutter to *"re-run the job"*; measured from run `47737872383`'s own logs, a job re-run is another attempt of the same run and fails with *"Multiple artifacts named `github-pages` were unexpectedly found"* while the prior attempt's artifact is retained (at least 12 h 54 m observed), and a re-dispatch goes green without deploying at all (`ci.yml:242`). The only remedy that works is to delete the run's retained artifacts first. Not E-133: different signature, verified mechanism. Measured 2026-12-07 and left unfiled for fifteen days because the architect extended a conflict-of-interest reservation over the **status** word to cover **filing** as well; that half is retracted here | RFC-0.56-005 | CLOSED |
 | E-173 **three RustSec advisories against `serde_json 1.0.150`, reported by CI for sixteen days and read by nobody** — RUSTSEC-2026-0649, -0650 and -0659, host tooling only (`fjell-tools`, `criterion`), in neither published crate nor the kernel. `dependency-advisories` failed on 41 consecutive completed `ci` runs from the first push after the 0.55.0 tag, while pushes continued and no erratum was filed as `advisory-process.md` §7 requires. Fixed by a one-package lockfile update to `1.0.157` | 0.56 | CLOSED |
 | E-174 **CI's `verus` job has refused to run the proofs since `0.43.0`, and has been green throughout** — `ci.yml` installs a prover two pins old, `verus-check` refuses it, a pipe into `tee` drops the exit status and the job is `continue-on-error`. Gate 10 is local and was not affected | RFC-0.57-006 | OPEN |
-| E-175 **two interrupted boot-control writes in a row can destroy both copies** — `bootctl` writes mirror A first even when A is the only good copy, so a torn B followed by a torn A leaves nothing usable and `init` creates a new block. The node still boots; its try count and confirmation are lost | RFC-0.57-005 | OPEN |
-| E-176 **a boot-control copy written by a newer version is overwritten when the other copy is good** — RFC-0.55-001 forbids it and `init` obeys; the handover does not say what the other copy was, so `bootctl` writes both, and the `boot-control-only-a` tier expects it. No newer version exists yet | RFC-0.57-005 | OPEN |
+| E-175 **two interrupted boot-control writes in a row can destroy both copies** — `bootctl` writes mirror A first even when A is the only good copy, so a torn B followed by a torn A leaves nothing usable and `init` creates a new block. The node still boots; its try count and confirmation are lost | RFC-0.57-005 | CLOSED |
+| E-176 **a boot-control copy written by a newer version is overwritten when the other copy is good** — RFC-0.55-001 forbids it and `init` obeys; the handover does not say what the other copy was, so `bootctl` writes both, and the `boot-control-only-a` tier expects it. No newer version exists yet | RFC-0.57-005 | CLOSED |
+| E-177 **a rollback that could not be recorded still resets the machine, and the node repeats it for ever** — `bootctl` resets on every rollback without asking whether its write-back reached the disk, so the next boot starts the same failed candidate. No node reaches it, because nothing stages a second slot | RFC-0.57-005 | OPEN |

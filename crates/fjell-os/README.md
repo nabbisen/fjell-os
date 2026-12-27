@@ -65,7 +65,7 @@ newest first and then to the newest — and the next boot reads what was written
 **So every boot that has a usable block now writes to the disk**; at 0.55 a boot
 that kept its store did not. If power is lost between the two mirrors, or part-way
 through the first, the next boot selects the intact one without an operator, and
-no write is ever made over the only good copy. A copy of a version it does not
+a write-back never starts with the only good copy. A copy of a version it does not
 implement, or one that could not be read, is not written over, and then the block
 is not written back at all. `storaged`, which owns the disk, refuses a write to
 any sector its caller may not write: `bootctl` may write the two boot-control sectors
@@ -91,7 +91,7 @@ Every release must pass a set of mechanical gates, a manual review and a
 49-tier test suite, and every divergence between what a document claims and
 what shipped is recorded in the errata register rather than fixed silently.
 
-That register currently carries **6 accepted limitations and 3 open** — including
+That register currently carries **6 accepted limitations and 2 open** — including
 several found by auditing the verification tooling itself, which turned out to
 have instruments that reported success without checking. See
 [`docs/src/assurance/instrument-audit-closeout.md`](https://github.com/nabbisen/fjell-os/blob/main/docs/src/assurance/instrument-audit-closeout.md).
