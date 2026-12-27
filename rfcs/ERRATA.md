@@ -12174,6 +12174,21 @@ which is history removes the disagreement instead of detecting it, and needs no 
   architect wrote D7 and accepted the line without asking what the second interruption does.
 - **Status:** **OPEN**, tracked **RFC-0.57-005**.
 
+## E-176 — a boot-control copy written by a newer version is overwritten when the other copy is good
+
+- **RFC:** RFC-0.55-003 — its R3 writes both mirrors and never considers a copy this version does not understand.
+- **Filed:** 2026-12-27, by the architect, while writing RFC-0.57-005's handoff.
+- **Claim:** RFC-0.55-001's rule, as `releases/0.55.0.md` puts it: *"a future version's block survives an older boot rather
+  than being helpfully erased"*.
+- **Tree:** `init` keeps the rule and has a test named for it. When the other copy is good, it hands `bootctl` that block
+  and says nothing of its neighbour, and since `0.56.0` `bootctl` writes both. `boot-control-only-a` stages mirror B at
+  version 4 and lists *"written back: generation 8, mirror A then mirror B"* among its expected markers, so a
+  release-gated tier asserts the defect. The same holds for a copy that could not be read.
+- **Reach today:** none observed and none expected. `BOOT_CONTROL_VERSION` is 3 and no version 4 exists.
+- **Why no test caught it:** the rule was tested in `init` alone, and the line that added a second writer did not ask which
+  of the first writer's rules it inherited.
+- **Status:** **OPEN**, tracked **RFC-0.57-005** (Amendment 1).
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12391,3 +12406,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-173 **three RustSec advisories against `serde_json 1.0.150`, reported by CI for sixteen days and read by nobody** — RUSTSEC-2026-0649, -0650 and -0659, host tooling only (`fjell-tools`, `criterion`), in neither published crate nor the kernel. `dependency-advisories` failed on 41 consecutive completed `ci` runs from the first push after the 0.55.0 tag, while pushes continued and no erratum was filed as `advisory-process.md` §7 requires. Fixed by a one-package lockfile update to `1.0.157` | 0.56 | CLOSED |
 | E-174 **CI's `verus` job has refused to run the proofs since `0.43.0`, and has been green throughout** — `ci.yml` installs a prover two pins old, `verus-check` refuses it, a pipe into `tee` drops the exit status and the job is `continue-on-error`. Gate 10 is local and was not affected | RFC-0.57-006 | OPEN |
 | E-175 **two interrupted boot-control writes in a row can destroy both copies** — `bootctl` writes mirror A first even when A is the only good copy, so a torn B followed by a torn A leaves nothing usable and `init` creates a new block. The node still boots; its try count and confirmation are lost | RFC-0.57-005 | OPEN |
+| E-176 **a boot-control copy written by a newer version is overwritten when the other copy is good** — RFC-0.55-001 forbids it and `init` obeys; the handover does not say what the other copy was, so `bootctl` writes both, and the `boot-control-only-a` tier expects it. No newer version exists yet | RFC-0.57-005 | OPEN |

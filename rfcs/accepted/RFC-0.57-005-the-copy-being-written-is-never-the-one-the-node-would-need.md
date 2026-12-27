@@ -1,11 +1,11 @@
 # RFC-0.57-005: The copy being written is never the one the node would need
 
-**Status:** Proposed
+**Status:** Accepted — accepted 2026-12-27
 **Milestone:** 0.57
 **Ships in:** 0.57
 **Written:** 2026-12-27, after `0.56.0`, at `ed63ac8`
 **Author:** architect
-**Errata:** closes **E-175**, which Gate 7 refuses a tag over while it is open.
+**Errata:** closes **E-175** and **E-176** (Amendment 1), which Gate 7 refuses a tag over while they are open.
 
 **Occasion.** The owner accepted that the boot-control proof should block a release, and asked that it be checked
 against the project's philosophy. Asking what the proof would have to say about an interrupted write found that the
@@ -70,3 +70,39 @@ mirror just written.
 
 It does not measure a write issued while an earlier, timed-out request is still outstanding (`v1-limitations.md` row 19).
 It does not stage a second slot.
+
+## Amendment 1 — 2026-12-27, before the handoff
+
+Writing the handoff showed that D1 alone would make a second defect worse. **Where this section and the text above
+disagree, this section holds.**
+
+**What is true now.** RFC-0.55-001 ruled that a copy this version does not understand (*foreign*), or could not read, is
+never written over: it may hold a newer version's decision. `init` still keeps that rule, with tests. But when the
+**other** copy is good, `init` hands `bootctl` the good one and says nothing of its neighbour, and `bootctl` writes both.
+The `boot-control-only-a` tier stages exactly this, mirror B at format version 4, and lists the overwrite among its
+**expected** lines. RFC-0.55-003 does not contain the word *foreign*. This is **E-176**. No newer format exists, so
+nothing has been lost. It would bite when a node goes back to an older image, which is what this region is for.
+
+**D4 — nothing is written over a copy that was not understood or not read.** When the boot selected one copy and the
+other was foreign or unreadable, `bootctl` writes **neither** for that boot. It decides in memory, as every node did at
+0.55, and says so on the console, naming the mirror and the reason. Writing only its own copy is rejected, because that
+is a write over the only good one, which D1 forbids.
+
+**D5 — the handover says what the other copy was.** `BootHandover::Selected` carries whether the other copy may be
+written. `bootctl` does not read the disk and does not guess. A message without that fact is not understood and is
+refused.
+
+**What D4 costs, said plainly.** A node with a foreign or unreadable copy does not record its tries or its confirmation
+until that copy is dealt with. With an unreadable copy D1 alone would give nearly the same result, since the first write
+goes to the copy that cannot be read.
+
+**Acceptance criteria, changed and added:**
+
+- **3 becomes:** `boot-control-only-a` shows **nothing** written back and says why. `boot-control-only-b`, whose mirror A
+  is damaged, shows mirror A written first. **One new tier, `boot-control-interrupted-second`**, stages mirror A whole
+  and mirror B torn, which is what E-175's first interruption leaves, and shows mirror B written first.
+- **4 becomes:** the nine boot-control tiers pass.
+- **7.** After a boot, write-backs included, over a foreign copy and over one that could not be read, in either mirror,
+  both sectors are byte-identical to what they were. It is a host test through `init`, the handover and `bootctl`
+  together, because each half already passes alone.
+- **8.** The same test is **RED** when the handover drops the fact in D5.

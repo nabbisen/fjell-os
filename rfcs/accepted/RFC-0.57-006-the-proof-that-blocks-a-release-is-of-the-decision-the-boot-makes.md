@@ -1,6 +1,6 @@
 # RFC-0.57-006: The proof that blocks a release is of the decision the boot makes
 
-**Status:** Proposed
+**Status:** Accepted — accepted 2026-12-27
 **Milestone:** 0.57
 **Ships in:** 0.57
 **Order:** after RFC-0.57-005
@@ -43,6 +43,8 @@ its result type, and so is the `unreachable!` on the boot path that existed to r
 - a lone good copy is used, and between two the higher generation wins, with A on a tie;
 - under RFC-0.57-005's order, a write-back stopped or torn at any point leaves a usable copy no older than the last
   completed one, and this holds from any state such an interruption leaves;
+- a write-back is permitted only when the other copy is good or damaged, so never over a foreign or unread one
+  (RFC-0.57-005 D4; added 2026-12-27, before the handoff);
 - at the top of the range the generation is refused, not wrapped.
 
 **D3 — the test that ties the proof to the code is exhaustive.** The function's inputs are four kinds of copy on each

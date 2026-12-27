@@ -579,30 +579,25 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — 3 RFCs
+## Accepted (accepted/) — 5 RFCs
 
-**None has a handoff yet**; each is the architect's to write before the implementation model starts on it.
+**RFC-0.57-005 comes first and has its handoff.** RFC-0.57-006 follows it. The other three have no handoff yet; each is
+the architect's to write before the implementation model starts on it. -005 and -006 close the three open errata, which
+block the next tag.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
 | 0.57-001 | [The roadmap says where the project is going, and a check knows when it stopped saying](./accepted/RFC-0.57-001-the-roadmap-says-where-the-project-is-going-and-a-check-knows-when-it-stopped.md) | 0.57 |
 | 0.57-002 | [Every page that says how a mechanism behaves is read against the mechanism](./accepted/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism.md) | 0.57 |
 | 0.57-004 | [The changelog points at the record, and holds a window rather than everything](./accepted/RFC-0.57-004-the-changelog-points-at-the-record-and-holds-a-window-rather-than-everything.md) — accepted 2026-12-27, with Amendment 1 | 0.57 |
+| 0.57-005 | [The copy being written is never the one the node would need](./accepted/RFC-0.57-005-the-copy-being-written-is-never-the-one-the-node-would-need.md) — closes E-175 and E-176 | 0.57 |
+| 0.57-006 | [The proof that blocks a release is of the decision the boot makes](./accepted/RFC-0.57-006-the-proof-that-blocks-a-release-is-of-the-decision-the-boot-makes.md) — closes E-174, and carries out the owner's ruling | 0.57 |
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
-## Proposed (proposed/) — 2 RFCs
-
-**Both await the owner's acceptance, and each closes an open erratum that blocks the next tag.** They were written on
-2026-12-27, when the owner ruled that the `boot-control` proof should block a release and asked for the ruling to be
-checked. RFC-0.57-005 comes first.
-
-| RFC | Title | Milestone |
-|-----|-------|-----------|
-| 0.57-005 | [The copy being written is never the one the node would need](./proposed/RFC-0.57-005-the-copy-being-written-is-never-the-one-the-node-would-need.md) — closes E-175 | 0.57 |
-| 0.57-006 | [The proof that blocks a release is of the decision the boot makes](./proposed/RFC-0.57-006-the-proof-that-blocks-a-release-is-of-the-decision-the-boot-makes.md) — closes E-174, and carries out the owner's ruling | 0.57 |
+## Proposed (proposed/) — 0 RFCs
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 
