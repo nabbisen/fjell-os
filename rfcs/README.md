@@ -579,33 +579,30 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — 2 RFCs
+## Accepted (accepted/) — 3 RFCs
 
-**One line, accepted and awaiting implementation.** RFC-0.57-001 and -002 were accepted on 2026-12-22, ahead of
-the 0.56.0 cut. **Neither has a handoff yet**: both are the architect's to write once that cut is done, so that
-nothing competes for the implementation model's attention.
+**None has a handoff yet**; each is the architect's to write before the implementation model starts on it.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
 | 0.57-001 | [The roadmap says where the project is going, and a check knows when it stopped saying](./accepted/RFC-0.57-001-the-roadmap-says-where-the-project-is-going-and-a-check-knows-when-it-stopped.md) | 0.57 |
 | 0.57-002 | [Every page that says how a mechanism behaves is read against the mechanism](./accepted/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism.md) | 0.57 |
+| 0.57-004 | [The changelog points at the record, and holds a window rather than everything](./accepted/RFC-0.57-004-the-changelog-points-at-the-record-and-holds-a-window-rather-than-everything.md) — accepted 2026-12-27, with Amendment 1 | 0.57 |
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
-## Proposed (proposed/) — 1 RFC
+## Proposed (proposed/) — 2 RFCs
 
-**One awaits the owner's acceptance.** **RFC-0.57-004** was written on 2026-12-22, on the owner's
-instruction, and answers the owner's note that `CHANGELOG.md` *"tends to become bloated"*: no section links
-its own release record, and the file holds every release rather than a window. *(Two RFCs written in the same
-days are no longer here: RFC-0.57-003 was accepted on 2026-12-23 and scheduled into 0.56, and RFC-0.56-004 —
-split out of RFC-0.56-003 because its subject is neither small nor one rule — was accepted the same day as
-revised. Both shipped in 0.56.0.)*
+**Both await the owner's acceptance, and each closes an open erratum that blocks the next tag.** They were written on
+2026-12-27, when the owner ruled that the `boot-control` proof should block a release and asked for the ruling to be
+checked. RFC-0.57-005 comes first.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
-| 0.57-004 | [The changelog points at the record, and holds a window rather than everything](./proposed/RFC-0.57-004-the-changelog-points-at-the-record-and-holds-a-window-rather-than-everything.md) | 0.57 |
+| 0.57-005 | [The copy being written is never the one the node would need](./proposed/RFC-0.57-005-the-copy-being-written-is-never-the-one-the-node-would-need.md) — closes E-175 | 0.57 |
+| 0.57-006 | [The proof that blocks a release is of the decision the boot makes](./proposed/RFC-0.57-006-the-proof-that-blocks-a-release-is-of-the-decision-the-boot-makes.md) — closes E-174, and carries out the owner's ruling | 0.57 |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 

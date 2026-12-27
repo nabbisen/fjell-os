@@ -24,26 +24,10 @@ what **E-109** was filed for on another page and what **E-119** was filed for on
 this one: the block this paragraph replaces named a prover two pins old, a z3 two
 upgrades old, and "Fjell's 1.91" long after the channel was 1.98.1.
 
-### Linux x86\_64 install
+### Install
 
-```sh
-# 1. Rustup toolchain for Verus
-rustup toolchain install 1.95.0-x86_64-unknown-linux-gnu --profile minimal
-
-# 2. Download pinned Verus release
-TAG="release%2F0.2026.05.24.ecee80a"
-ASSET="verus-0.2026.05.24.ecee80a-x86-linux.zip"
-curl -sL "https://github.com/verus-lang/verus/releases/download/${TAG}/${ASSET}" \
-  -o /tmp/verus.zip
-mkdir -p ~/tools/verus && unzip -q /tmp/verus.zip -d ~/tools/verus
-chmod +x ~/tools/verus/verus-x86-linux/{verus,rust_verify,z3}
-
-# 3. Add to PATH
-export PATH="$HOME/.cargo/bin:$HOME/tools/verus/verus-x86-linux:$PATH"
-
-# 4. Verify
-verus --version   # → 0.2026.05.24.ecee80a
-```
+Follow [`TOOLCHAIN.md`](https://github.com/nabbisen/fjell-os/blob/main/verification/verus/TOOLCHAIN.md). The recipe that stood here
+installed the same retired prover as the block above, so `verus-check` refused what it produced. It was removed on 2026-12-27.
 
 ### Run
 

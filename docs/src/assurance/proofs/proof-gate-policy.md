@@ -69,11 +69,14 @@ Three pilot targets configured (`verification/verus/verus-targets.toml`):
 capability and lease are **Release-required** (tier 3, promoted v0.18.0);
 boot-control gate status (normalized per architect review v0.19 M-01):
   boot-control: tier = 2 / current gate level = pilot-required / release_required = false /
-  promotion scheduled after the next development cycle (architect D5).
+  promotion scheduled after the next development cycle (architect D5), which did
+  not happen. The owner ruled on 2026-12-27 that this proof blocks a release;
+  RFC-0.57-006 carries it out, once the proof covers the decision a boot makes.
 All targets are machine-checked
 (20 verified, 0 errors as of v0.18.1) under the pinned toolchain
-(`verification/verus/TOOLCHAIN.lock`) and recorded in CI by the non-blocking
-`ci-verus` job; the release gate (`release-rehearsal` Gate 10) enforces the
+(`verification/verus/TOOLCHAIN.lock`). **CI does not currently record them:** the
+`ci-verus` job installs a retired prover, `verus-check` refuses it, and the job
+still shows green (**E-174**, open, tracked by RFC-0.57-006). The release gate (`release-rehearsal` Gate 10) enforces the
 two release-required proofs.
 
 ## Promotion ledger

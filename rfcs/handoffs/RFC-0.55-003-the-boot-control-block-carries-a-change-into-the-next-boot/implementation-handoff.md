@@ -2,7 +2,7 @@
 
 **Governing RFC:** [RFC-0.55-003](../../done/RFC-0.55-003-the-boot-control-block-carries-a-change-into-the-next-boot.md)
 **Milestone:** 0.56
-**Status:** inherited from the governing RFC (Implemented, 0.56.0)
+**Status:** inherited from the governing RFC (Implemented-with-Errata, 0.56.0)
 **Audience:** implementation model
 
 This handoff directs execution. It does not redefine the RFC. If you find a design conflict, **stop and

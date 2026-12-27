@@ -1,6 +1,6 @@
 # RFC-0.57-004: The changelog points at the record, and holds a window rather than everything
 
-**Status:** Proposed
+**Status:** Accepted — accepted 2026-12-27
 **Milestone:** 0.57
 **Ships in:** 0.57
 **Written:** 2026-12-22, in the 0.56 line, before the 0.56.0 cut
@@ -177,3 +177,47 @@ breaks a cut.
 9. `cargo xtask consistency-check --all` PASS and `cargo fmt --all --check` clean. This RFC adds **one**
    subcheck; with RFC-0.57-001's and RFC-0.57-002's that is 37 → 40 if all three ship in 0.57, and whichever
    lands last moves the documents asserting the count.
+
+## Amendment 1 — 2026-12-27, at acceptance
+
+The owner accepted this RFC and asked that it be checked against the project's philosophy. The direction and N = 10
+stand. Five things did not survive the check. **Where this section and the text above disagree, this section holds.**
+
+**A1 — D2 is withdrawn, because it would do nothing.** `release_notes` publishes a section's **body** and leaves its
+heading out, so the bracket D2 meant to turn into a link is never on the Release page. The existing `Release record:`
+line already serves that reader. Acceptance criterion 4 becomes: `release-notes` output is unchanged.
+
+**A2 — the window is counted from the changelog's own headings, not from the records.** D3 took the Nth newest *record*.
+At a cut the section is written first, in the reviewed candidate, and the record last. Counted from records, the gate
+would ask for the retirement only after the candidate had been reviewed and its CI read. Counted from headings, it asks
+in the commit that adds the new section.
+
+**A3 — a retired section goes to a page named by its version, moved by a command.** *"Their era's page"* left a person to
+choose. The page is `docs/src/history/changelog-<major>.<tens>x.md`: `0.46.0` goes to `changelog-0.4x.md`. No page can
+then grow without limit, and the lookup knows the one place to look. `cargo xtask changelog retire` moves the section and
+its link definition, and refuses if the text would change. **The section to retire is always the last one in the file**,
+and today's extractor reads a last section through to the end of the file. It must stop at the closing matter, or every
+retirement would carry that along.
+
+**A4 — a version with no record says so and has no link.** Criterion 1 asked for a link from every section, but the eight
+before `0.21.3` have no record to link to. Their history page says that in one sentence. Links from history pages are
+absolute repository URLs, because the book does not contain `releases/`.
+
+**A5 — the figures move to the record. This is the workaround the first version kept.** The RFC rests on *"linked, never
+copied"* and then declined, in *What this does not do*, to apply it to the figures a section copies from its record.
+`0.56.0` shows the cost: its section opens with thirteen lines of tier counts, test totals, errata totals and subcheck
+counts, all of them also in `releases/0.56.0.md`, and one had to be corrected in the changelog at the cut review. From
+`0.57.0` a section says **what changed for someone who uses or maintains Fjell OS, and what they must do**, under Keep a
+Changelog's headings: Added, Changed, Deprecated, Removed, Fixed, Security. The cut's measurements are in the record,
+one link away. `release-handoff.md` step 8 states this and the cut review reads for it. **No check enforces it**: what
+belongs in prose is a judgement, and D5 already says why a limit on length is not a substitute. Released sections are not
+rewritten.
+
+**Acceptance criteria added:**
+
+10. Adding an eleventh section turns the gate **RED** before any record exists, naming the section to retire and the
+    command that retires it.
+11. `cargo xtask changelog retire` on a scratch tree leaves the moved section's text byte-identical, takes nothing from
+    the closing matter, and is refused when the destination already holds that version.
+12. `release-handoff.md` step 8 carries A5's rule. The subcheck count is whatever the tool prints at the time: criterion
+    9's *"37 → 40"* was already out of date at `0.56.0`, which has 38.

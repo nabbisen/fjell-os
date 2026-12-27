@@ -12133,6 +12133,47 @@ which is history removes the disagreement instead of detecting it, and needs no 
   one day old, reports *"PASS — 2 lockfile(s), no vulnerability and no unsoundness advisory"*.
 - **Status:** **CLOSED 2026-12-26**, milestone `0.56`.
 
+## E-174 — CI's `verus` job has refused to run the proofs since `0.43.0`, and has been green throughout
+
+- **RFC:** none — an instrument.
+- **Filed:** 2026-12-27, by the architect, while checking the owner's ruling that a third proof should block a release.
+- **Claim:** `proof-gate-policy.md` says the proofs are *"recorded in CI by the non-blocking `ci-verus` job"*, and each cut
+  reads the job at criterion 9.
+- **Tree:** `ci.yml` installs `release/0.2026.05.24.ecee80a`. `TOOLCHAIN.lock` has pinned `release/0.2026.11.02.8bf68ee`
+  since the 0.42 line. RFC-0.43-001's R8 made a mismatch refuse in every mode, so `verus-check` exits 1 having proved
+  nothing. The job pipes it into `tee`, which drops the status, and is `continue-on-error` besides.
+- **Measured from the jobs' own logs:** `0.42.0` (`130521243343`) prints three `MACHINE-CHECKED-PASS` lines, under the
+  retired prover. `0.43.0` (`131304700470`), `0.44.0` (`132796269256`), `0.55.0` (`146392826646`) and `0.56.0`'s release
+  commit (`160820114046`) print *BLOCKING — Verus RELEASE mismatch* and no marker. All five concluded `success`.
+- **What was not affected:** Gate 10 runs locally against the pinned prover and proved `capability` and `lease` at each
+  cut. No release shipped an unproved release-required target.
+- **What was:** records from `0.43.0` list `verus` as green in CI. That is what the job concluded and not what it did.
+  They are not rewritten. The architect read the conclusion and not the log at each cut, `0.56.0` included.
+- **Why no gate caught it:** `ci-census` checks that the job has a local counterpart, and says it does not check that the
+  two are equivalent. No check reads the Verus version in `ci.yml` against the lock.
+- **Status:** **OPEN**, tracked **RFC-0.57-006**.
+
+## E-175 — two interrupted boot-control writes in a row can destroy both copies
+
+- **RFC:** RFC-0.55-003 — its D7 is the claim.
+- **Filed:** 2026-12-27, by the architect, the day `0.56.0` was released.
+- **Claim:** D7: *"Mirror A then mirror B, both at the new generation, and that order is the safety argument."*
+  `releases/0.56.0.md` says *"so a write cut short leaves one usable mirror"*, and the `0.56.0` CHANGELOG section and tag
+  message say the same in other words.
+- **Tree:** true of one interruption starting from a healthy pair. `bootctl` writes A first whichever copy it selected. If
+  B is torn, A is the only good copy, and the next boot writes over A first. Torn again, neither copy is usable and `init`
+  creates a new block.
+- **Measured** with the shipped `write_back`, `storaged` and selection, in a scratch worktree at `ed63ac8`: B torn, then A
+  torn, gives `NoneValid`; stopped before B, then A torn, gives back the generation before the completed one. Over every
+  sequence of six write-backs (15,625), the shipped order ends with no usable copy in 4,121 and goes back in 2,577.
+  Writing the other copy first gives 0 and 0.
+- **Reach:** nodes on `0.56.0`, whose power fails during a boot-control write on two boots running. **The node still
+  boots.** It loses its try count and its confirmation, and a healthy boot confirms it again. No rollback can be lost,
+  because nothing stages a second slot. Before `0.56.0` nothing was written back.
+- **Why no test caught it:** both interruption tiers and both host tests start from a healthy pair and interrupt once. The
+  architect wrote D7 and accepted the line without asking what the second interruption does.
+- **Status:** **OPEN**, tracked **RFC-0.57-005**.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12348,3 +12389,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-171 **the parse that holds every release record to section 4's items reads that list from prose, so a fourteenth item written any other way is unread** — `required_evidence::items_of_handoff` reads section 4's population as left-margin `N. ` lines, guarded by an enumeration of three spellings (`required_evidence.rs:115`); measured at `999949a`, a fourteenth item written `(14) ...`, `#14 ...`, as a table row, or `Item 14: ...` each leave the gate printing *"section 4 lists 13 items"* while the control `14. ...` reads 14, so every record from the `0.56.0` floor would be held to one item fewer and pass. One-sided and silent, in the instrument built because nine records silently omitted item 9. Stated in the PASS line before it was filed here; the round-2 ruling that said no pattern could reach the bound was the architect's and is retracted — each of the four narrow rules collides with 0 of section 4's 77 body lines | RFC-0.57-003 | CLOSED |
 | E-172 **the published remedy for a failed Pages deploy cannot work, and following it at the 0.55.0 cut produced a second failure** — `v1-limitations.md`'s Pages row tells a cutter to *"re-run the job"*; measured from run `47737872383`'s own logs, a job re-run is another attempt of the same run and fails with *"Multiple artifacts named `github-pages` were unexpectedly found"* while the prior attempt's artifact is retained (at least 12 h 54 m observed), and a re-dispatch goes green without deploying at all (`ci.yml:242`). The only remedy that works is to delete the run's retained artifacts first. Not E-133: different signature, verified mechanism. Measured 2026-12-07 and left unfiled for fifteen days because the architect extended a conflict-of-interest reservation over the **status** word to cover **filing** as well; that half is retracted here | RFC-0.56-005 | CLOSED |
 | E-173 **three RustSec advisories against `serde_json 1.0.150`, reported by CI for sixteen days and read by nobody** — RUSTSEC-2026-0649, -0650 and -0659, host tooling only (`fjell-tools`, `criterion`), in neither published crate nor the kernel. `dependency-advisories` failed on 41 consecutive completed `ci` runs from the first push after the 0.55.0 tag, while pushes continued and no erratum was filed as `advisory-process.md` §7 requires. Fixed by a one-package lockfile update to `1.0.157` | 0.56 | CLOSED |
+| E-174 **CI's `verus` job has refused to run the proofs since `0.43.0`, and has been green throughout** — `ci.yml` installs a prover two pins old, `verus-check` refuses it, a pipe into `tee` drops the exit status and the job is `continue-on-error`. Gate 10 is local and was not affected | RFC-0.57-006 | OPEN |
+| E-175 **two interrupted boot-control writes in a row can destroy both copies** — `bootctl` writes mirror A first even when A is the only good copy, so a torn B followed by a torn A leaves nothing usable and `init` creates a new block. The node still boots; its try count and confirmation are lost | RFC-0.57-005 | OPEN |
