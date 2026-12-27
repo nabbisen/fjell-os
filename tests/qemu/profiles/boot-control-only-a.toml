@@ -6,6 +6,11 @@
 #
 # The staged block has one of its three tries spent, so after this boot's try
 # `bootctl` counts 1 left -- a block made in memory would count 2.
+#
+# **And `bootctl` writes neither mirror** (RFC-0.57-005 D4, E-176). Until then it wrote both, which put a block of this version over B, a copy
+# it had been told nothing about and that may hold what a newer version decided. `init` now hands over that B was not understood; `bootctl`
+# decides in memory, as every node did at 0.55, and says which mirror and why -- once for the try consumed and once for the confirmation.
+# `expect_absent` is what makes "nothing" a claim: no line says a block was written back, at any generation.
 
 name          = "boot-control-only-a"
 timeout_secs  = 60
@@ -14,9 +19,12 @@ expected_markers = [
     "boot-control: mirror B: version 4, which this reader does not implement",
     "M6: boot-control: only mirror A was usable; selected it (generation 7)",
     "bootctl: deciding with the block init read from mirror A: generation 7, slot A, tries left 1",
-    "bootctl: boot-control written back: generation 8, mirror A then mirror B",
-    "bootctl: boot-control written back: generation 9, mirror A then mirror B",
+    "bootctl: boot-control NOT written back: mirror B was not understood or could not be read, so neither mirror is written; this boot is decided in memory",
     "M6: persistent store and upgrade foundation ready",
+]
+expect_absent = [
+    "bootctl: boot-control written back",
+    "bootctl: boot-control write-back FAILED",
 ]
 extra_args    = []
 release_gated = true

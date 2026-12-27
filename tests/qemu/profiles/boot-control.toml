@@ -6,6 +6,10 @@
 # 'R', injected once, resets the machine. The second boot must read the block the
 # first boot **last wrote** and select it.
 #
+# **The order (RFC-0.57-005 D1): the mirror that is not the newest first.** `init` made the block in both mirrors, so A is named the newest and
+# B is written first -- "mirror B then mirror A" -- on the first boot. After a write-back that completed, A is still the newest, and the second
+# boot selects A (both mirrors equal, the tie goes to A): B first again.
+#
 # R9 asserted that the second boot selects "the same generation". That was a
 # proxy for survival which held only while nothing wrote back; a write-back
 # raises the generation (D4). Survival is now asserted by content: the generation
@@ -27,10 +31,10 @@ expect_boots        = 2
 boot_banner         = "sched: started"
 expected_markers = [
     "M6: boot-control: neither mirror was usable; new block written (generation 1)",
-    "bootctl: boot-control written back: generation 2, mirror A then mirror B",
-    "bootctl: boot-control written back: generation 3, mirror A then mirror B",
-    "bootctl: boot-control written back: generation 4, mirror A then mirror B",
-    "bootctl: boot-control written back: generation 5, mirror A then mirror B",
+    "bootctl: boot-control written back: generation 2, mirror B then mirror A",
+    "bootctl: boot-control written back: generation 3, mirror B then mirror A",
+    "bootctl: boot-control written back: generation 4, mirror B then mirror A",
+    "bootctl: boot-control written back: generation 5, mirror B then mirror A",
     "M6: boot-control: selected mirror A (generation 3)",
     "bootctl: deciding with the block init wrote: generation 1, slot A, tries left 2",
     "bootctl: deciding with the block init read from mirror A: generation 3, slot A, tries left 2",

@@ -7,6 +7,9 @@
 #
 # The staged block has one of its three tries spent, so after this boot's try
 # `bootctl` counts 1 left -- a block made in memory would count 2.
+#
+# **The order (RFC-0.57-005 D1):** B is the newest, so **mirror A is written first** -- the damaged one, over which nothing is lost -- and then B.
+# The line is the same as it was when A was always first, and it is now said for a different reason.
 
 name          = "boot-control-only-b"
 timeout_secs  = 60

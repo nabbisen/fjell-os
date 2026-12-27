@@ -1,0 +1,23 @@
+# Boot-control tier (RFC-0.57-005 D1, E-175): a write-back interrupted DURING THE SECOND write.
+#
+# Before RFC-0.57-005 a write-back wrote mirror A first, always. If a node's last write of mirror B was torn, A was the only good copy -- and the
+# next boot wrote over it first. (With the new order this disk is what a torn write of the *newest* mirror leaves, B here, after the other was whole.) This disk is what that first interruption leaves: **mirror A whole at generation 9, mirror B torn** (the
+# generation-9 block's first half over generation 8's second half, so its checksum fails). `init` must pass B over, say why, and select A; and
+# because A is the only good copy, `bootctl` must write **B first** -- the torn one, which holds nothing -- and A only after that: "mirror B then
+# mirror A". An order that wrote A first, as the constant did, would put an interruption over the only good copy.
+#
+# The staged block has one of its three tries spent, so after this boot's try `bootctl` counts 1 left.
+
+name          = "boot-control-interrupted-second"
+timeout_secs  = 60
+staged_disk   = "bcb-interrupted-second-b"
+expected_markers = [
+    "boot-control: mirror B: checksum mismatch",
+    "M6: boot-control: only mirror A was usable; selected it (generation 9)",
+    "bootctl: deciding with the block init read from mirror A: generation 9, slot A, tries left 1",
+    "bootctl: boot-control written back: generation 10, mirror B then mirror A",
+    "bootctl: boot-control written back: generation 11, mirror B then mirror A",
+    "M6: persistent store and upgrade foundation ready",
+]
+extra_args    = []
+release_gated = true

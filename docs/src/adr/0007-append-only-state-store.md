@@ -159,3 +159,13 @@ store can corrupt records; CRC32 rejection limits replay of corrupt state.
 * **A damaged mirror is overwritten by the next write-back**, as a consequence and not as a repair: selection has already chosen the intact one.
 * **The writes go through `storaged`**, which allows `bootctl` LBA 1 and LBA 33 and refuses it every other sector. The state store's sectors are not among them.
 * **A node with no usable mirror still writes nothing** in the region.
+
+---
+
+## Amended at 0.57 (RFC-0.57-005) — the order of the write-back is not a constant, and a copy not understood is not written
+
+*Appended and dated. It replaces the order the 0.56 amendment above states (mirror A, then mirror B) and its second bullet's reading of a damaged mirror; the rest of that amendment stands.*
+
+* **The mirror that is not the newest is written first, then the newest.** `bootctl` holds which mirror is the newest complete copy — the one `init` selected, and after that the one it last wrote — beside the block, and a write is never in flight over the only good copy. With A written always first, as at 0.56.0, two interrupted write-backs in a row could destroy both copies (**E-175**). The console line is `bootctl: boot-control written back: generation N, mirror X then mirror Y`, in the order used.
+* **A copy this version does not understand, or that could not be read, is written over by nothing** (**E-176**). `init` says, in the handover, whether the other copy may be written; when it may not, `bootctl` writes neither mirror for that boot, decides in memory as every node did at 0.55, and says which mirror and why. The cost: such a node does not record its tries or its confirmation until that copy is dealt with.
+* **A damaged mirror is still overwritten**, as before: it holds nothing to keep.

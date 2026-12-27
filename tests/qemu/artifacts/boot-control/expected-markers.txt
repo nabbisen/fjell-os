@@ -1,8 +1,8 @@
 M6: boot-control: neither mirror was usable; new block written (generation 1)
-bootctl: boot-control written back: generation 2, mirror A then mirror B
-bootctl: boot-control written back: generation 3, mirror A then mirror B
-bootctl: boot-control written back: generation 4, mirror A then mirror B
-bootctl: boot-control written back: generation 5, mirror A then mirror B
+bootctl: boot-control written back: generation 2, mirror B then mirror A
+bootctl: boot-control written back: generation 3, mirror B then mirror A
+bootctl: boot-control written back: generation 4, mirror B then mirror A
+bootctl: boot-control written back: generation 5, mirror B then mirror A
 M6: boot-control: selected mirror A (generation 3)
 bootctl: deciding with the block init wrote: generation 1, slot A, tries left 2
 bootctl: deciding with the block init read from mirror A: generation 3, slot A, tries left 2

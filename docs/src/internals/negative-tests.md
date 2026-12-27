@@ -167,23 +167,36 @@ earns all five.
 ## Boot control (no `NEG:` markers)
 
 Since 0.55 (RFC-0.55-001) `init` reads both boot-control mirrors before it writes
-either. Eight release-gated tiers assert the line the boot prints, with the
+either. Nine release-gated tiers assert the line the boot prints, with the
 block's generation: `boot-control` (a blank disk booted twice: written, then
 selected), `boot-control-only-a`, `boot-control-only-b`, `boot-control-stale`,
 `boot-control-damaged` (the control: a new block and no selection),
 `boot-control-unusable` (another version in both: nothing written), and, since
 0.56 (RFC-0.55-003), `boot-control-interrupted-between` and
 `boot-control-interrupted-during` (a write-back that stopped between the two
-mirrors, and one that stopped part-way through mirror A: each recovered with no
-operator action). All but the first boot disks the runner stages and proves
+mirrors, and one that stopped part-way through the first write: each recovered
+with no operator action), and, since 0.57 (RFC-0.57-005),
+`boot-control-interrupted-second` (mirror A whole and mirror B torn, which is what
+a write-back interrupted during its second write leaves: the only good copy is the
+one the next write-back must not write over first, and the tier shows mirror B
+written first). All but the first boot disks the runner stages and proves
 before power-on. Each asserts what `bootctl` says it is deciding with — the
 generation, and the tries left after this boot's — and `boot-control-unusable`
 that it refuses the health report and the candidate-set probe.
 
 Since 0.56 `bootctl` writes what it decides back (a try consumed at the
-handover, a confirmation, a rollback), mirror A and then mirror B, both at the
-generation raised by one, through a call on `storaged`, which writes only
-sectors 1 and 33 for `bootctl`. The tiers that assert a generation therefore
+handover, a confirmation, a rollback), both mirrors at the generation raised by
+one, through a call on `storaged`, which writes only sectors 1 and 33 for
+`bootctl`. **Since 0.57 (RFC-0.57-005) the mirror that is not the newest is
+written first, then the newest**, so the console line names the order actually
+used: `boot-control` and `boot-control-damaged` (a block `init` made names A the
+newest) show `mirror B then mirror A`; `boot-control-only-b` and
+`boot-control-interrupted-during` (B the newest), and `boot-control-stale`,
+show `mirror A then mirror B`; `boot-control-interrupted-between` and
+`boot-control-interrupted-second` show B first again. **`boot-control-only-a`
+shows nothing written back**: its mirror B is of another version, and a copy
+that was not understood is written over by nothing (E-176) — the tier asserts
+the line that says so and that no write-back line appears. The tiers that assert a generation therefore
 assert the generation **after** those write-backs (`boot-control`'s second boot
 selects generation 3: the first boot's try, then its confirmation). What they do
 not cover: a handover from a sender other than `init`, which only host tests

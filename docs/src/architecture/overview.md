@@ -42,8 +42,10 @@ validity, and the selection rule (highest valid generation, deterministic
 tiebreak) is the third Verus-proved module. `init` reads both mirrors at boot,
 selects between them, and writes a block only when neither is usable. `bootctl`
 decides health with the block `init` hands it, and with none gives no A/B
-answer. It writes the block back, mirror A and then mirror B, when a boot spends
-a try and when a slot is confirmed. Updates arrive as signed bundles
+answer. It writes the block back when a boot spends a try and when a slot is
+confirmed: the mirror that is not the newest first, then the newest, so a write is
+never in flight over the only good copy; and neither, when the other copy is of a
+version it does not implement or could not be read. Updates arrive as signed bundles
 checked against the keyring with anti-rollback metadata; `upgraded`
 orchestrates them.
 

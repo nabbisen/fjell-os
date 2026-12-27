@@ -255,6 +255,16 @@ but not enforced at the kernel level; `upgraded` is a stub.
 > second slot, so `MustRollBack` is still unreachable on a node. That a rollback is
 > written back before the reset is held by a host test and by no QEMU tier.
 
+> **Note, 0.57 (RFC-0.57-005).** **The order is not a constant.** The 0.56 note's
+> *mirror A first* is replaced: `bootctl` writes the mirror that is **not** the
+> newest first, then the newest, so no write is ever in flight over the only good
+> copy; with A always first, two interrupted write-backs in a row could destroy
+> both (E-175). **And a copy the boot did not understand or could not read is not
+> written over** (E-176): `bootctl` is told so in the handover and writes neither
+> mirror, deciding in memory. What that costs: such a node records no try and no
+> confirmation, and **a rollback would not be recorded either** — unreachable on a
+> node today, since nothing stages a second slot.
+
 ## Security Boundary Impact
 
 Boot-control write must require a capability (v0.2: RFC 031 + RFC 038). At v0.1.x the barrier is policy-level only.

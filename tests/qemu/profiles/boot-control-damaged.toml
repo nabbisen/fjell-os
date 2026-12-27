@@ -3,6 +3,8 @@
 # The runner powers the machine on with one bit of **each** mirror flipped. With
 # nothing usable, writing a new block is right: `init` must say why for both, write
 # one, claim no selection and no generation 7, and hand the new one to `bootctl`.
+#
+# The new block is in both mirrors, so A is named the newest (RFC-0.57-005 D1) and each write-back writes B first, then A.
 
 name          = "boot-control-damaged"
 timeout_secs  = 60
@@ -12,8 +14,8 @@ expected_markers = [
     "boot-control: mirror B: checksum mismatch",
     "M6: boot-control: neither mirror was usable; new block written (generation 1)",
     "bootctl: deciding with the block init wrote: generation 1, slot A, tries left 2",
-    "bootctl: boot-control written back: generation 2, mirror A then mirror B",
-    "bootctl: boot-control written back: generation 3, mirror A then mirror B",
+    "bootctl: boot-control written back: generation 2, mirror B then mirror A",
+    "bootctl: boot-control written back: generation 3, mirror B then mirror A",
     "M6: persistent store and upgrade foundation ready",
 ]
 expect_absent = [

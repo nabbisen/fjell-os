@@ -60,11 +60,14 @@ says what the boot would do with it, without booting it.
 
 **New at 0.56:** the boot-control block now carries a change into the next boot. The
 try a boot spends, and the confirmation a healthy boot earns, are written back to
-the disk — the whole block, at a higher generation, mirror A and then mirror B — and
-the next boot reads what was written. **So every boot that has a usable block now
-writes to the disk**; at 0.55 a boot that kept its store did not. If power is lost
-between the two mirrors, or part-way through the first, the next boot selects the
-intact one without an operator. `storaged`, which owns the disk, refuses a write to
+the disk — the whole block, at a higher generation, to the mirror that is not the
+newest first and then to the newest — and the next boot reads what was written.
+**So every boot that has a usable block now writes to the disk**; at 0.55 a boot
+that kept its store did not. If power is lost between the two mirrors, or part-way
+through the first, the next boot selects the intact one without an operator, and
+no write is ever made over the only good copy. A copy of a version it does not
+implement, or one that could not be read, is not written over, and then the block
+is not written back at all. `storaged`, which owns the disk, refuses a write to
 any sector its caller may not write: `bootctl` may write the two boot-control sectors
 and nothing else. **What it still does not do:** there is one kernel image and nothing
 stages a second slot, so no node rolls back on its own.
@@ -85,7 +88,7 @@ the [v1.0 non-goals](https://github.com/nabbisen/fjell-os/blob/main/docs/src/rel
 ## How the project verifies itself
 
 Every release must pass a set of mechanical gates, a manual review and a
-48-tier test suite, and every divergence between what a document claims and
+49-tier test suite, and every divergence between what a document claims and
 what shipped is recorded in the errata register rather than fixed silently.
 
 That register currently carries **6 accepted limitations and 3 open** — including

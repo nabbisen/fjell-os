@@ -56,8 +56,13 @@ tries. So:
   healthy, or that write failed. The serial log says which.
 - **Tries left at 0 does not stop the node from booting.** The count stops there, and a healthy boot restores it.
 - **The two mirrors at different generations, or one of them damaged:** a write-back was interrupted. The next boot selects the right one
-  and overwrites both; there is nothing to repair by hand. **In 0.56.0 a second interruption, on that next boot, can damage the good copy
-  too** (E-175). If both are damaged the boot creates a new block and goes on; the tries and the confirmation start again.
+  and overwrites both; there is nothing to repair by hand. **Since 0.57 it writes the other mirror first, so a second interruption, on that
+  next boot, cannot damage the good copy** (E-175; **in 0.56.0 it could**). If both are damaged the boot creates a new block and goes on; the
+  tries and the confirmation start again.
+- **One mirror of another version, or one that could not be read, beside a good one:** the boot selects the good one and **writes nothing**
+  to either (E-176). The tries and the confirmation then stay as they were, boot after boot, and the serial log says
+  `bootctl: boot-control NOT written back: mirror X was not understood or could not be read`. Nothing is lost: the copy that was not
+  understood may hold what a newer version decided.
 
 Up to 0.55 nothing was written back, so a node last booted by 0.55 or earlier shows the counts its block was created with.
 

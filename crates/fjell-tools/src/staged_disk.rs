@@ -123,22 +123,32 @@ pub(crate) const CASES: &[Case] = &[
         declared: Declared::BootControl("selected B of two, generation 7"),
         sectors: || bcb_mirrors(block(6), block(7)),
     },
-    // RFC-0.55-003 R4: the two places a write-back can be interrupted. `bootctl` writes mirror A and then mirror B, each at the next
-    // generation, so the interruption leaves one of these two disks and the next boot must resolve it with no operator action.
+    // RFC-0.55-003 R4, RFC-0.57-005 D1: the places a write-back can be interrupted. A write-back writes the mirror that is **not** the newest
+    // first, and the newest second, each at the next generation, so the interruption leaves one of these three disks and the next boot must
+    // resolve it with no operator action.
     //
-    // **Between the mirrors:** A holds the new block (8), B the one before (7), both whole. Selection takes the higher.
+    // **Between the mirrors:** with B the newest, A was written (the new block, 8) and the machine stopped before B (the one before, 7), both whole.
+    // Selection takes the higher.
     Case {
         name: "bcb-interrupted-between",
         declared: Declared::BootControl("selected A of two, generation 8"),
         sectors: || bcb_mirrors(block(8), block(7)),
     },
-    // **During the first:** A holds the new block's first half over the old block's second -- a torn write, which fails its checksum --
-    // and B the previous block, whole. The previous block survives intact and is the one selected. (Generation 9, not 7: a disk of the
-    // *same* reading as `bcb-only-b` would be told apart from it by nothing the pre-check can see.)
+    // **During the first write:** with B the newest, A holds the new block's first half over the old block's second -- a torn write, which fails
+    // its checksum -- and B the previous block, whole. The previous block survives intact and is the one selected. (Generation 9, not 7: a disk of
+    // the *same* reading as `bcb-only-b` would be told apart from it by nothing the pre-check can see.)
     Case {
         name: "bcb-interrupted-during-a",
         declared: Declared::BootControl("only B decodes, generation 9; A: BadCrc"),
         sectors: || bcb_mirrors(torn(block(10), block(9)), block(9)),
+    },
+    // **During the second write** (RFC-0.57-005, E-175's first interruption): with B the newest, A was written whole (9) and the write of B that
+    // followed was torn: the generation-9 block's first half over generation 8's second. (Before RFC-0.57-005, with A always first, every
+    // interruption during B left this disk.) A is the only good copy, so the next write-back must write B first, and A only after that.
+    Case {
+        name: "bcb-interrupted-second-b",
+        declared: Declared::BootControl("only A decodes, generation 9; B: BadCrc"),
+        sectors: || bcb_mirrors(block(9), torn(block(9), block(8))),
     },
     // One bit of each mirror flipped.
     Case {
