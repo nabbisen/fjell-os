@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::tests::send_bytes;
-use crate::write_back::persist;
 use fjell_upgrade_format::{BcbDiskSelection, HealthVerdict, SlotState};
 use std::string::String;
 
@@ -125,21 +124,13 @@ fn a_held_verdict_applied_after_the_handover_reaches_the_disk() {
     assert_eq!(owner.health(true), Health::Held);
     told(&mut owner, BootHandover::Created(block(1)));
     let mut out = String::new();
-    persist(
-        owner.block().unwrap(),
-        &mut svc.call(&mut disk, ImageId::BOOTCTL),
-        &mut out,
-    );
+    owner.persist(&mut svc.call(&mut disk, ImageId::BOOTCTL), &mut out);
     for healthy in owner.take_waiting().into_iter().flatten() {
         assert_eq!(
             owner.health(healthy),
             Health::Decided(HealthVerdict::Confirmed)
         );
-        persist(
-            owner.block().unwrap(),
-            &mut svc.call(&mut disk, ImageId::BOOTCTL),
-            &mut out,
-        );
+        owner.persist(&mut svc.call(&mut disk, ImageId::BOOTCTL), &mut out);
     }
     match disk.selection() {
         BcbDiskSelection::BothDecoded { block, .. } => {

@@ -539,6 +539,14 @@ fn a_copy_not_understood_or_not_read_is_byte_for_byte_what_it_was_after_the_whol
                 "{what}: sector A changed: {a}; sector B changed: {b}. Something was written over a copy that was not understood or not read."
             ));
         }
+        if kept {
+            // ...and it says so, naming the mirror, once for each write-back it declined (the try consumed, the confirmation).
+            let said = std::format!(
+                "bootctl: boot-control NOT written back: mirror {} was not understood or could not be read",
+                if what.contains("mirror A") { 'A' } else { 'B' }
+            );
+            assert_eq!(out.matches(said.as_str()).count(), 2, "{what}:\n{out}");
+        }
         if !kept {
             assert_eq!(after.0, after.1, "{what}: the pair is whole again:\n{out}");
             assert_ne!(after, before, "{what}: the write was seen:\n{out}");

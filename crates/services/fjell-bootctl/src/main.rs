@@ -13,9 +13,10 @@
 //! What it does not do, stated so a reader of the markers is not misled:
 //!
 //! * **What it decides is written back** (RFC-0.55-003): a try consumed, a
-//!   confirmation and a rollback reach the disk, mirror A then mirror B, through
-//!   the one capability it holds on `storaged` -- which refuses every sector but
-//!   those two.
+//!   confirmation and a rollback reach the disk -- the mirror that is not the
+//!   newest first, then the newest (RFC-0.57-005), and neither when the other
+//!   copy was not understood or not read -- through the one capability it holds
+//!   on `storaged`, which refuses every sector but those two.
 //! * **It selects state, not an image.** There is one kernel image, so "roll
 //!   back to slot A" changes what this block says and nothing else (D7).
 //! * **It does not confirm or roll back on command.** `service-manager` *reports*

@@ -1,14 +1,14 @@
-//! RFC-0.55-003 R3, R4 (the host half), and negative cases 1, 4 and 5: what `bootctl` writes, in what order, and what the next boot makes of
-//! what an interruption leaves. Every write goes through **the real `storaged` service and its real policy**, as `bootctl`, over a disk
-//! that can be made to fail or tear a write.
+//! RFC-0.55-003 R3, R4 (the host half), and negative cases 1 and 4; **RFC-0.57-005 D1, D2, D4**: what `bootctl` writes, in what order, and what the next
+//! boot makes of what an interruption leaves. Every write goes through **the real `storaged` service and its real policy**, as `bootctl`, over a
+//! disk that can be made to fail, to tear a write, or to report failure of one that lands.
 
 use super::*;
-use crate::write_back::{WRITE_ORDER, WriteBackFault, persist, write_back};
+use crate::write_back::{Copies, WriteBackFault, Written, lba, persist, write_back};
 use fjell_service_api::storaged::{WriteFault, write_sector};
 use fjell_storaged::{BlockDevice, SECTOR_BYTES, Storaged, sender_identity};
 use fjell_store_format::{LBA_BOOT_CTL_A_START as LBA_A, LBA_BOOT_CTL_B_START as LBA_B};
 use fjell_upgrade_format::{
-    BcbDiskSelection, BcbFault, BcbMirror, BcbSectorFault, select_bcb_sectors,
+    BcbDiskSelection, BcbFault, BcbMirror, BcbSectorFault, OtherCopy, select_bcb_sectors,
 };
 use std::string::String;
 use std::vec::Vec;
@@ -23,6 +23,8 @@ pub(crate) struct Disk {
     pub(crate) fail: Option<usize>,
     /// The n-th write (0-based): tear, and report failure.
     pub(crate) tear: Option<usize>,
+    /// The n-th write (0-based): **land**, and report failure -- a request that timed out and reached the disk late.
+    pub(crate) late: Option<usize>,
 }
 
 impl Disk {
@@ -32,6 +34,7 @@ impl Disk {
             writes: Vec::new(),
             fail: None,
             tear: None,
+            late: None,
         }
     }
 
@@ -60,6 +63,10 @@ impl BlockDevice for Disk {
         let n = self.writes.len();
         self.writes.push(lba);
         if self.fail == Some(n) {
+            return false;
+        }
+        if self.late == Some(n) {
+            self.sectors[lba as usize] = *data;
             return false;
         }
         if self.tear == Some(n) {
@@ -118,23 +125,45 @@ fn decoded(sel: &BcbDiskSelection) -> (&'static str, u64) {
     (if m == BcbMirror::A { "A" } else { "B" }, g)
 }
 
-/// **R3, and the order D7 makes the safety argument.** Mirror A is written first, then mirror B, each once, and both then hold the block at
-/// **one more than it had**.
+/// **R3, and the order RFC-0.57-005 D1 makes the safety argument.** The mirror that is **not** the newest is written first, then the newest, each
+/// once, and both then hold the block at **one more than it had**. Said for each of the two ways a boot can have found the pair.
 #[test]
-fn a_write_back_writes_mirror_a_then_mirror_b_at_the_next_generation() {
-    let mut disk = Disk::seeded(&block(4));
-    let mut svc = Service::new();
-    let mut held = block(4);
-    write_back(&mut held, &mut svc.call(&mut disk, ImageId::BOOTCTL)).unwrap();
-    assert_eq!(disk.writes, [LBA_A, LBA_B], "A, then B, and nothing else");
-    assert_eq!(WRITE_ORDER.map(|(_, lba)| lba), [LBA_A, LBA_B]);
-    assert!(
-        held.generation == 5,
-        "the block in memory is the one written"
-    );
-    // Both mirrors hold it, and selection resolves to it.
-    assert_eq!(disk.sectors[LBA_A as usize], disk.sectors[LBA_B as usize]);
-    assert_eq!(decoded(&disk.selection()), ("A", 5));
+fn a_write_back_writes_the_other_mirror_first_and_then_the_newest_at_the_next_generation() {
+    for (newest, order) in [
+        (BcbMirror::A, [LBA_B, LBA_A]),
+        (BcbMirror::B, [LBA_A, LBA_B]),
+    ] {
+        let mut disk = Disk::seeded(&block(4));
+        let mut svc = Service::new();
+        let mut held = block(4);
+        let mut copies = Copies::read_from(newest, OtherCopy::MayBeWritten);
+        let written = write_back(
+            &mut held,
+            &mut copies,
+            &mut svc.call(&mut disk, ImageId::BOOTCTL),
+        );
+        assert_eq!(
+            written,
+            Ok(Written::Both {
+                first: if newest == BcbMirror::A {
+                    BcbMirror::B
+                } else {
+                    BcbMirror::A
+                }
+            })
+        );
+        assert_eq!(
+            disk.writes, order,
+            "newest {newest:?}: the other first, and nothing else"
+        );
+        assert!(
+            held.generation == 5,
+            "the block in memory is the one written"
+        );
+        // Both mirrors hold it, and selection resolves to it.
+        assert_eq!(disk.sectors[LBA_A as usize], disk.sectors[LBA_B as usize]);
+        assert_eq!(decoded(&disk.selection()).1, 5);
+    }
 }
 
 /// **Negative case 4.** Every write-back raises the generation: after *n* of them it is *n* above where it began, never equal to the
@@ -144,9 +173,15 @@ fn every_write_back_raises_the_generation_and_never_leaves_it_equal() {
     let mut disk = Disk::seeded(&block(1));
     let mut svc = Service::new();
     let mut held = block(1);
+    let mut copies = Copies::made();
     let mut last = 1;
     for n in 1..=5u64 {
-        write_back(&mut held, &mut svc.call(&mut disk, ImageId::BOOTCTL)).unwrap();
+        write_back(
+            &mut held,
+            &mut copies,
+            &mut svc.call(&mut disk, ImageId::BOOTCTL),
+        )
+        .unwrap();
         let (_, g) = decoded(&disk.selection());
         assert_eq!(g, 1 + n, "after write-back {n}");
         assert_ne!(g, last, "the generation did not move");
@@ -154,73 +189,224 @@ fn every_write_back_raises_the_generation_and_never_leaves_it_equal() {
     }
 }
 
-/// **R4, the first interruption: between the mirrors.** A holds the new block, B the old: the next boot selects A, the completed one, with
-/// no operator action.
+/// **R4, the first interruption: between the mirrors.** With A the newest, B is written first and A is the one that does not land: B holds the
+/// new block, A the old, and the next boot selects B, the completed one, with no operator action. **The newest is now the one just written.**
 #[test]
 fn an_interruption_between_the_mirrors_is_resolved_to_the_completed_one() {
     let mut disk = Disk::seeded(&block(4));
-    disk.fail = Some(1); // the second write, B, never lands
+    disk.fail = Some(1); // the second write, A, never lands
     let mut svc = Service::new();
     let mut held = block(4);
+    let mut copies = Copies::read_from(BcbMirror::A, OtherCopy::MayBeWritten);
     assert_eq!(
-        write_back(&mut held, &mut svc.call(&mut disk, ImageId::BOOTCTL)),
-        Err(WriteBackFault::Mirror(BcbMirror::B, WriteFault::Device))
+        write_back(
+            &mut held,
+            &mut copies,
+            &mut svc.call(&mut disk, ImageId::BOOTCTL)
+        ),
+        Err(WriteBackFault::Mirror(BcbMirror::A, WriteFault::Device))
     );
-    assert_eq!(disk.writes, [LBA_A, LBA_B], "A was written first");
+    assert_eq!(disk.writes, [LBA_B, LBA_A], "B was written first");
     assert_eq!(
         decoded(&disk.selection()),
-        ("A", 5),
-        "A is at the new generation, B at the old: selection takes the higher"
+        ("B", 5),
+        "B is at the new generation, A at the old: selection takes the higher"
     );
+    assert_eq!(copies.newest(), BcbMirror::B, "the one just written");
 }
 
-/// **R4, the second: during the first.** A is torn -- it fails its checksum, *damaged* -- and B still holds the previous block, intact: the
-/// next boot selects B, at the old generation, and the node boots as it would have.
+/// **R4, the second: during the first.** B is torn -- it fails its checksum, *damaged* -- and A still holds the previous block, intact: the
+/// next boot selects A, at the old generation, and the node boots as it would have. **The newest is unchanged**, and nothing is written after
+/// the torn write.
 #[test]
 fn an_interruption_during_the_first_write_leaves_the_previous_block_intact() {
     let mut disk = Disk::seeded(&block(4));
     disk.tear = Some(0);
     let mut svc = Service::new();
     let mut held = block(4);
+    let mut copies = Copies::read_from(BcbMirror::A, OtherCopy::MayBeWritten);
     assert_eq!(
-        write_back(&mut held, &mut svc.call(&mut disk, ImageId::BOOTCTL)),
-        Err(WriteBackFault::Mirror(BcbMirror::A, WriteFault::Device))
+        write_back(
+            &mut held,
+            &mut copies,
+            &mut svc.call(&mut disk, ImageId::BOOTCTL)
+        ),
+        Err(WriteBackFault::Mirror(BcbMirror::B, WriteFault::Device))
     );
     assert_eq!(
         disk.writes,
-        [LBA_A],
+        [LBA_B],
         "nothing was written after the torn write"
     );
     match disk.selection() {
         BcbDiskSelection::OnlyDecoded {
-            mirror: BcbMirror::B,
+            mirror: BcbMirror::A,
             block,
             other: BcbSectorFault::Undecodable(BcbFault::Damaged(_)),
         } => assert!(block.generation == 4, "the previous block, untouched"),
-        other => panic!("expected B alone, A damaged: {other:?}"),
+        other => panic!("expected A alone, B damaged: {other:?}"),
+    }
+    assert_eq!(copies.newest(), BcbMirror::A, "unchanged");
+}
+
+/// **D2's table, row by row, for either newest.** What the held state says after a write-back that: failed at the first write; completed the
+/// first and failed the second; completed both. A failed write -- stopped, torn, or **landed late** (a timed-out request that reached the
+/// disk) -- never moves the newest: the next write-back goes to the same mirror first again, which is what tolerates the late arrival.
+#[test]
+fn the_newest_changes_only_when_a_write_completes() {
+    for newest in [BcbMirror::A, BcbMirror::B] {
+        let first = if newest == BcbMirror::A {
+            BcbMirror::B
+        } else {
+            BcbMirror::A
+        };
+        type Arrange = fn(&mut Disk);
+        let rows: [(&str, Arrange, BcbMirror); 7] = [
+            ("the first write stopped", |d| d.fail = Some(0), newest),
+            ("the first write was torn", |d| d.tear = Some(0), newest),
+            ("the first write landed late", |d| d.late = Some(0), newest),
+            ("the second write stopped", |d| d.fail = Some(1), first),
+            ("the second write was torn", |d| d.tear = Some(1), first),
+            ("the second write landed late", |d| d.late = Some(1), first),
+            ("both completed", |_| {}, newest),
+        ];
+        for (what, arrange, expected) in rows {
+            let mut disk = Disk::seeded(&block(4));
+            arrange(&mut disk);
+            let mut svc = Service::new();
+            let mut held = block(4);
+            let mut copies = Copies::read_from(newest, OtherCopy::MayBeWritten);
+            let _ = write_back(
+                &mut held,
+                &mut copies,
+                &mut svc.call(&mut disk, ImageId::BOOTCTL),
+            );
+            // After both completed, both hold the same block: either may be named, and it is the one written last, which is where it began.
+            assert_eq!(copies.newest(), expected, "newest {newest:?}, {what}");
+        }
     }
 }
 
-/// **Negative case 5, by its consequence.** With the order reversed the first write is B's, so an interruption during it damages B and
-/// leaves A: this test, which says *A* is the torn one, is the one that goes red.
+/// **The first write is the other mirror, whichever the newest is** -- the order is a function of what the disk holds, not a constant. (This is
+/// the test that goes red when the order is fixed at A then B, and when it is fixed at B then A.)
 #[test]
-fn the_first_write_is_mirror_a_and_the_second_is_mirror_b() {
-    assert_eq!(WRITE_ORDER[0], (BcbMirror::A, LBA_A));
-    assert_eq!(WRITE_ORDER[1], (BcbMirror::B, LBA_B));
+fn the_first_write_is_the_mirror_that_is_not_the_newest() {
+    for (newest, first, second) in [
+        (BcbMirror::A, BcbMirror::B, BcbMirror::A),
+        (BcbMirror::B, BcbMirror::A, BcbMirror::B),
+    ] {
+        let mut disk = Disk::seeded(&block(4));
+        let mut svc = Service::new();
+        let mut held = block(4);
+        let mut copies = Copies::read_from(newest, OtherCopy::MayBeWritten);
+        write_back(
+            &mut held,
+            &mut copies,
+            &mut svc.call(&mut disk, ImageId::BOOTCTL),
+        )
+        .unwrap();
+        assert_eq!(disk.writes, [lba(first), lba(second)], "newest {newest:?}");
+    }
 }
 
-/// A write-back after an interrupted one overtakes the mirror it left behind: the pair is healthy again, at a generation above both.
+/// A write-back after an interrupted one overtakes the mirror it left behind: the pair is healthy again, at a generation above both. With
+/// the first write-back's second write stopped, **the same mirror is written first again**.
 #[test]
 fn the_next_write_back_overtakes_what_an_interruption_left() {
     let mut disk = Disk::seeded(&block(4));
     disk.fail = Some(1);
     let mut svc = Service::new();
     let mut held = block(4);
-    let _ = write_back(&mut held, &mut svc.call(&mut disk, ImageId::BOOTCTL));
+    let mut copies = Copies::read_from(BcbMirror::A, OtherCopy::MayBeWritten);
+    let _ = write_back(
+        &mut held,
+        &mut copies,
+        &mut svc.call(&mut disk, ImageId::BOOTCTL),
+    );
     disk.fail = None;
-    write_back(&mut held, &mut svc.call(&mut disk, ImageId::BOOTCTL)).unwrap();
-    assert_eq!(decoded(&disk.selection()), ("A", 6));
+    disk.writes.clear();
+    write_back(
+        &mut held,
+        &mut copies,
+        &mut svc.call(&mut disk, ImageId::BOOTCTL),
+    )
+    .unwrap();
+    assert_eq!(
+        disk.writes,
+        [LBA_A, LBA_B],
+        "B holds the new block, so A is the other: written first"
+    );
+    assert_eq!(decoded(&disk.selection()).1, 6);
     assert_eq!(disk.sectors[LBA_A as usize], disk.sectors[LBA_B as usize]);
+}
+
+/// **A failed write that landed late is overtaken, and loses nothing.** A is the newest; the write to B reports failure and arrives anyway.
+/// The next write-back goes to B again -- not to A, over the copy that is the newest -- and ends with both mirrors equal.
+#[test]
+fn a_failed_first_write_that_lands_late_is_overtaken_by_the_next_write_back() {
+    let mut disk = Disk::seeded(&block(4));
+    disk.late = Some(0);
+    let mut svc = Service::new();
+    let mut held = block(4);
+    let mut copies = Copies::read_from(BcbMirror::A, OtherCopy::MayBeWritten);
+    assert!(
+        write_back(
+            &mut held,
+            &mut copies,
+            &mut svc.call(&mut disk, ImageId::BOOTCTL)
+        )
+        .is_err()
+    );
+    assert_eq!(copies.newest(), BcbMirror::A, "a failure is not a change");
+    disk.late = None;
+    disk.writes.clear();
+    write_back(
+        &mut held,
+        &mut copies,
+        &mut svc.call(&mut disk, ImageId::BOOTCTL),
+    )
+    .unwrap();
+    assert_eq!(disk.writes, [LBA_B, LBA_A], "B again");
+    assert_eq!(decoded(&disk.selection()).1, 6);
+    assert_eq!(disk.sectors[LBA_A as usize], disk.sectors[LBA_B as usize]);
+}
+
+/// **D4: when the other copy is not to be written, neither is.** Nothing reaches the device, the block is unchanged -- its generation is not
+/// raised -- and the console says which mirror and why. Said for either mirror being the one kept.
+#[test]
+fn nothing_is_written_when_the_other_copy_must_not_be() {
+    for (newest, kept) in [(BcbMirror::A, "B"), (BcbMirror::B, "A")] {
+        let mut disk = Disk::seeded(&block(4));
+        let before = disk.sectors.clone();
+        let mut svc = Service::new();
+        let mut held = block(4);
+        let mut copies = Copies::read_from(newest, OtherCopy::MustNotBeWritten);
+        let mut out = String::new();
+        assert!(!persist(
+            &mut held,
+            &mut copies,
+            &mut svc.call(&mut disk, ImageId::BOOTCTL),
+            &mut out
+        ));
+        assert!(
+            disk.writes.is_empty(),
+            "newest {newest:?}: {:?}",
+            disk.writes
+        );
+        assert_eq!(disk.sectors, before);
+        assert_eq!(
+            held,
+            block(4),
+            "decided in memory, not changed by the refusal"
+        );
+        assert!(
+            out.contains(&std::format!(
+                "boot-control NOT written back: mirror {kept} was not understood or could not be read"
+            )),
+            "{out}"
+        );
+        assert_eq!(copies.newest(), newest);
+    }
 }
 
 /// At the top of the range nothing is written and the block is unchanged.
@@ -230,7 +416,11 @@ fn an_exhausted_generation_writes_nothing() {
     let mut svc = Service::new();
     let mut held = block(u64::MAX);
     assert_eq!(
-        write_back(&mut held, &mut svc.call(&mut disk, ImageId::BOOTCTL)),
+        write_back(
+            &mut held,
+            &mut Copies::made(),
+            &mut svc.call(&mut disk, ImageId::BOOTCTL)
+        ),
         Err(WriteBackFault::Exhausted)
     );
     assert!(disk.writes.is_empty());
@@ -271,15 +461,10 @@ fn the_try_consumed_at_the_handover_is_what_the_disk_then_holds() {
     let (bytes, n) = BootHandover::Created(block(1)).encode();
     let mut out = String::new();
     let _ = crate::tests::send_bytes(&mut owner, ImageId::INIT.0, &bytes[..n]);
-    let held = owner.block().expect("told");
-    assert!(persist(
-        held,
-        &mut svc.call(&mut disk, ImageId::BOOTCTL),
-        &mut out
-    ));
+    assert!(owner.persist(&mut svc.call(&mut disk, ImageId::BOOTCTL), &mut out));
     assert!(
-        out.contains("written back: generation 2, mirror A then mirror B"),
-        "{out}"
+        out.contains("written back: generation 2, mirror B then mirror A"),
+        "a block `init` made names A the newest, so B is written first: {out}"
     );
     match disk.selection() {
         BcbDiskSelection::BothDecoded { block, .. } => {
@@ -300,8 +485,12 @@ fn a_failed_write_back_is_said_and_names_the_mirror() {
     let mut out = String::new();
     assert!(!persist(
         &mut held,
+        &mut Copies::made(),
         &mut svc.call(&mut disk, ImageId::BOOTCTL),
         &mut out
     ));
-    assert!(out.contains("write-back FAILED at mirror A"), "{out}");
+    assert!(
+        out.contains("write-back FAILED at mirror B"),
+        "the first write: {out}"
+    );
 }

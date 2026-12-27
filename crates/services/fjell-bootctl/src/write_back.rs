@@ -1,29 +1,94 @@
-//! **A change to the block reaches the disk** (RFC-0.55-003 R3, D3, D4, D6, D7).
+//! **A change to the block reaches the disk** (RFC-0.55-003 R3, D3, D4, D6, D7; **RFC-0.57-005**, which replaced D7's order).
 //!
-//! `bootctl` composes the whole block, raises its generation, seals it, and writes **mirror A, then mirror B**, both at the new generation,
-//! through the one capability it holds on `storaged` -- which refuses every sector but these two (D1). `storaged` learns nothing of the
-//! block's format (D6): this is the only place that does.
+//! `bootctl` composes the whole block, raises its generation, seals it, and writes it to **both mirrors, at the new generation**, through the one
+//! capability it holds on `storaged` -- which refuses every sector but these two (D1). `storaged` learns nothing of the block's format (D6): this
+//! is the only place that does.
 //!
-//! **The order is the safety argument, not a preference** (D7). An interruption after A leaves A at *N* and B at *N-1*: selection takes the
-//! higher, which is the completed one. An interruption *during* A leaves A with a bad checksum -- damaged -- and B valid at *N-1*, so the
-//! previous block survives intact and the next boot selects it. Written the other way, an interruption during B would damage the mirror
-//! that tie-breaks, and one after B would leave the pair in the order selection's own tie-break assumes it is not.
+//! **The rule is one sentence: a write never goes over a copy the node might need.** It has two parts.
 //!
-//! **The generation is raised on every write** (D4), because a torn pair is resolvable *only* by generation: a write-back that left it equal
-//! would make an interrupted write indistinguishable from a healthy pair.
+//! **The order** (RFC-0.57-005 D1, D2). `bootctl` holds which mirror is the newest complete copy, in [`Copies`]: the one `init` selected, and after
+//! that the one it last wrote completely. A write-back writes **the other mirror first**, and turns to the newest one only once that has been
+//! written. So a write is never in flight over the only good copy, whichever way it is interrupted:
+//!
+//! | what happened | what the disk holds | newest afterwards |
+//! |---|---|---|
+//! | the first write failed or was torn | the newest mirror, intact; the other at its old block or damaged | unchanged |
+//! | the first completed, the second failed or was torn | the other mirror at the new block; the newest mirror at its old one or damaged | the one just written |
+//! | both completed | both hold the new block | the one written last |
+//!
+//! Selection takes the higher generation, so after an interruption the next boot reads the mirror that holds the most recent block that was whole.
+//! The order the node used last time **is not what it uses next**: it is a function of what the disk holds, not a constant (D2; the previous
+//! `WRITE_ORDER` was a constant, and two interrupted write-backs in a row could destroy both copies -- E-175).
+//!
+//! **A failed write may still have happened** (a timed-out request can reach the disk late). That does not change which mirror is newest, and the
+//! rule tolerates it: the next write-back goes to the same mirror first again, and overtakes it.
+//!
+//! **What is not written** (D4, E-176). When the boot found the other mirror in a format this version does not implement, or could not read it,
+//! [`Copies`] says so ([`OtherCopy::MustNotBeWritten`]) and **neither mirror is written**. The newest alone is not written either: with the other
+//! unusable, that would be a write over the only good copy. The block is decided in memory, as every node did at 0.55, and each write-back says
+//! so and names the mirror.
+//!
+//! **The generation is raised on every write** (D4 of RFC-0.55-003), because a torn pair is resolvable *only* by generation: a write-back that
+//! left it equal would make an interrupted write indistinguishable from a healthy pair.
 use core::fmt::Write;
 use fjell_service_api::storaged::{WriteFault, write_sector};
 use fjell_store_format::{LBA_BOOT_CTL_A_START, LBA_BOOT_CTL_B_START};
-use fjell_upgrade_format::{BCB_BYTES, BcbMirror, BootControlBlock, GenerationExhausted};
+use fjell_upgrade_format::{
+    BCB_BYTES, BcbMirror, BootControlBlock, GenerationExhausted, OtherCopy,
+};
 
 /// Bytes in a sector.
 const SECTOR_BYTES: usize = 512;
 
-/// The two mirrors, **in the order they are written**. The one definition of both which sector each is and which goes first.
-pub const WRITE_ORDER: [(BcbMirror, u64); 2] = [
-    (BcbMirror::A, LBA_BOOT_CTL_A_START),
-    (BcbMirror::B, LBA_BOOT_CTL_B_START),
-];
+/// The sector a mirror lives at: the one definition of which sector each is.
+pub const fn lba(mirror: BcbMirror) -> u64 {
+    match mirror {
+        BcbMirror::A => LBA_BOOT_CTL_A_START,
+        BcbMirror::B => LBA_BOOT_CTL_B_START,
+    }
+}
+
+/// The other mirror.
+pub const fn other_than(mirror: BcbMirror) -> BcbMirror {
+    match mirror {
+        BcbMirror::A => BcbMirror::B,
+        BcbMirror::B => BcbMirror::A,
+    }
+}
+
+/// **What `bootctl` knows of the two copies** (RFC-0.57-005 D2): which is the newest complete one, and whether the other may be written. They are
+/// one value, held beside the block by [`Owner`](crate::Owner), so the order of a write cannot be a constant and cannot disagree with what the
+/// disk was last known to hold. It changes only on a completed write.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Copies {
+    newest: BcbMirror,
+    other: OtherCopy,
+}
+
+impl Copies {
+    /// A pair `init` made: both mirrors hold the same block, so either is the newest. (A is named; the rule is the same for either.)
+    pub const fn made() -> Self {
+        Copies {
+            newest: BcbMirror::A,
+            other: OtherCopy::MayBeWritten,
+        }
+    }
+
+    /// A block `init` read from `newest`, whose neighbour was `other`.
+    pub const fn read_from(newest: BcbMirror, other: OtherCopy) -> Self {
+        Copies { newest, other }
+    }
+
+    /// The mirror that holds the newest complete block.
+    pub const fn newest(&self) -> BcbMirror {
+        self.newest
+    }
+
+    /// Whether the other mirror may be written.
+    pub const fn other(&self) -> OtherCopy {
+        self.other
+    }
+}
 
 /// Why a write-back stopped, and what it left on the disk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,39 +106,70 @@ impl From<GenerationExhausted> for WriteBackFault {
     }
 }
 
-/// Write `block` to disk: raise its generation, seal it, write A and then B through `call` (one call to `storaged`).
+/// What a write-back that did not fail did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Written {
+    /// Both mirrors hold the block: `first` was written first, then the other.
+    Both { first: BcbMirror },
+    /// **Nothing was written, on purpose**: the boot found `kept` in a format this version does not implement, or could not read it, and a
+    /// copy that was not understood or not read is not written over (D4). The block was not changed.
+    Withheld { kept: BcbMirror },
+}
+
+/// Write `block` to disk: raise its generation, seal it, and write the mirror that is **not** the newest, then the newest, through `call` (one
+/// call to `storaged`). `copies` is updated on each completed write and not on a failed one.
 ///
 /// **The block in memory is the new one whatever happens after**: it is what `bootctl` decided, and a failed write does not un-decide it.
 /// A later write-back raises the generation again, so a mirror left behind is always overtaken, never equalled.
 pub fn write_back(
     block: &mut BootControlBlock,
+    copies: &mut Copies,
     call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
-) -> Result<(), WriteBackFault> {
+) -> Result<Written, WriteBackFault> {
+    let first = other_than(copies.newest);
+    if copies.other == OtherCopy::MustNotBeWritten {
+        return Ok(Written::Withheld { kept: first });
+    }
     block.raise_generation()?;
     block.seal();
     let bytes = block.encode();
     let mut sector = [0u8; SECTOR_BYTES];
     sector[..BCB_BYTES].copy_from_slice(&bytes);
-    for (mirror, lba) in WRITE_ORDER {
-        write_sector(call, lba, &sector).map_err(|fault| WriteBackFault::Mirror(mirror, fault))?;
-    }
-    Ok(())
+    let second = copies.newest;
+    // The other mirror first. If this fails the newest is untouched, and nothing changes.
+    write_sector(call, lba(first), &sector)
+        .map_err(|fault| WriteBackFault::Mirror(first, fault))?;
+    copies.newest = first;
+    // Then the one that was newest. If this fails, `first` holds the new block and is the newest.
+    write_sector(call, lba(second), &sector)
+        .map_err(|fault| WriteBackFault::Mirror(second, fault))?;
+    copies.newest = second;
+    Ok(Written::Both { first })
 }
 
 /// [`write_back`], and what it did said on the console. Returns whether both mirrors now hold the block.
 pub fn persist(
     block: &mut BootControlBlock,
+    copies: &mut Copies,
     call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
     out: &mut dyn Write,
 ) -> bool {
-    match write_back(block, call) {
-        Ok(()) => {
+    match write_back(block, copies, call) {
+        Ok(Written::Both { first }) => {
             let _ = writeln!(
                 out,
-                "bootctl: boot-control written back: generation {}, mirror A then mirror B",
-                block.generation
+                "bootctl: boot-control written back: generation {}, mirror {first:?} then mirror {:?}",
+                block.generation,
+                other_than(first)
             );
             true
+        }
+        Ok(Written::Withheld { kept }) => {
+            let _ = writeln!(
+                out,
+                "bootctl: boot-control NOT written back: mirror {kept:?} was not understood or could not be read, so neither mirror is written; this boot is decided in memory"
+            );
+            false
         }
         Err(WriteBackFault::Exhausted) => {
             let _ = writeln!(

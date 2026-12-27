@@ -124,14 +124,9 @@ impl Node {
     }
 }
 
-/// The write-back of what `owner` holds. **The one place a stage of RFC-0.57-005 changes how the test reaches `write_back`**: the sequences,
-/// their fates and the invariants do not.
+/// The write-back of what `owner` holds, through the real `storaged`. Whether both mirrors now hold it.
 fn write_back_of(owner: &mut Owner, svc: &mut Service, disk: &mut Disk, out: &mut String) -> bool {
-    crate::write_back::persist(
-        owner.block().expect("told"),
-        &mut svc.call(disk, ImageId::BOOTCTL),
-        out,
-    )
+    owner.persist(&mut svc.call(disk, ImageId::BOOTCTL), out)
 }
 
 /// What one family of sequences found.

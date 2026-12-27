@@ -14,7 +14,10 @@
 //! It is told once, by `init` and nobody else.
 //!
 //! **What reaches the disk** (RFC-0.55-003): the try consumed, a confirmation and a rollback are written back by [`write_back`], through
-//! the one capability `bootctl` holds on `storaged`, which confines it to the two boot-control sectors.
+//! the one capability `bootctl` holds on `storaged`, which confines it to the two boot-control sectors. **Which mirror first is not a constant**
+//! (RFC-0.57-005): [`Owner`] holds, beside the block, which mirror is the newest complete copy and whether the other may be written, and a
+//! write-back never goes over the newest one first -- see [`write_back`]'s page for the rule and what it does when the other copy is not to be
+//! written.
 #![no_std]
 #![forbid(unsafe_code)]
 #[cfg(test)]
@@ -27,6 +30,7 @@ use fjell_service_api::tags;
 use fjell_upgrade_format::{
     BootControlBlock, BootError, BootHandover, HANDOVER_BYTES, HealthVerdict,
 };
+use write_back::Copies;
 
 pub mod write_back;
 
@@ -87,9 +91,16 @@ pub enum HealthRefusal {
 /// How many verdicts are held before the handover: `service-manager` sends at most one of each kind and latches both, so two.
 const HELD_VERDICTS: usize = 2;
 
+/// The block, and what is known of the two copies of it on the disk. **One value**, so the order of a write-back is decided from what the
+/// disk holds and cannot disagree with the block it writes (RFC-0.57-005 D2).
+struct Held {
+    block: BootControlBlock,
+    copies: Copies,
+}
+
 /// The owner's block, or why it has none.
 pub struct Owner {
-    held: Result<BootControlBlock, NoBlock>,
+    held: Result<Held, NoBlock>,
     incoming: Reassembler<HANDOVER_BYTES>,
     /// Verdicts that arrived before there was a block, in order.
     waiting: [Option<bool>; HELD_VERDICTS],
@@ -115,7 +126,7 @@ impl Owner {
     /// refused, and the sender is told so.
     pub fn health(&mut self, healthy: bool) -> Health {
         match &mut self.held {
-            Ok(block) => match block.apply_health(healthy) {
+            Ok(held) => match held.block.apply_health(healthy) {
                 Ok(verdict) => Health::Decided(verdict),
                 Err(e) => Health::Refused(HealthRefusal::Block(e)),
             },
@@ -152,16 +163,15 @@ impl Owner {
     }
 
     /// **What happens once the handover is accepted** (RFC-0.55-003 R3, R7): the block, with this boot's try consumed, is written back --
-    /// mirror A then mirror B -- and the verdicts that arrived before it are handed back to be applied. Called by `main` and by the host
+    /// the mirror that is not the newest first, then the newest; **neither**, when the other copy was not understood or not read
+    /// (RFC-0.57-005) -- and the verdicts that arrived before it are handed back to be applied. Called by `main` and by the host
     /// test that stands where `main` stands, so that *a try consumed but not persisted* is a thing a test can see.
     pub fn settle(
         &mut self,
         call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
         out: &mut dyn Write,
     ) -> [Option<bool>; HELD_VERDICTS] {
-        if let Ok(block) = &mut self.held {
-            write_back::persist(block, call, out);
-        }
+        self.persist(call, out);
         self.take_waiting()
     }
 
@@ -176,19 +186,34 @@ impl Owner {
         out: &mut dyn Write,
     ) -> Health {
         let health = self.health(healthy);
-        if let (Health::Decided(verdict), Ok(block)) = (health, &mut self.held) {
+        if let Health::Decided(verdict) = health {
             match verdict {
                 HealthVerdict::Confirmed => {
-                    write_back::persist(block, call, out);
+                    self.persist(call, out);
                 }
                 HealthVerdict::MustRollBack => {
-                    let _ = block.reboot();
-                    write_back::persist(block, call, out);
+                    if let Ok(held) = &mut self.held {
+                        let _ = held.block.reboot();
+                    }
+                    self.persist(call, out);
                 }
                 HealthVerdict::NoFallback => {}
             }
         }
         health
+    }
+
+    /// Write the block back, if there is one: in the order its [`Copies`] give, or not at all when the other copy is not to be written. Returns
+    /// whether both mirrors now hold it.
+    fn persist(
+        &mut self,
+        call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
+        out: &mut dyn Write,
+    ) -> bool {
+        match &mut self.held {
+            Ok(held) => write_back::persist(&mut held.block, &mut held.copies, call, out),
+            Err(_) => false,
+        }
     }
 
     /// The verdicts that arrived before the block did, in the order they arrived; they are removed. **Call it once the handover is
@@ -200,7 +225,7 @@ impl Owner {
     /// The block to decide with. Nothing else gives one.
     pub fn block(&mut self) -> Result<&mut BootControlBlock, NoBlock> {
         match &mut self.held {
-            Ok(block) => Ok(block),
+            Ok(held) => Ok(&mut held.block),
             Err(why) => Err(*why),
         }
     }
@@ -231,7 +256,7 @@ impl Owner {
             );
             return tags::BOOT_HANDOVER_REFUSED;
         }
-        if self.held != Err(NoBlock::NotTold) {
+        if !matches!(self.held, Err(NoBlock::NotTold)) {
             let _ = writeln!(out, "bootctl: a second boot-control handover: refused");
             return tags::BOOT_HANDOVER_REFUSED;
         }
@@ -270,9 +295,13 @@ impl Owner {
     }
 
     fn take(&mut self, told: BootHandover, out: &mut dyn Write) {
-        let (mut block, from) = match told {
-            BootHandover::Created(block) => (block, None),
-            BootHandover::Selected { mirror, block, .. } => (block, Some(mirror)),
+        let (mut block, from, copies) = match told {
+            BootHandover::Created(block) => (block, None, Copies::made()),
+            BootHandover::Selected {
+                mirror,
+                block,
+                other,
+            } => (block, Some(mirror), Copies::read_from(mirror, other)),
             BootHandover::NoUsableMirror => {
                 self.held = Err(NoBlock::NoUsableMirror);
                 let _ = writeln!(
@@ -309,7 +338,7 @@ impl Owner {
             ": generation {}, slot {slot:?}, tries left {left}",
             block.generation
         );
-        self.held = Ok(block);
+        self.held = Ok(Held { block, copies });
     }
 }
 
