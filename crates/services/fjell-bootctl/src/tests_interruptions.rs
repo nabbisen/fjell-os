@@ -13,6 +13,7 @@
 
 use super::*;
 use crate::tests_write_back::{Disk, Service};
+use crate::write_back::Persisted;
 use fjell_upgrade_format::{BcbDiskSelection, OtherCopy};
 use std::format;
 use std::string::String;
@@ -70,7 +71,7 @@ fn usable_generation(disk: &Disk) -> Option<u64> {
 
 /// A generation as a number **for this test's comparison only**. The type has no ordering and no accessor, on purpose
 /// (`BcbGeneration`'s own page); what it can do is be shown, and the test reads what it shows.
-fn number(generation: fjell_upgrade_format::BcbGeneration) -> u64 {
+pub(crate) fn number(generation: fjell_upgrade_format::BcbGeneration) -> u64 {
     format!("{generation}")
         .parse()
         .expect("a generation is a number")
@@ -126,7 +127,9 @@ impl Node {
 
 /// The write-back of what `owner` holds, through the real `storaged`. Whether both mirrors now hold it.
 fn write_back_of(owner: &mut Owner, svc: &mut Service, disk: &mut Disk, out: &mut String) -> bool {
-    owner.persist(&mut svc.call(disk, ImageId::BOOTCTL), out)
+    owner
+        .persist(&mut svc.call(disk, ImageId::BOOTCTL), out)
+        .is_some_and(Persisted::both)
 }
 
 /// What one family of sequences found.

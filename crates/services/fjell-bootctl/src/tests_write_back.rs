@@ -3,7 +3,9 @@
 //! disk that can be made to fail, to tear a write, or to report failure of one that lands.
 
 use super::*;
-use crate::write_back::{Copies, WriteBackFault, Written, lba, persist, write_back};
+use crate::write_back::{
+    Copies, NotWritten, Persisted, WriteBackFault, Written, lba, persist, write_back,
+};
 use fjell_service_api::storaged::{WriteFault, write_sector};
 use fjell_storaged::{BlockDevice, SECTOR_BYTES, Storaged, sender_identity};
 use fjell_store_format::{LBA_BOOT_CTL_A_START as LBA_A, LBA_BOOT_CTL_B_START as LBA_B};
@@ -378,19 +380,22 @@ fn a_failed_first_write_that_lands_late_is_overtaken_by_the_next_write_back() {
 /// raised -- and the console says which mirror and why. Said for either mirror being the one kept.
 #[test]
 fn nothing_is_written_when_the_other_copy_must_not_be() {
-    for (newest, kept) in [(BcbMirror::A, "B"), (BcbMirror::B, "A")] {
+    for (newest, kept) in [(BcbMirror::A, BcbMirror::B), (BcbMirror::B, BcbMirror::A)] {
         let mut disk = Disk::seeded(&block(4));
         let before = disk.sectors.clone();
         let mut svc = Service::new();
         let mut held = block(4);
         let mut copies = Copies::read_from(newest, OtherCopy::MustNotBeWritten);
         let mut out = String::new();
-        assert!(!persist(
-            &mut held,
-            &mut copies,
-            &mut svc.call(&mut disk, ImageId::BOOTCTL),
-            &mut out
-        ));
+        assert_eq!(
+            persist(
+                &mut held,
+                &mut copies,
+                &mut svc.call(&mut disk, ImageId::BOOTCTL),
+                &mut out
+            ),
+            Persisted::Not(NotWritten::Withheld { kept })
+        );
         assert!(
             disk.writes.is_empty(),
             "newest {newest:?}: {:?}",
@@ -404,7 +409,7 @@ fn nothing_is_written_when_the_other_copy_must_not_be() {
         );
         assert!(
             out.contains(&std::format!(
-                "boot-control NOT written back: mirror {kept} was not understood or could not be read"
+                "boot-control NOT written back: mirror {kept:?} was not understood or could not be read"
             )),
             "{out}"
         );
@@ -464,7 +469,8 @@ fn the_try_consumed_at_the_handover_is_what_the_disk_then_holds() {
     let (bytes, n) = BootHandover::Created(block(1)).encode();
     let mut out = String::new();
     let _ = crate::tests::send_bytes(&mut owner, ImageId::INIT.0, &bytes[..n]);
-    assert!(owner.persist(&mut svc.call(&mut disk, ImageId::BOOTCTL), &mut out));
+    let persisted = owner.persist(&mut svc.call(&mut disk, ImageId::BOOTCTL), &mut out);
+    assert_eq!(persisted, Some(Persisted::Both));
     assert!(
         out.contains("written back: generation 2, mirror B then mirror A"),
         "a block `init` made names A the newest, so B is written first: {out}"
@@ -486,12 +492,15 @@ fn a_failed_write_back_is_said_and_names_the_mirror() {
     let mut svc = Service::new();
     let mut held = block(1);
     let mut out = String::new();
-    assert!(!persist(
-        &mut held,
-        &mut Copies::made(),
-        &mut svc.call(&mut disk, ImageId::BOOTCTL),
-        &mut out
-    ));
+    assert_eq!(
+        persist(
+            &mut held,
+            &mut Copies::made(),
+            &mut svc.call(&mut disk, ImageId::BOOTCTL),
+            &mut out
+        ),
+        Persisted::Not(NotWritten::Failed(BcbMirror::B, WriteFault::Device))
+    );
     assert!(
         out.contains("write-back FAILED at mirror B"),
         "the first write: {out}"

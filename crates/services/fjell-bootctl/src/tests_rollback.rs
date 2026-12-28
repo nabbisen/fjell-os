@@ -20,8 +20,8 @@ fn candidate() -> BootControlBlock {
 }
 
 /// Whether what `decide` said is a request to reset the machine.
-fn reset_asked(health: &Health) -> bool {
-    matches!(health, Health::Decided(HealthVerdict::MustRollBack))
+fn reset_asked(decision: &Decision) -> bool {
+    matches!(decision, Decision::RollBack)
 }
 
 /// What `init` hands over for `disk`, with `other` as what it found the other mirror to be. (A disk that cannot be read is handed over as the
@@ -40,7 +40,7 @@ fn handover_for(disk: &Disk, other: OtherCopy) -> BootHandover {
 
 /// One boot, to the health report: the handover, the try consumed and written back, then a failing health report. Returns the owner, what
 /// `decide` said, and what was said.
-fn boot_and_fail(disk: &mut Disk, other: OtherCopy) -> (Owner, Health, String) {
+fn boot_and_fail(disk: &mut Disk, other: OtherCopy) -> (Owner, Decision, String) {
     let mut svc = Service::new();
     let mut owner = Owner::new();
     let (bytes, n) = handover_for(disk, other).encode();
@@ -48,9 +48,9 @@ fn boot_and_fail(disk: &mut Disk, other: OtherCopy) -> (Owner, Health, String) {
     assert_eq!(reply, tags::BOOT_HANDOVER_ACCEPTED, "{out}");
     let mut call = svc.call(disk, ImageId::BOOTCTL);
     owner.settle(&mut call, &mut out);
-    let health = owner.decide(false, &mut call, &mut out);
+    let decision = owner.decide(false, &mut call, &mut out);
     drop(call);
-    (owner, health, out)
+    (owner, decision, out)
 }
 
 /// **Criterion 9, three ways the rollback cannot be recorded.** Six boots over a disk that holds a failing candidate: no boot asks for a
@@ -75,8 +75,8 @@ fn a_rollback_that_cannot_be_recorded_does_not_reset_the_machine() {
         let mut resets = 0;
         let mut wrong_slot = 0;
         for _ in 1..=6 {
-            let (mut owner, health, _) = boot_and_fail(&mut disk, other);
-            resets += usize::from(reset_asked(&health));
+            let (mut owner, decision, _) = boot_and_fail(&mut disk, other);
+            resets += usize::from(reset_asked(&decision));
             let block = owner.block().expect("told");
             wrong_slot += usize::from(
                 block.active() != Ok(SlotId::B) || block.slot(SlotId::B).state != SlotState::Failed,
@@ -102,8 +102,8 @@ fn a_rollback_that_reached_the_disk_resets_and_the_next_boot_runs_the_last_confi
     ] {
         let mut disk = Disk::seeded(&candidate());
         disk.fail = fail;
-        let (_, health, out) = boot_and_fail(&mut disk, OtherCopy::MayBeWritten);
-        assert!(reset_asked(&health), "{what}:\n{out}");
+        let (_, decision, out) = boot_and_fail(&mut disk, OtherCopy::MayBeWritten);
+        assert!(reset_asked(&decision), "{what}:\n{out}");
         disk.fail = None;
         let mut owner = Owner::new();
         let (bytes, n) = handover_for(&disk, OtherCopy::MayBeWritten).encode();
@@ -116,5 +116,77 @@ fn a_rollback_that_reached_the_disk_resets_and_the_next_boot_runs_the_last_confi
             "{what}: the last confirmed slot"
         );
         assert_eq!(block.slot(SlotId::B).state, SlotState::Failed, "{what}");
+    }
+}
+
+/// **The decision names why, and says it.** A rollback that could not be recorded is answered by the reason, and the console has the line that
+/// says the health check failed and that nothing was reset -- the line `main` does not have to compose, because a host test can see it.
+#[test]
+fn a_rollback_that_could_not_be_recorded_says_why_and_says_it_is_not_resetting() {
+    use crate::write_back::NotWritten;
+    use fjell_service_api::storaged::WriteFault;
+    let mut disk = Disk::seeded(&candidate());
+    let (_, decision, out) = boot_and_fail(&mut disk, OtherCopy::MustNotBeWritten);
+    assert_eq!(
+        decision,
+        Decision::RollBackNotRecorded(NotWritten::Withheld {
+            kept: fjell_upgrade_format::BcbMirror::B
+        })
+    );
+    assert!(
+        out.contains("health FAILED; the rollback could not be recorded (mirror B was not understood or could not be read, so neither mirror is written), so the machine is not reset"),
+        "{out}"
+    );
+    let mut disk = Disk::seeded(&candidate());
+    disk.refuse_all = true;
+    let (_, decision, out) = boot_and_fail(&mut disk, OtherCopy::MayBeWritten);
+    assert_eq!(
+        decision,
+        Decision::RollBackNotRecorded(NotWritten::Failed(
+            fjell_upgrade_format::BcbMirror::B,
+            WriteFault::Device
+        ))
+    );
+    assert!(
+        out.contains("the write to mirror B failed (Device)"),
+        "{out}"
+    );
+}
+
+/// **A generation once raised stays raised.** The rollback's first write is refused *and lands late*: the disk holds a block at the generation the
+/// write-back raised. The block `bootctl` keeps is the running candidate, but at that generation, so the next write-back is above what landed and
+/// overtakes it, rather than equalling it.
+#[test]
+fn a_refused_write_that_lands_late_is_overtaken_by_the_next_write_back() {
+    use crate::tests_interruptions::number;
+    let mut disk = Disk::seeded(&candidate());
+    // The try consumed takes writes 0 and 1; the rollback's first write is 2.
+    disk.late = Some(2);
+    let (mut owner, decision, out) = boot_and_fail(&mut disk, OtherCopy::MayBeWritten);
+    assert!(!reset_asked(&decision), "{out}");
+    let landed = match disk.selection() {
+        BcbDiskSelection::BothDecoded { block, .. }
+        | BcbDiskSelection::OnlyDecoded { block, .. } => number(block.generation),
+        other => panic!("{other:?}"),
+    };
+    let held = number(owner.block().expect("told").generation);
+    assert_eq!(
+        held, landed,
+        "the generation raised for the refused write is kept"
+    );
+    assert_eq!(
+        owner.block().unwrap().active(),
+        Ok(SlotId::B),
+        "still the candidate"
+    );
+    // The next write-back, from the running candidate, is above what landed.
+    let mut svc = Service::new();
+    let mut out = String::new();
+    owner.persist(&mut svc.call(&mut disk, ImageId::BOOTCTL), &mut out);
+    match disk.selection() {
+        BcbDiskSelection::BothDecoded { block, .. } => {
+            assert_eq!(number(block.generation), landed + 1)
+        }
+        other => panic!("{other:?}"),
     }
 }

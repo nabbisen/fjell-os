@@ -164,10 +164,7 @@ fn a_rollback_is_written_as_the_rolled_back_block() {
     let mut out = String::new();
     let mut call = svc.call(&mut disk, ImageId::BOOTCTL);
     owner.settle(&mut call, &mut out);
-    assert_eq!(
-        owner.decide(false, &mut call, &mut out),
-        Health::Decided(HealthVerdict::MustRollBack)
-    );
+    assert_eq!(owner.decide(false, &mut call, &mut out), Decision::RollBack);
     drop(call);
     match disk.selection() {
         BcbDiskSelection::BothDecoded { block, .. } => {

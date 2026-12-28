@@ -147,13 +147,63 @@ pub fn write_back(
     Ok(Written::Both { first })
 }
 
-/// [`write_back`], and what it did said on the console. Returns whether both mirrors now hold the block.
+/// What a write-back left on the disk, for a caller that must decide what to do next (RFC-0.57-005 D6).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Persisted {
+    /// Both mirrors hold the block.
+    Both,
+    /// **One mirror holds the block**: the first write completed and the second failed. The next boot selects it, so the block *is* on the disk.
+    FirstOnly,
+    /// No mirror holds the block, and why.
+    Not(NotWritten),
+}
+
+impl Persisted {
+    /// Whether both mirrors hold the block.
+    pub const fn both(self) -> bool {
+        matches!(self, Persisted::Both)
+    }
+
+    /// **Whether the block is on the disk**: at least one mirror holds it, so the next boot reads it. One completed write is enough.
+    pub const fn recorded(self) -> bool {
+        matches!(self, Persisted::Both | Persisted::FirstOnly)
+    }
+}
+
+/// Why nothing of a block reached the disk.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotWritten {
+    /// The other copy is not to be written, so neither is (D4): this is the mirror that was kept.
+    Withheld { kept: BcbMirror },
+    /// The first write failed.
+    Failed(BcbMirror, WriteFault),
+    /// The generation could not be raised.
+    Exhausted,
+}
+
+impl core::fmt::Display for NotWritten {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            NotWritten::Withheld { kept } => write!(
+                f,
+                "mirror {kept:?} was not understood or could not be read, so neither mirror is written"
+            ),
+            NotWritten::Failed(mirror, fault) => {
+                write!(f, "the write to mirror {mirror:?} failed ({fault:?})")
+            }
+            NotWritten::Exhausted => write!(f, "the generation cannot be raised"),
+        }
+    }
+}
+
+/// [`write_back`], and what it did said on the console. Says what reached the disk.
 pub fn persist(
     block: &mut BootControlBlock,
     copies: &mut Copies,
     call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
     out: &mut dyn Write,
-) -> bool {
+) -> Persisted {
+    let first_of_two = other_than(copies.newest);
     match write_back(block, copies, call) {
         Ok(Written::Both { first }) => {
             let _ = writeln!(
@@ -162,28 +212,33 @@ pub fn persist(
                 block.generation,
                 other_than(first)
             );
-            true
+            Persisted::Both
         }
         Ok(Written::Withheld { kept }) => {
             let _ = writeln!(
                 out,
                 "bootctl: boot-control NOT written back: mirror {kept:?} was not understood or could not be read, so neither mirror is written; this boot is decided in memory"
             );
-            false
+            Persisted::Not(NotWritten::Withheld { kept })
         }
         Err(WriteBackFault::Exhausted) => {
             let _ = writeln!(
                 out,
                 "bootctl: boot-control write-back refused: the generation cannot be raised; nothing written"
             );
-            false
+            Persisted::Not(NotWritten::Exhausted)
         }
         Err(WriteBackFault::Mirror(mirror, fault)) => {
             let _ = writeln!(
                 out,
                 "bootctl: boot-control write-back FAILED at mirror {mirror:?} ({fault:?}); the next boot selects what the disk holds"
             );
-            false
+            // The second write failing means the first completed, and the block is on the disk in that one.
+            if mirror == first_of_two {
+                Persisted::Not(NotWritten::Failed(mirror, fault))
+            } else {
+                Persisted::FirstOnly
+            }
         }
     }
 }

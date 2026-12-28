@@ -30,7 +30,7 @@ use fjell_service_api::tags;
 use fjell_upgrade_format::{
     BootControlBlock, BootError, BootHandover, HANDOVER_BYTES, HealthVerdict,
 };
-use write_back::Copies;
+use write_back::{Copies, NotWritten, Persisted};
 
 pub mod write_back;
 
@@ -86,6 +86,27 @@ pub enum HealthRefusal {
     Block(BootError),
     /// `bootctl` is already holding as many verdicts as `service-manager` sends before the handover.
     HeldFull,
+}
+
+/// **What `bootctl` did with a verdict it decided and wrote back, and so what the machine does next** (RFC-0.57-005 D6, E-177). It is what
+/// [`Owner::decide`] returns, so the caller *acts on it* and asks nothing beside it: whether to reset is decided here, where a host test sees it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Decision {
+    /// There is no block **yet**: the verdict is held (see [`Health::Held`]).
+    Held,
+    /// Not taken, and nothing will be done with it.
+    Refused(HealthRefusal),
+    /// Healthy: the slot is confirmed, and the block was written back (or could not be: it says so on the console).
+    Confirmed,
+    /// The slot that failed is the last confirmed one: nothing to roll back to, nothing written, **no reset**.
+    NoFallback,
+    /// The running slot failed its health check and **the rollback is on the disk** -- at least one mirror holds it, so the next boot selects
+    /// it and runs the last confirmed slot. The machine resets.
+    RollBack,
+    /// The running slot failed its health check and **the rollback could not be recorded**. The machine does **not** reset: the next boot would
+    /// start the same candidate and decide the same rollback, for ever. The block is as it was when the verdict was decided -- the candidate is
+    /// still the running slot, marked failed -- with its generation raised, once, if the write-back got as far as raising it.
+    RollBackNotRecorded(NotWritten),
 }
 
 /// How many verdicts are held before the handover: `service-manager` sends at most one of each kind and latches both, so two.
@@ -176,43 +197,74 @@ impl Owner {
     }
 
     /// A health verdict, **decided and written back**: a confirmation reaches the disk, and a rollback -- the failed candidate marked, the
-    /// last confirmed slot made active -- reaches it **before the caller resets the machine**, so the next boot decides with it. It is
-    /// written after `reboot`, not after the failure alone: a block that says *the active slot failed* and has not yet rolled back is not
-    /// one a boot can start from. `NoFallback` changes nothing and writes nothing.
+    /// last confirmed slot made active -- reaches it **before the caller resets the machine**, so the next boot decides with it. It is written
+    /// after `reboot`, not after the failure alone: a block that says *the active slot failed* and has not yet rolled back is not one a boot can
+    /// start from. `NoFallback` changes nothing and writes nothing.
+    ///
+    /// **Whether to reset is answered here** (D6): [`Decision::RollBack`] only when the rolled-back block is on the disk, which one completed
+    /// write is enough to say. When it is not -- the other copy is not to be written, or the disk refused -- the block is **not** rolled back in
+    /// memory either: the running slot is still the candidate, and `bootctl` answers about it as such.
     pub fn decide(
         &mut self,
         healthy: bool,
         call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
         out: &mut dyn Write,
-    ) -> Health {
-        let health = self.health(healthy);
-        if let Health::Decided(verdict) = health {
-            match verdict {
-                HealthVerdict::Confirmed => {
-                    self.persist(call, out);
-                }
-                HealthVerdict::MustRollBack => {
-                    if let Ok(held) = &mut self.held {
-                        let _ = held.block.reboot();
+    ) -> Decision {
+        let verdict = match self.health(healthy) {
+            Health::Held => return Decision::Held,
+            Health::Refused(why) => return Decision::Refused(why),
+            Health::Decided(verdict) => verdict,
+        };
+        match verdict {
+            HealthVerdict::Confirmed => {
+                self.persist(call, out);
+                Decision::Confirmed
+            }
+            HealthVerdict::NoFallback => Decision::NoFallback,
+            HealthVerdict::MustRollBack => {
+                let Ok(held) = &mut self.held else {
+                    return Decision::Refused(HealthRefusal::NoBlock(NoBlock::NotTold));
+                };
+                // The block as the verdict left it: the candidate marked failed, still the active slot.
+                let running = held.block;
+                let _ = held.block.reboot();
+                match write_back::persist(&mut held.block, &mut held.copies, call, out) {
+                    // At least one mirror holds it: the next boot selects it.
+                    Persisted::Both | Persisted::FirstOnly => Decision::RollBack,
+                    Persisted::Not(why) => {
+                        // Not on the disk: the running slot is still the candidate. A generation once raised stays raised, so a refused
+                        // write that lands late is overtaken by the next one, never equalled.
+                        let raised = held.block.generation != running.generation;
+                        held.block = running;
+                        if raised && held.block.raise_generation().is_ok() {
+                            held.block.seal();
+                        }
+                        let _ = writeln!(
+                            out,
+                            "bootctl: health FAILED; the rollback could not be recorded ({why}), so the machine is not reset and the running slot stays the candidate"
+                        );
+                        Decision::RollBackNotRecorded(why)
                     }
-                    self.persist(call, out);
                 }
-                HealthVerdict::NoFallback => {}
             }
         }
-        health
     }
 
-    /// Write the block back, if there is one: in the order its [`Copies`] give, or not at all when the other copy is not to be written. Returns
-    /// whether both mirrors now hold it.
+    /// Write the block back, if there is one: in the order its [`Copies`] give, or not at all when the other copy is not to be written. Says
+    /// what reached the disk.
     fn persist(
         &mut self,
         call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
         out: &mut dyn Write,
-    ) -> bool {
+    ) -> Option<Persisted> {
         match &mut self.held {
-            Ok(held) => write_back::persist(&mut held.block, &mut held.copies, call, out),
-            Err(_) => false,
+            Ok(held) => Some(write_back::persist(
+                &mut held.block,
+                &mut held.copies,
+                call,
+                out,
+            )),
+            Err(_) => None,
         }
     }
 

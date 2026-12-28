@@ -35,14 +35,14 @@
 mod rt;
 
 use core::fmt::Write;
-use fjell_bootctl::{Health, HealthRefusal, Owner};
+use fjell_bootctl::{Decision, HealthRefusal, Owner};
 use fjell_cap::CapHandle;
 use fjell_service_api::tags;
 use fjell_syscall::{
     ipc_sender_image_id, sys_debug_write, sys_debug_writeln, sys_exit, sys_ipc_recv_msg,
     sys_ipc_reply, sys_reboot,
 };
-use fjell_upgrade_format::{BootControlBlock, BootError, HealthVerdict, SlotState};
+use fjell_upgrade_format::{BootControlBlock, BootError, SlotState};
 
 const SLOT_OWN_EP: u32 = 0;
 const SLOT_REBOOT: u32 = 1;
@@ -88,8 +88,12 @@ impl Write for Console {
 /// A health verdict, applied, written back and answered. `live` is true for a call -- the caller is blocked on the answer -- and false
 /// when a verdict that was held is being applied now, which has no caller left to answer.
 ///
-/// `Owner::decide` writes the block back **before** this answers, so `DECIDED` on a confirmation or a rollback means the block on the disk
-/// says so; a rollback is answered before the machine resets, because the reset does not return.
+/// **`DECIDED` means the block decided on the verdict, not that the disk records it.** `Owner::decide` writes the block back before this
+/// answers, but a write that is refused, or is not made because the other copy was not understood or not read, does not stop the answer: the
+/// console line it prints says so (`boot-control NOT written back`, `write-back FAILED`), and the answer is the same. A rollback is the one
+/// case that acts on it: `decide` says [`Decision::RollBack`] only when the rolled-back block is on the disk, and the machine resets then; when
+/// it could not be recorded it says so, and **nothing here resets** (RFC-0.57-005 D6, E-177). A rollback is answered before the machine resets,
+/// because the reset does not return.
 fn health(owner: &mut Owner, healthy: bool, live: bool) {
     let answer = |tag: usize| {
         if live {
@@ -97,13 +101,13 @@ fn health(owner: &mut Owner, healthy: bool, live: bool) {
         }
     };
     match owner.decide(healthy, &mut call_storaged, &mut Console) {
-        Health::Held => {
+        Decision::Held => {
             sys_debug_writeln(
                 "bootctl: health verdict before the handover: held until init tells bootctl what the boot found",
             );
             answer(tags::BOOT_HEALTH_HELD);
         }
-        Health::Refused(why) => {
+        Decision::Refused(why) => {
             match why {
                 HealthRefusal::NoBlock(none) => none.refuse("health report", &mut Console),
                 HealthRefusal::Block(_) => {
@@ -115,31 +119,36 @@ fn health(owner: &mut Owner, healthy: bool, live: bool) {
             }
             answer(tags::BOOT_HEALTH_REFUSED);
         }
-        Health::Decided(HealthVerdict::Confirmed) => {
+        Decision::Confirmed => {
             sys_debug_writeln("bootctl: health passed; active slot confirmed");
             answer(tags::BOOT_HEALTH_DECIDED);
         }
-        Health::Decided(HealthVerdict::NoFallback) => {
+        Decision::NoFallback => {
             // The failing slot is the last confirmed one. A reset would change nothing, and the block is unchanged -- nothing to write:
             // report it, do not reset.
             sys_debug_writeln(
                 "bootctl: health FAILED on the last confirmed slot; no fallback, not resetting",
             );
             // RFC-0.35-001 R7: the real, deciding verdict -- the active slot's `confirmed` bit was never set. This is the reachable
-            // case in a fresh block (`health-fail`'s own tier); `MustRollBack` below is the other.
+            // case in a fresh block (`health-fail`'s own tier); `RollBack` below is the other.
             sys_debug_writeln(
                 fjell_service_api::negative_markers::UPGRADE_HEALTH_FAILURE_NOT_CONFIRMED,
             );
             answer(tags::BOOT_HEALTH_DECIDED);
         }
-        Health::Decided(HealthVerdict::MustRollBack) => {
+        Decision::RollBackNotRecorded(_) => {
+            // `decide` has said why, on the console: the health check failed and the rollback is not on the disk. A reset would start the same
+            // candidate again and decide the same rollback, for ever, so it is not made. The running slot is still the candidate.
+            answer(tags::BOOT_HEALTH_DECIDED);
+        }
+        Decision::RollBack => {
             sys_debug_writeln("bootctl: health FAILED; rolling back");
-            // Also "not confirmed" -- named for completeness, not reachable in any committed tier today (no line stages a second
-            // candidate yet; health-fail's own tier explains why NoFallback is the one this project can demonstrate).
+            // Also "not confirmed" -- named for completeness, not reachable in any committed tier today (no line stages a second candidate
+            // yet; health-fail's own tier explains why NoFallback is the one this project can demonstrate).
             sys_debug_writeln(
                 fjell_service_api::negative_markers::UPGRADE_HEALTH_FAILURE_NOT_CONFIRMED,
             );
-            // `decide` has rolled the block back and written it; the machine resets only now.
+            // `decide` has rolled the block back and the disk holds it; the machine resets only now.
             answer(tags::BOOT_HEALTH_DECIDED);
             // RFC-0.33-001 D8: the dispatch arm and the Reboot capability both exist, so this resets the machine -- it does not return
             // on success. The `loop` below is reached only if the device did not do what it is documented to do
