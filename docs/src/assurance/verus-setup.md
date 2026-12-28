@@ -19,6 +19,9 @@ with the install route and the upgrade procedure in
 [`TOOLCHAIN.md`](https://github.com/nabbisen/fjell-os/blob/main/verification/verus/TOOLCHAIN.md)
 beside it — and `cargo xtask verus-check` refuses to run against anything else.
 
+CI's `verus` job reads them from the lock too: release, asset, sha256 and toolchain, with the archive's digest checked before it is unpacked
+(RFC-0.57-006 D4). Nothing here or in `ci.yml` types a version.
+
 A copy here is a second place for the same three figures to go stale, which is
 what **E-109** was filed for on another page and what **E-119** was filed for on
 this one: the block this paragraph replaces named a prover two pins old, a z3 two

@@ -246,6 +246,14 @@ but not enforced at the kernel level; `upgraded` is a stub.
 > there is no block. **The block is still not durable in the sense that matters
 > to this ADR:** nothing writes a consumed try or a confirmation back, so every
 > boot decides from what the disk was last given.
+>
+> *Amended 2026-12-28 (RFC-0.57-006), text above kept:* the function this note names,
+> `select_bcb_mirror`, no longer exists. It decided only between two blocks, which is
+> the one case the boot reached without a rule of its own, and the Verus proof was of
+> it. `decide_bcb` replaced it and decides all four kinds of copy on each side (a
+> block, damaged, foreign, unreadable), so that the rule *a new block only when both
+> copies were read and both are damaged* is the function's own and is what the proof
+> states.
 
 > **Note, 0.56 (RFC-0.55-003).** **The block is durable now**, which replaces the
 > last sentence of the 0.55 note and the *not durable* bullets of both corrections.

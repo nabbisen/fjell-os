@@ -110,7 +110,7 @@ the table does not make for you.
 | `ci-fuzz-build` | criterion 9 | needs a nightly toolchain; runs on schedule and on dispatch |
 | `ci-fuzz-run` | criterion 9 | needs a nightly toolchain and 300 s of fuzzing per target; skipped on push |
 | `ci-miri` | criterion 9 | needs a nightly toolchain; skipped on push |
-| `ci-verus` | gate | `Gate 10` (`verus-check --release-required`; the job runs `--all-pilot`) |
+| `ci-verus` | gate | `Gate 10` (`verus-check --release-required`; the job runs `--all-pilot`, installs the prover that `TOOLCHAIN.lock` pins and checks its digest before unpacking it, and is **red** unless every target has one `MACHINE-CHECKED-PASS` -- it had `continue-on-error` and a hard-coded version until 0.57, and proved nothing from 0.43.0 to 0.56.0, E-174) |
 
 **Criterion 8 includes re-opening two documents by hand, not just running a
 gate.** [`docs/src/releasing/v1-limitations.md`](./v1-limitations.md)

@@ -10,7 +10,7 @@ verus-targets.toml                 target registry (read by xtask)
 TOOLCHAIN.md                       version pin + install
 capability/rights_lattice.rs       CAP-RIGHTS non-amplification
 lease/lease_epoch.rs               LEASE-VERUS epoch revocation
-boot-control/mirror_selection.rs   BCB-VERUS deterministic selection
+boot-control/boot_decision.rs       BCB-VERUS the decision over two copies, and the write-back
 ```
 
 ## Each proof maps to shipped Rust
@@ -19,7 +19,20 @@ boot-control/mirror_selection.rs   BCB-VERUS deterministic selection
 |-------|--------------|------------------|
 | capability | `CapRights::is_subset_of` | `fjell-cap/tests/verus_conformance.rs` |
 | lease | kernel lease table + `fjell_abi::lease` | `fjell-cap/tests/lease_conformance.rs` |
-| boot-control | `select_bcb_mirror` | `formats/fjell-upgrade-format/tests/mirror_conformance.rs` |
+| boot-control | `decide_bcb` (what two copies mean; `select_bcb_sectors` decodes and calls it), `BcbSectorFault::other_copy`, `raise_generation`, and the order of `bootctl`'s `write_back` | `formats/fjell-upgrade-format/tests/mirror_conformance.rs` (every combination, against a table written from the specification) and `bootctl`'s `tests_interruptions.rs` (15,625 interrupted sequences) |
+
+## What the instrument refuses
+
+`verus-check` reads `verus-targets.toml` strictly (RFC-0.57-006 D5). It **refuses**, naming the target: a proof, a conformance test
+or any file `maps_to` names (`+` joins several; all of them are read) that does not exist, an item `maps_to` names that no longer appears in
+its file, a value it cannot read (`release_required` is `true` or `false`; a misspelling is not `false`), and an unknown, repeated or
+missing key. Every key of a `[[target]]` is required, because a default is how a gate quietly turns off.
+
+## CI
+
+CI's `verus` job installs the prover **the lock pins**: `release`, `asset`, `sha256` and the toolchain are read from `TOOLCHAIN.lock`, the
+archive's digest is checked before it is unpacked, and the job is red unless every target in `verus-targets.toml` has exactly one
+`MACHINE-CHECKED-PASS`. It has no `continue-on-error`. It is the per-push record; Gate 10 is the gate at a cut.
 
 ## Status
 
