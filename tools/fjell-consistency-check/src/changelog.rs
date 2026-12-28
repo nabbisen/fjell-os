@@ -311,6 +311,96 @@ pub struct Inputs<'a> {
     pub records: &'a [String],
     /// `[workspace.package] repository`, without a trailing slash.
     pub repo_url: &'a str,
+    /// `docs/src/releasing/v0-release-cycle.md`, where the window is stated (A2).
+    pub cycle: &'a str,
+}
+
+// ── stage 4: the window ─────────────────────────────────────────────────────────────────────────────────────────
+
+/// The words either side of the number in the sentence of `v0-release-cycle.md` that states the window. The sentence is prose a person
+/// reads; the checker reads **the number out of it** and holds none of its own (E-125): a window stated in the checker and again in the
+/// document would be two figures the next change moves one of.
+pub const WINDOW_BEFORE: &str = "`CHANGELOG.md` holds the **";
+pub const WINDOW_AFTER: &str = "** most recent version sections";
+
+/// N, read from the cycle document's one sentence `` `CHANGELOG.md` holds the **N** most recent version sections ``. `Err` when the sentence
+/// is missing, appears twice, or its number is not a positive integer: there is **no default** -- a gate that falls back to a number when
+/// it cannot read the document passes on the document's absence.
+pub fn window(cycle: &str) -> Result<usize, String> {
+    let at: Vec<usize> = cycle.match_indices(WINDOW_BEFORE).map(|(i, _)| i).collect();
+    let [i] = at.as_slice() else {
+        return Err(format!(
+            "docs/src/releasing/v0-release-cycle.md must state the window once, in the sentence `{WINDOW_BEFORE}N{WINDOW_AFTER}`; found it {} times",
+            at.len()
+        ));
+    };
+    let rest = &cycle[i + WINDOW_BEFORE.len()..];
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    if !rest[digits.len()..].starts_with(WINDOW_AFTER) {
+        return Err(format!(
+            "the window sentence in docs/src/releasing/v0-release-cycle.md must read `{WINDOW_BEFORE}N{WINDOW_AFTER}` with N the number, digits only"
+        ));
+    }
+    match digits.parse::<usize>() {
+        Ok(n) if n >= 1 => Ok(n),
+        _ => Err(format!(
+            "the window in docs/src/releasing/v0-release-cycle.md is `{digits}`, which is not a positive integer"
+        )),
+    }
+}
+
+/// The command that retires the last section, named wherever the gate asks for it.
+pub const RETIRE_COMMAND: &str = "cargo xtask changelog retire";
+
+/// The window's judgement, **counted from the changelog's headings** (so it speaks in the commit that adds the section, before any record
+/// exists): `CHANGELOG.md` holds at most N version sections; every one beyond the N newest is named with the page it belongs on; and a
+/// section on a history page must be older than every section left in `CHANGELOG.md` (retiring takes the last one, in order).
+fn judge_window(i: &Inputs<'_>, problems: &mut Vec<String>) {
+    let n = match window(i.cycle) {
+        Ok(n) => n,
+        Err(e) => {
+            problems.push(e);
+            return;
+        }
+    };
+    let heads = blocks(i.changelog);
+    let mut versions: Vec<(&str, (u64, u64, u64))> = heads
+        .iter()
+        .filter_map(|b| b.version.as_deref())
+        .filter_map(|v| crate::release_records::version_key(v).map(|k| (v, k)))
+        .collect();
+    versions.sort_by(|a, b| b.1.cmp(&a.1));
+    let owned: Vec<String> = versions
+        .iter()
+        .skip(n)
+        .map(|(v, _)| v.to_string())
+        .collect();
+    for v in &owned {
+        problems.push(format!(
+            "CHANGELOG.md holds {} version sections and the window is {n} ({}): the section for {v} is older than the window and belongs on {} -- run `{RETIRE_COMMAND}`",
+            versions.len(),
+            "docs/src/releasing/v0-release-cycle.md",
+            history_page(v).unwrap_or_default()
+        ));
+    }
+    // a retired section is older than everything left: retiring takes the last section, so the pages and the file never interleave
+    if let Some((oldest, key)) = versions.last() {
+        for (path, text) in i.history {
+            for b in blocks(text) {
+                let Some(v) = b.version.as_deref() else {
+                    continue;
+                };
+                let Some(k) = crate::release_records::version_key(v) else {
+                    continue;
+                };
+                if k > *key {
+                    problems.push(format!(
+                        "{path} holds the section for {v}, which is newer than {oldest} still in CHANGELOG.md: sections are retired oldest first, in order"
+                    ));
+                }
+            }
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -431,6 +521,7 @@ pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
         );
         (linked, unlinked) = (linked + l, unlinked + u);
     }
+    judge_window(i, &mut problems);
     if problems.is_empty() {
         Ok(Report {
             sections,
@@ -598,6 +689,13 @@ mod tests {
 
     // ── stage 3 ──
 
+    /// A cycle document's text with the one sentence the checker reads. The tests hold their own text (E-169): a fixture read from the live file
+    /// breaks on the tree a cut stands on.
+    const CYCLE: &str = "intro\n\n`CHANGELOG.md` holds the **10** most recent version sections; older ones are retired.\n";
+    fn cycle(n: usize) -> String {
+        CYCLE.replace("**10**", &format!("**{n}**"))
+    }
+
     fn cl_with_defs() -> String {
         "# C\n\n## [0.3.0] — d — t\n\nx\n\n## [0.2.0] — d — t\n\nx\n\n## [0.1.0] — d — t\n\nx\n\n---\n\n## Previous releases\n\nSee history.\n\n---\n\n\
          [0.3.0]: releases/0.3.0.md\n[0.2.0]: releases/0.2.0.md\n"
@@ -612,6 +710,7 @@ mod tests {
             history: hist,
             records: &recs(records),
             repo_url: "https://example.org/o/r",
+            cycle: CYCLE,
         })
     }
 
@@ -736,5 +835,131 @@ mod tests {
             1
         );
         assert!(definitions("see [0.1.0]: not at line start\n[x]: has spaces in it\n").is_empty());
+    }
+
+    // ── stage 4 ──
+
+    fn judge_n(
+        n: usize,
+        cl: &str,
+        hist: &[(String, String)],
+        records: &[&str],
+    ) -> Result<Report, Vec<String>> {
+        let c = cycle(n);
+        evaluate(&Inputs {
+            changelog: cl,
+            history: hist,
+            records: &recs(records),
+            repo_url: "https://example.org/o/r",
+            cycle: &c,
+        })
+    }
+
+    #[test]
+    fn the_window_is_read_from_the_sentence_and_nowhere_else() {
+        assert_eq!(window(CYCLE), Ok(10));
+        assert_eq!(window(&cycle(3)), Ok(3));
+        // missing: red, no default
+        let e = window("`CHANGELOG.md` holds the ten most recent version sections").unwrap_err();
+        assert!(
+            e.contains("must state the window once") && e.contains("found it 0 times"),
+            "{e}"
+        );
+        // twice: two figures
+        let e = window(&format!("{CYCLE}\n{CYCLE}")).unwrap_err();
+        assert!(e.contains("found it 2 times"), "{e}");
+        // not a number / zero / the closing words changed
+        assert!(
+            window("`CHANGELOG.md` holds the **many** most recent version sections")
+                .unwrap_err()
+                .contains("digits only")
+        );
+        assert!(
+            window(&cycle(0))
+                .unwrap_err()
+                .contains("not a positive integer")
+        );
+        assert!(
+            window("`CHANGELOG.md` holds the **10** newest sections")
+                .unwrap_err()
+                .contains("digits only")
+        );
+    }
+
+    #[test]
+    fn the_sentence_missing_or_unreadable_is_a_red_gate_with_no_default() {
+        let c = "no sentence here\n";
+        let e = evaluate(&Inputs {
+            changelog: &cl_with_defs(),
+            history: &[],
+            records: &recs(&["0.3.0", "0.2.0"]),
+            repo_url: "u",
+            cycle: c,
+        })
+        .unwrap_err();
+        assert!(
+            e.iter().any(|p| p.contains("must state the window once")),
+            "{e:?}"
+        );
+    }
+
+    #[test]
+    fn a_section_older_than_the_window_is_red_naming_the_version_the_page_and_the_command() {
+        // N = 3, three sections: green. N = 2, same file: the oldest is beyond the window.
+        assert!(judge_n(3, &cl_with_defs(), &[], &["0.3.0", "0.2.0"]).is_ok());
+        let e = judge_n(2, &cl_with_defs(), &[], &["0.3.0", "0.2.0"]).unwrap_err();
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!(
+            e[0].contains("the section for 0.1.0 is older than the window")
+                && e[0].contains("docs/src/history/changelog-0.0x.md")
+                && e[0].contains("cargo xtask changelog retire"),
+            "{e:?}"
+        );
+        // N = 1: two are beyond it, each named
+        let e = judge_n(1, &cl_with_defs(), &[], &["0.3.0", "0.2.0"]).unwrap_err();
+        assert!(
+            e.iter().any(|p| p.contains("0.2.0 is older"))
+                && e.iter().any(|p| p.contains("0.1.0 is older")),
+            "{e:?}"
+        );
+    }
+
+    #[test]
+    fn an_eleventh_section_is_red_before_any_record_exists() {
+        // ten sections 0.20.0..0.11.0 with no records at all, then an eleventh on top
+        let mut cl = String::from("# C\n\n");
+        for m in (11..=21).rev() {
+            cl.push_str(&format!("## [0.{m}.0] — t\n\nx\n\n"));
+        }
+        cl.push_str("---\n\n## Previous releases\n\nsee history\n");
+        let e = judge_n(10, &cl, &[], &[]).unwrap_err();
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!(
+            e[0].contains("the section for 0.11.0 is older than the window")
+                && e[0].contains("cargo xtask changelog retire"),
+            "{e:?}"
+        );
+        let ten = cl.replace("## [0.21.0] — t\n\nx\n\n", "");
+        assert!(judge_n(10, &ten, &[], &[]).is_ok());
+    }
+
+    #[test]
+    fn a_retired_section_newer_than_one_left_is_red() {
+        let page = vec![(
+            "docs/src/history/changelog-0.0x.md".to_string(),
+            "## [0.5.0] — t\n\nx\n".to_string(),
+        )];
+        let e = judge_n(
+            10,
+            &cl_with_defs().replace("## [0.1.0] — d — t\n\nx\n\n---\n\n", ""),
+            &page,
+            &["0.3.0", "0.2.0"],
+        )
+        .unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("holds the section for 0.5.0, which is newer than 0.2.0")),
+            "{e:?}"
+        );
     }
 }

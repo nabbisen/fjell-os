@@ -60,15 +60,20 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
         }
     }
     records.sort();
+    let Some(cycle) = crate::read_file(NAME, &at("docs/src/releasing/v0-release-cycle.md")) else {
+        return ExitCode::FAILURE;
+    };
     match evaluate(&Inputs {
         changelog: &changelog,
         history: &history,
         records: &records,
         repo_url: &repo_url,
+        cycle: &cycle,
     }) {
         Ok(r) => {
+            let n = fjell_consistency_check::changelog::window(&cycle).unwrap_or(0);
             println!(
-                "{NAME}: PASS — {} version sections ({} in CHANGELOG.md, the rest on {} history pages); {} have a record and each links to it, {} have none and are not linked",
+                "{NAME}: PASS — the window is {n}, read from docs/src/releasing/v0-release-cycle.md; {} version sections ({} in CHANGELOG.md, the rest on {} history pages); {} have a record and each links to it, {} have none and are not linked",
                 r.sections,
                 r.in_changelog,
                 history.len(),

@@ -801,6 +801,30 @@ literal-predicate family.*
 immediately rather than after the first stale page, on the reasoning that the
 repro-baseline step cost a red tier before anyone recorded it.*
 
+## The CHANGELOG holds a window, and points at the record
+
+*Added with RFC-0.57-004 (E-176), at `0.57.0`.*
+
+`CHANGELOG.md` is the short, current answer to "what changed lately"; the long answer is the release record, `releases/<version>.md`, and
+it is never retired. So the file does not keep every section for ever, and it does not repeat the record:
+
+`CHANGELOG.md` holds the **10** most recent version sections; older ones are retired to `docs/src/history/changelog-<major>.<tens>x.md`
+(`0.46.0` to `changelog-0.4x.md`), newest first on each page, listed in the book's `SUMMARY.md`.
+
+* **The number above is the one place the window is written.** The `changelog` subcheck reads it from this sentence, holds no number of its
+  own, and is red if the sentence is missing or unreadable. Changing the window is a change to this sentence.
+* **The window is counted from the file's headings**, not from the records, so the check speaks in the commit that adds the eleventh
+  section -- before any record exists. The cut that adds `0.57.0` therefore retires `0.46.0` in the same commit.
+* **Retiring is a command, not an edit:** `cargo xtask changelog retire` moves the last version section, and its link definition, to its
+  page. It refuses if the text would change by a byte, or if the page already holds that version, and it writes the destination before it
+  shortens the source, so an interruption leaves the section in both places (which the `changelog` subcheck names) and never in neither.
+  Re-running it finishes the move. Run it when the `changelog` subcheck asks.
+* **Every version section's bracket is a link to its record:** `[0.56.0]: releases/0.56.0.md` at the foot of `CHANGELOG.md`; on a history
+  page the same definition is the absolute repository URL, because the book does not contain `releases/`. A version with no record
+  (`0.18.3`..`0.21.2`) has no link and the page says so. Which versions have a link is **derived from which records exist**, not listed.
+* A version's section is in `CHANGELOG.md` **or** on its one page, never both, never neither: `release-records` finds a record's section
+  through the same lookup (`changelog::locate`), so retiring a section does not make a record "have no section".
+
 ## Required artifacts per release
 
 1. **A git tag** — bare version, no `v` prefix (e.g. `0.21.3`, not `v0.21.3`;
