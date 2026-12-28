@@ -186,11 +186,11 @@ what a command that runs cannot show you.
 - **`threat-model-v0.1.md` is a `record`**, superseded by the v1 model. Status line and row added.
 - **`fjell-summary-check` stays out of the recovery guide**, for the reason you give.
 - **Row 43 and three readiness cells** are rewritten. New rows 44 to 46 record what your report on the invariants and this review found.
-- **`identity/v1-direction.md`: still do not edit it.** Your report is what the owner needs to decide, and the question is with them.
+- **`identity/v1-direction.md`: the owner has ruled, and the table now has a *Held today?* column.** The wording of the invariants stays. Your report was right, with one addition: `PlatformInfoGet` needs no capability either. The rest of the page is yours in round 2b, including its *Roadmap to v1.0* table, which `ROADMAP.md` replaces.
 - The two *records* that cite the old guide sections stay as they are.
 
 **What this review found, for you to know:** the node's status display reports things that nobody checked (E-180), the trust report's §4 is wrong
-(E-181), and two developer commands print made-up results (E-182). **Do not fix them in this RFC.** RFC-0.57-007 is proposed for it and waits for the owner. When a page you
+(E-181), and two developer commands print made-up results (E-182). **Do not fix them in this RFC.** RFC-0.57-007 is accepted for it and has its own handoff. When a page you
 read repeats one of those statements, correct the page.
 
 **Round 2b, in this order:** `reference/` and `abi/`, then `internals/` and `architecture/`, then `security/` and `releasing/`. Stamp a page when you have read all of it. An

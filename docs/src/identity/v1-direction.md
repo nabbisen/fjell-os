@@ -14,6 +14,8 @@ This page is the operator-readable distillation of that decision.*
 "Explainable" means more than readable. It means every authority
 grant, update action, and recovery step leaves a signed, typed, and
 machine-readable evidence record that can be independently verified.
+That is the direction, and not yet what a node does: the table under
+[Permanent invariants](#permanent-invariants) says what holds today.
 See [Trust Report](https://github.com/nabbisen/fjell-os/blob/main/releases/trust-report.txt) for the artefact this
 produces.
 
@@ -90,16 +92,19 @@ rationale.
 Eight properties that cannot be weakened. Anything requiring their
 removal is, by construction, not a Fjell feature.
 
-| # | Invariant |
-|---|-----------|
-| I1 | Authority is by capability handle, not ambient identity |
-| I2 | Every grant is traceable to a signed authority |
-| I3 | Every grant is bounded by a lease with explicit revocation |
-| I4 | Every privileged action emits a typed semantic record |
-| I5 | Updates are content-addressed, signed, anti-rollback-bound, and locally confirmed |
-| I6 | Kernel code is `forbid(unsafe_code)` except behind classified, audited boundaries |
-| I7 | No code path bypasses W^X for kernel memory |
-| I8 | Recovery from a corrupted root of trust is bounded and auditable |
+**An invariant here is a promise about the design. It is not a statement that the code keeps it today.** The last column says
+whether it does, as read against the code on 2026-12-28.
+
+| # | Invariant | Held today? |
+|---|-----------|-------------|
+| I1 | Authority is by capability handle, not ambient identity | **Mostly.** Two calls need no capability and reach beyond the caller: writing to the console, and reading the address of the virtio device region |
+| I2 | Every grant is traceable to a signed authority | **No.** Grants come from tables compiled into the system image. The kernel records most changes of authority, and nothing about a grant is signed |
+| I3 | Every grant is bounded by a lease with explicit revocation | **Yes**, with named exceptions: `init`, which creates the leases, and one capability in each of two test programs. The `bootstrap-leases` check holds this |
+| I4 | Every privileged action emits a typed semantic record | **No.** Capability, lease, message and task events are recorded. Mapping a device, DMA, binding an interrupt and rebooting are not, and neither are most refusals ([limitations](../releasing/v1-limitations.md), rows 11 and 45). No record survives a power cycle (row 37) |
+| I5 | Updates are content-addressed, signed, anti-rollback-bound, and locally confirmed | **No.** A node cannot be updated (row 42) |
+| I6 | Kernel code is `forbid(unsafe_code)` except behind classified, audited boundaries | **Partly.** Every unsafe site has a category and a written reason, and a release gate checks that. The kernel crate itself does not carry `forbid(unsafe_code)` |
+| I7 | No code path bypasses W^X for kernel memory | **Yes, by its callers.** No mapping is both writable and executable. The mapper would not refuse one (row 46) |
+| I8 | Recovery from a corrupted root of trust is bounded and auditable | **No.** No command or node can revoke or replace a trust anchor (row 43) |
 
 ---
 
