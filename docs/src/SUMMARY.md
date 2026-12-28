@@ -210,7 +210,6 @@
 - [v1.0 Limitations — Gate 9 Reference](./releasing/v1-limitations.md)
 - [Fjell OS — v1.0 Non-Goals](./releasing/v1-non-goals.md)
 - [v1.0 Non-Goals — Adversarial Review](./releasing/v1-non-goals-review.md)
-- [Fjell OS v1.0.0 — Release Notes](./releasing/v1.0-release-notes.md)
 - [Fjell OS v0.16.0 Release Notes](./releasing/v0.16-release-notes.md)
 
 ---
@@ -231,6 +230,7 @@
 - [Roadmap, to 0.27](./history/roadmap-to-0.27.md)
 - [CHANGELOG — 0.4x](./history/changelog-0.4x.md)
 - [Documentation Structure Audit — 2026-09-16](./history/documentation-structure-audit.md)
+- [Fjell OS v1.0.0 — Release Notes (draft, never released)](./history/v1.0-release-notes.md)
 - [CHANGELOG — 0.3x](./history/changelog-0.3x.md)
 - [CHANGELOG — 0.2x](./history/changelog-0.2x.md)
 - [CHANGELOG — 0.1x](./history/changelog-0.1x.md)
