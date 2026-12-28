@@ -44,6 +44,7 @@ pub mod status_line; // RFC-0.57-002 A2: the one rule for "this page says it is 
 pub mod syscall_doc; // RFC-0.50-002: the published syscall tables are compared with `SyscallNumber`
 pub mod syscall_table; // `syscall-surface`'s two parsers, shared with `rfc-evidence`
 pub mod toolchain;
+pub mod xtask_commands; // RFC-0.57-002 A1/A2: E-179, the recovery guide sent an operator to commands that do not exist
 pub mod xtask_help; // E-147: `cargo xtask --help` named 19 of 39 subcommands, `fleet-demo` among the missing
 
 /// The names of every subcheck, in the order Gate 12 reports them.
@@ -96,4 +97,5 @@ pub const SUBCHECK_NAMES: &[&str] = &[
     "ships-in",
     "procedure-exercised",
     "changelog",
+    "xtask-commands",
 ];

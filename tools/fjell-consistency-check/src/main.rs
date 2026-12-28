@@ -107,6 +107,7 @@ mod security_advisories;
 mod service_table_gate; // RFC-0.50-002 D5: the subcheck's file-reading half (logic is in the lib)
 mod ships_in_gate; // RFC-0.55-004 (E-163): the subcheck's file-reading half (logic is in the lib)
 mod standards_mapping;
+mod xtask_commands_gate; // RFC-0.57-002 A2: every `cargo xtask <command>` a page shows exists
 mod xtask_help_gate; // E-147: the CLI's own help listed 19 of 39 subcommands
 use fjell_consistency_check::status; // shared with the lib (RFC-0.45-003)
 mod syscall_doc_gate; // RFC-0.50-002: the subcheck's file-reading half (logic is in the lib)
@@ -216,6 +217,7 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     ("procedure-exercised", procedure_exercised::check),
     // RFC-0.57-004: every version section links to its record, the window is what the cycle document says, and a retired section is in one place.
     ("changelog", changelog_gate::check),
+    ("xtask-commands", xtask_commands_gate::check),
 ];
 
 #[cfg(test)]

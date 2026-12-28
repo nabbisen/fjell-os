@@ -53,6 +53,11 @@ pub struct Classified {
 /// verified to still be scope-relevant on every run (a stale entry fails).
 pub const CLASSIFIED: &[Classified] = &[
     Classified {
+        path: "tools/fjell-consistency-check/src/xtask_commands_gate.rs",
+        reason: "`read_pages` recurses the one fixed folder `docs/src` (the book's pages, outside `history/`) and reads two named READMEs, to \
+                 find the `cargo xtask` commands a page shows (RFC-0.57-002 A2); it asks about the documentation, not about the repository's source",
+    },
+    Classified {
         path: "tools/fjell-consistency-check/src/page_stamps_gate.rs",
         reason: "`read_pages` recurses the one fixed folder `docs/src` (the book's pages), to read the population of pages the verdict list \
                  must cover (RFC-0.57-002 D5); it asks about the book, not about the repository's source",
