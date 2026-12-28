@@ -35,6 +35,8 @@ read against the code.
 *Why first:* every later step has to leave evidence, and today there is nowhere to leave it.
 *Done when:* the power is cut in the middle of a write, and the next boot reads every record that was completed and says where
 the gap is. A full log never silently loses a record, and a changed one is noticed. We have decided which denials are recorded.
+*Beside it, also 0.58: the display shows a failure that happens after startup.* In 0.57 the display's report ends when startup does, and it says so.
+*Done when:* a service fails its health check after startup and both presentations show it, and a stuck display cannot delay the decision to roll back.
 
 **Step 2: services can pass large data safely.** Today it moves 32 bytes at a time, by a method we call a workaround.
 *Why here:* a service that verifies or writes a system image has to receive one.

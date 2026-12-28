@@ -108,7 +108,8 @@ is still on trial, meaning that a failure would roll it back, is a fact beside i
 
 **A4 — the state follows the verdict, and the display says where its report ends.** When `init` asks again and the verdict has changed, it publishes the event
 and then *Boot status* again, so the last state shown is the current one. `init` then exits, and nothing tells the display about a failure after that. `init` says so
-in its last event. Showing a later failure needs a service that stays, and a way for `bootctl` to reach it without being able to block. That is a separate RFC.
+in its last event. Showing a later failure needs a service that stays, and a way for `bootctl` to reach it without being able to block. That is a separate RFC, planned for
+0.58 (agreed by the owner, 2026-12-28).
 
 **A5 — `upgraded` and `fleetd` stop reporting self-tests as events.** On every boot `upgraded` prints *release 1 confirmed* and `fleetd` prints *policy bundle verified*, about records
 each has just made up. This is D5's fault in two more services. `fleetd` was outside this RFC's scope and is brought in, because its line is word for word one that
