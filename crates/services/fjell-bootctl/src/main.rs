@@ -139,6 +139,12 @@ fn health(owner: &mut Owner, healthy: bool, live: bool) {
         Decision::RollBackNotRecorded(_) => {
             // `decide` has said why, on the console: the health check failed and the rollback is not on the disk. A reset would start the same
             // candidate again and decide the same rollback, for ever, so it is not made. The running slot is still the candidate.
+            //
+            // The marker is as true here as in the arms above and below: **a failed health check never confirms the slot** -- whether or not the
+            // rollback it decided could be recorded (RFC-0.57-006 section 3). A reader should not have to wonder why this arm is the quiet one.
+            sys_debug_writeln(
+                fjell_service_api::negative_markers::UPGRADE_HEALTH_FAILURE_NOT_CONFIRMED,
+            );
             answer(tags::BOOT_HEALTH_DECIDED);
         }
         Decision::RollBack => {

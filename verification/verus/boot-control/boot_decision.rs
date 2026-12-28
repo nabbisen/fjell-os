@@ -19,7 +19,9 @@
 // WHAT TIES THE PROOF TO THE CODE:
 //   1-3: `crates/formats/fjell-upgrade-format/tests/mirror_conformance.rs`, which drives `decide_bcb` over every combination (four kinds of
 //        copy on each side, three orders, both ends of the `u64` range) against a table written from this specification, and
-//        `select_bcb_sectors` over the same table; the write permission of every fault.
+//        `select_bcb_sectors` over the same table; the write permission of every fault (`BcbSectorFault::other_copy`). That the permission is
+//        then obeyed -- neither mirror written, both reasons, both mirrors -- is `nothing_is_written_when_the_other_copy_must_not_be` in
+//        `crates/services/fjell-bootctl/src/tests_write_back.rs`.
 //   4:   the same file, `raise_generation` at `u64::MAX`.
 //   5:   `no_sequence_of_six_interrupted_write_backs_loses_the_copy_or_goes_back_a_generation` and its three siblings in
 //        `crates/services/fjell-bootctl/src/tests_interruptions.rs`: 15,625 sequences of six write-backs, each ended by one of five fates
@@ -139,8 +141,8 @@ proof fn the_decision_is_total(a: Copy, b: Copy)
 
 // ── 3. the write permission ──────────────────────────────────────────────────
 
-/// Mirrors `BcbSectorFault::other_copy` (and `OtherCopy::may_be_written`), and `init`'s handover: a copy that is a block or damaged may be
-/// written; one of another version, or one that could not be read, may not.
+/// Mirrors `BcbSectorFault::other_copy` and `Unwritable::of` in `bootctl`, and `init`'s handover (a block beside the selected one is
+/// `MayBeWritten`): a copy that is a block or damaged may be written; one of another version, or one that could not be read, may not.
 pub open spec fn may_be_written(c: Copy) -> bool {
     c is Block || c is Damaged
 }

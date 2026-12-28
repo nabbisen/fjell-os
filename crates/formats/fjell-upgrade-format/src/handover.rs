@@ -51,11 +51,6 @@ impl OtherCopy {
         }
     }
 
-    /// Whether the copy may be written.
-    pub const fn may_be_written(self) -> bool {
-        matches!(self, OtherCopy::MayBeWritten)
-    }
-
     fn from_byte(byte: u8) -> Result<Self, HandoverFault> {
         match byte {
             OTHER_MAY_BE_WRITTEN => Ok(OtherCopy::MayBeWritten),

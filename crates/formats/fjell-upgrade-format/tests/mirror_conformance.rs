@@ -305,10 +305,6 @@ fn the_write_permission_of_a_copy_that_gave_no_block_is_the_specifications() {
         );
     }
     assert_eq!(BcbSectorFault::Unreadable.other_copy(), OtherCopy::NotRead);
-    // And the permission is the one `may_be_written` states: only the damaged one.
-    assert!(OtherCopy::MayBeWritten.may_be_written());
-    assert!(!OtherCopy::NotUnderstood.may_be_written());
-    assert!(!OtherCopy::NotRead.may_be_written());
 }
 
 #[test]

@@ -194,11 +194,6 @@ impl Persisted {
     pub const fn both(self) -> bool {
         matches!(self, Persisted::Both)
     }
-
-    /// **Whether the block is on the disk**: at least one mirror holds it, so the next boot reads it. One completed write is enough.
-    pub const fn recorded(self) -> bool {
-        matches!(self, Persisted::Both | Persisted::FirstOnly)
-    }
 }
 
 /// Why nothing of a block reached the disk.
