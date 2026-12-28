@@ -70,7 +70,7 @@ from 0.51.*
 | 4 | Host tiers | `cargo xtask test-all --no-qemu` | by `release-rehearsal` (Gate 15) |
 | 5 | QEMU tiers | `cargo xtask test-all` | by `test-all` when QEMU is present |
 | 6 | Mechanical gates | `cargo xtask release-rehearsal`, full gate table recorded | **is** `release-rehearsal` |
-| 7 | CHANGELOG entry | present, version and date correct | by hand (`release-records` checks the pairing, not the content) |
+| 7 | CHANGELOG entry | present, version and date correct; the file within its window (see [The CHANGELOG holds a window](#the-changelog-holds-a-window-and-points-at-the-record)) and the section's bracket linked to its record | by hand for the content; `release-records` checks the pairing, `changelog` the window and the link |
 | 8 | Docs match reality | no doc asserts behaviour the tree does not have | by hand — two documents re-read, see below |
 | 9 | The release commit's CI runs read | the push run and a `workflow_dispatch` run of the release commit, each by `gh run view <id> --json jobs`: run ids and per-job conclusions, plus a `Done N runs` line per `fuzz-run` job; the latest `schedule` run's id and date as context | by hand; `release-records` judges the *record* at the next cut |
 | 10 | Toolchain currency | `rustup check` vs `rust-toolchain.toml`; pin, current stable and the gap recorded; >3 minor versions behind blocks the tag | by hand (needs the network) |
@@ -829,7 +829,10 @@ it is never retired. So the file does not keep every section for ever, and it do
 
 1. **A git tag** — bare version, no `v` prefix (e.g. `0.21.3`, not `v0.21.3`;
    Rust crate convention).
-2. **A CHANGELOG entry**, dated, under the version being released.
+2. **A CHANGELOG entry**, dated, under the version being released, with its link definition at the foot of `CHANGELOG.md`, and the file
+   within its window (older sections retired by `cargo xtask changelog retire` to `docs/src/history/changelog-<major>.<tens>x.md`).
+   From `0.57.0` it says what changed for a user or maintainer and what they must do; the measurements are in the record (step 8 of
+   [the handoff](./release-handoff.md)).
 3. **A release record**, committed at `releases/<version>.md`,
    containing:
    - the exit-criteria table above, with real command output for each row

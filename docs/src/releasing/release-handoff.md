@@ -250,6 +250,18 @@ order once.
    0.31.0 cut. The 0.30.0 cut did all of this correctly and none of it was
    in the procedure, so the second cut rediscovered it from a red gate.)*
 8. **CHANGELOG entry**, dated, under the version being released.
+   **From `0.57.0` the section says what changed for someone who uses or maintains Fjell OS, and what they must do about it**,
+   under Keep a Changelog's headings -- **Added, Changed, Deprecated, Removed, Fixed, Security** -- and leaves out the headings
+   it has nothing under. **The cut's measurements belong in the record, not here**: tier counts, test totals, errata totals,
+   subcheck counts and the other figures `releases/<version>.md` already holds are one link away (every section's bracket
+   links to its record), and a figure written in both places is two figures the next change moves one of -- `0.56.0`'s
+   section opens with thirteen such lines, and one had to be corrected in the changelog at its cut review. **No check
+   enforces this**: what belongs in prose is a judgement, and the cut review reads for it. Released sections are not rewritten.
+   **When the `changelog` subcheck says the file holds more than its window, run `cargo xtask changelog retire`** (once per
+   section it names; it moves the last section and its link to its page in `docs/src/history/`, and refuses rather than change
+   a byte -- [the cycle document](./v0-release-cycle.md#the-changelog-holds-a-window-and-points-at-the-record)). A new page it
+   creates must be listed in `docs/src/SUMMARY.md`. The new section's bracket needs its definition at the foot of
+   `CHANGELOG.md` once the record exists (`[<version>]: releases/<version>.md`); the subcheck names it when it does not.
 9. **Exit criteria 1-7**, capturing real command output for the record.
 10. **Regenerate and commit `trust-report.txt`** (§0.2). **From `0.56.0`, promote the
     run summary it cites first**, then regenerate, then
