@@ -109,6 +109,11 @@ impl Node {
 
     /// One write-back of what the owner holds, ending as `fate` says.
     fn write_back(&mut self, fate: Fate) {
+        self.write_back_by(fate, write_back_of);
+    }
+
+    /// The same, by `writer`: the real write-back, or -- in the control -- the one that was shipped.
+    fn write_back_by(&mut self, fate: Fate, writer: Writer) {
         let at = self.disk.writes.len();
         self.disk.fail = None;
         self.disk.tear = None;
@@ -118,12 +123,15 @@ impl Node {
             Fate::TearsDuring(n) => self.disk.tear = Some(at + n),
         }
         let mut out = String::new();
-        let completed = write_back_of(&mut self.owner, &mut self.svc, &mut self.disk, &mut out);
+        let completed = writer(&mut self.owner, &mut self.svc, &mut self.disk, &mut out);
         assert_eq!(completed, fate == Fate::Completes, "{fate:?}: {out}");
         self.disk.fail = None;
         self.disk.tear = None;
     }
 }
+
+/// A way to write back what an owner holds, through the real `storaged`; whether both mirrors now hold it.
+type Writer = fn(&mut Owner, &mut Service, &mut Disk, &mut String) -> bool;
 
 /// The write-back of what `owner` holds, through the real `storaged`. Whether both mirrors now hold it.
 fn write_back_of(owner: &mut Owner, svc: &mut Service, disk: &mut Disk, out: &mut String) -> bool {
@@ -151,7 +159,7 @@ impl Tally {
 }
 
 /// Run every sequence of `len` write-backs from a pair at generation 4. `boot_before(i)` says whether a new boot precedes write-back `i`.
-fn explore(len: usize, boot_before: impl Fn(usize) -> bool) -> Tally {
+fn explore(len: usize, boot_before: impl Fn(usize) -> bool, writer: Writer) -> Tally {
     let mut tally = Tally::default();
     let mut digits = std::vec![0usize; len];
     loop {
@@ -163,7 +171,7 @@ fn explore(len: usize, boot_before: impl Fn(usize) -> bool) -> Tally {
             if i > 0 && boot_before(i) {
                 node.boot();
             }
-            node.write_back(fate);
+            node.write_back_by(fate, writer);
             let then = usable_generation(&node.disk);
             let what = match then {
                 None => {
@@ -216,7 +224,7 @@ fn assert_none(what: &str, tally: Tally) {
 /// **Criterion 1.** Every sequence of six write-backs, one boot to each -- the way a node runs.
 #[test]
 fn no_sequence_of_six_interrupted_write_backs_loses_the_copy_or_goes_back_a_generation() {
-    let tally = explore(6, |_| true);
+    let tally = explore(6, |_| true, write_back_of);
     assert_eq!(tally.sequences, 15_625);
     assert_none("a boot before every write-back", tally);
 }
@@ -224,7 +232,7 @@ fn no_sequence_of_six_interrupted_write_backs_loses_the_copy_or_goes_back_a_gene
 /// **Criterion 2.** The same, with no boot between them: a write-back after one that failed, in the same boot, from the block in memory.
 #[test]
 fn no_sequence_of_six_write_backs_within_one_boot_loses_the_copy_or_goes_back_a_generation() {
-    let tally = explore(6, |_| false);
+    let tally = explore(6, |_| false, write_back_of);
     assert_eq!(tally.sequences, 15_625);
     assert_none("six write-backs in one boot", tally);
 }
@@ -232,7 +240,7 @@ fn no_sequence_of_six_write_backs_within_one_boot_loses_the_copy_or_goes_back_a_
 /// **Criterion 2, as written:** two write-backs in one boot, the first of which failed, in every way it can.
 #[test]
 fn a_second_write_back_in_the_boot_after_a_failed_first_never_loses_the_copy() {
-    let tally = explore(2, |_| false);
+    let tally = explore(2, |_| false, write_back_of);
     assert_eq!(tally.sequences, 25);
     assert_none("two write-backs in one boot", tally);
 }
@@ -243,7 +251,7 @@ fn a_second_write_back_in_the_boot_after_a_failed_first_never_loses_the_copy() {
 fn no_pattern_of_boots_between_five_write_backs_loses_the_copy_or_goes_back_a_generation() {
     let mut sequences = 0;
     for mask in 0..16usize {
-        let tally = explore(5, |i| mask >> (i - 1) & 1 == 1);
+        let tally = explore(5, |i| mask >> (i - 1) & 1 == 1, write_back_of);
         sequences += tally.sequences;
         assert_none(
             &format!("boots between write-backs, pattern {mask:04b}"),
@@ -253,19 +261,77 @@ fn no_pattern_of_boots_between_five_write_backs_loses_the_copy_or_goes_back_a_ge
     assert_eq!(sequences, 16 * 3_125);
 }
 
-/// The explorer can see what it is for: handed a disk it has already ruined, it counts it. (A test that finds nothing proves nothing until it
-/// is shown to find something.)
+/// **The writer that was shipped**, kept here as a control and nowhere else: the generation raised, the block sealed, **mirror A written, then
+/// mirror B, whichever mirror is the newest**. The write-back this replaced did exactly this.
+fn the_constant_order_that_was_shipped(
+    owner: &mut Owner,
+    svc: &mut Service,
+    disk: &mut Disk,
+    _out: &mut String,
+) -> bool {
+    use fjell_service_api::storaged::write_sector;
+    let block = owner.block().expect("told");
+    block
+        .raise_generation()
+        .expect("not at the top of the range");
+    block.seal();
+    let mut sector = [0u8; fjell_storaged::SECTOR_BYTES];
+    sector[..fjell_upgrade_format::BCB_BYTES].copy_from_slice(&block.encode());
+    let mut call = svc.call(disk, ImageId::BOOTCTL);
+    [
+        fjell_store_format::LBA_BOOT_CTL_A_START,
+        fjell_store_format::LBA_BOOT_CTL_B_START,
+    ]
+    .into_iter()
+    .all(|lba| write_sector(&mut call, lba, &sector).is_ok())
+}
+
+/// **The explorer finds what it is for.** Driven by the writer that was shipped, the same enumeration counts the figures that were measured
+/// when E-175 was found -- 4,121 sequences ending with no usable copy and 2,577 that go back a generation -- with a boot before every
+/// write-back and with none. A test that finds nothing proves nothing until it is shown to find something, and this is the something: its
+/// counting, its two kinds of violation and its first-violation report, run on a writer known to be wrong.
 #[test]
-fn the_explorer_counts_a_ruined_disk_and_a_step_back() {
+fn the_explorer_counts_what_the_constant_order_did() {
+    for (what, boot) in [
+        ("a boot before every write-back", true),
+        ("one boot", false),
+    ] {
+        let tally = explore(6, |_| boot, the_constant_order_that_was_shipped);
+        assert_eq!(tally.sequences, 15_625, "{what}");
+        assert_eq!(tally.no_usable_copy, 4_121, "{what}");
+        assert_eq!(tally.went_back, 2_577, "{what}");
+        let first = tally.first.as_deref().expect("a violation was reported");
+        assert!(
+            first.contains("after step") && first.contains("was generation"),
+            "{what}: {first}"
+        );
+    }
+}
+
+/// And it sees a step back, and a disk with nothing on it, when handed a disk that is already so: the three states it has words for.
+#[test]
+fn the_explorer_tells_a_whole_disk_from_a_step_back_from_a_ruined_one() {
+    let flip = |node: &mut Node, lba: u64| node.disk.sectors[lba as usize][11] ^= 0xFF;
+    let (a, b) = (
+        fjell_store_format::LBA_BOOT_CTL_A_START,
+        fjell_store_format::LBA_BOOT_CTL_B_START,
+    );
+    // Whole: both copies at 4, then one write-back, and the usable generation is one more.
     let mut node = Node::at(4);
-    node.disk.sectors[fjell_store_format::LBA_BOOT_CTL_A_START as usize][11] ^= 0xFF;
-    node.disk.sectors[fjell_store_format::LBA_BOOT_CTL_B_START as usize][11] ^= 0xFF;
-    assert_eq!(usable_generation(&node.disk), None);
-    let mut node = Node::at(4);
-    node.disk.sectors[fjell_store_format::LBA_BOOT_CTL_B_START as usize][11] ^= 0xFF;
-    node.disk.sectors[fjell_store_format::LBA_BOOT_CTL_A_START as usize][11] ^= 0xFF;
-    assert_eq!(usable_generation(&node.disk), None);
-    let mut node = Node::at(4);
+    assert_eq!(usable_generation(&node.disk), Some(4));
     node.write_back(Fate::Completes);
     assert_eq!(usable_generation(&node.disk), Some(5));
+    // A step back: the newer copy damaged leaves the older, and the explorer's measure reads the lower generation.
+    flip(&mut node, a);
+    node.disk.sectors[b as usize] = {
+        let mut old = BootControlBlock::new(4);
+        old.seal();
+        let mut s = [0u8; fjell_storaged::SECTOR_BYTES];
+        s[..fjell_upgrade_format::BCB_BYTES].copy_from_slice(&old.encode());
+        s
+    };
+    assert_eq!(usable_generation(&node.disk), Some(4));
+    // Ruined: both damaged.
+    flip(&mut node, b);
+    assert_eq!(usable_generation(&node.disk), None);
 }

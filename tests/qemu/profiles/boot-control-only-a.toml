@@ -9,7 +9,9 @@
 #
 # **And `bootctl` writes neither mirror** (RFC-0.57-005 D4, E-176). Until then it wrote both, which put a block of this version over B, a copy
 # it had been told nothing about and that may hold what a newer version decided. `init` now hands over that B was not understood; `bootctl`
-# decides in memory, as every node did at 0.55, and says which mirror and why -- once for the try consumed and once for the confirmation.
+# decides in memory, as every node did at 0.55, and says which mirror and which of the two reasons (RFC-0.57-005 D7) -- once for the try consumed
+# and once for the confirmation. B is of version 4, so the reason is *not understood*; the other, *could not be read*, is held by the host test
+# of the whole boot, since no profile stages a copy the device refuses to read.
 # `expect_absent` is what makes "nothing" a claim: no line says a block was written back, at any generation.
 
 name          = "boot-control-only-a"
@@ -19,7 +21,7 @@ expected_markers = [
     "boot-control: mirror B: version 4, which this reader does not implement",
     "M6: boot-control: only mirror A was usable; selected it (generation 7)",
     "bootctl: deciding with the block init read from mirror A: generation 7, slot A, tries left 1",
-    "bootctl: boot-control NOT written back: mirror B was not understood or could not be read, so neither mirror is written; this boot is decided in memory",
+    "bootctl: boot-control NOT written back: mirror B was not understood, so neither mirror is written; this boot is decided in memory",
     "M6: persistent store and upgrade foundation ready",
 ]
 expect_absent = [

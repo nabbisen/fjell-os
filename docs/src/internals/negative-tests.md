@@ -196,13 +196,19 @@ show `mirror A then mirror B`; `boot-control-interrupted-between` and
 `boot-control-interrupted-second` show B first again. **`boot-control-only-a`
 shows nothing written back**: its mirror B is of another version, and a copy
 that was not understood is written over by nothing (E-176) — the tier asserts
-the line that says so and that no write-back line appears. The tiers that assert a generation therefore
+the line that says so, with the reason (*was not understood*; the other reason,
+*could not be read*, is held by a host test, since no profile stages a copy the
+device refuses to read), and that no write-back line appears. The tiers that assert a generation therefore
 assert the generation **after** those write-backs (`boot-control`'s second boot
 selects generation 3: the first boot's try, then its confirmation). What they do
 not cover: a handover from a sender other than `init`, which only host tests
-send; and the rollback's reset, which no tier reaches (a node with a second
-confirmed slot is not staged by any profile) — a host test holds that the
-rolled-back block, not the failure alone, is what reaches the disk.
+send; and the rollback's reset, which **no tier can reach, and none imitates one**
+(a node with a second confirmed slot is not staged by any profile) — host tests
+hold that the rolled-back block, not the failure alone, is what reaches the disk,
+and, since 0.57 (RFC-0.57-005 D6, E-177), that the machine resets for a rollback
+only when at least one mirror holds it: over several boots, with a copy not
+understood, one not read, and a disk that refuses every write, no reset is asked
+for and the slot answered about is the running candidate.
 
 ---
 

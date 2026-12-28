@@ -1,10 +1,12 @@
 # Boot-control tier (RFC-0.57-005 D1, E-175): a write-back interrupted DURING THE SECOND write.
 #
-# Before RFC-0.57-005 a write-back wrote mirror A first, always. If a node's last write of mirror B was torn, A was the only good copy -- and the
-# next boot wrote over it first. (With the new order this disk is what a torn write of the *newest* mirror leaves, B here, after the other was whole.) This disk is what that first interruption leaves: **mirror A whole at generation 9, mirror B torn** (the
-# generation-9 block's first half over generation 8's second half, so its checksum fails). `init` must pass B over, say why, and select A; and
-# because A is the only good copy, `bootctl` must write **B first** -- the torn one, which holds nothing -- and A only after that: "mirror B then
-# mirror A". An order that wrote A first, as the constant did, would put an interruption over the only good copy.
+# The disk is **mirror A whole at generation 9 and mirror B torn**: the generation-9 block's first half over generation 8's second half, so its
+# checksum fails. It is what an interruption leaves when the *newest* mirror is the one being written second -- here, A written whole and the
+# machine stopped part-way through B. Before RFC-0.57-005 every write-back wrote A first, so every interruption of the write to B left exactly this.
+#
+# `init` must pass B over, say why, and select A. A is now the only good copy, so `bootctl` must write **B first** -- the torn one, which holds
+# nothing -- and A only after that: "mirror B then mirror A". An order that wrote A first, as the constant did, would put an interruption over
+# the only good copy.
 #
 # The staged block has one of its three tries spent, so after this boot's try `bootctl` counts 1 left.
 

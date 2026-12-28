@@ -60,9 +60,15 @@ tries. So:
   next boot, cannot damage the good copy** (E-175; **in 0.56.0 it could**). If both are damaged the boot creates a new block and goes on; the
   tries and the confirmation start again.
 - **One mirror of another version, or one that could not be read, beside a good one:** the boot selects the good one and **writes nothing**
-  to either (E-176). The tries and the confirmation then stay as they were, boot after boot, and the serial log says
-  `bootctl: boot-control NOT written back: mirror X was not understood or could not be read`. Nothing is lost: the copy that was not
-  understood may hold what a newer version decided.
+  to either (E-176). The tries and the confirmation then stay as they were, boot after boot, and the serial log says which of the two it was:
+  `bootctl: boot-control NOT written back: mirror X was not understood` (**the node's software is older than its disk**: run the version that
+  wrote it, or leave it) or `... mirror X could not be read` (**the disk may be failing**: the `init` lines above say what the device refused).
+  Nothing is lost: a copy that was not understood may hold what a newer version decided.
+- **A candidate that fails its health check on such a node does not reset the machine** (E-177). The rollback cannot be recorded, and a reset
+  would start the same candidate again for ever, so `bootctl` says `health FAILED; the rollback could not be recorded (…), so the machine is not
+  reset` and the node keeps running the candidate. It is the same when the disk refuses every write. A rollback that reached **one** mirror is
+  enough: the machine resets and the next boot runs the last confirmed slot. **Do not stage a candidate on a node that cannot record what becomes
+  of it**; nothing stages one today.
 
 Up to 0.55 nothing was written back, so a node last booted by 0.55 or earlier shows the counts its block was created with.
 
