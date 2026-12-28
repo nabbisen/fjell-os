@@ -1,5 +1,7 @@
 # Documentation Structure Audit — 2026-09-16
 
+**Status:** Historical — the documentation audit of 2026-09-16, which measured 135 files under `docs/src` and found 75 published nowhere; the book's structure is since held by four subchecks and this page's figures are the tree's of that day, not today's. Superseded by [Documentation audit](../assurance/documentation-audit.md); kept for the record.
+
 **Auditor:** architect
 **Scope:** every tracked `.md`/`.txt` documentation path in the repository.
 **Method:** filesystem inventory, `mdbook build`, and the tools' own hard-coded

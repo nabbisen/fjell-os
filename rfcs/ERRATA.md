@@ -3728,7 +3728,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   `docs/src/releasing/v1-readiness.md` states: *"This file symlinks to the live
   matrix at `docs/src/releasing/v1-readiness.md`."*
 - **Tree, observed 2026-09-16** (full audit:
-  [`docs/src/assurance/documentation-structure-audit.md`](../docs/src/assurance/documentation-structure-audit.md)):
+  [`docs/src/assurance/documentation-structure-audit.md`](../docs/src/history/documentation-structure-audit.md)):
   1. **`docs/src` holds 135 `.md` files — 134 pages plus `SUMMARY.md` — and
      `SUMMARY.md` lists 59.** The other **75 pages are published nowhere**
      *(this entry said 76, counting the navigation file itself; corrected

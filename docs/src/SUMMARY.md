@@ -138,7 +138,8 @@
 - [The Unsafe Gate](./assurance/unsafe-gate.md)
 - [Property Tests](./assurance/property-tests.md)
 - [Verus Setup](./assurance/verus-setup.md)
-- [Documentation Structure Audit — 2026-09-16](./assurance/documentation-structure-audit.md)
+- [Documentation audit](./assurance/documentation-audit.md)
+  - [Page verdicts](./assurance/page-verdicts.md)
 - [The Instrument Audit's Undisposed Findings — a decision brief](./assurance/instrument-audit-backlog.md)
 - [Instrument Audit — Close-Out and Disposition](./assurance/instrument-audit-closeout.md)
 - [Instrument Audit Register](./assurance/instrument-audit.md)
@@ -229,6 +230,7 @@
 
 - [Roadmap, to 0.27](./history/roadmap-to-0.27.md)
 - [CHANGELOG — 0.4x](./history/changelog-0.4x.md)
+- [Documentation Structure Audit — 2026-09-16](./history/documentation-structure-audit.md)
 - [CHANGELOG — 0.3x](./history/changelog-0.3x.md)
 - [CHANGELOG — 0.2x](./history/changelog-0.2x.md)
 - [CHANGELOG — 0.1x](./history/changelog-0.1x.md)
