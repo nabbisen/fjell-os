@@ -1299,6 +1299,19 @@ mod tests {
         let d1 = second.new_page.find("[0.1.0]: https").unwrap();
         assert!(i1 < d2 && d2 < d1, "definitions at the foot, newest first");
         assert!(second.moved.contains("body two\n\n**bold**"));
+        // the text on the page is the text that was in the file, byte for byte -- in the page the command made, and in the one it added to
+        assert!(
+            first.new_page.contains(&format!("{}\n", first.moved)),
+            "created page holds the moved text"
+        );
+        assert!(
+            second.new_page.contains(&format!("{}\n\n", second.moved)),
+            "the added section is the moved text, byte for byte"
+        );
+        assert!(
+            second.new_page.contains(&format!("{}\n", first.moved)),
+            "and the section already there is not touched"
+        );
         let c = cycle(1);
         let r = evaluate(&Inputs {
             changelog: &second.new_changelog,

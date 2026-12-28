@@ -211,6 +211,30 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// The second retirement meets a page that exists: the section goes on top, its definition on top of the foot, and what was there is not touched.
+    #[test]
+    fn a_second_retirement_goes_on_top_of_the_page_and_touches_nothing_already_there() {
+        let root = tree("second");
+        std::fs::write(
+            root.join("docs/src/releasing/v0-release-cycle.md"),
+            CYCLE.replace("**2**", "**1**"),
+        )
+        .unwrap();
+        retire_in(&root, Stop::Never).unwrap();
+        let after_first = text(&root, "docs/src/history/changelog-0.0x.md");
+        retire_in(&root, Stop::Never).unwrap();
+        let page = text(&root, "docs/src/history/changelog-0.0x.md");
+        let two = "## [0.2.0] — d — t\n\ntwo\n\n---\n\n";
+        let one = "## [0.1.0] — d — t\n\none\n\n---\n";
+        assert!(
+            page.contains(&format!("{two}{one}")),
+            "newest first, each byte for byte:\n{page}"
+        );
+        assert!(page.contains(one) && after_first.contains(one));
+        assert!(page.find("[0.2.0]: https://example.org/o/r/blob/main/releases/0.2.0.md\n[0.1.0]: https://example.org/o/r/blob/main/releases/0.1.0.md\n").is_some(), "{page}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn stopped_between_its_two_writes_it_leaves_the_section_in_both_places_and_a_re_run_finishes() {
         let root = tree("interrupted");
