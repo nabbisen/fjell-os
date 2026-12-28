@@ -6,11 +6,11 @@
 **Audience:** implementation model
 
 Accepted by the owner on 2026-12-28. Independent of RFC-0.57-002 round 2b: do either first, and keep their commits apart. Start from the current `main`.
-Read the RFC with its Amendment 1. **A1 is part of this work. A2 is not: it waits for the owner, so leave the measurement chain and its events as they are.**
+Read the RFC with its Amendment 1. **Both A1 and A2 are part of this work.** The owner approved A2 on 2026-12-28, after the first version of this handoff.
 
 | | |
 |---|---|
-| **Yours** | `init`, `recoveryd`, `upgraded`, `bootctl` where a query needs it, `fjell-tools`, the profiles, the prebuilts with their repro baseline, and pages that quote a removed line |
+| **Yours** | `init`, `recoveryd`, `upgraded`, `measuredd`, `bootctl` where a query needs it, `fjell-tools`, the profiles, the prebuilts with their repro baseline, and pages that quote a removed line |
 | **Not yours** | `rfcs/ERRATA.md`, `v1-limitations.md`, `v1-readiness.md`, `rfcs/done/`, `releases/`. Send me the wording |
 
 ## §1 What this line is for
@@ -25,8 +25,7 @@ simulated`. Work from every `emit_` call and every console line in `init`, not f
 request with what happened to each. Before you delete a self-test on a made-up record, name the host test that covers the same case, or write it.
 - *Measurement status* and *Attestation status* are fed by answers, so they stay. Check each fact in them: `profile` and
   `signature` are written in `init`, not reported by `attestd`.
-- `M8: verification results appended` claims results. The three events it follows stay until A2 is decided, and `measurement.toml` waits for the line. Reword both
-  so that they say *placeholder*.
+- `M8: verification results appended` goes in stage 4, with the events it reports.
 
 **Stage 2 — the *Boot status* state (D3, A1).** `init` already holds the store's outcome (`store_boot::Outcome`). The slot in use and whether it
 is confirmed belong to `bootctl`, so ask it. Do not infer them from the handover: `bootctl` changes the block afterwards.
@@ -41,7 +40,16 @@ is confirmed belong to `bootctl`, so ask it. Do not infer them from the handover
 **Stage 3 — the tiers (D6).** Both presentations, a healthy store, a degraded one and a refused one. The braille lines follow the rule
 `semantic-braille.toml` states: derived by hand from the dot patterns, not copied from the renderer.
 
-**Stage 4 — the trust report and the two commands (D7, D8).** The committed `releases/trust-report.txt` is regenerated at the cut, not here.
+**Stage 4 — the chain records only what was measured (A2).** In its own commit. `append_placeholder_event` and its three calls go, and `measuredd` refuses those kinds
+from `init`.
+- `chain_head.rs` is the host's independent calculation. Change it from the RFC, not from what the node prints, and change it **first**: the
+  `measurement` and `remote-diag` tiers must go RED against the old image, and that run is evidence for the request.
+- `measurement.toml`, `remote-diag.toml` (*4 events*), the comments in `diagnosticsd`, and `architecture/measurement-and-attestation.md` all describe four events.
+  So does the wire sample in `fjell-schema`, if it is one: a format sample may keep a kind that nothing sends.
+- **Do not renumber or delete the kinds**, and do not change the format version. The layout is the same; there are fewer events.
+- `attestd` treats a chain of no events as unavailable. Confirm that one event is treated as a chain.
+
+**Stage 5 — the trust report and the two commands (D7, D8).** The committed `releases/trust-report.txt` is regenerated at the cut, not here.
 
 ## §3 Three traps
 
@@ -54,11 +62,11 @@ is confirmed belong to `bootctl`, so ask it. Do not infer them from the handover
 ## §4 What to run
 
 Host tests, `consistency-check --all`, clippy as CI runs it, and fmt at every commit. The affected QEMU tiers while you work: `semantic`, `semantic-braille`, `semantic-absent`,
-`store`, `store-refused`, `measurement`, `health-fail`, `smoke-m8`. **One full `test-all` at the tip**, because every boot changes. Rebuild the prebuilts and record the
+`store`, `store-refused`, `measurement`, `remote-diag`, `health-fail`, `smoke-m8`. **One full `test-all` at the tip**, because every boot changes. Rebuild the prebuilts and record the
 repro baseline in the same commit. Mutations: put each removed statement back, one at a time (criterion 4); make `init` publish *Ok* on a
-refused store; make the slot a literal.
+refused store; make the slot a literal; put one placeholder event back; let `measuredd` accept one from `init`.
 
 ## §5 Review request
 
 One file, `.git-exclude/review-requests/review-request-0.57-007.md`, with the list from stage 1, the texts from stage 2, the mutation table, what you did not run, and wording for
-E-180 to E-182 and limitation row 44.
+E-095, E-180 to E-182 and limitation rows 14, 15 and 44.

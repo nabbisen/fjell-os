@@ -6,7 +6,7 @@
 **Order:** independent of RFC-0.57-001 and -002; before the `0.57.0` candidate
 **Written:** 2026-12-28, at `5b36370`
 **Author:** architect
-**Errata:** closes **E-180**, **E-181** and **E-182**, which Gate 7 refuses a tag over while they are open.
+**Errata:** closes **E-180**, **E-181**, **E-182** and, since Amendment 1, **E-095**, which Gate 7 refuses a tag over while they are open.
 
 ## Why
 
@@ -78,9 +78,18 @@ presentations have started is published first, with status *Failed* and the reas
 
 9. In the `store-refused` tier both presentations show the refusal, and nothing in that log says the boot is *Ok*.
 
-**A2 — PROPOSED, not accepted: the measurement chain stops recording verifications that did not happen.** On every boot `init` appends
+**A2 — approved by the owner, 2026-12-28: the measurement chain stops recording verifications that did not happen.** On every boot `init` appends
 three events to the chain named *release manifest verified*, *rootfs manifest verified* and *policy bundle verified*, each with the
 literal `0xAB`. Nothing was verified. The attestation is signed over that chain. E-095 records this as an accepted limitation, on
 the ground that closing it needs the verification itself. That is true of *verifying*; it is not needed in order to stop *recording*. Under A2
 the chain holds one event, the measurement of the service images, until something verifies the others. The host's independent calculation and the
-`measurement` tier change with it. **It changes what the node signs and reopens an accepted limitation, so it waits for the owner.**
+`measurement` tier change with it. It changes what the node
+signs and reopens an accepted limitation, which is why the owner was asked.
+
+`measuredd` also stops accepting those three event kinds from `init`. A kind that says *verified* may be appended only by a service that verifies, and none does
+today. The kinds keep their numbers in the format, unused, for the verifier that forward-plan step 3 brings.
+
+**Acceptance criteria added:**
+
+10. The chain holds one event at the end of a boot, its head equals the one the host calculates, and the attestation record and the diagnostic bundle say one.
+11. An append of any of the three kinds by `init` is refused. Allowing it again makes a named test RED.

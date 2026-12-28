@@ -583,7 +583,7 @@ mid-milestone and blocked the cut.
 
 **RFC-0.57-004, -005 and -006 are implemented and accepted**, and move to `done/` at the cut. **RFC-0.57-002
 is in progress.** It carries two open errata, E-178 and E-179. **RFC-0.57-007** was accepted on 2026-12-28 and has its handoff; it carries
-E-180, E-181 and E-182. Gate 7 refuses the tag until all five are closed. The owner approved the forward plan on 2026-12-28 and it is in `ROADMAP.md`;
+E-095, E-180, E-181 and E-182. Gate 7 refuses the tag until all six are closed. The owner approved the forward plan on 2026-12-28 and it is in `ROADMAP.md`;
 -001's handoff covers the rest of that RFC, and can be done while a round of -002 is in review.
 
 | RFC | Title | Milestone |
