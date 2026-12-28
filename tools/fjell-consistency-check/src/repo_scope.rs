@@ -53,6 +53,11 @@ pub struct Classified {
 /// verified to still be scope-relevant on every run (a stale entry fails).
 pub const CLASSIFIED: &[Classified] = &[
     Classified {
+        path: "tools/fjell-consistency-check/src/page_stamps_gate.rs",
+        reason: "`read_pages` recurses the one fixed folder `docs/src` (the book's pages), to read the population of pages the verdict list \
+                 must cover (RFC-0.57-002 D5); it asks about the book, not about the repository's source",
+    },
+    Classified {
         path: "crates/services/fjell-storaged/src/lib.rs",
         reason: "its recursive walk is a TEST helper over the one named subtree `crates/services/fjell-storaged/src`, \
                  so that the no-local-opcode check cannot be one file short of the crate (RFC-0.54-001 R2.5); it asks \
