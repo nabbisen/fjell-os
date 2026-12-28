@@ -931,22 +931,19 @@ mod tests {
         }
         // the workflow does not exist until the line lands; this test judges it from then on.
         let wf = std::fs::read_to_string(root.join(WORKFLOW_PATH)).unwrap_or_default();
-        if wf.is_empty() {
-            let r = run(
-                &records,
-                &real("CHANGELOG.md"),
-                &workspace_version(&real("Cargo.toml")).unwrap(),
-                WF,
-            );
-            assert!(r.is_ok(), "{r:?}");
-        } else {
-            let r = run(
-                &records,
-                &real("CHANGELOG.md"),
-                &workspace_version(&real("Cargo.toml")).unwrap(),
-                &wf,
-            );
-            assert!(r.is_ok(), "{r:?}");
-        }
+        // the retired sections are on the history pages (RFC-0.57-004): the real tree's sections are found where the one lookup looks
+        let history = crate::changelog::read_history_pages(&root).unwrap();
+        let (changelog, ws) = (
+            real("CHANGELOG.md"),
+            workspace_version(&real("Cargo.toml")).unwrap(),
+        );
+        let r = evaluate(&Inputs {
+            records: &records,
+            changelog: &changelog,
+            history: &history,
+            workspace_version: &ws,
+            workflow: if wf.is_empty() { WF } else { &wf },
+        });
+        assert!(r.is_ok(), "{r:?}");
     }
 }
