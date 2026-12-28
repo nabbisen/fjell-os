@@ -227,6 +227,7 @@
 
 *Engineering session records and the scopes of past milestones, kept for the record.*
 
+- [Roadmap, to 0.27](./history/roadmap-to-0.27.md)
 - [CHANGELOG — 0.4x](./history/changelog-0.4x.md)
 - [CHANGELOG — 0.3x](./history/changelog-0.3x.md)
 - [CHANGELOG — 0.2x](./history/changelog-0.2x.md)

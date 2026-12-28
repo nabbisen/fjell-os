@@ -142,3 +142,33 @@ strings*, so the two do not overlap and neither needs the other's exemption.
    age and not its worth.
 8. `consistency-check --all` passes at 38 subchecks, with every document asserting the count moved in the
    same commit; `cargo fmt --all --check` clean; `cargo xtask test-all --no-qemu` exit 0.
+
+## Amendment 1 — 2026-12-28, accepted by the owner
+
+The owner chose to rewrite the plan (D2), approved its text, its order and `0.58` for its first step, and accepted the two changes below.
+**Where this section and the text above disagree, this section holds.**
+
+**A1 — D2 is carried out.** The approved plan is in `ROADMAP.md`. The former roadmap is whole in `docs/src/history/roadmap-to-0.27.md`.
+
+**A2 — the affirmation is the owner's, and says so. This is the first workaround the RFC kept.** D4 asked for a field and a check, and did not
+say who affirms. The easy way to turn that check green was for whoever makes the release to change the version, and the document would then
+say that the owner had confirmed something they never saw. The line is now
+`**Forward plan affirmed by the owner:** <version>, <YYYY-MM-DD>`. The question is part of the request to start a cut
+(`v0-release-cycle.md`). The check cannot know who typed the line, and says so.
+
+**A3 — which versions the check accepts.** Not older than the newest release record, and not newer than the workspace version. The owner answers before
+the cut, so the line may name the release being made before its record exists. It can never name one beyond that.
+
+**A4 — the table of releases is held to the changelog. This is the second.** Since RFC-0.57-004 every release has a heading with its date and its subject, on `CHANGELOG.md` or
+a history page. A typed table is a second copy, which D1 itself forbids. The owner wants the plan with its history, so the
+table stays, and each row must equal its heading in date and subject and link the version's record. When a row is missing or wrong, the
+check prints the correct one. Rows are newest first.
+
+**A5 — how many subchecks there are is what the tool prints.** Criterion 8's *38* is out of date.
+
+**Acceptance criteria, added or replaced:**
+
+9. A row with a changed date, a changed subject, or another version's record is RED, each with its own message and the correct row printed. A version with a record
+   and no row is RED, and so is a row for a version with no record.
+10. The affirmation line is RED when it is missing, appears twice, cannot be parsed, names a version older than the newest record, or names one
+    newer than the workspace version.

@@ -801,6 +801,15 @@ literal-predicate family.*
 immediately rather than after the first stale page, on the reasoning that the
 repro-baseline step cost a red tier before anyone recorded it.*
 
+## The owner is asked about the forward plan before a cut starts
+
+*Ruled 2026-12-28 (RFC-0.57-001, Amendment 1).*
+
+The request to start a cut asks the owner whether the plan in `ROADMAP.md` still holds, and lists what has changed since they were last
+asked: steps finished or begun, and limitation rows a step depends on. The answer is recorded in the line *Forward plan affirmed by the owner*, as
+the version being released and the date of the answer. **Only the owner's answer moves that line.** An authorisation that does not mention the
+plan is not an answer about it. Ask again.
+
 ## The CHANGELOG holds a window, and points at the record
 
 *Added with RFC-0.57-004, at `0.57.0`.*

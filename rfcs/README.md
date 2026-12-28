@@ -583,7 +583,8 @@ mid-milestone and blocked the cut.
 
 **RFC-0.57-004, -005 and -006 are implemented and accepted**, and move to `done/` at the cut. **RFC-0.57-002
 is next and has its handoff.** It carries two open errata, E-178 and E-179, and Gate 7 refuses the tag until both are
-closed. -001 has no handoff yet: its D2 leaves the forward plan to the owner, and the handoff follows that ruling.
+closed. The owner approved the forward plan on 2026-12-28 and it is in `ROADMAP.md`;
+-001's handoff covers the rest of that RFC, and can be done while a round of -002 is in review.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
@@ -615,7 +616,7 @@ closed. -001 has no handoff yet: its D2 leaves the forward plan to the owner, an
 ## Note — no RFC coverage for v0.19–v0.21
 
 No RFCs exist for the v0.19, v0.20, or v0.21 release lines, though the
-roadmap (`ROADMAP.md`, `docs/src/roadmap/roadmap.md`) records them as
+roadmap of that time (`docs/src/history/roadmap-to-0.27.md`) records them as
 complete themes. This is inconsistent with the project's stated rule that
 every significant change is RFC-governed. Raised for the record by
 RFC-v0.21.3-001 §Open questions; not resolved by this index update, and no
