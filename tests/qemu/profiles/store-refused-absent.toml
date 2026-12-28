@@ -18,7 +18,7 @@ expected_markers = [
     "NEG:STORE:UNRECOVERABLE_REFUSED:PASS",
     "M6: store UNREADABLE: not formatted, boot halted",
     "proxy-braille: ⠋⠁⠊⠇⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎",
-    "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠠⠥⠠⠝⠠⠗⠠⠑⠠⠁⠠⠙⠠⠁⠠⠃⠠⠇⠠⠑⠂⠀⠝⠕⠞",
+    "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠥⠝⠗⠑⠁⠙⠁⠃⠇⠑⠂⠀⠝⠕⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠂⠀⠃⠕⠕⠞",
 ]
 expect_absent    = [
     "M6: persistent store and upgrade foundation ready",

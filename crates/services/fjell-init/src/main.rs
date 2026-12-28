@@ -257,8 +257,12 @@ impl Ctx {
     /// Tell a person **why `init` is stopping**, then stop. Every way out after the presentations are running comes through here or through
     /// [`Ctx::stop_at_store`] (RFC-0.57-007 A1): a node that exits and says nothing leaves the display showing its last good word.
     ///
-    /// **Publishing cannot prevent the stop.** It is one call that returns whether or not anything is listening (`semantic-stream` never waits on a
-    /// presentation), its answer is not read, and the exit follows it unconditionally.
+    /// **Publishing cannot prevent the stop, and it can delay it.** An absent *presentation* (proxy-text, proxy-braille) does not hold it up:
+    /// `semantic-stream` never waits on one. But the publication is a **blocking call to `semantic-stream`** itself, so if *that* service is dead `init`
+    /// waits in the call and never reaches `sys_exit`. The boot is still stopped -- nothing after this point runs, and nothing in `init` goes on -- which is
+    /// the property that matters; it is not stopped by an exit. **Every caller prints its reason on the console first** (the sites are `M6: block I/O
+    /// error`, the two `BootInfo` lines, `M8: image-set measurement FAILED`, `M8: measurement head stats FAILED`, and `spawn_or`'s
+    /// `init: cannot spawn image …`), so a stop that waits here has still said why on the one channel that does not depend on `semantic-stream`.
     fn stop(&self, reason: Reason) -> ! {
         if self.presentations_running.get() {
             let _ = emit_state(boot_status::node(self.store(), Boot::Stopped(reason)));
@@ -279,7 +283,32 @@ impl Ctx {
     }
 }
 
-/// Ask `bootctl` what the boot is running and whether it has decided it is good. **Its answer or none**: a refusal, a failed call or a reply this reader does
+/// **Test-only:** ask `bootctl` until it says *failed*, at most [`FAILURE_ASKS`] times with [`FAILURE_YIELDS`] yields between, and return the last answer.
+/// Says so on the console when the bound is reached. It waits on the **answer**, not on a clock.
+fn wait_for_failed(ep: u32) -> Boot {
+    let mut last = ask_bootctl(ep);
+    for _ in 0..FAILURE_ASKS {
+        if matches!(last, Boot::Answered(r) if r.health == fjell_service_api::boot_state::Health::Failed)
+        {
+            return last;
+        }
+        for _ in 0..FAILURE_YIELDS {
+            sys_yield();
+        }
+        last = ask_bootctl(ep);
+    }
+    sys_debug_writeln(
+        "init: bootctl did not say failed within the bound; the display is told what it said last",
+    );
+    last
+}
+
+/// How many times the test-only wait asks, and how long it yields between asks. A count, not a duration: a timeout lengthened until a race goes away is
+/// not a fix.
+const FAILURE_ASKS: u32 = 200;
+const FAILURE_YIELDS: u32 = 500;
+
+/// Ask `bootctl` what the boot is running and what it has decided about this boot's health. **Its answer or none**: a refusal, a failed call or a reply this reader does
 /// not understand is [`Boot::NoAnswer`], and nothing is made up in its place.
 fn ask_bootctl(ep: u32) -> Boot {
     match sys_ipc_call4(ep, fjell_service_api::tags::BOOT_PENDING_QUERY, [0; 4]) {
@@ -293,12 +322,8 @@ fn ask_bootctl(ep: u32) -> Boot {
 
 // ── M8 semantic node constructors ──────────────────────────────────────────────
 //
-// Ported from `fjell-proxy-text`'s former `render_measurement_status` /
-// `render_attestation_status` / `render_freshness_status` /
-// `render_recovery_status` / `render_recovery_intent` /
-// `render_freshness_rejected_event` / `render_rollback_selected_event`
-// convenience constructors — identical node content, emitted instead of
-// rendered directly, since `init` can no longer call into that crate.
+// What `init` publishes about the measurement chain and the attestation record: each reports a result that was produced (the chain's head statistics, an
+// attestation record `attestd` generated and verified). The status nodes that reported results nothing produced were removed with RFC-0.57-007 D2.
 
 fn emit_measurement_status(seq: u64, dropped: u64) {
     let mut n = StateNode {
@@ -597,8 +622,8 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         Outcome::Formatted | Outcome::Kept(_) => {}
         Outcome::Refused => {
             // D1 (the owner's ruling): refuse and halt. The report and the refusal line are already out. **The display is told first** (RFC-0.57-007 A1): it
-            // would otherwise show the last good word of a node that has stopped. The send returns whether or not anything is listening, so it cannot keep the
-            // halt from happening. Then block on `init`'s relay endpoint rather than exit (D11): the kernel would report a deliberate refusal as an unclean
+            // would otherwise show the last good word of a node that has stopped. An absent presentation cannot keep the halt from happening; the call is a
+            // blocking one into `semantic-stream`, so a dead `semantic-stream` would hold `init` here -- which is a halt as well (see `Ctx::stop`). Then block on `init`'s relay endpoint rather than exit (D11): the kernel would report a deliberate refusal as an unclean
             // exit, and exiting revokes the leases `init` holds. Only if that receive itself fails does `init` exit -- which then *is* unclean -- rather than
             // spin (R16).
             let _ = emit_state(boot_status::node(Some(store), Boot::NotAsked));
@@ -633,9 +658,9 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         // The boot goes on, as with no usable mirror (A1-6): `bootctl`, not told, refuses its answers.
         sys_debug_writeln("M6: boot-control: bootctl did NOT accept what the boot found");
     }
-    // RFC-0.57-007 D3: the display's account of the boot. The store is what the store boot decided; the slot and whether it is confirmed are what `bootctl`
-    // answers now -- asked, not read back from what was handed over, which `bootctl` goes on to change. Before the health decision the honest answer is
-    // *not decided yet*; the end of this function asks again.
+    // RFC-0.57-007 D3, A3: the display's account of the boot. The store is what the store boot decided; the slot and **this boot's health verdict** are what
+    // `bootctl` answers now -- asked, not read back from what was handed over, which `bootctl` goes on to change. The verdict is not the slot's `confirmed`
+    // bit (true from a new block's birth). Before the health decision the honest answer is *not decided*; the end of this function asks again.
     let boot_said = ask_bootctl(bootctl_ep.0);
     let _ = emit_state(boot_status::node(Some(store), boot_said));
 
@@ -819,6 +844,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // enough for a byte injected right after "driver-uart: ready" to arrive,
     // but bounded so profiles with nothing typed fall through quickly.
     ctx.spawn(ImageId::DRIVER_UART, "v0.25: uart driver started");
+    let mut failure_waited_for: Option<Boot> = None;
     {
         use fjell_cap::CapHandle;
         const UART_RX_EP: CapHandle = CapHandle(8);
@@ -909,6 +935,10 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
                             handle,
                         );
                         sys_debug_writeln("init: svc-fault spawned and registered as required");
+                        // Test-only (A4): this branch exists to show a failed health check, so it asks `bootctl` until the answer says *failed*, within a bound,
+                        // before `init` goes on to ask once more and publish. Without it the order was a race: `init` asked a few lines after the failure.
+                        // A timeout is not lengthened to hide the race; the bound is a count of asks, and reaching it is said.
+                        failure_waited_for = Some(wait_for_failed(bootctl_ep.0));
                     }
                     if byte as u8 == DMA_REVOKED_READ_TRIGGER {
                         sys_debug_writeln(
@@ -973,11 +1003,15 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         }
     }
 
-    // RFC-0.57-007 D3: the health decision may have come after the display said *not decided yet*. Ask again; **say something only if the answer changed.**
-    // If it is still undecided, what was shown remains true, and that is enough.
-    if let Some(event) = boot_status::decided(boot_said, ask_bootctl(bootctl_ep.0)) {
+    // RFC-0.57-007 D3, A4: the health decision may have come after the display said *not decided*. Ask again; **say something only if the verdict changed**:
+    // the event, **then *Boot status* again**, so the last state shown is the current one. If it is still undecided, what was shown remains true.
+    let now = failure_waited_for.unwrap_or_else(|| ask_bootctl(bootctl_ep.0));
+    if let Some(event) = boot_status::decided(boot_said, now) {
         emit_event(event);
+        let _ = emit_state(boot_status::node(Some(store), now));
     }
+    // A4: `init` exits next, and nothing tells the display about a failure after that. The last event of every completed boot says so.
+    emit_event(boot_status::report_complete());
 
     sys_debug_writeln("TEST:M7:PASS"); // keep backward compat
     sys_exit(0)

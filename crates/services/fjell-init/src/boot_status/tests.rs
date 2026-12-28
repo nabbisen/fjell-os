@@ -14,7 +14,11 @@ const STORES: [Store; 6] = [
 ];
 
 fn answered(slot: Option<Slot>, health: Health) -> Boot {
-    Boot::Answered(Reported { slot, health })
+    Boot::Answered(Reported {
+        slot,
+        health,
+        on_trial: false,
+    })
 }
 
 /// Every `Boot` a store can be paired with.
@@ -22,8 +26,14 @@ fn boots() -> Vec<Boot> {
     let mut v = std::vec![Boot::NotAsked, Boot::NoAnswer];
     v.extend(Reason::ALL.map(Boot::Stopped));
     for slot in [Some(Slot::A), Some(Slot::B), None] {
-        for health in [Health::NotDecided, Health::Confirmed, Health::Failed] {
-            v.push(answered(slot, health));
+        for health in [Health::NotDecided, Health::Passed, Health::Failed] {
+            for on_trial in [false, true] {
+                v.push(Boot::Answered(Reported {
+                    slot,
+                    health,
+                    on_trial,
+                }));
+            }
         }
     }
     v
@@ -59,7 +69,7 @@ fn every_case_fits_is_plain_text_and_ends_with_the_sentence() {
     assert_eq!(count, 7 * boots().len());
 }
 
-/// D3: *Ok* is earned by a sound store **and** a slot `bootctl` confirmed. Nothing else is *Ok*, whatever else is true.
+/// D3, A3: *Ok* is earned by a sound store **and** a health check of this boot that `bootctl` decided passed. Nothing else is *Ok*, whatever else is true.
 #[test]
 fn ok_only_when_everything_checked_is_good() {
     for store in STORES.map(Some).into_iter().chain([None]) {
@@ -72,7 +82,8 @@ fn ok_only_when_everything_checked_is_good() {
                 boot,
                 Boot::Answered(Reported {
                     slot: Some(_),
-                    health: Health::Confirmed
+                    health: Health::Passed,
+                    ..
                 })
             );
             assert_eq!(
@@ -87,7 +98,7 @@ fn ok_only_when_everything_checked_is_good() {
 /// D6: a degraded store and a healthy one are not said in the same words, nor with the same status.
 #[test]
 fn a_degraded_store_and_a_healthy_one_say_different_things() {
-    let b = answered(Some(Slot::A), Health::Confirmed);
+    let b = answered(Some(Slot::A), Health::Passed);
     assert_ne!(
         said(Some(Store::Healthy), b),
         said(Some(Store::Degraded), b)
@@ -96,7 +107,7 @@ fn a_degraded_store_and_a_healthy_one_say_different_things() {
         status(Some(Store::Healthy), b),
         status(Some(Store::Degraded), b)
     );
-    assert!(said(Some(Store::Degraded), b).contains("DEGRADED"));
+    assert!(said(Some(Store::Degraded), b).contains("degraded"));
 }
 
 /// Words lead with what matters (the handoff): a refused store is the first thing said, and nothing in it says *Ok* or names a slot.
@@ -104,7 +115,7 @@ fn a_degraded_store_and_a_healthy_one_say_different_things() {
 fn a_refused_store_is_said_first_and_names_no_slot() {
     for boot in boots() {
         let t = said(Some(Store::Refused), boot);
-        assert!(t.starts_with("Store: UNREADABLE"), "{t}");
+        assert!(t.starts_with("Store: unreadable"), "{t}");
         assert!(!t.contains("Slot"), "{t}");
         assert_eq!(status(Some(Store::Refused), boot), Status::Failed);
     }
@@ -115,11 +126,11 @@ fn a_refused_store_is_said_first_and_names_no_slot() {
 fn the_slot_is_the_one_bootctl_answered() {
     let a = said(
         Some(Store::Healthy),
-        answered(Some(Slot::A), Health::Confirmed),
+        answered(Some(Slot::A), Health::Passed),
     );
     let b = said(
         Some(Store::Healthy),
-        answered(Some(Slot::B), Health::Confirmed),
+        answered(Some(Slot::B), Health::Passed),
     );
     assert!(a.contains("Slot A in use") && !a.contains("Slot B"), "{a}");
     assert!(b.contains("Slot B in use") && !b.contains("Slot A"), "{b}");
@@ -127,7 +138,7 @@ fn the_slot_is_the_one_bootctl_answered() {
         Some(Store::Healthy),
         answered(Some(Slot::A), Health::NotDecided),
     );
-    assert!(undecided.contains("not decided yet"), "{undecided}");
+    assert!(undecided.contains("health not decided yet"), "{undecided}");
     assert_ne!(a, undecided);
 }
 
@@ -181,16 +192,27 @@ fn the_state_carries_the_facts_it_was_told_and_that_nothing_is_verified() {
     assert_eq!(get("boot.store"), "degraded");
     assert_eq!(get("boot.slot"), "B");
     assert_eq!(get("boot.slot_health"), "not decided yet");
+    assert_eq!(get("boot.slot_on_trial"), "false");
     assert_eq!(get("boot.software_verified"), "false");
     assert_eq!(n.title.as_str(), "Boot status");
 }
 
 #[test]
 fn a_decision_after_the_display_is_an_event_and_no_change_is_not() {
+    // (the cases below compare verdicts; the trial flag alone is no event)
     let undecided = answered(Some(Slot::A), Health::NotDecided);
-    let confirmed = answered(Some(Slot::A), Health::Confirmed);
+    let confirmed = answered(Some(Slot::A), Health::Passed);
     let failed = answered(Some(Slot::A), Health::Failed);
     assert!(decided(undecided, undecided).is_none());
+    let trial = Boot::Answered(Reported {
+        slot: Some(Slot::A),
+        health: Health::NotDecided,
+        on_trial: true,
+    });
+    assert!(
+        decided(trial, undecided).is_none(),
+        "the trial flag is not a verdict"
+    );
     assert!(decided(confirmed, confirmed).is_none());
     assert!(
         decided(undecided, Boot::NoAnswer).is_none(),
@@ -221,5 +243,76 @@ fn a_store_outcome_has_words_and_a_code_that_reads_back() {
     assert_eq!(
         Store::from_outcome(&Outcome::Kept(Verdict::Degraded)),
         Store::Degraded
+    );
+}
+
+/// The words are these three, in lower case where the handoff says (Amendment 2): the status follows the verdict and a sound store.
+#[test]
+fn the_three_verdicts_are_said_and_ranked() {
+    let store = Some(Store::Healthy);
+    let table = [
+        (
+            Health::NotDecided,
+            "Slot A in use, health not decided yet.",
+            Status::Unknown,
+        ),
+        (Health::Passed, "Slot A in use, health passed.", Status::Ok),
+        (
+            Health::Failed,
+            "Slot A in use, health failed.",
+            Status::Failed,
+        ),
+    ];
+    for (h, words, st) in table {
+        let b = answered(Some(Slot::A), h);
+        assert!(said(store, b).contains(words), "{}", said(store, b));
+        assert_eq!(status(store, b), st);
+    }
+    // A degraded store with a passed verdict is still *Degraded* (it is the store's fact, beside the verdict's).
+    assert_eq!(
+        status(
+            Some(Store::Degraded),
+            answered(Some(Slot::A), Health::Passed)
+        ),
+        Status::Degraded
+    );
+    // Nothing in any case is in capitals but the first letter of a sentence and the slot's letter.
+    for store in STORES.map(Some).into_iter().chain([None]) {
+        for boot in boots() {
+            for w in said(store, boot).split_whitespace() {
+                let word = w.trim_end_matches(['.', ',']);
+                if word.len() > 1 && word.chars().all(|c| c.is_ascii_uppercase()) {
+                    panic!("{word} is shouted in {}", said(store, boot));
+                }
+            }
+        }
+    }
+}
+
+/// The longest case is held under the summary's cap with room measured: the cap is not a number somebody hoped for.
+#[test]
+fn the_longest_case_is_measured_against_the_cap() {
+    let mut longest = 0;
+    for store in STORES.map(Some).into_iter().chain([None]) {
+        for boot in boots() {
+            longest = longest.max(said(store, boot).len());
+        }
+    }
+    std::println!("longest case: {longest} of {SUMMARY_MAX} bytes");
+    assert!(longest <= SUMMARY_MAX);
+    assert!(
+        longest >= 120,
+        "the longest case is now {longest}; if the words got shorter, say so and move this floor"
+    );
+}
+
+/// A4: the last event of a completed boot says what the display does not do.
+#[test]
+fn the_last_event_says_a_later_failure_is_not_shown() {
+    let e = report_complete();
+    assert_eq!(e.title.as_str(), "Boot report complete");
+    assert_eq!(
+        e.description.as_str(),
+        "A failure after this point is not shown here. The serial console has it."
     );
 }

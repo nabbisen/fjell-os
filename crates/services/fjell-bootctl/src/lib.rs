@@ -29,7 +29,7 @@ use fjell_service_api::boot_state::{self, Reported, Slot};
 use fjell_service_api::chunked::Reassembler;
 use fjell_service_api::tags;
 use fjell_upgrade_format::{
-    BootControlBlock, BootError, BootHandover, HANDOVER_BYTES, HealthVerdict, SlotId, SlotState,
+    BootControlBlock, BootError, BootHandover, HANDOVER_BYTES, HealthVerdict, SlotId,
 };
 use write_back::{Copies, NotWritten, Persisted};
 
@@ -126,6 +126,10 @@ pub struct Owner {
     incoming: Reassembler<HANDOVER_BYTES>,
     /// Verdicts that arrived before there was a block, in order.
     waiting: [Option<bool>; HELD_VERDICTS],
+    /// **This boot's health verdict** (RFC-0.57-007 Amendment 2 A3), and nothing else's. It is **not** in the block: the block outlives the boot, and a
+    /// slot confirmed in an earlier boot (or confirmed from birth, as a new block's slot A is) says nothing about this one. Set by [`Owner::decide`]
+    /// when a verdict is *decided*, never when it is held or refused. **A failure is final** ([`Owner::set_verdict`]).
+    verdict: boot_state::Health,
 }
 
 impl Default for Owner {
@@ -140,6 +144,15 @@ impl Owner {
             held: Err(NoBlock::NotTold),
             incoming: Reassembler::new(),
             waiting: [None; HELD_VERDICTS],
+            verdict: boot_state::Health::NotDecided,
+        }
+    }
+
+    /// Record this boot's verdict. **A failure is final for the boot**: a later pass does not clear it, and nothing else does. A pass is recorded
+    /// over *not decided*, and a pass over a pass is the same.
+    fn set_verdict(&mut self, v: boot_state::Health) {
+        if self.verdict != boot_state::Health::Failed {
+            self.verdict = v;
         }
     }
 
@@ -216,13 +229,23 @@ impl Owner {
             Health::Refused(why) => return Decision::Refused(why),
             Health::Decided(verdict) => verdict,
         };
+        // The verdict is kept for **every** way a verdict is decided -- confirmed, no fallback, a rollback recorded, a rollback not recorded -- and for no
+        // other: a held or a refused one returned above and set nothing.
         match verdict {
             HealthVerdict::Confirmed => {
+                self.set_verdict(boot_state::Health::Passed);
                 self.persist(call, out);
                 Decision::Confirmed
             }
-            HealthVerdict::NoFallback => Decision::NoFallback,
+            HealthVerdict::NoFallback => {
+                self.set_verdict(boot_state::Health::Failed);
+                Decision::NoFallback
+            }
             HealthVerdict::MustRollBack => {
+                if self.held.is_err() {
+                    return Decision::Refused(HealthRefusal::NoBlock(NoBlock::NotTold));
+                }
+                self.set_verdict(boot_state::Health::Failed);
                 let Ok(held) = &mut self.held else {
                     return Decision::Refused(HealthRefusal::NoBlock(NoBlock::NotTold));
                 };
@@ -283,30 +306,30 @@ impl Owner {
         }
     }
 
-    /// **What the boot is running and whether it has been decided good** -- the answer to `BOOT_PENDING_QUERY` (RFC-0.57-007 D3). Taken from the
-    /// block as it is *now*, after any verdict has changed it, never from what `init` handed over. `Err` when there is no block to answer from.
+    /// **What the boot is running, what `bootctl` decided about this boot's health, and whether the slot is on trial** -- the answer to
+    /// `BOOT_PENDING_QUERY` (RFC-0.57-007 D3, Amendment 2 A3). The slot and the trial come from the block as it is *now*; **the verdict comes from
+    /// [`Owner`]'s own record of this boot, never from the block's `confirmed` bit**, which is true before any check has run. `Err` when there is no
+    /// block to answer from.
     pub fn state(&mut self) -> Result<Reported, NoBlock> {
+        let verdict = self.verdict;
         let block = self.block()?;
         let slot = block.active().ok();
-        let health = match slot {
-            None => boot_state::Health::Failed,
-            Some(active) => {
-                let info = block.slot(active);
-                if info.state == SlotState::Failed {
-                    boot_state::Health::Failed
-                } else if info.confirmed == 1 {
-                    boot_state::Health::Confirmed
-                } else {
-                    boot_state::Health::NotDecided
-                }
-            }
+        let on_trial = match slot {
+            None => false,
+            Some(active) => block.slot(active).confirmed != 1,
         };
         Ok(Reported {
             slot: slot.map(|s| match s {
                 SlotId::A => Slot::A,
                 SlotId::B => Slot::B,
             }),
-            health,
+            // No slot to run is a failure whatever was decided: there is nothing that passed.
+            health: if slot.is_none() {
+                boot_state::Health::Failed
+            } else {
+                verdict
+            },
+            on_trial,
         })
     }
 

@@ -1,14 +1,37 @@
 M5: semantic operations ready
+[STATE][Unknown] Boot status
+Store: new, just formatted. Slot A in use, health not decided yet. This node does not verify the software it runs.
+bootctl: state query: slot A, health not decided yet
+bootctl: health passed; active slot confirmed
+[EVENT][Important][Ok] Boot health decided
+bootctl decided slot A passed its health check.
 [STATE][Ok] Boot status
-Store: new, just formatted. Slot A in use, confirmed. This node does not verify the software it runs.
+Store: new, just formatted. Slot A in use, health passed. This node does not verify the software it runs.
+bootctl: state query: slot A, health passed
 boot.software_verified = false
-bootctl: state query: slot A, confirmed
+boot.slot_on_trial = false
+[EVENT][Normal][Ok] Boot report complete
+A failure after this point is not shown here. The serial console has it.
+proxy-braille: ⠥⠝⠅⠝⠕⠺⠝⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎
+proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠝⠑⠺⠂⠀⠚⠥⠎⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠲⠀⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝
+proxy-braille: ⠥⠎⠑⠂⠀⠓⠑⠁⠇⠞⠓⠀⠝⠕⠞⠀⠙⠑⠉⠊⠙⠑⠙⠀⠽⠑⠞⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑
+proxy-braille: ⠙⠕⠑⠎⠀⠝⠕⠞⠀⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲
+proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠑
 proxy-braille: ⠕⠅⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎
 proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠝⠑⠺⠂⠀⠚⠥⠎⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠲⠀⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝
-proxy-braille: ⠥⠎⠑⠂⠀⠉⠕⠝⠋⠊⠗⠍⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑⠀⠙⠕⠑⠎⠀⠝⠕⠞
+proxy-braille: ⠥⠎⠑⠂⠀⠓⠑⠁⠇⠞⠓⠀⠏⠁⠎⠎⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑⠀⠙⠕⠑⠎⠀⠝⠕⠞
 proxy-braille: ⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲
-proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠙
+proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠑
+proxy-braille: ⠊⠍⠏⠕⠗⠞⠁⠝⠞⠀⠕⠅⠒⠀⠠⠃⠕⠕⠞⠀⠓⠑⠁⠇⠞⠓⠀⠙⠑⠉⠊⠙⠑⠙
+proxy-braille: ⠃⠕⠕⠞⠉⠞⠇⠀⠙⠑⠉⠊⠙⠑⠙⠀⠎⠇⠕⠞⠀⠠⠁⠀⠏⠁⠎⠎⠑⠙⠀⠊⠞⠎
+proxy-braille: ⠓⠑⠁⠇⠞⠓⠀⠉⠓⠑⠉⠅⠲
+proxy-braille: ⠝⠕⠗⠍⠁⠇⠀⠕⠅⠒⠀⠠⠃⠕⠕⠞⠀⠗⠑⠏⠕⠗⠞⠀⠉⠕⠍⠏⠇⠑⠞⠑
+proxy-braille: ⠠⠁⠀⠋⠁⠊⠇⠥⠗⠑⠀⠁⠋⠞⠑⠗⠀⠞⠓⠊⠎⠀⠏⠕⠊⠝⠞⠀⠊⠎⠀⠝⠕⠞⠀⠎⠓⠕⠺⠝
+proxy-braille: ⠓⠑⠗⠑⠲⠀⠠⠞⠓⠑⠀⠎⠑⠗⠊⠁⠇⠀⠉⠕⠝⠎⠕⠇⠑⠀⠓⠁⠎⠀⠊⠞⠲
 [INTENT][Normal] sample-service demo intent
 proxy-text: action accepted
 proxy-text: action DENIED (capability not held)
 M6: storaged ready    [exactly 1x]
+[STATE][Unknown] Boot status    [order: number 1 of 3, on a line after the previous one]
+bootctl: health passed; active slot confirmed    [order: number 2 of 3, on a line after the previous one]
+[STATE][Ok] Boot status    [order: number 3 of 3, on a line after the previous one]

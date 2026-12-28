@@ -1,8 +1,12 @@
 //! **What `init` tells a person about how the boot went** -- the one state *Boot status* and the event that follows it (RFC-0.57-007 D3, A1).
 //!
 //! Every word here is decided from something that was **checked**: the store's verdict is the recovery policy's own
-//! ([`store_boot::Outcome`]); the slot and whether it is confirmed are `bootctl`'s answer to a question (`BOOT_PENDING_QUERY`), asked of it and not read
-//! back from the block `init` handed over, which `bootctl` changes afterwards. Where nothing was asked or nothing answered, the words say so.
+//! ([`store_boot::Outcome`]); the slot and **this boot's health verdict** are `bootctl`'s answer to a question (`BOOT_PENDING_QUERY`), asked of it and not
+//! read back from the block `init` handed over, which `bootctl` changes afterwards. The verdict is *not decided*, *passed* or *failed*; it is **not** the
+//! slot's `confirmed` bit, which is true from a new block's birth (RFC-0.57-007 Amendment 2 A3). Where nothing was asked or nothing answered, the words say so.
+//!
+//! **Lower case, on purpose:** `unreadable`, `degraded`, `failed`. In braille each capital takes its own sign, so `UNREADABLE` is twenty cells for ten
+//! letters; the status word, which comes first, carries the urgency.
 //!
 //! The text is built here, not in `main.rs`, so a host test can read **every** case a person could be shown, and can hold that a degraded store and
 //! a healthy one are not said in the same words (D6).
@@ -39,8 +43,8 @@ pub enum Store {
 }
 
 impl Store {
-    /// What the store boot decided, as this module words it. `None` for a verdict this module has no words for (there is none today, and a new one must
-    /// get words before it can be shown, which the exhaustive `match` forces).
+    /// What the store boot decided, as this module words it. Every outcome has words, and a new one must get them before it can be shown, which the
+    /// exhaustive `match` forces.
     pub fn from_outcome(o: &Outcome) -> Store {
         match o {
             Outcome::Formatted => Store::Formatted,
@@ -61,8 +65,8 @@ impl Store {
             Store::Formatted => "Store: new, just formatted.",
             Store::Healthy => "Store: healthy.",
             Store::Recovered => "Store: recovered, partial write ignored.",
-            Store::Degraded => "Store: DEGRADED, kept as found.",
-            Store::Refused => "Store: UNREADABLE, not formatted, boot halted.",
+            Store::Degraded => "Store: degraded, kept as found.",
+            Store::Refused => "Store: unreadable, not formatted, boot halted.",
             Store::WriteFailed => "Store: write failed, boot stopped.",
         }
     }
@@ -172,7 +176,7 @@ fn slot_name(s: Option<Slot>) -> &'static str {
 fn health_fact(h: Health) -> &'static str {
     match h {
         Health::NotDecided => "not decided yet",
-        Health::Confirmed => "confirmed",
+        Health::Passed => "passed",
         Health::Failed => "failed",
     }
 }
@@ -222,13 +226,13 @@ pub fn summary(store: Option<Store>, boot: Boot, out: &mut [u8; SUMMARY_MAX]) ->
         Boot::NoAnswer => put("Slot unknown: bootctl gave no answer."),
         Boot::Stopped(r) => put(r.phrase()),
         Boot::Answered(r) => match (r.slot, r.health) {
-            (Some(Slot::A), Health::NotDecided) => put("Slot A in use, not decided yet."),
-            (Some(Slot::A), Health::Confirmed) => put("Slot A in use, confirmed."),
-            (Some(Slot::A), Health::Failed) => put("Slot A in use, FAILED."),
-            (Some(Slot::B), Health::NotDecided) => put("Slot B in use, not decided yet."),
-            (Some(Slot::B), Health::Confirmed) => put("Slot B in use, confirmed."),
-            (Some(Slot::B), Health::Failed) => put("Slot B in use, FAILED."),
-            (None, _) => put("No slot in use, FAILED."),
+            (Some(Slot::A), Health::NotDecided) => put("Slot A in use, health not decided yet."),
+            (Some(Slot::A), Health::Passed) => put("Slot A in use, health passed."),
+            (Some(Slot::A), Health::Failed) => put("Slot A in use, health failed."),
+            (Some(Slot::B), Health::NotDecided) => put("Slot B in use, health not decided yet."),
+            (Some(Slot::B), Health::Passed) => put("Slot B in use, health passed."),
+            (Some(Slot::B), Health::Failed) => put("Slot B in use, health failed."),
+            (None, _) => put("No slot in use, health failed."),
         },
     }
     put(DOES_NOT_VERIFY);
@@ -239,7 +243,7 @@ pub fn summary(store: Option<Store>, boot: Boot, out: &mut [u8; SUMMARY_MAX]) ->
     Some(b.len)
 }
 
-/// **The status.** *Ok* only when everything checked is good: a store that is sound, and a slot `bootctl` has confirmed. What is undecided is *Unknown*,
+/// **The status.** *Ok* only when everything checked is good: a store that is sound, and a health check of this boot that `bootctl` decided passed. What is undecided is *Unknown*,
 /// what could not be asked is a *Warning*, and nothing here is *Ok* on account of something that was not checked.
 pub fn status(store: Option<Store>, boot: Boot) -> Status {
     match (store, boot) {
@@ -296,6 +300,11 @@ pub fn node(store: Option<Store>, boot: Boot) -> StateNode {
             let _ = n
                 .facts
                 .push(fact("boot.slot_health", health_fact(r.health)));
+            let _ = n.facts.push(StateFact {
+                key: TextToken::new("boot.slot_on_trial"),
+                value: FactValue::Bool(r.on_trial),
+                importance: Importance::Normal,
+            });
         }
     }
     let _ = n.facts.push(StateFact {
@@ -306,12 +315,15 @@ pub fn node(store: Option<Store>, boot: Boot) -> StateNode {
     n
 }
 
-/// The event that follows, if what `bootctl` says now differs from what was published: the health decision came after the display said
-/// *not decided yet* (D3). `None` when nothing changed, or when `bootctl` has no answer to give.
+/// The event that follows, if **the verdict** `bootctl` gives now differs from what was published: the health decision came after the display said
+/// *not decided yet* (D3, A4). `None` when the verdict is the one already shown, or when `bootctl` has no answer to give. The caller publishes *Boot status*
+/// again after it, so the last state shown is the current one.
 pub fn decided(before: Boot, now: Boot) -> Option<EventNode> {
     let Boot::Answered(r) = now else { return None };
-    if before == now {
-        return None;
+    if let Boot::Answered(b) = before {
+        if b.health == r.health {
+            return None;
+        }
     }
     let slot = slot_name(r.slot);
     let mut buf = [0u8; SUMMARY_MAX];
@@ -320,15 +332,12 @@ pub fn decided(before: Boot, now: Boot) -> Option<EventNode> {
         len: 0,
     };
     let (severity, result) = match r.health {
-        Health::Confirmed => {
-            let _ = write!(b, "bootctl confirmed slot {slot}: the health check passed.");
+        Health::Passed => {
+            let _ = write!(b, "bootctl decided slot {slot} passed its health check.");
             (Severity::Important, EventResult::Ok)
         }
         Health::Failed => {
-            let _ = write!(
-                b,
-                "bootctl marked slot {slot} failed: the health check did not pass."
-            );
+            let _ = write!(b, "bootctl decided slot {slot} failed its health check.");
             (Severity::Critical, EventResult::Failed)
         }
         Health::NotDecided => {
@@ -352,6 +361,27 @@ pub fn decided(before: Boot, now: Boot) -> Option<EventNode> {
         subject: None,
         related_audit_seq: None,
     })
+}
+
+/// The title of the last event of a completed boot.
+pub const REPORT_COMPLETE_TITLE: &str = "Boot report complete";
+/// What it says: the display's account ends with the boot, and a later failure is the console's to show (RFC-0.57-007 Amendment 2 A4; a service that stays to
+/// show one is a separate RFC).
+pub const REPORT_COMPLETE_SAYS: &str =
+    "A failure after this point is not shown here. The serial console has it.";
+
+/// **The last event of every completed boot** (A4). `init` exits after it, and nothing tells the display about a failure after that; the event says so, so a
+/// reader of the display is not left to assume otherwise.
+pub fn report_complete() -> EventNode {
+    EventNode {
+        kind: EventKind::ActionCompleted,
+        title: TextToken::new(REPORT_COMPLETE_TITLE),
+        description: TextToken::new(REPORT_COMPLETE_SAYS),
+        severity: Severity::Normal,
+        result: EventResult::Ok,
+        subject: None,
+        related_audit_seq: None,
+    }
 }
 
 #[cfg(test)]

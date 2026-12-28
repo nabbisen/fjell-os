@@ -271,17 +271,41 @@ fn the_slot_is_the_one_the_block_runs() {
     assert_eq!(b.state().unwrap().slot, Some(Slot::B));
 }
 
-/// A slot that has only been booted is **not decided**; once the health verdict confirms it the same query says confirmed. The answer follows
-/// the block as the verdict changed it, not the handover.
+/// **The verdict is this boot's, not the slot's record** (RFC-0.57-007 Amendment 2 A3). A new block's slot A is *confirmed from birth*; the answer is still
+/// *not decided*, because no health check has run in this boot. This is the case the first version got wrong: it answered from the block's `confirmed` bit.
 #[test]
-fn a_booted_slot_is_not_decided_until_a_health_verdict_confirms_it() {
+fn a_slot_confirmed_from_birth_is_not_decided_until_this_boots_check_passes() {
+    let mut o = Owner::new();
+    told(&mut o, block(3));
+    assert_eq!(
+        o.state(),
+        Ok(Reported {
+            slot: Some(Slot::A),
+            health: Said::NotDecided,
+            on_trial: false
+        }),
+        "a slot confirmed in an earlier boot (or from birth) has not passed THIS boot's check"
+    );
+    let mut said = String::new();
+    assert_eq!(
+        o.decide(true, &mut |_, _| None, &mut said),
+        Decision::Confirmed,
+        "{said}"
+    );
+    assert_eq!(o.state().unwrap().health, Said::Passed);
+}
+
+/// A candidate is on trial and not decided; the verdict follows the decision and the trial follows the block (a confirmation ends it).
+#[test]
+fn a_candidate_is_on_trial_until_a_pass_confirms_it() {
     let mut o = Owner::new();
     told(&mut o, candidate_b());
     assert_eq!(
         o.state(),
         Ok(Reported {
             slot: Some(Slot::B),
-            health: Said::NotDecided
+            health: Said::NotDecided,
+            on_trial: true
         })
     );
     let mut said = String::new();
@@ -291,26 +315,90 @@ fn a_booted_slot_is_not_decided_until_a_health_verdict_confirms_it() {
         o.state(),
         Ok(Reported {
             slot: Some(Slot::B),
-            health: Said::Confirmed
+            health: Said::Passed,
+            on_trial: false
         })
     );
 }
 
-/// A block whose slot is marked failed answers *failed*; a block that cannot be booted gives no state at all (the refusal, not a guess).
+/// **A failure is final for the boot** (criterion 14): a pass that arrives after it does not clear it -- whether `service-manager` restarts and sends again,
+/// or anything else does. Both orders over each way a failure is decided.
 #[test]
-fn a_failed_slot_says_failed_and_a_refused_block_says_nothing() {
+fn a_failed_verdict_followed_by_a_passed_one_is_still_failed() {
+    // A candidate: the failure is a rollback (recorded, here: the disk answers nothing, so it is "not recorded" -- still a failure).
     let mut o = Owner::new();
     told(&mut o, candidate_b());
     let mut said = String::new();
-    // The candidate fails its health check: it is marked failed, and the machine would roll back.
     let _ = o.decide(false, &mut |_, _| None, &mut said);
-    let r = o.state().expect("a block is held");
-    assert_ne!(
-        r.health,
-        Said::Confirmed,
-        "a failed health check never confirms"
+    assert_eq!(o.state().unwrap().health, Said::Failed, "{said}");
+    let _ = o.decide(true, &mut |_, _| None, &mut said);
+    assert_eq!(
+        o.state().unwrap().health,
+        Said::Failed,
+        "a later pass cleared a failure: {said}"
     );
+    // The last confirmed slot failing (no fallback): the block is unchanged, so a later pass IS accepted by the block -- and still must not clear the verdict.
+    let mut n = Owner::new();
+    told(&mut n, block(3));
+    assert_eq!(
+        n.decide(false, &mut |_, _| None, &mut said),
+        Decision::NoFallback
+    );
+    assert_eq!(n.state().unwrap().health, Said::Failed);
+    let _ = n.decide(true, &mut |_, _| None, &mut said);
+    assert_eq!(
+        n.state().unwrap().health,
+        Said::Failed,
+        "a pass cleared a no-fallback failure: {said}"
+    );
+}
 
+/// A verdict that is **held** or **refused** decides nothing: the answer stays *not decided*.
+#[test]
+fn a_held_or_refused_verdict_sets_nothing() {
+    let mut said = String::new();
+    // Held: no block yet.
+    let mut early = Owner::new();
+    assert_eq!(
+        early.decide(false, &mut |_, _| None, &mut said),
+        Decision::Held
+    );
+    told(&mut early, block(3));
+    assert_eq!(
+        early.state().unwrap().health,
+        Said::NotDecided,
+        "a held verdict was recorded before it was applied"
+    );
+    // Refused: the block that cannot boot gives no state, and a verdict to it decides nothing.
+    let mut empty = BootControlBlock::new(1);
+    empty.active_slot = SlotId::B as u8;
+    empty.seal();
+    let mut refused = Owner::new();
+    let (reply, _) = send(&mut refused, INIT, BootHandover::Created(empty));
+    assert_eq!(reply, tags::BOOT_HANDOVER_ACCEPTED);
+    assert!(matches!(
+        refused.decide(true, &mut |_, _| None, &mut said),
+        Decision::Refused(_)
+    ));
+    assert!(refused.state().is_err());
+}
+
+/// The verdict is not in the block: a new owner over the same bytes starts at *not decided*, however the last boot ended.
+#[test]
+fn the_verdict_is_not_stored_in_the_block() {
+    let mut first = Owner::new();
+    told(&mut first, candidate_b());
+    let mut said = String::new();
+    let _ = first.decide(true, &mut |_, _| None, &mut said);
+    let held = *first.block().unwrap();
+    let mut second = Owner::new();
+    told(&mut second, held);
+    assert_eq!(second.state().unwrap().health, Said::NotDecided);
+}
+
+/// A block that cannot be booted gives no state at all (the refusal, not a guess).
+#[test]
+fn a_refused_block_says_nothing() {
     let mut empty = BootControlBlock::new(1);
     empty.active_slot = SlotId::B as u8; // holds no image
     empty.seal();

@@ -21,13 +21,15 @@ expected_markers = [
     # RFC-0.57-007 D6: what the display says of this DEGRADED store, in both presentations. The `semantic` and `semantic-braille` tiers
     # hold the words for a healthy one; these two sets differ in the status ("Degraded" / "Ok", ⠙⠑⠛⠗⠁⠙⠑⠙ / ⠕⠅) and in the store's own line, so a
     # display that said the same whatever the store was cannot satisfy both. The braille lines are hand-derived (see `semantic-braille.toml`).
+    # Amendment 2: a degraded store beside a PASSED verdict. The status stays Degraded -- the store's fact is not outvoted by the check's -- and the words say both.
     "[STATE][Degraded] Boot status",
-    "Store: DEGRADED, kept as found. Slot A in use, confirmed. This node does not verify the software it runs.",
+    "Store: degraded, kept as found. Slot A in use, health passed. This node does not verify the software it runs.",
+    "bootctl: state query: slot A, health passed",
     "proxy-braille: ⠙⠑⠛⠗⠁⠙⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎",
-    "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠠⠙⠠⠑⠠⠛⠠⠗⠠⠁⠠⠙⠠⠑⠠⠙⠂⠀⠅⠑⠏⠞⠀⠁⠎⠀⠋⠕⠥⠝⠙⠲",
-    "proxy-braille: ⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝⠀⠥⠎⠑⠂⠀⠉⠕⠝⠋⠊⠗⠍⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑",
+    "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠙⠑⠛⠗⠁⠙⠑⠙⠂⠀⠅⠑⠏⠞⠀⠁⠎⠀⠋⠕⠥⠝⠙⠲⠀⠠⠎⠇⠕⠞",
+    "proxy-braille: ⠠⠁⠀⠊⠝⠀⠥⠎⠑⠂⠀⠓⠑⠁⠇⠞⠓⠀⠏⠁⠎⠎⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑",
     "proxy-braille: ⠙⠕⠑⠎⠀⠝⠕⠞⠀⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲",
-    "proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠙",
+    "proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠑",
 ]
 extra_args       = []
 release_gated    = true

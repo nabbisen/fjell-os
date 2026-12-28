@@ -62,12 +62,17 @@ Fjell has no repair procedure for any other failure. This is how to keep the evi
 4. **Look for `bootctl: health passed; active slot confirmed`** in the serial log. A boot that reached its health target prints it.
    Without it, read the `bootctl:` lines for what was decided instead.
 
-**What the status display says, and what it does not.** Since RFC-0.57-007 the display (text and braille) holds one state, *Boot status*, and says only what this boot established:
-the store's verdict, and the slot and health that `bootctl` itself answered when `init` asked it (or that `bootctl` gave no answer, or that the boot stopped, and why).
-It always says *This node does not verify the software it runs.* A *Slot A in use, confirmed* line is `bootctl`'s record, and on a node's first boot that record starts as confirmed (see `bootctl:` lines);
-it is not a statement that a health check ran in this boot. Before 0.57 the display instead reported, on every boot and whatever state the node was in, results that nothing checked
-(*all manifests verified*, *Slot B confirmed after health target success*, *candidate bundle rejected as stale*, and a *Recovery action* nobody could carry out; erratum E-180);
-if you read an older node's log, ignore those lines. For the evidence itself use the `store:`, `boot-control:` and `bootctl:` lines.
+**What the status display says, and what it does not.** The display (text and braille) holds one state, *Boot status*. It says the store's verdict (`init`'s own), the slot
+in use, and **this boot's health check as `bootctl` decided it**: *health not decided yet*, *health passed* or *health failed*. A boot that passes shows two states, *Unknown* and
+then *Ok*, with an event between them; a failure is final for the boot, and a later pass does not clear it. When the boot stops, the display says so first. It always says
+*This node does not verify the software it runs.*
+
+**It does not show a failure after the boot report ends.** The last event of every completed boot, *Boot report complete*, says so: *A failure after this point is not shown here. The serial console has it.*
+A service that fails later, or a health check that fails after `init` has exited, is on the serial console (the `bootctl:` and `service-manager:` lines) and nowhere else. Read the log.
+
+Before 0.57 the display instead reported, on every boot and whatever state the node was in, results that nothing checked (*all manifests verified*, *Slot B confirmed after health target success*,
+*candidate bundle rejected as stale*, and a *Recovery action* nobody could carry out; erratum E-180); if you read an older node's log, ignore those lines. For the evidence itself use the
+`store:`, `boot-control:` and `bootctl:` lines.
 
 `cargo xtask trust-report` is not a diagnostic for a node. It describes the source tree it is run in.
 

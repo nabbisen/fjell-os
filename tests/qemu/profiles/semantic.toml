@@ -9,13 +9,16 @@ timeout_secs     = 60
 # `release_verified`, `rootfs_verified` and `policy_verified` all true, written in its source, and this profile *required* it, which held the false
 # statement in place. It is replaced in the tier by the *Boot status* lines, which carry what the boot established.
 #
-# THE BOOT STATUS MARKERS (a healthy store, on a blank disk):
-#   * `[STATE][Ok] Boot status` and the summary line -- the store was formatted (the store boot's own outcome), the slot in use is A and is
-#     confirmed (`bootctl`'s answer, asked of it), and the one sentence that nothing is verified. The summary is the whole of what is said, so
-#     the marker is the whole line.
-#   * `boot.software_verified = false` -- the fact beside it, in the structure, not only the prose.
-#   * `bootctl: state query: slot A, confirmed` -- what `bootctl` itself printed when it answered. The display's slot and `bootctl`'s are asserted in
-#     the same run, so a display that said "A" from a constant would still pass HERE; `boot-slot-b` is the tier where it cannot.
+# THE BOOT STATUS MARKERS (a healthy store, on a blank disk), RFC-0.57-007 Amendment 2:
+#   * TWO states, and the order between them (`expect_order`). First `[STATE][Unknown] Boot status`: the store was formatted (the store boot's own
+#     outcome), slot A is in use, and **this boot's health check has not decided** (`bootctl`'s answer, asked of it). Then `bootctl: health passed`. Then
+#     `[STATE][Ok] Boot status`, "health passed", and the event *Boot health decided* between them. The status is Ok only after the check passed: the
+#     slot's `confirmed` bit is true from a new block's birth and says nothing about this boot, which is the mistake the first version made.
+#   * the summary is the whole of what is said, so the marker is the whole line; `boot.software_verified = false` is the fact beside it.
+#   * `bootctl: state query: slot A, health not decided yet` and `... health passed` -- what `bootctl` itself printed when it answered. The display's slot and
+#     `bootctl`'s are asserted in the same run, so a display that said "A" from a constant would still pass HERE; `boot-control-running-b` is the tier
+#     where it cannot.
+#   * the last event of the boot, *Boot report complete*, says a later failure is not shown (A4).
 #   * the removed statements are not "forbidden" in this file: every tier's serial log is judged against `FORBIDDEN_EVERYWHERE` (crates/fjell-tools/
 #     src/qemu_run.rs), which is where a statement that must never come back is held, once, for all of them.
 #
@@ -28,25 +31,55 @@ timeout_secs     = 60
 # reader's unit tests.
 expected_markers = [
     "M5: semantic operations ready",
+    # RFC-0.57-007 Amendment 2 A3/A4, criterion 12: the display is NOT Ok before this boot's health check has decided, and is Ok after it passed -- in that
+    # order (`expect_order` below). The first version said *Ok, confirmed* at line 228 of a log whose check passed at line 353, because it asked for the
+    # slot's record, not the check. Two states, one event between them, and the last event of the boot.
+    "[STATE][Unknown] Boot status",
+    "Store: new, just formatted. Slot A in use, health not decided yet. This node does not verify the software it runs.",
+    "bootctl: state query: slot A, health not decided yet",
+    "bootctl: health passed; active slot confirmed",
+    "[EVENT][Important][Ok] Boot health decided",
+    "bootctl decided slot A passed its health check.",
     "[STATE][Ok] Boot status",
-    "Store: new, just formatted. Slot A in use, confirmed. This node does not verify the software it runs.",
+    "Store: new, just formatted. Slot A in use, health passed. This node does not verify the software it runs.",
+    "bootctl: state query: slot A, health passed",
     "boot.software_verified = false",
-    "bootctl: state query: slot A, confirmed",
+    "boot.slot_on_trial = false",
+    "[EVENT][Normal][Ok] Boot report complete",
+    "A failure after this point is not shown here. The serial console has it.",
     # This tier, not `semantic-braille`: that tier asserts exactly the committed sample vector, and a host test in `fjell-braille` holds it to that.
-    # RFC-0.57-007 D6: the *Boot status* state of a healthy blank-disk boot, the five lines below. HAND-DERIVED, as the six above are: each cell from
-    # the dot pattern the crate's rules give (`crates/fjell-braille/src/lib.rs`), by a script written from the rules and not from the renderer
-    # (review-request-0.57-007-evidence/braille_by_hand.py), then compared with what the renderer printed -- they agree. Read in order:
-    #   `ok: Boot status` -- status first, as a word (⠕⠅ o k, ⠒ colon, then a capital B: ⠠⠃);
-    #   the summary, wrapped at 40 cells: "Store: new, just formatted. Slot A in" / "use, confirmed. This node does not" / "verify the software it runs.";
-    #   `facts: 4` -- the number sign ⠼ and ⠙ (d = 4): store, slot, slot health, and that the software is not verified.
+    # The braille of both states, the event and the last event: HAND-DERIVED from the dot patterns (`review-request-0.57-007-evidence/braille_round2.py`, which
+    # uses `braille_by_hand.py`, written from the crate's rules and not from the renderer), then compared with what the renderer printed -- they agree.
+    # The state's lines: `unknown: Boot status`, the summary wrapped at 40 cells, `facts: 5` (store, slot, health, on trial, software verified).
+    # -- healthy-undecided
+    "proxy-braille: ⠥⠝⠅⠝⠕⠺⠝⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎",
+    "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠝⠑⠺⠂⠀⠚⠥⠎⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠲⠀⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝",
+    "proxy-braille: ⠥⠎⠑⠂⠀⠓⠑⠁⠇⠞⠓⠀⠝⠕⠞⠀⠙⠑⠉⠊⠙⠑⠙⠀⠽⠑⠞⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑",
+    "proxy-braille: ⠙⠕⠑⠎⠀⠝⠕⠞⠀⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲",
+    "proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠑",
+    # -- healthy-passed
     "proxy-braille: ⠕⠅⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎",
     "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠝⠑⠺⠂⠀⠚⠥⠎⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠲⠀⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝",
-    "proxy-braille: ⠥⠎⠑⠂⠀⠉⠕⠝⠋⠊⠗⠍⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑⠀⠙⠕⠑⠎⠀⠝⠕⠞",
+    "proxy-braille: ⠥⠎⠑⠂⠀⠓⠑⠁⠇⠞⠓⠀⠏⠁⠎⠎⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑⠀⠙⠕⠑⠎⠀⠝⠕⠞",
     "proxy-braille: ⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲",
-    "proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠙",
+    "proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠑",
+    # -- event-a-passed
+    "proxy-braille: ⠊⠍⠏⠕⠗⠞⠁⠝⠞⠀⠕⠅⠒⠀⠠⠃⠕⠕⠞⠀⠓⠑⠁⠇⠞⠓⠀⠙⠑⠉⠊⠙⠑⠙",
+    "proxy-braille: ⠃⠕⠕⠞⠉⠞⠇⠀⠙⠑⠉⠊⠙⠑⠙⠀⠎⠇⠕⠞⠀⠠⠁⠀⠏⠁⠎⠎⠑⠙⠀⠊⠞⠎",
+    "proxy-braille: ⠓⠑⠁⠇⠞⠓⠀⠉⠓⠑⠉⠅⠲",
+    # -- complete
+    "proxy-braille: ⠝⠕⠗⠍⠁⠇⠀⠕⠅⠒⠀⠠⠃⠕⠕⠞⠀⠗⠑⠏⠕⠗⠞⠀⠉⠕⠍⠏⠇⠑⠞⠑",
+    "proxy-braille: ⠠⠁⠀⠋⠁⠊⠇⠥⠗⠑⠀⠁⠋⠞⠑⠗⠀⠞⠓⠊⠎⠀⠏⠕⠊⠝⠞⠀⠊⠎⠀⠝⠕⠞⠀⠎⠓⠕⠺⠝",
+    "proxy-braille: ⠓⠑⠗⠑⠲⠀⠠⠞⠓⠑⠀⠎⠑⠗⠊⠁⠇⠀⠉⠕⠝⠎⠕⠇⠑⠀⠓⠁⠎⠀⠊⠞⠲",
     "[INTENT][Normal] sample-service demo intent",
     "proxy-text: action accepted",
     "proxy-text: action DENIED (capability not held)",
+]
+# RFC-0.57-007 Amendment 2 criterion 12: in this order -- not Ok, then the check passes, then Ok. Presence of the three would pass a display that said Ok first.
+expect_order = [
+    "[STATE][Unknown] Boot status",
+    "bootctl: health passed; active slot confirmed",
+    "[STATE][Ok] Boot status",
 ]
 # RFC-0.34-002 D5 (E-063): the marker is printed by storaged, once. Counted, so a
 # second writer is a failure, not a passing marker.

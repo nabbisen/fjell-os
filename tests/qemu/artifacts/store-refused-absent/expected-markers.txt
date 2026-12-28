@@ -2,7 +2,7 @@ init: presentation-absent test configuration; proxy-text not started
 NEG:STORE:UNRECOVERABLE_REFUSED:PASS
 M6: store UNREADABLE: not formatted, boot halted
 proxy-braille: ⠋⠁⠊⠇⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎
-proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠠⠥⠠⠝⠠⠗⠠⠑⠠⠁⠠⠙⠠⠁⠠⠃⠠⠇⠠⠑⠂⠀⠝⠕⠞
+proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠥⠝⠗⠑⠁⠙⠁⠃⠇⠑⠂⠀⠝⠕⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠂⠀⠃⠕⠕⠞
 M6: persistent store and upgrade foundation ready    [absent: no console line may contain this text]
 TEST:M7    [absent: no console line may contain this text]
 [STATE]    [absent: no console line may contain this text]

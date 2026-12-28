@@ -6,16 +6,25 @@
 
 pub mod restart;
 
-/// **What `bootctl` answers to `BOOT_PENDING_QUERY`** (RFC-0.57-007 D3): the slot the boot is running and whether `bootctl` has decided it is good.
+/// **What `bootctl` answers to `BOOT_PENDING_QUERY`** (RFC-0.57-007 D3, corrected by Amendment 2 A3): the slot the boot is running, **this boot's health
+/// verdict**, and whether the slot is still on trial.
+///
+/// The verdict is *not decided*, *passed* or *failed*, and it belongs to **one boot**: `bootctl` keeps it in memory, never in the boot-control block. It is
+/// **not** whether the slot is confirmed. A block starts with slot A confirmed, and a slot confirmed in an earlier boot stays so, so "confirmed" is true
+/// before any check has run; the first version of this reply carried it and the display said *Ok* at line 228 of a log whose health check passed at
+/// line 353, and kept *Ok* in a boot whose health check failed. A failure is final for the boot: no later pass clears it.
 ///
 /// The reply used to carry the state in the **label's high bits** (`BOOT_STATE_REPLY | state << 16`). No caller can read that: `sys_ipc_call4` masks
-/// a reply label to sixteen bits, so the question could be asked and never answered. The answer is in the **words** now, and this module is the
-/// one place that writes it and reads it, so the two ends cannot disagree.
+/// a reply label to sixteen bits, so the question could be asked and never answered. The answer is in the **words**, and this module is the one place
+/// that writes it and reads it, so the two ends cannot disagree.
 ///
 /// | word | meaning |
 /// |---|---|
-/// | `w0` | health: `0` not decided yet, `1` confirmed, `2` failed |
+/// | `w0` | verdict of this boot: `0` not decided yet, `1` passed, `2` failed |
 /// | `w1` | slot: `0` A, `1` B, `usize::MAX` none (the block's active slot is not a slot) |
+/// | `w2` | on trial: `0` no, `1` yes -- the slot is active and not confirmed, so a failure would roll it back |
+///
+/// [`decode`] refuses a value it does not know in any of the three.
 pub mod boot_state {
     use super::tags::BOOT_STATE_REPLY;
 
@@ -26,14 +35,14 @@ pub mod boot_state {
         B,
     }
 
-    /// What `bootctl` has decided about the running slot.
+    /// `bootctl`'s verdict **of this boot**.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum Health {
-        /// No health verdict has been applied to the slot yet: **not decided**, which is not a failure and not a pass.
+        /// No health verdict has been decided yet: not a failure and not a pass.
         NotDecided,
-        /// The slot passed its health check and `bootctl` confirmed it.
-        Confirmed,
-        /// The slot failed.
+        /// The boot met its health target and `bootctl` decided so.
+        Passed,
+        /// The boot failed its health check. **Final for the boot.**
         Failed,
     }
 
@@ -42,20 +51,24 @@ pub mod boot_state {
     pub struct Reported {
         pub slot: Option<Slot>,
         pub health: Health,
+        /// The slot is active and not confirmed: a failure would roll it back.
+        pub on_trial: bool,
     }
 
     const HEALTH_NOT_DECIDED: usize = 0;
-    const HEALTH_CONFIRMED: usize = 1;
+    const HEALTH_PASSED: usize = 1;
     const HEALTH_FAILED: usize = 2;
     const SLOT_A: usize = 0;
     const SLOT_B: usize = 1;
     const NO_SLOT: usize = usize::MAX;
+    const TRIAL_NO: usize = 0;
+    const TRIAL_YES: usize = 1;
 
     /// The reply's words. The label is [`BOOT_STATE_REPLY`], always.
     pub fn encode(r: Reported) -> [usize; 4] {
         let health = match r.health {
             Health::NotDecided => HEALTH_NOT_DECIDED,
-            Health::Confirmed => HEALTH_CONFIRMED,
+            Health::Passed => HEALTH_PASSED,
             Health::Failed => HEALTH_FAILED,
         };
         let slot = match r.slot {
@@ -63,7 +76,8 @@ pub mod boot_state {
             Some(Slot::B) => SLOT_B,
             None => NO_SLOT,
         };
-        [health, slot, 0, 0]
+        let trial = if r.on_trial { TRIAL_YES } else { TRIAL_NO };
+        [health, slot, trial, 0]
     }
 
     /// What a reply says, or `None` if it is not a state reply or says something this reader does not know. A caller that gets `None` has **no** answer
@@ -74,7 +88,7 @@ pub mod boot_state {
         }
         let health = match words[0] {
             HEALTH_NOT_DECIDED => Health::NotDecided,
-            HEALTH_CONFIRMED => Health::Confirmed,
+            HEALTH_PASSED => Health::Passed,
             HEALTH_FAILED => Health::Failed,
             _ => return None,
         };
@@ -84,7 +98,16 @@ pub mod boot_state {
             NO_SLOT => None,
             _ => return None,
         };
-        Some(Reported { slot, health })
+        let on_trial = match words[2] {
+            TRIAL_NO => false,
+            TRIAL_YES => true,
+            _ => return None,
+        };
+        Some(Reported {
+            slot,
+            health,
+            on_trial,
+        })
     }
 
     #[cfg(test)]
@@ -94,9 +117,15 @@ pub mod boot_state {
         #[test]
         fn every_answer_reads_back_as_it_was_written() {
             for slot in [Some(Slot::A), Some(Slot::B), None] {
-                for health in [Health::NotDecided, Health::Confirmed, Health::Failed] {
-                    let r = Reported { slot, health };
-                    assert_eq!(decode(BOOT_STATE_REPLY, encode(r)), Some(r));
+                for health in [Health::NotDecided, Health::Passed, Health::Failed] {
+                    for on_trial in [false, true] {
+                        let r = Reported {
+                            slot,
+                            health,
+                            on_trial,
+                        };
+                        assert_eq!(decode(BOOT_STATE_REPLY, encode(r)), Some(r));
+                    }
                 }
             }
         }
@@ -105,7 +134,8 @@ pub mod boot_state {
         fn a_reply_that_is_not_a_state_or_not_understood_is_no_answer() {
             let ok = encode(Reported {
                 slot: Some(Slot::A),
-                health: Health::Confirmed,
+                health: Health::Passed,
+                on_trial: true,
             });
             assert!(decode(BOOT_STATE_REPLY, ok).is_some());
             assert_eq!(decode(usize::MAX, ok), None, "the refusal label");
@@ -113,9 +143,14 @@ pub mod boot_state {
             assert_eq!(
                 decode(BOOT_STATE_REPLY, [3, 0, 0, 0]),
                 None,
-                "unknown health"
+                "unknown verdict"
             );
             assert_eq!(decode(BOOT_STATE_REPLY, [0, 2, 0, 0]), None, "unknown slot");
+            assert_eq!(
+                decode(BOOT_STATE_REPLY, [0, 0, 2, 0]),
+                None,
+                "unknown trial value"
+            );
         }
     }
 }

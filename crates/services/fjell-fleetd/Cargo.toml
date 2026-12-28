@@ -17,8 +17,3 @@ fjell-syscall          = { path = "../../fjell-syscall" }
 fjell-cap              = { path = "../../fjell-cap" }
 fjell-abi              = { path = "../../fjell-abi" }
 fjell-service-api      = { path = "../../fjell-service-api" }
-fjell-fleet-format     = { path = "../../formats/fjell-fleet-format" }
-fjell-remote-diag-format = { path = "../../formats/fjell-remote-diag-format" }
-fjell-policy-format    = { path = "../../formats/fjell-policy-format" }
-fjell-identity-format  = { path = "../../formats/fjell-identity-format" }
-fjell-measure-format   = { path = "../../formats/fjell-measure-format" }

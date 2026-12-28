@@ -38,6 +38,25 @@ expected_markers = [
     "init: svc-fault spawned and registered as required",
     "bootctl: health passed; active slot confirmed",
     "bootctl: health FAILED on the last confirmed slot; no fallback, not resetting",
+    # RFC-0.57-007 Amendment 2 A3/A4, criterion 13: **the last word of the display is *failed*, in both presentations.** `bootctl` passed this boot's check
+    # (above) and then the faulted required service failed it: a failure is final for the boot, so the verdict `bootctl` answers is *failed*, and `init`
+    # waits for that answer in this test-only branch (a bounded count of asks; not a longer timeout) before it publishes. The first version kept saying
+    # *Ok, confirmed* here, because it asked for the slot's record -- which is true of the last confirmed slot whatever happens to it.
+    "bootctl: state query: slot A, health failed",
+    "[EVENT][Critical][Failed] Boot health decided",
+    "bootctl decided slot A failed its health check.",
+    "[STATE][Failed] Boot status",
+    "Store: new, just formatted. Slot A in use, health failed. This node does not verify the software it runs.",
+    "[EVENT][Normal][Ok] Boot report complete",
+    # Braille, hand-derived (`review-request-0.57-007-evidence/braille_round2.py`): the failed state and its event.
+    "proxy-braille: ⠋⠁⠊⠇⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎",
+    "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠝⠑⠺⠂⠀⠚⠥⠎⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠲⠀⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝",
+    "proxy-braille: ⠥⠎⠑⠂⠀⠓⠑⠁⠇⠞⠓⠀⠋⠁⠊⠇⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑⠀⠙⠕⠑⠎⠀⠝⠕⠞",
+    "proxy-braille: ⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲",
+    "proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠑",
+    "proxy-braille: ⠉⠗⠊⠞⠊⠉⠁⠇⠀⠋⠁⠊⠇⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠓⠑⠁⠇⠞⠓⠀⠙⠑⠉⠊⠙⠑⠙",
+    "proxy-braille: ⠃⠕⠕⠞⠉⠞⠇⠀⠙⠑⠉⠊⠙⠑⠙⠀⠎⠇⠕⠞⠀⠠⠁⠀⠋⠁⠊⠇⠑⠙⠀⠊⠞⠎",
+    "proxy-braille: ⠓⠑⠁⠇⠞⠓⠀⠉⠓⠑⠉⠅⠲",
     # RFC-0.34-002 R7: what a person reads on the console. svc-fault writes a line
     # longer than the 160-byte buffer and then dies mid-line.
     "a[cont]",
@@ -74,6 +93,16 @@ expect_steady = [
 ]
 expect_observed = [
     "bootctl: health FAILED on the last confirmed slot; no fallback, not resetting => service-manager: not restarting image 22 => service-manager: restarted image 22 as task ",
+]
+# Not decided, then the check fails, then Failed -- and the display's LAST word, in text and in braille, is Failed (a state published twice is judged by its last).
+expect_order = [
+    "[STATE][Unknown] Boot status",
+    "bootctl: health FAILED on the last confirmed slot; no fallback, not resetting",
+    "[STATE][Failed] Boot status",
+]
+expect_last = [
+    "Boot status => [STATE][Failed] Boot status",
+    "⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎ => proxy-braille: ⠋⠁⠊⠇⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎",
 ]
 expect_absent = [
     "(refusal 3",

@@ -214,6 +214,27 @@ fn check_rollback_rejects_metadata_inconsistency() {
     );
 }
 
+/// The sequence `upgraded` used to print on every boot, about records it made up -- install release 1, move forward to 2, then be offered 1 again -- held
+/// here, where it is a test and not a statement about a node (RFC-0.57-007 Amendment 2 A5).
+#[test]
+fn a_release_sequence_installs_advances_and_refuses_the_old_one() {
+    let mut floor = 0u64;
+    // First install: counter 1 against a floor of 0.
+    assert_eq!(check_rollback(floor, 1, 0), RollbackCheckResult::Allowed);
+    floor = advance_min_counter(floor, 1);
+    assert_eq!(floor, 1);
+    // Forward: counter 2.
+    assert_eq!(check_rollback(floor, 2, 0), RollbackCheckResult::Allowed);
+    floor = advance_min_counter(floor, 2);
+    assert_eq!(floor, 2);
+    // The old release is offered again: refused, and the floor says why.
+    assert_eq!(
+        check_rollback(floor, 1, 0),
+        RollbackCheckResult::Rejected { min_counter: 2 }
+    );
+    assert_eq!(floor, 2, "a refusal does not move the floor");
+}
+
 #[test]
 fn advance_min_counter_takes_maximum() {
     assert_eq!(advance_min_counter(58, 63), 63);

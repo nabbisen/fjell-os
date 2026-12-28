@@ -55,16 +55,22 @@ fn call_storaged(label: usize, words: [usize; 4]) -> Option<(usize, [usize; 4])>
     fjell_syscall::sys_ipc_call4(SLOT_STORAGED, label, words).ok()
 }
 
-/// The state in words, for the console line: `slot A, not decided yet`.
+/// The state in words, for the console line: `slot A, health not decided yet`, `slot B, health passed (on trial)`.
 fn state_sentence(r: Reported) -> &'static str {
-    match (r.slot, r.health) {
-        (Some(Slot::A), Health::NotDecided) => "slot A, not decided yet",
-        (Some(Slot::A), Health::Confirmed) => "slot A, confirmed",
-        (Some(Slot::A), Health::Failed) => "slot A, failed",
-        (Some(Slot::B), Health::NotDecided) => "slot B, not decided yet",
-        (Some(Slot::B), Health::Confirmed) => "slot B, confirmed",
-        (Some(Slot::B), Health::Failed) => "slot B, failed",
-        (None, _) => "no slot, failed",
+    match (r.slot, r.health, r.on_trial) {
+        (Some(Slot::A), Health::NotDecided, false) => "slot A, health not decided yet",
+        (Some(Slot::A), Health::NotDecided, true) => "slot A, health not decided yet, on trial",
+        (Some(Slot::A), Health::Passed, false) => "slot A, health passed",
+        (Some(Slot::A), Health::Passed, true) => "slot A, health passed, on trial",
+        (Some(Slot::A), Health::Failed, false) => "slot A, health failed",
+        (Some(Slot::A), Health::Failed, true) => "slot A, health failed, on trial",
+        (Some(Slot::B), Health::NotDecided, false) => "slot B, health not decided yet",
+        (Some(Slot::B), Health::NotDecided, true) => "slot B, health not decided yet, on trial",
+        (Some(Slot::B), Health::Passed, false) => "slot B, health passed",
+        (Some(Slot::B), Health::Passed, true) => "slot B, health passed, on trial",
+        (Some(Slot::B), Health::Failed, false) => "slot B, health failed",
+        (Some(Slot::B), Health::Failed, true) => "slot B, health failed, on trial",
+        (None, _, _) => "no slot, health failed",
     }
 }
 

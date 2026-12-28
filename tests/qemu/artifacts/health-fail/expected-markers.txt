@@ -4,6 +4,20 @@ init: health-fail trigger received; spawning svc-fault
 init: svc-fault spawned and registered as required
 bootctl: health passed; active slot confirmed
 bootctl: health FAILED on the last confirmed slot; no fallback, not resetting
+bootctl: state query: slot A, health failed
+[EVENT][Critical][Failed] Boot health decided
+bootctl decided slot A failed its health check.
+[STATE][Failed] Boot status
+Store: new, just formatted. Slot A in use, health failed. This node does not verify the software it runs.
+[EVENT][Normal][Ok] Boot report complete
+proxy-braille: ⠋⠁⠊⠇⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎
+proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠝⠑⠺⠂⠀⠚⠥⠎⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠲⠀⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝
+proxy-braille: ⠥⠎⠑⠂⠀⠓⠑⠁⠇⠞⠓⠀⠋⠁⠊⠇⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑⠀⠙⠕⠑⠎⠀⠝⠕⠞
+proxy-braille: ⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲
+proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠑
+proxy-braille: ⠉⠗⠊⠞⠊⠉⠁⠇⠀⠋⠁⠊⠇⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠓⠑⠁⠇⠞⠓⠀⠙⠑⠉⠊⠙⠑⠙
+proxy-braille: ⠃⠕⠕⠞⠉⠞⠇⠀⠙⠑⠉⠊⠙⠑⠙⠀⠎⠇⠕⠞⠀⠠⠁⠀⠋⠁⠊⠇⠑⠙⠀⠊⠞⠎
+proxy-braille: ⠓⠑⠁⠇⠞⠓⠀⠉⠓⠑⠉⠅⠲
 a[cont]
 [cont]TAIL-END
 svc-fault: last words before the fault[cut]
@@ -21,3 +35,8 @@ bootctl: health FAILED on the last confirmed slot; no fallback, not resetting =>
 (refusal 4    [absent: no console line may contain this text]
 (refusal 5    [absent: no console line may contain this text]
 kernel: bounded spawn by => allocator free frames     [steady: at least two such lines, the number after the second text equal in every one]
+[STATE][Unknown] Boot status    [order: number 1 of 3, on a line after the previous one]
+bootctl: health FAILED on the last confirmed slot; no fallback, not resetting    [order: number 2 of 3, on a line after the previous one]
+[STATE][Failed] Boot status    [order: number 3 of 3, on a line after the previous one]
+Boot status => [STATE][Failed] Boot status    [last: the last line ending with the first text contains the second]
+⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎ => proxy-braille: ⠋⠁⠊⠇⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎    [last: the last line ending with the first text contains the second]

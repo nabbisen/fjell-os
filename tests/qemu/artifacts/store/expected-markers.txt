@@ -4,9 +4,10 @@ NEG:STORE:VALID_PREFIX_RECOVERED:PASS
 M6: existing store kept: DEGRADED
 M6: persistent store and upgrade foundation ready
 [STATE][Degraded] Boot status
-Store: DEGRADED, kept as found. Slot A in use, confirmed. This node does not verify the software it runs.
+Store: degraded, kept as found. Slot A in use, health passed. This node does not verify the software it runs.
+bootctl: state query: slot A, health passed
 proxy-braille: ⠙⠑⠛⠗⠁⠙⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎
-proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠠⠙⠠⠑⠠⠛⠠⠗⠠⠁⠠⠙⠠⠑⠠⠙⠂⠀⠅⠑⠏⠞⠀⠁⠎⠀⠋⠕⠥⠝⠙⠲
-proxy-braille: ⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝⠀⠥⠎⠑⠂⠀⠉⠕⠝⠋⠊⠗⠍⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑
+proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠙⠑⠛⠗⠁⠙⠑⠙⠂⠀⠅⠑⠏⠞⠀⠁⠎⠀⠋⠕⠥⠝⠙⠲⠀⠠⠎⠇⠕⠞
+proxy-braille: ⠠⠁⠀⠊⠝⠀⠥⠎⠑⠂⠀⠓⠑⠁⠇⠞⠓⠀⠏⠁⠎⠎⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑
 proxy-braille: ⠙⠕⠑⠎⠀⠝⠕⠞⠀⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲
-proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠙
+proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠑

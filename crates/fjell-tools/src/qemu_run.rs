@@ -196,6 +196,15 @@ pub struct Profile {
     /// free-frame count is **equal at cycle 1 and cycle N** -- a leak per cycle moves it, and no tag, count or retained figure the
     /// kernel prints about itself could say so. See [`judge_steady`]. Empty for every other profile.
     pub expect_steady: Vec<String>,
+    /// RFC-0.57-007 Amendment 2 criterion 12: **markers that must appear in this order**. Each is looked for on a line **after** the line where the previous
+    /// one was found, so a tier can say *the display was not Ok, then `bootctl` decided, then the display was Ok* and not only that all three were printed
+    /// somewhere. Presence alone passed a display that said *Ok* at line 228 of a log whose check passed at line 353. See [`judge_order`]. Empty for every
+    /// other profile.
+    pub expect_order: Vec<String>,
+    /// RFC-0.57-007 Amendment 2 criterion 13: `"<line ends with> => <the last such line contains>"`. **The last line that ends with the first text must contain
+    /// the second.** A state that is published more than once is judged by its last word: the display's last *Boot status* is the one a person is left with.
+    /// See [`judge_last`]. Empty for every other profile.
+    pub expect_last: Vec<String>,
 }
 
 impl Profile {
@@ -241,6 +250,8 @@ impl Profile {
             expect_equal: vec![],
             expect_absent: vec![],
             expect_steady: vec![],
+            expect_order: vec![],
+            expect_last: vec![],
         }
     }
 }
@@ -355,6 +366,18 @@ pub const FORBIDDEN_EVERYWHERE: &[&str] = &[
     "M8: verification results appended",
     "M8: verification-result placeholder append FAILED",
     "upgraded: boot confirmation simulated",
+    // RFC-0.57-007 Amendment 2 A5: self-tests about records the service had just made up, printed on every boot. The rules are host tests.
+    "upgraded: release 1 confirmed",
+    "upgraded: release 2 confirmed",
+    "upgraded: rollback correctly rejected",
+    "upgraded: anti-rollback confirmed",
+    "fleetd: roster_digest verified",
+    "fleetd: fleet policy verified",
+    "fleetd: rollout plan advance verified",
+    "fleetd: fleet action verified",
+    "fleetd: remote diag format verified",
+    "fleetd: policy bundle verified",
+    "fleetd: all v0.8 format self-checks passed",
     // what the presentations were told
     "Verified boot status",
     "all manifests verified",
@@ -371,6 +394,11 @@ pub const FORBIDDEN_EVERYWHERE: &[&str] = &[
     "Recovery status",
     "recovery target available",
     "Recovery action available",
+    // RFC-0.57-007 Amendment 2 A3: the display says what this boot's health check decided, never that the slot "is confirmed" -- a record that is true from a new
+    // block's birth. The first version of the state said it before any check had run, and kept saying it after one failed.
+    "Slot A in use, confirmed",
+    "Slot B in use, confirmed",
+    "bootctl confirmed slot",
 ];
 
 /// Judge a whole log against [`FORBIDDEN_EVERYWHERE`]: the first line that carries any of them is the error.
@@ -816,6 +844,18 @@ pub fn run_profile(p: &Profile) -> ExitCode {
             "\n{spec}    [steady: at least two such lines, the number after the second text equal in every one]"
         ));
     }
+    for (n, m) in p.expect_order.iter().enumerate() {
+        expected_text.push_str(&format!(
+            "\n{m}    [order: number {} of {}, on a line after the previous one]",
+            n + 1,
+            p.expect_order.len()
+        ));
+    }
+    for spec in &p.expect_last {
+        expected_text.push_str(&format!(
+            "\n{spec}    [last: the last line ending with the first text contains the second]"
+        ));
+    }
     for spec in &p.expect_scoped {
         expected_text.push_str(&format!(
             "\n{spec}    [scoped: every such record names its task (or null) and carries a tick]"
@@ -899,6 +939,8 @@ pub fn run_profile(p: &Profile) -> ExitCode {
         && p.expect_equal.is_empty()
         && p.expect_absent.is_empty()
         && p.expect_steady.is_empty()
+        && p.expect_order.is_empty()
+        && p.expect_last.is_empty()
     {
         art.write_summary(
             "result-summary.txt",
@@ -1163,6 +1205,36 @@ pub fn run_profile(p: &Profile) -> ExitCode {
             }
         }
         let _ = fs::write(run_dir.join("steady.txt"), record);
+    }
+    // RFC-0.57-007 Amendment 2: the order things were said in, and what a repeated state said last.
+    if !p.expect_order.is_empty() || !p.expect_last.is_empty() {
+        let text = String::from_utf8_lossy(&combined);
+        let mut record = String::new();
+        match judge_order(&text, &p.expect_order) {
+            Ok(note) => {
+                println!("[xtask] order: {note} ✓");
+                record.push_str(&format!("order: {note}\n"));
+            }
+            Err(why) => {
+                eprintln!("[xtask] order check FAILED — {why}");
+                record.push_str(&format!("order: FAILED {why}\n"));
+                all_ok = false;
+            }
+        }
+        for spec in &p.expect_last {
+            match judge_last(&text, spec) {
+                Ok(note) => {
+                    println!("[xtask] last: `{spec}`: {note} ✓");
+                    record.push_str(&format!("last: {spec}: {note}\n"));
+                }
+                Err(why) => {
+                    eprintln!("[xtask] last-word check FAILED — {why}");
+                    record.push_str(&format!("last: {spec}: FAILED {why}\n"));
+                    all_ok = false;
+                }
+            }
+        }
+        let _ = fs::write(run_dir.join("order-and-last.txt"), record);
     }
     // RFC-0.41-001: what a test did must reach the trail (in time), and the trail
     // must account for a burst it overflowed.
@@ -1529,6 +1601,8 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
     let mut expect_equal_v: Vec<String> = Vec::new();
     let mut expect_absent_v: Vec<String> = Vec::new();
     let mut expect_steady_v: Vec<String> = Vec::new();
+    let mut expect_order_v: Vec<String> = Vec::new();
+    let mut expect_last_v: Vec<String> = Vec::new();
 
     let mut lines = src.lines().enumerate().peekable();
     while let Some((idx, raw)) = lines.next() {
@@ -1625,6 +1699,8 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
             "expect_equal" => expect_equal_v = array_items(&path, k, idx, v)?,
             "expect_absent" => expect_absent_v = array_items(&path, k, idx, v)?,
             "expect_steady" => expect_steady_v = array_items(&path, k, idx, v)?,
+            "expect_order" => expect_order_v = array_items(&path, k, idx, v)?,
+            "expect_last" => expect_last_v = array_items(&path, k, idx, v)?,
             _ => {} // forward-compatibility: ignore unknown keys
         }
     }
@@ -1734,6 +1810,8 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
         expect_equal: expect_equal_v,
         expect_absent: expect_absent_v,
         expect_steady: expect_steady_v,
+        expect_order: expect_order_v,
+        expect_last: expect_last_v,
     })
 }
 
@@ -1796,6 +1874,87 @@ pub fn judge_steady(text: &str, spec: &str) -> Result<String, String> {
         Some((_, v)) if n >= 2 => Ok(format!("{n} lines, every one {v}")),
         _ => Err(format!(
             "fewer than two lines contain `{a}` ({n} found): one line is not a comparison, and a run that never produced them has shown nothing"
+        )),
+    }
+}
+
+/// RFC-0.57-007 Amendment 2 criterion 12: the `expect_order` judge. **Each marker is found on a line after the line of the one before it**; the first is
+/// found from the top. `Err` names the marker that was not found after its predecessor, and the line the predecessor was found on, which is the evidence:
+/// *printed, but before it should have been* is a different failure from *never printed*, and the message says which.
+pub fn judge_order(text: &str, markers: &[String]) -> Result<String, String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut from = 0usize;
+    let mut at: Vec<usize> = Vec::new();
+    for m in markers {
+        if m.trim().is_empty() {
+            return Err("bad expect_order: a marker must be non-empty".to_string());
+        }
+        match lines
+            .iter()
+            .enumerate()
+            .skip(from)
+            .find(|(_, l)| l.contains(m.as_str()))
+        {
+            Some((i, _)) => {
+                at.push(i + 1);
+                from = i + 1;
+            }
+            None => {
+                let earlier = lines
+                    .iter()
+                    .position(|l| l.contains(m.as_str()))
+                    .map(|i| i + 1);
+                return Err(match (earlier, at.last()) {
+                    (Some(e), Some(prev)) => format!(
+                        "`{m}` is printed at line {e}, which is not after line {prev} where the marker before it was found: the order is wrong"
+                    ),
+                    _ => format!("`{m}` is not printed after line {from}"),
+                });
+            }
+        }
+    }
+    Ok(format!(
+        "{} markers in order, at lines {}",
+        markers.len(),
+        at.iter()
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    ))
+}
+
+/// RFC-0.57-007 Amendment 2 criterion 13: the `expect_last` judge. `spec` is `"<A> => <B>"`: **of the lines that end with `A`, the last must contain `B`**,
+/// and there must be at least one. A display that publishes its state twice is judged by what it said last.
+pub fn judge_last(text: &str, spec: &str) -> Result<String, String> {
+    let Some((a, b)) = spec.split_once(" => ") else {
+        return Err(format!(
+            "bad expect_last `{spec}`: expected `<line ends with> => <the last such line contains>`"
+        ));
+    };
+    if a.trim().is_empty() || b.trim().is_empty() {
+        return Err(format!(
+            "bad expect_last `{spec}`: both sides must be non-empty"
+        ));
+    }
+    let mut last: Option<(usize, &str)> = None;
+    let mut n = 0usize;
+    for (i, line) in text.lines().enumerate() {
+        if line.trim_end().ends_with(a) {
+            last = Some((i + 1, line));
+            n += 1;
+        }
+    }
+    match last {
+        None => Err(format!(
+            "no line ends with `{a}`: a run that never said it has shown nothing"
+        )),
+        Some((l, line)) if line.contains(b) => Ok(format!(
+            "{n} line(s) end with it; the last, line {l}, reads `{}`",
+            line.trim()
+        )),
+        Some((l, line)) => Err(format!(
+            "the last line ending with `{a}` is line {l}, `{}`, and it does not contain `{b}`",
+            line.trim()
         )),
     }
 }
@@ -2794,6 +2953,75 @@ mod discover_tests {
                 "{bad}"
             );
         }
+    }
+
+    // ── RFC-0.57-007 Amendment 2: expect_order and expect_last ──────────────────
+
+    const LOG: &str = "a: first\n[STATE][Unknown] Boot status\nbootctl: health passed\n[STATE][Ok] Boot status\nTEST:M7:PASS\n";
+
+    fn v(a: &[&str]) -> Vec<String> {
+        a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn judge_order_accepts_the_right_order_and_names_the_lines() {
+        let n = judge_order(
+            LOG,
+            &v(&[
+                "[STATE][Unknown] Boot status",
+                "bootctl: health passed",
+                "[STATE][Ok] Boot status",
+            ]),
+        )
+        .unwrap();
+        assert!(n.contains("lines 2, 3, 4"), "{n}");
+    }
+
+    /// The failure it exists for: all three printed, in the wrong order (the display said Ok before the check).
+    #[test]
+    fn judge_order_refuses_all_present_but_in_the_wrong_order() {
+        let wrong = "[STATE][Ok] Boot status\nbootctl: health passed\n";
+        let e = judge_order(
+            wrong,
+            &v(&["[STATE][Unknown] Boot status", "bootctl: health passed"]),
+        )
+        .unwrap_err();
+        assert!(e.contains("not printed"), "{e}");
+        let swapped = "bootctl: health passed\n[STATE][Unknown] Boot status\n";
+        let e = judge_order(
+            swapped,
+            &v(&["[STATE][Unknown] Boot status", "bootctl: health passed"]),
+        )
+        .unwrap_err();
+        assert!(e.contains("the order is wrong"), "{e}");
+    }
+
+    #[test]
+    fn judge_order_refuses_an_empty_marker() {
+        assert!(judge_order(LOG, &v(&[" "])).is_err());
+    }
+
+    #[test]
+    fn judge_last_is_judged_by_the_last_line_and_nothing_earlier() {
+        let spec = "Boot status => [STATE][Ok] Boot status";
+        assert!(judge_last(LOG, spec).is_ok());
+        // An earlier Ok does not save a display whose last word is Failed.
+        let log = "[STATE][Ok] Boot status\n[STATE][Failed] Boot status\n";
+        let e = judge_last(log, spec).unwrap_err();
+        assert!(e.contains("[STATE][Failed] Boot status"), "{e}");
+        // An earlier Failed does not damn a display whose last word is Ok.
+        assert!(
+            judge_last(
+                "[STATE][Failed] Boot status\n[STATE][Ok] Boot status\n",
+                spec
+            )
+            .is_ok()
+        );
+        assert!(
+            judge_last("nothing here\n", spec).is_err(),
+            "no line at all is not a pass"
+        );
+        assert!(judge_last(LOG, "no separator").is_err());
     }
 
     // ── RFC-0.51-001 N1: expect_steady ────────────────────────────────────────
