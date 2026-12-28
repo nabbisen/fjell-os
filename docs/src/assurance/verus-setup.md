@@ -36,7 +36,7 @@ installed the same retired prover as the block above, so `verus-check` refused w
 
 ```sh
 cargo xtask verus-check --all-pilot         # all three pilot targets
-cargo xtask verus-check --release-required  # capability + lease only (Gate 10)
+cargo xtask verus-check --release-required  # all three targets since 0.57 (Gate 10)
 cargo xtask verus-check capability          # one target
 cargo xtask verus-check --candidate         # prover/solver upgrade re-run only: certifies nothing
 ```

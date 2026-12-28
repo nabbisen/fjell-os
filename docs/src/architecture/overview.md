@@ -62,7 +62,7 @@ include a Trust Report assembled from these records.
 3. Unsafe-site and MMIO-ordering audits (zero-gap gates)
 4. Reproducible-build gate (SHA-256, two-build comparison)
 5. QEMU smoke (m7, m8 + feature profiles) and negative tests
-6. Verus formal proofs (release-required for capability and lease)
+6. Verus formal proofs (release-required for capability, lease and boot-control)
 
 `cargo xtask test-all` runs tiers 1–5 locally; `cargo xtask
 release-rehearsal` runs the full release gate matrix including the proofs.

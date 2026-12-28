@@ -54,10 +54,16 @@ is atomic on reboot.
 
 ## 4. Verifiable boot chain (external contract)
 
-The boot control mirror selection (`select_bcb_mirror`) is machine-checked in
-Verus (boot-control target: total and deterministic, 7 obligations) — a
-pilot-tier proof, not release-gated but demonstrating the boot decision logic is
-verifiable. The measurement chain (`fjell-measuredd`) and attestation
+The decision the boot makes over the two boot-control copies (`decide_bcb`, which
+`select_bcb_sectors` calls) and the write-back that follows are machine-checked in
+Verus (boot-control target, 13 obligations): a new block only when both copies are
+damaged, the higher generation wins and A the tie, no write over a copy this version
+does not understand or could not read, the generation refused at the top of its
+range, and a write-back stopped or torn at any point leaves a usable copy from any
+state it can leave. **It is release-gated**: a failing proof blocks a release
+(RFC-0.57-006, on the owner's ruling of 2026-12-27). It does not cover the
+checksum or byte layout (property tests do), nor a write that lands after it was
+refused. The measurement chain (`fjell-measuredd`) and attestation
 (`fjell-attestd`) provide the integrity evidence that verification consumes.
 
 ## 5. As-built scope limits & gaps

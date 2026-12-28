@@ -2,9 +2,11 @@
 #
 # tier:              2 = pilot-required (touched-module gate), 3 = release-critical
 # release_required:  whether a failing proof blocks a release tag
-#                    (tier-3 targets promoted to true at v0.18.0 per RFC-v0.18-001;
-#                    boot-control stays pilot-required. Release-required targets
-#                    must be PROVED by Verus for a release — CONFORMANCE-ONLY blocks.)
+#                    (capability and lease were promoted to true at v0.18.0 per RFC-v0.18-001;
+#                    boot-control at 0.57 per RFC-0.57-006 D6, on the owner's ruling of 2026-12-27.
+#                    Release-required targets must be PROVED by Verus for a release --
+#                    CONFORMANCE-ONLY blocks.)
+#                    The only values are `true` and `false`: anything else is refused (D5).
 # rust_conformance:  the host-testable bridge that runs in ordinary `cargo test`
 
 [[target]]
@@ -28,8 +30,8 @@ maps_to          = "crates/fjell-kernel/src/lease/mod.rs + crates/fjell-abi/src/
 [[target]]
 name             = "boot-control"
 proof            = "verification/verus/boot-control/boot_decision.rs"
-tier             = 2
-release_required = false
+tier             = 3
+release_required = true   # promoted 0.57 (RFC-0.57-006 D6); review record: v0.57-boot-control-promotion.md
 rust_conformance = "crates/formats/fjell-upgrade-format/tests/mirror_conformance.rs"
 conformance_cmd  = "cargo test -p fjell-upgrade-format --test mirror_conformance"
 maps_to          = "crates/formats/fjell-upgrade-format/src/lib.rs::decide_bcb + crates/formats/fjell-upgrade-format/src/lib.rs::BcbSectorFault::other_copy + crates/formats/fjell-upgrade-format/src/boot_state.rs::raise_generation + crates/services/fjell-bootctl/src/write_back.rs::write_back"

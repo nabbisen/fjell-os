@@ -102,7 +102,7 @@ all, so it never reaches the kernel.
 | FR-KRN-005 Scheduling | Cooperative single-hart scheduler with task state | `task/` scheduler |
 | FR-KRN-006 Power-state coupling | Power telemetry surfaced via `powerd`; kernel idle path | `platform/`, `fjell-powerd` (skeleton) |
 | FR-KRN-007 Hardware protection | Sv39 memory protection; PMP/IOMMU integration point | `arch/`, `mm/` |
-| NFR-VER-003 Simple state transitions | Capability/lease/IPC/boot transitions kept explicit and verifiable | Verus targets (capability, lease) |
+| NFR-VER-003 Simple state transitions | Capability/lease/IPC/boot transitions kept explicit and verifiable | Verus targets (capability, lease; boot-control for the boot decision) |
 | NFR-PERF-003 Lightweight boot | Minimal components loaded at boot | `boot.rs`, minimal init set |
 
 ## 5. Error model

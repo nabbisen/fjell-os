@@ -160,6 +160,7 @@
   - [Architect Review — v0.18.3 Verus Layer — Decisions Record](./assurance/proofs/review-records/v0.18-architect-review-decisions.md)
   - [Proof-Review Re-Run — Verus prover upgrade (v0.21.3)](./assurance/proofs/review-records/v0.21.3-prover-upgrade.md)
   - [Proof-Review Re-Run — Verus prover upgrade (0.42)](./assurance/proofs/review-records/v0.42-prover-upgrade.md)
+  - [Proof Review Record — boot-control promoted to release-required (0.57)](./assurance/proofs/review-records/v0.57-boot-control-promotion.md)
   - [Verus Adoption Risk Register](./assurance/proofs/appendices/A-risk-register.md)
   - [Verus Adoption Anti-Patterns](./assurance/proofs/appendices/B-anti-patterns.md)
   - [Glossary Additions](./assurance/proofs/appendices/C-glossary-additions.md)

@@ -121,9 +121,9 @@ to `release_required = true` at v0.18.0 (RFC-v0.18-001): for those two
 targets, `cargo xtask verus-check --release-required` — and therefore Gate
 10 of `release-rehearsal` — **fails** on `CONFORMANCE-ONLY`, exactly as it
 would on a proof error. A gate that cannot run is not a passing gate
-(RFC-v0.21.3-002). Only `boot-control` remains pilot-only
-(`release_required = false`), where conformance-only is a real, non-blocking
-outcome. Ordinary `cargo build` / `cargo test` never need Verus — only
+(RFC-v0.21.3-002). Since 0.57 (RFC-0.57-006) **all three targets** are
+release-required, so there is no target left for which conformance-only is a
+non-blocking outcome. Ordinary `cargo build` / `cargo test` never need Verus — only
 cutting a release does.
 
 ## The previous pin's hand-unpack recipe is gone

@@ -41,7 +41,7 @@ prover pinned in `TOOLCHAIN.lock`. `cargo xtask verus-count` prints the number o
 items, each figure beside its definition. The Rust conformance and property tests also run
 in ordinary `cargo test`; they are evidence and not proof.
 
-Current gate levels: `capability` and `lease` are
-`release_required = true` (promoted v0.18.0, RFC-v0.18-001); `boot-control`
-is `release_required = false` (tier 2 / pilot-required; its promotion is
-RFC-0.57-006, on the owner's ruling of 2026-12-27).
+Current gate levels: all three targets are `release_required = true` (tier 3):
+`capability` and `lease` since v0.18.0 (RFC-v0.18-001), `boot-control` since 0.57
+(RFC-0.57-006 D6, on the owner's ruling of 2026-12-27; record:
+`docs/src/assurance/proofs/review-records/v0.57-boot-control-promotion.md`).

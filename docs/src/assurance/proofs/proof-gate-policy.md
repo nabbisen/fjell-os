@@ -19,6 +19,7 @@ This policy governs how proofs enter CI without slowing ordinary work.
 | v0.17.0 | All pilot targets **Experimental** (conformance-only in CI until the Verus toolchain is pinned). |
 | v0.17.1 | Pilot-required for touched target modules. |
 | v0.18.0 | Tier-3 targets (capability, lease) promoted to **Release-required** (RFC-v0.18-001). boot-control stays pilot-required. |
+| 0.57 | boot-control promoted to **Release-required** (RFC-0.57-006 D6), once its proof was of the decision the boot makes; by a stated exception to the two-milestone criterion (record: [`v0.57-boot-control-promotion.md`](./review-records/v0.57-boot-control-promotion.md)). |
 
 ## Promotion criteria
 
@@ -65,19 +66,12 @@ Demotion of a release-required target requires architect approval.
 
 ## Current state
 
-Three pilot targets configured (`verification/verus/verus-targets.toml`):
-capability and lease are **Release-required** (tier 3, promoted v0.18.0);
-boot-control gate status (normalized per architect review v0.19 M-01):
-  boot-control: tier = 2 / current gate level = pilot-required / release_required = false /
-  promotion scheduled after the next development cycle (architect D5), which did
-  not happen. The owner ruled on 2026-12-27 that this proof blocks a release;
-  RFC-0.57-006 carries it out, once the proof covers the decision a boot makes.
-All targets are machine-checked
-(20 verified, 0 errors as of v0.18.1) under the pinned toolchain
-(`verification/verus/TOOLCHAIN.lock`). **CI does not currently record them:** the
-`ci-verus` job installs a retired prover, `verus-check` refuses it, and the job
-still shows green (**E-174**, open, tracked by RFC-0.57-006). The release gate (`release-rehearsal` Gate 10) enforces the
-two release-required proofs.
+Three targets configured (`verification/verus/verus-targets.toml`), **all Release-required**:
+capability and lease (tier 3, promoted v0.18.0) and boot-control (tier 3, promoted 0.57, RFC-0.57-006 D6, on the
+owner's ruling of 2026-12-27). All are machine-checked (8, 11 and 13 verified, 0 errors; `TOOLCHAIN.lock [result]`) under the pinned
+toolchain (`verification/verus/TOOLCHAIN.lock`). The release gate (`release-rehearsal` Gate 10) enforces all three. CI's `ci-verus` job
+records them per push under the prover the lock pins, and is red when any is not proved; **it recorded nothing from 0.43.0 to 0.56.0**
+(it installed a retired prover, `verus-check` refused it, and the job showed green: **E-174**, closed by RFC-0.57-006).
 
 ## Promotion ledger
 
@@ -94,7 +88,8 @@ releases/milestone tags" — is tracked here. Promotion to
 
 **Promotion executed at v0.18.0 (RFC-v0.18-001):** the tier-3 targets
 `capability` and `lease` are now `release_required = true`. `boot-control`
-(tier 2) remains Experimental. For a release-required target the gate is
+(tier 2) remained Experimental until 0.57 (RFC-0.57-006), when its proof became one of the decision the boot makes and it was promoted by a
+recorded exception (the table above). For a release-required target the gate is
 strict — `CONFORMANCE-ONLY` (prover absent) blocks `--release-required`, so a
 release cannot be cut for these targets without a passing Verus run
 (`TOOLCHAIN.lock`). Demotion remains available with architect sign-off.
