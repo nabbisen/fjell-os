@@ -1689,6 +1689,6 @@ mod count_tests {
             |p: &str| named_obligation_ids(&std::fs::read_to_string(root.join(p)).unwrap()).len();
         assert_eq!(n("capability/rights_lattice.rs"), 0);
         assert_eq!(n("lease/lease_epoch.rs"), 12);
-        assert_eq!(n("boot-control/mirror_selection.rs"), 5);
+        assert_eq!(n("boot-control/boot_decision.rs"), 11);
     }
 }
