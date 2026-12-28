@@ -125,19 +125,15 @@ cargo xtask fleet-demo deploy
 
 ---
 
-## Demonstrating a rollback
+## What the demo does not do: roll back
 
-The following scenario exercises RFC-v0.9-004 §5.3 (RolledBack lifecycle):
-
-```bash
-# After `cargo xtask fleet-demo up`:
-# 1. Observe node-c enter RolledBack state by injecting a
-#    BUNDLE_HEALTH:FAILED marker (see docs/dev/modes.md for --trace).
-# 2. The coordinator logs BUNDLE.ROLLBACK_TRIGGERED.
-# 3. `cargo xtask fleet-demo verify` still passes (rollback is confirmed).
-```
-
-Full rollback testing lands in v0.13 (RFC-v0.13-004).
+The demo fleet does not roll a bundle back, and no step above can make it. The bundle lifecycle has a `RolledBack` state, and
+`fjell-bundle-format` holds the rule that `Running` may move to it, in a host test; no node prints a rollback line, and nothing injects a
+health failure into a running node. An earlier version of this page told the reader to observe `node-c` roll back by injecting a
+`BUNDLE_HEALTH:FAILED` marker and to look for a `BUNDLE.ROLLBACK_TRIGGERED` line from the coordinator. Nothing in the tree prints either.
+What a node does on a health failure is in
+[Boot & Upgrade](../external-design/boot-upgrade.md), and what is not built is in
+[v1.0 Known Limitations](../releasing/v1-limitations.md).
 
 ---
 

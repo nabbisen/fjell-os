@@ -214,15 +214,17 @@ for and the slot answered about is the running candidate.
 
 ## Category: UPGRADE
 
-**Enforcement status:** Testable at v0.1.2.  
-Signature rejection is part of the M7 / M8 verification path.
+**Enforcement status:** the four markers below are emitted and asserted by the `upgrade` profile
+(`tests/qemu/profiles/upgrade.toml`). **They do not exercise an update.** No node can be updated: nothing writes a second system image and
+no slot has an image (row 42 of [v1.0 Known Limitations](../releasing/v1-limitations.md)). Each marker is a refusal by one service of one
+message that `neg-test` sends it, and the description says which.
 
-| Marker | Description | v0.1.x testable |
+| Marker | What is refused | v0.1.x testable |
 |---|---|---|
-| `NEG:UPGRADE:UNSIGNED_RELEASE_REJECTED:PASS` | unsigned release bundle rejects | Yes |
-| `NEG:UPGRADE:INVALID_SIGNATURE_REJECTED:PASS` | tampered signature rejects | Yes |
-| `NEG:UPGRADE:ACTIVE_SLOT_WRITE_REJECTED:PASS` | writing to the active slot rejects | Yes |
-| `NEG:UPGRADE:HEALTH_FAILURE_NOT_CONFIRMED:PASS` | unhealthy system does not confirm active slot | Yes |
+| `NEG:UPGRADE:UNSIGNED_RELEASE_REJECTED:PASS` | `verifyd` answers `VERIFY_FAIL` to a verify request whose signature word is `0` | Yes |
+| `NEG:UPGRADE:INVALID_SIGNATURE_REJECTED:PASS` | `verifyd` answers `VERIFY_FAIL` to a verify request with a non-zero signature word that does not verify | Yes |
+| `NEG:UPGRADE:ACTIVE_SLOT_WRITE_REJECTED:PASS` | `bootctl` refuses to set the *active* slot as the candidate; no image is written, the block's candidate-set is what is refused | Yes |
+| `NEG:UPGRADE:HEALTH_FAILURE_NOT_CONFIRMED:PASS` | on a health failure of the last confirmed slot `bootctl` does not confirm and does not reset, because there is no other slot to fall back to | Yes |
 
 ---
 

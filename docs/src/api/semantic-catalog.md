@@ -7,6 +7,8 @@ Regenerate with `cargo xtask toolkit regenerate`.*
 
 ## UPDATE domain (tags 0x0100–0x01FF)
 
+**No service emits any of these today.** The typed emitters are called by tests, and `proxy-text` knows three of the tags as critical; no node stages a bundle, so none of the *When* cells below happens on a node (E-178). The column says what a tag means, not that it occurs.
+
 | Tag | Symbol | Typed emitter | When |
 |-----|--------|---------------|------|
 | 0x0100 | UPDATE.STAGING_STARTED | `emit_update_staging_started` | Bundle enters staging pipeline |

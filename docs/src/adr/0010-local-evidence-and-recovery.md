@@ -78,3 +78,7 @@ to: "this firmware and kernel have not been tampered with."
 - RFC 039 (Safe User Copy + Real Audit Drain, v0.2)
 - RFC 041 (Persistent Evidence Hardening, v0.2)
 - RFC 044 (Evidence Export Audit, v0.1.3)
+
+> **Note, 0.57 (RFC-0.57-002, E-178).** *"Local recovery (rollback, re-verify) works correctly"* is, for rollback, a statement about the
+> boot-control block's rule, which host tests hold. On a node nothing stages a second slot, so a rollback that changes what runs cannot
+> happen ([v1.0 Known Limitations](../releasing/v1-limitations.md), row 42). *Re-verify* was not examined in this pass.

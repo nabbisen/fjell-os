@@ -39,9 +39,19 @@ hard-codes presentation logic.
 
 ## Recoverable system
 
-Updates are atomic A/B image swaps.  Configurations are declarative TOML
-checked before application.  A failed update or bad configuration never
-produces a unbootable system; the previous state is always reachable.
+**The design** is that an update is an A/B image swap, that configurations are
+declarative TOML checked before application, and that a failed update falls back
+to the last confirmed slot.
+
+**What is built** is the boot-control block that holds the two slots and the rule
+for moving between them (its handling of interrupted writes is proved), and the
+signing and checking of bundles on the host. **What is not built** is the swap:
+nothing on a node writes a second system image or starts the kernel from a slot,
+so no update can be applied and no fallback can happen
+([v1.0 Known Limitations](../releasing/v1-limitations.md), row 42). The previous
+state is not always reachable either: a node whose state store the boot cannot
+read halts rather than start over, and returns to service only on a disk it may
+format ([Operator Recovery Guide](../operations/recovery-guide.md), §3.8).
 
 ---
 

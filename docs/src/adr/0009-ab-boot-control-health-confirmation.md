@@ -282,6 +282,15 @@ but not enforced at the kernel level; `upgraded` is a stub.
 > may be failing). A candidate must not be staged on a node that cannot record
 > what becomes of it; nothing stages one today, so no code holds that yet.
 
+> **Note, 0.57 (RFC-0.57-002, E-178).** **The *upgraded service* section above describes an intention, not a service.**
+> `fjell-upgraded` does not stage a release image to the inactive slot, and it never has. It runs three
+> `ReleaseMetadata::dev` records through the anti-rollback rule in memory, asks `secure-transportd` for an update index that never
+> comes, and exits. No region of the disk holds an image, the emulator is handed one kernel with `-kernel`, and nothing chooses between
+> two. So the *Upgrade state machine*'s `Staging`, `Staged` and `CandidateBoot` are states of the block that `bootctl` can be driven
+> through by tests, and no node reaches them by an update. What the notes above say `bootctl` does with the block stands; what they
+> leave unsaid is that nothing delivers it a second image to decide about
+> ([v1.0 Known Limitations](../releasing/v1-limitations.md), row 42).
+
 ## Security Boundary Impact
 
 Boot-control write must require a capability (v0.2: RFC 031 + RFC 038). At v0.1.x the barrier is policy-level only.
