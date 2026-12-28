@@ -1,5 +1,7 @@
 # Fjell OS v0.1 — Audit / Snapshot / Semantic Evidence Export Audit
 
+**Status:** Historical — an audit of evidence export as it stood at v0.1.x (published as v0.1.3, 2026-05), an input to RFC 041. The current statement is the [Audit & Observability](../external-design/audit-observability.md) external design.
+
 **Version:** v0.1.3.  
 **Produced by:** RFC 044 (also known as RFC-v0.1.x-008).  
 **Input contract to:** RFC 041 (Persistent Evidence Hardening, v0.2).

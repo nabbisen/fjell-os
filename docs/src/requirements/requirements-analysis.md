@@ -1,5 +1,7 @@
 # Fjell OS — Requirements Analysis (Discovery)
 
+**Status:** Historical — a structured summary of the project's original discovery dialogue (first committed to the book on 2026-07-30): the problems it identified and the reasoning that led to the value proposition. It states no requirement; the requirements are in [Requirements Definition](./requirements-definition.md).
+
 The original is a discovery dialogue;
 this is a structured summary of its substance — the problems it identified and
 the reasoning that led to Fjell's value proposition. The normative requirements

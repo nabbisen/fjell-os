@@ -1,5 +1,7 @@
 # The Instrument Audit's Undisposed Findings — a decision brief
 
+**Status:** Historical — a decision brief written on 2026-09-08, after the 0.28.0 cut, for the owner's choice of the next milestone's theme. The findings it lists are tracked in [`rfcs/ERRATA.md`](https://github.com/nabbisen/fjell-os/blob/main/rfcs/ERRATA.md), which is the current statement; the plan is in [`ROADMAP.md`](https://github.com/nabbisen/fjell-os/blob/main/ROADMAP.md).
+
 **Author:** architect
 **Date:** 2026-09-08, after the `0.28.0` cut
 **For:** the owner, setting the next milestone's theme

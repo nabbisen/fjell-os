@@ -1,5 +1,7 @@
 # Instrument Audit — Close-Out and Disposition
 
+**Status:** Historical — the disposition of the instrument audit of RFC-0.24-001, dated 2026-08-03. What it left open is tracked in [`rfcs/ERRATA.md`](https://github.com/nabbisen/fjell-os/blob/main/rfcs/ERRATA.md), which is the current statement.
+
 **Governing RFC:** [RFC-0.24-001](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-0.24-001-instrument-audit.md)
 **Register:** [instrument-audit.md](./instrument-audit.md) — the authoritative
 row-level record; this document disposes of what it found.

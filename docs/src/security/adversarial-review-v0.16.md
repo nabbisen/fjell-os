@@ -1,5 +1,7 @@
 # Adversarial Review — v0.16 Validation Closure
 
+**Status:** Historical — the adversarial review of the threat model and the v1.0 non-goals made at v0.16 (2026-05), which closed E-007 and E-009. The current statements are the [Threat Model v1.0](./threat-model-v1.md) and [v1.0 Non-Goals](../releasing/v1-non-goals.md).
+
 **Scope:** threat model (`docs/src/security/threat-model-v1.md`) and v1.0
 non-goals (`docs/src/releasing/v1-non-goals.md`).
 **Purpose:** close errata E-007 and E-009 — both documents shipped without

@@ -1,5 +1,7 @@
 # Fjell OS v0.1 — Capability / Lease Enforcement Audit
 
+**Status:** Historical — an audit of capability and lease enforcement as it stood at v0.1.0 / v0.1.2 (published as v0.1.3, 2026-05), an input to the v0.2 RFC set. The current statement is the [Capability & Lease](../external-design/capability-lease.md) external design.
+
 **Version:** v0.1.3.  
 **Produced by:** RFC 029 (also known as RFC-v0.1.x-006).  
 **Input contract to:** v0.2 RFC set (primarily RFC 031, 033, 034).

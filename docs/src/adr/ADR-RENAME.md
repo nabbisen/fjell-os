@@ -1,5 +1,7 @@
 # ADR Rename / Migration Note (RFC 045)
 
+**Status:** Historical — records how the ADR file names changed at v0.1.4 (RFC 045), kept so that old citations can be followed. The decisions as they stand are indexed in [Architecture Decisions](./README.md).
+
 This file records the mapping from old ADR filenames (v0.1.0–v0.1.3)
 to the mandated set (v0.1.4). It exists so that any external citations
 can be updated.

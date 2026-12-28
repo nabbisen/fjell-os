@@ -1,5 +1,7 @@
 # Instrument Audit Register
 
+**Status:** Historical — the row-level register of the instrument audit of RFC-0.24-001, as it stood when the audit closed at 0.24 (2026-08). Findings it calls open are tracked in [`rfcs/ERRATA.md`](https://github.com/nabbisen/fjell-os/blob/main/rfcs/ERRATA.md), which is the current statement of them; its [close-out](./instrument-audit-closeout.md) disposes of what it found.
+
 **Governing RFC:** [RFC-0.24-001](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-0.24-001-instrument-audit.md)
 **Handoff:** [implementation-handoff.md](https://github.com/nabbisen/fjell-os/blob/main/rfcs/handoffs/RFC-0.24-001-instrument-audit/implementation-handoff.md)
 **Close-out and disposition:** [instrument-audit-closeout.md](./instrument-audit-closeout.md)

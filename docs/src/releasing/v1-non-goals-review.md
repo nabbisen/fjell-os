@@ -1,5 +1,7 @@
 # v1.0 Non-Goals — Adversarial Review
 
+**Status:** Historical — the adversarial review of the v1.0 non-goals required by RFC-v0.15-005, made before v0.15.0 landed (2026-05). The current statement is [v1.0 Non-Goals](./v1-non-goals.md).
+
 *Required by RFC-v0.15-005 §3. The following non-goals were challenged
 and the challenges were reviewed before landing v0.15.0.*
 
