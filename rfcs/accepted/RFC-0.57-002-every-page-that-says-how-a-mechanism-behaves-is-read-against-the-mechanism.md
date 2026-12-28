@@ -173,3 +173,24 @@ and it would have caught it. It does not check that the command does what the pa
 9. E-178 and E-179 are closed: no page outside `docs/src/history/` says that a node can be updated, or shows a command that does not exist.
 10. One command renamed in a page makes the second subcheck RED, naming the page, the line and the command. A list of commands it cannot
     read from the source is RED, not a pass.
+
+## Amendment 2 — 2026-12-28, by the architect, at the round 1 review
+
+**The workaround D1 kept.** D1 lets a page be set aside as *not claim-bearing* with a reason, and the reason is written in a list. A reader of the
+page never sees that list. Round 1 set aside twenty pages outside `history/` and `adr/superseded/` because they record a past moment, and nineteen of
+them do not say so. `releasing/v1.0-release-notes.md` was among the pages set aside, as *"a record of that release"*. It says that
+Fjell OS v1.0.0 **is** the first supported release. There has been no such release.
+
+**A1 — three verdicts, not two:** `claim-bearing`, `record`, and `index or template`.
+
+**A2 — a record says on its own page that it is one**, in a `**Status:**` line near the top, under the rule `historical-status-lines` already applies to
+two directories. The verdict list decides which other pages it applies to, and `page-stamps` holds it. A page is therefore either read against the tree, or tells
+its reader that it was not, or states nothing.
+
+**A3 — a stamp cannot name a milestone that is not due.** One form, `MAJOR.MINOR`, and not later than the milestone that follows the newest release. A mistyped
+later one would never be counted as old.
+
+**Acceptance criteria added:**
+
+11. Every page verdicted `record` carries the status line. Removing it from one makes `page-stamps` RED, naming the page.
+12. A stamp with a patch number, or one later than the milestone after the newest release, is RED, each with its own message.

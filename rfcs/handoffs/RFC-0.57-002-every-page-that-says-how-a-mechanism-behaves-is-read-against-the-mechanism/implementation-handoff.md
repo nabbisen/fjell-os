@@ -21,7 +21,7 @@ behaves has been read against that thing, corrected where it was wrong, and says
 **This is reading, and no gate can tell whether it was done.** So the evidence is what makes it reviewable: for each page, what
 you compared it with. *No finding* with nothing named beside it is not a result, and I will send it back.
 
-**Read §10 before you start.** It was added on 2026-12-28, after the first version of this handoff, and changes round 2.
+**Read §10 and §11 before round 2.** Both were added on 2026-12-28. **Round 1 is accepted; §11 is what it changes, and it comes first.**
 
 Measured on the commit before this handoff (trust your own count): 182 Markdown files under `docs/src`, `SUMMARY.md` included.
 
@@ -136,3 +136,36 @@ and you will find those edits in the tree. **If you had already started, take th
    claim itself too: *update*, *upgrade*, *slot*, *fall back*, *staged*.
 5. `identity/v1-direction.md` lists eight *permanent invariants* in the present tense. Do not edit that list. Tell me, for each one,
    what the tree holds today. What to do about it is a question for the owner.
+
+## §11 Round 1: accepted, with changes that come first in round 2
+
+The verdict list agrees with the tree, the check is red for the 120 unread pages and for nothing else, and the old audit moved whole. Take the current
+`main`. **Make these changes in their own commits, before any page is read.** They are reviewed with round 2.
+
+**1. The RFC's Amendment 2** (read it there): three verdicts, a status line on every record, and one form of stamp with an upper bound. Use one
+function for the status-line rule, shared with `historical-status-lines`. A status line you add says what the page records, when, and where the
+current statement is, if there is one. **Add the line and change nothing else on the page.** On `instrument-audit.md` it also says that findings the page calls open are
+tracked in `rfcs/ERRATA.md`.
+
+**2. Four verdicts change to `claim-bearing`:**
+
+| Page | Why |
+|---|---|
+| `README.md` | The first page of the book. It says what Fjell is, and sends the reader to a section, *Getting Started*, that does not exist |
+| `assurance/proofs/appendices/A-risk-register.md` | It states rules in the present tense: *"do not gate ordinary PRs"*, *"start with optional CI"*. CI now proves every push |
+| `assurance/proofs/appendices/B-anti-patterns.md` | Rules again. You were in doubt, and doubt means claim-bearing |
+| `assurance/proofs/appendices/C-glossary-additions.md` | It defines what a tier and a proof gate are, which the proof policy also does |
+
+**3. `releasing/v1.0-release-notes.md` moves to `docs/src/history/`** and becomes a `record`. Its status line says that it is a draft for a release that was
+never made, that v1.0 is not in view, and that `v1-limitations.md` is the current statement. Its title in `SUMMARY.md` says *draft, never released*.
+
+**4. The other exclusions stand**, `instrument-audit.md` included. With a status line it is what you took it for.
+
+**Rulings on your §5:** (1) one form, `MAJOR.MINOR`. (2) Column 0, outside a fence: right. (3) The list's own path as a constant: right, that is what I meant.
+(4) The two new pages get stamps in round 3: right. (5) Understood, and it is why records now say so themselves. (6) Your plan for round 2 is right; the command check goes into
+`--all` when it lands. The visible text of the `ERRATA.md` link stays as it is.
+
+**Mutations to add:** a record without its status line; a stamp with a patch number; a stamp one milestone too late; and as a control that must stay green, a stamp naming the
+milestone being made now.
+
+**`git commit` takes everything that is staged.** Before each commit, look at `git diff --cached --stat`, and run the checks on what will be committed.
