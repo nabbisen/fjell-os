@@ -10,11 +10,13 @@
 //! 1. **Capability inventory** — per-service cap-kinds declared in
 //!    CapManifests (RFC v0.9-002) and what the broker grants.
 //! 2. **Lease inventory** — lease kinds and revocation paths
-//!    asserted by the SDK (currently structural; runtime data in v0.11).
+//!    asserted by the SDK (a structural survey: usage sites).
 //! 3. **Measurement chain** — bundle digests and anti-rollback
 //!    metadata for each service binary.
-//! 4. **Semantic catalog binding** — catalog version, owner crates,
-//!    schema digest, total entries.
+//! 4. **Semantic catalog binding** — catalog version and length read from the
+//!    catalog's own constants, the digest of its schema, and whether the committed
+//!    schema file is what the encoder writes. **A figure that cannot be read fails
+//!    the command** (RFC-0.57-007 D7): it is never printed as `0` or `unknown`.
 //! 5. **Unsafe inventory** — total sites, by category, missing count.
 //! 6. **CI evidence** — test counts, gate verdicts from the most
 //!    recent `test-all` run that covers this tree's tier set.
@@ -40,7 +42,14 @@ pub fn cmd_trust_report(args: &[String]) -> ExitCode {
         .unwrap_or("releases/trust-report.txt");
 
     println!("[trust-report] collecting sections …");
-    let report = build_report(dry_run);
+    let report = match build_report(dry_run) {
+        Ok(r) => r,
+        Err(why) => {
+            // Nothing is written: a report with a hole in it is not a report (RFC-0.57-007 D7).
+            eprintln!("[trust-report] FAILED, nothing written: {why}");
+            return ExitCode::FAILURE;
+        }
+    };
 
     if dry_run {
         print!("{}", report);
@@ -110,7 +119,12 @@ fn cmd_verify(args: &[String]) -> ExitCode {
 
 // ── Report assembly ───────────────────────────────────────────────────────────
 
-fn build_report(dry_run: bool) -> String {
+fn build_report(dry_run: bool) -> Result<String, String> {
+    build_report_in(Path::new("."), dry_run)
+}
+
+/// The report for the repository at `root` (the working directory when run by `cargo xtask`). `Err` when a figure it states cannot be read.
+fn build_report_in(root: &Path, dry_run: bool) -> Result<String, String> {
     let mut r = String::new();
 
     let ts = report_timestamp();
@@ -136,11 +150,11 @@ fn build_report(dry_run: bool) -> String {
     r.push_str(&section_1_capability_inventory());
     r.push_str(&section_2_lease_inventory());
     r.push_str(&section_3_measurement_chain());
-    r.push_str(&section_4_catalog_binding());
+    r.push_str(&section_4_catalog_binding(root)?);
     r.push_str(&section_5_unsafe_inventory());
     r.push_str(&section_6_ci_evidence());
 
-    r
+    Ok(r)
 }
 
 // ── Section 1: Capability inventory ──────────────────────────────────────────
@@ -154,8 +168,7 @@ fn section_1_capability_inventory() -> String {
     // Collect CapManifest files from the workspace
     let manifests = find_cap_manifests(Path::new("."));
     if manifests.is_empty() {
-        s.push_str("  No cap-manifest.toml files found in workspace.\n");
-        s.push_str("  (Runtime cap grants will appear here in v0.11.)\n\n");
+        s.push_str("  No cap-manifest.toml files found in workspace.\n\n");
     } else {
         s.push_str(&format!("  {} cap-manifest(s) found:\n\n", manifests.len()));
         for m in &manifests {
@@ -212,7 +225,7 @@ fn section_2_lease_inventory() -> String {
     let epoch_sites = count_pattern_in_workspace("LeaseEpoch");
     s.push_str(&format!("  LeaseId usage sites   : {}\n", lease_sites));
     s.push_str(&format!("  LeaseEpoch usage sites: {}\n", epoch_sites));
-    s.push_str("  Runtime lease state   : (available from running fleet in v0.11)\n\n");
+    s.push('\n');
     s
 }
 
@@ -248,54 +261,82 @@ fn section_3_measurement_chain() -> String {
     } else {
         s.push_str("  prebuilt/ not yet built — run `cargo xtask build` first.\n");
     }
-    s.push_str("  Bundle signatures: (available after v0.11 signing pipeline)\n\n");
+    s.push('\n');
     s
 }
 
 // ── Section 4: Semantic catalog binding ──────────────────────────────────────
 
-fn section_4_catalog_binding() -> String {
+/// §4. **Every figure is read from the thing it describes** (RFC-0.57-007 D7, E-181): the version and the length are the catalog crate's own constants,
+/// not the text of its source (which this section used to search for strings, finding none, and print `unknown` and `0`); the digest is of the text the
+/// encoder generates for the committed schema file, and `Frozen` is what comparing the two says. If the schema cannot be generated, or the committed
+/// file cannot be read, there is nothing true to print and the command fails.
+fn section_4_catalog_binding(root: &Path) -> Result<String, String> {
+    let (digest, drift) = catalog_schema(root)?;
+    Ok(catalog_block(
+        fjell_semantic_v1::CATALOG_V1_VERSION.major,
+        fjell_semantic_v1::CATALOG_V1_VERSION.minor,
+        fjell_semantic_v1::catalog_len(),
+        &digest,
+        &drift,
+    ))
+}
+
+const CATALOG_SCHEMA_ID: &str = "intent-v1";
+
+/// The digest of the schema text the encoder generates, and where the committed file differs from it (empty: it does not).
+fn catalog_schema(root: &Path) -> Result<(String, Vec<String>), String> {
+    use sha2::{Digest, Sha256};
+    let format = fjell_schema::registry::FORMATS
+        .iter()
+        .find(|f| f.id == CATALOG_SCHEMA_ID)
+        .ok_or_else(|| format!("the schema registry has no `{CATALOG_SCHEMA_ID}` format"))?;
+    let generated = fjell_schema::generate(format).map_err(|why| {
+        format!(
+            "the catalog's schema cannot be generated: {}",
+            why.join("; ")
+        )
+    })?;
+    let path = root.join(format.path);
+    let committed = fs::read_to_string(&path)
+        .map_err(|e| format!("cannot read the committed schema {}: {e}", path.display()))?;
+    let drift = fjell_schema::compare(&generated, &committed)
+        .into_iter()
+        .map(|d| d.to_string())
+        .collect();
+    let hex: String = Sha256::digest(generated.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    Ok((hex, drift))
+}
+
+/// The block as printed. Pure, so a test can read it for any inputs.
+fn catalog_block(major: u8, minor: u8, entries: usize, digest: &str, drift: &[String]) -> String {
     let mut s = String::new();
     s.push_str("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
     s.push_str("§4. SEMANTIC CATALOG BINDING\n");
     s.push_str("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n");
-
-    // Read the catalog version and entry count from source
-    let version = read_catalog_version();
-    let entry_count = count_catalog_entries();
-    s.push_str(&format!("  Catalog version : {}\n", version));
-    s.push_str(&format!("  Total entries   : {}\n", entry_count));
+    s.push_str(&format!("  Catalog version : {major}.{minor}\n"));
+    s.push_str(&format!("  Total entries   : {entries}\n"));
     s.push_str(&format!(
-        "  Schema digest   : (computed by fjell-semantic-toolkit)\n"
+        "  Schema digest   : sha256:{digest} (of the schema text the encoder generates)\n"
     ));
-    s.push_str(&format!("  Frozen          : yes (RFC v0.5-004)\n\n"));
+    if drift.is_empty() {
+        s.push_str(&format!(
+            "  Frozen          : yes -- the committed schema file is exactly what the encoder generates ({CATALOG_SCHEMA_ID}; the check `cargo xtask schema check` holds)\n\n"
+        ));
+    } else {
+        s.push_str(&format!(
+            "  Frozen          : NO -- the committed schema file differs from what the encoder generates ({} difference(s)):\n",
+            drift.len()
+        ));
+        for d in drift {
+            s.push_str(&format!("                    {d}\n"));
+        }
+        s.push('\n');
+    }
     s
-}
-
-fn read_catalog_version() -> String {
-    let path = "crates/fjell-semantic-v1/src/version.rs";
-    fs::read_to_string(path)
-        .ok()
-        .and_then(|s| {
-            s.lines()
-                .find(|l| l.contains("CATALOG_V1_VERSION"))
-                .and_then(|l| l.split('(').nth(1))
-                .and_then(|l| l.split(')').next())
-                .map(|v| v.trim().to_string())
-        })
-        .unwrap_or_else(|| "unknown".into())
-}
-
-fn count_catalog_entries() -> usize {
-    let path = "crates/fjell-semantic-v1/src/catalog.rs";
-    fs::read_to_string(path)
-        .ok()
-        .map(|s| {
-            s.lines()
-                .filter(|l| l.trim().starts_with("IntentEntry { tag:"))
-                .count()
-        })
-        .unwrap_or(0)
 }
 
 // ── Section 5: Unsafe inventory ───────────────────────────────────────────────
@@ -984,9 +1025,57 @@ fn report_timestamp() -> String {
 mod tests {
     use super::*;
 
+    /// The repository root, as `cargo xtask` has it as its working directory.
+    fn repo_root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    /// RFC-0.57-007 D7, acceptance criterion 5: the count in the report is the catalog's own length, and the version is its own -- neither `0` nor `unknown`.
+    #[test]
+    fn the_catalog_figures_are_the_catalogs_own() {
+        let r = build_report_in(&repo_root(), true).unwrap();
+        let n = fjell_semantic_v1::catalog_len();
+        assert!(n > 0);
+        assert!(r.contains(&format!("Total entries   : {n}\n")), "{r}");
+        assert!(!r.contains("Total entries   : 0"));
+        assert!(r.contains("Catalog version : 1.0\n"));
+        assert!(!r.contains("unknown\n  Total"));
+        assert_eq!(n, fjell_semantic_v1::catalog::CATALOG_V1.len());
+        assert!(r.contains("Schema digest   : sha256:"));
+        assert!(r.contains("Frozen          : yes"), "{r}");
+    }
+
+    /// A figure that cannot be read fails the report, with nothing printed in its place.
+    #[test]
+    fn an_unreadable_schema_file_fails_the_report_and_prints_no_figure() {
+        let empty =
+            std::env::temp_dir().join(format!("trust-report-no-root-{}", std::process::id()));
+        std::fs::create_dir_all(&empty).unwrap();
+        let err = build_report_in(&empty, true).unwrap_err();
+        assert!(err.contains("cannot read the committed schema"), "{err}");
+        std::fs::remove_dir_all(&empty).ok();
+    }
+
+    /// A committed schema that is not what the encoder writes is NOT reported frozen.
+    #[test]
+    fn a_drifted_schema_is_not_reported_frozen() {
+        let b = catalog_block(1, 0, 3, "ab", &["`x` differs".into()]);
+        assert!(b.contains("Frozen          : NO"), "{b}");
+        assert!(!b.contains("Frozen          : yes"));
+        let ok = catalog_block(1, 0, 3, "ab", &[]);
+        assert!(ok.contains("Frozen          : yes"));
+    }
+
+    /// The sentences about a release that did not come (v0.11) are gone.
+    #[test]
+    fn no_sentence_promises_v0_11() {
+        let r = build_report_in(&repo_root(), true).unwrap();
+        assert!(!r.contains("v0.11"), "{r}");
+    }
+
     #[test]
     fn report_contains_all_six_sections() {
-        let r = build_report(true);
+        let r = build_report_in(&repo_root(), true).unwrap();
         for n in 1..=6 {
             assert!(
                 r.contains(&format!("§{}.", n)),
@@ -1056,7 +1145,7 @@ mod tests {
 
     #[test]
     fn report_has_header() {
-        let r = build_report(true);
+        let r = build_report_in(&repo_root(), true).unwrap();
         assert!(r.contains("TRUST REPORT"));
         assert!(r.contains("Version"));
     }
@@ -1068,7 +1157,7 @@ mod tests {
     /// it also asserts the four real fields, not just the label.
     #[test]
     fn report_header_carries_the_observed_toolchain() {
-        let r = build_report(true);
+        let r = build_report_in(&repo_root(), true).unwrap();
         assert!(r.contains("Toolchain :"), "report:\n{r}");
         let observed = fjell_consistency_check::toolchain::observe()
             .expect("rustc -vV must succeed in the test environment");

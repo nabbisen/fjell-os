@@ -235,8 +235,13 @@ fn cmd_verify() -> ExitCode {
 
 // ── build-bundle ──────────────────────────────────────────────────────────────
 
+/// **What this does: it checks a manifest.** It runs `cargo xtask dev lint` over the demo service's `cap-manifest.toml` and reports what the lint said. It builds no bundle
+/// and signs nothing, and it says so (RFC-0.57-007 D8, E-182): it used to end with `bundle-build PASS`, which a reader takes to mean a bundle exists. The name
+/// `build-bundle` is kept; renaming a command is not this change's to decide.
 fn cmd_build_bundle() -> ExitCode {
-    println!("[fleet-demo] linting cap-manifest …");
+    println!(
+        "[fleet-demo] checking the cap-manifest (this step builds no bundle and signs nothing) …"
+    );
     let manifest_path = format!("{}/fjell-hello/cap-manifest.toml", DEMO_DIR);
     if !Path::new(&manifest_path).exists() {
         eprintln!("[fleet-demo] cap-manifest not found at {}", manifest_path);
@@ -247,17 +252,16 @@ fn cmd_build_bundle() -> ExitCode {
         .args(["xtask", "dev", "lint", &manifest_path])
         .status();
     match lint_status {
-        Ok(s) if s.success() => println!("[fleet-demo] manifest lint: PASS"),
+        Ok(s) if s.success() => println!("[fleet-demo] manifest lint: PASS ({manifest_path})"),
         _ => {
-            eprintln!("[fleet-demo] manifest lint: FAIL");
+            eprintln!("[fleet-demo] manifest lint: FAIL ({manifest_path})");
             return ExitCode::FAILURE;
         }
     }
 
-    // In the demo, the "bundle" is validated by the manifest digest alone;
-    // full binary signing arrives in v0.11.
-    println!("[fleet-demo] bundle artefact: (signing pipeline lands in v0.11)");
-    println!("[fleet-demo] bundle-build PASS (manifest validated)");
+    println!(
+        "[fleet-demo] manifest check PASS: the manifest was linted; no bundle was built or signed"
+    );
     ExitCode::SUCCESS
 }
 
@@ -267,7 +271,8 @@ fn cmd_deploy() -> ExitCode {
     println!("[fleet-demo] === FULL DEMO RUN ===");
     println!();
 
-    let steps: &[(&str, fn() -> ExitCode)] = &[("build-bundle", cmd_build_bundle), ("up", cmd_up)];
+    let steps: &[(&str, fn() -> ExitCode)] =
+        &[("check manifest", cmd_build_bundle), ("up", cmd_up)];
 
     for (name, step_fn) in steps {
         print!("[fleet-demo] step: {} … ", name);

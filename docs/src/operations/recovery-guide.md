@@ -62,10 +62,12 @@ Fjell has no repair procedure for any other failure. This is how to keep the evi
 4. **Look for `bootctl: health passed; active slot confirmed`** in the serial log. A boot that reached its health target prints it.
    Without it, read the `bootctl:` lines for what was decided instead.
 
-**Do not rely on the status display.** On every boot the display (text and braille) reports results
-that nothing checked. It says *all manifests verified*, *Slot B confirmed after health target success*, and *candidate bundle rejected as stale*,
-and it offers a *Recovery action* that nobody can carry out. The same words appear whatever state the node is in (erratum E-180).
-Use the `store:`, `boot-control:` and `bootctl:` lines.
+**What the status display says, and what it does not.** Since RFC-0.57-007 the display (text and braille) holds one state, *Boot status*, and says only what this boot established:
+the store's verdict, and the slot and health that `bootctl` itself answered when `init` asked it (or that `bootctl` gave no answer, or that the boot stopped, and why).
+It always says *This node does not verify the software it runs.* A *Slot A in use, confirmed* line is `bootctl`'s record, and on a node's first boot that record starts as confirmed (see `bootctl:` lines);
+it is not a statement that a health check ran in this boot. Before 0.57 the display instead reported, on every boot and whatever state the node was in, results that nothing checked
+(*all manifests verified*, *Slot B confirmed after health target success*, *candidate bundle rejected as stale*, and a *Recovery action* nobody could carry out; erratum E-180);
+if you read an older node's log, ignore those lines. For the evidence itself use the `store:`, `boot-control:` and `bootctl:` lines.
 
 `cargo xtask trust-report` is not a diagnostic for a node. It describes the source tree it is run in.
 

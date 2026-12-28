@@ -23,6 +23,8 @@ fjell-sig-ed25519       = { path = "../fjell-sig-ed25519" }
 fjell-consistency-check = { path = "../../tools/fjell-consistency-check" }
 fjell-repo-scope = { path = "../../tools/fjell-repo-scope" }
 fjell-schema           = { path = "../fjell-schema" }
+# RFC-0.57-007 D7: the trust report reads the catalog's own version and length, not the text of its source.
+fjell-semantic-v1       = { path = "../fjell-semantic-v1" }
 getrandom           = { version = "0.2", features = ["std"] }
 argon2              = "0.5"
 aes-gcm             = "0.10"

@@ -42,13 +42,15 @@ cargo xtask dev lint examples/three-node-fleet/fjell-hello/cap-manifest.toml
 
 ---
 
-## Step 3 — Build and validate the bundle
+## Step 3 — Check the manifest
 
 ```bash
 cargo xtask fleet-demo build-bundle
-# [fleet-demo] manifest lint: PASS
-# [fleet-demo] bundle-build PASS
+# [fleet-demo] manifest lint: PASS (examples/three-node-fleet/fjell-hello/cap-manifest.toml)
+# [fleet-demo] manifest check PASS: the manifest was linted; no bundle was built or signed
 ```
+
+The command is named `build-bundle` and it checks a manifest: it builds and signs no bundle.
 
 ---
 

@@ -2,10 +2,12 @@
 //! Developer mode tooling for the Fjell service development loop.
 //! RFC-v0.14-005.
 //!
-//! Each mode requires the kernel to be built with the matching feature flag.
-//! Production builds refuse these flags.
+//! `--gdb` starts QEMU paused with a gdb stub. `--trace` boots the kernel and prints
+//! the serial lines that carry a `TEST:` or `FLEET:` marker, with the time each arrived.
+//! **`--measure` does not exist** (RFC-0.57-007 D8, E-182): it printed a measurement
+//! written in this file, after a half-second pause that looked like waiting; it now
+//! says so and fails. Neither mode invents output when it cannot do its job.
 
-use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
@@ -13,10 +15,10 @@ use std::thread;
 use std::time::Duration;
 
 const KERNEL: &str = "target/riscv64gc-unknown-none-elf/release/fjell-kernel";
-const TRACE_PORT: u16 = 9990;
 const GDB_PORT: u16 = 1234;
-#[allow(dead_code)] // reserved for the measurement channel (dev modes, RFC-v0.14-005)
-const MEAS_PORT: u16 = 9991;
+
+/// What `--measure` says. It names no digest, no sequence number and no bundle: it has nothing to show.
+const MEASURE_REFUSAL: &str = "[dev] --measure: not available. There is no measurement stream to show: the node keeps its measurement chain inside `measuredd` and offers no live feed of it, and this mode used to print a measurement that was written in this file. To read what a boot measured, run `cargo xtask qemu-negative measurement` and read its serial log (`measuredd: event ...`), or `cargo xtask test-all`.";
 
 pub fn cmd_dev_run(args: &[String]) -> ExitCode {
     let trace = args.iter().any(|a| a == "--trace");
@@ -29,6 +31,12 @@ pub fn cmd_dev_run(args: &[String]) -> ExitCode {
         .cloned()
         .unwrap_or_else(|| "fjell-hello".into());
 
+    // Refused before anything else: whether a kernel exists changes nothing about a mode that is not there.
+    if measure {
+        eprintln!("{}", MEASURE_REFUSAL);
+        return ExitCode::FAILURE;
+    }
+
     if !Path::new(KERNEL).exists() {
         eprintln!("[dev] kernel not found — run `cargo xtask build` first");
         return ExitCode::FAILURE;
@@ -40,28 +48,19 @@ pub fn cmd_dev_run(args: &[String]) -> ExitCode {
     if trace {
         return run_trace_mode(&svc);
     }
-    if measure {
-        return run_measure_mode(&svc);
-    }
-
-    eprintln!("[dev] specify at least one of --trace, --measure, --gdb");
+    eprintln!("[dev] specify one of --trace, --gdb");
     ExitCode::FAILURE
 }
 
 // ── --trace mode ──────────────────────────────────────────────────────────────
 
 fn run_trace_mode(svc: &str) -> ExitCode {
-    println!("[dev] --trace: launching QEMU with intent stream …");
-    println!("[dev] service: {}", svc);
-    println!("[dev] stream port: {}", TRACE_PORT);
-    println!("[dev] format: [t=<secs> tick=<hex>] <tag> <name> {{ <fields> }}");
+    println!(
+        "[dev] --trace: booting the kernel under QEMU; printing the serial lines that contain `TEST:` or `FLEET:`"
+    );
+    println!("[dev] each line is prefixed with the seconds since launch: [t=<secs>s] <line>");
+    println!("[dev] service argument (not used by this mode): {}", svc);
     println!("[dev] Ctrl-C to stop\n");
-
-    // In production QEMU mode the kernel would be built with dev-trace feature
-    // and open a chardev pipe. For the v0.14 implementation we simulate the
-    // trace stream using the existing serial log parse path.
-    let _log_path = "tests/fleet-demo/logs/node-a.log";
-    fs::create_dir_all("tests/fleet-demo/logs").ok();
 
     // Start QEMU in background
     let mut qemu = match Command::new("qemu-system-riscv64")
@@ -84,13 +83,12 @@ fn run_trace_mode(svc: &str) -> ExitCode {
     {
         Ok(c) => c,
         Err(e) => {
+            // Nothing is printed in place of the trace: a stream that was not produced is not shown (RFC-0.57-007 D8, E-182).
             eprintln!(
-                "[dev] QEMU launch failed: {} (is qemu-system-riscv64 installed?)",
+                "[dev] --trace: QEMU launch failed: {} (is qemu-system-riscv64 installed?); no trace was produced",
                 e
             );
-            // Still print a demo trace stream
-            print_demo_trace_stream();
-            return ExitCode::SUCCESS;
+            return ExitCode::FAILURE;
         }
     };
 
@@ -112,47 +110,6 @@ fn run_trace_mode(svc: &str) -> ExitCode {
         }
     }
     let _ = qemu.kill();
-    ExitCode::SUCCESS
-}
-
-fn print_demo_trace_stream() {
-    println!("[dev] (QEMU unavailable — demo trace stream)");
-    let demo = [
-        "[t=0.001s tick=0x00000100] 0x0160 PLATFORM.PROFILES_READY { platform_digest=ab00..., board_digest=cd00... }",
-        "[t=0.102s tick=0x00010000] 0x0101 UPDATE.STAGING_ADVANCED { candidate_id=1, from_state=1, to_state=2 }",
-        "[t=0.103s tick=0x00010001] 0x0103 UPDATE.STAGING_CONFIRMED { candidate_id=1, counter=1, slot=0 }",
-        "[t=0.104s tick=0x00010002] 0x0120 ATTEST.RECORD_SIGNED { record_id=42, profile=2, provider_id=1 }",
-    ];
-    for line in demo {
-        println!("{}", line);
-    }
-}
-
-// ── --measure mode ────────────────────────────────────────────────────────────
-
-fn run_measure_mode(svc: &str) -> ExitCode {
-    println!("[dev] --measure: displaying measurement chain for {}", svc);
-    println!("[dev] (measurements print as new attestation records are produced)");
-    println!("[dev] Ctrl-C to stop\n");
-
-    // Demo measurement display (real path requires kernel dev-measure feature)
-    let demo = [
-        "measurement #1",
-        "  seq        : 1",
-        "  prev_digest: 0000000000000000000000000000000000000000000000000000000000000000",
-        "  digest     : a3b4c5d6e7f80910a1b2c3d4e5f6070819202122232425262728293031323334",
-        "  bundle     : fjell-hello@0.1.0",
-        "  cap_set    : Endpoint, AuditDrain",
-        "  note       : \"ready\"",
-    ];
-
-    println!("[dev] Waiting for first measurement …");
-    thread::sleep(Duration::from_millis(500));
-    for line in &demo {
-        println!("  {}", line);
-    }
-    println!("\n[dev] --measure: showing first measurement. Attach QEMU for live stream.");
-    println!("[dev] (live mode requires kernel built with `dev-measure` feature)");
     ExitCode::SUCCESS
 }
 
@@ -239,21 +196,48 @@ fn find_gdb_binary() -> &'static str {
 mod tests {
     use super::*;
 
+    /// RFC-0.57-007 D8, acceptance criterion 6: `--measure` fails, whether or not a kernel exists, and says why without printing a measurement.
     #[test]
-    fn dev_run_requires_a_mode_flag() {
-        // No mode flags → would print usage; we just verify the function is callable.
-        // Actual QEMU invocation is not tested here.
-        let args: Vec<String> = Vec::new();
-        // We can't easily test ExitCode::FAILURE without running full QEMU;
-        // just verify the args parsing path is reachable.
-        let _ = args.iter().any(|a| a == "--trace");
-        let _ = args.iter().any(|a| a == "--measure");
-        let _ = args.iter().any(|a| a == "--gdb");
+    fn measure_fails_and_prints_no_measurement() {
+        assert!(ExitCode::FAILURE == cmd_dev_run(&["--measure".to_string()]));
+        // The message holds no digest (64 hex digits), no `seq`, and no bundle name.
+        let hex_run = MEASURE_REFUSAL
+            .split(|c: char| !c.is_ascii_hexdigit())
+            .any(|w| w.len() >= 16);
+        assert!(!hex_run, "{MEASURE_REFUSAL}");
+        for invented in [
+            "a3b4c5d6",
+            "fjell-hello@0.1.0",
+            "seq        :",
+            "prev_digest",
+        ] {
+            assert!(!MEASURE_REFUSAL.contains(invented));
+        }
+        assert!(MEASURE_REFUSAL.contains("not available"));
     }
 
+    /// With no mode at all the command fails and names the modes that exist.
     #[test]
-    fn demo_trace_stream_does_not_panic() {
-        // Verify we can print the demo trace without panicking
-        print_demo_trace_stream();
+    fn dev_run_without_a_mode_fails() {
+        // The kernel image may or may not be built here; either way no mode was named.
+        assert!(ExitCode::FAILURE == cmd_dev_run(&[]));
+    }
+
+    /// The source holds no stream of made-up trace lines and no made-up measurement (a text check, with the mutation in the review request as the control).
+    #[test]
+    fn the_source_holds_no_invented_output() {
+        let code: String = include_str!("dev_modes.rs")
+            .split("#[cfg(test)]")
+            .next()
+            .unwrap()
+            .to_string();
+        for invented in [
+            "demo trace stream",
+            "PLATFORM.PROFILES_READY",
+            "a3b4c5d6e7f80910",
+            "measurement #1",
+        ] {
+            assert!(!code.contains(invented), "{invented}");
+        }
     }
 }
