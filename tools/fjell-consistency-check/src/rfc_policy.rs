@@ -236,25 +236,27 @@ pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
         if token == "none" {
             continue;
         }
-        let status = status_of
-            .iter()
-            .find(|(rid, _)| *rid == token)
-            .and_then(|(_, k)| k.as_deref());
-        let Some(status) = status else {
-            problems.push(format!(
-                "{id}: `- **RFC:** {value}` names no RFC in proposed/, accepted/ or done/ (use `none` if the drift is not an RFC's text)"
-            ));
-            continue;
-        };
         let live = rows
             .iter()
             .find(|r| r.id == id)
             .is_some_and(|r| is_open(&r.status) || is_accepted(&r.status));
-        if live && status == "Implemented" {
-            problems.push(format!(
-                "{id} is live (OPEN or ACCEPTED) against {token}, which is marked plain Implemented: by the \
-                 drift rule it is re-marked Implemented-with-Errata in the same change that files the entry"
-            ));
+        for token in std::iter::once(token).chain(further_rfcs(value)) {
+            let Some(status) = status_of
+                .iter()
+                .find(|(rid, _)| *rid == token)
+                .and_then(|(_, k)| k.as_deref())
+            else {
+                problems.push(format!(
+                    "{id}: `- **RFC:** {value}` names `{token}`, and names no RFC in proposed/, accepted/ or done/ by it (use `none` if the drift is not an RFC's text)"
+                ));
+                continue;
+            };
+            if live && status == "Implemented" {
+                problems.push(format!(
+                    "{id} is live (OPEN or ACCEPTED) against {token}, which is marked plain Implemented: by the \
+                     drift rule it is re-marked Implemented-with-Errata in the same change that files the entry"
+                ));
+            }
         }
     }
 
@@ -268,6 +270,21 @@ pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
     } else {
         Err(problems)
     }
+}
+
+/// The RFCs a field names **after its first**, up to the reason (` -- ` or ` — `), which is prose and may cite an RFC that did not drift.
+///
+/// Only the first was read until 2026-12-28, so E-179 named two RFCs and the second stayed plain `Implemented` with nothing said.
+fn further_rfcs(value: &str) -> Vec<String> {
+    let subjects = value.split(" -- ").next().unwrap_or(value);
+    let subjects = subjects.split(" — ").next().unwrap_or(subjects);
+    subjects
+        .split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '.')))
+        .skip(1)
+        .map(|w| w.trim_end_matches('.'))
+        .filter(|w| w.starts_with("RFC-"))
+        .map(str::to_string)
+        .collect()
 }
 
 #[cfg(test)]
@@ -500,6 +517,44 @@ mod tests {
         assert!(run(POLICY, &with_entry("none", "OPEN"), &plain).is_ok());
         // closed entries are not live
         assert!(run(POLICY, &with_entry("RFC-0.1-001", "CLOSED"), &plain).is_ok());
+    }
+
+    #[test]
+    fn every_rfc_a_field_names_is_judged_and_the_reason_is_not() {
+        let rfcs = [
+            rfc(
+                "rfcs/done/RFC-0.9-001-z.md",
+                "done",
+                "Implemented-with-Errata (0.9.0)",
+            ),
+            rfc("rfcs/done/RFC-0.9-002-y.md", "done", "Implemented (0.9.0)"),
+        ];
+        let e = run(
+            POLICY,
+            &with_entry("RFC-0.9-001, and RFC-0.9-002.", "OPEN"),
+            &rfcs,
+        )
+        .unwrap_err();
+        assert!(
+            e.iter().any(|p| p.contains("against RFC-0.9-002,")),
+            "the second RFC named is judged too: {e:?}"
+        );
+        let e = run(
+            POLICY,
+            &with_entry("RFC-0.9-001 and RFC-0.9-003", "OPEN"),
+            &rfcs,
+        )
+        .unwrap_err();
+        assert!(e.iter().any(|p| p.contains("names `RFC-0.9-003`")), "{e:?}");
+        // control: an RFC cited in the reason is not a subject
+        assert!(
+            run(
+                POLICY,
+                &with_entry("RFC-0.9-001 -- found by RFC-0.9-002", "OPEN"),
+                &rfcs
+            )
+            .is_ok()
+        );
     }
 
     #[test]

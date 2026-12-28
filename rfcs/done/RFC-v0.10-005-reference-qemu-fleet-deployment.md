@@ -1,6 +1,8 @@
 # RFC-v0.10-005 — Reference QEMU Fleet Deployment
 
-**Status:** Implemented (v0.10.0)
+> **Errata:** This RFC is `Implemented-with-Errata`. Drift recorded as E-182 in `rfcs/ERRATA.md`; reconciled by RFC-0.57-007.
+
+**Status:** Implemented-with-Errata (v0.10.0)
 **Target version:** v0.10.0
 **Parent:** RFC 061 (credibility).
 **Cross-refs:** RFC v0.8-001..005 (fleet ops), RFC v0.9-004 (bundles),

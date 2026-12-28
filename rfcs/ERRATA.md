@@ -12257,6 +12257,55 @@ which is history removes the disagreement instead of detecting it, and needs no 
   `cargo xtask` command a page shows with the commands that exist.
 - **Status:** **OPEN**, tracked **RFC-0.57-002**.
 
+## E-180 — the node's display tells its operator that things were verified, and nothing verified them
+
+- **RFC:** none
+- **Requirements:** the accessible presentation of requirements §2.6 and §4.5. Archetype A4 reads a node only through it.
+- **Filed:** 2026-12-28, by the architect, while reviewing round 2 of RFC-0.57-002.
+- **Claim:** on every boot `init` publishes these to the text and braille presentations: *"Verified boot status / all manifests verified"*
+  with `release_verified`, `rootfs_verified` and `policy_verified` true and `active_slot = B`; *"rootfs verified and read-only"*; *"pre-upgrade
+  and post-confirmation snapshots created"*; *"Slot B confirmed after health target success"*; *"rollback selected to last
+  confirmed slot"*; *"candidate bundle rejected as stale"*, with status *Failed*; and *"Recovery action available"*, offering a rollback.
+- **Tree:** each comes from values written in `init`. `verify_dev` compares a constant with a constant. The slot in use on those boots
+  is A, and `bootctl` says so in the same log. `snapshotd` exits at once. `recoveryd` answers a slot inspection, and a count of
+  one snapshot, with literals. No operator can carry out the action offered. `init` also prints `M6: inactive slot staged`, `M7: slot marked
+  verified` and their like, and `upgraded` prints `boot confirmation simulated`.
+- **Known in part:** RFC-0.33-001 D11 removed four such lines for this reason, and RFC-0.40-001 made the *signed* record stop
+  asserting the same three verifications (E-094). The display kept them.
+- **Consequence:** a person who reads the node by braille or text is told that it is safe when that is unknown, and that a bundle failed when
+  there was none. The words are the same on every boot, so they carry no information about the node.
+- **Why no gate caught it:** `semantic.toml` requires the line `Verified boot status`. The test holds the false statement in place.
+- **Corrected with this entry:** the recovery guide warns an operator, and limitation row 44. **Still to do:** the display itself, in
+  RFC-0.57-007.
+- **Status:** **OPEN**, tracked **RFC-0.57-007**.
+
+## E-181 — the trust report shipped with each release says the semantic catalog is empty and frozen
+
+- **RFC:** none
+- **Defined by:** RFC 061 §6.
+- **Filed:** 2026-12-28, by the architect, in the same review.
+- **Claim:** `releases/trust-report.txt` §4: `Catalog version : unknown`, `Total entries   : 0`, `Frozen          : yes`.
+- **Tree:** the catalog is not empty. The report counts source lines that start with `IntentEntry { tag:`, and the entries are written across
+  several lines. It reads the version from text in brackets, and the constant is `CatalogVersion::V1_0`. Neither
+  failure is reported: one becomes `0` and the other `unknown`. `Frozen: yes` is a literal.
+- **Also there:** §2 and §3 say that lease state and bundle signatures will be *"available"* in v0.11.
+- **Consequence:** the document whose purpose is to be evidence publishes a wrong figure as a measurement.
+- **Why no gate caught it:** the report is regenerated and compared with itself. Nothing asks whether a figure in it is possible.
+- **Status:** **OPEN**, tracked **RFC-0.57-007**.
+
+## E-182 — two developer commands print made-up results and succeed
+
+- **RFC:** RFC-v0.14-005 and RFC-v0.10-005.
+- **Filed:** 2026-12-28, by the architect, in the same review.
+- **Claim:** `cargo xtask dev run --measure` is described as a live measurement display. `cargo xtask fleet-demo build-bundle` ends with
+  `bundle-build PASS`.
+- **Tree:** `--measure` starts no node and prints a sequence number, a digest and a capability set written in
+  `dev_modes.rs`, then exits `0`. `--trace` prints four made-up records when QEMU cannot start, says that it is a demo, and exits `0`.
+  `build-bundle` checks the manifest and builds no bundle.
+- **Consequence:** a developer takes a printed digest for a measurement, and a script reads success from a command that did nothing.
+- **Why no gate caught it:** the test of the demo stream asserts that printing it does not panic.
+- **Status:** **OPEN**, tracked **RFC-0.57-007**.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12478,3 +12527,6 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-177 **a rollback that could not be recorded still resets the machine, and the node repeats it for ever** — `bootctl` resets on every rollback without asking whether its write-back reached the disk, so the next boot starts the same failed candidate. No node reaches it, because nothing stages a second slot | RFC-0.57-005 | CLOSED |
 | E-178 **the published design says a node can be updated, and nothing on a node can update it** — `boot-upgrade.md` called the upgrade transaction as-built; `upgraded` checks three made-up release records in memory and exits, the disk has no region for an image, and nothing starts the kernel from a slot | RFC-0.57-002 | OPEN |
 | E-179 **the operator recovery guide tells an operator to run commands that do not exist** — there is no `cargo xtask fleet` and no `key revoke`, no node prints the lines the guide describes, and two playbooks it names are not in the tree. A drill record attests it as walked | RFC-0.57-002 | OPEN |
+| E-180 **the node's display tells its operator that things were verified, and nothing verified them** — on every boot `init` publishes made-up results to the text and braille presentations: manifests verified, slot B confirmed, a stale bundle rejected, a recovery action available | RFC-0.57-007 | OPEN |
+| E-181 **the trust report shipped with each release says the semantic catalog is empty and frozen** — §4 publishes `Total entries : 0` and version `unknown` because its reader does not match how the catalog is written | RFC-0.57-007 | OPEN |
+| E-182 **two developer commands print made-up results and succeed** — `dev run --measure` prints a measurement written in its source, and `fleet-demo build-bundle` says PASS and builds no bundle | RFC-0.57-007 | OPEN |

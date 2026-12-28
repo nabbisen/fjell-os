@@ -1,6 +1,8 @@
 # RFC-v0.14-005 — Developer Mode Tooling (`--trace`, `--measure`, `--gdb`)
 
-**Status:** Implemented (v0.14.0)
+> **Errata:** This RFC is `Implemented-with-Errata`. Drift recorded as E-182 in `rfcs/ERRATA.md`; reconciled by RFC-0.57-007.
+
+**Status:** Implemented-with-Errata (v0.14.0)
 **Target version:** v0.14.0
 **Parent:** v0.14-001.
 **Cross-refs:** RFC v0.9-005 (dev-harness), v0.10-006 (docs).

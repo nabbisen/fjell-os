@@ -16,7 +16,7 @@ numbering of the one remaining section is kept, because other pages cite it.
 
 ```
 A node refuses its store        → §3.8  State store refused or degraded
-Anything else                   → §4    General diagnostic flow
+Anything else                   → §4    What to keep, and what to read
 ```
 
 ---
@@ -51,14 +51,23 @@ every boot. If its remaining superblock mirror fails, the next boot refuses.
 
 ---
 
----
+## §4 Anything else: what to keep, and what to read
 
-## §4 General diagnostic flow
+Fjell has no repair procedure for any other failure. This is how to keep the evidence and find out what the boot decided.
 
-1. **Collect:** `cargo xtask trust-report --dry-run` prints the report without writing it.
-2. **Read §6** (CI evidence): it names the `test-all` run it cites, or says that none was found.
-3. **Read §5** (unsafe inventory): `missing comment` should read `0`.
-4. **Read §1** (capability inventory): are the capabilities as expected?
+1. **Keep the serial log before you restart the node.** The node keeps no log of its own: nothing it printed survives a power cycle.
+2. **Copy the disk to a file** with the node stopped, and work on the copy.
+3. **Run `cargo xtask disk explain <image>`** on the copy. It prints the store's verdict and the boot-control selection.
+   [Reading a node's image](./reading-a-node-image.md) says what each line means.
+4. **Look for `bootctl: health passed; active slot confirmed`** in the serial log. A boot that reached its health target prints it.
+   Without it, read the `bootctl:` lines for what was decided instead.
+
+**Do not rely on the status display.** On every boot the display (text and braille) reports results
+that nothing checked. It says *all manifests verified*, *Slot B confirmed after health target success*, and *candidate bundle rejected as stale*,
+and it offers a *Recovery action* that nobody can carry out. The same words appear whatever state the node is in (erratum E-180).
+Use the `store:`, `boot-control:` and `bootctl:` lines.
+
+`cargo xtask trust-report` is not a diagnostic for a node. It describes the source tree it is run in.
 
 ---
 

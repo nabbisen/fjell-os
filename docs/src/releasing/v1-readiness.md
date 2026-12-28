@@ -75,10 +75,10 @@ the distinction is written here rather than left to the tool.*
 | Reference QEMU fleet demo | RFC-v0.10-005 | **DONE** (v1.0.0) |
 | Trust Report (six sections) | RFC 061 §6 | **DONE** (v0.9.4) |
 | Fleet partition reconciliation | RFC-v0.13-002 | **DONE** (v0.13.0) |
-| Key compromise recovery playbook | RFC-v0.13-003 | **DONE** (v0.13.0) |
+| Key compromise recovery playbook | RFC-v0.13-003 | **DONE** (v0.13.0) — library code on the host; there is no playbook page and no command an operator can run (E-179) |
 | Bulk re-attestation workflow | RFC-v0.13-004 | **DONE** (v0.13.0) |
 | Staged rollout failure handling | RFC-v0.13-004 | **DONE** (v0.13.0) |
-| Disaster recovery patterns | RFC-v0.13-005 | **DONE** (v0.13.0) |
+| Disaster recovery patterns | RFC-v0.13-005 | **DONE** (v0.13.0) — library code on the host; no operator procedure exists (E-179) |
 
 ## Dimension 6 — Reach / Deployment
 
@@ -112,7 +112,7 @@ the distinction is written here rather than left to the tool.*
 | Threat model finalized | RFC-v0.15-002 | **DONE** (v0.15.0) |
 | Release checklist | RFC-v0.15-003 | **DONE** (v0.15.0) |
 | Security advisory process | RFC-v0.15-003 | **DONE** (v0.15.0) |
-| Operator recovery guide | RFC-v0.15-004 | **DONE** (v0.15.0) |
+| Operator recovery guide | RFC-v0.15-004 | **DONE** (v0.15.0) — cut back in 0.57 to the one failure it can help with (E-179) |
 | v1.0 non-goals locked | RFC-v0.15-005 | **DONE** (v0.15.0) |
 | LTS branch policy | — | **DEFERRED** — post-v1.0 |
 | Contributor governance | — | **DEFERRED** — post-v1.0 |

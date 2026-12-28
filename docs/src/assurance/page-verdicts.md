@@ -205,7 +205,7 @@ that table is prose.
 | `security/adversarial-review-v0.16.md` | record | a dated review that closed E-007 and E-009: a record of that review |
 | `security/advisories/README.md` | claim-bearing | states that no advisory has been published; the `security-advisories` subcheck holds its shape |
 | `security/advisory-process.md` | claim-bearing | states how a vulnerability is reported, triaged and disclosed |
-| `security/threat-model-v0.1.md` | claim-bearing | an older threat model not marked superseded: it states threats and mitigations as if current |
+| `security/threat-model-v0.1.md` | record | the threat model of v0.1.2, superseded by `threat-model-v1.md`; its status line says so |
 | `security/threat-model-v1.md` | claim-bearing | the threat model, authoritative for v1.0.0: threats and the mechanisms said to counter them |
 | `security/v0.1.0-known-non-goals.md` | record | its status line: Frozen at v0.1.0 (May 2026) |
 | `tutorials/quick-start.md` | claim-bearing | commands a newcomer runs, in order |

@@ -1,0 +1,69 @@
+# RFC-0.57-007: The node says only what it checked
+
+**Status:** Proposed — awaiting the owner's acceptance
+**Milestone:** 0.57
+**Ships in:** 0.57
+**Order:** independent of RFC-0.57-001 and -002; before the `0.57.0` candidate
+**Written:** 2026-12-28, at `5b36370`
+**Author:** architect
+**Errata:** closes **E-180**, **E-181** and **E-182**, which Gate 7 refuses a tag over while they are open.
+
+## Why
+
+0.57 makes the project's documents say only what is true. The node's own display does not. On every boot it tells the
+operator that all manifests are verified, that slot B was confirmed after its health check, that a stale bundle was rejected, and that a
+recovery action is available. None of that happened. The operator who depends on this most is the one who
+reads the node by braille or by speech, because the display is all that person has. E-180 gives the lines and where each one comes from.
+
+The trust report has the same fault. It is published as evidence with each release, and says that the semantic catalog has
+no entries (E-181). Two developer commands print results written in their own source and report success (E-182).
+
+## The decisions
+
+**D1 — the display carries a statement only if this boot established it.** Every `emit_state`, `emit_event` and `emit_intent` in `init` is either
+fed by the answer of a service that did the work, or removed. A value written in the source is not an answer.
+
+**D2 — what goes:** *Verified boot status* as it stands, *Immutable rootfs*, *System snapshot*, *Slot confirmed after health*,
+*Rollback preserved last confirmed slot*, *Bundle freshness* and its rejection, *Recovery status*, and *Recovery action available*. So do the console
+lines that claim the same things: `inactive slot staged`, `candidate slot set`, `slot marked verified`, the *manifest verified* lines, the
+snapshot lines, `immutable rootfs ready`, and `upgraded: boot confirmation simulated`.
+
+**D3 — what the operator is told instead.** One state, *Boot status*, with what is known: the store's verdict, the slot in use, and whether the
+slot is confirmed, each taken from the service or the read that decided it. It also carries one plain sentence: **this node does not verify the software it
+runs.** Its status is not *Ok* on account of anything that was not checked. If the health decision comes after `init` publishes, the
+display says *not decided yet*, and a later event reports the decision.
+
+**D4 — `recoveryd` stops answering with literals.** A slot inspection and a snapshot count that nobody measured become a reply that
+says *not available*. `init` stops asking. Whether the service stays in the image is not decided here.
+
+**D5 — self-tests of a rule move to host tests.** The freshness and signature checks that `init` runs on records it made up itself test
+library code. Host tests are where that belongs. Where a host test already covers a case, the boot copy is deleted.
+
+**D6 — the tests hold the true statements.** `semantic.toml` stops requiring `Verified boot status`. The `semantic` and
+`semantic-braille` tiers require the *Boot status* lines, and forbid the removed ones. One tier in which the store is degraded, and one in which it is healthy, must
+show different words. A display that says the same thing whatever happens is the defect.
+
+**D7 — the trust report reads the catalog, or fails.** Version and count come from the catalog's own constants, not from the text of its source. A figure that cannot
+be read makes the command fail; it is never printed as `0` or `unknown`. `Frozen` is derived from the check that holds it, or is
+removed. The sentences about v0.11 go.
+
+**D8 — no command prints a made-up result.** `dev run --measure` and the demo stream of `dev run --trace` are removed. Asking for either, where it cannot be
+done, fails and says why. `fleet-demo build-bundle` says what it did, which is to check a manifest.
+
+**D9 — `TEST:M7:PASS`, `TEST:M8:PASS` and `M6: persistent store and upgrade foundation ready` stay.** They mark how far a boot got, and many tiers wait for them. A comment where they are printed says that this is all they mean.
+
+## What this does not do
+
+It does not verify anything. Verifying what the node runs is step 3 of the forward plan. It does not add a way for a person to
+answer the node. It does not look at what services other than `init`, `recoveryd` and `upgraded` print. The dev team reports any it meets.
+
+## Acceptance criteria
+
+1. No statement listed in E-180 appears in the serial log of any tier. This is shown on a full run, with a control that finds them in a log from before.
+2. The slot on the display equals the slot `bootctl` reports, in a tier that asserts both.
+3. A degraded store and a healthy one produce different *Boot status* lines, in both presentations.
+4. Putting back any one removed statement makes a named tier RED.
+5. The report's catalog count equals the catalog's length in the code, and an unreadable catalog makes the command exit non-zero.
+6. `dev run --measure` exits non-zero and prints no digest. `fleet-demo build-bundle` prints no claim to have built a bundle.
+7. The rebuilt images are committed with their reproducibility baseline, in the same commit.
+8. Limitation row 44, and the warning in §4 of the recovery guide, are rewritten to say from which version the display can be relied on.

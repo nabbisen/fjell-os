@@ -598,7 +598,11 @@ closed. The owner approved the forward plan on 2026-12-28 and it is in `ROADMAP.
 
 ---
 
-## Proposed (proposed/) — 0 RFCs
+## Proposed (proposed/) — 1 RFC
+
+| RFC | Title | Milestone |
+|-----|-------|-----------|
+| 0.57-007 | [The node says only what it checked](./proposed/RFC-0.57-007-the-node-says-only-what-it-checked.md) — the status display, the trust report and two developer commands stop reporting results that nothing produced; closes E-180, E-181 and E-182 | 0.57 |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 

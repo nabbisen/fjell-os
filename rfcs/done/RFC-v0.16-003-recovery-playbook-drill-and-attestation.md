@@ -1,6 +1,8 @@
 # RFC-v0.16-003: Recovery Playbook Drill and Attestation
 
-**Status:** Implemented (v0.16.0)
+> **Errata:** This RFC is `Implemented-with-Errata`. Drift recorded as E-179 in `rfcs/ERRATA.md`; reconciled by RFC-0.57-002.
+
+**Status:** Implemented-with-Errata (v0.16.0)
 **Milestone:** v0.16 — Validation Closure
 **Addresses:** architect review RB-04; errata E-005, E-008
 

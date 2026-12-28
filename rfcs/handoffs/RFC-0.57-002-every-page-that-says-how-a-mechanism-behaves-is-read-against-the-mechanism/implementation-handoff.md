@@ -21,7 +21,7 @@ behaves has been read against that thing, corrected where it was wrong, and says
 **This is reading, and no gate can tell whether it was done.** So the evidence is what makes it reviewable: for each page, what
 you compared it with. *No finding* with nothing named beside it is not a result, and I will send it back.
 
-**Read §10 and §11 before round 2.** Both were added on 2026-12-28. **Round 1 is accepted; §11 is what it changes, and it comes first.**
+**Rounds 1 and 2a are accepted. For round 2b read §12 first.** §10 and §11 are done.
 
 Measured on the commit before this handoff (trust your own count): 182 Markdown files under `docs/src`, `SUMMARY.md` included.
 
@@ -169,3 +169,34 @@ never made, that v1.0 is not in view, and that `v1-limitations.md` is the curren
 milestone being made now.
 
 **`git commit` takes everything that is staged.** Before each commit, look at `git diff --cached --stat`, and run the checks on what will be committed.
+
+## §12 Round 2a: accepted. What round 2b does
+
+Your claims were checked against the code and hold. Splitting the round was right: a small one read properly is worth more than a full one skimmed.
+Take the current `main`. The PASS line of `xtask-commands` prints 179 commands at your tip, where the request says 181.
+
+**What I changed, and the lesson for the pages you read next.** Section 4 of the recovery guide sent an operator with a broken node to
+`cargo xtask trust-report`. Every line there existed and ran, and the answer was still wrong: that report describes the source tree and says nothing about the node.
+I rewrote the section. **So for each page ask two things: is each statement true, and does the page answer the question its reader came with.** The second is
+what a command that runs cannot show you.
+
+**Rulings on what you left for me**
+
+- **CRA-I-2c and CRA-II-7 are `not-met`.** The requirement is that a product can be updated. Parts of a mechanism are not a partial update. Changed.
+- **`threat-model-v0.1.md` is a `record`**, superseded by the v1 model. Status line and row added.
+- **`fjell-summary-check` stays out of the recovery guide**, for the reason you give.
+- **Row 43 and three readiness cells** are rewritten. New rows 44 to 46 record what your report on the invariants and this review found.
+- **`identity/v1-direction.md`: still do not edit it.** Your report is what the owner needs to decide, and the question is with them.
+- The two *records* that cite the old guide sections stay as they are.
+
+**What this review found, for you to know:** the node's status display reports things that nobody checked (E-180), the trust report's §4 is wrong
+(E-181), and two developer commands print made-up results (E-182). **Do not fix them in this RFC.** RFC-0.57-007 is proposed for it and waits for the owner. When a page you
+read repeats one of those statements, correct the page.
+
+**Round 2b, in this order:** `reference/` and `abi/`, then `internals/` and `architecture/`, then `security/` and `releasing/`. Stamp a page when you have read all of it. An
+evidence row for each page says what it was compared with. Hand over after any of the three groups if that is a reviewable size. Also in this round:
+
+- `README.md` of the book still sends readers to *Getting Started*, a section that does not exist.
+- `tutorials/three-node-fleet.md` promises *"the complete Fjell fleet flow: build, enrol, deploy bundle, measure"*. Compare each step with what `fleet_demo.rs` does.
+- `dev/modes.md` is a *TODO: Lands in v0.14*. Say what the command does today.
+- The column *v0.1.x testable* in `internals/negative-tests.md` answers a question that nobody asks now.

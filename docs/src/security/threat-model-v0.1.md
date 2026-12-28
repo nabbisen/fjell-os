@@ -1,5 +1,7 @@
 # Fjell OS v0.1 Threat Model
 
+**Status:** Superseded — the threat model of v0.1.2 (2026-05), an audit baseline for v0.2. The current statement is the [Threat Model v1.0](./threat-model-v1.md).
+
 **Version:** v0.1.2 (supersedes the v0.1.1 skeleton).  
 **Produced by:** RFC 027 (also known as RFC-v0.1.x-004).  
 **Updates to this document** are delivered by: RFC 027 (full body),
