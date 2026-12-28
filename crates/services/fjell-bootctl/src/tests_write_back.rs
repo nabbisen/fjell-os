@@ -25,6 +25,8 @@ pub(crate) struct Disk {
     pub(crate) tear: Option<usize>,
     /// The n-th write (0-based): **land**, and report failure -- a request that timed out and reached the disk late.
     pub(crate) late: Option<usize>,
+    /// Every write: refused, writing nothing -- a disk that will not take a write.
+    pub(crate) refuse_all: bool,
 }
 
 impl Disk {
@@ -35,6 +37,7 @@ impl Disk {
             fail: None,
             tear: None,
             late: None,
+            refuse_all: false,
         }
     }
 
@@ -62,7 +65,7 @@ impl BlockDevice for Disk {
     fn write_sector(&mut self, lba: u64, data: &Sector) -> bool {
         let n = self.writes.len();
         self.writes.push(lba);
-        if self.fail == Some(n) {
+        if self.refuse_all || self.fail == Some(n) {
             return false;
         }
         if self.late == Some(n) {

@@ -349,4 +349,6 @@ mod tests_health;
 #[cfg(test)]
 mod tests_interruptions;
 #[cfg(test)]
+mod tests_rollback;
+#[cfg(test)]
 mod tests_write_back;
