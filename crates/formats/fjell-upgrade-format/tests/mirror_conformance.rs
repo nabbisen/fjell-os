@@ -322,3 +322,26 @@ fn the_decision_is_total_over_the_matrix() {
     }
     println!("CONFORMANCE:BOOT-CONTROL-MIRROR:PASS");
 }
+
+/// **The top of the range** (RFC-0.57-006 D2, `raise` in the proof): the generation is raised by one, and at `u64::MAX` it is refused and
+/// the block is left as it was, not wrapped to a generation every other copy would outrank.
+#[test]
+fn the_generation_is_raised_by_one_and_refused_at_the_top() {
+    for (from, to) in [
+        (0u64, 1u64),
+        (7, 8),
+        (u64::MAX - 2, u64::MAX - 1),
+        (u64::MAX - 1, u64::MAX),
+    ] {
+        let mut b = BootControlBlock::new(from);
+        assert!(b.raise_generation().is_ok(), "{from}");
+        assert!(b.generation == to, "{from}: raised to {}", b.generation);
+    }
+    let mut b = BootControlBlock::new(u64::MAX);
+    assert!(b.raise_generation().is_err());
+    assert!(
+        b.generation == u64::MAX,
+        "refused, and not changed: {}",
+        b.generation
+    );
+}

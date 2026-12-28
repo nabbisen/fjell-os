@@ -27,7 +27,7 @@ maps_to          = "crates/fjell-kernel/src/lease/mod.rs + fjell_abi::lease"
 
 [[target]]
 name             = "boot-control"
-proof            = "verification/verus/boot-control/mirror_selection.rs"
+proof            = "verification/verus/boot-control/boot_decision.rs"
 tier             = 2
 release_required = false
 rust_conformance = "crates/fjell-upgrade-format/tests/mirror_conformance.rs"
