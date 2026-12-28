@@ -66,7 +66,7 @@ backticks, the second is exactly `claim-bearing` or `not`, the third is the reas
 | `adr/superseded/0008-verified-rootfs-trust-model.md` | not | a superseded ADR, replaced by a later decision (its status line names it); read for pointers only |
 | `adr/superseded/0009-ab-boot-control.md` | not | a superseded ADR, replaced by a later decision (its status line names it); read for pointers only |
 | `adr/superseded/0010-inline-init-workaround.md` | not | a superseded ADR, replaced by a later decision (its status line names it); read for pointers only |
-| `adr/superseded/README.md` | not | a superseded ADR, replaced by a later decision (its status line names it); read for pointers only |
+| `adr/superseded/README.md` | not | the index of the replaced decisions; its own status line says nothing under it describes how the system works today |
 | `api/semantic-catalog.md` | claim-bearing | the intent catalog: numbers and shapes a producer and a consumer rely on |
 | `api/syscalls.md` | claim-bearing | the syscall reference, held in part by the `syscall-doc` subcheck |
 | `architecture/capability-system.md` | claim-bearing | states how authority is held (CSpace, handles, no ambient authority) |
