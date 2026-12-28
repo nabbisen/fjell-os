@@ -127,7 +127,7 @@ grep "^§[1-6]\." releases/trust-report.txt
 
 ## Step 6 — Documentation build
 
-There is no `cargo xtask docs` subcommand. Documentation is built directly
+`xtask` has no `docs` subcommand. Documentation is built directly
 with mdBook (see `.github/workflows/ci.yml` `ci-docs` job):
 
 ```bash

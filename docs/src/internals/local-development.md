@@ -215,7 +215,7 @@ fjell-os/
 │   ├── fjell-task/             task table, ready queue, milestone queries (host-testable)
 │   ├── fjell-user-ptr/         user-pointer validation (host-testable)
 │   ├── fjell-syscall/          userspace syscall wrappers
-│   └── fjell-tools/            cargo xtask runner
+│   └── fjell-tools/            the xtask build and test driver
 ├── docs/
 │   ├── src/                    mdBook source (rendered docs)
 │   ├── release/                operational release management docs

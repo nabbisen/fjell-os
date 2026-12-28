@@ -25,12 +25,14 @@ cargo xtask qemu-negative ...
 
 Maintainers of selected targets update the corresponding Verus model/proof when changing the implementation.
 
-Expected additional workflow:
+Additional workflow:
 
 ```text
 cargo xtask verus-check <target>
-cargo xtask verus-conformance <target>
 ```
+
+and the target's conformance test, which is an ordinary `cargo test` named by that target's `conformance_cmd` in
+`verification/verus/verus-targets.toml`. There is no `xtask` command for conformance.
 
 ### Reviewer
 
