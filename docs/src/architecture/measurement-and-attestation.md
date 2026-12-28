@@ -123,6 +123,6 @@ digests is mostly unavailable placeholders, signed by the development provider (
 `attestd` has no way to write the chain: the capability cannot tell a read from an
 append, so `measuredd` refuses an append from `attestd` (it is not a source
 `measuredd` maps). The record is **truthful, not complete**: the kernel's own image
-is still unmeasured, release/rootfs/policy verification does not exist (E-095), and
+is still unmeasured, release/rootfs/policy verification does not exist, and
 the signature is the development trust provider's keyed SHA-256 digest, not a
 signature scheme; Ed25519 is used by host tooling only.

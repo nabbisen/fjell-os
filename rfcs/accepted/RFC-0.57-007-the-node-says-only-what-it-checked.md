@@ -122,3 +122,7 @@ D2 removed from `init`.
 14. A failed verdict followed by a passed one is still reported as failed. A named host test holds it.
 15. The last event of a completed boot says that a later failure is not shown.
 16. No `upgraded` or `fleetd` self-test line appears in any log, and each rule they tested has a named host test.
+
+## Implementation reviewed and accepted — 2026-12-29
+
+`5ae03d8..abe747c`, in two rounds. One full `test-all` at `abe747c` passed all 51 tiers. It closes E-095, E-180, E-181 and E-182. This RFC moves to `done/` at the cut.

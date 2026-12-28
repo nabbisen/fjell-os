@@ -584,12 +584,13 @@ pub fn check() -> ExitCode {
 mod tests {
     use super::*;
 
-    /// A register in which E-094 is CLOSED and E-095 is ACCEPTED.
+    /// A register in which [`ID`] is CLOSED and [`LIVE`] is ACCEPTED.
     fn register() -> String {
-        "## Summary\n\n| Errata | Tracking | Status |\n|---|---|---|\n\
-         | E-094 the record is constants | RFC-0.40-001 | CLOSED |\n\
-         | E-095 three placeholders | unscheduled | ACCEPTED |\n"
-            .to_string()
+        format!(
+            "## Summary\n\n| Errata | Tracking | Status |\n|---|---|---|\n\
+         | {ID} the record is constants | RFC-0.40-001 | CLOSED |\n\
+         | {LIVE} three placeholders | unscheduled | ACCEPTED |\n"
+        )
     }
 
     fn judge_one(text: &str) -> Report {
@@ -599,6 +600,9 @@ mod tests {
     // The fixtures build the erratum id from a variable so this file does not itself
     // contain the stale shapes it tests for (it is in scope for its own check).
     const ID: &str = "E-094";
+    /// The live one, from a variable for the same reason. It was written out while the real E-095 was accepted, and closing the real one made these
+    /// fixtures fail the check they test. Its status here is the fixture's, whatever the register says.
+    const LIVE: &str = "E-095";
 
     // ── the two instances ────────────────────────────────────────────────────
 
@@ -652,15 +656,15 @@ mod tests {
             format!("(RFC-0.33-003, {ID})"),
             format!("RFC-0.38-001 D2 / {ID}: the chain"),
             format!("({ID})"),
-            format!("({ID}, E-095)"),
+            format!("({ID}, {LIVE})"),
             format!("the {ID} shape, with a second presentation in it"),
             format!("{ID} was a reservation defect: the allocator reserved half"),
             format!(
                 "(Erratum **{ID}**, ~~ACCEPTED 2026-10-19, unscheduled~~ **CLOSED 2026-10-24** by **RFC-0.38-001**)"
             ),
-            format!("| Errata **{ID}** (CLOSED); **E-095** (ACCEPTED) |"),
+            format!("| Errata **{ID}** (CLOSED); **{LIVE}** (ACCEPTED) |"),
             // an ACCEPTED erratum's live status is not this check's business
-            "the placeholders (E-095, ACCEPTED, 0.41) are not computed".to_string(),
+            format!("the placeholders ({LIVE}, ACCEPTED, 0.41) are not computed"),
         ];
         for f in &forms {
             let r = judge_one(f);
@@ -675,10 +679,10 @@ mod tests {
     /// The status word attaches to the NEAREST id, not to every id in the segment.
     #[test]
     fn a_status_word_attaches_to_the_nearest_id() {
-        let ok = format!("{ID} (CLOSED); E-095 (ACCEPTED)");
+        let ok = format!("{ID} (CLOSED); {LIVE} (ACCEPTED)");
         assert!(judge_one(&ok).findings.is_empty());
         // swap them: now the closed erratum is the one beside ACCEPTED
-        let bad = format!("E-095 (CLOSED); {ID} (ACCEPTED)");
+        let bad = format!("{LIVE} (CLOSED); {ID} (ACCEPTED)");
         let r = judge_one(&bad);
         assert_eq!(r.findings.len(), 1, "{:?}", r.findings);
         assert_eq!(r.findings[0].rule, 'A');
@@ -711,8 +715,8 @@ mod tests {
     #[test]
     fn a_register_without_closed_errata_checks_nothing() {
         let r = judge_sources(
-            "## Summary\n| E-095 x | unscheduled | ACCEPTED |\n",
-            &[("f.md".into(), "E-095, ACCEPTED".into())],
+            &format!("## Summary\n| {LIVE} x | unscheduled | ACCEPTED |\n"),
+            &[("f.md".into(), format!("{LIVE}, ACCEPTED"))],
         );
         assert_eq!(r.closed_errata, 0);
         assert_eq!(r.references, 0);

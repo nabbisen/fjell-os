@@ -581,9 +581,9 @@ mid-milestone and blocked the cut.
 
 ## Accepted (accepted/) — 6 RFCs
 
-**RFC-0.57-004, -005 and -006 are implemented and accepted**, and move to `done/` at the cut. **RFC-0.57-002
-is in progress.** It carries two open errata, E-178 and E-179. **RFC-0.57-007** was accepted on 2026-12-28 and has its handoff; it carries
-E-095, E-180, E-181 and E-182. Gate 7 refuses the tag until all six are closed. The owner approved the forward plan on 2026-12-28 and it is in `ROADMAP.md`;
+**RFC-0.57-004, -005, -006 and -007 are implemented and accepted**, and move to `done/` at the cut. **RFC-0.57-002
+is in progress.** It carries two open errata, E-178 and E-179. Gate 7 refuses the tag until both are closed.
+**RFC-0.57-007** closed E-095, E-180, E-181 and E-182. The owner approved the forward plan on 2026-12-28 and it is in `ROADMAP.md`;
 -001's handoff covers the rest of that RFC, and can be done while a round of -002 is in review.
 
 | RFC | Title | Milestone |
@@ -593,7 +593,7 @@ E-095, E-180, E-181 and E-182. Gate 7 refuses the tag until all six are closed. 
 | 0.57-004 | [The changelog points at the record, and holds a window rather than everything](./accepted/RFC-0.57-004-the-changelog-points-at-the-record-and-holds-a-window-rather-than-everything.md) — accepted 2026-12-27, with Amendment 1 | 0.57 |
 | 0.57-005 | [The copy being written is never the one the node would need](./accepted/RFC-0.57-005-the-copy-being-written-is-never-the-one-the-node-would-need.md) — closes E-175, E-176 and E-177 | 0.57 |
 | 0.57-006 | [The proof that blocks a release is of the decision the boot makes](./accepted/RFC-0.57-006-the-proof-that-blocks-a-release-is-of-the-decision-the-boot-makes.md) — closes E-174, and carries out the owner's ruling | 0.57 |
-| 0.57-007 | [The node says only what it checked](./accepted/RFC-0.57-007-the-node-says-only-what-it-checked.md) — the status display, the trust report and two developer commands stop reporting results that nothing produced; closes E-180, E-181 and E-182 | 0.57 |
+| 0.57-007 | [The node says only what it checked](./accepted/RFC-0.57-007-the-node-says-only-what-it-checked.md) — the status display, the trust report and two developer commands stop reporting results that nothing produced; closes E-095, E-180, E-181 and E-182 | 0.57 |
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 

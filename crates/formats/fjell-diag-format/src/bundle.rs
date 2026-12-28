@@ -31,7 +31,7 @@ use fjell_trust_provider::ids::TrustProviderId;
 /// `measurement_event_count` and `measurement_events_kernel_digested`. They exist
 /// because installing the capability that makes the head readable would
 /// otherwise let a signed bundle say "here is this node's measurement root" while
-/// withholding that three of the chain's four events carry a digest the appending
+/// withholding that three of the chain's four events carried a digest the appending
 /// service supplied (E-095). Both move the bundle digest, by design.
 pub const DIAG_BUNDLE_VERSION: u16 = 4;
 /// Maximum audit events stored per bundle.
