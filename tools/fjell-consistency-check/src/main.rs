@@ -79,6 +79,7 @@ mod authority_funnel_gate;
 mod book_structure;
 mod bootstrap_leases_gate; // RFC-0.48-001: the subcheck's file-reading half (logic is in the lib) // RFC-0.47-001: the subcheck's file-reading half (logic is in the lib)
 mod capability_topology;
+mod changelog_gate; // RFC-0.57-004: the changelog's links to the record, and its window
 mod ci_census_gate; // 0.51 small item A: the subcheck's file-reading half (logic is in the lib)
 mod ci_test_jobs;
 mod citation;
@@ -208,6 +209,8 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     ("ships-in", ships_in_gate::check),
     // RFC-0.56-004: every numbered step of the release checklist has a row of what it has been exercised at, and each row's locator resolves.
     ("procedure-exercised", procedure_exercised::check),
+    // RFC-0.57-004: every version section links to its record, the window is what the cycle document says, and a retired section is in one place.
+    ("changelog", changelog_gate::check),
 ];
 
 #[cfg(test)]

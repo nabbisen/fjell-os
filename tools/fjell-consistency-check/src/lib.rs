@@ -93,4 +93,5 @@ pub const SUBCHECK_NAMES: &[&str] = &[
     "ci-census",
     "ships-in",
     "procedure-exercised",
+    "changelog",
 ];

@@ -4621,3 +4621,40 @@ surface; no STABLE items were removed or renamed during v0.10–v1.0.
 See `docs/src/history/` for v0.1.x–v0.9.x release notes.
 
 ---
+
+[0.56.0]: releases/0.56.0.md
+[0.55.0]: releases/0.55.0.md
+[0.54.0]: releases/0.54.0.md
+[0.53.0]: releases/0.53.0.md
+[0.52.0]: releases/0.52.0.md
+[0.51.0]: releases/0.51.0.md
+[0.50.0]: releases/0.50.0.md
+[0.49.0]: releases/0.49.0.md
+[0.48.0]: releases/0.48.0.md
+[0.47.0]: releases/0.47.0.md
+[0.46.0]: releases/0.46.0.md
+[0.45.0]: releases/0.45.0.md
+[0.44.0]: releases/0.44.0.md
+[0.43.0]: releases/0.43.0.md
+[0.42.0]: releases/0.42.0.md
+[0.41.0]: releases/0.41.0.md
+[0.40.0]: releases/0.40.0.md
+[0.39.0]: releases/0.39.0.md
+[0.38.0]: releases/0.38.0.md
+[0.37.0]: releases/0.37.0.md
+[0.36.0]: releases/0.36.0.md
+[0.35.0]: releases/0.35.0.md
+[0.34.0]: releases/0.34.0.md
+[0.33.0]: releases/0.33.0.md
+[0.32.0]: releases/0.32.0.md
+[0.31.0]: releases/0.31.0.md
+[0.30.0]: releases/0.30.0.md
+[0.29.0]: releases/0.29.0.md
+[0.28.0]: releases/0.28.0.md
+[0.27.0]: releases/0.27.0.md
+[0.26.0]: releases/0.26.0.md
+[0.25.0]: releases/0.25.0.md
+[0.24.0]: releases/0.24.0.md
+[0.23.0]: releases/0.23.0.md
+[0.22.0]: releases/0.22.0.md
+[0.21.3]: releases/0.21.3.md

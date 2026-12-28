@@ -66,7 +66,39 @@ pub fn blocks(text: &str) -> Vec<Block> {
         }
         offset += line.len();
     }
+    // The foot: a trailing run of blank lines and link definitions at the end of the file belongs to no section (the definitions are the
+    // file's, not the last section's, and a section moved elsewhere must not carry them).
+    if let Some(last) = out.last_mut() {
+        let foot = foot_start(text);
+        if foot > last.start {
+            last.end = last.end.min(foot);
+        }
+    }
     out
+}
+
+/// Byte offset where the file's foot begins -- the trailing run of blank lines and link definitions, if it holds at least one definition --
+/// or `text.len()` when there is none.
+fn foot_start(text: &str) -> usize {
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let mut offset = text.len();
+    let mut start = text.len();
+    let mut seen_definition = false;
+    for line in lines.iter().rev() {
+        offset -= line.len();
+        let bare = line.trim_end_matches(['\n', '\r']);
+        if definition_line(bare).is_some() {
+            seen_definition = true;
+            start = offset;
+        } else if bare.trim().is_empty() {
+            if !seen_definition {
+                continue;
+            }
+        } else {
+            break;
+        }
+    }
+    if seen_definition { start } else { text.len() }
 }
 
 /// The body of `block` in `text` as the Release page and the gate have always read it: the lines under the heading, to the next
@@ -199,6 +231,218 @@ pub fn locate(
     }
 }
 
+// ── stage 3: every section's bracket is a link to its record ────────────────────────────────────────────────────────
+
+/// One link reference definition: `[label]: target`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Definition {
+    pub label: String,
+    pub target: String,
+    /// Byte offset of the definition line's first byte.
+    pub at: usize,
+}
+
+/// `(label, target)` when `line` is exactly a link reference definition `[label]: target`, with no title and nothing after it.
+fn definition_line(line: &str) -> Option<(&str, &str)> {
+    let (label, target) = line.strip_prefix('[')?.split_once("]: ")?;
+    (!label.is_empty()
+        && !label.contains(['[', ']'])
+        && !target.is_empty()
+        && !target.contains(' '))
+    .then_some((label, target))
+}
+
+/// Every link reference definition in `text` (outside fenced code), in file order. A definition is a line that is exactly
+/// `[label]: target` with no title and nothing after it.
+pub fn definitions(text: &str) -> Vec<Definition> {
+    let mut out = Vec::new();
+    let mut fence: Option<&str> = None;
+    let mut offset = 0;
+    for line in text.split_inclusive('\n') {
+        let bare = line.trim_end_matches(['\n', '\r']);
+        let t = bare.trim_start();
+        match fence {
+            Some(f) => {
+                if t.starts_with(f) {
+                    fence = None;
+                }
+            }
+            None => {
+                if t.starts_with("```") {
+                    fence = Some("```");
+                } else if t.starts_with("~~~") {
+                    fence = Some("~~~");
+                } else if let Some((label, target)) = definition_line(bare) {
+                    out.push(Definition {
+                        label: label.to_string(),
+                        target: target.to_string(),
+                        at: offset,
+                    });
+                }
+            }
+        }
+        offset += line.len();
+    }
+    out
+}
+
+/// The definition a version's section must have, **derived from whether its record exists** and never from a list of versions: a
+/// relative `releases/<v>.md` in `CHANGELOG.md` (which is outside the book, so the path resolves where it is read), the absolute repository
+/// URL on a history page (the book does not contain `releases/`). `None` when there is no record: no record, no link (A4).
+pub fn expected_target(
+    version: &str,
+    place: &Place,
+    has_record: bool,
+    repo_url: &str,
+) -> Option<String> {
+    has_record.then(|| match place {
+        Place::Changelog => format!("releases/{version}.md"),
+        Place::History(_) => format!("{repo_url}/blob/main/releases/{version}.md"),
+    })
+}
+
+/// What the subcheck reads.
+#[derive(Clone, Copy)]
+pub struct Inputs<'a> {
+    pub changelog: &'a str,
+    /// `(repository-relative path, text)` of each history page.
+    pub history: &'a [(String, String)],
+    /// The versions that have a non-empty `releases/<v>.md`.
+    pub records: &'a [String],
+    /// `[workspace.package] repository`, without a trailing slash.
+    pub repo_url: &'a str,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Report {
+    /// Version sections in `CHANGELOG.md` and on the history pages.
+    pub sections: usize,
+    /// Of them, those in `CHANGELOG.md`.
+    pub in_changelog: usize,
+    /// Of them, those with a record, each with its definition.
+    pub linked: usize,
+    /// Of them, those with no record, each without one.
+    pub unlinked: usize,
+}
+
+/// The definitions of one file, judged against its sections.
+fn judge_links(
+    file: &Place,
+    text: &str,
+    has_record: &dyn Fn(&str) -> bool,
+    repo_url: &str,
+    problems: &mut Vec<String>,
+) -> (usize, usize) {
+    let bs = blocks(text);
+    let defs = definitions(text);
+    let (mut linked, mut unlinked) = (0, 0);
+    for b in bs.iter().filter(|b| b.version.is_some()) {
+        let v = b.version.as_deref().unwrap();
+        let mine: Vec<&Definition> = defs.iter().filter(|d| d.label == v).collect();
+        match (expected_target(v, file, has_record(v), repo_url), mine.as_slice()) {
+            (Some(want), [one]) if one.target == want => linked += 1,
+            (Some(want), []) => problems.push(format!(
+                "{file}: the section for {v} has a record but no link: `[{v}]: {want}` is missing from the foot of the file"
+            )),
+            (Some(want), [one]) => {
+                let other = one
+                    .target
+                    .rsplit('/')
+                    .next()
+                    .and_then(|f| f.strip_suffix(".md"))
+                    .filter(|o| *o != v && crate::release_records::is_bare_tag(o));
+                problems.push(match other {
+                    Some(o) => format!(
+                        "{file}: `[{v}]` points at the record of {o} (`{}`), another version's, not its own (`{want}`)",
+                        one.target
+                    ),
+                    None => format!(
+                        "{file}: `[{v}]` points at `{}`, but its record is `{want}`",
+                        one.target
+                    ),
+                });
+            }
+            (Some(_), _) => problems.push(format!(
+                "{file}: `[{v}]` is defined {} times; a version has one definition",
+                mine.len()
+            )),
+            (None, []) => unlinked += 1,
+            (None, _) => problems.push(format!(
+                "{file}: `[{v}]` is defined but releases/{v}.md does not exist or is empty -- no record, no link"
+            )),
+        }
+        // a definition belongs at the foot, never inside a version's section
+        for d in &mine {
+            if d.at >= b.start && d.at < b.end {
+                problems.push(format!(
+                    "{file}: the definition `[{v}]: ...` sits inside the section of {v}; definitions belong at the foot of the file"
+                ));
+            }
+        }
+    }
+    // a definition of a version this file has no section for is not a link anyone reads
+    for d in &defs {
+        if crate::release_records::is_bare_tag(&d.label)
+            && !bs
+                .iter()
+                .any(|b| b.version.as_deref() == Some(d.label.as_str()))
+        {
+            problems.push(format!(
+                "{file}: `[{}]: {}` defines a version this file has no section for",
+                d.label, d.target
+            ));
+        }
+    }
+    (linked, unlinked)
+}
+
+/// **The `changelog` subcheck's judgement.** Every version section's bracket is a link to its own record, and a version with no record
+/// has none; **a heading parse that yields nothing is red**, not a pass over nothing (`readme_counts`' recorded reason).
+pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
+    let mut problems = Vec::new();
+    let has_record = |v: &str| i.records.iter().any(|r| r == v);
+    if blocks(i.changelog).iter().all(|b| b.version.is_none()) {
+        problems.push(
+            "CHANGELOG.md has no `## [<version>] — ` section the reader can parse: a check that finds nothing to check has not checked".into(),
+        );
+    }
+    let (mut sections, mut linked, mut unlinked) = (0, 0, 0);
+    sections += blocks(i.changelog)
+        .iter()
+        .filter(|b| b.version.is_some())
+        .count();
+    let (l, u) = judge_links(
+        &Place::Changelog,
+        i.changelog,
+        &has_record,
+        i.repo_url,
+        &mut problems,
+    );
+    (linked, unlinked) = (linked + l, unlinked + u);
+    let in_changelog = sections;
+    for (path, text) in i.history {
+        sections += blocks(text).iter().filter(|b| b.version.is_some()).count();
+        let (l, u) = judge_links(
+            &Place::History(path.clone()),
+            text,
+            &has_record,
+            i.repo_url,
+            &mut problems,
+        );
+        (linked, unlinked) = (linked + l, unlinked + u);
+    }
+    if problems.is_empty() {
+        Ok(Report {
+            sections,
+            in_changelog,
+            linked,
+            unlinked,
+        })
+    } else {
+        Err(problems)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,13 +464,17 @@ mod tests {
         );
         assert_eq!(b[0].version.as_deref(), Some("0.2.0"));
         assert_eq!(b[2].version, None);
-        // The blocks tile the text from the first heading to the end: nothing is in two, nothing is in none.
+        // The blocks tile the text from the first heading to the foot: nothing is in two, and nothing but the foot is in none.
         assert_eq!(b[0].start, CL.find("## [0.2.0]").unwrap());
         assert_eq!(b[0].end, b[1].start);
         assert_eq!(b[1].end, b[2].start);
-        assert_eq!(b[2].end, CL.len());
+        assert_eq!(
+            b[2].end,
+            CL.find("[0.2.0]: releases").unwrap(),
+            "the link definitions at the foot belong to no section"
+        );
         assert_eq!(body(CL, &b[1]), "body 1\n\n---");
-        assert!(body(CL, &b[2]).contains("[0.2.0]: releases/0.2.0.md"));
+        assert_eq!(body(CL, &b[2]), "See here.");
     }
 
     #[test]
@@ -346,5 +594,147 @@ mod tests {
                 && e.contains("changelog-0.4x.md"),
             "{e}"
         );
+    }
+
+    // ── stage 3 ──
+
+    fn cl_with_defs() -> String {
+        "# C\n\n## [0.3.0] — d — t\n\nx\n\n## [0.2.0] — d — t\n\nx\n\n## [0.1.0] — d — t\n\nx\n\n---\n\n## Previous releases\n\nSee history.\n\n---\n\n\
+         [0.3.0]: releases/0.3.0.md\n[0.2.0]: releases/0.2.0.md\n"
+            .to_string()
+    }
+    fn recs(vs: &[&str]) -> Vec<String> {
+        vs.iter().map(|s| s.to_string()).collect()
+    }
+    fn judge(cl: &str, hist: &[(String, String)], records: &[&str]) -> Result<Report, Vec<String>> {
+        evaluate(&Inputs {
+            changelog: cl,
+            history: hist,
+            records: &recs(records),
+            repo_url: "https://example.org/o/r",
+        })
+    }
+
+    #[test]
+    fn every_section_with_a_record_has_its_link_and_one_without_has_none() {
+        let r = judge(&cl_with_defs(), &[], &["0.3.0", "0.2.0"]).unwrap();
+        assert_eq!(
+            (r.sections, r.in_changelog, r.linked, r.unlinked),
+            (3, 3, 2, 1)
+        );
+        // the two figures are derived from the same file: sections and definitions are counted, neither typed
+        assert_eq!(definitions(&cl_with_defs()).len(), r.linked);
+    }
+
+    #[test]
+    fn one_definition_removed_is_red_naming_the_version_and_the_expected_path() {
+        let cl = cl_with_defs().replace("[0.2.0]: releases/0.2.0.md\n", "");
+        let e = judge(&cl, &[], &["0.3.0", "0.2.0"]).unwrap_err();
+        assert_eq!(e.len(), 1, "{e:?}");
+        assert!(
+            e[0].contains("0.2.0") && e[0].contains("`[0.2.0]: releases/0.2.0.md` is missing"),
+            "{e:?}"
+        );
+    }
+
+    #[test]
+    fn a_definition_at_another_versions_record_is_red_for_a_different_stated_reason() {
+        let cl = cl_with_defs().replace("[0.2.0]: releases/0.2.0.md", "[0.2.0]: releases/0.3.0.md");
+        let e = judge(&cl, &[], &["0.3.0", "0.2.0"]).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("`[0.2.0]` points at the record of 0.3.0")
+                    && p.contains("another version's")),
+            "{e:?}"
+        );
+        let cl = cl_with_defs().replace("[0.2.0]: releases/0.2.0.md", "[0.2.0]: elsewhere.md");
+        let e = judge(&cl, &[], &["0.3.0", "0.2.0"]).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p
+                    .contains("points at `elsewhere.md`, but its record is `releases/0.2.0.md`")),
+            "{e:?}"
+        );
+    }
+
+    #[test]
+    fn no_record_no_link_derived_from_the_record_and_not_from_a_list() {
+        // 0.1.0 has no record and gets none; give it one in the tree and the same text is red; give it a definition with none and it is red
+        let e = judge(&cl_with_defs(), &[], &["0.3.0", "0.2.0", "0.1.0"]).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("the section for 0.1.0 has a record but no link")),
+            "{e:?}"
+        );
+        let cl = format!("{}[0.1.0]: releases/0.1.0.md\n", cl_with_defs());
+        let e = judge(&cl, &[], &["0.3.0", "0.2.0"]).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("`[0.1.0]` is defined but releases/0.1.0.md does not exist")),
+            "{e:?}"
+        );
+    }
+
+    #[test]
+    fn a_heading_parse_that_yields_nothing_is_red() {
+        let e = judge("# Changelog\n\nnothing here\n", &[], &[]).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("has no `## [<version>] — ` section the reader can parse")),
+            "{e:?}"
+        );
+        // headings that do not parse as versions are not sections either
+        let e = judge("## [Unreleased] — x\n\n## [0.5] — y\n", &[], &[]).unwrap_err();
+        assert!(e.iter().any(|p| p.contains("can parse")), "{e:?}");
+    }
+
+    #[test]
+    fn a_history_page_links_by_the_absolute_repository_url() {
+        let page = vec![(
+            "docs/src/history/changelog-0.1x.md".to_string(),
+            "# p\n\n## [0.1.0] — d — t\n\nx\n\n[0.1.0]: https://example.org/o/r/blob/main/releases/0.1.0.md\n".to_string(),
+        )];
+        let cl = cl_with_defs().replace("## [0.1.0] — d — t\n\nx\n\n---\n\n", "");
+        let r = judge(&cl, &page, &["0.3.0", "0.2.0", "0.1.0"]).unwrap();
+        assert_eq!((r.sections, r.linked), (3, 3));
+        // a relative definition there would not resolve in the book
+        let rel = vec![(
+            page[0].0.clone(),
+            page[0].1.replace("https://example.org/o/r/blob/main/", ""),
+        )];
+        let e = judge(&cl, &rel, &["0.3.0", "0.2.0", "0.1.0"]).unwrap_err();
+        assert!(e.iter().any(|p| p.contains("`[0.1.0]` points at `releases/0.1.0.md`, but its record is `https://example.org/o/r/blob/main/releases/0.1.0.md`")), "{e:?}");
+    }
+
+    #[test]
+    fn a_definition_inside_a_section_or_for_no_section_is_red() {
+        let cl = cl_with_defs()
+            .replace(
+                "## [0.2.0] — d — t\n\nx\n",
+                "## [0.2.0] — d — t\n\n[0.2.0]: releases/0.2.0.md\nx\n",
+            )
+            .replace("\n[0.2.0]: releases/0.2.0.md\n[0.3", "\n[0.3");
+        let e = judge(&cl, &[], &["0.3.0", "0.2.0"]).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("sits inside the section of 0.2.0")),
+            "{e:?}"
+        );
+        let cl = format!("{}[0.9.0]: releases/0.9.0.md\n", cl_with_defs());
+        let e = judge(&cl, &[], &["0.3.0", "0.2.0"]).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("defines a version this file has no section for")),
+            "{e:?}"
+        );
+    }
+
+    #[test]
+    fn a_definition_in_a_fence_is_not_one() {
+        assert_eq!(
+            definitions("```\n[0.1.0]: releases/0.1.0.md\n```\n[0.2.0]: releases/0.2.0.md\n").len(),
+            1
+        );
+        assert!(definitions("see [0.1.0]: not at line start\n[x]: has spaces in it\n").is_empty());
     }
 }
