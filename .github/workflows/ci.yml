@@ -679,52 +679,98 @@ jobs:
             -p fjell-store-format \
             -p fjell-upgrade-format
 
-  # Verus proof machine-check (RFC-v0.17-005 / RFC-v0.18-001).
-  # NON-BLOCKING on push: continue-on-error keeps Verus off the merge path
-  # (never a Fjell build dependency). This job RECORDS the VERUS:TARGET:*
-  # markers per milestone (the promotion-ledger evidence). The BLOCKING gate
-  # for release-required targets (capability, lease) lives in the release-time
-  # `release-rehearsal` (Gate 10), not here. Pin: TOOLCHAIN.lock.
+  # Verus proof machine-check (RFC-v0.17-005 / RFC-v0.18-001; rewritten by RFC-0.57-006 D4).
+  # **The prover is the one `verification/verus/TOOLCHAIN.lock` pins** -- release, asset, toolchain and the archive's sha256 are READ from it, and no
+  # version is typed here: the copy that was is how this job installed 0.2026.05.24 for thirteen releases while the lock said 0.2026.11.02, `verus-check`
+  # refused, and the job was green (E-174). A refusal, a failed proof, a missing marker, a download that is not a 200, a digest that differs: each is RED.
+  # There is no `continue-on-error`: a job that cannot fail is not evidence.
+  # The release-time blocking gate is still `release-rehearsal` (Gate 10); this job is the record, per push, that the proofs run under the pinned prover.
   ci-verus:
     name: verus
     runs-on: ubuntu-24.04
     needs: [ci-check]
-    continue-on-error: true
-    env:
-      VERUS_TAG: release/0.2026.05.24.ecee80a
-      VERUS_ASSET: verus-0.2026.05.24.ecee80a-x86-linux.zip
-      VERUS_TOOLCHAIN: 1.95.0-x86_64-unknown-linux-gnu
     steps:
       - uses: actions/checkout@v7
+      - name: Read the pins from TOOLCHAIN.lock
+        run: |
+          set -euo pipefail
+          LOCK=verification/verus/TOOLCHAIN.lock
+          # pin <section> <key>: the quoted value of <key> in [<section>]. A pin that is not there is a failure, not an empty string.
+          pin() {
+            local v
+            v=$(awk -v sec="$1" -v key="$2" '
+              /^\[/ { in_sec = ($0 == "[" sec "]"); next }
+              in_sec && $0 ~ "^" key "[ \t]*=" { split($0, p, "\""); print p[2]; exit }
+            ' "$LOCK")
+            if [ -z "$v" ]; then
+              echo "::error file=$LOCK::TOOLCHAIN.lock has no [$1] $2" >&2
+              return 1
+            fi
+            printf '%s' "$v"
+          }
+          # Each is assigned on a line of its own, so a failing `pin` stops the step (inside an `echo "$(...)"` it would not).
+          release=$(pin verus release)
+          asset=$(pin verus asset)
+          sha256=$(pin verus sha256)
+          channel=$(pin toolchain channel)
+          {
+            echo "VERUS_RELEASE=$release"
+            echo "VERUS_ASSET=$asset"
+            echo "VERUS_SHA256=$sha256"
+            echo "VERUS_TOOLCHAIN=$channel"
+          } >> "$GITHUB_ENV"
       - name: Install unzip (for the pinned Verus bundle)
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
       - name: Install toolchain
         uses: ./.github/actions/toolchain
-      - name: Install rustup toolchain Verus requires
+      - name: Install the rustup toolchain Verus requires
         run: rustup toolchain install "$VERUS_TOOLCHAIN" --profile minimal
-      - name: Install pinned Verus (bundled z3)
+      - name: Install the pinned Verus (digest checked before it is unpacked)
         run: |
-          TAG_ENC=$(printf '%s' "$VERUS_TAG" | sed 's#/#%2F#g')
+          set -euo pipefail
+          TAG_ENC=${VERUS_RELEASE//\//%2F}
           URL="https://github.com/verus-lang/verus/releases/download/${TAG_ENC}/${VERUS_ASSET}"
-          curl -sL --max-time 300 "$URL" -o /tmp/verus.zip
-          mkdir -p /tmp/verus && unzip -q /tmp/verus.zip -d /tmp/verus
-          VDIR=$(dirname "$(find /tmp/verus -name verus -type f | head -1)")
-          chmod +x "$VDIR"/verus "$VDIR"/rust_verify "$VDIR"/z3 || true
-          echo "$VDIR" >> $GITHUB_PATH
+          # --fail: a 404 is an error, not a file of the error page.
+          curl --fail --location --silent --show-error --max-time 300 --output /tmp/verus.zip "$URL"
+          echo "${VERUS_SHA256}  /tmp/verus.zip" | sha256sum --check --strict -
+          mkdir -p /tmp/verus
+          unzip -q /tmp/verus.zip -d /tmp/verus
+          VERUS_BIN=$(find /tmp/verus -name verus -type f -print -quit)
+          [ -n "$VERUS_BIN" ] || { echo "::error::no verus executable in $VERUS_ASSET"; exit 1; }
+          VDIR=$(dirname "$VERUS_BIN")
+          for f in verus rust_verify z3; do
+            [ -x "$VDIR/$f" ] || { echo "::error::$f is missing or not executable in $VERUS_ASSET"; exit 1; }
+          done
+          echo "$VDIR" >> "$GITHUB_PATH"
       - name: Verus version
-        run: verus --version
-      - name: Machine-check pilot proofs + record markers
         run: |
-          cargo run -q -p fjell-tools -- verus-check --all-pilot \
-            | tee verus-markers.txt
-          echo "### Verus machine-check ($VERUS_TAG)" >> $GITHUB_STEP_SUMMARY
-          grep 'VERUS:TARGET' verus-markers.txt >> $GITHUB_STEP_SUMMARY || true
-          # Surface a real proof FAIL loudly without gating the pipeline.
-          if grep -qE 'MACHINE-CHECKED-FAIL|CONFORMANCE-FAIL' verus-markers.txt; then
-            echo "::warning::a Verus proof target FAILED (non-blocking, Stage A)"
+          set -euo pipefail
+          verus --version
+      - name: Machine-check the proofs and require one pass per target
+        run: |
+          set -euo pipefail
+          # `verus-check` refuses, by exit status, a version it cannot establish, a pin that differs, a path that is not there and a failed
+          # release-required proof; with pipefail that status is the step's. It does not exit non-zero for a failed proof of a target that is
+          # not release-required, so the markers are read as well: the job is red unless EVERY target in verus-targets.toml has exactly one
+          # MACHINE-CHECKED-PASS line and no target has any other marker.
+          cargo run -q -p fjell-tools -- verus-check --all-pilot | tee verus-markers.txt
+          names=$(awk '/^name[ \t]*=/ { split($0, p, "\""); print p[2] }' verification/verus/verus-targets.toml)
+          [ -n "$names" ] || { echo "::error::verus-targets.toml names no target"; exit 1; }
+          for name in $names; do
+            n=$(grep -c "^VERUS:TARGET:${name}:MACHINE-CHECKED-PASS$" verus-markers.txt || true)
+            if [ "$n" != 1 ]; then
+              echo "::error::target ${name}: ${n} MACHINE-CHECKED-PASS lines, expected exactly one"
+              exit 1
+            fi
+          done
+          if grep '^VERUS:TARGET:' verus-markers.txt | grep -qv ':MACHINE-CHECKED-PASS$'; then
+            echo "::error::a target has a marker other than MACHINE-CHECKED-PASS"
+            exit 1
           fi
+          echo "### Verus machine-check ($VERUS_RELEASE)" >> "$GITHUB_STEP_SUMMARY"
+          grep '^VERUS:TARGET:' verus-markers.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Upload marker log (milestone record)
         if: always()
         uses: actions/upload-artifact@v7

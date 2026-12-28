@@ -28,6 +28,12 @@
 
 [verus]
 release        = "release/0.2026.11.02.8bf68ee"
+# RFC-0.57-006 D4: what CI's `verus` job installs, so that no version is typed in `ci.yml`. `asset` is the Linux download of `release`;
+# `sha256` is its digest, checked **before** the archive is unpacked. Both change with `release`, in the same commit, and the digest is
+# computed from the file downloaded, not copied from a page (GitHub's own report of it is a cross-check). The solver inside it is the
+# `[z3] version` below, measured by unpacking it: `z3 --version` printed 4.16.0.
+asset          = "verus-0.2026.11.02.8bf68ee-x86-linux.zip"
+sha256         = "f3a0119292df8855e4435da8130bee1873b0e6a60c306accf81a08ea687bba3c"
 install        = "aur:verus-bin"           # Arch/CachyOS; Provides: verus
 # 0.42: this machine used a hand-unpacked GitHub release at
 # ~/.local/share/verus with ~/.local/bin/verus symlinked to it, because AUR had
@@ -57,17 +63,22 @@ source         = "bundled-with-verus-package"
 command           = "cargo xtask verus-check --all-pilot"
 targets           = ["capability", "lease", "boot-control"]
 host_os           = "cachyos-linux (x86_64)"
-last_success_date = "2026-11-11"
+last_success_date = "2026-12-28"
 
 [result]
 # Latest full machine-check, recorded for regression reference.
 # lease gained LEASE-VERUS-005 (bounded domain, architect C6) at v0.18.1.
 # Identical results under both the previous and the current prover — see the
 # v0.21.3 proof-review re-run record.
+#
+# **Re-read from a run on 2026-12-28 (RFC-0.57-006 D4)**, `cargo xtask verus-check --all-pilot` under the prover this file pins: the 0.42 figures
+# had gone stale -- `lease` read 5 here and had 11 since 0.46 -- because nothing re-read them. `boot_control` is the proof of RFC-0.57-006
+# (13 obligations, replacing the 7 of the model of `select_bcb_mirror`). Each figure is the prover's own `verification results::` line; the
+# total is their sum, and `cargo xtask verus-count` derives the figures under their definitions.
 capability     = "8 verified, 0 errors"
-lease          = "5 verified, 0 errors"
-boot_control   = "7 verified, 0 errors"
-total          = "20 verified, 0 errors"
+lease          = "11 verified, 0 errors"
+boot_control   = "13 verified, 0 errors"
+total          = "32 verified, 0 errors"
 
 [history]
 # The previously pinned prover; its certification is not retracted. The same
