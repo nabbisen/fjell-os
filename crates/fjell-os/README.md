@@ -83,8 +83,8 @@ fleet. **They are the goal. None is fully answered today:**
   is granted and revoked is recorded. The record is on the console for one boot, and
   does not survive a power cycle.
 - **How do I recover?** The boot refuses a damaged store rather than overwrite it, and
-  survives an interrupted boot-control write. A node cannot be updated yet, and most of
-  the recovery guide describes fleet tools that were never built.
+  survives an interrupted boot-control write. A node cannot be updated yet, and the recovery
+  guide holds only what an operator can do today.
 
 Not for general-purpose servers, desktop environments, or POSIX workloads. See
 the [v1.0 non-goals](https://github.com/nabbisen/fjell-os/blob/main/docs/src/releasing/v1-non-goals.md).

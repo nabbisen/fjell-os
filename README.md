@@ -32,9 +32,9 @@ eventual work, not a claim that it is imminent.
 
 Fjell is for operators who need to answer three questions about every node in their fleet:
 
-- **What is running?** — Every deployed binary is content-addressed and signed.
-- **Who authorised it?** — Every capability grant has a traceable, leased provenance.
-- **How do I recover?** — Every documented failure mode has a tested playbook.
+- **What is running?** — The kernel measures the service images it starts. Its own image is not measured, and the node verifies no signature over either.
+- **Who authorised it?** — Authority is held as capabilities the kernel checks, and what is granted and revoked is recorded. The record is on the console for one boot, and does not survive a power cycle.
+- **How do I recover?** — The boot refuses a damaged store rather than overwrite it, and survives an interrupted boot-control write. A node cannot be updated yet, and the [recovery guide](docs/src/operations/recovery-guide.md) holds only what an operator can do today.
 
 Primary archetypes: industrial gateway (A1), sensor/edge fleet node (A2), regulated field device (A3), and an operator-attended node with an assistive presentation (A4).
 
