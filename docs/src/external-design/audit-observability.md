@@ -118,7 +118,9 @@ and the trail is for events an operator must be able to account for afterwards.
 
 - **No audit record survives a power cycle.** The persistence format is defined
   and nothing writes it (**E-156**); the trail reaches an operator's console on
-  the machine and nowhere else. A refused operation leaves no trace at all.
+  the machine and nowhere else. Most capability denials leave no
+  record; a refused lease bind or revocation, a refused capability install, an
+  unknown syscall and some refused messages do.
 - The kernel ring is a fixed-capacity buffer (no kernel heap); sustained
   high-rate auditing beyond drain speed will report drops rather than block.
 - Full state-export coverage of every FR-AUD-001 field (power state, all device

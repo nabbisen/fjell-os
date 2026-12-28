@@ -21,6 +21,8 @@ behaves has been read against that thing, corrected where it was wrong, and says
 **This is reading, and no gate can tell whether it was done.** So the evidence is what makes it reviewable: for each page, what
 you compared it with. *No finding* with nothing named beside it is not a result, and I will send it back.
 
+**Read §10 before you start.** It was added on 2026-12-28, after the first version of this handoff, and changes round 2.
+
 Measured on the commit before this handoff (trust your own count): 182 Markdown files under `docs/src`, `SUMMARY.md` included.
 
 ## §2 The rounds: three reviews, not one
@@ -28,7 +30,7 @@ Measured on the commit before this handoff (trust your own count): 182 Markdown 
 **Round 1 — the shape, the verdicts and the check. Stop there for review.** The RFC has me review the pages you *exclude*, and
 that is only useful before the reading starts.
 
-**Round 2 — the pages other pages depend on**, by D3's order: `abi/`, `reference/`, `internals/`, `security/`, `architecture/`
+**Round 2 — §10's two errata first, then the pages other pages depend on**, by D3's order: `abi/`, `reference/`, `internals/`, `security/`, `architecture/`
 and `releasing/`, as far as your verdicts call them claim-bearing.
 
 **Round 3 — everything else that is claim-bearing**, and the final record.
@@ -115,3 +117,22 @@ What I corrected myself, so that you know the tree you start from:
 - A section with no release record could sit on the wrong page, or on two, and every check stayed green. The `changelog` subcheck now looks
   up every section.
 - The closing pointer listed the pages by name, so the first `0.5x` page would have made it wrong. It now gives the naming rule.
+
+## §10 Added 2026-12-28: two errata this line closes
+
+While checking the forward plan I found that published pages describe an update path and recovery commands that do not exist. Read
+**E-178** and **E-179** in `rfcs/ERRATA.md`. Both are open and block the `0.57.0` tag. I corrected the pages a newcomer meets first,
+and you will find those edits in the tree. **If you had already started, take the current `main` first.**
+
+1. **`docs/src/operations/recovery-guide.md`.** Keep what an operator can do today, checked by doing it. Remove the rest: a guide
+   is no place for a plan. Remove a section, its triage line and its catalogue rows together. My warning at the top goes when it is no
+   longer needed.
+2. **`docs/src/operations/recovery-drills/v0.16-dr-walkthrough.md`** is a dated record. Do not rewrite it. Add one dated note at the top
+   that says what was exercised and what was not.
+3. **A check, so that this cannot come back:** every `cargo xtask <command>` a page under `docs/src`, or either README, shows must be a command that
+   exists, and its subcommand too where the tool has a list of them. Read the list from the source, as `xtask-help` does.
+   `docs/src/history/` is a record and is not read. This is a second subcheck in this RFC, and it is my addition.
+4. **E-178's remaining pages**, listed in the entry. Say what is built and what is intended, in separate sentences. Search for the
+   claim itself too: *update*, *upgrade*, *slot*, *fall back*, *staged*.
+5. `identity/v1-direction.md` lists eight *permanent invariants* in the present tense. Do not edit that list. Tell me, for each one,
+   what the tree holds today. What to do about it is a question for the owner.

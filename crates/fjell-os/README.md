@@ -75,12 +75,16 @@ stages a second slot, so no node rolls back on its own.
 ## What the project is for
 
 Fjell is for operators who need to answer three questions about every node in a
-fleet:
+fleet. **They are the goal. None is fully answered today:**
 
-- **What is running?** Every deployed binary is content-addressed and signed.
-- **Who authorised it?** Every capability grant has a traceable, leased
-  provenance.
-- **How do I recover?** Every documented failure mode has a tested playbook.
+- **What is running?** The kernel measures the service images it starts. Its own
+  image is not measured, and the node verifies no signature over either.
+- **Who authorised it?** Authority is held as capabilities the kernel checks, and what
+  is granted and revoked is recorded. The record is on the console for one boot, and
+  does not survive a power cycle.
+- **How do I recover?** The boot refuses a damaged store rather than overwrite it, and
+  survives an interrupted boot-control write. A node cannot be updated yet, and most of
+  the recovery guide describes fleet tools that were never built.
 
 Not for general-purpose servers, desktop environments, or POSIX workloads. See
 the [v1.0 non-goals](https://github.com/nabbisen/fjell-os/blob/main/docs/src/releasing/v1-non-goals.md).
@@ -91,7 +95,7 @@ Every release must pass a set of mechanical gates, a manual review and a
 49-tier test suite, and every divergence between what a document claims and
 what shipped is recorded in the errata register rather than fixed silently.
 
-That register currently carries **6 accepted limitations and 0 open** — including
+That register currently carries **6 accepted limitations and 2 open** — including
 several found by auditing the verification tooling itself, which turned out to
 have instruments that reported success without checking. See
 [`docs/src/assurance/instrument-audit-closeout.md`](https://github.com/nabbisen/fjell-os/blob/main/docs/src/assurance/instrument-audit-closeout.md).

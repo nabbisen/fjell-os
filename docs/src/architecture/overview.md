@@ -45,15 +45,20 @@ decides health with the block `init` hands it, and with none gives no A/B
 answer. It writes the block back when a boot spends a try and when a slot is
 confirmed: the mirror that is not the newest first, then the newest, so a write is
 never in flight over the only good copy; and neither, when the other copy is of a
-version it does not implement or could not be read. Updates arrive as signed bundles
-checked against the keyring with anti-rollback metadata; `upgraded`
-orchestrates them.
+version it does not implement or could not be read.
+
+**No update path exists.** Bundles are signed and checked by host tools. On the
+node, `upgraded` runs three made-up release records through the anti-rollback
+rule, in memory, and exits. Nothing writes a second image, the disk has no region
+for one, and nothing starts the kernel from a slot
+([limitations](../releasing/v1-limitations.md), row 42).
 
 ## Evidence
 
-Every authority grant, update, boot decision, and recovery action emits a
-typed semantic record into the audit chain (`auditd`). Release artefacts
-include a Trust Report assembled from these records.
+The kernel appends typed audit records to a ring, and `auditd` prints them on the
+console. They are not signed and none survives a power cycle, and most capability
+denials leave none (limitations, rows 11 and 37). Each release also ships a Trust Report. The host
+tools build it from the source tree and a test run, not from a node's records.
 
 ## Verification tiers
 

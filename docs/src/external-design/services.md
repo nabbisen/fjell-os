@@ -38,7 +38,7 @@ read the Responsibility or Requirement columns, and nothing does.*
 | `driver-uart` | UART RX driver: binds UART0's interrupt, reads one byte per interrupt and delivers it by IPC to `init` (no shell, no echo) | RFC-0.25-001 |
 | `storaged` | virtio-blk I/O / storage service | FR-SVC-003 |
 | `bootctl` | Boot-control (A/B slot management) | FR-BOOT-003 |
-| `upgraded` | Immutable A/B upgrade staging | FR-BOOT-003 |
+| `upgraded` | **Stages nothing**: runs three made-up release records through the anti-rollback rule, in memory, and exits (**E-178**) | FR-BOOT-003, not met |
 | `verifyd` | Signature verification | FR-BOOT-001 |
 | `rootfsd` | Immutable rootfs namespace | FR-SVC-003 |
 | `snapshotd` | State snapshots — **a nine-line image that calls `sys_exit(0)`** and takes none (**E-156**) | FR-SVC-004 |

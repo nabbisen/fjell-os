@@ -1,6 +1,15 @@
 # Fjell OS — Operator Recovery Guide
 
-*Governed by RFC-v0.15-004. Authoritative for v1.0.0.*
+*Governed by RFC-v0.15-004.*
+
+> **Do not rely on §3.2 to §3.6 in an incident (E-179).** They tell you to run
+> `cargo xtask fleet …` and `cargo xtask key revoke`. **Those commands do not exist**, and no node
+> prints the `FLEET.*` and `BUNDLE.*` lines they describe. §3.1's `FJELL-BOOT-FAIL` lines are printed by no
+> node either. §3.7's quarantine and re-enrolment steps use the same missing commands. The two playbooks named at the
+> end of this page are not in the repository.
+>
+> **§3.8, the state store, describes what a node really does.** The rest is to be
+> corrected by RFC-0.57-002, before `0.57.0`.
 
 ---
 

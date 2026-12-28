@@ -14,7 +14,8 @@ NFR-REL-003).
 
 ### Boot slot model (as-built, `fjell-bootctl-model`)
 
-An A/B slot model:
+**This is a model and a boot-control block, not two bootable images.** The slots
+are values in the block: there is one kernel image, and no code starts another (E-178).
 
 ```text
 BootModel {
@@ -25,9 +26,9 @@ BootModel {
 }
 ```
 
-`Slot::A.other() == Slot::B`. An upgrade stages a new image into the inactive
-slot, verifies it, marks it pending, and the boot control switches `active` on
-next boot. A failed boot rolls back to `last_known_good`.
+`Slot::A.other() == Slot::B`. *Intended:* an upgrade stages a new image into the
+inactive slot, verifies it and marks it pending; the next boot switches `active`, and
+a failed boot rolls back to `last_known_good`.
 
 ### Minimal initial service set (FR-BOOT-002, as-built)
 
@@ -36,11 +37,15 @@ The boot brings up, in order: `init`, `configd`, `cap-broker`, `auditd`,
 requirement's candidate set (init, capability broker, configuration, audit,
 state store, device manager, semantic output).
 
-### Upgrade transaction (as-built, `fjell-upgraded`)
+### Upgrade transaction (**not built**)
 
-Immutable A/B staging: the new image is written to the inactive slot, its
-signature and health are verified before the slot is confirmed, and the switch
-is atomic on reboot.
+*Intended:* the new image is written to the inactive slot, its signature and health
+are verified before the slot is confirmed, and the switch is atomic on reboot.
+
+*As built:* `fjell-upgraded` runs three made-up release records through the
+anti-rollback rule, in memory, asks for an update index that never arrives, and exits.
+It writes nothing. This section called the intended behaviour as-built until
+2026-12-28 (**E-178**).
 
 ## 3. Requirements coverage
 
@@ -48,9 +53,9 @@ is atomic on reboot.
 |---|---|---|
 | FR-BOOT-001 Verifiable boot | Kernel + initial services + config integrity checked | `fjell-verifyd`, measurement chain |
 | FR-BOOT-002 Minimal initial services | Explicit ordered bring-up of the minimal set | boot spawn order, `fjell-init` |
-| FR-BOOT-003 Atomic upgrade | A/B slots; stage → verify → switch; rollback | `fjell-bootctl` (RFC 057), `fjell-upgraded` |
-| NFR-REL-003 Update resilience | Power loss / verify failure cannot brick: unconfirmed slot is not booted | slot confirm logic |
-| FR-SEC-004 Secure failure | Verify failure → do not switch, keep previous slot, audit | `verifyd` + bootctl |
+| FR-BOOT-003 Atomic upgrade | A/B slots; stage → verify → switch; rollback | **Not met** (E-178). Built: the boot-control block and its rules (`fjell-bootctl`), and the anti-rollback rule |
+| NFR-REL-003 Update resilience | Power loss / verify failure cannot brick: unconfirmed slot is not booted | **Not met**, there being no update. Built: a boot-control write survives a power cut |
+| FR-SEC-004 Secure failure | Verify failure → do not switch, keep previous slot, audit | **Not met for updates** |
 
 ## 4. Verifiable boot chain (external contract)
 
@@ -68,6 +73,7 @@ refused. The measurement chain (`fjell-measuredd`) and attestation
 
 ## 5. As-built scope limits & gaps
 
+- **A node cannot be updated.** Limitations row 42, Errata **E-178**.
 - **No real-hardware boot.** The validated profile is QEMU `virt`; the
   VisionFive 2 profile is provisional (requirements limitation item 1, errata
   E-004).

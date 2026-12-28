@@ -49,17 +49,20 @@ listed beside the claim. The audit trail is produced by
 the core, not the presentation. The list of what a person needing a presentation
 cannot do today is in [what does not exist yet](../releasing/v1-limitations.md#accessibility-and-inclusion--what-does-not-exist-yet).
 
-## What that buys you concretely
+## What that is meant to buy you
+
+*The first and third hold today. The second and fourth are goals, and say what is missing.*
 
 - A compromise of one service is bounded by its capability space, not by
   whatever "the same user" can touch.
-- An update either verifies (signature, anti-rollback, boot-control health)
-  or the node falls back to the proven-good mirror — and either way the
-  decision is recorded.
+- An update either verifies or the node stays on the last good system, and either
+  way the decision is recorded. **Not yet: a node cannot be updated at all**
+  ([limitations](../releasing/v1-limitations.md), row 42).
 - A revoked authority is dead immediately (epoch-based lease revocation,
   formally proved), not whenever a daemon next rereads a config file.
 - An audit is a read of typed records, not an archaeology project across
-  unstructured logs.
+  unstructured logs. **Not yet beyond one boot**: the records go to the console
+  and none survives a power cycle (row 37).
 
 ## When not to use Fjell
 

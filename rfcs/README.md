@@ -581,9 +581,9 @@ mid-milestone and blocked the cut.
 
 ## Accepted (accepted/) — 5 RFCs
 
-**RFC-0.57-004, -005 and -006 are implemented and accepted**, and move to `done/` at the cut. No erratum is open.
-**RFC-0.57-002 is next and has its handoff.** -001 has none yet: its D2 leaves the forward plan to the owner, and the
-handoff follows that ruling.
+**RFC-0.57-004, -005 and -006 are implemented and accepted**, and move to `done/` at the cut. **RFC-0.57-002
+is next and has its handoff.** It carries two open errata, E-178 and E-179, and Gate 7 refuses the tag until both are
+closed. -001 has no handoff yet: its D2 leaves the forward plan to the owner, and the handoff follows that ruling.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|

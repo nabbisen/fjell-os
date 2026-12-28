@@ -12217,6 +12217,46 @@ which is history removes the disagreement instead of detecting it, and needs no 
   halves. No tier can show it.
 - **Status:** **CLOSED 2026-12-28**, tracked **RFC-0.57-005** (Amendment 2).
 
+## E-178 — the published design says a node can be updated, and nothing on a node can update it
+
+- **RFC:** none
+- **Requirements:** FR-BOOT-003 and NFR-REL-003.
+- **Filed:** 2026-12-28, by the architect, while checking the forward plan of RFC-0.57-001 against the code.
+- **Claim:** `external-design/boot-upgrade.md`, under *"Upgrade transaction (as-built, `fjell-upgraded`)"*: *"the new image is
+  written to the inactive slot, its signature and health are verified before the slot is confirmed, and the switch is atomic
+  on reboot."* `intro/why-fjell.md` promised an operator that an update *"either verifies … or the node falls back"*.
+- **Tree:** `fjell-upgraded` runs three `ReleaseMetadata::dev` records through `check_rollback` in memory, asks for an update
+  index that never comes, and exits. `fjell-store-format` gives the disk two boot-control areas, two superblocks and a log, and no
+  region for an image. The emulator is handed one kernel with `-kernel`, and nothing chooses between two.
+- **Known in part:** row 41 of the limitations says that nothing stages a second slot, and the crate page says so too. No row
+  said that a node cannot be updated.
+- **Same family as:** E-156, an *as-built* claim about something that was never built.
+- **Why no gate caught it:** none compares what a page says a service does with what it does. `service-table` prints that every run.
+- **Corrected with this entry:** the two introduction pages, the architecture overview, `boot-upgrade.md`, `services.md`, the
+  crate page, and row 42. **Still to do, in RFC-0.57-002:** every other page that says it, among them
+  `internals/design-philosophy.md`, `internals/negative-tests.md`, `identity/v1-direction.md`, ADR-0009, ADR-v0.4-004 and
+  the compliance rows CRA-I-2c and CRA-II-7. Building an update path is not part of closing this. That is in the forward plan.
+- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+
+## E-179 — the operator recovery guide tells an operator to run commands that do not exist
+
+- **RFC:** RFC-v0.15-004, and RFC-v0.16-003, whose drill record attests the guide.
+- **Filed:** 2026-12-28, by the architect, in the same check.
+- **Claim:** the guide was *"Authoritative for v1.0.0"*. `v0.16-dr-walkthrough.md` attests it as *"walked, not just written"*, and
+  the crate page said *"Every documented failure mode has a tested playbook."*
+- **Tree:** §3.2 to §3.7 use `cargo xtask fleet …`, and `xtask` has no `fleet` command. §3.5 uses `cargo xtask key revoke`, and `key` has
+  only `gen` and `show`. A search of `crates/` finds none of the `FLEET.*`, `CONSISTENCY.*` or `SECURITY.*` lines the guide tells
+  an operator to look for, and no `FJELL-BOOT-FAIL`. `operations/key-compromise.md` and `operations/disaster-recovery.md` do not exist.
+- **What the drill did:** it exercised host library code: a state machine, a revocation table, a validator. Those tests are
+  real, and none of them is the procedure an operator would follow.
+- **Consequence:** the page a person opens in an incident sends them to commands that fail.
+- **Why no gate caught it:** `xtask-help` compares the help text with the commands, not the documentation with either.
+  `doc-links` reads links, and the two missing playbooks are named in plain text.
+- **Corrected with this entry:** a warning at the top of the guide, the crate page, and row 43. **Still to do, in
+  RFC-0.57-002:** the guide keeps only what works today, the drill record says what was drilled, and a check compares every
+  `cargo xtask` command a page shows with the commands that exist.
+- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12436,3 +12476,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-175 **two interrupted boot-control writes in a row can destroy both copies** — `bootctl` writes mirror A first even when A is the only good copy, so a torn B followed by a torn A leaves nothing usable and `init` creates a new block. The node still boots; its try count and confirmation are lost | RFC-0.57-005 | CLOSED |
 | E-176 **a boot-control copy written by a newer version is overwritten when the other copy is good** — RFC-0.55-001 forbids it and `init` obeys; the handover does not say what the other copy was, so `bootctl` writes both, and the `boot-control-only-a` tier expects it. No newer version exists yet | RFC-0.57-005 | CLOSED |
 | E-177 **a rollback that could not be recorded still resets the machine, and the node repeats it for ever** — `bootctl` resets on every rollback without asking whether its write-back reached the disk, so the next boot starts the same failed candidate. No node reaches it, because nothing stages a second slot | RFC-0.57-005 | CLOSED |
+| E-178 **the published design says a node can be updated, and nothing on a node can update it** — `boot-upgrade.md` called the upgrade transaction as-built; `upgraded` checks three made-up release records in memory and exits, the disk has no region for an image, and nothing starts the kernel from a slot | RFC-0.57-002 | OPEN |
+| E-179 **the operator recovery guide tells an operator to run commands that do not exist** — there is no `cargo xtask fleet` and no `key revoke`, no node prints the lines the guide describes, and two playbooks it names are not in the tree. A drill record attests it as walked | RFC-0.57-002 | OPEN |

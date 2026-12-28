@@ -4,20 +4,27 @@
 > high-assurance edge and fleet nodes where every authority, update,
 > recovery action, and runtime state must be explainable.**
 
-In practice that means four things you can rely on:
+The design rests on the four things below. **Not all of them are delivered**, so each says what is
+true today.
 
 **Authority is a handle, never an identity.** A service can only do what a
 [capability](../reference/capability-model.md) in its capability space allows —
 and if that word is new, that link is the place to start: it is the one idea the
 rest of this project is built on. There is no ambient authority: no
 root user, no implicit file access, no default network. Every grant is
-explicit, typed, and traceable to the signed authority that issued it.
+explicit and typed.
 
-**Every action leaves evidence.** Authority grants, updates, boot decisions,
-and recovery steps each emit a signed, machine-readable semantic record. An
-auditor can reconstruct what a node did, and why, from the records alone —
-this is what "explainable" means here, and it is verified at release time as
-the [Trust Report](https://github.com/nabbisen/fjell-os/blob/main/releases/trust-report.txt).
+*Today:* the kernel checks a capability on every call that needs one. The grants a node starts with are
+fixed in its image, and nothing on the node verifies a signature over them.
+
+**Every action leaves evidence.** The goal is that an auditor can reconstruct what a
+node did, and why, from its records alone: that is what "explainable" means here.
+
+*Today:* the kernel records typed audit events and the node prints them on its
+console. **They are not signed, they are not kept through a power cycle, and most
+refusals leave no record.** The
+[Trust Report](https://github.com/nabbisen/fjell-os/blob/main/releases/trust-report.txt)
+describes a release, not what a node did.
 
 **The security core is small and checked three ways.** The kernel runs on
 RISC-V (Sv39, single-hart at v1.0) with services isolated in user mode.
@@ -26,10 +33,14 @@ and negative tests, and CI fuzzing of every reachable byte decoder), the release
 rights can never be amplified, and a revoked lease can never be reused — are
 formally proved in Verus and machine-checked as a release gate.
 
-**Updates and recovery are first-class.** Signed bundles, anti-rollback
-metadata, A/B boot-control with proven mirror selection, attested fleet
-state, and an operator recovery playbook are part of the system, not
-afterthoughts.
+**Updates and recovery are first-class.** A node is meant to take an update only
+when it verifies, and to return to the last good system when the new one fails.
+
+*Today:* **a running node cannot be updated.** The rules exist (bundles signed on the host, a
+counter that refuses an older release, two boot-control copies whose handling is
+formally proved), but nothing writes a new system to the node's disk or starts one from it.
+[The limitations page](../releasing/v1-limitations.md) lists what is missing, in
+row 42.
 
 Fjell is written in Rust (`no_std` kernel and services) and targets QEMU
 `virt` as the validated v1.0 profile, with real-hardware deployment tracked

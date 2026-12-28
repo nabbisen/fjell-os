@@ -153,3 +153,23 @@ than the current milestone instead of a hand-kept list of two.
 8. `consistency-check --all` passes; `cargo fmt --all --check` clean. This RFC adds one subcheck; with
    RFC-0.57-001's it is 37 → 39 if both ship in 0.57, and whichever lands second moves the documents
    asserting the count.
+
+## Amendment 1 — 2026-12-28, by the architect
+
+While checking the forward plan of RFC-0.57-001 against the code, I found two published claims that nothing in the tree supports: that a
+node can be updated (**E-178**), and that an operator can recover a fleet with commands that do not exist (**E-179**). Both are
+this RFC's subject, so **it resolves both**, and the header's *"resolves no register entry"* no longer holds.
+
+**A1 — they are read first**, before D3's order. A wrong page about a mechanism misleads a reader; a wrong recovery guide misleads an
+operator during an incident.
+
+**A2 — a second subcheck: a command a page shows is a command that exists.** Every `cargo xtask <command>` in `docs/src` and in the two
+READMEs is compared with the commands the tool dispatches, and the subcommand too where the tool lists them. `docs/src/history/` is not
+read. D6 says that no instrument can read whether a page is true, and that stands. This is the one part of E-179 that needs no judgement,
+and it would have caught it. It does not check that the command does what the page says, and its PASS line says so.
+
+**Acceptance criteria added:**
+
+9. E-178 and E-179 are closed: no page outside `docs/src/history/` says that a node can be updated, or shows a command that does not exist.
+10. One command renamed in a page makes the second subcheck RED, naming the page, the line and the command. A list of commands it cannot
+    read from the source is RED, not a pass.
