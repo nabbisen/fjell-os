@@ -1247,7 +1247,7 @@ and `rfc-evidence` now binds on **8** RFCs where 0.46.0 had six.
 ## Previous releases
 
 This file holds the most recent version sections (the window is stated in `docs/src/releasing/v0-release-cycle.md`). Older sections were
-moved, word for word, to `docs/src/history/changelog-0.1x.md`, `changelog-0.2x.md`, `changelog-0.3x.md` and `changelog-0.4x.md`, newest
+moved, word for word, to the page in `docs/src/history/` named after their version (`0.46.0` is on `changelog-0.4x.md`), newest
 first; each version's bracket links to its release record in `releases/` where one exists. See `docs/src/history/` for v0.1.x–v0.9.x release notes.
 
 ---

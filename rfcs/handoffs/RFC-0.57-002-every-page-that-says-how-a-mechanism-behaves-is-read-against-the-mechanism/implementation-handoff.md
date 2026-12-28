@@ -1,0 +1,117 @@
+# Developer Handoff — RFC-0.57-002
+
+**Governing RFC:** [RFC-0.57-002](../../accepted/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism.md)
+**Milestone:** 0.57
+**Status:** inherited from the governing RFC (Accepted, 0.57)
+**Audience:** implementation model
+
+RFC-0.57-004 is accepted and pushed. **Start from the current `main`.** This handoff directs execution and does not redefine
+the RFC. If you find a design conflict, stop and report it.
+
+| | |
+|---|---|
+| **Yours** | every page under `docs/src` except the two below, the new subcheck, the pass's record |
+| **Report to me, do not edit** | `docs/src/releasing/v1-limitations.md`, `rfcs/ERRATA.md` (one link excepted, §3), `releases/`, `rfcs/done/`. For a new erratum, write the entry's text in the review request; I file it |
+
+## §1 What this line is for
+
+A reader of our documentation cannot tell when a page was last true. When you finish, every page that says how something
+behaves has been read against that thing, corrected where it was wrong, and says on the page itself when it was read.
+
+**This is reading, and no gate can tell whether it was done.** So the evidence is what makes it reviewable: for each page, what
+you compared it with. *No finding* with nothing named beside it is not a result, and I will send it back.
+
+Measured on the commit before this handoff (trust your own count): 182 Markdown files under `docs/src`, `SUMMARY.md` included.
+
+## §2 The rounds: three reviews, not one
+
+**Round 1 — the shape, the verdicts and the check. Stop there for review.** The RFC has me review the pages you *exclude*, and
+that is only useful before the reading starts.
+
+**Round 2 — the pages other pages depend on**, by D3's order: `abi/`, `reference/`, `internals/`, `security/`, `architecture/`
+and `releasing/`, as far as your verdicts call them claim-bearing.
+
+**Round 3 — everything else that is claim-bearing**, and the final record.
+
+If a round is too large to do carefully, split it and say so. A smaller round read properly is better than a full one skimmed.
+
+## §3 Round 1
+
+1. **The old audit first (D4).** `docs/src/assurance/documentation-structure-audit.md` is a dated record of 2026-09-16, so it moves to
+   `docs/src/history/` whole, with the *Historical* status line that directory requires. A new page under `assurance/` takes its
+   place and states the shape as it is today. Prefer naming the subcheck that holds a figure to writing the figure. `ERRATA.md`
+   links the old path once: change that link's target and nothing else there. `rfcs/done/` names an older path and stays as it is.
+2. **The verdict list (D1).** One table, on that new page or beside it, one row per page: path, *claim-bearing* or *not*, and the
+   reason. When in doubt, claim-bearing: that mistake costs reading time, and the other one hides a page.
+   - `history/`, superseded ADRs and `proofs/review-records/` record their moment: *not*, and read for their pointers only.
+   - An **accepted ADR** is claim-bearing where it says how the system behaves now. Its decision is not rewritten; if the system
+     has moved away from it, that is a finding for me.
+   - An index or a template is *not*, unless it also states how something works.
+3. **The subcheck (D5).** It reads the verdict list, and names no page in its source. It is red, each with its own message, when:
+   a page has no row; a row has no page; a page has two rows; a verdict is neither word; a claim-bearing page has no
+   `**Read against the tree at:** <version>` line, has two, or has one that is not a version; an excluded page carries one; the list
+   cannot be found or yields nothing.
+   **It prints how many claim-bearing pages were last read before the newest release**, and names the oldest. That is
+   information and not a failure (D6). Its PASS line says that it reads a date and does not judge whether a page is true.
+4. **The stamps come with the reading, never before.** At the end of round 1 no page has been read, so the check cannot be green
+   honestly. Commit it with its tests and **do not register it in `--all`** until round 3. Say in the module's doc why it is not
+   registered. Do not stamp a page to make a gate pass.
+
+## §4 Rounds 2 and 3: how a page is read
+
+For each claim-bearing page, list the statements that could be false: a name, a number, a path, a command, an order of events,
+*always*, *never*, *only*, *refuses*. Check each against the code, a test, or a command you ran. In the evidence, one row per
+page: the statements checked, what each was checked against as `path:line` or the command, and the finding.
+
+- **Run every command a page tells the reader to run**, if it is safe to run here. If you did not run one, say which and why.
+- **The tree decides, not another page.** Two pages that agree may both be wrong.
+- **Correct where the tree settles it; report where it does not** (D2). A page that describes intended behaviour the code lacks is
+  the important case: do not quietly rewrite the promise down to the code. Report it, because the code may be what is wrong.
+- **After a correction, search the whole of `docs/src` for the same wrong statement.** A search result is a lead; read each one.
+- Prefer removing a figure to updating it, when a command or a subcheck already gives it.
+- Write corrections as the present truth. No *"previously this page said"*, except where the page is itself a record.
+- `standards-mapping.md` says it is re-verified *"every release cut"*. Read it, then replace that line with the stamp (criterion 7).
+- Findings in `v1-limitations.md` come to me with the row number and your evidence. It gets its stamp when I have dealt with them.
+
+## §5 Traps
+
+1. Several checks read exact sentences from these pages: the window in `v0-release-cycle.md`, the counts `doc-counts` holds, the
+   criteria list. If one goes red, read what it wants before you change either side.
+2. Comments in the code can be stale too. Where a page and a comment agree, look at what the code does.
+3. A wrong page often means a wrong comment nearby. Correct the comment if the tree settles it, and list it separately. If a
+   prebuilt moves because of that, stop and tell me.
+
+## §6 Mutations for the subcheck, each with the failing test or the gate's line named
+
+One for every red condition in §3.3. In round 3, also on the real tree: remove one page's stamp, delete one row, add one page.
+
+## §7 What to run, every round
+
+`cargo xtask consistency-check --all`; `cargo xtask host-lib-tests`; `cargo test` for the crates you touch;
+`cargo xtask test-all --no-qemu`; `mdbook build` to a scratch directory; `cargo fmt --all --check`. **Run them on the commit you
+hand over, and before each commit too**: the last line had two commits with a failing test in between. No QEMU tier, unless a
+page's claim can only be checked by one; then run that one tier.
+
+## §8 Review request
+
+One file per round, `.git-exclude/review-requests/review-request-0.57-002-round-<n>.md`: what was done, the evidence table, the
+corrections as before and after, proposed errata, and what you did not read or are unsure of. **Check each sentence of the request
+against the tree before you send it.** Do not push; I review first. Stop only processes you started, by id.
+
+## §9 RFC-0.57-004: accepted, and the rulings you asked for
+
+1. **`retire` meeting the identical text finishes the move**: accepted. That is what I meant.
+2. **History links to `blob/main`**: keep. It is the same file the changelog's relative link opens.
+3. **The general sentence for a version with no record**: keep. It cannot go stale.
+4. **The preflight reads `CHANGELOG.md` at the tag only**, and `release_notes` takes the pages: both right.
+
+What I corrected myself, so that you know the tree you start from:
+
+- **Your request said the command prints that a new page must go into `SUMMARY.md`. It did not**: `created` was computed and never read.
+  It prints it now, and a test holds it.
+- The cycle document said the `0.57.0` cut retires `0.46.0`, which this line had already retired. It is `0.47.0`, and the sentence now
+  names no version. It also cited E-176, which belongs to RFC-0.57-005.
+- `retire` planned twice and chose its path by the first words of an error message. It now plans once.
+- A section with no release record could sit on the wrong page, or on two, and every check stayed green. The `changelog` subcheck now looks
+  up every section.
+- The closing pointer listed the pages by name, so the first `0.5x` page would have made it wrong. It now gives the naming rule.

@@ -574,6 +574,16 @@ pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
         );
         (linked, unlinked) = (linked + l, unlinked + u);
     }
+    // every section is where the one lookup finds it. `release-records` asks this only of a version with a record; the ones without are asked here.
+    let mut asked: Vec<String> = Vec::new();
+    for (v, _) in all_sections(i.changelog, i.history) {
+        if !asked.contains(&v) {
+            if let Err(e) = locate(&v, i.changelog, i.history) {
+                problems.push(e);
+            }
+            asked.push(v);
+        }
+    }
     judge_window(i, &mut problems);
     if problems.is_empty() {
         Ok(Report {
@@ -1041,7 +1051,7 @@ mod tests {
     #[test]
     fn a_history_page_links_by_the_absolute_repository_url() {
         let page = vec![(
-            "docs/src/history/changelog-0.1x.md".to_string(),
+            "docs/src/history/changelog-0.0x.md".to_string(),
             "# p\n\n## [0.1.0] — d — t\n\nx\n\n[0.1.0]: https://example.org/o/r/blob/main/releases/0.1.0.md\n".to_string(),
         )];
         let cl = cl_with_defs().replace("## [0.1.0] — d — t\n\nx\n\n---\n\n", "");
@@ -1366,6 +1376,36 @@ mod tests {
         assert!(
             e.contains("holds the section for 0.9.0, newer than 0.1.0"),
             "{e}"
+        );
+    }
+
+    /// `release-records` looks up only versions that have a record, so a version without one is this subcheck's to place.
+    #[test]
+    fn a_section_with_no_record_in_two_places_or_on_another_versions_page_is_red() {
+        let cl = "## [0.30.0] — t\n\nx\n";
+        let old = |p: &str| {
+            (
+                format!("{HISTORY_DIR}/{p}"),
+                "## [0.20.1] — t\n\nold\n".to_string(),
+            )
+        };
+        assert!(judge(cl, &[old("changelog-0.2x.md")], &[]).is_ok());
+        let e = judge(cl, &[old("changelog-0.1x.md")], &[]).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("0.20.1") && p.contains("which is not its page")),
+            "{e:?}"
+        );
+        let e = judge(
+            cl,
+            &[old("changelog-0.1x.md"), old("changelog-0.2x.md")],
+            &[],
+        )
+        .unwrap_err();
+        assert_eq!(
+            e.iter().filter(|p| p.contains("is in 2 places")).count(),
+            1,
+            "said once: {e:?}"
         );
     }
 

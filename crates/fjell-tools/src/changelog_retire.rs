@@ -7,7 +7,8 @@
 //! neither; a re-run finds the destination already holding exactly that text and finishes the move.
 
 use fjell_consistency_check::changelog::{
-    RETIRE_COMMAND, RetirePlan, blocks, plan_retire, read_history_pages, repository_url, window,
+    RETIRE_COMMAND, RetirePlan, blocks, history_page, plan_retire, read_history_pages,
+    repository_url, window,
 };
 use std::path::Path;
 use std::process::ExitCode;
@@ -79,21 +80,13 @@ pub fn retire_in(root: &Path, stop: Stop) -> Result<String, String> {
     let repo = repository_url(&cargo).ok_or("Cargo.toml has no [workspace.package] repository")?;
     let records = records_in(root)?;
     let pages = read_history_pages(root)?;
-    // which page: plan_retire names it; look it up among what is on disk
-    let probe = plan_retire(
-        &changelog,
-        None,
-        &|v| records.iter().any(|r| r == v),
-        &repo,
-        n,
-    );
-    let version_page = match &probe {
-        Ok(p) => Some(p.page.clone()),
-        // a refusal because the page exists is decided below; here only "nothing to retire" ends the run
-        Err(e) if e.starts_with("nothing to retire") => return Err(e.clone()),
-        Err(_) => None,
-    };
-    let page_path = version_page.ok_or("cannot tell which page the last section belongs on")?;
+    // the page the last section belongs on, by the one rule; whether it may go there is `plan_retire`'s to say
+    let page_path = blocks(&changelog)
+        .iter()
+        .rev()
+        .find_map(|b| b.version.as_deref())
+        .and_then(history_page)
+        .ok_or("CHANGELOG.md has no version section the reader can parse")?;
     let existing = pages
         .iter()
         .find(|(p, _)| *p == page_path)
@@ -140,11 +133,16 @@ pub fn retire_in(root: &Path, stop: Stop) -> Result<String, String> {
         ));
     }
     Ok(format!(
-        "{} moved from CHANGELOG.md to {}{}",
+        "{} moved from CHANGELOG.md to {}{}{}",
         plan.version,
         plan.page,
         if plan.finishing {
             " (finished an interrupted move: the page already held it)"
+        } else {
+            ""
+        },
+        if plan.created {
+            "\nthe page is new: list it in docs/src/SUMMARY.md, or the summary-completeness subcheck is red"
         } else {
             ""
         }
@@ -193,6 +191,10 @@ mod tests {
             msg.contains("0.1.0 moved from CHANGELOG.md to docs/src/history/changelog-0.0x.md"),
             "{msg}"
         );
+        assert!(
+            msg.contains("the page is new: list it in docs/src/SUMMARY.md"),
+            "{msg}"
+        );
         let cl = text(&root, "CHANGELOG.md");
         assert_eq!(
             cl,
@@ -222,7 +224,8 @@ mod tests {
         .unwrap();
         retire_in(&root, Stop::Never).unwrap();
         let after_first = text(&root, "docs/src/history/changelog-0.0x.md");
-        retire_in(&root, Stop::Never).unwrap();
+        let msg = retire_in(&root, Stop::Never).unwrap();
+        assert!(!msg.contains("SUMMARY.md"), "the page is not new: {msg}");
         let page = text(&root, "docs/src/history/changelog-0.0x.md");
         let two = "## [0.2.0] — d — t\n\ntwo\n\n---\n\n";
         let one = "## [0.1.0] — d — t\n\none\n\n---\n";

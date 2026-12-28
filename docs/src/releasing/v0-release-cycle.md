@@ -803,7 +803,7 @@ repro-baseline step cost a red tier before anyone recorded it.*
 
 ## The CHANGELOG holds a window, and points at the record
 
-*Added with RFC-0.57-004 (E-176), at `0.57.0`.*
+*Added with RFC-0.57-004, at `0.57.0`.*
 
 `CHANGELOG.md` is the short, current answer to "what changed lately"; the long answer is the release record, `releases/<version>.md`, and
 it is never retired. So the file does not keep every section for ever, and it does not repeat the record:
@@ -814,7 +814,7 @@ it is never retired. So the file does not keep every section for ever, and it do
 * **The number above is the one place the window is written.** The `changelog` subcheck reads it from this sentence, holds no number of its
   own, and is red if the sentence is missing or unreadable. Changing the window is a change to this sentence.
 * **The window is counted from the file's headings**, not from the records, so the check speaks in the commit that adds the eleventh
-  section -- before any record exists. The cut that adds `0.57.0` therefore retires `0.46.0` in the same commit.
+  section -- before any record exists. The commit that adds a section therefore also retires the oldest one.
 * **Retiring is a command, not an edit:** `cargo xtask changelog retire` moves the last version section, and its link definition, to its
   page. It refuses if the text would change by a byte, or if the page already holds that version, and it writes the destination before it
   shortens the source, so an interruption leaves the section in both places (which the `changelog` subcheck names) and never in neither.
@@ -929,7 +929,8 @@ any instrument here.*
 ## Known-bad releases
 
 When a released version is later found unusable, add a **`KNOWN-BAD`** note
-to its `CHANGELOG.md` entry, naming the defect and the superseding version.
+to its changelog section, in `CHANGELOG.md` or on its history page, naming the
+defect and the superseding version.
 **Do not delete or move the tag** — history stays honest; the record
 explains what went wrong rather than hiding that it happened.
 
