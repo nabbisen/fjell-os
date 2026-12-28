@@ -166,6 +166,8 @@ pub struct Inputs<'a> {
     /// `(version, record text)` for each `releases/<semver>.md`.
     pub records: &'a [(String, String)],
     pub changelog: &'a str,
+    /// `(repository-relative path, text)` of each history page that holds retired CHANGELOG sections (RFC-0.57-004).
+    pub history: &'a [(String, String)],
     pub workspace_version: &'a str,
     pub workflow: &'a str,
 }
@@ -319,7 +321,7 @@ pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
         if t.trim().is_empty() {
             problems.push(format!("releases/{v}.md is empty"));
         }
-        if let Err(e) = extract_changelog_section(i.changelog, v) {
+        if let Err(e) = crate::changelog::locate(v, i.changelog, i.history) {
             problems.push(format!("releases/{v}.md exists but {e}"));
         }
     }
@@ -332,20 +334,15 @@ pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
     let mut sections_checked = 0;
     if let (Some(floor_v), Some(ws)) = (floor.as_ref(), version_key(i.workspace_version)) {
         let fk = version_key(floor_v).unwrap();
-        for l in i.changelog.lines() {
-            let Some(rest) = l.strip_prefix("## [") else {
-                continue;
-            };
-            let Some(end) = rest.find("] — ") else {
-                continue;
-            };
-            let v = &rest[..end];
+        // Every section, in `CHANGELOG.md` and on the history pages: a retired section is still a released one.
+        for (v, place) in crate::changelog::all_sections(i.changelog, i.history) {
+            let v = v.as_str();
             let Some(k) = version_key(v) else { continue };
             if k >= fk && k < ws {
                 sections_checked += 1;
                 if !have_record.contains(v) {
                     problems.push(format!(
-                        "CHANGELOG.md has a section for {v}, which is released (below the workspace version {}) and at or above the floor \
+                        "{place} has a section for {v}, which is released (below the workspace version {}) and at or above the floor \
                          {floor_v} (the lowest version with a record), but releases/{v}.md is missing or empty",
                         i.workspace_version
                     ));
@@ -598,6 +595,7 @@ mod tests {
         evaluate(&Inputs {
             records,
             changelog: cl,
+            history: &[],
             workspace_version: ws,
             workflow: wf,
         })
@@ -619,7 +617,7 @@ mod tests {
         let e = run(&r, &cl2(), "0.48.0", WF).unwrap_err();
         assert!(
             e.iter().any(|p| p.contains("releases/0.45.0.md exists but")
-                && p.contains("no `## [0.45.0] — ` section")),
+                && p.contains("`## [0.45.0] — ` is in neither CHANGELOG.md nor")),
             "{e:?}"
         );
         let only47 = vec![("0.47.0".to_string(), "x".to_string())];
@@ -638,6 +636,67 @@ mod tests {
         assert!(
             e.iter()
                 .any(|p| p.contains("section for 0.46.5") && p.contains("floor 0.46.0")),
+            "{e:?}"
+        );
+    }
+
+    /// **RFC-0.57-004 criterion 6: a record whose section has been retired still resolves** -- found on the history page of its version --
+    /// and the same tree with the section in neither place is red, naming the version.
+    #[test]
+    fn a_record_whose_section_was_retired_still_resolves_and_in_neither_place_is_red() {
+        let recs = recs();
+        let cl_without_46 = cl2().replace("## [0.46.0] — d — s\n\nx\n\n", "");
+        let page = vec![(
+            "docs/src/history/changelog-0.4x.md".to_string(),
+            "# 0.4x\n\n## [0.46.0] — d — s\n\nretired\n".to_string(),
+        )];
+        let go = |cl: &str, h: &[(String, String)]| {
+            evaluate(&Inputs {
+                records: &recs,
+                changelog: cl,
+                history: h,
+                workspace_version: "0.48.0",
+                workflow: WF,
+            })
+        };
+        let r = go(&cl_without_46, &page).expect("retired, and found on its page");
+        assert_eq!(
+            r.sections_checked, 2,
+            "the retired section is still a released one and is still asked for its record"
+        );
+        let e = go(&cl_without_46, &[]).unwrap_err();
+        assert!(
+            e.iter().any(|p| p.contains("releases/0.46.0.md exists but") && p.contains("is in neither")),
+            "{e:?}"
+        );
+        // in both places is red as well
+        let e = go(&cl2(), &page).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("0.46.0") && p.contains("2 places")),
+            "{e:?}"
+        );
+    }
+
+    /// A retired section for a released version whose record is gone is asked about too: the history pages are part of rule 2.
+    #[test]
+    fn a_retired_section_with_no_record_is_red_above_the_floor() {
+        let recs = recs();
+        let page = vec![(
+            "docs/src/history/changelog-0.4x.md".to_string(),
+            "## [0.46.5] — d — s\n\nretired\n".to_string(),
+        )];
+        let e = evaluate(&Inputs {
+            records: &recs,
+            changelog: &cl2(),
+            history: &page,
+            workspace_version: "0.48.0",
+            workflow: WF,
+        })
+        .unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("changelog-0.4x.md has a section for 0.46.5")),
             "{e:?}"
         );
     }

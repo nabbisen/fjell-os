@@ -13,6 +13,25 @@ use std::process::ExitCode;
 
 const NAME: &str = "release-records";
 
+/// `(path, text)` of every `changelog-*.md` page directly under the history directory, sorted by path. The path is the repository-relative
+/// one (`docs/src/history/changelog-0.4x.md`), whatever `dir` is rooted at.
+pub fn read_history_pages(dir: &str) -> Option<Vec<(String, String)>> {
+    let rd = crate::read_dir_named(NAME, dir)?;
+    let mut out = Vec::new();
+    for e in rd.flatten() {
+        let n = e.file_name().to_string_lossy().to_string();
+        if n.starts_with("changelog-") && n.ends_with(".md") {
+            let text = crate::read_file(NAME, &e.path().to_string_lossy())?;
+            out.push((
+                format!("{}/{n}", fjell_consistency_check::changelog::HISTORY_DIR),
+                text,
+            ));
+        }
+    }
+    out.sort();
+    Some(out)
+}
+
 pub fn check() -> ExitCode {
     check_in(std::path::Path::new(""))
 }
@@ -51,6 +70,11 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
         }
     }
     records.sort();
+    // RFC-0.57-004: the history pages that hold retired CHANGELOG sections -- the one place `changelog::history_page` names for each version.
+    let Some(history) = read_history_pages(&at(fjell_consistency_check::changelog::HISTORY_DIR))
+    else {
+        return ExitCode::FAILURE;
+    };
     // 0.50 small item C: criterion 9 names two runs. Judged beside the structure checks and reported in the same line.
     let c9 = criterion9::evaluate(&records, CRITERION_9_EXEMPTIONS, Some(ws.as_str()));
     // 0.51 small item B: a record carries one evidenced row per exit criterion, the criteria being the cycle document's own table.
@@ -81,6 +105,7 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
     match evaluate(&Inputs {
         records: &records,
         changelog: &changelog,
+        history: &history,
         workspace_version: &ws,
         workflow: &workflow,
     }) {
@@ -406,20 +431,39 @@ mod tests {
             ),
         )
         .unwrap();
-        let ch = fs::read_to_string(root.join("CHANGELOG.md")).unwrap();
-        // drop the CHANGELOG sections of versions at or above the floor, as their records were not copied
-        let mut kept = String::new();
-        let mut keep = true;
-        for line in ch.split_inclusive('\n') {
-            if let Some(rest) = line.strip_prefix("## [") {
-                let v = rest.split(']').next().unwrap_or("");
-                keep = !is_bare_tag(v) || below(v);
+        // drop the sections of versions at or above the floor, as their records were not copied -- in `CHANGELOG.md` and on the history pages,
+        // which hold the retired ones (RFC-0.57-004): the real tree's sections below the floor now live there.
+        let drop_from_floor = |text: &str| {
+            let mut kept = String::new();
+            let mut keep = true;
+            for line in text.split_inclusive('\n') {
+                if let Some(rest) = line.strip_prefix("## [") {
+                    let v = rest.split(']').next().unwrap_or("");
+                    keep = !is_bare_tag(v) || below(v);
+                }
+                if keep {
+                    kept.push_str(line);
+                }
             }
-            if keep {
-                kept.push_str(line);
+            kept
+        };
+        fs::create_dir_all(root.join(fjell_consistency_check::changelog::HISTORY_DIR)).unwrap();
+        for e in fs::read_dir(real.join(fjell_consistency_check::changelog::HISTORY_DIR))
+            .unwrap()
+            .flatten()
+        {
+            let name = e.file_name().to_string_lossy().to_string();
+            if name.starts_with("changelog-") && name.ends_with(".md") {
+                let text = fs::read_to_string(e.path()).unwrap();
+                fs::write(
+                    root.join(fjell_consistency_check::changelog::HISTORY_DIR)
+                        .join(&name),
+                    drop_from_floor(&text),
+                )
+                .unwrap();
             }
         }
-        let ch = kept;
+        let ch = drop_from_floor(&fs::read_to_string(root.join("CHANGELOG.md")).unwrap());
         let at = ch.find("\n## [").unwrap() + 1;
         fs::write(
             root.join("CHANGELOG.md"),

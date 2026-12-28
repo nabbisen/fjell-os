@@ -97,6 +97,108 @@ pub fn section(text: &str, version: &str, file: &str) -> Result<String, String> 
     Ok(text)
 }
 
+// ── stage 2: where a section is ──────────────────────────────────────────────────────────────────────────────────
+
+/// Where retired sections live: one page per era, named by the version.
+pub const HISTORY_DIR: &str = "docs/src/history";
+
+/// **The one history page a version's retired section belongs on** (A3): `0.46.0` -> `docs/src/history/changelog-0.4x.md`, `0.9.1` ->
+/// `changelog-0.0x.md`, `1.23.0` -> `changelog-1.2x.md`. A page cannot grow without limit (a decade of minor versions at most), and the
+/// lookup knows the one place to look. `None` for anything that is not a bare tag.
+pub fn history_page(version: &str) -> Option<String> {
+    let (major, minor, _) = crate::release_records::version_key(version)?;
+    Some(format!(
+        "{HISTORY_DIR}/changelog-{major}.{}x.md",
+        minor / 10
+    ))
+}
+
+/// Where a section was found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Place {
+    /// `CHANGELOG.md`.
+    Changelog,
+    /// This history page.
+    History(String),
+}
+
+impl core::fmt::Display for Place {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Place::Changelog => f.write_str("CHANGELOG.md"),
+            Place::History(p) => f.write_str(p),
+        }
+    }
+}
+
+/// Every version section in `changelog` and in the history `pages` (`(path, text)`), as `(version, place)`, in the order read.
+pub fn all_sections(changelog: &str, pages: &[(String, String)]) -> Vec<(String, Place)> {
+    let mut out = Vec::new();
+    for b in blocks(changelog) {
+        if let Some(v) = b.version {
+            out.push((v, Place::Changelog));
+        }
+    }
+    for (path, text) in pages {
+        for b in blocks(text) {
+            if let Some(v) = b.version {
+                out.push((v, Place::History(path.clone())));
+            }
+        }
+    }
+    out
+}
+
+/// **The one lookup**: given a version, its section's body and where it is -- in `CHANGELOG.md`, or on the one history page [`history_page`]
+/// names. `Err` when it is in neither, **when it is in more than one place** (two copies of one section are the drift this project's
+/// rule against copying exists for, so it is an error and not a preference), when it appears twice in one place, when it is on a history
+/// page that is not its own, and when its body is empty.
+pub fn locate(
+    version: &str,
+    changelog: &str,
+    pages: &[(String, String)],
+) -> Result<(Place, String), String> {
+    let found: Vec<Place> = all_sections(changelog, pages)
+        .into_iter()
+        .filter(|(v, _)| v == version)
+        .map(|(_, p)| p)
+        .collect();
+    match found.as_slice() {
+        [] => Err(format!(
+            "`## [{version}] — ` is in neither CHANGELOG.md nor {} (the page its version belongs on)",
+            history_page(version).unwrap_or_else(|| "a history page".into())
+        )),
+        [only] => {
+            let text = match only {
+                Place::Changelog => changelog,
+                Place::History(path) => {
+                    let own = history_page(version);
+                    if own.as_deref() != Some(path.as_str()) {
+                        return Err(format!(
+                            "`## [{version}] — ` is on {path}, which is not its page ({})",
+                            own.unwrap_or_default()
+                        ));
+                    }
+                    &pages
+                        .iter()
+                        .find(|(p, _)| p == path)
+                        .expect("it was found there")
+                        .1
+                }
+            };
+            section(text, version, &only.to_string()).map(|body| (only.clone(), body))
+        }
+        many => Err(format!(
+            "`## [{version}] — ` is in {} places: {} -- a section lives in exactly one",
+            many.len(),
+            many.iter()
+                .map(|p| p.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +274,77 @@ mod tests {
         assert_eq!(
             section("## [0.1.0] — t\nbody", "0.1.0", "F").unwrap(),
             "body"
+        );
+    }
+
+    fn page(v: &str) -> (String, String) {
+        (
+            history_page(v).unwrap(),
+            format!("# page\n\n## [{v}] — d — t\n\nretired body\n"),
+        )
+    }
+
+    #[test]
+    fn a_versions_history_page_is_named_by_its_version() {
+        for (v, want) in [
+            ("0.46.0", "docs/src/history/changelog-0.4x.md"),
+            ("0.9.1", "docs/src/history/changelog-0.0x.md"),
+            ("0.21.3", "docs/src/history/changelog-0.2x.md"),
+            ("0.18.3", "docs/src/history/changelog-0.1x.md"),
+            ("1.23.0", "docs/src/history/changelog-1.2x.md"),
+        ] {
+            assert_eq!(history_page(v).as_deref(), Some(want), "{v}");
+        }
+        assert_eq!(history_page("v0.46.0"), None);
+    }
+
+    #[test]
+    fn a_section_is_found_where_it_is_and_in_exactly_one_place() {
+        let p = vec![page("0.46.0")];
+        let (at, body) = locate("0.2.0", CL, &p).unwrap();
+        assert_eq!((at, body.starts_with("body 2")), (Place::Changelog, true));
+        let (at, body) = locate("0.46.0", CL, &p).unwrap();
+        assert_eq!(
+            (at, body.as_str()),
+            (
+                Place::History("docs/src/history/changelog-0.4x.md".into()),
+                "retired body"
+            )
+        );
+        // in neither
+        let e = locate("0.45.0", CL, &p).unwrap_err();
+        assert!(
+            e.contains("in neither") && e.contains("changelog-0.4x.md"),
+            "{e}"
+        );
+        // in both: an error, not a preference
+        let both = format!("{CL}\n## [0.46.0] — d — t\n\nstill here\n");
+        let e = locate("0.46.0", &both, &p).unwrap_err();
+        assert!(
+            e.contains("2 places") && e.contains("CHANGELOG.md") && e.contains("changelog-0.4x.md"),
+            "{e}"
+        );
+        // twice in one place
+        let twice = format!("{CL}\n## [0.2.0] — d — t\n\nagain\n");
+        assert!(
+            locate("0.2.0", &twice, &[])
+                .unwrap_err()
+                .contains("2 places")
+        );
+    }
+
+    #[test]
+    fn a_section_on_another_versions_page_is_an_error_naming_both() {
+        let wrong = vec![(
+            "docs/src/history/changelog-0.3x.md".to_string(),
+            "## [0.46.0] — d — t\n\nx\n".to_string(),
+        )];
+        let e = locate("0.46.0", "", &wrong).unwrap_err();
+        assert!(
+            e.contains("changelog-0.3x.md")
+                && e.contains("not its page")
+                && e.contains("changelog-0.4x.md"),
+            "{e}"
         );
     }
 }
