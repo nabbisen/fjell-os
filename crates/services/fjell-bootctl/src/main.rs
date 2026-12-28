@@ -37,12 +37,13 @@ mod rt;
 use core::fmt::Write;
 use fjell_bootctl::{Decision, HealthRefusal, Owner};
 use fjell_cap::CapHandle;
+use fjell_service_api::boot_state::{self, Health, Reported, Slot};
 use fjell_service_api::tags;
 use fjell_syscall::{
     ipc_sender_image_id, sys_debug_write, sys_debug_writeln, sys_exit, sys_ipc_recv_msg,
-    sys_ipc_reply, sys_reboot,
+    sys_ipc_reply, sys_ipc_reply4, sys_reboot,
 };
-use fjell_upgrade_format::{BootControlBlock, BootError, SlotState};
+use fjell_upgrade_format::BootError;
 
 const SLOT_OWN_EP: u32 = 0;
 const SLOT_REBOOT: u32 = 1;
@@ -54,24 +55,16 @@ fn call_storaged(label: usize, words: [usize; 4]) -> Option<(usize, [usize; 4])>
     fjell_syscall::sys_ipc_call4(SLOT_STORAGED, label, words).ok()
 }
 
-/// `BOOT_STATE_REPLY`'s state word: what the running boot's slot is.
-const STATE_UNCONFIRMED: usize = 0;
-const STATE_CONFIRMED: usize = 1;
-const STATE_FAILED: usize = 2;
-
-fn state_word(bcb: &BootControlBlock) -> usize {
-    let Ok(active) = bcb.active() else {
-        // A block whose active slot is not a slot is not a state to report as
-        // healthy; say "failed".
-        return STATE_FAILED;
-    };
-    let info = bcb.slot(active);
-    if info.state == SlotState::Failed {
-        STATE_FAILED
-    } else if info.confirmed == 1 {
-        STATE_CONFIRMED
-    } else {
-        STATE_UNCONFIRMED
+/// The state in words, for the console line: `slot A, not decided yet`.
+fn state_sentence(r: Reported) -> &'static str {
+    match (r.slot, r.health) {
+        (Some(Slot::A), Health::NotDecided) => "slot A, not decided yet",
+        (Some(Slot::A), Health::Confirmed) => "slot A, confirmed",
+        (Some(Slot::A), Health::Failed) => "slot A, failed",
+        (Some(Slot::B), Health::NotDecided) => "slot B, not decided yet",
+        (Some(Slot::B), Health::Confirmed) => "slot B, confirmed",
+        (Some(Slot::B), Health::Failed) => "slot B, failed",
+        (None, _) => "no slot, failed",
     }
 }
 
@@ -251,6 +244,25 @@ pub extern "C" fn service_main() -> ! {
             let _ = sys_ipc_reply(usize::MAX);
             continue;
         };
+        // The state query is answered from the block as it stands now, and says what it said (RFC-0.57-007 D3).
+        if label == (tags::BOOT_PENDING_QUERY & 0xFFFF) {
+            match owner.state() {
+                Ok(reported) => {
+                    // The line a tier compares with what `init` published: the same answer, from the one place that holds it.
+                    let _ = writeln!(
+                        Console,
+                        "bootctl: state query: {}",
+                        state_sentence(reported)
+                    );
+                    let _ = sys_ipc_reply4(tags::BOOT_STATE_REPLY, boot_state::encode(reported));
+                }
+                Err(none) => {
+                    none.refuse(request, &mut Console);
+                    let _ = sys_ipc_reply(usize::MAX);
+                }
+            }
+            continue;
+        }
         // Everything below is an A/B answer, and there is none without a block.
         let bcb = match owner.block() {
             Ok(bcb) => bcb,
@@ -261,9 +273,6 @@ pub extern "C" fn service_main() -> ! {
             }
         };
         match label {
-            l if l == (tags::BOOT_PENDING_QUERY & 0xFFFF) => {
-                let _ = sys_ipc_reply(tags::BOOT_STATE_REPLY | (state_word(bcb) << 16));
-            }
             l if l == (tags::BOOT_PROBE_ACTIVE_SLOT_WRITE & 0xFFFF) => {
                 // RFC-0.35-001 R7: no payload read — the slot this probes is
                 // `bcb`'s own `active()`, never a word a caller could

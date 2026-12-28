@@ -1,0 +1,29 @@
+# RFC-0.57-007 A1: **publishing the refusal cannot keep a refused node from halting** -- here with one presentation absent.
+#
+# `store-refused` boots over a store that cannot be read and shows that `init` tells both presentations before it halts. This is the same disk with
+# `proxy-text` NOT STARTED (the virtio balloon switch `semantic-absent` uses, which only ever makes `init` skip that one presentation). `init` still
+# publishes the refusal -- `proxy-braille` is running and shows it -- and the halt is exactly what it is without any presentation:
+#   * the refusal line and the NEG marker are printed;
+#   * nothing says the store was formatted, and neither does the boot reach `M6: persistent store and upgrade foundation ready` or `TEST:M7`;
+#   * the text presentation shows nothing at all (absent), and the braille one shows `failed: Boot status` and the refusal sentence.
+# What this does NOT cover: a presentation that is present and has died (that is `semantic-crash`, over a booting node), and no presentation at all.
+# The publish is one call that returns whether or not anything is listening and whose answer is not read, so those are the same path (A1).
+
+name             = "store-refused-absent"
+timeout_secs     = 60
+staged_disk      = "both-mirrors-rejected"
+extra_args       = ["-device", "virtio-balloon-device"]
+expected_markers = [
+    "init: presentation-absent test configuration; proxy-text not started",
+    "NEG:STORE:UNRECOVERABLE_REFUSED:PASS",
+    "M6: store UNREADABLE: not formatted, boot halted",
+    "proxy-braille: ⠋⠁⠊⠇⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎",
+    "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠠⠥⠠⠝⠠⠗⠠⠑⠠⠁⠠⠙⠠⠁⠠⠃⠠⠇⠠⠑⠂⠀⠝⠕⠞",
+]
+expect_absent    = [
+    "M6: persistent store and upgrade foundation ready",
+    "TEST:M7",
+    "[STATE]",
+    "proxy-braille: ⠕⠅⠒⠀⠠⠃⠕⠕⠞",
+]
+release_gated    = true

@@ -1,0 +1,21 @@
+M6: boot-control: selected mirror A (generation 12)
+bootctl: deciding with the block init read from mirror A: generation 12, slot B, tries left 2
+bootctl: boot-control written back: generation 13, mirror B then mirror A
+bootctl: boot-control written back: generation 14, mirror B then mirror A
+bootctl: state query: slot B, not decided yet
+[STATE][Unknown] Boot status
+Store: new, just formatted. Slot B in use, not decided yet. This node does not verify the software it runs.
+bootctl: health passed; active slot confirmed
+bootctl: state query: slot B, confirmed
+[EVENT][Important][Ok] Boot health decided
+bootctl confirmed slot B: the health check passed.
+proxy-braille: ⠥⠝⠅⠝⠕⠺⠝⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎
+proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠝⠑⠺⠂⠀⠚⠥⠎⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠲⠀⠠⠎⠇⠕⠞⠀⠠⠃⠀⠊⠝
+proxy-braille: ⠥⠎⠑⠂⠀⠝⠕⠞⠀⠙⠑⠉⠊⠙⠑⠙⠀⠽⠑⠞⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑⠀⠙⠕⠑⠎
+proxy-braille: ⠝⠕⠞⠀⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲
+proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠙
+proxy-braille: ⠊⠍⠏⠕⠗⠞⠁⠝⠞⠀⠕⠅⠒⠀⠠⠃⠕⠕⠞⠀⠓⠑⠁⠇⠞⠓⠀⠙⠑⠉⠊⠙⠑⠙
+proxy-braille: ⠃⠕⠕⠞⠉⠞⠇⠀⠉⠕⠝⠋⠊⠗⠍⠑⠙⠀⠎⠇⠕⠞⠀⠠⠃⠒⠀⠞⠓⠑⠀⠓⠑⠁⠇⠞⠓
+proxy-braille: ⠉⠓⠑⠉⠅⠀⠏⠁⠎⠎⠑⠙⠲
+Slot A in use    [absent: no console line may contain this text]
+[STATE][Ok] Boot status    [absent: no console line may contain this text]

@@ -92,7 +92,7 @@ the [v1.0 non-goals](https://github.com/nabbisen/fjell-os/blob/main/docs/src/rel
 ## How the project verifies itself
 
 Every release must pass a set of mechanical gates, a manual review and a
-49-tier test suite, and every divergence between what a document claims and
+51-tier test suite, and every divergence between what a document claims and
 what shipped is recorded in the errata register rather than fixed silently.
 
 That register currently carries **5 accepted limitations and 6 open** — including

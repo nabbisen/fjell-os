@@ -5,13 +5,19 @@
 
 name             = "semantic"
 timeout_secs     = 60
-# "Verified boot status", the fifth marker, is init's own emission — one of its
-# 18 emit_* call sites, a different sender on the same wire from the
-# sample-service path the first four exercise. RFC-0.32-002 converted
-# sample-service and both receivers and missed init's sender, so every init
-# emission was refused at BEGIN for the whole of 0.32.0's development and no
-# tier noticed. It is the text of the STATE line init's M7 section renders,
-# without the brackets.
+# The fifth marker, "Verified boot status", is gone (RFC-0.57-007 D6, E-180): it was the text of a STATE line `init` published with the values
+# `release_verified`, `rootfs_verified` and `policy_verified` all true, written in its source, and this profile *required* it, which held the false
+# statement in place. It is replaced in the tier by the *Boot status* lines, which carry what the boot established.
+#
+# THE BOOT STATUS MARKERS (a healthy store, on a blank disk):
+#   * `[STATE][Ok] Boot status` and the summary line -- the store was formatted (the store boot's own outcome), the slot in use is A and is
+#     confirmed (`bootctl`'s answer, asked of it), and the one sentence that nothing is verified. The summary is the whole of what is said, so
+#     the marker is the whole line.
+#   * `boot.software_verified = false` -- the fact beside it, in the structure, not only the prose.
+#   * `bootctl: state query: slot A, confirmed` -- what `bootctl` itself printed when it answered. The display's slot and `bootctl`'s are asserted in
+#     the same run, so a display that said "A" from a constant would still pass HERE; `boot-slot-b` is the tier where it cannot.
+#   * the removed statements are not "forbidden" in this file: every tier's serial log is judged against `FORBIDDEN_EVERYWHERE` (crates/fjell-tools/
+#     src/qemu_run.rs), which is where a statement that must never come back is held, once, for all of them.
 #
 # History (E-057, closed by RFC-0.33-004 D6; RFC-0.33-004 D12): the profile reader
 # used to close the array at the first `]`, so the marker below --
@@ -22,10 +28,13 @@ timeout_secs     = 60
 # reader's unit tests.
 expected_markers = [
     "M5: semantic operations ready",
+    "[STATE][Ok] Boot status",
+    "Store: new, just formatted. Slot A in use, confirmed. This node does not verify the software it runs.",
+    "boot.software_verified = false",
+    "bootctl: state query: slot A, confirmed",
     "[INTENT][Normal] sample-service demo intent",
     "proxy-text: action accepted",
     "proxy-text: action DENIED (capability not held)",
-    "Verified boot status",
 ]
 # RFC-0.34-002 D5 (E-063): the marker is printed by storaged, once. Counted, so a
 # second writer is a failure, not a passing marker.

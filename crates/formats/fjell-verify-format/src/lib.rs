@@ -160,3 +160,36 @@ impl PolicyBundle {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// RFC-0.57-007 D5: `init` used to run this rule on a manifest it had just made up, at every boot, and print that it was rejected. The rule is what
+    /// is tested, and a host test is where it belongs.
+    #[test]
+    fn an_invalid_signature_is_not_verified_and_a_valid_one_is() {
+        let id = [7u8; 16];
+        assert!(ReleaseManifest::valid_dev(id).obj.verify_dev());
+        assert!(RootfsManifest::valid_dev(id).obj.verify_dev());
+        assert!(PolicyBundle::valid_dev(id).obj.verify_dev());
+        assert!(!ReleaseManifest::invalid_dev(id).obj.verify_dev());
+    }
+
+    /// The rule compares the signature and nothing else: a manifest with a different digest or id still verifies, and a flipped signature byte never does.
+    #[test]
+    fn one_changed_signature_byte_is_enough_to_refuse() {
+        let mut m = ReleaseManifest::valid_dev([1u8; 16]);
+        assert!(m.obj.verify_dev());
+        for i in 0..32 {
+            let mut bad = m;
+            bad.obj.signature.0[i] ^= 1;
+            assert!(!bad.obj.verify_dev(), "byte {i}");
+        }
+        m.obj.digest = [0u8; 32];
+        assert!(
+            m.obj.verify_dev(),
+            "the dev rule does not read the digest: stated, not endorsed"
+        );
+    }
+}

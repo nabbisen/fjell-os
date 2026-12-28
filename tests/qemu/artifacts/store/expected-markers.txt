@@ -3,3 +3,10 @@ NEG:STORE:CORRUPT_RECORD_REJECTED:PASS
 NEG:STORE:VALID_PREFIX_RECOVERED:PASS
 M6: existing store kept: DEGRADED
 M6: persistent store and upgrade foundation ready
+[STATE][Degraded] Boot status
+Store: DEGRADED, kept as found. Slot A in use, confirmed. This node does not verify the software it runs.
+proxy-braille: ⠙⠑⠛⠗⠁⠙⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎
+proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠠⠙⠠⠑⠠⠛⠠⠗⠠⠁⠠⠙⠠⠑⠠⠙⠂⠀⠅⠑⠏⠞⠀⠁⠎⠀⠋⠕⠥⠝⠙⠲
+proxy-braille: ⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝⠀⠥⠎⠑⠂⠀⠉⠕⠝⠋⠊⠗⠍⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑
+proxy-braille: ⠙⠕⠑⠎⠀⠝⠕⠞⠀⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲
+proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠙

@@ -235,3 +235,90 @@ fn the_service_constructs_no_block_of_its_own() {
         }
     }
 }
+
+// ── What `bootctl` answers to the state query (RFC-0.57-007 D3) ─────────────────────────────────────────────────────────────────────────────────
+
+use fjell_service_api::boot_state::{Health as Said, Reported, Slot};
+
+fn told(owner: &mut Owner, b: BootControlBlock) {
+    let (reply, out) = send(owner, INIT, BootHandover::Created(b));
+    assert_eq!(reply, tags::BOOT_HANDOVER_ACCEPTED, "{out}");
+}
+
+fn candidate_b() -> BootControlBlock {
+    let mut b = BootControlBlock::new(11);
+    b.slot_a.state = SlotState::Confirmed;
+    b.slot_a.remaining_tries = 2;
+    b.set_candidate(SlotId::B, 2).expect("stage B");
+    b.reboot().expect("switch to B");
+    b.seal();
+    b
+}
+
+#[test]
+fn without_a_block_there_is_no_state_to_report() {
+    assert_eq!(Owner::new().state(), Err(NoBlock::NotTold));
+}
+
+/// The slot is the block's **active** slot, not a constant: a block that runs B says B, and one that runs A says A.
+#[test]
+fn the_slot_is_the_one_the_block_runs() {
+    let mut a = Owner::new();
+    told(&mut a, block(3));
+    assert_eq!(a.state().unwrap().slot, Some(Slot::A));
+    let mut b = Owner::new();
+    told(&mut b, candidate_b());
+    assert_eq!(b.state().unwrap().slot, Some(Slot::B));
+}
+
+/// A slot that has only been booted is **not decided**; once the health verdict confirms it the same query says confirmed. The answer follows
+/// the block as the verdict changed it, not the handover.
+#[test]
+fn a_booted_slot_is_not_decided_until_a_health_verdict_confirms_it() {
+    let mut o = Owner::new();
+    told(&mut o, candidate_b());
+    assert_eq!(
+        o.state(),
+        Ok(Reported {
+            slot: Some(Slot::B),
+            health: Said::NotDecided
+        })
+    );
+    let mut said = String::new();
+    let decision = o.decide(true, &mut |_, _| None, &mut said);
+    assert_eq!(decision, Decision::Confirmed, "{said}");
+    assert_eq!(
+        o.state(),
+        Ok(Reported {
+            slot: Some(Slot::B),
+            health: Said::Confirmed
+        })
+    );
+}
+
+/// A block whose slot is marked failed answers *failed*; a block that cannot be booted gives no state at all (the refusal, not a guess).
+#[test]
+fn a_failed_slot_says_failed_and_a_refused_block_says_nothing() {
+    let mut o = Owner::new();
+    told(&mut o, candidate_b());
+    let mut said = String::new();
+    // The candidate fails its health check: it is marked failed, and the machine would roll back.
+    let _ = o.decide(false, &mut |_, _| None, &mut said);
+    let r = o.state().expect("a block is held");
+    assert_ne!(
+        r.health,
+        Said::Confirmed,
+        "a failed health check never confirms"
+    );
+
+    let mut empty = BootControlBlock::new(1);
+    empty.active_slot = SlotId::B as u8; // holds no image
+    empty.seal();
+    let mut refused = Owner::new();
+    let (reply, _) = send(&mut refused, INIT, BootHandover::Created(empty));
+    assert_eq!(reply, tags::BOOT_HANDOVER_ACCEPTED);
+    assert_eq!(
+        refused.state(),
+        Err(NoBlock::BootRefused(BootError::SlotEmpty))
+    );
+}

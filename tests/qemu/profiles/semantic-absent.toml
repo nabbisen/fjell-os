@@ -27,12 +27,27 @@
 #     visible in the node's output, not silently tolerated.
 # No marker here says "the publisher was unaffected"; that is the conjunction of
 # the first three, and the run's tail.
+#
+# RFC-0.57-007 (E-180): THE TRAFFIC IS DRIVEN, NOT INHERITED. The stream reports a silent
+# presentation only after it has served 64 calls (`BEHIND_AFTER_TICKS`: "a few
+# envelopes' worth"), and until 0.57 `init` supplied them by publishing a dozen
+# states it had written itself ("Verified boot status", "Immutable rootfs", ...). Those
+# are gone because nothing established them, and what `init` publishes on its own now
+# is four envelopes, which is under 64 ticks: this tier lost its marker for the wrong
+# reason, a node that says less. The constant is not changed to suit the tier. The
+# console byte `P` -- the one `semantic-crash` uses, injected once after `driver-uart:
+# ready` -- makes `init` publish twelve real envelopes and count how many the stream
+# ANSWERED. Here that adds a stronger assertion than the one it replaces: with proxy-text
+# absent, all twelve are still answered.
 
 name             = "semantic-absent"
 timeout_secs     = 60
 extra_args       = ["-device", "virtio-balloon-device"]
+inject_after_marker = "driver-uart: ready"
+inject_bytes     = "P"
 expected_markers = [
     "init: presentation-absent test configuration; proxy-text not started",
+    "init: presentation-fault test: all 12 envelopes published and answered",
     "semantic-stream: presentation text has not asked for anything",
     "TEST:M7:PASS",
     "driver-uart: ready",

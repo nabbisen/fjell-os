@@ -18,6 +18,16 @@ expected_markers = [
     "NEG:STORE:VALID_PREFIX_RECOVERED:PASS",
     "M6: existing store kept: DEGRADED",
     "M6: persistent store and upgrade foundation ready",
+    # RFC-0.57-007 D6: what the display says of this DEGRADED store, in both presentations. The `semantic` and `semantic-braille` tiers
+    # hold the words for a healthy one; these two sets differ in the status ("Degraded" / "Ok", ⠙⠑⠛⠗⠁⠙⠑⠙ / ⠕⠅) and in the store's own line, so a
+    # display that said the same whatever the store was cannot satisfy both. The braille lines are hand-derived (see `semantic-braille.toml`).
+    "[STATE][Degraded] Boot status",
+    "Store: DEGRADED, kept as found. Slot A in use, confirmed. This node does not verify the software it runs.",
+    "proxy-braille: ⠙⠑⠛⠗⠁⠙⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎",
+    "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠠⠙⠠⠑⠠⠛⠠⠗⠠⠁⠠⠙⠠⠑⠠⠙⠂⠀⠅⠑⠏⠞⠀⠁⠎⠀⠋⠕⠥⠝⠙⠲",
+    "proxy-braille: ⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝⠀⠥⠎⠑⠂⠀⠉⠕⠝⠋⠊⠗⠍⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑",
+    "proxy-braille: ⠙⠕⠑⠎⠀⠝⠕⠞⠀⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲",
+    "proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠙",
 ]
 extra_args       = []
 release_gated    = true

@@ -150,6 +150,13 @@ pub(crate) const CASES: &[Case] = &[
         declared: Declared::BootControl("only A decodes, generation 9; B: BadCrc"),
         sectors: || bcb_mirrors(block(9), torn(block(9), block(8))),
     },
+    // RFC-0.57-007 D3, criterion 2: a node that **runs slot B**, which has been staged and booted but not yet confirmed, with slot A the last
+    // confirmed. It exists so that a display saying "A" from a constant fails: every other disk here runs A. Both mirrors whole, A the newer.
+    Case {
+        name: "bcb-running-b",
+        declared: Declared::BootControl("selected A of two, generation 12"),
+        sectors: || bcb_mirrors(running_b(12), running_b(11)),
+    },
     // One bit of each mirror flipped.
     Case {
         name: "bcb-both-damaged",
@@ -209,6 +216,19 @@ fn block(generation: u64) -> Sector {
     let mut b = BootControlBlock::new(generation);
     b.slot_a.state = SlotState::Confirmed;
     b.slot_a.remaining_tries = 2;
+    b.seal();
+    sector(&b.encode())
+}
+
+/// A block that runs slot B: staged into B as a candidate and switched to, so B is booted and **not** confirmed, and A is still the last
+/// confirmed slot (the rollback target).
+fn running_b(generation: u64) -> Sector {
+    use fjell_upgrade_format::SlotId;
+    let mut b = BootControlBlock::new(generation);
+    b.slot_a.state = SlotState::Confirmed;
+    b.slot_a.remaining_tries = 2;
+    b.set_candidate(SlotId::B, 2).expect("stage B");
+    b.reboot().expect("switch to B");
     b.seal();
     sector(&b.encode())
 }

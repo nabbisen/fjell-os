@@ -132,7 +132,7 @@ pub extern "C" fn service_main() -> ! {
     }
     sys_debug_writeln("upgraded: rollback correctly rejected");
 
-    sys_debug_writeln("upgraded: boot confirmation simulated");
+    // RFC-0.57-007 D2 (E-180): `upgraded: boot confirmation simulated` was printed on every boot and confirmed nothing; `bootctl` confirms, and says so.
 
     // RFC-0.35-001 R5/R6 (closes E-070): exercised for the first time ever
     // — `fetch_update_index` has always been reachable only as a `pub fn`

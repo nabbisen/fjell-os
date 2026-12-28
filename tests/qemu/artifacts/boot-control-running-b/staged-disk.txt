@@ -1,0 +1,7 @@
+case = bcb-running-b
+verdict declared by the case = selected A of two, generation 12
+verdict read back from the image = selected A of two, generation 12
+sha256 of sector 1 = 5119c3678ff1736f20b3a89532b410341fe44671c2bf85d0688aec6f652896ae
+sha256 of sector 33 = a660df2c01ba5d8e436b6893cb91892f2c9dfab26893fddff3e8eb4bf4bddb38
+what the pre-check read:
+  boot-control selection: selected A of two, generation 12

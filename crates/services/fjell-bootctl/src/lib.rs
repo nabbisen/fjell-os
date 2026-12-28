@@ -25,10 +25,11 @@ extern crate std;
 
 use core::fmt::Write;
 use fjell_abi::service::ImageId;
+use fjell_service_api::boot_state::{self, Reported, Slot};
 use fjell_service_api::chunked::Reassembler;
 use fjell_service_api::tags;
 use fjell_upgrade_format::{
-    BootControlBlock, BootError, BootHandover, HANDOVER_BYTES, HealthVerdict,
+    BootControlBlock, BootError, BootHandover, HANDOVER_BYTES, HealthVerdict, SlotId, SlotState,
 };
 use write_back::{Copies, NotWritten, Persisted};
 
@@ -280,6 +281,33 @@ impl Owner {
             Ok(held) => Ok(&mut held.block),
             Err(why) => Err(*why),
         }
+    }
+
+    /// **What the boot is running and whether it has been decided good** -- the answer to `BOOT_PENDING_QUERY` (RFC-0.57-007 D3). Taken from the
+    /// block as it is *now*, after any verdict has changed it, never from what `init` handed over. `Err` when there is no block to answer from.
+    pub fn state(&mut self) -> Result<Reported, NoBlock> {
+        let block = self.block()?;
+        let slot = block.active().ok();
+        let health = match slot {
+            None => boot_state::Health::Failed,
+            Some(active) => {
+                let info = block.slot(active);
+                if info.state == SlotState::Failed {
+                    boot_state::Health::Failed
+                } else if info.confirmed == 1 {
+                    boot_state::Health::Confirmed
+                } else {
+                    boot_state::Health::NotDecided
+                }
+            }
+        };
+        Ok(Reported {
+            slot: slot.map(|s| match s {
+                SlotId::A => Slot::A,
+                SlotId::B => Slot::B,
+            }),
+            health,
+        })
     }
 
     /// Whether `label` is one of the handover's three tags.

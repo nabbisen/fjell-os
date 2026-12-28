@@ -6,6 +6,120 @@
 
 pub mod restart;
 
+/// **What `bootctl` answers to `BOOT_PENDING_QUERY`** (RFC-0.57-007 D3): the slot the boot is running and whether `bootctl` has decided it is good.
+///
+/// The reply used to carry the state in the **label's high bits** (`BOOT_STATE_REPLY | state << 16`). No caller can read that: `sys_ipc_call4` masks
+/// a reply label to sixteen bits, so the question could be asked and never answered. The answer is in the **words** now, and this module is the
+/// one place that writes it and reads it, so the two ends cannot disagree.
+///
+/// | word | meaning |
+/// |---|---|
+/// | `w0` | health: `0` not decided yet, `1` confirmed, `2` failed |
+/// | `w1` | slot: `0` A, `1` B, `usize::MAX` none (the block's active slot is not a slot) |
+pub mod boot_state {
+    use super::tags::BOOT_STATE_REPLY;
+
+    /// An A/B slot.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Slot {
+        A,
+        B,
+    }
+
+    /// What `bootctl` has decided about the running slot.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Health {
+        /// No health verdict has been applied to the slot yet: **not decided**, which is not a failure and not a pass.
+        NotDecided,
+        /// The slot passed its health check and `bootctl` confirmed it.
+        Confirmed,
+        /// The slot failed.
+        Failed,
+    }
+
+    /// The whole answer.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub struct Reported {
+        pub slot: Option<Slot>,
+        pub health: Health,
+    }
+
+    const HEALTH_NOT_DECIDED: usize = 0;
+    const HEALTH_CONFIRMED: usize = 1;
+    const HEALTH_FAILED: usize = 2;
+    const SLOT_A: usize = 0;
+    const SLOT_B: usize = 1;
+    const NO_SLOT: usize = usize::MAX;
+
+    /// The reply's words. The label is [`BOOT_STATE_REPLY`], always.
+    pub fn encode(r: Reported) -> [usize; 4] {
+        let health = match r.health {
+            Health::NotDecided => HEALTH_NOT_DECIDED,
+            Health::Confirmed => HEALTH_CONFIRMED,
+            Health::Failed => HEALTH_FAILED,
+        };
+        let slot = match r.slot {
+            Some(Slot::A) => SLOT_A,
+            Some(Slot::B) => SLOT_B,
+            None => NO_SLOT,
+        };
+        [health, slot, 0, 0]
+    }
+
+    /// What a reply says, or `None` if it is not a state reply or says something this reader does not know. A caller that gets `None` has **no** answer
+    /// and must not make one up.
+    pub fn decode(label: usize, words: [usize; 4]) -> Option<Reported> {
+        if label != BOOT_STATE_REPLY {
+            return None;
+        }
+        let health = match words[0] {
+            HEALTH_NOT_DECIDED => Health::NotDecided,
+            HEALTH_CONFIRMED => Health::Confirmed,
+            HEALTH_FAILED => Health::Failed,
+            _ => return None,
+        };
+        let slot = match words[1] {
+            SLOT_A => Some(Slot::A),
+            SLOT_B => Some(Slot::B),
+            NO_SLOT => None,
+            _ => return None,
+        };
+        Some(Reported { slot, health })
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn every_answer_reads_back_as_it_was_written() {
+            for slot in [Some(Slot::A), Some(Slot::B), None] {
+                for health in [Health::NotDecided, Health::Confirmed, Health::Failed] {
+                    let r = Reported { slot, health };
+                    assert_eq!(decode(BOOT_STATE_REPLY, encode(r)), Some(r));
+                }
+            }
+        }
+
+        #[test]
+        fn a_reply_that_is_not_a_state_or_not_understood_is_no_answer() {
+            let ok = encode(Reported {
+                slot: Some(Slot::A),
+                health: Health::Confirmed,
+            });
+            assert!(decode(BOOT_STATE_REPLY, ok).is_some());
+            assert_eq!(decode(usize::MAX, ok), None, "the refusal label");
+            assert_eq!(decode(0, ok), None);
+            assert_eq!(
+                decode(BOOT_STATE_REPLY, [3, 0, 0, 0]),
+                None,
+                "unknown health"
+            );
+            assert_eq!(decode(BOOT_STATE_REPLY, [0, 2, 0, 0]), None, "unknown slot");
+        }
+    }
+}
+
 pub mod tags {
     pub const SERVICE_READY: usize = 0x001;
     pub const SERVICE_HEARTBEAT: usize = 0x002;
@@ -43,7 +157,11 @@ pub mod tags {
     // `BOOT_ROLLBACK`: commands that had the *sender* decide the outcome, and that
     // nothing ever sent. A reporter reports; `bootctl` decides. The numbers are
     // left unused, not reassigned.
+    /// A question with no payload: what slot is the boot running, and has `bootctl` decided it is good? Answered by [`BOOT_STATE_REPLY`] with the
+    /// answer **in the words** (see [`super::boot_state`]), or refused (`usize::MAX`) when `bootctl` has no block to answer from.
     pub const BOOT_PENDING_QUERY: usize = 0x070;
+    /// The answer to [`BOOT_PENDING_QUERY`]. Its label is this tag and nothing else: the state used to ride in the label's high bits, which no caller
+    /// could read (RFC-0.57-007 D3).
     pub const BOOT_STATE_REPLY: usize = 0x073;
     /// The boot met its health target. Accepted only from `service-manager`,
     /// by the kernel-attested sender identity.
@@ -55,8 +173,8 @@ pub mod tags {
     /// label to 16 bits and reads a word count from bits it never set, so the
     /// data word was always `0` regardless of what the sender put there —
     /// `sys_ipc_reply`'s reply-label path is the one that survives unmasked
-    /// (`BOOT_STATE_REPLY`'s own `| (state << 16)` relies on exactly that
-    /// difference), and this is not a reply. Two tags carry the verdict in the
+    /// (`BOOT_STATE_REPLY` once relied on exactly that difference, and
+    /// RFC-0.57-007 moved its state into words), and this is not a reply. Two tags carry the verdict in the
     /// label itself, which every other two-outcome protocol here already does
     /// (`CONFIG_VALIDATED`/`CONFIG_INVALID`, `CAP_GRANTED`/`CAP_DENIED`).
     pub const BOOT_HEALTH_OK: usize = 0x074;

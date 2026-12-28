@@ -1,6 +1,9 @@
 M5: semantic operations ready
+[STATE][Ok] Boot status
+Store: new, just formatted. Slot A in use, confirmed. This node does not verify the software it runs.
+boot.software_verified = false
+bootctl: state query: slot A, confirmed
 [INTENT][Normal] sample-service demo intent
 proxy-text: action accepted
 proxy-text: action DENIED (capability not held)
-Verified boot status
 M6: storaged ready    [exactly 1x]

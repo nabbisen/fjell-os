@@ -16,28 +16,23 @@ const INIT_SLOT_TASK_CONTROL: u32 = 29;
 // (e.g. creating a boot lease that all early services are bound to).
 #[allow(dead_code)]
 const INIT_SLOT_LEASE_ADMIN: u32 = 30;
+use core::cell::Cell;
 use fjell_init::boot_control;
+use fjell_init::boot_status::{self, Boot, Reason, Store};
 use fjell_init::store_boot::{self, Outcome};
-use fjell_rootfs_format::*;
 use fjell_semantic_format::*;
-use fjell_snapshot_format::*;
 use fjell_syscall::{
     sys_debug_write, sys_debug_write_byte, sys_debug_writeln, sys_exit, sys_ipc_call_words,
     sys_ipc_call4, sys_ipc_send_words, sys_ipc_try_recv, sys_platform_info_get, sys_task_spawn,
     sys_task_start, sys_yield,
 };
-use fjell_upgrade_format::*;
-use fjell_verify_format::*;
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
 // ── RFC 019: storaged IPC helpers (IpcCall protocol) ──────────────────────────
 
-use fjell_measure_format::Digest32;
-use fjell_recovery_format::BundleMetadataV2;
 use fjell_service_api::attestd as attestd_proto;
 use fjell_service_api::measuredd as measuredd_proto;
-use fjell_service_api::recoveryd as recoveryd_proto;
 use fjell_service_api::storaged as storaged_proto;
 
 /// IpcCall: send label+words, block until reply; return reply label.
@@ -235,6 +230,67 @@ fn emit_intent(n: IntentNode) {
     emit_envelope(SemanticEnvelope::new_intent(node_id, 1, n));
 }
 
+// ── Boot status (RFC-0.57-007 D3, A1) ──────────────────────────────────────────
+
+/// What the boot knows of itself that a stop must report. **On `init`'s stack, not in a static**: the image's pages are not writable, and a store into
+/// `.bss` faults (found by running the tier, not by reading).
+struct Ctx {
+    /// Set when `semantic-stream` and the presentations have been started. **Only then** can a stop be published; before it there is nobody to tell, and a
+    /// send to an endpoint nobody serves would block rather than exit.
+    presentations_running: Cell<bool>,
+    /// What the store boot decided, as [`Store::code`], or `0` before it did.
+    store_seen: Cell<u8>,
+}
+
+impl Ctx {
+    const fn new() -> Self {
+        Ctx {
+            presentations_running: Cell::new(false),
+            store_seen: Cell::new(0),
+        }
+    }
+
+    fn store(&self) -> Option<Store> {
+        Store::from_code(self.store_seen.get())
+    }
+
+    /// Tell a person **why `init` is stopping**, then stop. Every way out after the presentations are running comes through here or through
+    /// [`Ctx::stop_at_store`] (RFC-0.57-007 A1): a node that exits and says nothing leaves the display showing its last good word.
+    ///
+    /// **Publishing cannot prevent the stop.** It is one call that returns whether or not anything is listening (`semantic-stream` never waits on a
+    /// presentation), its answer is not read, and the exit follows it unconditionally.
+    fn stop(&self, reason: Reason) -> ! {
+        if self.presentations_running.get() {
+            let _ = emit_state(boot_status::node(self.store(), Boot::Stopped(reason)));
+        }
+        sys_exit(1)
+    }
+
+    /// The same for a stop at the store: it names the store's own outcome and asks nothing after it.
+    fn stop_at_store(&self, store: Store) -> ! {
+        self.store_seen.set(store.code());
+        let _ = emit_state(boot_status::node(Some(store), Boot::NotAsked));
+        sys_exit(1)
+    }
+
+    /// `spawn`, for after the presentations are running: a service that cannot be started is a stop, and is published as one.
+    fn spawn(&self, img: ImageId, label: &str) -> usize {
+        spawn_or(img, label, |_| self.stop(Reason::ServiceNotStarted))
+    }
+}
+
+/// Ask `bootctl` what the boot is running and whether it has decided it is good. **Its answer or none**: a refusal, a failed call or a reply this reader does
+/// not understand is [`Boot::NoAnswer`], and nothing is made up in its place.
+fn ask_bootctl(ep: u32) -> Boot {
+    match sys_ipc_call4(ep, fjell_service_api::tags::BOOT_PENDING_QUERY, [0; 4]) {
+        Ok((label, words)) => match fjell_service_api::boot_state::decode(label, words) {
+            Some(r) => Boot::Answered(r),
+            None => Boot::NoAnswer,
+        },
+        Err(_) => Boot::NoAnswer,
+    }
+}
+
 // ── M8 semantic node constructors ──────────────────────────────────────────────
 //
 // Ported from `fjell-proxy-text`'s former `render_measurement_status` /
@@ -266,142 +322,16 @@ fn emit_measurement_status(seq: u64, dropped: u64) {
 }
 
 fn emit_attestation_status() {
-    let mut n = StateNode {
+    // What `attestd` answered, and nothing it did not: `GENERATED`, then `VERIFY_OK`. The reply carries no profile and no signature scheme, so
+    // none is stated here (they were literals written in this file, E-180).
+    let n = StateNode {
         kind: StateKind::AttestationStatus,
         title: TextToken::new("Attestation status"),
-        summary: TextToken::new("local attestation record generated"),
+        summary: TextToken::new("attestd generated a local record and verified it"),
         status: Status::Ok,
         facts: FixedVec::new(),
     };
-    let _ = n.facts.push(StateFact {
-        key: TextToken::new("profile"),
-        value: FactValue::Text(TextToken::new("fjell.local.v1")),
-        importance: Importance::Normal,
-    });
-    let _ = n.facts.push(StateFact {
-        key: TextToken::new("signature"),
-        value: FactValue::Text(TextToken::new("development-ed25519")),
-        importance: Importance::Normal,
-    });
     emit_state(n);
-}
-
-fn emit_freshness_status(status_ok: bool, generation: u64, key_epoch: u64) {
-    let mut n = StateNode {
-        kind: StateKind::BundleFreshnessStatus,
-        title: TextToken::new("Bundle freshness"),
-        summary: if status_ok {
-            TextToken::new("bundle metadata valid")
-        } else {
-            TextToken::new("bundle rejected")
-        },
-        status: if status_ok {
-            Status::Ok
-        } else {
-            Status::Failed
-        },
-        facts: FixedVec::new(),
-    };
-    let _ = n.facts.push(StateFact {
-        key: TextToken::new("generation"),
-        value: FactValue::U64(generation),
-        importance: Importance::Normal,
-    });
-    let _ = n.facts.push(StateFact {
-        key: TextToken::new("key_epoch"),
-        value: FactValue::U64(key_epoch),
-        importance: Importance::Normal,
-    });
-    let _ = n.facts.push(StateFact {
-        key: TextToken::new("status"),
-        value: FactValue::Text(if status_ok {
-            TextToken::new("valid")
-        } else {
-            TextToken::new("rejected")
-        }),
-        importance: Importance::Normal,
-    });
-    emit_state(n);
-}
-
-fn emit_recovery_status(snapshots: u64) {
-    let mut n = StateNode {
-        kind: StateKind::RecoveryStatus,
-        title: TextToken::new("Recovery status"),
-        summary: TextToken::new("recovery target available"),
-        status: Status::Ok,
-        facts: FixedVec::new(),
-    };
-    let _ = n.facts.push(StateFact {
-        key: TextToken::new("recovery_target"),
-        value: FactValue::Bool(true),
-        importance: Importance::Normal,
-    });
-    let _ = n.facts.push(StateFact {
-        key: TextToken::new("snapshots_available"),
-        value: FactValue::U64(snapshots),
-        importance: Importance::Normal,
-    });
-    emit_state(n);
-}
-
-fn emit_recovery_intent() {
-    let mut n = IntentNode {
-        kind: IntentKind::ActionRequest,
-        severity: Severity::Important,
-        title: TextToken::new("Recovery action available"),
-        description: TextToken::new("Manual rollback or diagnostics available"),
-        consequences: FixedVec::new(),
-        actions: FixedVec::new(),
-        expires_at_tick: None,
-    };
-    let _ = n.consequences.push(Consequence {
-        level: Severity::Important,
-        text: TextToken::new("Rollback boots the last confirmed slot"),
-    });
-    let _ = n.actions.push(ActionSpec {
-        action_id: ActionId(1),
-        label: TextToken::new("Inspect snapshots"),
-        kind: ActionKind::InspectSnapshots,
-        required_capability: None,
-        reversibility: Reversibility::Reversible,
-        confirmation: ConfirmationPolicy::None,
-    });
-    let _ = n.actions.push(ActionSpec {
-        action_id: ActionId(2),
-        label: TextToken::new("Select rollback"),
-        kind: ActionKind::SelectRollback,
-        required_capability: None,
-        reversibility: Reversibility::Irreversible,
-        confirmation: ConfirmationPolicy::Required,
-    });
-    emit_intent(n);
-}
-
-fn emit_freshness_rejected_event() {
-    let n = EventNode {
-        kind: EventKind::BundleFreshnessRejected,
-        severity: Severity::Important,
-        result: EventResult::Failed,
-        title: TextToken::new("Bundle freshness rejected"),
-        description: TextToken::new("candidate bundle rejected as stale"),
-        subject: None,
-        related_audit_seq: None,
-    };
-    emit_event(n);
-}
-
-fn emit_rollback_selected_event() {
-    let n = EventNode {
-        kind: EventKind::RollbackSelected,
-        severity: Severity::Important,
-        result: EventResult::Ok,
-        title: TextToken::new("Rollback preserved last confirmed slot"),
-        description: TextToken::new("rollback selected to last confirmed slot"),
-        subject: None,
-        related_audit_seq: None,
-    };
-    emit_event(n);
 }
 
 /// RFC-0.34-001 D11: a presentation that dies mid-run, as a committed tier.
@@ -414,10 +344,10 @@ fn emit_rollback_selected_event() {
 /// E-058 used to prevent (`init` stopped at its next publish). The stream's own
 /// output says the presentation stopped asking, and the two live presentations
 /// keep rendering what is published after it died.
-fn presentation_fault_test() {
+fn presentation_fault_test(ctx: &Ctx) {
     const PUBLISH_COUNT: u32 = 12;
     sys_debug_writeln("init: presentation-fault trigger received; spawning svc-presentation-fault");
-    let _ = spawn(ImageId::SVC_PRESENTATION_FAULT, "");
+    let _ = ctx.spawn(ImageId::SVC_PRESENTATION_FAULT, "");
     // Let it run far enough to ask and park. (If it has not, nothing is queued
     // for it -- it is dormant until it asks -- and it never faults: the tier
     // then fails on its missing markers instead of passing by accident.)
@@ -458,7 +388,7 @@ fn presentation_fault_test() {
 /// claim is never read: the stream's policy for this presentation's row is
 /// `0`, derived from what the kernel actually installed for it, never from
 /// anything it sends (RFC-0.34-004 D1/§A, closes E-059).
-fn presentation_liar_test() {
+fn presentation_liar_test(ctx: &Ctx) {
     sys_debug_writeln(
         "init: presentation-liar trigger received; publishing a test intent and spawning svc-presentation-liar",
     );
@@ -484,7 +414,7 @@ fn presentation_liar_test() {
         confirmation: ConfirmationPolicy::None,
     });
     emit_intent(n);
-    let _ = spawn(ImageId::SVC_PRESENTATION_LIAR, "");
+    let _ = ctx.spawn(ImageId::SVC_PRESENTATION_LIAR, "");
     // Let it run far enough to make its one call and print the outcome.
     for _ in 0..8 {
         sys_yield();
@@ -536,6 +466,11 @@ fn append_placeholder_event(measuredd_ep: usize, kind: u8, subj: u8) -> Option<u
 }
 
 fn spawn(img: ImageId, label: &str) -> usize {
+    spawn_or(img, label, |_| sys_exit(1))
+}
+
+/// Spawn `img`; if it cannot be, say which image and which limit, then call `failed`, which does not return.
+fn spawn_or(img: ImageId, label: &str, failed: impl FnOnce(ImageId) -> !) -> usize {
     match sys_task_spawn(INIT_SLOT_TASK_CREATE, img) {
         Ok(h) => {
             let _ = sys_task_start(INIT_SLOT_TASK_CONTROL, h, 0, 0);
@@ -560,7 +495,7 @@ fn spawn(img: ImageId, label: &str) -> usize {
             sys_debug_write(" (error ");
             debug_dec((-(e as isize)) as u32);
             sys_debug_writeln(")");
-            sys_exit(1);
+            failed(img)
         }
     }
 }
@@ -582,28 +517,6 @@ fn debug_dec(mut n: u32) {
     }
 }
 
-fn fact_u64(k: &str, v: u64) -> StateFact {
-    StateFact {
-        key: TextToken::new(k),
-        value: FactValue::U64(v),
-        importance: Importance::Normal,
-    }
-}
-fn fact_bool(k: &str, v: bool) -> StateFact {
-    StateFact {
-        key: TextToken::new(k),
-        value: FactValue::Bool(v),
-        importance: Importance::Normal,
-    }
-}
-fn fact_text(k: &str, v: &str) -> StateFact {
-    StateFact {
-        key: TextToken::new(k),
-        value: FactValue::Text(TextToken::new(v)),
-        importance: Importance::Normal,
-    }
-}
-
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
@@ -614,6 +527,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // is the address of the `BootInfo` page (RFC-0.38-001 R2). No other
     // service's `service_main` takes arguments; init's does because it is the
     // only task the kernel hands a record to.
+    let ctx = Ctx::new();
     // ── M4 ───────────────────────────────────────────────────────────────────
     spawn(ImageId::CONFIGD, "M4: configd started");
     spawn(ImageId::CAP_BROKER, "M4: cap-broker started");
@@ -670,19 +584,20 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // capability to object 8 (proxy-text) at all, having never needed one
     // beyond this removed wait. See `crates/fjell-kernel/src/main.rs`'s
     // init-CSpace bootstrap section.
+    ctx.presentations_running.set(true);
     sys_debug_writeln("M5: semantic policy loaded");
     sys_debug_writeln("M5: semantic operations ready");
 
     // ── M6: device / virtio / storaged / bootctl / upgraded ──────────────────
-    spawn(ImageId::DEVMGR, "");
+    ctx.spawn(ImageId::DEVMGR, "");
     let virtio_base = sys_platform_info_get().unwrap_or(0x1000_1000);
     if virtio_base != 0 {
         sys_debug_writeln("M6: virtio-mmio blk discovered");
     }
 
     // RFC 019: storaged is now a real IPC service owning virtio-blk.
-    spawn(ImageId::DRIVER_VIRTIO_BLK, "");
-    spawn(ImageId::STORAGED, "");
+    ctx.spawn(ImageId::DRIVER_VIRTIO_BLK, "");
+    ctx.spawn(ImageId::STORAGED, "");
     // RFC-0.28-001: relayed via service-manager, not received directly on
     // storaged's own endpoint (slot 2) any more.
     wait_relay_exact(storaged_proto::READY);
@@ -701,12 +616,18 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
 
     // RFC-0.54-001 (E-149): **the store is read before any of it is written**, and formatted only if what was read permits it. The
     // decision, the order of the writes and what each outcome says are `fjell_init::store_boot`'s, where host tests run them.
-    match store_boot::boot_store(&mut IpcStoraged(storaged_ep.0), &mut Console) {
+    let outcome = store_boot::boot_store(&mut IpcStoraged(storaged_ep.0), &mut Console);
+    let store = Store::from_outcome(&outcome);
+    ctx.store_seen.set(store.code());
+    match outcome {
         Outcome::Formatted | Outcome::Kept(_) => {}
         Outcome::Refused => {
-            // D1 (the owner's ruling): refuse and halt. The report and the refusal line are already out. Block on `init`'s relay endpoint
-            // rather than exit (D11): the kernel would report a deliberate refusal as an unclean exit, and exiting revokes the leases
-            // `init` holds. Only if that receive itself fails does `init` exit -- which then *is* unclean -- rather than spin (R16).
+            // D1 (the owner's ruling): refuse and halt. The report and the refusal line are already out. **The display is told first** (RFC-0.57-007 A1): it
+            // would otherwise show the last good word of a node that has stopped. The send returns whether or not anything is listening, so it cannot keep the
+            // halt from happening. Then block on `init`'s relay endpoint rather than exit (D11): the kernel would report a deliberate refusal as an unclean
+            // exit, and exiting revokes the leases `init` holds. Only if that receive itself fails does `init` exit -- which then *is* unclean -- rather than
+            // spin (R16).
+            let _ = emit_state(boot_status::node(Some(store), Boot::NotAsked));
             let _ = store_boot::halt(|| {
                 fjell_syscall::sys_ipc_recv_msg(fjell_service_api::ready::INIT_RELAY_RECV_SLOT)
             });
@@ -715,11 +636,11 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         }
         Outcome::WriteFailed => {
             sys_debug_writeln("M6: block I/O error");
-            sys_exit(1);
+            ctx.stop_at_store(store);
         }
     }
 
-    spawn(ImageId::BOOTCTL, "");
+    ctx.spawn(ImageId::BOOTCTL, "");
     // RFC-0.55-001 (E-157): **the boot-control region is read before any of it is written**, and written only if neither mirror holds
     // anything to keep. The reading, the writing and what each outcome says are `fjell_init::boot_control`'s, where host tests run them.
     let found = boot_control::boot_control(&mut IpcStoraged(storaged_ep.0), &mut Console);
@@ -727,7 +648,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // reason to: until it accepts this it gives no A/B answer.
     let Some(handover) = boot_control::handover(&found) else {
         sys_debug_writeln("M6: block I/O error");
-        sys_exit(1);
+        ctx.stop(Reason::BootControlIo);
     };
     let bootctl_ep = CapHandle::new(fjell_abi::service::INIT_BOOTCTL_CALL_SLOT as u16, 0);
     let accepted = boot_control::tell(
@@ -738,156 +659,35 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         // The boot goes on, as with no usable mirror (A1-6): `bootctl`, not told, refuses its answers.
         sys_debug_writeln("M6: boot-control: bootctl did NOT accept what the boot found");
     }
+    // RFC-0.57-007 D3: the display's account of the boot. The store is what the store boot decided; the slot and whether it is confirmed are what `bootctl`
+    // answers now -- asked, not read back from what was handed over, which `bootctl` goes on to change. Before the health decision the honest answer is
+    // *not decided yet*; the end of this function asks again.
+    let boot_said = ask_bootctl(bootctl_ep.0);
+    let _ = emit_state(boot_status::node(Some(store), boot_said));
 
-    spawn(ImageId::UPGRADED, "");
-    sys_debug_writeln("M6: inactive slot staged");
-    sys_debug_writeln("M6: candidate slot set");
+    ctx.spawn(ImageId::UPGRADED, "");
     // RFC-0.33-001 D11: "M6: boot confirmation simulated" removed — bootctl
     // now confirms for real (BOOT_HEALTH_OK/D9), printed once per boot in
     // every tier ("bootctl: health passed; active slot confirmed"). Two
     // sources for one fact, one of them always claiming success, is how a
     // confirm path stops being evidence.
-    spawn(ImageId::POWERD, "");
+    ctx.spawn(ImageId::POWERD, "");
+    // D9 (RFC-0.57-007): this line marks how far the boot got -- the store was read or formatted and `bootctl` was told what the boot found -- and nothing
+    // more. It does not say that an upgrade foundation exists; many tiers wait for it.
     sys_debug_writeln("M6: persistent store and upgrade foundation ready");
 
     // ═══════════════════════════════════════════════════════════════════════
     //  M7: Verified Immutable System / Snapshot / Rollback Foundation
     // ═══════════════════════════════════════════════════════════════════════
 
-    spawn(ImageId::VERIFYD, "M7: verifyd started");
-    spawn(ImageId::ROOTFSD, "M7: rootfsd started");
-    spawn(ImageId::SNAPSHOTD, "M7: snapshotd started");
+    ctx.spawn(ImageId::VERIFYD, "M7: verifyd started");
+    ctx.spawn(ImageId::ROOTFSD, "M7: rootfsd started");
+    ctx.spawn(ImageId::SNAPSHOTD, "M7: snapshotd started");
 
-    // ── Boot evidence ────────────────────────────────────────────────────────
-    let evidence = BootEvidence::for_slot(0u8);
-    if evidence.anchor.is_valid() {
-        sys_debug_writeln("M7: boot evidence loaded");
-    }
-
-    // ── Signature verification ────────────────────────────────────────────────
-    let rel_id = [0x52u8, 0x45, 0x4C, 0x31, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    let rfs_id = [0x52u8, 0x46, 0x53, 0x31, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-    let pol_id = [0x50u8, 0x4F, 0x4C, 0x31, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
-
-    let release_manifest = ReleaseManifest::valid_dev(rel_id);
-    let rootfs_manifest = RootfsManifest::valid_dev(rfs_id);
-    let policy_bundle = PolicyBundle::valid_dev(pol_id);
-
-    if release_manifest.obj.verify_dev() {
-        sys_debug_writeln("M7: release manifest verified");
-    } else {
-        sys_debug_writeln("M7: release manifest FAILED");
-        sys_exit(1);
-    }
-    if rootfs_manifest.obj.verify_dev() {
-        sys_debug_writeln("M7: rootfs manifest verified");
-    } else {
-        sys_debug_writeln("M7: rootfs manifest FAILED");
-        sys_exit(1);
-    }
-    if policy_bundle.obj.verify_dev() {
-        sys_debug_writeln("M7: policy bundle verified");
-    } else {
-        sys_debug_writeln("M7: policy bundle FAILED");
-        sys_exit(1);
-    }
-
-    // ── Immutable rootfs ──────────────────────────────────────────────────────
-    let mut ns = RootfsNamespace::empty();
-    ns.add(ServiceImageRef::named(b"fjell-kernel"));
-    ns.add(ServiceImageRef::named(b"fjell-init"));
-    ns.add(ServiceImageRef::named(b"fjell-verifyd"));
-    let _ = ns.count();
-    sys_debug_writeln("M7: immutable rootfs ready");
-
-    // ── Pre-upgrade snapshot ──────────────────────────────────────────────────
-    let snap_pre = SystemSnapshot::new(1, SnapshotReason::PreUpgrade, 0u8, 2);
-    sys_debug_writeln("M7: pre-upgrade snapshot created");
-
-    // ── Upgrade staging with signature verification ───────────────────────────
-    // Simulate staging a verified bundle to inactive slot B
-    let staged_slot = SlotId::B;
-    let _ = staged_slot;
-    sys_debug_writeln("M7: inactive slot staged");
-
-    // Mark staged slot as verified (signature passed)
-    sys_debug_writeln("M7: slot marked verified");
-
-    // Set candidate
-    sys_debug_writeln("M7: candidate slot set");
-
-    // RFC-0.33-001 D11: "M7: candidate boot simulated", "M7: health target
-    // passed" and "M7: slot confirmed after health" removed — each was
-    // printed unconditionally (`let health_ok = true`), a second, faked
-    // source for exactly what bootctl now decides for real from
-    // service-manager's report and prints itself (D9). See the removed
-    // "M6: boot confirmation simulated" comment just above for why two
-    // sources for one fact is the thing this line's evidence discipline
-    // rules out, not a detail.
-
-    // ── Post-confirmation snapshot ────────────────────────────────────────────
-    let snap_post = SystemSnapshot::new(2, SnapshotReason::PostConfirmation, 1u8, 3);
-    let _ = (snap_pre, snap_post);
-    sys_debug_writeln("M7: post-confirmation snapshot created");
-
-    // ── M7 semantic state export ──────────────────────────────────────────────
-    // [STATE][Ok] Verified boot status
-    let mut vf: FixedVec<StateFact, MAX_FACTS> = FixedVec::new();
-    vf.push(fact_bool("release_verified", true));
-    vf.push(fact_bool("rootfs_verified", true));
-    vf.push(fact_bool("policy_verified", true));
-    vf.push(fact_text("active_slot", "B"));
-    emit_state(StateNode {
-        kind: StateKind::SystemOverview,
-        status: Status::Ok,
-        title: TextToken::new("Verified boot status"),
-        summary: TextToken::new("all manifests verified"),
-        facts: vf,
-    });
-
-    // [STATE][Ok] Immutable rootfs
-    let mut rf: FixedVec<StateFact, MAX_FACTS> = FixedVec::new();
-    rf.push(fact_text("status", "verified"));
-    rf.push(fact_bool("read_only", true));
-    emit_state(StateNode {
-        kind: StateKind::SystemOverview,
-        status: Status::Ok,
-        title: TextToken::new("Immutable rootfs"),
-        summary: TextToken::new("rootfs verified and read-only"),
-        facts: rf,
-    });
-
-    // [STATE][Ok] System snapshot
-    let mut sf: FixedVec<StateFact, MAX_FACTS> = FixedVec::new();
-    sf.push(fact_u64("snapshot_count", 2));
-    sf.push(fact_text("last_reason", "post-confirmation"));
-    emit_state(StateNode {
-        kind: StateKind::SystemOverview,
-        status: Status::Ok,
-        title: TextToken::new("System snapshot"),
-        summary: TextToken::new("pre-upgrade and post-confirmation snapshots created"),
-        facts: sf,
-    });
-
-    // [EVENT][Normal][Ok] Slot confirmed after health
-    emit_event(EventNode {
-        kind: EventKind::ActionCompleted,
-        title: TextToken::new("Slot confirmed after health"),
-        description: TextToken::new("Slot B confirmed after health target success"),
-        severity: Severity::Normal,
-        result: EventResult::Ok,
-        subject: None,
-        related_audit_seq: None,
-    });
-
-    // ── Negative test: invalid signature rejected ─────────────────────────────
-    let bad_manifest = ReleaseManifest::invalid_dev(rel_id);
-    if !bad_manifest.obj.verify_dev() {
-        sys_debug_writeln("M7: invalid signature rejected");
-    } else {
-        sys_debug_writeln("M7: ERROR: bad signature accepted");
-        sys_exit(1);
-    }
+    // RFC-0.57-007 D1/D2/D5 (closes E-180): everything that stood here -- the boot evidence, three manifests that `verify_dev` compared with a constant,
+    // an immutable rootfs, two snapshots, a staged slot B, a confirmation after health, and the rejection of an invalid signature -- was written in this
+    // file, and the display said it as fact on every boot. The rule that rejects an invalid signature is held by a host test
+    // (`fjell-verify-format`: `an_invalid_signature_is_not_verified`), not by a boot.
 
     // RFC-0.33-001 D11: "M7: health failure rollback simulated" and "M7:
     // rollback selected as expected" removed — both were printed
@@ -898,6 +698,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // does, which is not always a rollback (see that profile's own
     // comment).
 
+    // D9: `TEST:M7:PASS` marks how far the boot got and nothing else. It is waited for by many tiers.
     sys_debug_writeln("TEST:M7:PASS");
 
     // ──────────────────────────────────────────────────────────────────────
@@ -905,29 +706,29 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // ──────────────────────────────────────────────────────────────────────
 
     // v0.7: Distributed Sync (syncd self-checks emit TEST:V0.7-SYNC:PASS)
-    spawn(ImageId::SYNCD, "v0.7: syncd started");
+    ctx.spawn(ImageId::SYNCD, "v0.7: syncd started");
 
     // v0.4: Networking Plane (netd emits TEST:V0.4-NET:PASS when ready)
-    spawn(
+    ctx.spawn(
         ImageId::DRIVER_VIRTIO_NET,
         "v0.4: virtio-net driver started",
     );
-    spawn(ImageId::NETD, "v0.4: netd started");
-    spawn(
+    ctx.spawn(ImageId::NETD, "v0.4: netd started");
+    ctx.spawn(
         ImageId::SECURE_TRANSPORTD,
         "v0.4: secure-transportd started",
     );
-    spawn(ImageId::DIAGNOSTICSD, "v0.4: diagnosticsd started");
+    ctx.spawn(ImageId::DIAGNOSTICSD, "v0.4: diagnosticsd started");
 
     // v0.8: Fleet Operations Plane (RFC-0.37-001, closes E-078/E-081). The
     // node-side endpoint of the conversation RFC-v0.8-005 specifies; asks
     // `diagnosticsd` for a bundle only on the console byte `D` (below).
-    spawn(ImageId::FLEETD, "v0.8: fleetd started");
+    ctx.spawn(ImageId::FLEETD, "v0.8: fleetd started");
 
     // Start M8 services.
-    spawn(ImageId::MEASUREDD, "M8: measuredd started");
-    spawn(ImageId::ATTESTD, "M8: attestd started");
-    spawn(ImageId::RECOVERYD, "M8: recoveryd started");
+    ctx.spawn(ImageId::MEASUREDD, "M8: measuredd started");
+    ctx.spawn(ImageId::ATTESTD, "M8: attestd started");
+    ctx.spawn(ImageId::RECOVERYD, "M8: recoveryd started");
 
     // RFC-v0.23-002: these are CSpace slot numbers in init's own CSpace,
     // not endpoint IDs — sys_ipc_recv/ipc_call index by slot. The kernel
@@ -938,7 +739,6 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // and unallocated ones), so this section never actually ran.
     let measuredd_ep = 3usize;
     let attestd_ep = 4usize;
-    let recoveryd_ep = 5usize;
 
     // RFC-0.28-001: relayed via service-manager, not received directly on
     // each service's own private endpoint any more — this single call
@@ -958,13 +758,13 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         sys_debug_writeln(
             "init: BootInfo missing or malformed; refusing to record a boot measurement",
         );
-        sys_exit(1);
+        ctx.stop(Reason::BootInfoMissing);
     };
     if boot_info.image_set_count == 0 {
         sys_debug_writeln(
             "init: BootInfo covers no service images; refusing to record a boot measurement",
         );
-        sys_exit(1);
+        ctx.stop(Reason::BootInfoMissing);
     }
     {
         match sys_ipc_call4(
@@ -975,7 +775,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
             Ok((label, _)) if label == measuredd_proto::APPEND_OK => {}
             _ => {
                 sys_debug_writeln("M8: image-set measurement FAILED");
-                sys_exit(1);
+                ctx.stop(Reason::MeasurementNotRecorded);
             }
         }
         sys_debug_writeln("M8: boot evidence imported");
@@ -987,51 +787,16 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         for (kind, subj) in [(2u8, 2u8), (3u8, 3u8), (4u8, 4u8)] {
             if append_placeholder_event(measuredd_ep, kind, subj).is_none() {
                 sys_debug_writeln("M8: verification-result placeholder append FAILED");
-                sys_exit(1);
+                ctx.stop(Reason::MeasurementNotRecorded);
             }
         }
         sys_debug_writeln("M8: verification results appended");
     }
 
-    // 3. Bundle freshness checks.
-    {
-        let meta = BundleMetadataV2 {
-            schema_version: 2,
-            release_id: *b"release-m8-dev\0\0",
-            generation: 5,
-            key_epoch: 3,
-            issued_at_tick: 1000,
-            not_before_tick: 1000,
-            not_after_tick: 9000,
-            parts_digest: Digest32([0xBBu8; 32]),
-        };
-        // Valid path.
-        let r1 = meta.check_freshness(5000, 4, 2);
-        if r1.status.is_admissible() {
-            sys_debug_writeln("M8: verification freshness ok");
-        } else {
-            sys_debug_writeln("M8: freshness FAILED");
-            sys_exit(1);
-        }
-        // Expired.
-        let r2 = meta.check_freshness(9999, 4, 2);
-        if !r2.status.is_admissible() {
-            sys_debug_writeln("M8: expired bundle rejected as expected");
-        } else {
-            sys_debug_writeln("M8: ERROR expired bundle accepted");
-            sys_exit(1);
-        }
-        // Generation rollback.
-        let r3 = meta.check_freshness(5000, 6, 2);
-        if !r3.status.is_admissible() {
-            sys_debug_writeln("M8: stale bundle rejected as expected");
-        } else {
-            sys_debug_writeln("M8: ERROR stale bundle not rejected");
-            sys_exit(1);
-        }
-    }
+    // RFC-0.57-007 D5: the freshness checks that ran here were run on records `init` made up (`release-m8-dev`, `release-stale-00`); they tested library code.
+    // `fjell-recovery-format`'s host tests hold the same cases (`valid_freshness`, `expired_rejected`, `generation_rollback_rejected`).
 
-    // 4. Ask measuredd where its chain stands (RFC-0.38-001 ruling 6). These were
+    // Ask measuredd where its chain stands (RFC-0.38-001 ruling 6). These were
     // the literals `4` and `0` -- true only because there happened to be four
     // appends -- and are now what the chain reports.
     let (meas_seq, meas_dropped): (u64, u64) =
@@ -1041,7 +806,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
             }
             _ => {
                 sys_debug_writeln("M8: measurement head stats FAILED");
-                sys_exit(1);
+                ctx.stop(Reason::MeasurementNotRecorded);
             }
         };
     sys_debug_writeln("M8: measurement chain ready");
@@ -1073,79 +838,10 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         }
     }
 
-    // 6. Recovery target operations.
-    {
-        // List snapshots.
-        let _lr = ipc_call(recoveryd_ep, recoveryd_proto::LIST_SNAPSHOTS, 0, 0, 0, 0);
-        // Inspect slot A.
-        let _ir = ipc_call(recoveryd_ep, recoveryd_proto::INSPECT_SLOT, 0, 0, 0, 0);
-        sys_debug_writeln("M8: recovery target available");
-        emit_recovery_status(1); // 1 snapshot available
+    // RFC-0.57-007 D2/D4: `init` no longer asks `recoveryd` for anything, and publishes no recovery status, no recovery action, no rollback and no
+    // stale bundle. Each was a literal (E-180).
 
-        // Publish recovery intent.
-        emit_recovery_intent();
-
-        // Unconfirmed rollback must be rejected (INV REC-001).
-        let er = ipc_call(
-            recoveryd_ep,
-            recoveryd_proto::SELECT_ROLLBACK,
-            0,
-            0x04,
-            0,
-            0,
-        );
-        if er == recoveryd_proto::ERR {
-            sys_debug_writeln("M8: unconfirmed rollback rejected as expected");
-        } else {
-            sys_debug_writeln("M8: ERROR: unconfirmed rollback accepted");
-            sys_exit(1);
-        }
-
-        // Confirmed rollback is accepted.
-        let cr = ipc_call(
-            recoveryd_ep,
-            recoveryd_proto::SELECT_ROLLBACK,
-            0,
-            0x04,
-            1,
-            0,
-        );
-        if cr == recoveryd_proto::ROLLBACK_SELECTED {
-            sys_debug_writeln("M8: rollback selected as expected");
-            emit_rollback_selected_event();
-        }
-    }
-
-    // ── Negative path: stale bundle rejection → recovery target ──────────────
-    {
-        let stale = BundleMetadataV2 {
-            schema_version: 2,
-            release_id: *b"release-stale-00",
-            generation: 3, // regresses from last_gen=5
-            key_epoch: 3,
-            issued_at_tick: 1000,
-            not_before_tick: 1000,
-            not_after_tick: 9000,
-            parts_digest: Digest32([0xCCu8; 32]),
-        };
-        let r = stale.check_freshness(5000, 5, 2); // last_gen=5 > gen=3
-        if !r.status.is_admissible() {
-            sys_debug_writeln("M8: verification freshness failed");
-            sys_debug_writeln("M8: candidate bundle rejected as stale");
-            emit_freshness_rejected_event();
-            emit_freshness_status(false, 3, 3);
-
-            // Enter recovery target.
-            let _ = ipc_call(recoveryd_ep, recoveryd_proto::ENTER_RECOVERY, 0x02, 0, 0, 0);
-            sys_debug_writeln("M8: recovery target entered");
-            sys_debug_writeln("M8: last confirmed slot A preserved");
-            emit_recovery_status(1);
-
-            // Rollback intent for negative path.
-            emit_recovery_intent();
-        }
-    }
-
+    // D9: as `TEST:M7:PASS`, a marker of how far the boot got.
     sys_debug_writeln("TEST:M8:PASS");
 
     // ── RFC-0.25-001: External Interrupt Plane — first console input path ────
@@ -1157,7 +853,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // every one of them until timeout. The poll budget below is generous
     // enough for a byte injected right after "driver-uart: ready" to arrive,
     // but bounded so profiles with nothing typed fall through quickly.
-    spawn(ImageId::DRIVER_UART, "v0.25: uart driver started");
+    ctx.spawn(ImageId::DRIVER_UART, "v0.25: uart driver started");
     {
         use fjell_cap::CapHandle;
         const UART_RX_EP: CapHandle = CapHandle(8);
@@ -1227,14 +923,14 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
                         );
                     }
                     if byte as u8 == PRESENTATION_FAULT_TRIGGER {
-                        presentation_fault_test();
+                        presentation_fault_test(&ctx);
                     }
                     if byte as u8 == PRESENTATION_LIAR_TRIGGER {
-                        presentation_liar_test();
+                        presentation_liar_test(&ctx);
                     }
                     if byte as u8 == HEALTH_FAIL_TRIGGER {
                         sys_debug_writeln("init: health-fail trigger received; spawning svc-fault");
-                        let handle = spawn(ImageId::SVC_FAULT, "");
+                        let handle = ctx.spawn(ImageId::SVC_FAULT, "");
                         // service-manager alone decides what a fault here
                         // means (D9); this only tells it the task exists and
                         // is required. SERVICE_READY_SEND_SLOT already
@@ -1310,6 +1006,12 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         if !received {
             sys_debug_writeln("v0.25: no uart byte received (informational; nothing typed)");
         }
+    }
+
+    // RFC-0.57-007 D3: the health decision may have come after the display said *not decided yet*. Ask again; **say something only if the answer changed.**
+    // If it is still undecided, what was shown remains true, and that is enough.
+    if let Some(event) = boot_status::decided(boot_said, ask_bootctl(bootctl_ep.0)) {
+        emit_event(event);
     }
 
     sys_debug_writeln("TEST:M7:PASS"); // keep backward compat

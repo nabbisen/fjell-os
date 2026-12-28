@@ -13,10 +13,24 @@ staged_disk      = "both-mirrors-rejected"
 expected_markers = [
     "NEG:STORE:UNRECOVERABLE_REFUSED:PASS",
     "M6: store UNREADABLE: not formatted, boot halted",
+    # RFC-0.57-007 A1, criterion 9: the node halted, and the display SAYS it halted, in both presentations -- not the last good word of a node that
+    # has stopped. The summary names no slot: `bootctl` was never started.
+    "[STATE][Failed] Boot status",
+    "Store: UNREADABLE, not formatted, boot halted. This node does not verify the software it runs.",
+    "proxy-braille: ⠋⠁⠊⠇⠑⠙⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎",
+    "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠠⠥⠠⠝⠠⠗⠠⠑⠠⠁⠠⠙⠠⠁⠠⠃⠠⠇⠠⠑⠂⠀⠝⠕⠞",
+    "proxy-braille: ⠋⠕⠗⠍⠁⠞⠞⠑⠙⠂⠀⠃⠕⠕⠞⠀⠓⠁⠇⠞⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑⠀⠙⠕⠑⠎",
+    "proxy-braille: ⠝⠕⠞⠀⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲",
+    "proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠉",
 ]
 expect_absent    = [
     "M6: persistent store and upgrade foundation ready",
     "TEST:M7",
+    # Nothing says Ok: not the text presentation, and not the braille one (`ok: Boot` -- ⠕⠅⠒ then B). A refused node must never be shown as fine.
+    "[STATE][Ok] Boot status",
+    "proxy-braille: ⠕⠅⠒⠀⠠⠃⠕⠕⠞",
+    # ...and says no slot: nothing was asked.
+    "Slot A in use",
 ]
 extra_args       = []
 release_gated    = true

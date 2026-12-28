@@ -320,6 +320,68 @@ pub fn judge_absent(text: &str, needle: &str) -> Result<String, String> {
     ))
 }
 
+/// RFC-0.57-007 criterion 1 (E-180): **statements no serial log of any tier may carry**, because each was written in a source file and printed on every boot
+/// as though it had happened. Judged on every profile run, with `judge_absent`, and recorded in `forbidden-everywhere.txt` beside the log.
+///
+/// The list is what the node used to say: console lines of `init` and `upgraded`, and the title or summary of each state, event and intent `init` published
+/// on the strength of a literal. A profile may not *require* one of them (a unit test below holds that), so a tier can never again hold a false statement in place,
+/// which is what `semantic.toml` did with *Verified boot status*.
+pub const FORBIDDEN_EVERYWHERE: &[&str] = &[
+    // console lines
+    "M6: inactive slot staged",
+    "M6: candidate slot set",
+    "M7: inactive slot staged",
+    "M7: slot marked verified",
+    "M7: candidate slot set",
+    "M7: release manifest verified",
+    "M7: rootfs manifest verified",
+    "M7: policy bundle verified",
+    "M7: immutable rootfs ready",
+    "M7: pre-upgrade snapshot created",
+    "M7: post-confirmation snapshot created",
+    "M7: boot evidence loaded",
+    "M7: invalid signature rejected",
+    "M8: verification freshness ok",
+    "M8: expired bundle rejected as expected",
+    "M8: stale bundle rejected as expected",
+    "M8: recovery target available",
+    "M8: unconfirmed rollback rejected as expected",
+    "M8: rollback selected",
+    "M8: verification freshness failed",
+    "M8: candidate bundle rejected as stale",
+    "M8: recovery target entered",
+    "M8: last confirmed slot A preserved",
+    "upgraded: boot confirmation simulated",
+    // what the presentations were told
+    "Verified boot status",
+    "all manifests verified",
+    "Immutable rootfs",
+    "rootfs verified and read-only",
+    "System snapshot",
+    "snapshots created",
+    "Slot confirmed after health",
+    "confirmed after health target success",
+    "Rollback preserved last confirmed slot",
+    "rollback selected to last confirmed slot",
+    "Bundle freshness",
+    "candidate bundle rejected as stale",
+    "Recovery status",
+    "recovery target available",
+    "Recovery action available",
+];
+
+/// Judge a whole log against [`FORBIDDEN_EVERYWHERE`]: the first line that carries any of them is the error.
+pub fn judge_forbidden_everywhere(text: &str) -> Result<String, String> {
+    for needle in FORBIDDEN_EVERYWHERE {
+        judge_absent(text, needle)?;
+    }
+    Ok(format!(
+        "no line of {} contains any of the {} statements E-180 lists",
+        text.lines().count(),
+        FORBIDDEN_EVERYWHERE.len()
+    ))
+}
+
 /// Why a profile's `expect_absent` is unusable, if it is (RFC-0.45-001 D3's loader checks).
 fn expect_absent_problem(absent: &[String], required: &[String]) -> Option<String> {
     if absent.is_empty() {
@@ -1064,6 +1126,21 @@ pub fn run_profile(p: &Profile) -> ExitCode {
             }
         }
         let _ = fs::write(run_dir.join("absent.txt"), record);
+    }
+    // RFC-0.57-007 criterion 1: statements no tier's log may carry, whatever the profile asked for.
+    {
+        let text = String::from_utf8_lossy(&combined);
+        let (line, ok) = match judge_forbidden_everywhere(&text) {
+            Ok(note) => (format!("forbidden-everywhere: {note}\n"), true),
+            Err(why) => (format!("forbidden-everywhere: FAILED {why}\n"), false),
+        };
+        if ok {
+            print!("[xtask] {line}");
+        } else {
+            eprint!("[xtask] forbidden statement FAILED -- {line}");
+            all_ok = false;
+        }
+        let _ = fs::write(run_dir.join("forbidden-everywhere.txt"), line);
     }
     // RFC-0.51-001 N1: a count the kernel printed at every cycle must be the same at the first and the last.
     if !p.expect_steady.is_empty() {
@@ -1978,6 +2055,58 @@ mod forbidden_tests {
     #[test]
     fn matches_any_milestone_token() {
         assert!(contains_test_fail_marker(b"TEST:V0.5-PLATFORM:FAIL"));
+    }
+}
+
+/// RFC-0.57-007 criterion 1 and 4: the forbidden list can fail, and no profile requires one of its statements.
+#[cfg(test)]
+mod forbidden_everywhere_tests {
+    use super::*;
+
+    #[test]
+    fn each_statement_is_caught_in_a_log_that_carries_it_and_a_clean_log_passes() {
+        let clean = "M6: persistent store and upgrade foundation ready\nTEST:M7:PASS\n[STATE][Ok] Boot status\n";
+        assert!(judge_forbidden_everywhere(clean).is_ok());
+        for needle in FORBIDDEN_EVERYWHERE {
+            let log = format!("{clean}init: {needle}\nTEST:M8:PASS\n");
+            let e = judge_forbidden_everywhere(&log).unwrap_err();
+            assert!(e.contains(needle) && e.contains("line 4"), "{needle}: {e}");
+        }
+    }
+
+    #[test]
+    fn the_list_has_no_empty_or_duplicate_entry() {
+        let mut seen = std::collections::BTreeSet::new();
+        for n in FORBIDDEN_EVERYWHERE {
+            assert!(!n.trim().is_empty());
+            assert!(seen.insert(*n), "duplicate {n}");
+        }
+    }
+
+    /// A profile that *required* a forbidden statement could never pass, and one that required a substring of it would hold the statement in place.
+    #[test]
+    fn no_profile_requires_a_statement_the_list_forbids() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let dir = root.join("tests/qemu/profiles");
+        let mut checked = 0;
+        for e in fs::read_dir(&dir).unwrap().flatten() {
+            let path = e.path();
+            if path.extension().is_none_or(|x| x != "toml") {
+                continue;
+            }
+            let name = path.file_stem().unwrap().to_string_lossy().to_string();
+            let p = load_profile(&root, &name).unwrap_or_else(|e| panic!("{name}: {e}"));
+            for m in &p.expected_markers {
+                for f in FORBIDDEN_EVERYWHERE {
+                    assert!(
+                        !m.contains(f),
+                        "{name} requires `{m}`, which contains the forbidden `{f}`"
+                    );
+                }
+            }
+            checked += 1;
+        }
+        assert!(checked > 30, "read {checked} profiles");
     }
 }
 

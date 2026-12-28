@@ -208,6 +208,41 @@ pub enum RecoveryError {
     Internal = 0xFF,
 }
 
+// ── What `recoveryd` may answer (RFC-0.57-007 D4, E-180) ──────────────────────
+
+/// The six operations `recoveryd` is asked for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Operation {
+    ListSnapshots,
+    InspectSlot,
+    InspectFailure,
+    EnterRecovery,
+    SelectRollback,
+    ExportDiagnostics,
+}
+
+/// The one answer `recoveryd` gives to every operation: **an error, never a value**.
+///
+/// `recoveryd` measures nothing. It used to answer a slot inspection with `Confirmed, 2 tries, Passed` and a snapshot count of `1`, written in its own source,
+/// and `init` published them as fact on every boot. The slot's state is `bootctl`'s, and no service takes snapshots, so nothing here can be answered from a
+/// measurement. A rollback that is not confirmed by the operator is still refused for *that* reason first (INV REC-001), so the rule is visible to a caller
+/// who asks wrongly; every other answer says the thing asked about is not available.
+pub const fn answer_without_a_measurement(
+    op: Operation,
+    confirmed_by_operator: bool,
+) -> RecoveryError {
+    match op {
+        Operation::SelectRollback if !confirmed_by_operator => RecoveryError::NotConfirmed,
+        Operation::ListSnapshots | Operation::ExportDiagnostics => {
+            RecoveryError::NoSnapshotAvailable
+        }
+        Operation::InspectSlot | Operation::EnterRecovery | Operation::SelectRollback => {
+            RecoveryError::BootctlUnavailable
+        }
+        Operation::InspectFailure => RecoveryError::StorageUnavailable,
+    }
+}
+
 // ── Freshness types (for fjell-upgrade-format extension) ──────────────────────
 
 /// Bundle freshness check status.
@@ -389,5 +424,56 @@ mod tests {
         let m = base_meta(); // generation = 5
         let r = m.check_freshness(5000, 5, 2); // last accepted = 5 (equal OK)
         assert_eq!(r.status, FreshnessStatus::Valid);
+    }
+
+    #[test]
+    fn recoveryd_answers_every_operation_with_an_error_and_never_a_value() {
+        use Operation::*;
+        for op in [
+            ListSnapshots,
+            InspectSlot,
+            InspectFailure,
+            EnterRecovery,
+            SelectRollback,
+            ExportDiagnostics,
+        ] {
+            for confirmed in [false, true] {
+                let e = answer_without_a_measurement(op, confirmed);
+                // an error value, and none of the ones that would say "done"
+                assert_ne!(e as u8, 0, "{op:?}");
+            }
+        }
+        // INV REC-001 stays visible: an unconfirmed rollback is refused as unconfirmed.
+        assert_eq!(
+            answer_without_a_measurement(SelectRollback, false),
+            RecoveryError::NotConfirmed
+        );
+        // A confirmed one is refused because nothing can perform it, not because it was unconfirmed.
+        assert_eq!(
+            answer_without_a_measurement(SelectRollback, true),
+            RecoveryError::BootctlUnavailable
+        );
+        assert_eq!(
+            answer_without_a_measurement(ListSnapshots, true),
+            RecoveryError::NoSnapshotAvailable
+        );
+        assert_eq!(
+            answer_without_a_measurement(InspectSlot, true),
+            RecoveryError::BootctlUnavailable
+        );
+        // `confirmed` changes the answer to a rollback and to nothing else.
+        for op in [
+            ListSnapshots,
+            InspectSlot,
+            InspectFailure,
+            EnterRecovery,
+            ExportDiagnostics,
+        ] {
+            assert_eq!(
+                answer_without_a_measurement(op, false),
+                answer_without_a_measurement(op, true),
+                "{op:?}"
+            );
+        }
     }
 }

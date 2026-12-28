@@ -1,4 +1,5 @@
 init: presentation-absent test configuration; proxy-text not started
+init: presentation-fault test: all 12 envelopes published and answered
 semantic-stream: presentation text has not asked for anything
 TEST:M7:PASS
 driver-uart: ready

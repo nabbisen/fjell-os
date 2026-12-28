@@ -35,4 +35,15 @@ expected_markers = [
     "proxy-braille: ⠁⠉⠞⠊⠕⠝⠎⠒⠀⠼⠃",
     "proxy-braille: ⠼⠁⠀⠁⠉⠅⠝⠕⠺⠇⠑⠙⠛⠑",
     "proxy-braille: ⠼⠃⠀⠗⠑⠍⠁⠏⠤⠙⠑⠧⠊⠉⠑",
+    # RFC-0.57-007 D6: the *Boot status* state of a healthy blank-disk boot, the five lines below. HAND-DERIVED, as the six above are: each cell from
+    # the dot pattern the crate's rules give (`crates/fjell-braille/src/lib.rs`), by a script written from the rules and not from the renderer
+    # (review-request-0.57-007-evidence/braille_by_hand.py), then compared with what the renderer printed -- they agree. Read in order:
+    #   `ok: Boot status` -- status first, as a word (⠕⠅ o k, ⠒ colon, then a capital B: ⠠⠃);
+    #   the summary, wrapped at 40 cells: "Store: new, just formatted. Slot A in" / "use, confirmed. This node does not" / "verify the software it runs.";
+    #   `facts: 4` -- the number sign ⠼ and ⠙ (d = 4): store, slot, slot health, and that the software is not verified.
+    "proxy-braille: ⠕⠅⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎",
+    "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠝⠑⠺⠂⠀⠚⠥⠎⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠲⠀⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝",
+    "proxy-braille: ⠥⠎⠑⠂⠀⠉⠕⠝⠋⠊⠗⠍⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑⠀⠙⠕⠑⠎⠀⠝⠕⠞",
+    "proxy-braille: ⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲",
+    "proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠙",
 ]

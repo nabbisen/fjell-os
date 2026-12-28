@@ -1,0 +1,44 @@
+# RFC-0.57-007 D3, acceptance criterion 2: **the slot the display names is the slot `bootctl` is running** -- in a tier where the two cannot both
+# be a constant.
+#
+# The runner powers the machine on with a boot-control region whose block RUNS SLOT B (staged into B, switched to, not yet confirmed; A is the last
+# confirmed slot). Every other tier runs A, so a display that said "A" from a literal would pass them. Here it cannot:
+#   * `bootctl: state query: slot B, not decided yet` is what `bootctl` printed when `init` asked -- the block as `bootctl` holds it;
+#   * `Slot B in use, not decided yet.` is the display's own words, in the text presentation, and the braille lines are the same words in cells
+#     (hand-derived; see `semantic-braille.toml`). Both name B, and the status is *Unknown*, not *Ok*: the boot has not been decided good;
+#   * the health decision comes LATER (`service-manager` reports it after the boot target is ready), and `init` asks again before it exits. The
+#     answer has changed, so the display says so in an event -- `Boot health decided` -- naming slot B, and `bootctl` prints that it confirmed it.
+#     Ordering is by log content, not by line order: the profile asserts each, not their sequence.
+# And the display never says A: `Slot A in use` is absent.
+
+name             = "boot-control-running-b"
+timeout_secs     = 60
+staged_disk      = "bcb-running-b"
+expected_markers = [
+    # What the boot printed over this disk, whole (the `boot-control*` profiles all assert these two; a host test holds it).
+    "M6: boot-control: selected mirror A (generation 12)",
+    "bootctl: deciding with the block init read from mirror A: generation 12, slot B, tries left 2",
+    "bootctl: boot-control written back: generation 13, mirror B then mirror A",
+    "bootctl: boot-control written back: generation 14, mirror B then mirror A",
+    "bootctl: state query: slot B, not decided yet",
+    "[STATE][Unknown] Boot status",
+    "Store: new, just formatted. Slot B in use, not decided yet. This node does not verify the software it runs.",
+    "bootctl: health passed; active slot confirmed",
+    "bootctl: state query: slot B, confirmed",
+    "[EVENT][Important][Ok] Boot health decided",
+    "bootctl confirmed slot B: the health check passed.",
+    "proxy-braille: ⠥⠝⠅⠝⠕⠺⠝⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎",
+    "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠝⠑⠺⠂⠀⠚⠥⠎⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠲⠀⠠⠎⠇⠕⠞⠀⠠⠃⠀⠊⠝",
+    "proxy-braille: ⠥⠎⠑⠂⠀⠝⠕⠞⠀⠙⠑⠉⠊⠙⠑⠙⠀⠽⠑⠞⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑⠀⠙⠕⠑⠎",
+    "proxy-braille: ⠝⠕⠞⠀⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲",
+    "proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠙",
+    "proxy-braille: ⠊⠍⠏⠕⠗⠞⠁⠝⠞⠀⠕⠅⠒⠀⠠⠃⠕⠕⠞⠀⠓⠑⠁⠇⠞⠓⠀⠙⠑⠉⠊⠙⠑⠙",
+    "proxy-braille: ⠃⠕⠕⠞⠉⠞⠇⠀⠉⠕⠝⠋⠊⠗⠍⠑⠙⠀⠎⠇⠕⠞⠀⠠⠃⠒⠀⠞⠓⠑⠀⠓⠑⠁⠇⠞⠓",
+    "proxy-braille: ⠉⠓⠑⠉⠅⠀⠏⠁⠎⠎⠑⠙⠲",
+]
+expect_absent    = [
+    "Slot A in use",
+    "[STATE][Ok] Boot status",
+]
+extra_args       = []
+release_gated    = true

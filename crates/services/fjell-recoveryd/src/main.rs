@@ -5,7 +5,7 @@
 #![no_std]
 #![no_main]
 mod rt;
-use fjell_recovery_format::{HealthStatus, RecoveryError, SlotId, SlotState};
+use fjell_recovery_format::{Operation, RecoveryError, answer_without_a_measurement};
 use fjell_service_api::recoveryd as proto;
 use fjell_syscall::{sys_debug_writeln, sys_exit};
 #[panic_handler]
@@ -50,48 +50,25 @@ pub extern "C" fn service_main() -> ! {
     send_ready();
     sys_debug_writeln("M8: recoveryd started");
     loop {
-        let (tag_packed, w0, w1, w2, _w3) = recv_call();
+        let (tag_packed, _w0, _w1, w2, _w3) = recv_call();
         let tag = tag_packed & 0xFFFF;
-        match tag {
-            proto::LIST_SNAPSHOTS => {
-                // Return count=1 (one available snapshot from M7).
-                reply(proto::SNAPSHOT_LIST, 1, 0, 0);
+        // RFC-0.57-007 D4 (E-180): this service measures nothing, so it answers nothing as fact. It used to reply with a snapshot count of one and a slot
+        // inspection of `Confirmed, 2 tries, Passed`, written in this file; `init` published them. Every operation now gets an error that says
+        // which thing is not available (`fjell_recovery_format::answer_without_a_measurement`, where the host tests are), and the unknown-tag arm
+        // is unchanged.
+        let op = match tag {
+            proto::LIST_SNAPSHOTS => Operation::ListSnapshots,
+            proto::INSPECT_SLOT => Operation::InspectSlot,
+            proto::INSPECT_FAILURE => Operation::InspectFailure,
+            proto::ENTER_RECOVERY => Operation::EnterRecovery,
+            proto::SELECT_ROLLBACK => Operation::SelectRollback,
+            proto::EXPORT_DIAGNOSTICS => Operation::ExportDiagnostics,
+            _ => {
+                reply(proto::ERR, RecoveryError::Internal as usize, 0, 0);
+                continue;
             }
-            proto::INSPECT_SLOT => {
-                let slot_id = if w0 == 0 { SlotId::A } else { SlotId::B };
-                // slot_state=Confirmed(3), tries_remaining=2, health=Passed(1)
-                let packed = (SlotState::Confirmed as usize) << 24
-                    | (2usize) << 16
-                    | (HealthStatus::Passed as usize) << 8
-                    | slot_id.as_u8() as usize;
-                reply(proto::SLOT_INSPECTION, packed, 0, 0);
-            }
-            proto::INSPECT_FAILURE => {
-                reply(proto::FAILURE_SUMMARY, 0, 0, 0);
-            }
-            proto::ENTER_RECOVERY => {
-                let _reason = w0 as u8;
-                sys_debug_writeln("M8: recovery target entered");
-                reply(proto::RECOVERY_ENTERED, 0, 0, 0);
-            }
-            proto::SELECT_ROLLBACK => {
-                let slot_byte = w0 as u8;
-                let _reason = w1 as u8;
-                let confirmed = w2 != 0;
-                if !confirmed {
-                    // INV REC-001: must be explicitly confirmed.
-                    reply(proto::ERR, RecoveryError::NotConfirmed as usize, 0, 0);
-                } else {
-                    let slot = if slot_byte == 0 { SlotId::A } else { SlotId::B };
-                    sys_debug_writeln("M8: rollback selected");
-                    reply(proto::ROLLBACK_SELECTED, slot.as_u8() as usize, 1, 0);
-                }
-            }
-            proto::EXPORT_DIAGNOSTICS => {
-                reply(proto::DIAGNOSTICS_CHUNK, 0, 0, 0);
-                reply(proto::DIAGNOSTICS_DONE, 0, 0, 0);
-            }
-            _ => reply(proto::ERR, RecoveryError::Internal as usize, 0, 0),
-        }
+        };
+        let e = answer_without_a_measurement(op, w2 != 0);
+        reply(proto::ERR, e as usize, 0, 0);
     }
 }

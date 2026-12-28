@@ -740,17 +740,12 @@ dependencies = [
  "fjell-abi",
  "fjell-bootctl",
  "fjell-cap",
- "fjell-measure-format",
- "fjell-recovery-format",
- "fjell-rootfs-format",
  "fjell-semantic-format",
  "fjell-service-api",
- "fjell-snapshot-format",
  "fjell-storaged",
  "fjell-store-format",
  "fjell-syscall",
  "fjell-upgrade-format",
- "fjell-verify-format",
 ]
 
 [[package]]
