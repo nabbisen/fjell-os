@@ -7,9 +7,10 @@
 //! [`BootControlBlock::encode`] writes it -- read back by [`BootControlBlock::decode`], so what the receiver accepts is what the
 //! boot would accept off a disk. How the bytes are carried between the two tasks is theirs.
 //!
-//! **A block read from one mirror also says what the other mirror was** (RFC-0.57-005 D5): whether it may be written, as an
-//! [`OtherCopy`], in a byte between the outcome and the block. `bootctl` does not read the disk and cannot know, and a copy this
-//! version did not understand or could not read may hold a decision a newer one made. A message without that byte is not understood.
+//! **A block read from one mirror also says what the other mirror was** (RFC-0.57-005 D5, D7): whether it may be written and, if not, which of
+//! the two reasons it was, as an [`OtherCopy`], in a byte between the outcome and the block. `bootctl` does not read the disk and cannot know,
+//! and a copy this version did not understand or could not read may hold a decision a newer one made. A message without that byte is not
+//! understood.
 
 use crate::{BCB_BYTES, BcbFault, BcbMirror, BootControlBlock};
 
@@ -24,32 +25,42 @@ const NO_USABLE_MIRROR: u8 = 4;
 
 // What the other mirror was. No value is zero, so a byte of zero says nothing.
 const OTHER_MAY_BE_WRITTEN: u8 = 1;
-const OTHER_MUST_NOT_BE_WRITTEN: u8 = 2;
+const OTHER_NOT_UNDERSTOOD: u8 = 2;
+const OTHER_NOT_READ: u8 = 3;
 
-/// **Whether the mirror a block was not read from may be written** (RFC-0.57-005 D5): two cases, named, and no `bool` that a caller could
-/// read the wrong way round.
+/// **What the mirror a block was not read from was, to whoever would write it** (RFC-0.57-005 D5, D7): three cases, named, and no `bool` that
+/// a caller could read the wrong way round. The two that must not be written are told apart because an operator acts differently on each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OtherCopy {
     /// It holds nothing to keep: it was read and is damaged (a torn write, a blank sector), or it decodes and is the same block's
     /// older or equal twin.
     MayBeWritten,
-    /// It was read and is of a format this reader does not implement, or it could not be read. It may hold what a newer version
-    /// decided, and it is not written over -- by anything.
-    MustNotBeWritten,
+    /// It was read and is of a format this reader does not implement: **the node's software is older than its disk.** It may hold what a newer
+    /// version decided, and it is not written over -- by anything.
+    NotUnderstood,
+    /// It could not be read, so what it holds is not known: **the disk may be failing.** It is not written over either.
+    NotRead,
 }
 
 impl OtherCopy {
     fn byte(self) -> u8 {
         match self {
             OtherCopy::MayBeWritten => OTHER_MAY_BE_WRITTEN,
-            OtherCopy::MustNotBeWritten => OTHER_MUST_NOT_BE_WRITTEN,
+            OtherCopy::NotUnderstood => OTHER_NOT_UNDERSTOOD,
+            OtherCopy::NotRead => OTHER_NOT_READ,
         }
+    }
+
+    /// Whether the copy may be written.
+    pub const fn may_be_written(self) -> bool {
+        matches!(self, OtherCopy::MayBeWritten)
     }
 
     fn from_byte(byte: u8) -> Result<Self, HandoverFault> {
         match byte {
             OTHER_MAY_BE_WRITTEN => Ok(OtherCopy::MayBeWritten),
-            OTHER_MUST_NOT_BE_WRITTEN => Ok(OtherCopy::MustNotBeWritten),
+            OTHER_NOT_UNDERSTOOD => Ok(OtherCopy::NotUnderstood),
+            OTHER_NOT_READ => Ok(OtherCopy::NotRead),
             _ => Err(HandoverFault::UnknownOtherCopy),
         }
     }
@@ -171,7 +182,11 @@ mod tests {
     fn every_outcome_arrives_as_it_was_sent() {
         let mut sent = std::vec![BootHandover::Created(block()), BootHandover::NoUsableMirror];
         for mirror in [BcbMirror::A, BcbMirror::B] {
-            for other in [OtherCopy::MayBeWritten, OtherCopy::MustNotBeWritten] {
+            for other in [
+                OtherCopy::MayBeWritten,
+                OtherCopy::NotUnderstood,
+                OtherCopy::NotRead,
+            ] {
                 sent.push(BootHandover::Selected {
                     mirror,
                     block: block(),
@@ -193,18 +208,19 @@ mod tests {
             block: block(),
             other,
         };
-        let (kept, n) = selected(OtherCopy::MustNotBeWritten).encode();
-        let (free, m) = selected(OtherCopy::MayBeWritten).encode();
-        assert_eq!(n, m);
-        assert_ne!(kept[..n], free[..m]);
-        assert_eq!(
-            BootHandover::decode(&kept[..n]),
-            Ok(selected(OtherCopy::MustNotBeWritten))
-        );
-        assert_eq!(
-            BootHandover::decode(&free[..m]),
-            Ok(selected(OtherCopy::MayBeWritten))
-        );
+        let cases = [
+            OtherCopy::MayBeWritten,
+            OtherCopy::NotUnderstood,
+            OtherCopy::NotRead,
+        ];
+        for (i, a) in cases.into_iter().enumerate() {
+            let (bytes, n) = selected(a).encode();
+            assert_eq!(BootHandover::decode(&bytes[..n]), Ok(selected(a)), "{a:?}");
+            for b in cases.into_iter().skip(i + 1) {
+                let (other, m) = selected(b).encode();
+                assert_ne!(bytes[..n], other[..m], "{a:?} and {b:?} are one message");
+            }
+        }
     }
 
     #[test]
@@ -243,7 +259,7 @@ mod tests {
         assert_eq!(BootHandover::decode(&with[..2]), Err(Length));
         assert_eq!(BootHandover::decode(&with[..n - 1]), Err(Length));
         // A byte that means nothing, in a message that is whole: refused, and not taken for either case.
-        for byte in [0u8, 3, 0x7F, 0xFF] {
+        for byte in [0u8, 4, 0x7F, 0xFF] {
             let mut odd = with;
             odd[1] = byte;
             assert_eq!(

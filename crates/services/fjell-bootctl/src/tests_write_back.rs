@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::write_back::{
-    Copies, NotWritten, Persisted, WriteBackFault, Written, lba, persist, write_back,
+    Copies, NotWritten, Persisted, Unwritable, WriteBackFault, Written, lba, persist, write_back,
 };
 use fjell_service_api::storaged::{WriteFault, write_sector};
 use fjell_storaged::{BlockDevice, SECTOR_BYTES, Storaged, sender_identity};
@@ -377,43 +377,59 @@ fn a_failed_first_write_that_lands_late_is_overtaken_by_the_next_write_back() {
 }
 
 /// **D4: when the other copy is not to be written, neither is.** Nothing reaches the device, the block is unchanged -- its generation is not
-/// raised -- and the console says which mirror and why. Said for either mirror being the one kept.
+/// raised -- and the console says which mirror and **which reason** (D7). Said for either mirror being the one kept, and for each reason.
 #[test]
 fn nothing_is_written_when_the_other_copy_must_not_be() {
     for (newest, kept) in [(BcbMirror::A, BcbMirror::B), (BcbMirror::B, BcbMirror::A)] {
-        let mut disk = Disk::seeded(&block(4));
-        let before = disk.sectors.clone();
-        let mut svc = Service::new();
-        let mut held = block(4);
-        let mut copies = Copies::read_from(newest, OtherCopy::MustNotBeWritten);
-        let mut out = String::new();
-        assert_eq!(
-            persist(
-                &mut held,
-                &mut copies,
-                &mut svc.call(&mut disk, ImageId::BOOTCTL),
-                &mut out
+        for (other, why, said, not_said) in [
+            (
+                OtherCopy::NotUnderstood,
+                Unwritable::NotUnderstood,
+                "was not understood",
+                "could not be read",
             ),
-            Persisted::Not(NotWritten::Withheld { kept })
-        );
-        assert!(
-            disk.writes.is_empty(),
-            "newest {newest:?}: {:?}",
-            disk.writes
-        );
-        assert_eq!(disk.sectors, before);
-        assert_eq!(
-            held,
-            block(4),
-            "decided in memory, not changed by the refusal"
-        );
-        assert!(
-            out.contains(&std::format!(
-                "boot-control NOT written back: mirror {kept:?} was not understood or could not be read"
-            )),
-            "{out}"
-        );
-        assert_eq!(copies.newest(), newest);
+            (
+                OtherCopy::NotRead,
+                Unwritable::NotRead,
+                "could not be read",
+                "was not understood",
+            ),
+        ] {
+            let mut disk = Disk::seeded(&block(4));
+            let before = disk.sectors.clone();
+            let mut svc = Service::new();
+            let mut held = block(4);
+            let mut copies = Copies::read_from(newest, other);
+            let mut out = String::new();
+            assert_eq!(
+                persist(
+                    &mut held,
+                    &mut copies,
+                    &mut svc.call(&mut disk, ImageId::BOOTCTL),
+                    &mut out
+                ),
+                Persisted::Not(NotWritten::Withheld { kept, why })
+            );
+            assert!(
+                disk.writes.is_empty(),
+                "newest {newest:?}: {:?}",
+                disk.writes
+            );
+            assert_eq!(disk.sectors, before);
+            assert_eq!(
+                held,
+                block(4),
+                "decided in memory, not changed by the refusal"
+            );
+            assert!(
+                out.contains(&std::format!(
+                    "boot-control NOT written back: mirror {kept:?} {said}, so neither mirror is written"
+                )),
+                "{out}"
+            );
+            assert!(!out.contains(not_said), "{out}");
+            assert_eq!(copies.newest(), newest);
+        }
     }
 }
 

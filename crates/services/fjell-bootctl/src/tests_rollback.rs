@@ -60,8 +60,8 @@ fn boot_and_fail(disk: &mut Disk, other: OtherCopy) -> (Owner, Decision, String)
 fn a_rollback_that_cannot_be_recorded_does_not_reset_the_machine() {
     type Arrange = fn(&mut Disk);
     let cases: [(&str, OtherCopy, Arrange); 3] = [
-        ("a copy not understood", OtherCopy::MustNotBeWritten, |_| {}),
-        ("a copy not read", OtherCopy::MustNotBeWritten, |_| {}),
+        ("a copy not understood", OtherCopy::NotUnderstood, |_| {}),
+        ("a copy not read", OtherCopy::NotRead, |_| {}),
         (
             "a disk that refuses every write",
             OtherCopy::MayBeWritten,
@@ -120,32 +120,51 @@ fn a_rollback_that_reached_the_disk_resets_and_the_next_boot_runs_the_last_confi
 }
 
 /// **The decision names why, and says it.** A rollback that could not be recorded is answered by the reason, and the console has the line that
-/// says the health check failed and that nothing was reset -- the line `main` does not have to compose, because a host test can see it.
+/// says the health check failed and that nothing was reset -- the line `main` does not have to compose, because a host test can see it. The
+/// reason is the one that applies: not understood, not read, or the write that failed.
 #[test]
 fn a_rollback_that_could_not_be_recorded_says_why_and_says_it_is_not_resetting() {
-    use crate::write_back::NotWritten;
+    use crate::write_back::{NotWritten, Unwritable};
     use fjell_service_api::storaged::WriteFault;
-    let mut disk = Disk::seeded(&candidate());
-    let (_, decision, out) = boot_and_fail(&mut disk, OtherCopy::MustNotBeWritten);
-    assert_eq!(
-        decision,
-        Decision::RollBackNotRecorded(NotWritten::Withheld {
-            kept: fjell_upgrade_format::BcbMirror::B
-        })
-    );
-    assert!(
-        out.contains("health FAILED; the rollback could not be recorded (mirror B was not understood or could not be read, so neither mirror is written), so the machine is not reset"),
-        "{out}"
-    );
+    use fjell_upgrade_format::BcbMirror::B;
+    for (other, why, said) in [
+        (
+            OtherCopy::NotUnderstood,
+            Unwritable::NotUnderstood,
+            "mirror B was not understood, so neither mirror is written",
+        ),
+        (
+            OtherCopy::NotRead,
+            Unwritable::NotRead,
+            "mirror B could not be read, so neither mirror is written",
+        ),
+    ] {
+        let mut disk = Disk::seeded(&candidate());
+        let (_, decision, out) = boot_and_fail(&mut disk, other);
+        assert_eq!(
+            decision,
+            Decision::RollBackNotRecorded(NotWritten::Withheld { kept: B, why })
+        );
+        assert!(
+            out.contains(&std::format!(
+                "health FAILED; the rollback could not be recorded ({said}), so the machine is not reset"
+            )),
+            "{out}"
+        );
+        // The other reason's words are not on the console.
+        let wrong = if why == Unwritable::NotRead {
+            "was not understood"
+        } else {
+            "could not be read"
+        };
+        assert!(!out.contains(wrong), "{out}");
+    }
     let mut disk = Disk::seeded(&candidate());
     disk.refuse_all = true;
     let (_, decision, out) = boot_and_fail(&mut disk, OtherCopy::MayBeWritten);
     assert_eq!(
         decision,
-        Decision::RollBackNotRecorded(NotWritten::Failed(
-            fjell_upgrade_format::BcbMirror::B,
-            WriteFault::Device
-        ))
+        Decision::RollBackNotRecorded(NotWritten::Failed(B, WriteFault::Device))
     );
     assert!(
         out.contains("the write to mirror B failed (Device)"),

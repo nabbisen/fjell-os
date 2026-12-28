@@ -529,15 +529,15 @@ pub enum BcbSectorFault {
 }
 
 impl BcbSectorFault {
-    /// **What a mirror that gave no block is, to whoever would write it** (RFC-0.57-005 D5, E-176): *damaged* holds nothing to keep, and
-    /// may be written; one that could not be read, or is a block this reader does not implement, **is not nothing** -- it may hold what a
-    /// newer version decided -- and is not. The one place this is said, beside [`select_bcb_sectors`], which says what a sector means.
+    /// **What a mirror that gave no block is, to whoever would write it** (RFC-0.57-005 D5, D7, E-176): *damaged* holds nothing to keep, and
+    /// may be written; one that is a block this reader does not implement, or could not be read, **is not nothing** -- it may hold what a
+    /// newer version decided -- and is not, and which of the two it was is kept. The one place this is said, beside [`select_bcb_sectors`],
+    /// which says what a sector means.
     pub const fn other_copy(self) -> OtherCopy {
         match self {
             BcbSectorFault::Undecodable(BcbFault::Damaged(_)) => OtherCopy::MayBeWritten,
-            BcbSectorFault::Unreadable | BcbSectorFault::Undecodable(BcbFault::Foreign(_)) => {
-                OtherCopy::MustNotBeWritten
-            }
+            BcbSectorFault::Undecodable(BcbFault::Foreign(_)) => OtherCopy::NotUnderstood,
+            BcbSectorFault::Unreadable => OtherCopy::NotRead,
         }
     }
 }
@@ -680,11 +680,11 @@ fn only_a_damaged_mirror_may_be_written() {
     ] {
         assert_eq!(
             Undecodable(BcbFault::Foreign(f)).other_copy(),
-            OtherCopy::MustNotBeWritten,
+            OtherCopy::NotUnderstood,
             "{f:?}"
         );
     }
-    assert_eq!(Unreadable.other_copy(), OtherCopy::MustNotBeWritten);
+    assert_eq!(Unreadable.other_copy(), OtherCopy::NotRead);
 }
 
 #[test]

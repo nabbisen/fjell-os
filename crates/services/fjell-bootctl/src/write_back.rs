@@ -24,7 +24,7 @@
 //! rule tolerates it: the next write-back goes to the same mirror first again, and overtakes it.
 //!
 //! **What is not written** (D4, E-176). When the boot found the other mirror in a format this version does not implement, or could not read it,
-//! [`Copies`] says so ([`OtherCopy::MustNotBeWritten`]) and **neither mirror is written**. The newest alone is not written either: with the other
+//! [`Copies`] says so ([`OtherCopy::NotUnderstood`] or [`OtherCopy::NotRead`]) and **neither mirror is written**. The newest alone is not written either: with the other
 //! unusable, that would be a write over the only good copy. The block is decided in memory, as every node did at 0.55, and each write-back says
 //! so and names the mirror.
 //!
@@ -90,6 +90,37 @@ impl Copies {
     }
 }
 
+/// **Why the other copy is not to be written** (RFC-0.57-005 D4, D7): the two cases of [`OtherCopy`] that are not [`OtherCopy::MayBeWritten`],
+/// as a type of their own, so a reason for *not* writing cannot be the case that says it may. Its words are the console's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unwritable {
+    /// The node's software is older than its disk.
+    NotUnderstood,
+    /// What the copy holds is not known; the disk may be failing.
+    NotRead,
+}
+
+impl Unwritable {
+    /// The reason, if `other` is not to be written.
+    pub const fn of(other: OtherCopy) -> Option<Unwritable> {
+        match other {
+            OtherCopy::MayBeWritten => None,
+            OtherCopy::NotUnderstood => Some(Unwritable::NotUnderstood),
+            OtherCopy::NotRead => Some(Unwritable::NotRead),
+        }
+    }
+}
+
+impl core::fmt::Display for Unwritable {
+    /// Follows the mirror's name: `mirror B <this>`.
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Unwritable::NotUnderstood => "was not understood",
+            Unwritable::NotRead => "could not be read",
+        })
+    }
+}
+
 /// Why a write-back stopped, and what it left on the disk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WriteBackFault {
@@ -111,9 +142,9 @@ impl From<GenerationExhausted> for WriteBackFault {
 pub enum Written {
     /// Both mirrors hold the block: `first` was written first, then the other.
     Both { first: BcbMirror },
-    /// **Nothing was written, on purpose**: the boot found `kept` in a format this version does not implement, or could not read it, and a
-    /// copy that was not understood or not read is not written over (D4). The block was not changed.
-    Withheld { kept: BcbMirror },
+    /// **Nothing was written, on purpose**: the boot found `kept` in a format this version does not implement, or could not read it (`why`),
+    /// and a copy that was not understood or not read is not written over (D4). The block was not changed.
+    Withheld { kept: BcbMirror, why: Unwritable },
 }
 
 /// Write `block` to disk: raise its generation, seal it, and write the mirror that is **not** the newest, then the newest, through `call` (one
@@ -127,8 +158,8 @@ pub fn write_back(
     call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
 ) -> Result<Written, WriteBackFault> {
     let first = other_than(copies.newest);
-    if copies.other == OtherCopy::MustNotBeWritten {
-        return Ok(Written::Withheld { kept: first });
+    if let Some(why) = Unwritable::of(copies.other) {
+        return Ok(Written::Withheld { kept: first, why });
     }
     block.raise_generation()?;
     block.seal();
@@ -173,8 +204,8 @@ impl Persisted {
 /// Why nothing of a block reached the disk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotWritten {
-    /// The other copy is not to be written, so neither is (D4): this is the mirror that was kept.
-    Withheld { kept: BcbMirror },
+    /// The other copy is not to be written, so neither is (D4): this is the mirror that was kept, and why.
+    Withheld { kept: BcbMirror, why: Unwritable },
     /// The first write failed.
     Failed(BcbMirror, WriteFault),
     /// The generation could not be raised.
@@ -184,10 +215,9 @@ pub enum NotWritten {
 impl core::fmt::Display for NotWritten {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            NotWritten::Withheld { kept } => write!(
-                f,
-                "mirror {kept:?} was not understood or could not be read, so neither mirror is written"
-            ),
+            NotWritten::Withheld { kept, why } => {
+                write!(f, "mirror {kept:?} {why}, so neither mirror is written")
+            }
             NotWritten::Failed(mirror, fault) => {
                 write!(f, "the write to mirror {mirror:?} failed ({fault:?})")
             }
@@ -214,12 +244,12 @@ pub fn persist(
             );
             Persisted::Both
         }
-        Ok(Written::Withheld { kept }) => {
+        Ok(Written::Withheld { kept, why }) => {
             let _ = writeln!(
                 out,
-                "bootctl: boot-control NOT written back: mirror {kept:?} was not understood or could not be read, so neither mirror is written; this boot is decided in memory"
+                "bootctl: boot-control NOT written back: mirror {kept:?} {why}, so neither mirror is written; this boot is decided in memory"
             );
-            Persisted::Not(NotWritten::Withheld { kept })
+            Persisted::Not(NotWritten::Withheld { kept, why })
         }
         Err(WriteBackFault::Exhausted) => {
             let _ = writeln!(

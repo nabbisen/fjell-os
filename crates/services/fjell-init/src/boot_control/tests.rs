@@ -282,7 +282,7 @@ fn a_usable_mirror_beside_one_not_understood_is_selected_and_the_other_kept() {
             Outcome::Selected {
                 mirror: BcbMirror::A,
                 only: true,
-                other: OtherCopy::MustNotBeWritten,
+                other: OtherCopy::NotUnderstood,
                 ..
             }
         ),
@@ -301,7 +301,7 @@ fn a_usable_mirror_beside_one_not_understood_is_selected_and_the_other_kept() {
             Outcome::Selected {
                 mirror: BcbMirror::B,
                 only: true,
-                other: OtherCopy::MustNotBeWritten,
+                other: OtherCopy::NotRead,
                 ..
             }
         ),
@@ -540,12 +540,29 @@ fn a_copy_not_understood_or_not_read_is_byte_for_byte_what_it_was_after_the_whol
             ));
         }
         if kept {
-            // ...and it says so, naming the mirror, once for each write-back it declined (the try consumed, the confirmation).
+            // ...and it says so, naming the mirror and **the reason that applies** (D7), once for each write-back it declined (the try
+            // consumed, the confirmation).
+            let (mirror, reason, not_reason) = if what.contains("unreadable") {
+                (
+                    if what.contains("mirror A") { 'A' } else { 'B' },
+                    "could not be read",
+                    "was not understood",
+                )
+            } else {
+                (
+                    if what.contains("mirror A") { 'A' } else { 'B' },
+                    "was not understood",
+                    "could not be read",
+                )
+            };
             let said = std::format!(
-                "bootctl: boot-control NOT written back: mirror {} was not understood or could not be read",
-                if what.contains("mirror A") { 'A' } else { 'B' }
+                "bootctl: boot-control NOT written back: mirror {mirror} {reason}, so neither mirror is written"
             );
             assert_eq!(out.matches(said.as_str()).count(), 2, "{what}:\n{out}");
+            assert!(
+                !out.contains(not_reason),
+                "{what}: the other reason is not said:\n{out}"
+            );
         }
         if !kept {
             assert_eq!(after.0, after.1, "{what}: the pair is whole again:\n{out}");
