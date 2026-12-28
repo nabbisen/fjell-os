@@ -15,6 +15,7 @@
 //! convenience: those four files are what a visitor to the repository sees
 //! first, so they stay at the root and out of the book.
 
+use fjell_consistency_check::status_line::{Fault, HISTORICAL_WORDS, STATUS_WITHIN_LINES};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -560,14 +561,6 @@ const HISTORICAL_NAME: &str = "historical-status-lines";
 /// documents at all.
 const HISTORICAL_DIRS: &[&str] = &["docs/src/history", "docs/src/adr/superseded"];
 
-/// The words a status line may use to say "not maintained". A closed
-/// vocabulary, so the line cannot drift into saying nothing.
-const HISTORICAL_WORDS: &[&str] = &["Historical", "Superseded", "Frozen", "Archived"];
-
-/// How far into a page the line must appear: it is for a reader who has just
-/// arrived, so it has to be visible before the first section.
-const STATUS_WITHIN_LINES: usize = 20;
-
 pub fn historical_status_lines() -> ExitCode {
     let mut pages: Vec<(PathBuf, String)> = Vec::new();
     for dir in HISTORICAL_DIRS {
@@ -600,22 +593,18 @@ pub fn run_historical_check(pages: &[(&Path, &str)]) -> ExitCode {
     let mut missing: Vec<String> = Vec::new();
 
     for (path, content) in pages {
-        let head: Vec<&str> = content.lines().take(STATUS_WITHIN_LINES).collect();
-        let status = head.iter().find(|l| l.trim_start().starts_with("**Status"));
-        match status {
-            None => missing.push(format!(
+        match fjell_consistency_check::status_line::historical(content) {
+            Err(Fault::NoStatusLine) => missing.push(format!(
                 "    {}  — no `**Status:**` line in its first {STATUS_WITHIN_LINES} lines",
                 path.display()
             )),
-            Some(line) if !HISTORICAL_WORDS.iter().any(|w| line.contains(w)) => {
-                missing.push(format!(
-                    "    {}  — its status line says none of {:?}: {}",
-                    path.display(),
-                    HISTORICAL_WORDS,
-                    line.trim()
-                ))
-            }
-            Some(_) => {}
+            Err(Fault::SaysNothingHistorical(line)) => missing.push(format!(
+                "    {}  — its status line says none of {:?}: {}",
+                path.display(),
+                HISTORICAL_WORDS,
+                line
+            )),
+            Ok(()) => {}
         }
     }
 

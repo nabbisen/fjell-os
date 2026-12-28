@@ -40,6 +40,7 @@ pub mod rights_census; // 0.52 small item C: the set of rights nothing checks, d
 pub mod service_table; // RFC-0.50-002 D5: the service table names every program in the tree, and only those
 pub mod ships_in; // RFC-0.55-004 (E-163): the one field that says which milestone an RFC ships in, and the one reader of it
 pub mod status; // shared status-keyword parsing (was a bin module)
+pub mod status_line; // RFC-0.57-002 A2: the one rule for "this page says it is a record", shared by historical-status-lines and page-stamps
 pub mod syscall_doc; // RFC-0.50-002: the published syscall tables are compared with `SyscallNumber`
 pub mod syscall_table; // `syscall-surface`'s two parsers, shared with `rfc-evidence`
 pub mod toolchain;

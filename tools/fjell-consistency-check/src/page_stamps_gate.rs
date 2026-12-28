@@ -84,15 +84,16 @@ pub fn check_in(root: &Path) -> ExitCode {
         Ok(n) => n,
         Err(e) => return fail(e),
     };
-    match evaluate(&pages, &list, Some(newest)) {
+    match evaluate(&pages, &list, newest) {
         Ok(r) => {
             println!(
-                "{NAME}: PASS — {} pages under docs/src, each with one verdict in {VERDICT_LIST} ({} claim-bearing, each with one `Read against the tree at` stamp; {} not, none stamped). \
+                "{NAME}: PASS — {} pages under docs/src, each with one verdict in {VERDICT_LIST} ({} claim-bearing, each with one `Read against the tree at` stamp; {} records, each saying so on its own page; {} indexes or templates; none of those stamped). \
                  {} claim-bearing pages were last read before the newest release (milestone {}.{}){}. \
                  This reads a date: it does NOT judge whether a page is true, and a stamp can sit on a page that is wrong.",
                 r.pages,
                 r.claim_bearing,
-                r.not_claim_bearing,
+                r.records,
+                r.indexes_or_templates,
                 r.read_before_newest,
                 newest.0,
                 newest.1,
@@ -132,7 +133,7 @@ mod tests {
         }
         root
     }
-    const L: &str = "| Page | Verdict | Reason |\n|---|---|---|\n| `assurance/page-verdicts.md` | not | the list |\n| `a.md` | claim-bearing | r |\n";
+    const L: &str = "| Page | Verdict | Reason |\n|---|---|---|\n| `assurance/page-verdicts.md` | index or template | the list |\n| `a.md` | claim-bearing | r |\n";
 
     /// A scratch tree with its **own** text (E-169): the control is green, and each of the conditions that matter is red.
     #[test]
