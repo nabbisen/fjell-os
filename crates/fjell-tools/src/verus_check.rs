@@ -36,12 +36,17 @@
 
 use std::process::{Command, ExitCode};
 
+#[derive(Debug)]
 struct Target {
     name: String,
     proof: String,
     tier: u8,
     release_required: bool,
+    /// The host test that bridges the proof to the code, as a path (RFC-0.57-006 D5).
+    rust_conformance: String,
     conformance_cmd: String,
+    /// What the proof is of: one or more `path[::item]`, joined by `+`.
+    maps_to: String,
 }
 
 /// Run `verus --version` and return the version string, e.g.
@@ -884,71 +889,376 @@ fn which(bin: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Minimal TOML reader for the `[[target]]` array — avoids a new dependency.
-fn load_targets(path: &str) -> Result<Vec<Target>, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
-    let mut targets = Vec::new();
-    let mut cur: Option<Target> = None;
+/// The keys a `[[target]]` has, and every one is required: a target that leaves one out is refused, because a missing key used to be a
+/// default (`tier` 0, `release_required` false) and a default is how a gate quietly turns off (RFC-0.57-006 D5).
+const TARGET_KEYS: [&str; 7] = [
+    "name",
+    "proof",
+    "tier",
+    "release_required",
+    "rust_conformance",
+    "conformance_cmd",
+    "maps_to",
+];
 
-    let field = |line: &str| -> Option<String> {
-        line.split_once('=').map(|(_, v)| {
-            // Strip an inline `# ...` comment. Values here are bare scalars or
-            // double-quoted strings with no '#', so cutting at the first '#'
-            // outside quotes is safe.
-            let v = match v.split_once(" #") {
-                Some((head, _)) if !head.contains('"') || head.matches('"').count() % 2 == 0 => {
-                    head
+/// Read `verus-targets.toml`, **refusing what it cannot read**: a key it does not know (a misspelt `release_required` is not `false`), a
+/// value of the wrong shape (`release_required` is `true` or `false`, bare; `tier` is a whole number), a key given twice, a key missing,
+/// a line that is none of these. The paths are checked by [`check_paths`], which [`load_targets`] runs.
+fn parse_targets(text: &str) -> Result<Vec<Target>, String> {
+    let mut targets: Vec<Target> = Vec::new();
+    let mut cur: Option<(Target, Vec<&'static str>)> = None;
+
+    let finish = |cur: &mut Option<(Target, Vec<&'static str>)>,
+                  targets: &mut Vec<Target>|
+     -> Result<(), String> {
+        if let Some((t, seen)) = cur.take() {
+            for key in TARGET_KEYS {
+                if !seen.contains(&key) {
+                    return Err(format!(
+                        "target `{}`: `{key}` is missing (every key is required: a default is how a gate quietly turns off)",
+                        t.name
+                    ));
                 }
-                _ => v,
-            };
-            v.trim().trim_matches('"').to_string()
-        })
+            }
+            if targets.iter().any(|o| o.name == t.name) {
+                return Err(format!("target `{}` is given twice", t.name));
+            }
+            targets.push(t);
+        }
+        Ok(())
     };
 
-    for raw in text.lines() {
+    for (n, raw) in text.lines().enumerate() {
         let line = raw.trim();
-        if line.starts_with("[[target]]") {
-            if let Some(t) = cur.take() {
-                targets.push(t);
+        let at = n + 1;
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        if line == "[[target]]" {
+            finish(&mut cur, &mut targets)?;
+            cur = Some((
+                Target {
+                    name: String::new(),
+                    proof: String::new(),
+                    tier: 0,
+                    release_required: false,
+                    rust_conformance: String::new(),
+                    conformance_cmd: String::new(),
+                    maps_to: String::new(),
+                },
+                Vec::new(),
+            ));
+            continue;
+        }
+        let Some((t, seen)) = cur.as_mut() else {
+            return Err(format!("line {at}: `{line}` is outside any [[target]]"));
+        };
+        let Some((key, value)) = line.split_once('=') else {
+            return Err(format!("line {at}: `{line}` is not `key = value`"));
+        };
+        let key = key.trim();
+        let Some(&known) = TARGET_KEYS.iter().find(|k| **k == key) else {
+            return Err(format!(
+                "line {at}: unknown key `{key}` in target `{}` (known: {})",
+                t.name,
+                TARGET_KEYS.join(", ")
+            ));
+        };
+        if seen.contains(&known) {
+            return Err(format!(
+                "line {at}: `{known}` is given twice in target `{}`",
+                t.name
+            ));
+        }
+        seen.push(known);
+        let value = strip_comment(value);
+        let quoted = |v: &str| -> Result<String, String> {
+            v.strip_prefix('"')
+                .and_then(|r| r.strip_suffix('"'))
+                .filter(|inner| !inner.contains('"'))
+                .map(str::to_string)
+                .ok_or_else(|| {
+                    format!("line {at}: `{known}` must be a double-quoted string, found `{v}`")
+                })
+        };
+        match known {
+            "name" => t.name = quoted(&value)?,
+            "proof" => t.proof = quoted(&value)?,
+            "rust_conformance" => t.rust_conformance = quoted(&value)?,
+            "conformance_cmd" => t.conformance_cmd = quoted(&value)?,
+            "maps_to" => t.maps_to = quoted(&value)?,
+            "tier" => {
+                t.tier = value.parse().map_err(|_| {
+                    format!(
+                        "line {at}: `tier` of target `{}` must be a whole number, found `{value}`",
+                        t.name
+                    )
+                })?;
             }
-            cur = Some(Target {
-                name: String::new(),
-                proof: String::new(),
-                tier: 0,
-                release_required: false,
-                conformance_cmd: String::new(),
-            });
-        } else if let Some(t) = cur.as_mut() {
-            if line.starts_with("name") {
-                if let Some(v) = field(line) {
-                    t.name = v;
-                }
-            } else if line.starts_with("proof") {
-                if let Some(v) = field(line) {
-                    t.proof = v;
-                }
-            } else if line.starts_with("tier") {
-                if let Some(v) = field(line) {
-                    t.tier = v.parse().unwrap_or(0);
-                }
-            } else if line.starts_with("release_required") {
-                if let Some(v) = field(line) {
-                    t.release_required = v == "true";
-                }
-            } else if line.starts_with("conformance_cmd") {
-                if let Some(v) = field(line) {
-                    t.conformance_cmd = v;
-                }
+            "release_required" => {
+                t.release_required = match value.as_str() {
+                    "true" => true,
+                    "false" => false,
+                    other => {
+                        return Err(format!(
+                            "line {at}: `release_required` of target `{}` must be `true` or `false`, found `{other}` -- \
+                            refused, not read as false",
+                            t.name
+                        ));
+                    }
+                };
             }
+            _ => unreachable!("`known` is one of TARGET_KEYS, each handled above"),
         }
     }
-    if let Some(t) = cur.take() {
-        targets.push(t);
-    }
+    finish(&mut cur, &mut targets)?;
     if targets.is_empty() {
         return Err("no [[target]] entries found".into());
     }
     Ok(targets)
+}
+
+/// A value without its trailing `# ...` comment, trimmed. A `#` inside a double-quoted string is not a comment.
+fn strip_comment(v: &str) -> String {
+    let mut in_quotes = false;
+    for (i, c) in v.char_indices() {
+        match c {
+            '"' => in_quotes = !in_quotes,
+            '#' if !in_quotes => return v[..i].trim().to_string(),
+            _ => {}
+        }
+    }
+    v.trim().to_string()
+}
+
+/// What `maps_to` names: every `path[::item]` joined by `+`, **all of it** (`lease` maps two things).
+fn mapped(maps_to: &str) -> Vec<(&str, Option<&str>)> {
+    maps_to
+        .split('+')
+        .map(str::trim)
+        .map(|piece| match piece.split_once("::") {
+            Some((path, item)) => (path, Some(item)),
+            None => (piece, None),
+        })
+        .collect()
+}
+
+/// **A target whose proof, conformance test or mapped file does not exist is refused, by name** (RFC-0.57-006 D5, E-174's cousin: two
+/// entries named `crates/fjell-upgrade-format/...`, a directory that is `crates/formats/...`, and nothing read them). `root` is the
+/// repository root. Where an item is named (`file::Type::item`) the last name must also appear in that file, so a function renamed or
+/// removed under a mapping is refused too; that is a text search for a word, which says the name is there and not that it is the thing.
+fn check_paths(targets: &[Target], root: &std::path::Path) -> Result<(), String> {
+    let mut refusals = Vec::new();
+    for t in targets {
+        let exists = |p: &str| root.join(p).is_file();
+        if !exists(&t.proof) {
+            refusals.push(format!(
+                "target `{}`: proof `{}` does not exist",
+                t.name, t.proof
+            ));
+        }
+        if !exists(&t.rust_conformance) {
+            refusals.push(format!(
+                "target `{}`: rust_conformance `{}` does not exist",
+                t.name, t.rust_conformance
+            ));
+        }
+        for (path, item) in mapped(&t.maps_to) {
+            if !exists(path) {
+                refusals.push(format!(
+                    "target `{}`: maps_to `{path}` does not exist",
+                    t.name
+                ));
+                continue;
+            }
+            if let Some(last) = item.and_then(|i| i.rsplit("::").next()) {
+                let text = std::fs::read_to_string(root.join(path)).unwrap_or_default();
+                if !contains_word(&text, last) {
+                    refusals.push(format!(
+                        "target `{}`: maps_to names `{last}`, which does not appear in `{path}`",
+                        t.name
+                    ));
+                }
+            }
+        }
+    }
+    if refusals.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "refused -- {}",
+            refusals.join("\nverus-check: refused -- ")
+        ))
+    }
+}
+
+/// Whether `word` appears in `text` as a whole identifier.
+fn contains_word(text: &str, word: &str) -> bool {
+    let is_ident = |c: char| c.is_alphanumeric() || c == '_';
+    text.match_indices(word).any(|(i, _)| {
+        !text[..i].chars().next_back().is_some_and(is_ident)
+            && !text[i + word.len()..].chars().next().is_some_and(is_ident)
+    })
+}
+
+/// Read the targets, and refuse a file that cannot be read whole or whose paths do not exist (relative to the working directory, which is
+/// the repository root, as `proof` already was).
+fn load_targets(path: &str) -> Result<Vec<Target>, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    let targets = parse_targets(&text).map_err(|e| format!("{path}: {e}"))?;
+    check_paths(&targets, std::path::Path::new("."))?;
+    Ok(targets)
+}
+
+#[cfg(test)]
+mod targets_tests {
+    use super::*;
+
+    const ONE: &str = r#"
+[[target]]
+name             = "t"
+proof            = "p.rs"
+tier             = 3
+release_required = true   # a comment
+rust_conformance = "c.rs"
+conformance_cmd  = "cargo test -p x"
+maps_to          = "m.rs::Type::item + n.rs"
+"#;
+
+    fn with(from: &str, to: &str) -> String {
+        assert!(ONE.contains(from), "{from}");
+        ONE.replace(from, to)
+    }
+
+    #[test]
+    fn a_whole_target_is_read() {
+        let t = parse_targets(ONE).expect("reads");
+        assert_eq!(t.len(), 1);
+        assert!(t[0].release_required && t[0].tier == 3 && t[0].name == "t");
+        assert_eq!(
+            mapped(&t[0].maps_to),
+            vec![("m.rs", Some("Type::item")), ("n.rs", None)]
+        );
+    }
+
+    /// **A misspelt flag is refused, not read as false.**
+    #[test]
+    fn a_value_that_is_not_true_or_false_is_refused() {
+        for bad in ["treu", "True", "\"true\"", "1", "yes", ""] {
+            let e = parse_targets(&with(
+                "release_required = true   # a comment",
+                &format!("release_required = {bad}"),
+            ))
+            .expect_err(bad);
+            assert!(
+                e.contains("release_required") && e.contains("must be `true` or `false`"),
+                "{bad}: {e}"
+            );
+        }
+        assert!(parse_targets(&with("true   # a comment", "false")).is_ok());
+    }
+
+    #[test]
+    fn a_misspelt_key_a_missing_key_a_repeated_key_and_a_stray_line_are_refused() {
+        let e = parse_targets(&with("release_required =", "realease_required =")).unwrap_err();
+        assert!(e.contains("unknown key `realease_required`"), "{e}");
+        let e = parse_targets(&with("tier             = 3\n", "")).unwrap_err();
+        assert!(e.contains("`tier` is missing"), "{e}");
+        let e = parse_targets(&with("tier             = 3\n", "tier = 3\ntier = 2\n")).unwrap_err();
+        assert!(e.contains("`tier` is given twice"), "{e}");
+        let e = parse_targets(&with("tier             = 3\n", "tier = 3\nnonsense\n")).unwrap_err();
+        assert!(e.contains("not `key = value`"), "{e}");
+        let e = parse_targets(&format!("{ONE}{ONE}")).unwrap_err();
+        assert!(e.contains("given twice"), "{e}");
+        assert!(parse_targets("").is_err());
+    }
+
+    #[test]
+    fn a_tier_that_is_not_a_number_is_refused_not_read_as_zero() {
+        for bad in ["three", "3.5", "-1", "300", "\"3\""] {
+            let e = parse_targets(&with("tier             = 3", &format!("tier = {bad}")))
+                .expect_err(bad);
+            assert!(
+                e.contains("`tier`") && e.contains("whole number"),
+                "{bad}: {e}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_string_that_is_not_quoted_is_refused() {
+        let e = parse_targets(&with("proof            = \"p.rs\"", "proof = p.rs")).unwrap_err();
+        assert!(e.contains("double-quoted"), "{e}");
+    }
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("fjell-verus-check-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// **A target naming a file that is not there is refused, by name, for each of the three kinds.**
+    #[test]
+    fn a_missing_file_is_refused_by_target_and_path() {
+        let root = scratch("missing");
+        let targets = parse_targets(ONE).unwrap();
+        let e = check_paths(&targets, &root).unwrap_err();
+        for part in [
+            "target `t`: proof `p.rs` does not exist",
+            "target `t`: rust_conformance `c.rs` does not exist",
+            "target `t`: maps_to `m.rs` does not exist",
+            "target `t`: maps_to `n.rs` does not exist",
+        ] {
+            assert!(e.contains(part), "{part} in {e}");
+        }
+        for f in ["p.rs", "c.rs", "m.rs", "n.rs"] {
+            std::fs::write(root.join(f), "fn item() {}\nstruct Type;\n").unwrap();
+        }
+        assert!(check_paths(&targets, &root).is_ok());
+        // Only one of the two things `maps_to` joins is gone: the refusal names that one.
+        std::fs::remove_file(root.join("n.rs")).unwrap();
+        let e = check_paths(&targets, &root).unwrap_err();
+        assert!(
+            e.contains("maps_to `n.rs` does not exist") && !e.contains("`m.rs`"),
+            "{e}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_name_that_is_no_longer_in_the_mapped_file_is_refused() {
+        let root = scratch("renamed");
+        for f in ["p.rs", "c.rs", "n.rs"] {
+            std::fs::write(root.join(f), "").unwrap();
+        }
+        std::fs::write(root.join("m.rs"), "fn item_renamed() {}\n").unwrap();
+        let e = check_paths(&parse_targets(ONE).unwrap(), &root).unwrap_err();
+        assert!(
+            e.contains("maps_to names `item`, which does not appear in `m.rs`"),
+            "{e}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// **The real file**: read as the instrument reads it, from the repository root. Its three targets, and every path in them, are there.
+    #[test]
+    fn the_real_targets_file_is_read_and_its_paths_resolve() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let text =
+            std::fs::read_to_string(root.join("verification/verus/verus-targets.toml")).unwrap();
+        let targets = parse_targets(&text).expect("the real file reads");
+        let names: Vec<_> = targets.iter().map(|t| t.name.as_str()).collect();
+        assert_eq!(names, ["capability", "lease", "boot-control"]);
+        check_paths(&targets, &root).expect("every path in the real file exists");
+        let lease = targets.iter().find(|t| t.name == "lease").unwrap();
+        assert_eq!(
+            mapped(&lease.maps_to).len(),
+            2,
+            "lease maps two things, and all of it is read"
+        );
+    }
 }
 
 #[cfg(test)]

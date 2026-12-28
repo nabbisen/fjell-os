@@ -23,13 +23,13 @@ tier             = 3
 release_required = true   # promoted v0.18.0 (RFC-v0.18-001)
 rust_conformance = "crates/fjell-cap/tests/lease_conformance.rs"
 conformance_cmd  = "cargo test -p fjell-cap --test lease_conformance"
-maps_to          = "crates/fjell-kernel/src/lease/mod.rs + fjell_abi::lease"
+maps_to          = "crates/fjell-kernel/src/lease/mod.rs + crates/fjell-abi/src/lease.rs"
 
 [[target]]
 name             = "boot-control"
 proof            = "verification/verus/boot-control/boot_decision.rs"
 tier             = 2
 release_required = false
-rust_conformance = "crates/fjell-upgrade-format/tests/mirror_conformance.rs"
+rust_conformance = "crates/formats/fjell-upgrade-format/tests/mirror_conformance.rs"
 conformance_cmd  = "cargo test -p fjell-upgrade-format --test mirror_conformance"
-maps_to          = "crates/fjell-upgrade-format/src/lib.rs::select_bcb_mirror"
+maps_to          = "crates/formats/fjell-upgrade-format/src/lib.rs::decide_bcb + crates/formats/fjell-upgrade-format/src/lib.rs::BcbSectorFault::other_copy + crates/formats/fjell-upgrade-format/src/boot_state.rs::raise_generation + crates/services/fjell-bootctl/src/write_back.rs::write_back"
