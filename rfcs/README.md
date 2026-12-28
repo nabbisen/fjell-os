@@ -581,9 +581,9 @@ mid-milestone and blocked the cut.
 
 ## Accepted (accepted/) — 5 RFCs
 
-**RFC-0.57-005 is in progress:** its first round is accepted, and Amendment 2 is the second. RFC-0.57-006 follows it. The other three have no handoff yet; each is
-the architect's to write before the implementation model starts on it. -005 and -006 close the two open errata, which
-block the next tag.
+**RFC-0.57-005 is implemented and accepted**, and moves to `done/` at the cut. **RFC-0.57-006 is next and has its handoff.** The other three have no handoff yet; each is
+the architect's to write before the implementation model starts on it. -006 closes the one open erratum, E-174, which
+blocks the next tag.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|

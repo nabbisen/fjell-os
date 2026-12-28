@@ -266,8 +266,8 @@ but not enforced at the kernel level; `upgraded` is a stub.
 > node today, since nothing stages a second slot. **And the node then does not
 > reset** (E-177): `bootctl` resets the machine for a rollback only when at least
 > one mirror holds it, because a reset on a rollback that is not on the disk starts
-> the same candidate again and decides the same rollback, for ever — as it did at
-> 0.56.0 on a disk that refused the writes. It says the health check failed and the
+> the same candidate again and decides the same rollback, for ever — as
+> 0.56.0 would on a disk that refused the writes. It says the health check failed and the
 > rollback could not be recorded, and keeps the running slot, the candidate,
 > as the active one. The handover says which of two reasons a copy is kept:
 > *not understood* (the software is older than the disk) or *not read* (the disk

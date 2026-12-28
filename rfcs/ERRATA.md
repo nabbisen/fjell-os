@@ -12209,7 +12209,10 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Reach:** none on a node today, because nothing stages a second slot. The failing-write half is in `0.56.0`. The other
   half came with RFC-0.57-005 D4 and is in no release.
 - **Why no test caught it:** the rollback test uses a disk that works, and stops at the block rather than at the next boot.
-- **Status:** **OPEN**, tracked **RFC-0.57-005** (Amendment 2).
+- **Resolution:** `Owner::decide` says whether to reset, and says so only when at least one mirror's write completed
+  (`6f93670`). Otherwise the node stays up on the running slot and gives the reason. A host test over six boots holds both
+  halves. No tier can show it.
+- **Status:** **CLOSED 2026-12-28**, tracked **RFC-0.57-005** (Amendment 2).
 
 ## Summary
 
@@ -12429,4 +12432,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-174 **CI's `verus` job has refused to run the proofs since `0.43.0`, and has been green throughout** — `ci.yml` installs a prover two pins old, `verus-check` refuses it, a pipe into `tee` drops the exit status and the job is `continue-on-error`. Gate 10 is local and was not affected | RFC-0.57-006 | OPEN |
 | E-175 **two interrupted boot-control writes in a row can destroy both copies** — `bootctl` writes mirror A first even when A is the only good copy, so a torn B followed by a torn A leaves nothing usable and `init` creates a new block. The node still boots; its try count and confirmation are lost | RFC-0.57-005 | CLOSED |
 | E-176 **a boot-control copy written by a newer version is overwritten when the other copy is good** — RFC-0.55-001 forbids it and `init` obeys; the handover does not say what the other copy was, so `bootctl` writes both, and the `boot-control-only-a` tier expects it. No newer version exists yet | RFC-0.57-005 | CLOSED |
-| E-177 **a rollback that could not be recorded still resets the machine, and the node repeats it for ever** — `bootctl` resets on every rollback without asking whether its write-back reached the disk, so the next boot starts the same failed candidate. No node reaches it, because nothing stages a second slot | RFC-0.57-005 | OPEN |
+| E-177 **a rollback that could not be recorded still resets the machine, and the node repeats it for ever** — `bootctl` resets on every rollback without asking whether its write-back reached the disk, so the next boot starts the same failed candidate. No node reaches it, because nothing stages a second slot | RFC-0.57-005 | CLOSED |
