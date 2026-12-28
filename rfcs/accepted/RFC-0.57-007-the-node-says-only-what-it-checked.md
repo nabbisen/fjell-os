@@ -93,3 +93,31 @@ today. The kinds keep their numbers in the format, unused, for the verifier that
 
 10. The chain holds one event at the end of a boot, its head equals the one the host calculates, and the attestation record and the diagnostic bundle say one.
 11. An append of any of the three kinds by `init` is refused. Allowing it again makes a named test RED.
+
+## Amendment 2 — 2026-12-28, by the architect, on reviewing the implementation
+
+**A3 — the display reports this boot's health check, not the slot's record.** D3 asked for "whether the slot is confirmed". That was the wrong
+question. A new boot-control block starts with slot A confirmed, and a slot confirmed in an earlier boot stays confirmed, so the answer is *yes* before
+any check has run. In the `semantic` tier the display says *Ok* and *confirmed* at line 228 of the log, and the health check passes at line 353. In the `health-fail` tier
+`bootctl` prints that health **failed**, is asked again, and still answers *slot A, confirmed*. The display's last word on a node that failed its health
+check is *Ok*.
+
+`bootctl` therefore keeps the health verdict **of this boot**: *not decided*, *passed* or *failed*. A failure is final for the boot: neither a later pass nor a restarted service
+clears it. That verdict is what the display shows and what *Ok* depends on. The word *confirmed* leaves the display. Whether the slot
+is still on trial, meaning that a failure would roll it back, is a fact beside it.
+
+**A4 — the state follows the verdict, and the display says where its report ends.** When `init` asks again and the verdict has changed, it publishes the event
+and then *Boot status* again, so the last state shown is the current one. `init` then exits, and nothing tells the display about a failure after that. `init` says so
+in its last event. Showing a later failure needs a service that stays, and a way for `bootctl` to reach it without being able to block. That is a separate RFC.
+
+**A5 — `upgraded` and `fleetd` stop reporting self-tests as events.** On every boot `upgraded` prints *release 1 confirmed* and `fleetd` prints *policy bundle verified*, about records
+each has just made up. This is D5's fault in two more services. `fleetd` was outside this RFC's scope and is brought in, because its line is word for word one that
+D2 removed from `init`.
+
+**Acceptance criteria added:**
+
+12. On an ordinary boot the first *Boot status* is not *Ok*, and its last is *Ok* only after `bootctl: health passed`. A tier holds the order.
+13. In the `health-fail` tier the last *Boot status* is *Failed*, in both presentations.
+14. A failed verdict followed by a passed one is still reported as failed. A named host test holds it.
+15. The last event of a completed boot says that a later failure is not shown.
+16. No `upgraded` or `fleetd` self-test line appears in any log, and each rule they tested has a named host test.
