@@ -579,6 +579,17 @@ mod tests {
         assert!(extract_changelog_section(CL, "0.4.0").is_err());
     }
 
+    /// **RFC-0.57-004 stage 1: a section ends at the next second-level heading of any kind.** The file's last version section
+    /// is followed by closing matter (`## Previous releases`, and at the foot the link definitions), and a reader that stops only at
+    /// `## [` carries all of it into the section -- into the Release body, and into any retirement of that section.
+    #[test]
+    fn the_last_section_does_not_run_on_into_the_closing_matter() {
+        let cl = "# Changelog\n\n---\n\n## [0.2.0] — d — t\n\nbody 2\n\n## [0.1.0] — d — t\n\nbody 1\n\n---\n\n\
+                  ## Previous releases\n\nSee `docs/src/history/`.\n\n[0.2.0]: releases/0.2.0.md\n[0.1.0]: releases/0.1.0.md\n";
+        assert_eq!(extract_changelog_section(cl, "0.1.0").unwrap(), "body 1\n\n---");
+        assert_eq!(extract_changelog_section(cl, "0.2.0").unwrap(), "body 2");
+    }
+
     #[test]
     fn the_workspace_version_is_the_workspace_tables() {
         let t = "[package]\nversion = \"9.9.9\"\n\n[workspace.package]\nversion = \"0.48.0\"\nedition = \"2024\"\n";
