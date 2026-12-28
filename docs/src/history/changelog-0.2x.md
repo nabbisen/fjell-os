@@ -1,0 +1,1164 @@
+# CHANGELOG — 0.2x
+
+**Status:** Historical — the CHANGELOG sections of the 0.2x releases, retired from `CHANGELOG.md` when they left its window (`docs/src/releasing/v0-release-cycle.md`). Kept for the record, newest first, word for word as they were. A version that has a release record links to it; a version with no release record has no link here.
+
+---
+
+## [0.29.0] — 2026-09-09 — The checks start checking
+
+Two RFCs, **five errata closed**, and the end of a backlog that had been open
+for six milestones.
+
+The 0.24 instrument audit produced four findings it deferred: E-013, E-014,
+E-015, E-017. They sat `unscheduled` from 0.24 through 0.28 while **seven
+further errata were filed naming two of them as the cited root** — one in 0.26,
+two in 0.27, three in 0.28. Each was closed as a case; none closed the class.
+0.29 closed the class.
+
+### Fixed — 305 tests that nothing ran (RFC-0.29-001)
+
+`test-all` tier 1 was `cargo test --workspace --lib`. **`fjell-tools` and
+`fjell-consistency-check` have no lib target**, so none of their tests ran —
+including the 36 behind `SYSCALL-CALLSITE-001`/`-002`, added the week before to
+guard the syscall surface, and the tests behind all ten of Gate 12's subchecks.
+**A regression in a guard would have been caught by nothing**, because the only
+thing checking the guard was a suite no gate invoked.
+
+A new tier now runs **800 tests**. The exclude set is derived from
+`cargo metadata`, not guessed — 31 `#![no_std]` binaries cannot build for the
+host.
+
+**And excluding them surfaced the finding of the line:** the dependency edge
+that had been silently enabling `fjell-sxt-crypto`'s
+`crypto-profile-development` feature through Cargo's feature unification.
+A crate that refuses to compile without an explicit acknowledgement was
+compiling anyway, because something else in the graph happened to turn its
+feature on. Restored deliberately; the same masking in `ci-test-v07-formats`
+was named rather than quietly fixed.
+
+The negative-test categories now derive from the profiles on disk, with an
+opt-out recorded in the profile itself. **Five lists that disagreed became
+one**: a doc-comment saying nine, a constant holding twelve, a CI matrix listing
+nine, fifteen profiles on disk, and two `KNOWN_*` arrays. `semantic`, `uart-rx`
+and `uart-rx-unbound` had run in `test-all` and never in CI.
+
+Closes **E-013**; reduced **E-015** to one instance.
+
+### Fixed — the gate that blocks releases could not see what it blocks on (RFC-0.29-002)
+
+Gate 7 exists to stop a release shipping with an open erratum. It ran
+`grep -c "| OPEN |"`, and an erratum written `| OPEN (blocked on X) |` counted
+**zero** — while the register already writes one status cell exactly that way.
+Gate 7 has never had to work: nothing has been `OPEN` since the register was
+created.
+
+Six more instruments decided by a literal and were repaired, each demonstrated
+on the input it missed. **Gate 6 discarded the trust report's regeneration exit
+status** and counted section markers in whatever file was on disk, so a failed
+regeneration passed on the previous report — demonstrated with a real
+`Permission denied`.
+
+The errata register now has **one parser** rather than four.
+
+Closes **E-015** and **E-017**. **E-014 stays open with two named survivors** —
+a shared TOML array parser, and `errata-tracking`'s blindness to the
+`**Tracks.**` convention, where a fix was built, found to break a legitimate
+case in testing, and reverted.
+
+### The audit backlog, six milestones on
+
+| | Filed | Closed |
+|---|---|---|
+| E-013 | 0.24 | **0.29** |
+| E-015 | 0.24 | **0.29** |
+| E-017 | 0.24 | **0.29** |
+| E-014 | 0.24 | **still open**, two instances named |
+
+### Errata
+
+**38 entries: 0 OPEN, 27 CLOSED, 11 ACCEPTED.** Closed this release: E-013,
+E-015, E-017, and E-025/E-029/E-030 were closed in 0.28. Still open and
+unscheduled: **E-014** (two instances), **E-034**, **E-035**, **E-036**,
+**E-037**, **E-038**.
+
+**E-036 is the one to read.** The threat model's T20 names a two-build
+reproducibility check as its defence, and that check is invoked nowhere — every
+call in the tree and in every release record passes `--skip-build`.
+
+**E-035 and E-038 slipped from 0.29 to 0.30**, and `errata-tracking` blocked the
+cut until they were honestly rescheduled rather than re-dated — the second time
+that subcheck has caught a milestone commitment that was made and not kept.
+
+---
+
+## [0.28.0] — 2026-09-08 — Five lines, and every one found something bigger than its own subject
+
+Five RFCs, **eight errata closed**, and no kernel behaviour change that was not
+a repair. The pattern of the milestone is that each line's scoping was wrong in
+the same direction: the defect was always larger, and always one level below
+where it was being looked for.
+
+### Fixed — readiness was split in two by a table nobody associated with it (RFC-0.28-001)
+
+Every service announced readiness to capability **slot 0**. `spawn.rs`'s
+`ep_obj` table decided what slot 0 *meant*: nine of fourteen images had a
+dedicated endpoint object, five fell through to object 0 — and `service-manager`
+listens on object 0. **The slot number never changed; its meaning changed
+underneath the services** when each was given a dedicated object, for reasons
+that table records as being about test routing, with no mention of readiness.
+
+So nine services announced into their own endpoint and reached nobody, surviving
+only because `init` was a second receiver — the arrangement RFC-0.26-004 removed
+for two objects without knowing it existed on the rest. And
+`READY_ACCEPTED` required 10 services to report when **at most 5 could**: the
+threshold was unreachable by arithmetic and the marker had never once been
+emitted. The svc profile had been narrowed to expect 2 of its 4 markers, and
+`v1-limitations.md` recorded the cause as *"a startup-timing fix"*, which was
+wrong — it was topology.
+
+**All four SVC markers now fire.** Closes **E-024**, **E-031**.
+
+### Fixed — 35 hand-rolled syscall blocks, and the wrapper they should have called (RFC-0.28-002)
+
+Thirty-five `asm!` blocks across fourteen crates each independently responsible
+for knowing which registers the kernel writes. Twelve omitted `a6` — the
+attested sender identity, written on **every** delivery — which had already
+produced a permanent, non-deterministic hang that *adding debug prints made
+disappear*. Eighteen declared `a0` as a plain input where the kernel writes
+status.
+
+**Twenty-eight deleted** in favour of the existing audited wrapper; seven kept,
+escalated, and their contracts fixed. `SYSCALL-CALLSITE-001` stops a
+thirty-sixth appearing. Unsafe sites: **311 → 283**. Closes **E-032**.
+
+### Fixed — a test that could not fail (RFC-0.28-003)
+
+`test_ipc_blocked_recv` needed `sample-service` blocked in `recv` before revoking
+a lease, and relied on a *"cooperative-scheduling contract"* that RFC-0.26-001
+had removed. It passed anyway, by a mechanism nobody designed, for the second
+time in its history.
+
+The claim that no signal existed was false: `sys_task_status` reports
+`TaskLifecycle::Blocked`, and `neg-test` already imported and called it. What
+was missing was **addressing** — it had no way to name a task it did not spawn.
+
+Measured: `sample-service` reaches `Blocked` after **exactly 2 iterations**, so
+the old single `sys_yield()` was sufficient with zero margin. And one fewer
+yield and the old test would still have passed, because the lease check rejects
+before the syscall queues — **it could pass without ever exercising the wake
+path it exists to verify.** Closes **E-019**; supersedes RFC-0.26-003.
+
+### Fixed — the wrapper crate had worked around its own helpers (RFC-0.28-004)
+
+`ecall2` declared `a2`/`a3` as plain inputs and omitted `a4`–`a6`, so
+`sys_ipc_recv` — a *public wrapper* — carried both of the bugs the previous line
+had just removed from every service.
+
+And `sys_cap_inspect` issued its syscall twice, the second time to read registers
+the helper could not return. **That second call was `CapRevoke`**: `CapInspect`
+is 14, the literal read `li a7, 13`, and the comment beside it went on asserting
+the old meaning. A capability holding `REVOKE` would have been revoked as a side
+effect of being inspected; it survives today only because the one live caller's
+slot lacks that right. Closes **E-033**.
+
+### Fixed — three tools, three answers to "what is this repository?" (RFC-0.28-005)
+
+`trust-report`, `fjell-unsafe-audit` and `consistency-check` each hand-maintained
+a different set of skipped directories, pairwise disagreeing, and only the newest
+was right. A scratch checkout under `.git-exclude/` — which this project's own
+conventions put there — **doubled the reported unsafe inventory**, both readings
+internally consistent.
+
+Both scans now derive scope from `git`, with **different queries answering
+different questions**: `unsafe-audit` includes untracked work, because that is
+when an audit should speak up; `trust-report` does not, because it reports on
+the repository as shipped. `version-currency` also gained the second version
+string. Closes **E-025**, **E-029**, **E-030**.
+
+### Errata
+
+**37 entries: 0 OPEN, 24 CLOSED, 13 ACCEPTED.** Closed this release: E-019,
+E-024, E-025, E-029, E-030, E-031, E-032, E-033. Filed: E-031 through **E-037**,
+of which E-034 (four `send` helpers carrying a word the kernel has never
+transmitted), E-035 (the ABI baseline was never re-recorded), E-036 (the
+threat model's two-build reproducibility check is invoked nowhere) and E-037
+(the toolchain is declared twice and recorded with no artefact) remain open.
+
+**Nothing slipped.** E-025, E-029 and E-030 were all dated 0.28 and all closed
+in it.
+
+**Caught at the cut, before the tag.** All five RFCs moving to `done/` emptied
+`rfcs/accepted/`, and git does not track empty directories — so the folder
+vanished from a fresh clone and `consistency-check` failed there while the
+working tree stayed green. A keeper file was added, as `proposed/` and
+`archive/` already have. The three subchecks that failed produced **no output
+at all**, which is **E-038**.
+
+---
+
+## [0.27.0] — 2026-09-05 — The documents start being checked
+
+No kernel behaviour change, one ABI-surface rename, and a milestone spent on a
+single question: **which of this project's documents assert something nothing
+verifies?**
+
+The answer was: most of them. Gate 12 entered this release running **4**
+consistency subchecks and leaves running **10**. The errata register entered at
+23 entries and leaves at 30 — not because the project got worse, but because
+seven divergences that already existed became visible.
+
+### Added — five subchecks, and an errata backlog that is now derivable (RFC-0.27-001)
+
+`errata-tracking`, `version-currency`, `doc-links`, `doc-counts` and the
+`rfcs/README.md` coverage that had none. Before this line the repository's own
+RFC index had **zero instrument coverage**, and the only trace of it anywhere in
+the instrument set was a doc comment in `rfc_status_folder.rs` that mentioned
+the file without opening it — a search for coverage that found a sentence
+claiming coverage.
+
+Closes **E-016** and **E-023**.
+
+`errata-tracking` earned itself within the hour: it failed on the architect's
+next RFC, which claimed to close E-022 while E-022's tracking field still read
+`0.27`. Direction B, first live use, against the person who commissioned it.
+
+### Fixed — `try_send` did not try (RFC-0.27-002)
+
+`sys_ipc_try_send` was named as though it tried, documented *"the message is
+queued"* when it is the **sender** that is queued and suspended, and documented
+`WouldBlock` as a full send buffer when it means too many blocked senders.
+Renamed to `sys_ipc_send`, doc-comment rewritten to describe rendezvous
+blocking, `WouldBlock`'s real meaning, and the kernel site.
+
+**The kernel was correct and was not changed.** `SendResult::Queued` says *"No
+receiver; sender enqueued — must block"*, symmetric with `RecvResult::Queued`.
+Nobody hit the deadlock for nineteen releases only because an unrelated bug kept
+`init` accidentally waiting as a co-receiver.
+
+Closes **E-022**. The caller audit searched the **raw syscall** (`li a7, 20`)
+rather than the wrapper name and found five self-announcing services a
+name-search misses — filed as **E-024**, because `init` still co-receives on
+four service endpoints and RFC-0.26-004's one-receiver invariant is narrower in
+the tree than in its own text.
+
+**A correction to how this project reads QEMU logs.** `trap_dispatch` calls
+`schedule_next` after *every* trap, not only blocking ones, so "task B ran in
+between, therefore task A blocked" proves nothing. Blocking is now demonstrated
+from the kernel's own audit ring — `arg1 == 0` on the `Queued` arm — which is
+independent of scheduling entirely.
+
+### Added — a standards mapping, and the instrument that keeps it honest (RFC-0.27-003)
+
+`docs/src/compliance/standards-mapping.md`: 37 rows against CRA Annex I
+(clause-level, transcribed from Regulation (EU) 2024/2847 with retrieval date)
+and IEC 62443-4-1/4-2 (**structural only** — both are paywalled and neither is
+transcribed or paraphrased).
+
+**It claims no conformity**, and the words *compliant*, *certified* and
+*conformant* appear nowhere applied to Fjell. Only a conformity assessment can
+establish conformity; this is evidence of preparation.
+
+Gate 12's 9th subcheck enforces a closed status vocabulary, an evidence path on
+every asserting row, and that every cited path exists.
+
+Review added a sixth status, **`unassessed`**, after the first draft marked ten
+of fifteen IEC rows `met` — verdicts against clause text the project is not
+permitted to read. All fifteen are now `unassessed`, enforced by rule: a row
+whose ID begins `IEC-` may carry no other status. **The cost of not holding
+IEC 62443-4-1 and 4-2 is now exactly fifteen unassessable rows.**
+
+Filed **E-028**: `RFC-v0.7.3-002` specifies two crypto documents that do not
+exist, while `fjell-sxt-crypto`'s live doc-comment still points readers at them.
+
+### Added — evidence that survives the run that produced it (RFC-0.27-004)
+
+**No QEMU serial log this project cited had ever been committed alongside the
+document citing it.** `.gitignore` excludes `*.log`; `tests/qemu/artifacts/` is
+destroyed by the next run of the same profile; `test-all`'s per-tier logs
+contain build stdout, not a serial transcript. Since **E-013** leaves nothing
+kernel-side host-testable, every kernel claim this project has ever made rested
+on a file that no longer existed.
+
+`tests/evidence/` now holds deliberately promoted logs with committed
+provenance: run id, commit sha, command, and — the field that matters —
+**whether the build was instrumented and therefore cannot be reproduced from
+that sha alone**. Gate 12's 10th subcheck verifies citations resolve, provenance
+is well-formed, its commit is a real ancestor of `HEAD`, and no evidence file is
+orphaned.
+
+Closes **E-026**. Two historical citations could not be resolved and were
+annotated rather than re-manufactured — **E-029**, tracked to 0.28. A
+regenerated log presented as an original is undetectable afterwards, which makes
+it worse than the gap it would hide.
+
+### Fixed — documents that were simply wrong
+
+- **`.github/SECURITY.md`** opened by claiming Fjell OS *"handles
+  authentication"* (it is a microkernel), carried two sentences truncated
+  mid-clause, and scoped itself in generic web-application terms while
+  `threat-model-v1.md` already enumerated T1–T20 and OS1–OS8. Rewritten against
+  the threat model; supported-versions section added, because saying nothing
+  read as an implied commitment.
+- **The v0.9–v0.15 handoff** asserted a *"threat-model gate"* that has never
+  existed in any commit on any branch. The property it claimed to enforce does
+  hold — checked by hand — but nothing enforces it. **E-027**.
+- **`crates/fjell-tools`'s trust-report scan** walks untracked scratch
+  directories: a checkout under `.git-exclude/tmp/` doubles the reported unsafe
+  inventory from 311/311 to 622/622, both internally consistent. **E-025**.
+
+### Added — the project has a front door
+
+Published to crates.io at 0.26.0 (`fjell-abi`, then `fjell-os`) and now a logo:
+`README.md`, the mdBook landing page, the crates.io page and the rustdoc
+sidebar, plus a separate simplified SVG mark and favicons — the illustration
+holds at 64px and becomes an unreadable blur at 32, which is what a browser tab
+uses.
+
+### Procedure
+
+Two steps written into the release cycle **because this cut found them by
+breaking**: bump `crates/fjell-os`'s `fjell-abi` version pin alongside the
+workspace version (they must agree or the workspace does not resolve —
+**E-030**), and rebuild before re-recording the repro baseline (recording first
+produces an empty diff, which looks clean and is actually the baseline absorbing
+the previous version's digests).
+
+### Errata
+
+**30 entries: 0 OPEN, 16 CLOSED, 14 ACCEPTED.** Closed this release: E-016,
+E-022, E-023, E-026. Filed: E-024, E-025, E-027, E-028, E-029, E-030.
+
+**E-025 slipped.** It was scheduled for 0.27 and 0.27 shipped without it;
+`errata-tracking` blocked the cut until it was honestly rescheduled to 0.28
+rather than re-dated.
+
+---
+
+## [0.26.0] — 2026-08-27 — One scheduler bug, and the three assumptions it was holding up
+
+No new capability. This release fixes a scheduler defect and then deals with
+what that defect had been silently propping up — which turned out to be more
+than anyone expected, including two shipped features and one kernel contract.
+
+### Fixed — the scheduler priority defect (RFC-0.26-001)
+
+`PRIORITY_USER` existed **three times with two values**: `scheduler.rs`'s real
+`32`, a *local* `const` shadowing it at `2` in `spawn.rs`, and a third
+hardcoded `2` in `sys_task_start`. Bucket 0 and bucket 1, and `dequeue_next`
+always drains the higher first — so `init` preempted every other spawned task.
+
+Invisible until now because every prior `init` wait used a **blocking** recv,
+which removed it from ready-queue contention entirely. RFC-0.25-001 needed a
+non-blocking poll and it starved `driver-uart` completely.
+
+**The investigation is the deliverable, not the two-line fix.** Correcting the
+constant alone hung the M6 boot sequence, and the cause is `svc-timeout` —
+RFC 042's negative-test service, an infinite `sys_yield()` loop *by design*,
+spawned in the M4 era. Its first enqueue went through `sys_task_start`'s
+literal, every enqueue after its first yield through `spawn.rs`'s constant. Fix
+one and not the other and it occupies bucket 1 permanently, and bucket 0 is
+never reached again. Recorded at
+`rfcs/answers/RFC-0.26-001-scheduler-priority-unification-investigation.md`.
+
+Both enqueue paths now read the one surviving constant. No `PRIORITY_INIT` —
+the investigation found no reason `init` needs privilege; its former advantage
+*was* the bug.
+
+### Fixed — the ABDD path, which the scheduler bug had been holding up (RFC-0.26-004)
+
+Removing the priority asymmetry stopped the ABDD live path running at all —
+zero occurrences of `sample-service demo intent`. `sample-service` emitted its
+intent under a comment asserting its peers were *"already spawned and ready by
+this point"*: an assertion about scheduling order, not a synchronisation.
+
+The first attempt at a fix could not be built, and **that escalation is what
+found the real defect.** `semantic-stream` and `proxy-text` each announced
+readiness *into their own endpoint*, and `init` held **receive-capable**
+capabilities to those same objects — so two tasks received on one queue with
+nothing arbitrating, and readiness shared that queue with real protocol
+traffic.
+
+- **The invariant, now established:** *a service's endpoint has exactly one
+  receiver.* `init` no longer receives on either; its remaining capability to
+  object 7 is narrowed to `CALL`, so a future `sys_ipc_recv` fails at the
+  kernel boundary rather than silently reintroducing the hazard.
+- `init::wait_ready_exact` is **deleted**, not patched — it looped on a
+  blocking recv and discarded non-matching messages **without replying**,
+  leaving callers blocked forever. Observed live swallowing
+  `semantic_stream::PUBLISH_BEGIN`.
+- `sample-service` now waits because its transport is a blocking call into a
+  single-receiver endpoint. Evidence is causal ordering, not markers:
+  `semantic-stream` forwards the intent *before* `sample-service`'s own
+  completion print.
+
+### Changed
+
+- `syscall-surface` unchanged at **35 / 29 / 6**.
+- `test-all` is **21/21**. The `ipc` profile passes again as a side effect of
+  the above — `sample-service` now reaches its main loop — which is recorded
+  rather than treated as a fix. See E-019.
+
+### Known limitations carried into this release
+
+- **E-022** *(new)* — `sys_ipc_send` **blocks the sender** when a one-way
+  message queues, contradicting `sys_ipc_try_send`'s own doc-comment and its
+  name. Self-deadlocks any task announcing into an endpoint only it receives
+  on. Previously masked by the very co-receiver arrangement E-021 removed.
+  Worked around by deleting the two call sites; the kernel defect remains.
+  ACCEPTED.
+- **E-019** — `fjell-neg-test`'s blocked-recv scenario still *asserts* that a
+  peer has blocked rather than establishing it. The profile is green again,
+  **and nothing guarantees it stays that way** — which makes this more
+  dangerous than when it was red, not less. RFC-0.26-003 re-framed
+  accordingly. ACCEPTED.
+- **E-013 / E-014 / E-015 / E-016 / E-017** — carried unchanged. The 0.24
+  instrument audit's findings remain open and its `sound` verdicts remain
+  provisional.
+
+**0 OPEN, 11 CLOSED, 11 ACCEPTED.** E-018, E-020 and E-021 closed in this line.
+
+### The pattern this release is really about
+
+E-019, E-020 and E-021 are one defect at three depths: a test assuming a peer
+has blocked, a service assuming its peers are ready, and the mechanism those
+were to be fixed *with* assuming exclusive use of a shared channel. Each was
+invisible while a scheduler bug happened to make it true.
+
+---
+
+## [0.25.0] — 2026-08-16 — The external interrupt plane; the project accepts input
+
+The first release in which a person can put something into this system and a
+service receives it.
+
+Before this line the kernel decoded **no external interrupt at all**. `scause`
+cause 9, `SupervisorExternal`, was not a `TrapKind` — it fell through to
+`Other(scause)`, which its own doc comment describes as logged-and-ignored in
+user mode and **panicking in kernel mode**. Above that absence sat a complete,
+documented design: three syscalls with doc-comments describing PLIC
+claim/complete semantics, an `Interrupt` capability kind, and a shipped driver
+whose entire receive loop was written against them.
+
+### Added — the interrupt plane (RFC-0.25-001)
+
+- **A PLIC driver** (`crates/fjell-kernel/src/plic.rs`) — init, per-source
+  enable and priority, threshold, claim, complete. QEMU `virt` S-mode context 1.
+- **`TrapKind::SupervisorExternal`** decoded and dispatched. The kernel claims
+  the interrupt, finds the bound task, and **unblocks it — it never reads
+  device data.** The driver reads its own registers afterwards.
+- **`IRQ_BIND` / `IRQ_UNBIND` / `IRQ_ACK` rights**, which previously existed
+  only as words inside a doc comment on the `Interrupt` capability variant. No
+  constants were defined; nothing could enforce them.
+- **`sys_irq_bind` / `sys_irq_wait` / `sys_irq_ack` dispatch arms**, each
+  capability-checked. `sys_irq_wait` blocks through the *existing* IPC
+  `Blocked`/wake path — no second blocking mechanism — with a per-source
+  pending flag guarding the check-then-block window against lost wakeups.
+- **UART `RBR` / `IER` / `LSR`**, and the RX interrupt enabled at boot. The
+  kernel keeps `THR` and `LSR` bit 5 for panic output; the driver owns `RBR`,
+  `IER`, and `LSR` bits 0–4. `LSR` clears its error bits on read, so the
+  ownership split is stated in a comment at both sites.
+- **`crates/drivers/fjell-driver-uart`** — binds UART0's IRQ, waits, reads the
+  byte, delivers it over IPC. Bytes to a service; no shell, no echo policy, no
+  line editing.
+- **Two fail-closed QEMU profiles** — `uart-rx` (a real keystroke injected into
+  QEMU's stdin once a marker appears) and `uart-rx-unbound`. `test-all` is now
+  21 tiers.
+- `syscall-surface` moves **35/26/9 → 35/29/6**.
+
+### Fixed
+
+- **`SyscallNumber::from_usize` had no arm for `IrqWait`.** Its number never
+  round-tripped, so the ecall could not have reached any dispatch arm
+  regardless of what was implemented. Found because debug prints inside the
+  function did not fire — the absence of expected output, not a failure.
+- **Two interrupt storms**, both found by running rather than reasoning.
+  Completing a PLIC claim before the driver has cleared a *level-triggered*
+  condition re-arms a line that is still asserting. Completion moved to
+  `sys_irq_ack`; the unbound path leaves the source claimed and
+  `sys_irq_bind` completes any outstanding claim on the source it binds.
+
+### Known limitations carried into this release
+
+- **E-018** *(new)* — `PRIORITY_USER` has **three disconnected copies with two
+  values**: `spawn.rs`'s local `2`, `scheduler::PRIORITY_USER = 32`, and a
+  third hardcoded `2` in `sys_task_start`. `init` therefore preempts every
+  other spawned task whenever both are ready. Invisible until now because every
+  prior `init` path used a *blocking* recv, which removed it from ready-queue
+  contention entirely. Correcting the constant hung the M6 boot sequence and
+  was reverted; a narrow `image_id`-keyed stopgap covers `driver-uart` alone.
+  **ACCEPTED; its own RFC next.**
+- **E-013** — the gate tools' own tests run under no mechanism. This is the
+  first release where that constrains the work: `fjell-kernel` has no `[lib]`,
+  so every claim in the interrupt plane rests on a QEMU log rather than a test.
+- **E-014 / E-015 / E-016 / E-017** — carried unchanged from 0.24.0. The
+  instrument audit's 33 findings remain open and its 22 `sound` verdicts remain
+  provisional.
+
+### Also in this release (RFC-0.25-002)
+
+- The **5-folder RFC lifecycle** (`proposed/`, `accepted/`, `done/`,
+  `archive/`, `handoffs/`), and an RFC 000 that finally **states
+  folder-as-source-of-truth** — a rule two files had been citing it for while
+  it mentioned folders zero times.
+- `rfc-status-folder` reads three folders and narrows `proposed/` to `Proposed`
+  only, demonstrated failing in both directions before being trusted.
+- The RFC filename prefix is documented as a **batch label, not a release
+  claim** — nine of the sixty-four prefixed RFCs that record a shipped release
+  shipped under a different milestone than their prefix names.
+
+---
+
+## [0.24.0] — 2026-08-03 — The instruments audited, and the ones that lied repaired
+
+No new OS functionality; no kernel, ABI, capability, lease, IPC, or crypto
+behaviour change. This line's subject is the **verification apparatus itself** —
+the ~55 gates, tiers, CI jobs, and committed artifacts that certify every other
+release claim this project makes.
+
+Eleven instances of an instrument reporting success without having checked had
+been found before this line. Every one was found **incidentally**, while doing
+something else. Eleven for eleven, by accident.
+
+### Added — the instrument audit (RFC-0.24-001)
+
+- `docs/src/assurance/instrument-audit.md` — one register, one row per
+  instrument, four passes: the 12 release-rehearsal gates, the 19 `test-all`
+  tiers, the 8 committed state-asserting artifacts, the 16 CI jobs.
+- `docs/src/assurance/instrument-audit-closeout.md` — the disposition: what was
+  repaired, what was deferred and to which erratum, and what the audit found
+  about the review process itself.
+- A five-mode taxonomy — scope blindness, proxy attestation, fail-open on
+  absence, weak predicate, stale assertion — derived from the eleven known
+  instances, so "be careful" becomes something checkable.
+- The rule every row rests on: **an instrument with no demonstration is recorded
+  `UNAUDITED`, never `sound`.**
+
+**Result: 58 instruments — 22 sound, 33 findings, 3 `UNAUDITED`.** Before this
+line, all of them were reporting green.
+
+### Fixed — the seven that could not wait (RFC-0.24-002)
+
+- **Gate 1** passed on a workspace that did not compile. Its verdict was a
+  substring search over combined output; a compile error prints neither
+  `FAILED` nor `test result: FAILED`, so the first mechanical gate reported
+  `PASS` at exit 101. Gates 1 and 2 now read exit status.
+- **`smoke.rs`** ran `m8` for any unrecognised milestone and reported
+  `TEST:M8:PASS`.
+- **`fjell-unsafe-audit --check`** computed, printed, and then ignored its own
+  category verdict. One site in the committed tree was failing it silently —
+  the only live, present-tense false green in the whole audit.
+- **`ci-unsafe-audit`** scoped `--root crates`, missing a real `unsafe` site
+  that both local instruments catch.
+- **`qemu-negative lease` and `evidence`** passed against an empty expectation
+  set — the RFC 025 placeholder behaviour v0.19 was meant to have retired.
+- **`ci-proptest` ran zero tests.** All 24 `proptest!` cases live in `tests/`,
+  which `--lib` excludes, so a job named "Property tests" was green having run
+  nothing — including the 14 cases that cross-check the Verus proofs behind
+  capability 8/8 and lease 5/5.
+- **`ci-schema-gate`** was named "Verify frozen schemas have not drifted" and
+  checked only that files were non-empty; with the files deleted it passed
+  outright. Renamed to what it does, and its two comments describing
+  unimplemented behaviour removed.
+
+### Fixed — the ABI gate could not identify its own items (RFC-0.24-003)
+
+The gate most responsible for detecting breaking changes, found by re-deriving
+a `sound` verdict rather than by any failure:
+
+- **45 of 423 baseline items were never compared.** The diff key omitted
+  `module` and collected into a `BTreeMap`, so duplicate keys silently
+  overwrote — last one wins. A corrupted signature on a shadowed item reported
+  `PASS`.
+- **`pub const fn` was parsed as a `const` named `fn`** — 15 items.
+- **`pub unsafe fn` matched no pattern at all** — `sys_audit_drain_ptr` and
+  `sys_audit_drain_raw`, in the crate carrying the syscall ABI, had **never**
+  appeared in any snapshot. Not misnamed: absent.
+- **Inline `mod` blocks were untracked** — 162 items took their file's path.
+  `fjell-service-api` declares six inline modules each with its own
+  `pub const READY`; all six collapsed to one entry.
+- **A file outside the module tree was scanned as public ABI** — `storaged.rs`
+  has no `mod` declaration anywhere, so 17 items asserted stability over code
+  not compiled into the crate.
+- **Methods had no impl scope** — found by the new duplicate-key check on its
+  first run, the first defect in this milestone caught by an instrument rather
+  than a person. Identity is now `(crate, module, impl_type, kind, name)`.
+
+The baseline was regenerated under a corrected scanner, which is the most
+dangerous action in the line: a real breaking change would have been absorbed
+and lost. Guarded by a reconciliation registered **in advance** and reproduced
+independently — every difference assigned a cause, zero unexplained.
+
+### Changed
+
+- RFC identifiers drop the `v` prefix from 0.24 onward, matching the release
+  tags, which never carried one. Historical RFCs keep their names.
+- The ABI snapshot carries a declared item count; a file that does not parse
+  completely now fails rather than reading as empty or partial.
+
+### Known limitations carried into this release
+
+- **E-014** — six instruments decide a semantic property by matching a fixed
+  string. ACCEPTED; the family needs one design answer, not six patches.
+- **E-015** — hand-enumerated instrument scopes have drifted: 19 of 89 crates
+  are never named in CI, and the `semantic` negative category has never run
+  there. ACCEPTED.
+- **E-016** — nothing verifies any document link, index, or count. The RFC index
+  has zero instrument coverage; 13 doc links are broken; the audit's **own**
+  totals table drifted unnoticed. ACCEPTED.
+- **E-017** — RFC-0.24-001 requires every `sound` row to carry a committed
+  demonstration. Two rows were found violating it and were corrected; the
+  re-derivation of the remaining rows is **incomplete**, so the sound count is
+  provisional. ACCEPTED, and the reason RFC-0.24-001 ships
+  `Implemented-with-Errata`.
+- **E-013** — the gate tools' own tests run under no mechanism: skipped by
+  `test-all` tier 1's `--lib`, and never named in any CI job. ACCEPTED.
+- **E-012** — the v1.0 checklist signs a build output that does not exist.
+  ACCEPTED, deferred to v1.0 preparation.
+
+**This milestone made the instruments more honest, not honest.** 33 findings
+remain open, their instruments are still green, and each is recorded, grouped,
+disclosed, and scheduled.
+
+---
+
+## [0.23.0] — 2026-08-01 — Semantic plane live; milestone markers by identity
+
+The first release line to add runtime behaviour rather than documentation or
+tooling, and the line in which the project's distinguishing architectural bet
+runs for the first time.
+
+### Added — the ABDD live path (RFC-v0.23-001)
+
+- `sample-service` emits an intent node, `semantic-stream` routes it, and the
+  **`proxy-text` task** renders it. Emitter and renderer are now separate
+  processes, which is what ABDD requires and what the tree did not do.
+- The return leg: `proxy-text` issues an `ActionRequest`, capability-checked,
+  with the **refusal** case demonstrated alongside the accept. A boundary is
+  shown to exist by it saying no.
+- `tests/qemu/profiles/semantic.toml` — a fail-closed profile gating the whole
+  path, so it cannot rot.
+- Chunked byte transfer (`fjell-service-api::chunked`) for kilobyte-scale
+  semantic nodes. A **documented divergence**: `ipc.md` specifies a
+  capability-granted shared region for bulk transfer, which is `DmaShare` — one
+  of the nine declared-but-undispatched syscalls, so unavailable.
+
+### Fixed — the violation the live path exists to remove
+
+- `fjell-init` no longer links `fjell-proxy-text`. It had been constructing
+  `StateNode`/`EventNode` values and rendering them **in its own address
+  space**, across 13 call sites — emitter and renderer in one process, exactly
+  what the architecture forbids. Its serial output resembled an ABDD
+  demonstration and was an ABDD violation.
+
+### Fixed — milestone markers (RFC-v0.23-002)
+
+- Markers are keyed on the kernel-attested `image_id`, not on hardcoded
+  task-table indices. `TEST:V0.7-SYNC:PASS` previously meant *"whatever task
+  occupies index 19 exited cleanly"*; all four smoke profiles rested on markers
+  of that kind, and none verified the service it named.
+- `init`'s M8 waits passed **endpoint IDs where CSpace slots were expected**, so
+  the M8 section never ran — concealed because `TEST:M8:PASS` attested a
+  different task's exit. The `m8` profile had been green while the path it is
+  named after never executed. It now runs; 18 `M8:` narration lines appear.
+- `init` never had a real `image_id`: spawned directly in `kmain` rather than
+  through `spawn()`, it sat at the `ImageId(0xFFFF)` sentinel, so the identity
+  scheme could never have matched its own exit.
+
+### Known limitations carried into this release
+
+- **E-013** — `fjell-kernel` declares only `[[bin]]`, so `test-all` tier 1's
+  `cargo test --workspace --lib` skips it silently. Five `#[cfg(test)]` modules
+  have never executed under the tier that claims to run them, including
+  `lease/mod.rs`, the kernel-side half of a Verus release-required target.
+  ACCEPTED, deferred; the fix is architectural.
+- **E-012** — the v1.0 release checklist's Step 9 signs a build output that does
+  not exist. ACCEPTED, deferred to v1.0 preparation.
+- The nine declared-but-undispatched syscalls remain undecided, and now have a
+  concrete cost: `DmaShare` blocked the documented bulk-transfer path.
+
+---
+
+## [0.22.0] — 2026-07-31 — Gate integrity
+
+RFC-v0.22-001. No new OS functionality; no kernel, ABI, capability, lease,
+IPC, or crypto behaviour change. Strengthens the mechanical gates
+themselves — the instruments that certify this project's release claims —
+after RFC-v0.21.3-001 found four separate instances of a gate reporting
+green while a documented rule went unmet.
+
+### Added
+
+- New Gate 12 (`tools/fjell-consistency-check/`, `cargo xtask
+  consistency-check`): declared-vs-actual-state checks.
+  - `syscall-surface` — compares declared `SyscallNumber` variants,
+    dispatched match arms, and a committed `tests/syscall/expected.toml`
+    (35 declared, 26 dispatched, the explicit 9-name undispatched set).
+  - `errata-limitations` — every `ACCEPTED` erratum in `rfcs/ERRATA.md`
+    must be referenced in `docs/src/releasing/v1-limitations.md`.
+  - `rfc-status-folder` — each RFC's `Status:` field must agree with its
+    `rfcs/proposed/` vs. `rfcs/done/` folder.
+  - `handoff-status` — each handoff's inherited Status must match its
+    governing RFC's actual Status.
+- Erratum **E-012** recorded: the v1.0 release checklist's Step 9
+  references a `target/release-bundles/*.bundle` path that
+  `package_release.rs` never produces. Classified ACCEPTED (a deliberate,
+  disclosed v1.0-checklist-specific gap — v1.0 is not in view for this
+  line); must be resolved before v1.0 preparation begins.
+
+### Fixed
+
+- **Gate 11 (callsite-audit) no longer decides capability/lease/BCB
+  conformance by substring match.** The prior `src.contains(...)` check
+  passed if the required token appeared anywhere in the file, including a
+  comment, a doc-string, or an unrelated function. Now strips comments and
+  string-literal contents before searching, and scopes the LEASE- and
+  CAP-CALLSITE checks to the relevant function's body via brace-matching.
+  Re-running the strengthened check against the real codebase found no
+  violation of any of the three checks.
+- **Gate 4 (ABI snapshot) is no longer formatting-sensitive.** Signatures
+  are now whitespace-normalised before hashing, and a wrapped
+  (multi-line) declaration is joined before normalising. A whole-tree
+  `cargo fmt --all` now produces zero signature changes (previously 163 at
+  v0.21.3, entirely cosmetic). One-time baseline regeneration: 404/404
+  items, 0 added, 0 removed, 28 signatures changed — all attributable to
+  normalisation alone, confirmed by name-for-name comparison.
+- **`rfcs/done/RFC-v0.17-001-trust-anchor-provisioning.md`'s Status field
+  was stale for two release lines.** It read "Accepted (design options —
+  requires architect decision)" while the decision it named was recorded
+  2026-06-04 and that ruling's v1.0-tier deliverable (TOFU provisioning
+  behind `--allow-tofu-provision`) shipped in v0.20.0. Corrected to
+  `Implemented (v0.20.0)`, with an explicit deferred note for the
+  remaining tiers (factory-station v1.1, hardware-anchored v2+). Caught
+  mechanically by the new `rfc-status-folder` subcheck — the first time
+  this project's "status fields that lie" anti-pattern (RFC 000) was
+  found by a gate rather than by review.
+- Two stale "gates 1-8" references in `crates/fjell-tools/src/main.rs`'s
+  own usage text and doc comment, and the repo-wide "eleven gates" sweep:
+  one live forward-looking claim updated (`docs/src/roadmap/roadmap.md`),
+  three frozen historical bundles given correction notes in place
+  (`handoff-0.21.2/implementation-notes.md` ×2, `handoff-v0.19-v0.20.md`).
+
+### Notes
+
+- `cargo xtask release-rehearsal` reports **ALL MECHANICAL GATES PASS**
+  across all twelve gates. Gate 9 remains the manual, human-only gate and
+  is correctly unsigned.
+- Review record: `rfcs/handoffs/RFC-v0.22-001-gate-integrity/review-record-slices-1-4.md`
+  identifies a v0.23 candidate: `ACCEPTED` in the errata register has no
+  gate, review-by date, or owner-acknowledgement requirement of its own,
+  so it is structurally the path of least resistance for reclassifying an
+  inconvenient `OPEN` erratum. Not decided or acted on in this release.
+
+---
+
+## [0.21.3] — 2026-07-30 — Build restoration and as-built reconciliation
+
+RFC-v0.21.3-001. No new OS functionality; no security-boundary change.
+Corrects regressions introduced by `5091e54` and reconciles documentation
+with the shipped implementation. No v1.0 tag activity.
+
+### Fixed — build restoration (blocker)
+
+- **`Cargo.toml` did not parse.** `members` was an unterminated, non-recursive
+  glob (`5091e54`), so `cargo metadata` — and therefore every `cargo`
+  entry point, including `cargo xtask release-rehearsal` — failed before
+  doing any work. Restored the explicit 88-entry member list. `cargo
+  metadata --no-deps` now exits 0 with 88 members; no globs.
+- Removed 56 empty, untracked leftover directories under `crates/` from the
+  v0.21.0 reorganization that made a glob-based member list unrecoverable
+  in the first place.
+- `cargo fmt --all` applied workspace-wide (254 files) — the manifest fix
+  is what made this possible for the first time since the outage.
+- Two Gate 2 (unsafe-audit) regressions from the formatting pass fixed:
+  `cargo fmt` separated 4 `// SAFETY:` comments from their `unsafe` token
+  by one line (macro-arm and function-body expansion); moved each comment
+  to sit immediately above `unsafe` (comment-only, no compiled tokens
+  changed). `fjell-unsafe-audit`: 274/274, fmt-stable.
+- Fixed two stale pre-v0.21.0 paths in `tools/fjell-abi-snapshot`'s
+  `STABLE_CRATES` table (`fjell-audit-format`, `fjell-bundle-format` had
+  moved under `crates/formats/`), which made the tool see zero items in
+  both crates and report 28 real items as "removed." Regenerated
+  `tests/abi/snapshot.json` (401 → 404 items); verified the pre-fmt
+  baseline was never stale in content — only the tool's paths were, and
+  every post-fmt signature change is attributable to formatting alone.
+- Made `tools/fjell-repro-check`'s `--skip-build` mode fail closed: a
+  missing baseline previously auto-recorded itself and reported PASS,
+  so this tier detected nothing. Recording now requires the explicit
+  `--record-baseline` flag and is never a side effect of a check run.
+  Committed `tests/repro/baseline-digests.txt`.
+- Ran the two-build reproducibility check for the first time since the
+  outage: PASS, 29 artefacts identical, in one environment — the
+  reproducible-build NFR holds within an environment.
+
+### Fixed — as-built documentation reconciliation
+
+- Corrected the documented syscall surface: `fjell-abi` declares 35
+  syscall numbers, but `trap/syscall.rs` dispatches 26 (verified against
+  source, not assumed); the other 9 are declared and have user-space
+  wrappers but return `UnknownSyscall`. Updated
+  `docs/src/external-design/kernel.md`, `capability-lease.md`,
+  `docs/src/abi/ipc-register-layout.md` (removed the nonexistent
+  `SyscallNumber::IpcTrySend`), and replaced the 7-line
+  `docs/src/api/syscalls.md` stub with the authoritative 26-entry
+  catalog. Recorded as ERRATA E-011: `sys_cap_install_with_rights`'s
+  doc-comment claims a kernel rights check that cannot execute, because
+  `CapInstall` is not dispatched at all — not a live security hole (it
+  fails closed), but not shipped behaviour either. Disposition of the 9
+  deferred to v0.22.
+- Fixed `docs/src/SUMMARY.md`: a duplicate-file mdBook build error
+  (`./intro/what-is-fjell.md` listed twice), 7 dead links to a renamed
+  handoff-bundle directory, and wired in `docs/src/requirements/`,
+  `docs/src/external-design/` (9 subsystem pages), and
+  `docs/src/roadmap/roadmap.md`, none of which mdBook had ever built.
+- Rebuilt `rfcs/README.md` against `rfcs/done/` (154 files):
+  bidirectionally verified every file is linked exactly once and every
+  link resolves. Moved the v0.11–v0.15 RFCs out of "Proposed" (they were
+  listed there at paths that never existed; all are actually
+  implemented) and added the previously entirely-unlisted v0.9.0,
+  v0.9.4, v0.10.0, and v0.16.0 sections.
+- Corrected stale figures in the root `README.md` (version, RFC count,
+  unsafe-site count re-derived from `fjell-unsafe-audit`) and in
+  `docs/src/history/handoff-0.21.2/*.md` (version stamps v0.21.1 →
+  v0.21.2).
+- Corrected the claim that Gate 9 was the sole remaining blocker to
+  v1.0.0 in `ROADMAP.md` and `docs/src/roadmap/roadmap.md`: the
+  mechanical gates could not run at all at v0.21.2, so that claim was
+  never actually verified.
+
+### Known limitations introduced or clarified by this release
+
+- 9 of 28 prebuilt service binaries can rebuild to different bytes with
+  no source change (same file size); confirmed cross-environment rather
+  than within-environment via the two-build check above. Root cause
+  (build/link determinism) deferred to its own v0.22 RFC.
+- The ABI snapshot gate is formatting-sensitive by design (line-based
+  signature hashing) — a whole-tree `cargo fmt` invalidates it wholesale.
+  Deferred to the v0.22 candidate list.
+- The durable disposition of the 9 declared-but-undispatched syscalls
+  (implement / remove from the ABI / keep reserved) is not decided by
+  this release.
+
+---
+
+## [0.21.2] — v1.0 handoff bundle + stale-reference cleanup — `KNOWN-BAD`
+
+**`KNOWN-BAD`** (RFC-v0.21.3-002, Decision request 2, owner-accepted
+2026-07-30): this tag's workspace manifest does not parse (`Cargo.toml`'s
+`members` array is an unterminated, non-recursive glob — introduced by
+`5091e54`, tagged as part of this release regardless). `cargo metadata`
+fails, so every `cargo` entry point is unreachable and no gate in this
+release can be re-run. Nothing in the tree below builds. Superseded by
+`0.21.3` (RFC-v0.21.3-001), which restores the build and re-verifies every
+mechanical gate. The tag is kept, not deleted or moved — see
+`rfcs/ERRATA.md` and `rfcs/done/RFC-v0.21.3-001-build-restoration-and-as-built-reconciliation.md`
+for the full account.
+
+### Added
+
+- **Compact handoff bundle** at `docs/src/history/handoff/`: role-based,
+  evidence-focused handoff documents (project summary, external design,
+  implementation notes, testing and gates, ops/security, decision log) plus
+  a bundle README and an evidence-generation note. Wired into SUMMARY.md
+  under Development History.
+
+### Fixed
+
+- **README stale version in prose**: the Overview said "Current version:
+  v0.15.1"; now v0.21.1. (The badge was already corrected in v0.21.1; this
+  was a second occurrence in body text.)
+
+---
+
+## [0.21.1] — Audit: RFC compliance, dead code, test/doc alignment
+
+Five-dimension audit (RFC compliance · dead code · test coverage · code/test
+alignment · docs/codebase alignment).
+
+### Fixed — RFC compliance (Dimension 1)
+
+- **`PolicyAction::QueryState` missing** (`fjell-fleet-format`): `fjell-fleetd`
+  used `PolicyAction::QueryState` which did not exist in the enum, causing a
+  compile error and silently excluding fleetd from the build. `FleetActionKind`
+  already had `QueryState = 0x07`; `PolicyAction` now has `QueryState = 0x08`.
+  The variant represents "query fleet node state (read-only, policy-gated)".
+
+### Fixed — dead code (Dimension 2)
+
+- **`fjell-syncd` unused imports removed**: `SNAPSHOT_ENVELOPE_V2`,
+  `SnapshotImportError`, `SnapshotImportOutcome` were imported but unused
+  (v0.7.2 import pipeline not yet wired). Replaced with a comment marking
+  them for the storaged import path.
+- **`fjell-diagnosticsd` unused-assignment suppressed**: `t`, `w0`, `w1`
+  initialized to `0` before `lateout` asm binding; the initial value is
+  required by Rust but never read — the asm overwrites via `lateout`. Annotated
+  with `#[allow(unused_assignments)]` and explanation.
+- **`DmaRegionEntry::user_va` and `page_count` annotated**: fields are stored at
+  DMA alloc time and read by `unmap_user_va_for`; the unmap step is currently
+  bypassed in `revoke_by_pa` due to page-table corruption under v0.8.x
+  (full analysis in the existing `revoke_by_pa` comment). Annotated with
+  `#[allow(dead_code)]` and RFC-v0.7.4-001 reference.
+- **`unmap_user_va_for` annotated**: implements RFC-v0.7.4-001 clause 1
+  (PTE unmap before DMA frame free); bypassed in `revoke_by_pa` until the
+  root cause of the v0.8.x corruption is isolated. Annotated with
+  `#[allow(dead_code)]` and the deferred-path explanation.
+- **`_stack_top` renamed**: kernel `stack_top` was computed but then
+  superseded by `RAM_END` as `map_end` (mapping only to `stack_top` caused
+  `StorePageFault` in spawn with many services). Renamed to `_stack_top`.
+
+### Fixed — documentation / codebase alignment (Dimension 5)
+
+- **README version badge**: was `0.15.1`, now `0.21.0`.
+- **`docs/src/assurance/mmio-audit-v0.12.md`**: updated three crate paths to
+  `crates/services/` after the v0.21.0 reorganization.
+- **`docs/src/sdk/writing-a-service.md`**: `crates/fjell-sample-service` →
+  `crates/services/fjell-sample-service`.
+- **`docs/src/internals/local-development.md`**: workspace layout updated to
+  show the new `arch/`, `drivers/`, `formats/`, `services/` subdirectories.
+
+### No action required
+
+- **Audit ring `get()`, `len()`, `dropped()`, `pending()` dead methods**:
+  all carry `#[allow(dead_code)]` with existing justification. `sys_audit_drain`
+  uses `peek_at()` and `drain_n()`. These utility methods are API completeness
+  stubs retained for future diagnostic tooling.
+- **All other `#[allow(dead_code)]` annotations**: reviewed and confirmed
+  legitimate — each has a RFC reference, future-wire justification, or ABI
+  completeness note. No suppression without explanation exists.
+
+---
+
+## [0.21.0] — Crate subdirectory reorganization + horizontal doc cleanup
+
+### Changed — crate structure
+
+Introduced four subdirectories under `crates/` to group the 80 crates by
+role. Crate names and the public API are unchanged; only path references in
+`Cargo.toml` files were updated.
+
+- `crates/arch/` — architecture trait and platform implementations
+  (fjell-arch, fjell-arch-riscv64, fjell-arch-arm64)
+- `crates/drivers/` — hardware device drivers
+  (fjell-driver-virtio-blk, fjell-driver-virtio-net)
+- `crates/formats/` — all 22 data-schema crates (`*-format`)
+- `crates/services/` — all 29 runtime RISC-V program crates (`*d` daemons
+  plus fjell-init, fjell-bootctl, fjell-cap-broker, fjell-devmgr,
+  fjell-neg-test, fjell-sample-service, fjell-proxy-text,
+  fjell-semantic-stream, fjell-service-manager, fjell-svc-fault,
+  fjell-svc-timeout)
+
+The 24 remaining library and infrastructure crates stay flat under
+`crates/` (fjell-kernel, fjell-abi, fjell-cap, fjell-ipc, fjell-syscall,
+fjell-semantic-*, fjell-dtb-*, fjell-tools, fjell-sdk, etc.).
+
+### Cleaned — horizontal file audit
+
+Systematic scan of all directories for stale, misplaced, or redundant files,
+following the same discipline applied to the root directory in v0.20.2.
+
+- **ADR duplicates resolved**: old superseded ADRs 0001–0010 (v0.1.0–v0.1.3
+  naming scheme) moved to `docs/src/adr/superseded/`. The migration is
+  recorded in `docs/src/adr/ADR-RENAME.md` (RFC 045).
+- **`docs/src/development/` removed**: v0.1.x draft directory superseded by
+  `docs/src/internals/`. Unique content (`negative-tests.md`) moved to
+  `docs/src/internals/negative-tests.md` and added to SUMMARY.md.
+- **`docs/src/getting-started/` removed**: not referenced by SUMMARY.md;
+  unique FAQ content merged into `docs/src/faq.md`.
+- **`docs/src/perf/baseline.md`** synced with the full content from
+  `docs/src/perf/baseline.md` (was a 7-line stub).
+- **Empty template directories removed**: two brace-expansion artifact dirs
+  in `docs/src/` (`{identity,release,...}` and `{intro,tutorials,...}`).
+- **`rfcs/archive/`** (empty) removed.
+- **`tests/runs/`** added to `.gitignore` (ephemeral test-run logs).
+  *Correction (2026-09-09): it was not. `git log -S "tests/runs" -- .gitignore`
+  returns nothing — the rule was never added, and its absence is why `git add -A`
+  later committed 22 run directories at `78d8ea3`. Added for real on 2026-09-09,
+  with those 44 files untracked in the same commit. Recorded rather than deleted,
+  because a claim that was believed for several releases is part of the record.*
+
+---
+
+## [0.20.2] — QEMU disk-image + dead-code cleanup
+
+### Fixed
+
+- **QEMU disk image creation no longer requires `qemu-img`** — `qemu_run`
+  previously called `qemu-img create` and silently discarded the result when
+  the tool was not found, causing every QEMU profile to fail with
+  "Could not open 'fjell-disk.img': No such file or directory".
+  A 16 MiB raw QEMU image is now created directly from Rust (`File::create` +
+  `set_len`), which works identically on all platforms without any external
+  tool. On Arch Linux `qemu-img` is a separate package not installed by
+  default with `qemu-system-riscv`; on Debian/Ubuntu it is in `qemu-utils`.
+  Neither is required from v0.20.2 onward.
+
+### Removed
+
+- **`debug_u` dead-code warning in `fjell-sample-service`** — helper function
+  added during the v0.20.0 IPC investigation was never removed after the
+  diagnostic prints were cleaned up.
+
+---
+
+## [0.20.1] — v1.0 candidate: H-01 IPC ABI doc + H-02 WrongKind fix + release notes
+
+First supported release of Fjell OS for the `riscv64gc-unknown-none-elf` /
+QEMU `virt` profile. See `docs/src/releasing/v1.0-release-notes.md` for the
+full claim statement, the explicit limitation list, and the publication
+control requirement.
+
+### Scope
+
+v1.0.0 is a **narrowly scoped QEMU prototype profile**, not a broad
+production operating system claim. Hardware readiness, multi-hart,
+POSIX surface, and full store/upgrade negative coverage are post-v1.0
+targets. The approved claim is:
+
+> Fjell OS v1.0.0 is the first supported QEMU profile of a Rust-first,
+> capability-based microkernel OS with lease-bounded authority, semantic
+> observability, signed-bundle foundations, selective Verus machine-checked
+> invariants, and fail-closed QEMU negative tests for the covered security
+> boundaries.
+
+### Fixed — kernel (v1.0.0 pre-release, H-02)
+
+- **`WrongKind → WrongType` in `require_cap_on_ct`** — the local
+  cap-error table in `trap/syscall.rs` previously mapped
+  `CapError::WrongKind` to `SysError::InvalidCap`, diverging from the
+  canonical `to_sys_error()` path in `rights.rs` which maps it to
+  `SysError::WrongType`. No deliberate ABI reason existed. Aligned to
+  the canonical mapping (architect review v0.20 H-02).
+
+### Added — documentation (v1.0.0 pre-release, H-01)
+
+- **`docs/abi/ipc-register-layout.md`** — normative IPC register layout
+  contract: a0 (status/handle), a1 (packed tag), a2..a5 (words), a6
+  (kernel-attested sender identity), a7 (syscall number). Documents the
+  word-count packing requirement, the badge removal, the E-010 historical
+  note, and the lease-bound IPC revocation semantics. Covered by ABI
+  stability commitment (RFC-v0.10-002) from v1.0.0 onward.
+- **`docs/src/releasing/v1.0-release-notes.md`** — claim statement, prohibited
+  claims, Gate 9 limitation table, and publication control requirement.
+
+### Validation
+
+All previous v0.20.0 validation carries forward. The WrongKind fix does not
+affect any currently-passing test (no neg-test scenario exercises
+`require_cap_on_ct` with a wrong-kind cap on the affected syscalls). The
+fix is confirmed by the capability profile still passing 8 markers.
+
+## [0.20.0] — v1-readiness: fail-closed negative-test gate + IPC words ABI fix
+
+Implements every release blocker, high-priority, and medium-priority item from
+the v0.19.0 architect review. The fail-closed harness requirement (RB-01)
+immediately proved its worth: it exposed that both IPC negative markers had
+been false passes since their introduction, concealing a kernel ABI bug that
+silently dropped every IPC payload word.
+
+### Fixed — kernel
+
+- **IPC words ABI broken end-to-end** (latent since the words API was
+  introduced; exposed by RB-01). Two stacked defects: (a) the
+  `sys_ipc_call_words` userspace wrapper sent the raw label without packing
+  the word count into tag bits 16–23, so the kernel's `build_msg` copied
+  `tag.words = 0` payload words; (b) `deliver()` wrote the sender badge to a2
+  and shifted the words to a3..a6 — userspace `sys_ipc_recv_msg` reads w0
+  from a2 (always the badge = 0) and word 3 collided with the RFC 055
+  identity write. Every payload word was lost in transit; label-only
+  protocols (policy, svc READY) worked, which masked the breakage. Both
+  sides now match the published recv ABI: a1 = packed tag, a2..a5 = words,
+  a6 = identity. The undelivered badge had no userspace consumer and is no
+  longer written.
+- **Lease revoke now cancels server-side reply edges** (RFC 050; the
+  finding recorded in v0.19.0). `wake_or_cancel_blocked_ipc_for_lease`
+  previously walked endpoint sendq/recvq waiters only — a caller blocked
+  awaiting a reply was never woken, and the server's later `sys_ipc_reply`
+  met a live-but-stale edge instead of the contract-specified `BadState`.
+  The function now binds the CapTable, calls `cancel_replies_for_lease`,
+  and wakes each cancelled caller with `LeaseRevoked` under the same
+  terminal-state guard as the queue wakes.
+
+### The false-pass chain these fixes dismantled
+
+With words dropped, sample-service bound `LeaseId(0)` — a lease revoked by
+an earlier scenario — so its "blocked" recv/call failed instantly with
+`LeaseRevoked`; the old any-error marker arms printed PASS anyway, and the
+late-reply tail left neg-test blocked in a recv that could never complete,
+shadowing the policy/audit/svc scenarios in some boots. After the fixes the
+full protocol runs genuinely: sample blocks on the real leased cap, revoke
+wakes it through the reply-edge cancellation, and `sys_ipc_reply` returns
+`BadState`. **`NEG:IPC:LATE_REPLY_REJECTED:PASS` is real for the first time;
+the ipc profile is restored to 3/3 markers.**
+
+### Release blockers (architect v0.19.0 §6)
+
+- **RB-01a** — `check_err` emits the PASS marker ONLY on the exact expected
+  error; wrong-error and unexpected-success emit harness markers without the
+  PASS marker. The same fix applied to the two inline match sites (neg-test
+  late-reply, sample-service BLOCKED_CALL — the latter now requires
+  `LeaseRevoked` specifically).
+- **RB-01b** — `qemu_run::run_profile` fails any run whose serial log
+  contains `NEG:HARNESS:WRONG_ERROR`, `NEG:HARNESS:UNEXPECTED_OK`,
+  `TEST:FAIL`, `kernel panic`, or `panicked at`, even when every expected
+  marker matched.
+- **RB-02** — Gate 11 (`callsite-audit`) is genuinely wired into
+  `release-rehearsal` and blocking. (The v0.19.0 edit had silently no-opped;
+  the gate line now appears in rehearsal output.)
+- **RB-03** — `docs/src/releasing/v1-limitations.md` placeholder statement replaced
+  with the current per-category status, including the explicit non-gating of
+  store/upgrade.
+- **RB-04** — `cargo xtask provision-dev` implemented. Refuses without the
+  explicit `--allow-tofu-provision` flag (RFC-v0.17-001 ruling); with the
+  flag writes `provision/dev-trust-anchor.key` + `provision/PROVENANCE.toml`
+  (mechanism = "tofu-dev"). fjell-verifyd embeds the key at build time;
+  unprovisioned builds keep the legacy all-zero dev key and log a loud
+  startup warning — the silent default is eliminated.
+
+### High-priority (architect v0.19.0 §3)
+
+- **H-01** — CI negative-profile artifact paths fixed to
+  `tests/qemu/artifacts/${{ matrix.category }}/` (Option B).
+- **H-02** — `qemu-utils` added explicitly to all three CI QEMU jobs.
+- **H-03** — store/upgrade decision recorded (Option B): the profiles are
+  marker specifications with no emitting scenarios yet; they stay out of the
+  v1 gate, documented in v1-limitations, and a manual run fails honestly.
+- **H-04** — `verus-check --release-required` fails closed when the detected
+  or pinned Verus version cannot be established, not only on explicit
+  mismatch.
+- **H-05** — `rfcs/README.md` updated: RFC-v0.17-001 listed as Accepted with
+  the done/ link and ruling summary.
+
+### Medium-priority (architect v0.19.0 §4)
+
+- **M-01** — boot-control gate status normalized in `proof-gate-policy.md`
+  (tier 2 / pilot-required / release_required = false / promotion scheduled).
+- **M-02** — callsite-audit documented as a *static heuristic guard* in the
+  policy and the Gate 11 label, with the recommended strengthening recorded.
+- **M-03** — every remaining silent setup-failure return in neg-test now
+  emits `NEG:HARNESS:SETUP_FAILED` plus a scenario-identifying line
+  (rights_denied, lease_revoked ×4, dma_zeroize ×2, ipc_blocked_recv,
+  svc_timeout ×2, svc_fault ×2).
+
+### Changed
+
+- neg-test scenario order: the two cross-service IPC protocol scenarios run
+  last, so a coordination stall can never shadow the policy/audit/svc
+  categories (defense in depth; with the kernel fixes the boot completes).
+
+### Validation
+
+All 9 negative categories PASS under fail-closed checking (capability 8,
+mmio 3, dma 3, audit 1, user-copy 2, policy 4, harness 1, ipc 3, svc 2 —
+27 real markers), all 4 QEMU smokes PASS, 566 host tests PASS, repro check
+PASS, `verus-check --all-pilot` 3× MACHINE-CHECKED-PASS with version match,
+and `release-rehearsal` reports ALL MECHANICAL GATES PASS including the new
+blocking Gate 11.
+
+[0.29.0]: https://github.com/nabbisen/fjell-os/blob/main/releases/0.29.0.md
+[0.28.0]: https://github.com/nabbisen/fjell-os/blob/main/releases/0.28.0.md
+[0.27.0]: https://github.com/nabbisen/fjell-os/blob/main/releases/0.27.0.md
+[0.26.0]: https://github.com/nabbisen/fjell-os/blob/main/releases/0.26.0.md
+[0.25.0]: https://github.com/nabbisen/fjell-os/blob/main/releases/0.25.0.md
+[0.24.0]: https://github.com/nabbisen/fjell-os/blob/main/releases/0.24.0.md
+[0.23.0]: https://github.com/nabbisen/fjell-os/blob/main/releases/0.23.0.md
+[0.22.0]: https://github.com/nabbisen/fjell-os/blob/main/releases/0.22.0.md
+[0.21.3]: https://github.com/nabbisen/fjell-os/blob/main/releases/0.21.3.md

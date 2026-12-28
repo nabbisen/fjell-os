@@ -47,6 +47,7 @@ mod boot_loop; // RFC-0.41-006 R5: boot to the M6 decision, many times
 mod callsite_audit;
 mod cargo_metadata; // RFC-0.29-001: derived bare-metal crate set for test-all/CI
 mod chain_head;
+mod changelog_retire; // RFC-0.57-004 (A3): `changelog retire`, the one way a CHANGELOG section leaves the file
 mod dev; // RFC v0.9-005 developer workflow
 mod dev_modes;
 mod disk_explain; // RFC-0.55-002 item B: a node's image, read and not touched
@@ -254,6 +255,7 @@ fn main() -> ExitCode {
         Some("release-rehearsal") => release_rehearsal::cmd_release_rehearsal(&args[1..]),
         Some("release-preflight") => release_preflight::cmd_release_preflight(&args[1..]),
         Some("release-notes") => release_preflight::cmd_release_notes(&args[1..]),
+        Some("changelog") => changelog_retire::cmd_changelog(&args[1..]),
         Some("schema") => schema::cmd_schema(&args[1..]),
         Some("test-all") => test_all::cmd_test_all(&args[1..]),
         Some("evidence") => evidence::cmd_evidence(&args[1..]),
@@ -329,6 +331,7 @@ Release:
   release-rehearsal              run v1.0 tag gates (RFC-v0.16-008)
   release-preflight <tag> [--dry-run] [--main <ref>]  judge a release tag before a GitHub Release is created from it (RFC-0.48-003)
   release-notes <version>        the Release body: that version's CHANGELOG section + a link to its release record (RFC-0.48-003)
+  changelog retire               move CHANGELOG.md's last version section, and its link, to its docs/src/history page (RFC-0.57-004)
   package-release
   trust-report [--dry-run]       RFC 061 §6 six-section trust report; `--verify [--require-published]` reads the committed report against the run summary it cites (RFC-0.56-002)
   evidence promote ...           promote a QEMU log, or with `--summary` a test-all run's summary.json, into tests/evidence/ (RFC-0.27-004, RFC-0.56-002)

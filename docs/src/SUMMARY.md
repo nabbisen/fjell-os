@@ -227,6 +227,10 @@
 
 *Engineering session records and the scopes of past milestones, kept for the record.*
 
+- [CHANGELOG — 0.4x](./history/changelog-0.4x.md)
+- [CHANGELOG — 0.3x](./history/changelog-0.3x.md)
+- [CHANGELOG — 0.2x](./history/changelog-0.2x.md)
+- [CHANGELOG — 0.1x](./history/changelog-0.1x.md)
 - [Session Handoff v0.9–v0.15](./history/handoff-v0.9-v0.15.md)
 - [Session Handoff v0.17–v0.18](./history/handoff-v0.17-v0.18.md)
 - [Session Handoff v0.19–v0.20](./history/handoff-v0.19-v0.20.md)

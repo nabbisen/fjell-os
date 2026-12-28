@@ -13,25 +13,6 @@ use std::process::ExitCode;
 
 const NAME: &str = "release-records";
 
-/// `(path, text)` of every `changelog-*.md` page directly under the history directory, sorted by path. The path is the repository-relative
-/// one (`docs/src/history/changelog-0.4x.md`), whatever `dir` is rooted at.
-pub fn read_history_pages(dir: &str) -> Option<Vec<(String, String)>> {
-    let rd = crate::read_dir_named(NAME, dir)?;
-    let mut out = Vec::new();
-    for e in rd.flatten() {
-        let n = e.file_name().to_string_lossy().to_string();
-        if n.starts_with("changelog-") && n.ends_with(".md") {
-            let text = crate::read_file(NAME, &e.path().to_string_lossy())?;
-            out.push((
-                format!("{}/{n}", fjell_consistency_check::changelog::HISTORY_DIR),
-                text,
-            ));
-        }
-    }
-    out.sort();
-    Some(out)
-}
-
 pub fn check() -> ExitCode {
     check_in(std::path::Path::new(""))
 }
@@ -71,9 +52,12 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
     }
     records.sort();
     // RFC-0.57-004: the history pages that hold retired CHANGELOG sections -- the one place `changelog::history_page` names for each version.
-    let Some(history) = read_history_pages(&at(fjell_consistency_check::changelog::HISTORY_DIR))
-    else {
-        return ExitCode::FAILURE;
+    let history = match fjell_consistency_check::changelog::read_history_pages(root) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("{NAME}: FAIL — {e}");
+            return ExitCode::FAILURE;
+        }
     };
     // 0.50 small item C: criterion 9 names two runs. Judged beside the structure checks and reported in the same line.
     let c9 = criterion9::evaluate(&records, CRITERION_9_EXEMPTIONS, Some(ws.as_str()));

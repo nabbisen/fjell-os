@@ -163,6 +163,26 @@ impl core::fmt::Display for Place {
     }
 }
 
+/// `(path, text)` of every `changelog-*.md` page directly under `<root>/docs/src/history`, sorted by path. The path is the repository-relative
+/// one (`docs/src/history/changelog-0.4x.md`). **The one reader of the pages** -- the subcheck, `release-records`, `release-notes` and
+/// `changelog retire` all read them here. A missing directory is an error, not an empty list: a tree without the pages cannot say its
+/// retired sections are in neither place by having none.
+pub fn read_history_pages(root: &std::path::Path) -> Result<Vec<(String, String)>, String> {
+    let dir = root.join(HISTORY_DIR);
+    let rd = std::fs::read_dir(&dir).map_err(|e| format!("cannot read {HISTORY_DIR}: {e}"))?;
+    let mut out = Vec::new();
+    for e in rd.flatten() {
+        let n = e.file_name().to_string_lossy().to_string();
+        if n.starts_with("changelog-") && n.ends_with(".md") {
+            let text = std::fs::read_to_string(e.path())
+                .map_err(|e| format!("cannot read {HISTORY_DIR}/{n}: {e}"))?;
+            out.push((format!("{HISTORY_DIR}/{n}"), text));
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
 /// Every version section in `changelog` and in the history `pages` (`(path, text)`), as `(version, place)`, in the order read.
 pub fn all_sections(changelog: &str, pages: &[(String, String)]) -> Vec<(String, Place)> {
     let mut out = Vec::new();
@@ -229,6 +249,25 @@ pub fn locate(
                 .join(", ")
         )),
     }
+}
+
+/// `[workspace.package] repository = "<url>"`, without a trailing slash -- read the way `release_records::workspace_version` reads the same table.
+pub fn repository_url(cargo_toml: &str) -> Option<String> {
+    let mut in_table = false;
+    for line in cargo_toml.lines() {
+        let t = line.trim();
+        if t.starts_with('[') {
+            in_table = t == "[workspace.package]";
+            continue;
+        }
+        if in_table
+            && let Some(rest) = t.strip_prefix("repository")
+            && let Some(v) = rest.trim_start().strip_prefix('=')
+        {
+            return Some(v.trim().trim_matches('"').trim_end_matches('/').to_string());
+        }
+    }
+    None
 }
 
 // ── stage 3: every section's bracket is a link to its record ────────────────────────────────────────────────────────
@@ -470,6 +509,20 @@ fn judge_links(
             }
         }
     }
+    // newest first, on every page and in the file: the order the reader of a page expects, and the order retiring keeps
+    let keys: Vec<(&str, (u64, u64, u64))> = bs
+        .iter()
+        .filter_map(|b| b.version.as_deref())
+        .filter_map(|v| crate::release_records::version_key(v).map(|k| (v, k)))
+        .collect();
+    for w in keys.windows(2) {
+        if w[0].1 <= w[1].1 {
+            problems.push(format!(
+                "{file}: the section for {} comes before the section for {}: sections are newest first",
+                w[0].0, w[1].0
+            ));
+        }
+    }
     // a definition of a version this file has no section for is not a link anyone reads
     for d in &defs {
         if crate::release_records::is_bare_tag(&d.label)
@@ -532,6 +585,204 @@ pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
     } else {
         Err(problems)
     }
+}
+
+// ── stage 5: retiring the last section ───────────────────────────────────────────────────────────────────────────
+
+/// What `cargo xtask changelog retire` is going to do, computed before anything is written.
+#[derive(Debug, PartialEq, Eq)]
+pub struct RetirePlan {
+    pub version: String,
+    /// Repository-relative path of the destination page.
+    pub page: String,
+    /// The destination page as it must be after the first write.
+    pub new_page: String,
+    /// `CHANGELOG.md` as it must be after the second write.
+    pub new_changelog: String,
+    /// The moved text: the section from its heading to its last non-blank line.
+    pub moved: String,
+    /// The page did not exist and the command writes it: **the book's `SUMMARY.md` must list it** (the `summary-completeness` subcheck says so).
+    pub created: bool,
+    /// The destination already held this exact text (a re-run after an interruption between the two writes): only the second write remains.
+    pub finishing: bool,
+}
+
+/// The status header a history page starts with, written once when the command creates the page. It names no version (the page's name does), so
+/// it never has to be edited as sections arrive.
+pub fn page_header(page: &str) -> String {
+    let era = page
+        .rsplit('/')
+        .next()
+        .and_then(|f| f.strip_prefix("changelog-"))
+        .and_then(|f| f.strip_suffix(".md"))
+        .unwrap_or("");
+    format!(
+        "# CHANGELOG — {era}\n\n**Status:** Historical — the CHANGELOG sections of the {era} releases, retired from `CHANGELOG.md` when they left its window \
+         (`docs/src/releasing/v0-release-cycle.md`). Kept for the record, newest first, word for word as they were. A version that has a release record \
+         links to it; a version with no release record has no link here.\n\n---\n\n"
+    )
+}
+
+fn trim_blank_end(s: &str) -> &str {
+    s.trim_end_matches(['\n', '\r'])
+}
+
+/// **Plan the retirement of the last version section** (A3). The section to retire is always the last one in the file. `Err` says exactly what
+/// was found when the move cannot be made: nothing beyond the window, a destination that already holds that version with *different* text,
+/// a destination whose sections are newer than this one, a text that would change.
+pub fn plan_retire(
+    changelog: &str,
+    page: Option<&str>,
+    has_record: &dyn Fn(&str) -> bool,
+    repo_url: &str,
+    window: usize,
+) -> Result<RetirePlan, String> {
+    let bs = blocks(changelog);
+    let versions: Vec<&Block> = bs.iter().filter(|b| b.version.is_some()).collect();
+    if versions.len() <= window {
+        return Err(format!(
+            "nothing to retire: CHANGELOG.md holds {} version sections and the window is {window}",
+            versions.len()
+        ));
+    }
+    let last = versions[versions.len() - 1];
+    let v = last.version.clone().expect("filtered on it");
+    let page_path = history_page(&v).ok_or_else(|| format!("`{v}` has no history page"))?;
+    let section = &changelog[last.start..last.end];
+    let moved = trim_blank_end(section).to_string();
+    let target = expected_target(
+        &v,
+        &Place::History(page_path.clone()),
+        has_record(&v),
+        repo_url,
+    );
+    let definition = target.as_ref().map(|t| format!("[{v}]: {t}\n"));
+
+    // ── the destination ──
+    let mut finishing = false;
+    let new_page = match page {
+        Some(p) => {
+            let pbs = blocks(p);
+            let there: Vec<&Block> = pbs
+                .iter()
+                .filter(|b| b.version.as_deref() == Some(v.as_str()))
+                .collect();
+            if let Some(b) = there.first() {
+                let held = trim_blank_end(&p[b.start..b.end]);
+                if there.len() > 1 || held != moved {
+                    return Err(format!(
+                        "refused: {page_path} already holds `## [{v}] — ` and its text is not the text in CHANGELOG.md ({} bytes there, {} here){}; nothing was written",
+                        held.len(),
+                        moved.len(),
+                        if there.len() > 1 {
+                            format!(", and it holds it {} times", there.len())
+                        } else {
+                            String::new()
+                        }
+                    ));
+                }
+                if let Some(want) = &target
+                    && !definitions(p)
+                        .iter()
+                        .any(|d| d.label == v && &d.target == want)
+                {
+                    return Err(format!(
+                        "refused: {page_path} already holds the section for {v} but not its definition `[{v}]: {want}`; nothing was written -- add it, or remove the section from the page and run again"
+                    ));
+                }
+                finishing = true;
+                p.to_string()
+            } else {
+                let newest = pbs
+                    .iter()
+                    .filter_map(|b| b.version.as_deref())
+                    .filter_map(|x| crate::release_records::version_key(x).map(|k| (x, k)))
+                    .max_by_key(|(_, k)| *k);
+                let mine = crate::release_records::version_key(&v);
+                if let (Some((x, k)), Some(mine)) = (newest, mine)
+                    && k > mine
+                {
+                    return Err(format!(
+                        "refused: {page_path} holds the section for {x}, newer than {v}: the section to retire is the last in CHANGELOG.md and goes on top; nothing was written"
+                    ));
+                }
+                let first = pbs.iter().find(|b| b.version.is_some());
+                let mut out = p.to_string();
+                // the definition first (it is later in the file), then the section
+                if let Some(def) = &definition {
+                    let at = definitions(&out).first().map(|d| d.at);
+                    match at {
+                        Some(at) => out.insert_str(at, def),
+                        None => {
+                            if !out.ends_with('\n') {
+                                out.push('\n');
+                            }
+                            out.push('\n');
+                            out.push_str(def);
+                        }
+                    }
+                }
+                let block = format!("{moved}\n\n");
+                match first {
+                    Some(b) => out.insert_str(b.start, &block),
+                    None => {
+                        // no version section yet: after the header; before the foot if there is one
+                        let at = definitions(&out).first().map(|d| d.at).unwrap_or(out.len());
+                        let (head, tail) = out.split_at(at);
+                        out = format!(
+                            "{}\n\n{moved}\n{}{tail}",
+                            trim_blank_end(head),
+                            if tail.is_empty() { "" } else { "\n" }
+                        );
+                    }
+                }
+                out
+            }
+        }
+        None => {
+            let mut out = page_header(&page_path);
+            out.push_str(&moved);
+            out.push('\n');
+            if let Some(def) = &definition {
+                out.push('\n');
+                out.push_str(def);
+            }
+            out
+        }
+    };
+
+    // ── the source, shortened by exactly the section and its definition ──
+    let mut new_changelog = changelog.to_string();
+    let defs = definitions(changelog);
+    let mut removed = last.end - last.start;
+    let mut def_range = None;
+    for d in defs.iter().filter(|d| d.label == v) {
+        let end = changelog[d.at..]
+            .find('\n')
+            .map(|i| d.at + i + 1)
+            .unwrap_or(changelog.len());
+        def_range = Some((d.at, end));
+    }
+    if let Some((a, b)) = def_range {
+        new_changelog.replace_range(a..b, "");
+        removed += b - a;
+    }
+    new_changelog.replace_range(last.start..last.end, "");
+    if new_changelog.len() + removed != changelog.len() {
+        return Err(
+            "internal: the shortened file is not the old file minus the section and its definition"
+                .into(),
+        );
+    }
+    Ok(RetirePlan {
+        version: v,
+        page: page_path,
+        new_page,
+        new_changelog,
+        moved,
+        created: page.is_none(),
+        finishing,
+    })
 }
 
 #[cfg(test)]
@@ -959,6 +1210,159 @@ mod tests {
         assert!(
             e.iter()
                 .any(|p| p.contains("holds the section for 0.5.0, which is newer than 0.2.0")),
+            "{e:?}"
+        );
+    }
+
+    // ── stage 5 ──
+
+    const REPO: &str = "https://example.org/o/r";
+    fn big() -> String {
+        "# Changelog\n\nintro\n\n---\n\n## [0.3.0] — d — t\n\nbody three\n\n---\n\n## [0.2.0] — d — t\n\nbody two\n\n**bold**\n\n---\n\n## [0.1.0] — d — t\n\nbody one\n\n---\n\n\
+         ## Previous releases\n\nSee history.\n\n---\n\n[0.3.0]: releases/0.3.0.md\n[0.2.0]: releases/0.2.0.md\n[0.1.0]: releases/0.1.0.md\n"
+            .to_string()
+    }
+    fn all(_: &str) -> bool {
+        true
+    }
+    fn none_(_: &str) -> bool {
+        false
+    }
+
+    #[test]
+    fn retiring_moves_the_last_section_and_its_definition_and_takes_nothing_from_the_closing_matter()
+     {
+        let cl = big();
+        let p = plan_retire(&cl, None, &all, REPO, 2).unwrap();
+        assert_eq!(
+            (p.version.as_str(), p.page.as_str()),
+            ("0.1.0", "docs/src/history/changelog-0.0x.md")
+        );
+        assert_eq!(p.moved, "## [0.1.0] — d — t\n\nbody one\n\n---");
+        // the source is the old file minus exactly the section and its definition line
+        let expect = cl
+            .replace("## [0.1.0] — d — t\n\nbody one\n\n---\n\n", "")
+            .replace("[0.1.0]: releases/0.1.0.md\n", "");
+        assert_eq!(p.new_changelog, expect);
+        assert!(
+            p.new_changelog
+                .contains("## Previous releases\n\nSee history.\n\n---\n")
+        );
+        // the page: header, the text byte for byte, an absolute definition
+        assert!(
+            p.new_page
+                .starts_with("# CHANGELOG — 0.0x\n\n**Status:** Historical")
+        );
+        assert!(
+            p.new_page
+                .contains("\n## [0.1.0] — d — t\n\nbody one\n\n---\n")
+        );
+        assert!(
+            p.new_page
+                .ends_with("\n[0.1.0]: https://example.org/o/r/blob/main/releases/0.1.0.md\n")
+        );
+        // and what it makes is what the gate accepts
+        let page = (p.page.clone(), p.new_page.clone());
+        let c = cycle(2);
+        let r = evaluate(&Inputs {
+            changelog: &p.new_changelog,
+            history: &[page],
+            records: &recs(&["0.3.0", "0.2.0", "0.1.0"]),
+            repo_url: REPO,
+            cycle: &c,
+        });
+        assert!(r.is_ok(), "{r:?}");
+    }
+
+    #[test]
+    fn a_version_with_no_record_is_moved_without_a_definition() {
+        let cl = big().replace("[0.1.0]: releases/0.1.0.md\n", "");
+        let p = plan_retire(&cl, None, &none_, REPO, 2).unwrap();
+        assert!(!p.new_page.contains("[0.1.0]:"));
+        assert!(p.new_page.ends_with("body one\n\n---\n"));
+        assert_eq!(
+            p.new_changelog,
+            cl.replace("## [0.1.0] — d — t\n\nbody one\n\n---\n\n", "")
+        );
+    }
+
+    #[test]
+    fn the_next_section_goes_on_top_of_the_page_with_its_definition_on_top_of_the_foot() {
+        let first = plan_retire(&big(), None, &all, REPO, 2).unwrap();
+        let second =
+            plan_retire(&first.new_changelog, Some(&first.new_page), &all, REPO, 1).unwrap();
+        assert_eq!(second.version, "0.2.0");
+        let i2 = second.new_page.find("## [0.2.0]").unwrap();
+        let i1 = second.new_page.find("## [0.1.0]").unwrap();
+        assert!(i2 < i1, "newest first");
+        let d2 = second.new_page.find("[0.2.0]: https").unwrap();
+        let d1 = second.new_page.find("[0.1.0]: https").unwrap();
+        assert!(i1 < d2 && d2 < d1, "definitions at the foot, newest first");
+        assert!(second.moved.contains("body two\n\n**bold**"));
+        let c = cycle(1);
+        let r = evaluate(&Inputs {
+            changelog: &second.new_changelog,
+            history: &[(second.page.clone(), second.new_page.clone())],
+            records: &recs(&["0.3.0", "0.2.0", "0.1.0"]),
+            repo_url: REPO,
+            cycle: &c,
+        });
+        assert!(r.is_ok(), "{r:?}");
+    }
+
+    #[test]
+    fn it_refuses_when_the_destination_holds_that_version_with_different_text() {
+        let first = plan_retire(&big(), None, &all, REPO, 2).unwrap();
+        let altered = first.new_page.replace("body one", "body 0ne");
+        let e = plan_retire(&big(), Some(&altered), &all, REPO, 2).unwrap_err();
+        assert!(
+            e.contains("already holds `## [0.1.0] — `") && e.contains("nothing was written"),
+            "{e}"
+        );
+    }
+
+    #[test]
+    fn a_re_run_after_an_interruption_between_the_two_writes_finishes_the_move() {
+        // the first write happened (the page holds the section), the second did not (the source still does)
+        let first = plan_retire(&big(), None, &all, REPO, 2).unwrap();
+        let again = plan_retire(&big(), Some(&first.new_page), &all, REPO, 2).unwrap();
+        assert!(again.finishing);
+        assert_eq!(
+            again.new_page, first.new_page,
+            "the page is not touched again"
+        );
+        assert_eq!(again.new_changelog, first.new_changelog);
+        // ... but a page that holds the text and not the definition is said so, not guessed at
+        let no_def = first.new_page.replace(
+            "[0.1.0]: https://example.org/o/r/blob/main/releases/0.1.0.md\n",
+            "",
+        );
+        let e = plan_retire(&big(), Some(&no_def), &all, REPO, 2).unwrap_err();
+        assert!(e.contains("but not its definition `[0.1.0]: https://example.org/o/r/blob/main/releases/0.1.0.md`"), "{e}");
+    }
+
+    #[test]
+    fn it_refuses_inside_the_window_and_when_the_page_has_newer_sections() {
+        let e = plan_retire(&big(), None, &all, REPO, 3).unwrap_err();
+        assert!(
+            e.contains("nothing to retire") && e.contains("window is 3"),
+            "{e}"
+        );
+        let page = "# p\n\n## [0.9.0] — t\n\nx\n".to_string();
+        let e = plan_retire(&big(), Some(&page), &all, REPO, 2).unwrap_err();
+        assert!(
+            e.contains("holds the section for 0.9.0, newer than 0.1.0"),
+            "{e}"
+        );
+    }
+
+    #[test]
+    fn sections_out_of_order_on_a_page_or_in_the_file_are_red() {
+        let swapped = big().replacen("## [0.3.0]", "## [0.0.5]", 1);
+        let e = judge(&swapped, &[], &["0.3.0", "0.2.0", "0.1.0"]).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("the section for 0.0.5 comes before the section for 0.2.0")),
             "{e:?}"
         );
     }

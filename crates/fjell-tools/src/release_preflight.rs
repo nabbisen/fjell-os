@@ -229,8 +229,15 @@ pub fn decide_ci(lines: &[(String, String)]) -> Ci {
 
 /// The Release body: the CHANGELOG section for exactly `version`, then one line linking the release record **at the tag**.
 /// The record is linked, not copied: two drifting copies of one fact is the E-114 family.
-pub fn release_notes(changelog: &str, version: &str, repo: &str) -> Result<String, String> {
-    let section = extract_changelog_section(changelog, version)?;
+///
+/// The section is found by the one lookup (RFC-0.57-004): in `CHANGELOG.md`, or on the history page its version belongs on once it has been retired.
+pub fn release_notes(
+    changelog: &str,
+    history: &[(String, String)],
+    version: &str,
+    repo: &str,
+) -> Result<String, String> {
+    let (_, section) = fjell_consistency_check::changelog::locate(version, changelog, history)?;
     Ok(format!(
         "{section}\n\n---\n\nRelease record: https://github.com/{repo}/blob/{version}/releases/{version}.md\n"
     ))
@@ -561,7 +568,14 @@ pub fn cmd_release_notes(args: &[String]) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    match release_notes(&changelog, version, &repo) {
+    let history = match fjell_consistency_check::changelog::read_history_pages(Path::new(".")) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("release-notes: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match release_notes(&changelog, &history, version, &repo) {
         Ok(n) => {
             print!("{n}");
             ExitCode::SUCCESS
@@ -833,23 +847,24 @@ mod tests {
     #[test]
     fn the_notes_are_the_sections_text_and_a_link_to_the_record_at_the_tag() {
         let cl = "## [0.48.0] — d — s\n\nWhat shipped.\n\n## [0.47.0] — d — s\n\nOld.\n";
-        let n = release_notes(cl, "0.48.0", "o/r").unwrap();
+        let n = release_notes(cl, &[], "0.48.0", "o/r").unwrap();
         assert!(n.starts_with("What shipped.\n"), "{n}");
         assert!(n.contains("https://github.com/o/r/blob/0.48.0/releases/0.48.0.md"));
         assert!(!n.contains("Old."), "only that version's section");
-        assert!(release_notes(cl, "0.49.0", "o/r").is_err());
+        assert!(release_notes(cl, &[], "0.49.0", "o/r").is_err());
     }
 
     #[test]
     fn the_real_changelog_yields_notes_for_every_record_from_the_floor() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let cl = std::fs::read_to_string(root.join("CHANGELOG.md")).unwrap();
+        let history = fjell_consistency_check::changelog::read_history_pages(&root).unwrap();
         let mut n = 0;
         for e in std::fs::read_dir(root.join("releases")).unwrap().flatten() {
             let name = e.file_name().to_string_lossy().to_string();
             if let Some(v) = name.strip_suffix(".md") {
                 if is_bare_tag(v) {
-                    let notes = release_notes(&cl, v, "o/r");
+                    let notes = release_notes(&cl, &history, v, "o/r");
                     assert!(notes.is_ok(), "{v}: {notes:?}");
                     n += 1;
                 }

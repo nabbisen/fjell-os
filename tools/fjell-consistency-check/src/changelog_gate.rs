@@ -10,25 +10,6 @@ pub fn check() -> ExitCode {
     check_in(std::path::Path::new("."))
 }
 
-/// `[workspace.package] repository = "<url>"`, without a trailing slash -- read the way `release_records::workspace_version` reads the same table.
-pub fn repository_url(cargo_toml: &str) -> Option<String> {
-    let mut in_table = false;
-    for line in cargo_toml.lines() {
-        let t = line.trim();
-        if t.starts_with('[') {
-            in_table = t == "[workspace.package]";
-            continue;
-        }
-        if in_table
-            && let Some(rest) = t.strip_prefix("repository")
-            && let Some(v) = rest.trim_start().strip_prefix('=')
-        {
-            return Some(v.trim().trim_matches('"').trim_end_matches('/').to_string());
-        }
-    }
-    None
-}
-
 pub fn check_in(root: &std::path::Path) -> ExitCode {
     let at = |p: &str| root.join(p).to_string_lossy().to_string();
     let Some(changelog) = crate::read_file(NAME, &at("CHANGELOG.md")) else {
@@ -37,14 +18,16 @@ pub fn check_in(root: &std::path::Path) -> ExitCode {
     let Some(cargo) = crate::read_file(NAME, &at("Cargo.toml")) else {
         return ExitCode::FAILURE;
     };
-    let Some(repo_url) = repository_url(&cargo) else {
+    let Some(repo_url) = fjell_consistency_check::changelog::repository_url(&cargo) else {
         eprintln!("{NAME}: FAIL — Cargo.toml has no [workspace.package] repository = \"...\"");
         return ExitCode::FAILURE;
     };
-    let Some(history) = crate::release_records_gate::read_history_pages(&at(
-        fjell_consistency_check::changelog::HISTORY_DIR,
-    )) else {
-        return ExitCode::FAILURE;
+    let history = match fjell_consistency_check::changelog::read_history_pages(root) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("{NAME}: FAIL — {e}");
+            return ExitCode::FAILURE;
+        }
     };
     let Some(rd) = crate::read_dir_named(NAME, &at("releases")) else {
         return ExitCode::FAILURE;
