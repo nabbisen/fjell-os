@@ -42,28 +42,32 @@ that resolves is not a row that is still true.
 
 So the project does two things instead, and says how far they reach.
 
-**1. A verdict for every page.** [Page verdicts](./page-verdicts.md) lists every page under `docs/src/` with one of two verdicts and the
+**1. A verdict for every page.** [Page verdicts](./page-verdicts.md) lists every page under `docs/src/` with one of three verdicts and the
 reason for it:
 
 - **claim-bearing**: the page says how a mechanism behaves, or states a figure about the tree, a name, a path or a command. It is read
   against the code, a test or a command that was run.
-- **not**: the page is a record of its moment, an index, a template or a glossary, and states no behaviour of its own. Such a page is
-  read for its pointers only.
+- **record**: the page records a moment: a review, an audit, a drill, release notes, a superseded decision. It says so **on its own
+  page**, in a `**Status:**` line near the top, and is read for its pointers only.
+- **index or template**: the page only points elsewhere, or holds placeholders, and states no behaviour.
 
-The population is read from the tree; the verdict is a reader's judgement. **That is the bound of this pass: a page wrongly called
-*not* is dropped silently and looks the same as one that was read.** A page wrongly called *claim-bearing* costs reading time and
-nothing else, so the exclusions are the part that gets a second reader.
+So every page is either read against the tree, or tells its reader that it was not, or states nothing.
+
+The population is read from the tree; the verdict is a reader's judgement. **That is the bound of this pass: a page wrongly set aside is
+dropped silently and looks the same as one that was read**, and the record's own status line is what lets a reader see it was not. A page
+wrongly called *claim-bearing* costs reading time and nothing else, so the set-aside rows are the part that gets a second reader.
 
 **2. A stamp on every claim-bearing page.** A claim-bearing page carries one line,
 
     **Read against the tree at:** <milestone>
 
-meaning that someone compared its statements with the tree of that milestone. The `page-stamps` subcheck holds that the line is present
-on every claim-bearing page, once, with a version in it, and absent from every page that is not; that every page has exactly one
-verdict and every verdict a page; and it prints how many claim-bearing pages were last read before the newest release, and which is
-the oldest. **It reads a date. It does not judge whether the page beneath the date is true**, and a stamp can be present on a page
-that is wrong. What it closes is the unknown: the difference between *nobody can tell when this was last true* and *this was read at
-that milestone*.
+meaning that someone compared its statements with the tree of that milestone, written `MAJOR.MINOR` and not later than the milestone that
+follows the newest release. The `page-stamps` subcheck holds that the line is present on every claim-bearing page, once, in that form,
+and absent from every other page; that every record carries its status line, by the same rule `historical-status-lines` applies to
+`history/` and `adr/superseded/`; that every page has exactly one verdict and every verdict a page; and it prints how many claim-bearing
+pages were last read before the newest release, and which is the oldest. **It reads a date. It does not judge whether the page beneath
+the date is true**, and a stamp can be present on a page that is wrong. What it closes is the unknown: the difference between *nobody can
+tell when this was last true* and *this was read at that milestone*.
 
 ## What this does not do
 
