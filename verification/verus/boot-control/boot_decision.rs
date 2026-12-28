@@ -32,6 +32,8 @@
 //   A1. Validity (magic + CRC) is already established by `decode`; the CRC and byte layout are out of scope (property tests cover them).
 //   A2. A write that is stopped leaves the mirror as it was; a write that is torn leaves it **damaged** (a torn sector fails its checksum).
 //       A write that completes leaves a block at the new generation.
+//       A device that reports a half-written sector as **unreadable** is outside this: the good copy is still not touched, but the next
+//       boot then finds an unread copy, may not write over it (3), and records nothing until someone deals with it.
 //   A3. **A write that lands late is outside this model.** A write the device refused, and that reaches the disk afterwards, is a fourth fate
 //       the model does not have; the code tolerates it (`write_back.rs`, "late-write tolerance") and a host test holds that
 //       (`a_refused_write_that_lands_late_is_overtaken_by_the_next_write_back`), and this proof does not.

@@ -45,11 +45,11 @@ enum Order {
 }
 use Order::{AHigher, ALower, Equal};
 
-/// **The specification, as a table** (`proof: select`, RFC-0.57-006 D2). A row is `(A, B, answer when the generations are ALower,
+/// **The specification, as a table** (`decide` in the proof, RFC-0.57-006 D2). A row is `(A, B, answer when the generations are ALower,
 /// Equal, AHigher)`. Where one side is not a block the generations do not matter, so the three answers are the same.
 ///
-/// * Create only when both are damaged: the 4th row is the only one with `Create`.
-/// * A lone block is used, whatever the other copy is: rows 2, 3, 5, 9, 13 and 14.
+/// * Create only when both are damaged: the 6th row is the only one with `Create`.
+/// * A lone block is used, whatever the other copy is: rows 2, 3, 4, 5, 9 and 13.
 /// * Between two blocks the higher generation wins and A wins a tie: row 1.
 /// * Every other pair is `WriteNothing`: a foreign or unreadable copy is not nothing.
 const SPECIFICATION: [(Kind, Kind, [Answer; 3]); 16] = [
@@ -309,7 +309,7 @@ fn the_write_permission_of_a_copy_that_gave_no_block_is_the_specifications() {
 
 #[test]
 fn the_decision_is_total_over_the_matrix() {
-    // BCB-VERUS-005: every combination yields one defined answer, without panicking -- the loops above ran each; this one names it.
+    // BCB-VERUS-007: every combination yields one defined answer, without panicking -- the loops above ran each; this one names it.
     let kinds = [Block, Damaged, Foreign, Unreadable];
     for ka in kinds {
         for kb in kinds {
