@@ -79,7 +79,7 @@ pub struct DiagnosticBundle {
     /// bytes and know whether they are a hash or a literal, so this does not say
     /// how many events are "real". `measurement_event_count` minus this is the
     /// number of events whose digest a service supplied; what those digests are
-    /// is not knowable here (today they are `init`'s literal `0xAB` -- E-095). A
+    /// is not knowable here (today no service appends one: RFC-0.57-007 A2 removed `init`'s three `0xAB` placeholders, E-095). A
     /// reader who treats this field as "how much of the chain is trustworthy"
     /// has read more into it than it says. Zero when the head is unavailable.
     pub measurement_events_kernel_digested: u32,

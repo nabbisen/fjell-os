@@ -351,6 +351,9 @@ pub const FORBIDDEN_EVERYWHERE: &[&str] = &[
     "M8: candidate bundle rejected as stale",
     "M8: recovery target entered",
     "M8: last confirmed slot A preserved",
+    // RFC-0.57-007 A2: the three verification events `init` appended with a literal, and the line that said so.
+    "M8: verification results appended",
+    "M8: verification-result placeholder append FAILED",
     "upgraded: boot confirmation simulated",
     // what the presentations were told
     "Verified boot status",

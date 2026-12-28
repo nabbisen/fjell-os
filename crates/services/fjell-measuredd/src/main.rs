@@ -236,10 +236,9 @@ pub extern "C" fn service_main() -> ! {
         let [w0, w1, w2, w3] = req.w;
         let tag = req.tag & 0xFFFF;
         match tag {
-            // The three verification-result events. Their subject digests are
-            // placeholders `init` sends as literals, and only 16 of the 32 bytes
-            // travel (see `proto::APPEND_EVENT`): RFC-0.38-001 R7 leaves them
-            // disclosed as such rather than pretending they measure anything.
+            // An event appended by message: the appender supplies the subject digest, of which only 16 of the 32 bytes travel (see `proto::APPEND_EVENT`).
+            // RFC-0.57-007 A2 (E-095): the three verification kinds (release, rootfs, policy bundle) are refused from every appender but `verifyd` -- `init` used
+            // to send them with a literal `0xAB`, and a chain must not record a verification that did not happen. No service appends them today.
             //
             // RFC-0.39-001 (E-096): the SOURCE is not read from the request. It
             // is derived from the kernel-attested sender, and a request that

@@ -23,38 +23,39 @@
 #
 # What this does NOT show, and the limitations page says: only the service
 # images are measured (not the kernel's own image, configuration or runtime
-# state); and three of the chain's four recorded events are still placeholders
-# (RFC-0.38-001 R7). The attestation record is asserted separately, below
-# (RFC-0.40-001).
+# state); and the chain holds ONE event. It held four until RFC-0.57-007 A2 (E-095):
+# three more -- release, rootfs and policy bundle "verified" -- were appended by `init`
+# with the literal `0xAB`, recording verifications that did not happen. They are
+# gone, and `measuredd` refuses those kinds from `init`. The attestation record is
+# asserted separately, below (RFC-0.40-001).
 
 name                    = "measurement"
 timeout_secs            = 60
 expected_markers = [
   "M8: boot evidence imported",
-  "M8: verification results appended",
   "M8: measurement chain ready",
   "measuredd: event seq=1 kind=1 source=1 subject=1",
-  "measuredd: event seq=2 kind=2 source=13 subject=2",
-  "measuredd: event seq=3 kind=3 source=13 subject=3",
-  "measuredd: event seq=4 kind=4 source=13 subject=4",
   "attestd: record verified_flags=0",
   "attestd: record availability kernel_digest=0 release_digest=0 rootfs_digest=0 policy_digest=0 snapshot_digest=0 measurement=1",
   "attestd: record availability keyring_epochs=0 snapshot_id_and_reason=0 health_status=0 last_advance_source=0 freshness_key_epoch=0",
-  "attestd: record measurement head_seq=4 included=1..4",
+  "attestd: record measurement head_seq=1 included=1..1",
   "attestd: record rollback counter_supported=1 counter_value=1",
 ]
 # RFC-0.39-001 R5: what the chain RECORDED for each event, read back out of the
 # stored event (`measuredd: event seq=N kind=K source=S subject=J`, wire values).
-# Seq 1 is the image-set digest, produced by the kernel (source 1 = Kernel). Seq
-# 2-4 are the three placeholder verification results, which `init` invented, so
-# the producer is `Init` (source 13); they used to be recorded as source 2
-# (Verifyd), a service that had no part in them (E-096).
+# Seq 1 is the image-set digest, produced by the kernel (source 1 = Kernel). It is the
+# only event: seq 2-4 were three placeholder verification results `init` invented
+# (recorded as source 13, `Init`, after E-096 stopped them being recorded as `Verifyd`),
+# and RFC-0.57-007 A2 removed them.
 once_markers = [
   "measuredd: image-set digest ",
   "measuredd: event seq=1 kind=1 source=1 subject=1",
-  "measuredd: event seq=2 kind=2 source=13 subject=2",
-  "measuredd: event seq=3 kind=3 source=13 subject=3",
-  "measuredd: event seq=4 kind=4 source=13 subject=4",
+]
+# RFC-0.57-007 A2, criterion 10: the chain holds one event, and none of the three the old image appended is in the log. `expect_absent` is a
+# substring over every console line.
+expect_absent = [
+  "measuredd: event seq=2",
+  "M8: verification results appended",
 ]
 expect_image_set_digest = [
   "images, digest sha256:",
@@ -67,9 +68,9 @@ expect_image_set_digest = [
 # with a measurement section of `head_seq: 1` and chain digest `0x55..`. Now:
 #   * `verified_flags=0`  -- none of the three verifications happened;
 #   * every digest nothing computes is `=0` (unavailable), zero beside its flag;
-#   * the measurement section is the REAL chain: `head_seq=4 included=1..4` and a
+#   * the measurement section is the REAL chain: `head_seq=1 included=1..1` and a
 #     chain digest EQUAL to the head the host derives independently
-#     (`expect_chain_head`; not merely non-zero).
+#     (`expect_chain_head`; not merely non-zero) -- one event since RFC-0.57-007 A2.
 #   * `rollback counter_supported=1 counter_value=1` -- fix-forward 0.40: the pair
 #     says whether `attestd`'s own `read_anti_rollback_counter()` SUCCEEDED and
 #     what it RETURNED. The development provider starts at 1; the record used to

@@ -92,13 +92,17 @@ fn word(kind: u8, source: u8, subject: u8) -> usize {
 
 #[test]
 fn a_mapped_sender_records_itself() {
+    // A kind that says nothing about a verification: every mapped sender is recorded as itself.
     for (id, src) in MAPPED {
         assert_eq!(
-            decode_append_word(id.0, word(2, 0, 2)),
+            decode_append_word(
+                id.0,
+                word(MeasurementKind::BootEvidenceImported as u8, 0, 1)
+            ),
             Ok((
-                MeasurementKind::ReleaseManifestVerified,
+                MeasurementKind::BootEvidenceImported,
                 *src,
-                MeasurementSubject::ReleaseManifest
+                MeasurementSubject::BootEvidence
             ))
         );
     }
@@ -106,16 +110,61 @@ fn a_mapped_sender_records_itself() {
 
 #[test]
 fn init_records_as_init_not_verifyd() {
-    // The E-096 defect, as a regression: the three verification placeholders
-    // were sent declaring source 2 and the chain believed it.
-    for (k, s) in [(2u8, 2u8), (3, 3), (4, 4)] {
-        let (_, src, _) = decode_append_word(ImageId::INIT.0, word(k, 0, s)).unwrap();
-        assert_eq!(src, MeasurementSource::Init);
-    }
+    // The E-096 defect, as a regression: a sender's own word never changes who it is recorded as.
+    let (_, src, _) = decode_append_word(ImageId::INIT.0, word(1, 0, 1)).unwrap();
+    assert_eq!(src, MeasurementSource::Init);
     assert_eq!(
-        decode_append_word(ImageId::INIT.0, word(2, 2, 2)),
+        decode_append_word(ImageId::INIT.0, word(1, 2, 1)),
         Err(MeasurementError::InvalidSource)
     );
+}
+
+/// RFC-0.57-007 A2, acceptance criterion 11: `init` cannot append a verification, whatever the subject, and neither can any other service but `verifyd`.
+#[test]
+fn only_the_verifying_service_may_append_a_verification() {
+    let verifications = [
+        (MeasurementKind::ReleaseManifestVerified, 2u8),
+        (MeasurementKind::RootfsManifestVerified, 3),
+        (MeasurementKind::PolicyBundleVerified, 4),
+    ];
+    for (kind, subject) in verifications {
+        assert!(records_a_verification(kind));
+        // init, the sender that did it with a literal, is refused.
+        assert_eq!(
+            decode_append_word(ImageId::INIT.0, word(kind as u8, 0, subject)),
+            Err(MeasurementError::PermissionDenied),
+            "{kind:?} from init"
+        );
+        // Every image id but verifyd, mapped or not.
+        for id in 0..=u16::MAX {
+            if id == ImageId::VERIFYD.0 {
+                continue;
+            }
+            assert_eq!(
+                decode_append_word(id, word(kind as u8, 0, subject)),
+                Err(MeasurementError::PermissionDenied),
+                "{kind:?} from image id {id}"
+            );
+        }
+        // The service that verifies is let through, and is recorded as itself.
+        assert_eq!(
+            decode_append_word(ImageId::VERIFYD.0, word(kind as u8, 0, subject))
+                .map(|(k, s, _)| (k, s)),
+            Ok((kind, MeasurementSource::Verifyd))
+        );
+    }
+}
+
+/// The rule is about the three kinds and no others: every other kind from `init` is still recorded.
+#[test]
+fn no_other_kind_is_caught_by_the_verification_rule() {
+    for b in 0..=u8::MAX {
+        let Some(kind) = MeasurementKind::from_u8(b) else {
+            continue;
+        };
+        let want = matches!(b, 2..=4);
+        assert_eq!(records_a_verification(kind), want, "{kind:?} ({b})");
+    }
 }
 
 #[test]

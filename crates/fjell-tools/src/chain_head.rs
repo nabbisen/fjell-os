@@ -20,22 +20,17 @@
 //!
 //! # What a boot appends
 //!
-//! Four events, in this order (RFC-0.38-001, RFC-0.39-001):
+//! **One event** (RFC-0.57-007 A2; before it, four):
 //!
 //! | seq | kind | source | subject | digest |
 //! |---|---|---|---|---|
 //! | 1 | `BootEvidenceImported` (1) | `Kernel` (1) | `BootEvidence` (1) | the image-set digest ([`crate::image_set`]) |
-//! | 2 | `ReleaseManifestVerified` (2) | `Init` (13) | `ReleaseManifest` (2) | placeholder |
-//! | 3 | `RootfsManifestVerified` (3) | `Init` (13) | `RootfsManifest` (3) | placeholder |
-//! | 4 | `PolicyBundleVerified` (4) | `Init` (13) | `PolicyBundle` (4) | placeholder |
 //!
-//! The placeholder digest is `init`'s literal `0xAB` in the first word and zeros
-//! after it: `APPEND_EVENT` carries 16 of a digest's 32 bytes (E-095).
+//! Three more used to follow -- `ReleaseManifestVerified` (2), `RootfsManifestVerified` (3) and `PolicyBundleVerified` (4), from `Init` (13), each with
+//! `init`'s literal `0xAB` as its digest. Nothing verified a release, a rootfs or a policy bundle, so the chain recorded three verifications that did not
+//! happen (E-095, E-180). They are gone, and `measuredd` refuses those kinds from `init`. The kinds still exist in the format; none is appended.
 //!
-//! The table above **is a statement that three of the four are placeholders**.
-//! This module deliberately does not hide that: if those events ever become real,
-//! this oracle must change with them, and a tier that still passes would mean it
-//! did not.
+//! **If a verification is ever real, this oracle must change with it**, and a tier that still passes would mean it did not.
 
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -57,14 +52,6 @@ fn unhex32(s: &str) -> Result<[u8; 32], String> {
             .map_err(|e| format!("not hex at byte {i}: {e}"))?;
     }
     Ok(out)
-}
-
-/// `init`'s placeholder subject digest: the first word `0xAB`, little-endian, the
-/// second word zero, and 16 bytes that never travel.
-fn placeholder_digest() -> [u8; 32] {
-    let mut d = [0u8; 32];
-    d[0..8].copy_from_slice(&0xABu64.to_le_bytes());
-    d
 }
 
 /// One link of the chain: `SHA-256(domain || schema u16 LE || seq u64 LE || kind
@@ -90,17 +77,11 @@ fn link(
     Sha256::digest(&pre).into()
 }
 
-/// The chain head after the four events a boot appends, given the image-set
+/// The chain head after the one event a boot appends, given the image-set
 /// digest as 64 hex digits. Returns `(events, head as 64 lowercase hex digits)`.
 pub fn boot_chain_head_from(image_set_digest_hex: &str) -> Result<(u64, String), String> {
     let image_set = unhex32(image_set_digest_hex)?;
-    let ph = placeholder_digest();
-    let events: [(u8, u8, u8, [u8; 32]); 4] = [
-        (1, 1, 1, image_set),
-        (2, 13, 2, ph),
-        (3, 13, 3, ph),
-        (4, 13, 4, ph),
-    ];
+    let events: [(u8, u8, u8, [u8; 32]); 1] = [(1, 1, 1, image_set)];
     let mut prev = [0u8; 32];
     for (i, (kind, source, subject, digest)) in events.iter().enumerate() {
         prev = link(i as u64 + 1, *kind, *source, *subject, digest, &prev);

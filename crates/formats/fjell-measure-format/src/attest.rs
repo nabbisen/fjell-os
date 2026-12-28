@@ -14,7 +14,9 @@
 //! 1. an appender with no [`MeasurementSource`] -> [`MeasurementError::PermissionDenied`];
 //! 2. a non-zero declared `source` byte -> [`MeasurementError::InvalidSource`];
 //! 3. a `kind` byte naming no kind -> [`MeasurementError::InvalidKind`];
-//! 4. a `subject` byte naming no subject -> [`MeasurementError::InvalidSubject`].
+//! 4. a `subject` byte naming no subject -> [`MeasurementError::InvalidSubject`];
+//! 5. a **verification** kind ([`records_a_verification`]) from any appender but the service that verifies
+//!    ([`ImageId::VERIFYD`]) -> [`MeasurementError::PermissionDenied`] (RFC-0.57-007 A2).
 
 use crate::event::{MeasurementError, MeasurementKind, MeasurementSource, MeasurementSubject};
 use fjell_abi::service::ImageId;
@@ -66,6 +68,20 @@ pub fn require_init(image_id: u16) -> Result<(), MeasurementError> {
     }
 }
 
+/// Whether `kind` says *a verification took place* -- of a release manifest, a rootfs manifest or a policy bundle.
+///
+/// **A chain that records a verification must have had one** (RFC-0.57-007 A2, E-095). `init` used to append these three, from a literal `0xAB`,
+/// because the chain's shape had three more events in it; nothing verified anything. They may now be appended only by [`ImageId::VERIFYD`], the service
+/// whose job it is, and no service appends them today. A kind that names a verification and a sender that did none cannot be put together.
+pub fn records_a_verification(kind: MeasurementKind) -> bool {
+    matches!(
+        kind,
+        MeasurementKind::ReleaseManifestVerified
+            | MeasurementKind::RootfsManifestVerified
+            | MeasurementKind::PolicyBundleVerified
+    )
+}
+
 /// Decode an `APPEND_EVENT` request word
 /// (`kind << 24 | source << 16 | subject << 8 | flags`) sent by
 /// `sender_image_id`. Returns the kind, the **attested** source and the
@@ -85,6 +101,9 @@ pub fn decode_append_word(
         MeasurementKind::from_u8(((w0 >> 24) & 0xFF) as u8).ok_or(MeasurementError::InvalidKind)?;
     let subject = MeasurementSubject::from_u8(((w0 >> 8) & 0xFF) as u8)
         .ok_or(MeasurementError::InvalidSubject)?;
+    if records_a_verification(kind) && ImageId(sender_image_id) != ImageId::VERIFYD {
+        return Err(MeasurementError::PermissionDenied);
+    }
     Ok((kind, source, subject))
 }
 

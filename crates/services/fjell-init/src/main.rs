@@ -439,32 +439,6 @@ fn read_boot_info(ptr: usize) -> Option<fjell_abi::boot::BootInfo> {
     fjell_abi::boot::BootInfo::from_bytes(&raw).ok()
 }
 
-/// Append one **placeholder** verification-result event to `measuredd`'s chain
-/// and return the sequence number it was recorded at.
-///
-/// RFC-0.38-001 R7: these three events (release / rootfs / policy manifest
-/// "verified") record a literal `0xAB`, not a digest of anything — nothing in
-/// this tree verifies a release, a rootfs or a policy bundle yet, and the RFC's
-/// non-goals exclude doing so here. They are kept so the chain's shape does not
-/// change, and `v1-limitations.md` says that three of the chain's four recorded
-/// measurement kinds are placeholders.
-///
-/// RFC-0.39-001 (E-096): there is no `source` argument. `measuredd` records the
-/// kernel-attested sender -- here, `init` -- as the producer, which is true:
-/// `init` is what invented the literal. The wire word's source byte is reserved
-/// and must be zero, and a non-zero one is refused. These events used to be sent
-/// declaring `Verifyd`, which had no part in them.
-fn append_placeholder_event(measuredd_ep: usize, kind: u8, subj: u8) -> Option<u64> {
-    let kw = (kind as usize) << 24 | (subj as usize) << 8;
-    let (label, words) = sys_ipc_call4(
-        measuredd_ep as u32,
-        measuredd_proto::APPEND_EVENT,
-        [kw, 0xABu64 as usize, 0, 0],
-    )
-    .ok()?;
-    (label == measuredd_proto::APPEND_OK).then_some(words[0] as u64)
-}
-
 fn spawn(img: ImageId, label: &str) -> usize {
     spawn_or(img, label, |_| sys_exit(1))
 }
@@ -781,17 +755,8 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         sys_debug_writeln("M8: boot evidence imported");
     }
 
-    // 2. Append verification results (release, rootfs, policy) -- placeholders,
-    // see `append_placeholder_event`.
-    {
-        for (kind, subj) in [(2u8, 2u8), (3u8, 3u8), (4u8, 4u8)] {
-            if append_placeholder_event(measuredd_ep, kind, subj).is_none() {
-                sys_debug_writeln("M8: verification-result placeholder append FAILED");
-                ctx.stop(Reason::MeasurementNotRecorded);
-            }
-        }
-        sys_debug_writeln("M8: verification results appended");
-    }
+    // RFC-0.57-007 A2 (closes E-095): three more events were appended here -- release, rootfs and policy bundle "verified" -- each with the literal `0xAB` as
+    // its digest. Nothing verified any of them. The chain holds the one event that was measured, and `measuredd` refuses those kinds from `init`.
 
     // RFC-0.57-007 D5: the freshness checks that ran here were run on records `init` made up (`release-m8-dev`, `release-stale-00`); they tested library code.
     // `fjell-recovery-format`'s host tests hold the same cases (`valid_freshness`, `expired_rejected`, `generation_rollback_rejected`).

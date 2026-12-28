@@ -5,60 +5,75 @@ use fjell_measure_format::{
 
 const SET: &str = "5ca1c2f9b3322797c51f9beebd987d5e1fc9ebef90e9c1ce6243d5c1b116705f";
 
-/// The in-tree implementation, run over the same four events. This is the
+/// The in-tree implementation, run over the one event a boot appends. This is the
 /// agreement test: the host oracle above shares no code with it.
-fn in_tree_head(image_set: [u8; 32], source_of_placeholders: MeasurementSource) -> [u8; 32] {
-    let mut ph = [0u8; 32];
-    ph[0..8].copy_from_slice(&0xABu64.to_le_bytes());
-    let rows = [
-        (
-            MeasurementKind::BootEvidenceImported,
-            MeasurementSource::Kernel,
-            MeasurementSubject::BootEvidence,
-            image_set,
-        ),
-        (
-            MeasurementKind::ReleaseManifestVerified,
-            source_of_placeholders,
-            MeasurementSubject::ReleaseManifest,
-            ph,
-        ),
-        (
-            MeasurementKind::RootfsManifestVerified,
-            source_of_placeholders,
-            MeasurementSubject::RootfsManifest,
-            ph,
-        ),
-        (
-            MeasurementKind::PolicyBundleVerified,
-            source_of_placeholders,
-            MeasurementSubject::PolicyBundle,
-            ph,
-        ),
-    ];
-    let mut prev = Digest32([0u8; 32]);
-    for (i, (k, s, j, d)) in rows.into_iter().enumerate() {
-        let ev = MeasurementEvent::new(i as u64 + 1, 0, k, s, j, Digest32(d), None, prev);
-        prev = ev.chain_digest;
-    }
-    prev.0
+fn in_tree_head(image_set: [u8; 32]) -> [u8; 32] {
+    let ev = MeasurementEvent::new(
+        1,
+        0,
+        MeasurementKind::BootEvidenceImported,
+        MeasurementSource::Kernel,
+        MeasurementSubject::BootEvidence,
+        Digest32(image_set),
+        None,
+        Digest32([0u8; 32]),
+    );
+    ev.chain_digest.0
 }
 
 #[test]
 fn the_host_head_agrees_with_the_in_tree_chain() {
     let (events, head) = boot_chain_head_from(SET).unwrap();
-    assert_eq!(events, 4);
+    assert_eq!(
+        events, 1,
+        "a boot records the image-set measurement and nothing else"
+    );
     let set = unhex32(SET).unwrap();
-    assert_eq!(head, hex(&in_tree_head(set, MeasurementSource::Init)));
+    assert_eq!(head, hex(&in_tree_head(set)));
 }
 
+/// RFC-0.57-007 A2: the head is NOT what it was with the three placeholders. A host oracle that still computed the four-event head would pass against the old
+/// image and fail against the new, so this holds the number: one event, and a head different from the four-event one.
 #[test]
-fn the_oracle_distinguishes_the_provenance_it_encodes() {
-    // The head changes with the placeholders' source. A tier built on this
-    // would therefore notice the old `Verifyd` label coming back.
-    let (_, head) = boot_chain_head_from(SET).unwrap();
+fn the_head_is_not_the_four_event_head() {
     let set = unhex32(SET).unwrap();
-    assert_ne!(head, hex(&in_tree_head(set, MeasurementSource::Verifyd)));
+    let mut ph = [0u8; 32];
+    ph[0..8].copy_from_slice(&0xABu64.to_le_bytes());
+    let mut prev = Digest32([0u8; 32]);
+    for (i, (k, s, j, d)) in [
+        (
+            MeasurementKind::BootEvidenceImported,
+            MeasurementSource::Kernel,
+            MeasurementSubject::BootEvidence,
+            set,
+        ),
+        (
+            MeasurementKind::ReleaseManifestVerified,
+            MeasurementSource::Init,
+            MeasurementSubject::ReleaseManifest,
+            ph,
+        ),
+        (
+            MeasurementKind::RootfsManifestVerified,
+            MeasurementSource::Init,
+            MeasurementSubject::RootfsManifest,
+            ph,
+        ),
+        (
+            MeasurementKind::PolicyBundleVerified,
+            MeasurementSource::Init,
+            MeasurementSubject::PolicyBundle,
+            ph,
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let ev = MeasurementEvent::new(i as u64 + 1, 0, k, s, j, Digest32(d), None, prev);
+        prev = ev.chain_digest;
+    }
+    let (_, head) = boot_chain_head_from(SET).unwrap();
+    assert_ne!(head, hex(&prev.0));
 }
 
 #[test]
@@ -83,6 +98,6 @@ fn on_the_real_prebuilts_it_matches_the_in_tree_chain() {
         .expect("crates/fjell-tools is two levels under the workspace root");
     let (_n, set) = crate::image_set::image_set_digest(root).unwrap();
     let (_e, head) = boot_chain_head(root).unwrap();
-    let want = in_tree_head(unhex32(&set).unwrap(), MeasurementSource::Init);
+    let want = in_tree_head(unhex32(&set).unwrap());
     assert_eq!(head, hex(&want));
 }

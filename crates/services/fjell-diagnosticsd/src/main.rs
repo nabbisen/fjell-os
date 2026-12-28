@@ -30,9 +30,9 @@
 //! just "the flag turned on": the bundle also carries the chain's composition --
 //! how many events it holds and how many of them arrived by the path where the
 //! kernel produced the digest -- because a signed bundle that reported a
-//! measurement root while withholding that three of the chain's four events are
-//! `init`'s literal `0xAB` (E-095) would be a misleading artefact. **This does not
-//! make the chain fully measured** (three of four events are placeholders, E-095).
+//! measurement root while withholding how little the chain holds would be a misleading artefact. **This does not
+//! make the chain fully measured**: since RFC-0.57-007 A2 it holds **one** event, the image-set measurement the kernel took, and says so -- it no longer
+//! records three verifications that did not happen (E-095).
 //!
 //! RFC-0.44-001: `CAP_ATTESTD_EP` (slot 5) is **installed**, as a `CALL` capability,
 //! and `last_attestation_available` reads `true` when `attestd` answers

@@ -20,13 +20,15 @@
 # only that it is so:
 #
 #   * the head EQUALS the value the host derives on its own
-#     (`expect_chain_head`: external `sha2`, the four events a boot appends
+#     (`expect_chain_head`: external `sha2`, the one event a boot appends
 #     written out in `chain_head.rs`, the image-set digest recomputed from the
 #     prebuilt images). Not "non-zero": a non-zero head passes against a
 #     placeholder chain reported as a measured one.
-#   * the COMPOSITION the bundle carries: 4 events, 1 of them with a digest the
-#     kernel produced. The other 3 are `init`'s literal `0xAB` (E-095), and the
-#     bundle says so by number -- that disclosure, not the flag, is the point.
+#   * the COMPOSITION the bundle carries: 1 event, with a digest the kernel
+#     produced. Until RFC-0.57-007 A2 it was 4 events with 3 of them `init`'s
+#     literal `0xAB` (E-095); those three recorded verifications that did not
+#     happen and are gone. The bundle says the count by number -- that
+#     disclosure, not the flag, is the point.
 #
 # RFC-0.44-001: `last_attestation_available` is `true` now (slot 5 is a CALL
 # capability to `attestd`, which `init` had already asked to GENERATE a record). The
@@ -55,7 +57,7 @@ expected_markers = [
     "fleetd: remote-diag trigger received; asking diagnosticsd for a bundle",
     "diagnosticsd: bundle built",
     "diagnosticsd: measurement_head_available=true",
-    "diagnosticsd: measurement_event_count=4",
+    "diagnosticsd: measurement_event_count=1",
     "diagnosticsd: measurement_events_kernel_digested=1",
     "diagnosticsd: keyring_anchor_epoch_available=false",
     "diagnosticsd: last_attestation_available=true",
