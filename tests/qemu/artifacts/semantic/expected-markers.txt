@@ -3,6 +3,11 @@ M5: semantic operations ready
 Store: new, just formatted. Slot A in use, confirmed. This node does not verify the software it runs.
 boot.software_verified = false
 bootctl: state query: slot A, confirmed
+proxy-braille: ⠕⠅⠒⠀⠠⠃⠕⠕⠞⠀⠎⠞⠁⠞⠥⠎
+proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠝⠑⠺⠂⠀⠚⠥⠎⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠲⠀⠠⠎⠇⠕⠞⠀⠠⠁⠀⠊⠝
+proxy-braille: ⠥⠎⠑⠂⠀⠉⠕⠝⠋⠊⠗⠍⠑⠙⠲⠀⠠⠞⠓⠊⠎⠀⠝⠕⠙⠑⠀⠙⠕⠑⠎⠀⠝⠕⠞
+proxy-braille: ⠧⠑⠗⠊⠋⠽⠀⠞⠓⠑⠀⠎⠕⠋⠞⠺⠁⠗⠑⠀⠊⠞⠀⠗⠥⠝⠎⠲
+proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠙
 [INTENT][Normal] sample-service demo intent
 proxy-text: action accepted
 proxy-text: action DENIED (capability not held)
