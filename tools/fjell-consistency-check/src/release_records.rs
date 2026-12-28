@@ -135,34 +135,12 @@ pub fn filter_matches(pattern: &str, name: &str) -> bool {
     go(&atoms, &s)
 }
 
-/// The CHANGELOG section for `version`: the text after its `## [<version>] — ` heading line up to (not including) the next
-/// `## [` heading. `Err` says whether the heading is absent or the body is empty -- **a heading with nothing under it
-/// satisfies "a section exists" and would publish a blank Release**, so emptiness is its own failure.
+/// The CHANGELOG section for `version`: the text after its `## [<version>] — ` heading line up to (not including) the next second-level
+/// heading **of any kind** (RFC-0.57-004: `## Previous releases` and the link definitions at the foot are not part of the last section).
+/// `Err` says whether the heading is absent or the body is empty -- **a heading with nothing under it satisfies "a section exists" and
+/// would publish a blank Release**, so emptiness is its own failure. The one reader is [`crate::changelog::blocks`].
 pub fn extract_changelog_section(changelog: &str, version: &str) -> Result<String, String> {
-    let head = format!("## [{version}] — ");
-    let mut lines = changelog.lines();
-    let mut found = false;
-    let mut body: Vec<&str> = Vec::new();
-    for l in lines.by_ref() {
-        if l.starts_with(&head) {
-            found = true;
-            break;
-        }
-    }
-    if !found {
-        return Err(format!("CHANGELOG.md has no `{head}` section"));
-    }
-    for l in lines {
-        if l.starts_with("## [") {
-            break;
-        }
-        body.push(l);
-    }
-    let text = body.join("\n").trim().to_string();
-    if text.is_empty() {
-        return Err(format!("CHANGELOG.md's `{head}` section is empty"));
-    }
-    Ok(text)
+    crate::changelog::section(changelog, version, "CHANGELOG.md")
 }
 
 /// `[workspace.package] version = "X"` from a root `Cargo.toml`.
@@ -586,7 +564,10 @@ mod tests {
     fn the_last_section_does_not_run_on_into_the_closing_matter() {
         let cl = "# Changelog\n\n---\n\n## [0.2.0] — d — t\n\nbody 2\n\n## [0.1.0] — d — t\n\nbody 1\n\n---\n\n\
                   ## Previous releases\n\nSee `docs/src/history/`.\n\n[0.2.0]: releases/0.2.0.md\n[0.1.0]: releases/0.1.0.md\n";
-        assert_eq!(extract_changelog_section(cl, "0.1.0").unwrap(), "body 1\n\n---");
+        assert_eq!(
+            extract_changelog_section(cl, "0.1.0").unwrap(),
+            "body 1\n\n---"
+        );
         assert_eq!(extract_changelog_section(cl, "0.2.0").unwrap(), "body 2");
     }
 
