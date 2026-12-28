@@ -327,21 +327,12 @@ fn every_pair_of_sectors_has_one_answer() {
     }
 }
 
-/// With one block the answer is not asked of `select_bcb_mirror`, which takes two.
-/// It must still be the one that function gives beside a block that fails its check.
+/// With one block, the block is used whatever the other copy's generation was: a damaged copy has none to compare.
 #[test]
-fn one_decoded_mirror_is_chosen_as_the_verified_selection_would() {
+fn one_decoded_mirror_is_chosen_whatever_the_other_one_held() {
     let good = busy(3);
     let mut bad = busy(4); // a *higher* generation must not win
     bad.magic = [0u8; 8];
-    assert_eq!(
-        select_bcb_mirror(&good, &bad),
-        BcbMirrorSelection::SelectedA(&good)
-    );
-    assert_eq!(
-        select_bcb_mirror(&bad, &good),
-        BcbMirrorSelection::SelectedB(&good)
-    );
     let (g, b) = (sector(&good.encode()), sector(&bad.encode()));
     assert_eq!(
         select_bcb_sectors(Some(&g), Some(&b)),

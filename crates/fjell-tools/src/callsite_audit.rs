@@ -18,14 +18,14 @@
 //!   prohibition, and is the policy.
 //!
 //! **BCB-CALLSITE-001 is retired (RFC-0.55-002 item C), and the rule it guarded
-//! has not been lost.** RFC 023's rule is that `select_bcb_mirror` is *called*
+//! has not been lost.** RFC 023's rule is that `decide_bcb` (which replaced `select_bcb_mirror`, RFC-0.57-006 D1) is *called*
 //! and never re-implemented. That rule used to be held by a text pattern over
 //! source -- a heuristic that scanned the wrong directories for an unknown number
 //! of releases (E-159) and then warned on a file that only printed a generation.
 //! It is now held by the type system: `BootControlBlock::generation` is a
 //! `BcbGeneration`, whose inner value is private and which has no ordering, so
 //! outside `fjell-upgrade-format` a generation can be shown and compared for
-//! equality and **cannot be ordered**, nor constructed. `select_bcb_mirror`, in
+//! equality and **cannot be ordered**, nor constructed. `decide_bcb`, in
 //! that crate, holds the one comparison. A second selection written over a block's
 //! generation does not compile.
 //!

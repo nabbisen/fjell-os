@@ -15,8 +15,8 @@
 use fjell_abi::lease::{RevokeOutcome, lease_revoke, lease_usable};
 use fjell_cap::rights::CapRights;
 use fjell_upgrade_format::{
-    BCB_BYTES, BcbDiskSelection, BcbFault, BcbForeign, BcbMirror, BcbMirrorSelection,
-    BootControlBlock, NO_CANDIDATE, SlotId, SlotInfo, SlotState, select_bcb_mirror,
+    BCB_BYTES, BcbCopy, BcbDamage, BcbDiskSelection, BcbFault, BcbForeign, BcbMirror,
+    BcbSectorFault, BootControlBlock, NO_CANDIDATE, SlotId, SlotInfo, SlotState, decide_bcb,
     select_bcb_sectors,
 };
 use proptest::prelude::*;
@@ -117,56 +117,61 @@ proptest! {
 
 // ── Boot-control mirror selection (RFC-v0.17-004) ──────────────────────────────
 
-fn mk(valid: bool, generation: u64) -> BootControlBlock {
+/// One copy as the decision is given it: kind 0 is a block at `generation`, 1 damaged, 2 foreign, 3 unreadable.
+fn copy(kind: u8, generation: u64) -> BcbCopy {
     let mut b = BootControlBlock::new(generation);
     b.seal();
-    if !valid {
-        b.magic = *b"BADMAGIC";
+    match kind {
+        0 => Ok(b),
+        1 => Err(BcbSectorFault::Undecodable(BcbFault::Damaged(
+            BcbDamage::BadCrc,
+        ))),
+        2 => Err(BcbSectorFault::Undecodable(BcbFault::Foreign(
+            BcbForeign::Version { found: 4 },
+        ))),
+        _ => Err(BcbSectorFault::Unreadable),
     }
-    b
 }
 
 proptest! {
-    // Proof obligation: selection_is_total — never panics, always one of four variants.
+    // Proof obligation: the decision is total -- any two copies give one of the four answers, and never panic.
     #[test]
-    fn prop_selection_total(va in any::<bool>(), ga in any::<u64>(),
-                            vb in any::<bool>(), gb in any::<u64>()) {
-        let a = mk(va, ga);
-        let b = mk(vb, gb);
-        let sel = select_bcb_mirror(&a, &b);
-        let ok = matches!(sel,
-            BcbMirrorSelection::SelectedA(_) | BcbMirrorSelection::SelectedB(_)
-            | BcbMirrorSelection::BothValidSameGeneration(_) | BcbMirrorSelection::NoneValid);
+    fn prop_decision_total(ka in 0u8..4, ga in any::<u64>(), kb in 0u8..4, gb in any::<u64>()) {
+        let got = decide_bcb(copy(ka, ga), copy(kb, gb));
+        let ok = matches!(got,
+            BcbDiskSelection::BothDecoded { .. } | BcbDiskSelection::OnlyDecoded { .. }
+            | BcbDiskSelection::NoneValid { .. } | BcbDiskSelection::Unusable { .. });
         prop_assert!(ok);
     }
 
-    // Proof obligation: none_only_when_both_invalid
+    // Proof obligation: creation_only_when_both_damaged -- the expectation is from the inputs.
     #[test]
-    fn prop_none_iff_both_invalid(ga in any::<u64>(), gb in any::<u64>(),
-                                  va in any::<bool>(), vb in any::<bool>()) {
-        let a = mk(va, ga); let b = mk(vb, gb);
-        let is_none = matches!(select_bcb_mirror(&a, &b), BcbMirrorSelection::NoneValid);
-        prop_assert_eq!(is_none, !a.is_valid() && !b.is_valid());
+    fn prop_create_iff_both_damaged(ka in 0u8..4, ga in any::<u64>(), kb in 0u8..4, gb in any::<u64>()) {
+        let created = matches!(decide_bcb(copy(ka, ga), copy(kb, gb)), BcbDiskSelection::NoneValid { .. });
+        prop_assert_eq!(created, ka == 1 && kb == 1);
     }
 
-    // Proof obligation: higher_generation_a_wins / b_wins (both valid, strict gen order).
+    // Proof obligation: higher_generation_a_wins / b_wins (two blocks), and the tie to A.
     #[test]
-    fn prop_higher_generation_wins(ga in any::<u64>(), gb in any::<u64>()) {
-        prop_assume!(ga != gb);
-        let a = mk(true, ga); let b = mk(true, gb);
-        match select_bcb_mirror(&a, &b) {
-            BcbMirrorSelection::SelectedA(_) => prop_assert!(ga > gb),
-            BcbMirrorSelection::SelectedB(_) => prop_assert!(gb > ga),
-            other => prop_assert!(false, "unexpected {:?} for distinct gens", other),
+    fn prop_higher_generation_wins_and_a_takes_the_tie(ga in any::<u64>(), gb in any::<u64>()) {
+        let want = if gb > ga { BcbMirror::B } else { BcbMirror::A };
+        match decide_bcb(copy(0, ga), copy(0, gb)) {
+            BcbDiskSelection::BothDecoded { mirror, .. } => prop_assert_eq!(mirror, want),
+            other => prop_assert!(false, "unexpected {:?}", other),
         }
     }
 
-    // Proof obligation: equal_generation_is_tiebreak (both valid, equal gen → tie variant).
+    // Proof obligation: a lone block is used, whatever the other copy is.
     #[test]
-    fn prop_equal_generation_tiebreak(g in any::<u64>()) {
-        let a = mk(true, g); let b = mk(true, g);
-        prop_assert!(matches!(select_bcb_mirror(&a, &b),
-            BcbMirrorSelection::BothValidSameGeneration(_)));
+    fn prop_a_lone_block_is_used(k in 1u8..4, g in any::<u64>(), ga in any::<u64>()) {
+        match decide_bcb(copy(0, ga), copy(k, g)) {
+            BcbDiskSelection::OnlyDecoded { mirror, .. } => prop_assert_eq!(mirror, BcbMirror::A),
+            other => prop_assert!(false, "unexpected {:?}", other),
+        }
+        match decide_bcb(copy(k, g), copy(0, ga)) {
+            BcbDiskSelection::OnlyDecoded { mirror, .. } => prop_assert_eq!(mirror, BcbMirror::B),
+            other => prop_assert!(false, "unexpected {:?}", other),
+        }
     }
 }
 
@@ -298,20 +303,15 @@ proptest! {
         }
     }
 
-    /// Over two decodable sectors the answer is `select_bcb_mirror`'s over the two blocks.
+    /// Over two decodable sectors the answer is the decision's over the two blocks, and the expectation is from the generations written.
     #[test]
-    fn prop_sector_selection_is_the_mirror_selection(a in any_block(), b in any_block()) {
+    fn prop_sector_selection_follows_the_generations(ga in any::<u64>(), gb in any::<u64>()) {
+        let (a, b) = (copy(0, ga).expect("a block"), copy(0, gb).expect("a block"));
         let (sa, sb) = (a.encode(), b.encode());
-        let expected = match select_bcb_mirror(&a, &b) {
-            BcbMirrorSelection::SelectedA(x) | BcbMirrorSelection::BothValidSameGeneration(x) => {
-                BcbDiskSelection::BothDecoded { mirror: BcbMirror::A, block: *x }
-            }
-            BcbMirrorSelection::SelectedB(x) => {
-                BcbDiskSelection::BothDecoded { mirror: BcbMirror::B, block: *x }
-            }
-            BcbMirrorSelection::NoneValid => {
-                return Err(TestCaseError::fail("two sealed blocks read as none valid"));
-            }
+        let expected = if gb > ga {
+            BcbDiskSelection::BothDecoded { mirror: BcbMirror::B, block: b }
+        } else {
+            BcbDiskSelection::BothDecoded { mirror: BcbMirror::A, block: a }
         };
         prop_assert_eq!(select_bcb_sectors(Some(&sa), Some(&sb)), expected);
     }

@@ -198,7 +198,7 @@ impl BootControlBlock {
         Ok(s.remaining_tries)
     }
 
-    /// **Raise the generation by one**, so that this block, once sealed and written, is the one [`select_bcb_mirror`] prefers over any
+    /// **Raise the generation by one**, so that this block, once sealed and written, is the one [`decide_bcb`] prefers over any
     /// copy that holds the generation before (RFC-0.55-003 D4). A write-back that left it equal would leave an interrupted write --
     /// mirror A written, mirror B not -- indistinguishable from a healthy pair, which is the one thing the generation exists to prevent.
     ///
