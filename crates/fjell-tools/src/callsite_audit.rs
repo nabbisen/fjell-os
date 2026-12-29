@@ -98,9 +98,9 @@ pub fn cmd_callsite_audit() -> ExitCode {
         let violations = check_syscall_asm_callsite(std::path::Path::new("."));
         if violations.is_empty() {
             println!(
-                "  [PASS] SYSCALL-CALLSITE-001  every raw syscall asm! block outside \
-                fjell-syscall is on the allowlist, with correct clobbers, and no IpcReply \
-                leaves a1..a5 unset"
+                "  [PASS] SYSCALL-CALLSITE-001  every asm!/global_asm! containing `ecall` outside \
+                fjell-syscall and the kernel is on the allowlist by function name, with a system call number the check can read \
+                and correct clobbers, and no IpcReply leaves a1..a5 unset; no .S file issues one"
             );
         } else {
             for v in &violations {
@@ -265,6 +265,275 @@ const SYSCALL_CALLSITE_EXCLUDED_DIRS: &[&str] = &[
     "crates/fjell-tools/",
 ];
 
+// ── Reading an `asm!` block ──────────────────────────────────────────────────
+//
+// RFC-0.57-008 round 1, R1. This check used to find a system call by how its number was *spelled*: `"li a7, N"`, then also
+// `in("a7") N`. A reviewer put four other spellings into a service and the check passed each time (`in("a7") SyscallNumber::IpcCall as usize`,
+// `"li a7,22"`, `in("a7") NR`, `"li x17, 23"`). A list of spellings has no end, so the rule is turned round: **an `asm!`, `global_asm!` or
+// `naked_asm!` that contains `ecall` is refused outside `fjell-syscall` and the kernel unless its function is allowed by name**, whatever
+// number it carries and however it writes it. Only for an allowed block is the number read at all, because the rules about what a block
+// must set or declare (D5) can be judged only when it is known; a number that cannot be read is refused too.
+
+/// One register operand of an `asm!` block: `in("a2") …`, `inlateout("x10") … => _`, `lateout("a7") _`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct AsmOperand {
+    /// `in`, `out`, `inout`, `lateout`, `inlateout`.
+    kind: &'static str,
+    /// The register by its ABI name: `x10`..`x17` are read as `a0`..`a7`, so a block cannot hide a register behind its other name.
+    reg: String,
+    /// Where the operand's expression begins (just past the `)`), and where its construct began.
+    expr_start: usize,
+    construct_start: usize,
+}
+
+impl AsmOperand {
+    /// The kernel reads this register, or the block hands it a value.
+    fn is_input(&self) -> bool {
+        matches!(self.kind, "in" | "inout" | "inlateout")
+    }
+    /// The block says the register may hold something else afterwards.
+    fn is_output(&self) -> bool {
+        matches!(self.kind, "out" | "inout" | "lateout" | "inlateout")
+    }
+}
+
+fn abi_register_name(reg: &str) -> String {
+    let reg = reg.trim().to_ascii_lowercase();
+    if let Some(n) = reg.strip_prefix('x').and_then(|d| d.parse::<u32>().ok())
+        && (10..=17).contains(&n)
+    {
+        return format!("a{}", n - 10);
+    }
+    reg
+}
+
+/// Every register operand in `block`, in the order written. Whitespace between the parts is free (`in ( "a2" )`).
+fn asm_operands(block: &str) -> Vec<AsmOperand> {
+    const KINDS: [&str; 5] = ["inlateout", "lateout", "inout", "out", "in"];
+    let bytes = block.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if !(bytes[i].is_ascii_alphabetic() && (i == 0 || !is_ident_byte(bytes[i - 1]))) {
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < bytes.len() && is_ident_byte(bytes[j]) {
+            j += 1;
+        }
+        let word = &block[i..j];
+        let Some(kind) = KINDS.iter().find(|k| **k == word) else {
+            i = j;
+            continue;
+        };
+        let skip_ws = |mut at: usize| {
+            while at < bytes.len() && bytes[at].is_ascii_whitespace() {
+                at += 1;
+            }
+            at
+        };
+        let mut at = skip_ws(j);
+        if bytes.get(at) != Some(&b'(') {
+            i = j;
+            continue;
+        }
+        at = skip_ws(at + 1);
+        if bytes.get(at) != Some(&b'"') {
+            i = j;
+            continue;
+        }
+        let name_start = at + 1;
+        let Some(name_len) = block[name_start..].find('"') else {
+            i = j;
+            continue;
+        };
+        let name_end = name_start + name_len;
+        at = skip_ws(name_end + 1);
+        if bytes.get(at) != Some(&b')') {
+            i = j;
+            continue;
+        }
+        out.push(AsmOperand {
+            kind,
+            reg: abi_register_name(&block[name_start..name_end]),
+            expr_start: at + 1,
+            construct_start: i,
+        });
+        i = at + 1;
+    }
+    out
+}
+
+/// A decimal or `0x` number at the start of `s` (after whitespace), with an optional integer suffix (`20usize`).
+fn leading_number(s: &str) -> Option<u32> {
+    let s = s.trim_start();
+    let (digits, radix) = match s.strip_prefix("0x") {
+        Some(hex) => (hex, 16),
+        None => (s, 10),
+    };
+    let end = digits
+        .find(|c: char| !c.is_digit(radix) && c != '_')
+        .unwrap_or(digits.len());
+    if end == 0 {
+        return None;
+    }
+    u32::from_str_radix(&digits[..end].replace('_', ""), radix).ok()
+}
+
+/// `SyscallNumber::<Name>` at the start of `s` (after whitespace), as a number, when the name is one this check knows.
+fn leading_variant_number(s: &str) -> Option<u32> {
+    let rest = s.trim_start().strip_prefix("SyscallNumber")?.trim_start();
+    let rest = rest.strip_prefix("::")?.trim_start();
+    let end = rest
+        .find(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .unwrap_or(rest.len());
+    SYSCALL_VARIANT_NUMBERS
+        .iter()
+        .find(|(name, _)| *name == &rest[..end])
+        .map(|(_, nr)| *nr)
+}
+
+/// Every `li a7, N` / `li x17, N` in the block's templates: `(construct start, construct end, number or None when N is not a number)`.
+/// Whitespace is free (`"li a7,22"`, `"li   x17 , 23"`).
+fn li_a7_templates(block: &str) -> Vec<(usize, usize, Option<u32>)> {
+    let bytes = block.as_bytes();
+    let mut out = Vec::new();
+    let mut from = 0usize;
+    while let Some(rel) = block[from..].find("li") {
+        let at = from + rel;
+        from = at + 2;
+        if at > 0 && is_ident_byte(bytes[at - 1]) {
+            continue;
+        }
+        let mut k = at + 2;
+        if !bytes.get(k).is_some_and(|b| b.is_ascii_whitespace()) {
+            continue;
+        }
+        while bytes.get(k).is_some_and(|b| b.is_ascii_whitespace()) {
+            k += 1;
+        }
+        let reg_start = k;
+        while bytes.get(k).is_some_and(|b| is_ident_byte(*b)) {
+            k += 1;
+        }
+        if abi_register_name(&block[reg_start..k]) != "a7" {
+            continue;
+        }
+        while bytes.get(k).is_some_and(|b| b.is_ascii_whitespace()) {
+            k += 1;
+        }
+        if bytes.get(k) != Some(&b',') {
+            continue;
+        }
+        k += 1;
+        out.push((at, k, leading_number(&block[k..])));
+        from = k;
+    }
+    out
+}
+
+/// Is `tok` (`a7` or `x17`) written anywhere in `text` as a whole word?
+fn mentions_a7(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    for tok in ["a7", "x17"] {
+        let mut from = 0usize;
+        while let Some(rel) = text[from..].find(tok) {
+            let at = from + rel;
+            from = at + tok.len();
+            let before_ok = at == 0 || !is_ident_byte(bytes[at - 1]);
+            let after_ok = bytes.get(at + tok.len()).is_none_or(|b| !is_ident_byte(*b));
+            if before_ok && after_ok {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// **The system call a block issues**, or why that cannot be read. Read from what sets `a7`: `li a7, N` / `li x17, N` in a template, or an
+/// `in("a7")`/`in("x17")` operand that is a number or `SyscallNumber::<Name>`. Refused when the block sets `a7` in any other way (a
+/// constant `NR`, `mv a7, a0`, a runtime value), when it names two different numbers, or when it sets none -- D5 cannot be judged on it.
+fn syscall_number_of_block(block: &str) -> Result<u32, String> {
+    let operands = asm_operands(block);
+    let templates = li_a7_templates(block);
+    let mut numbers: Vec<u32> = Vec::new();
+    for op in operands.iter().filter(|o| o.reg == "a7") {
+        if !op.is_input() {
+            continue;
+        }
+        let expr = &block[op.expr_start..];
+        match leading_number(expr).or_else(|| leading_variant_number(expr)) {
+            Some(n) => numbers.push(n),
+            None => {
+                return Err(
+                    "its a7 operand is neither a number nor a SyscallNumber this check knows"
+                        .into(),
+                );
+            }
+        }
+    }
+    for (_, _, nr) in &templates {
+        match nr {
+            Some(n) => numbers.push(*n),
+            None => return Err("its `li a7` names something that is not a number".into()),
+        }
+    }
+    // What is left once the forms read above are blanked must not set a7 any other way.
+    let mut rest = block.to_string();
+    let mut blank = |from: usize, to: usize| {
+        rest.replace_range(from..to, &" ".repeat(to - from));
+    };
+    for op in operands.iter().filter(|o| o.reg == "a7") {
+        let close = block[op.construct_start..]
+            .find(')')
+            .map_or(op.expr_start, |c| op.construct_start + c + 1);
+        blank(op.construct_start, close);
+    }
+    for (from, to, _) in &templates {
+        blank(*from, *to);
+    }
+    if mentions_a7(&rest) {
+        return Err("it writes a7 in a way this check does not read (not `li a7, N` and not an `in(\"a7\")` operand)".into());
+    }
+    numbers.sort_unstable();
+    numbers.dedup();
+    match numbers.as_slice() {
+        [] => Err("it sets no system call number".into()),
+        [one] => Ok(*one),
+        _ => Err(format!(
+            "it names more than one system call number ({numbers:?})"
+        )),
+    }
+}
+
+/// For an `asm!` block that sets `a7` in a way the reader knows, the syscall; otherwise `None` (the general `ecall0`..`ecall3` helpers,
+/// whose number is a runtime value, are such blocks, and are deliberately not judged per syscall).
+fn syscall_number_in_block(block: &str) -> Option<u32> {
+    syscall_number_of_block(block).ok()
+}
+
+/// Is `reg` an input of the block (`in`, `inout`, `inlateout`)?
+fn block_sets_register(block: &str, reg: &str) -> bool {
+    asm_operands(block)
+        .iter()
+        .any(|o| o.reg == reg && o.is_input())
+}
+
+/// Does the block declare `reg` as something the kernel may overwrite (`out`, `inout`, `lateout`, `inlateout`)?
+fn block_declares_register_overwritten(block: &str, reg: &str) -> bool {
+    asm_operands(block)
+        .iter()
+        .any(|o| o.reg == reg && o.is_output())
+}
+
+/// Is `reg` an input and **not** an output of the block (a plain `in`)?
+fn block_has_register_as_plain_in(block: &str, reg: &str) -> bool {
+    let ops = asm_operands(block);
+    ops.iter().any(|o| o.reg == reg && o.kind == "in")
+        && !ops.iter().any(|o| o.reg == reg && o.is_output())
+}
+
 /// Registers the kernel writes for a given syscall number, beyond `a0`/`a1`
 /// (both already conventionally declared `inlateout` everywhere in this
 /// tree; a future syscall violating that convention is a new finding, not
@@ -274,8 +543,8 @@ const SYSCALL_CALLSITE_EXCLUDED_DIRS: &[&str] = &[
 const IPC_REPLY_REQUIRED_INPUTS: &[&str] = &["a1", "a2", "a3", "a4", "a5"];
 
 /// For every `IpcReply` (23) asm block in `stripped_src`: `(line, registers it does not set)`. A register is *set* if it is an input
-/// (`in("aN")` or `inlateout("aN")`). Used for the whole tree outside the exempt directories and for `fjell-syscall`, so there is no place a
-/// reply can be written that this does not read.
+/// (`in`, `inout` or `inlateout`, by either of its names). Used for the whole tree outside the exempt directories and for `fjell-syscall`,
+/// so there is no place a reply can be written that this does not read.
 fn ipc_replies_leaving_registers_unset(stripped_src: &str) -> Vec<(usize, Vec<&'static str>)> {
     let mut out = Vec::new();
     for (start, end) in find_asm_block_spans(stripped_src) {
@@ -286,10 +555,7 @@ fn ipc_replies_leaving_registers_unset(stripped_src: &str) -> Vec<(usize, Vec<&'
         let missing: Vec<&'static str> = IPC_REPLY_REQUIRED_INPUTS
             .iter()
             .copied()
-            .filter(|reg| {
-                !block.contains(&format!("in(\"{reg}\")"))
-                    && !block.contains(&format!("inlateout(\"{reg}\")"))
-            })
+            .filter(|reg| !block_sets_register(block, reg))
             .collect();
         if !missing.is_empty() {
             out.push((1 + stripped_src[..start].matches('\n').count(), missing));
@@ -339,6 +605,66 @@ fn registers_requiring_inlateout(syscall_nr: u32) -> &'static [&'static str] {
     }
 }
 
+/// **Every `asm!`-family block in one file that contains `ecall` and is not allowed by name, and every allowed one whose syscall cannot be
+/// read or whose registers are wrong.** `allowed_fns` are the functions this file may issue a system call from (the allowlist's entries for
+/// it). `stripped` is the file with comments removed and strings kept. Pure, so the shapes below are tested on text.
+fn judge_ecall_blocks(path_s: &str, stripped: &str, allowed_fns: &[&str]) -> Vec<String> {
+    let allowed_spans: Vec<(&str, usize, usize)> = allowed_fns
+        .iter()
+        .filter_map(|f| find_function_body_span(stripped, f).map(|(s, e)| (*f, s, e)))
+        .collect();
+    let mut violations = Vec::new();
+    for (start, end) in find_asm_block_spans(stripped) {
+        let block = &stripped[start..end];
+        if !block.to_ascii_lowercase().contains("ecall") {
+            continue;
+        }
+        let line = 1 + stripped[..start].matches('\n').count();
+        let Some((fn_name, _, _)) = allowed_spans
+            .iter()
+            .find(|(_, s, e)| start >= *s && start < *e)
+        else {
+            violations.push(format!(
+                "{path_s}:{line}: an asm! block containing `ecall` is not on the allowlist (whatever system call it issues) — call the \
+                 fjell-syscall wrapper, or add an entry here if none covers this shape"
+            ));
+            continue;
+        };
+        let nr = match syscall_number_of_block(block) {
+            Ok(nr) => nr,
+            Err(why) => {
+                violations.push(format!(
+                    "{path_s}:{line}: allowlisted site {fn_name} issues a system call this check cannot read: {why} — the rules about what a \
+                     block sets and declares cannot be judged on it"
+                ));
+                continue;
+            }
+        };
+        for reg in registers_requiring_inlateout(nr) {
+            if block_has_register_as_plain_in(block, reg) {
+                violations.push(format!(
+                    "{path_s}:{line}: allowlisted site {fn_name} declares `{reg}` as a plain `in` — syscall {nr} requires `inlateout(\"{reg}\")` \
+                     (the kernel overwrites it on completion)"
+                ));
+            }
+        }
+    }
+    violations
+}
+
+/// An assembly file (`.S`, `.s`) outside the exempt directories that contains `ecall`: it cannot be read as a block and has no function to
+/// name, so it is refused whole. (There are none; this keeps it so.)
+fn judge_assembly_file(path_s: &str, src: &str) -> Vec<String> {
+    if src.to_ascii_lowercase().contains("ecall") {
+        vec![format!(
+            "{path_s}: an assembly file containing `ecall` — a system call issued from a .S file is not read by this check; use the \
+             fjell-syscall wrapper"
+        )]
+    } else {
+        Vec::new()
+    }
+}
+
 /// `workspace_root` is `.` for the real invocation (`cargo run`/`cargo
 /// xtask` always run from the workspace root); tests pass an absolute path
 /// computed from `CARGO_MANIFEST_DIR` instead, since `cargo test` runs test
@@ -350,9 +676,7 @@ fn check_syscall_asm_callsite(workspace_root: &std::path::Path) -> Vec<String> {
         return vec!["could not walk crates/ — cannot verify".to_string()];
     };
 
-    // Pre-compute each allowlisted site's brace-matched body span, keyed by
-    // (file, fn_name), scoped to *that file's* stripped source.
-    let mut allowed_spans: Vec<(&str, &str, usize, usize)> = Vec::new();
+    // The allowlist must name functions that exist, or it would silently allow nothing and the check would pass for the wrong reason.
     for (path, fn_name) in ALLOWED_RAW_SYSCALL_SITES {
         let Ok(src) = fs::read_to_string(workspace_root.join(path)) else {
             violations.push(format!(
@@ -360,65 +684,44 @@ fn check_syscall_asm_callsite(workspace_root: &std::path::Path) -> Vec<String> {
             ));
             continue;
         };
-        let stripped = strip_comments_only(&src);
-        match find_function_body_span(&stripped, fn_name) {
-            Some((start, end)) => allowed_spans.push((path, fn_name, start, end)),
-            None => violations.push(format!(
+        if find_function_body_span(&strip_comments_only(&src), fn_name).is_none() {
+            violations.push(format!(
                 "allowlist names {path}::{fn_name}, but that function could not be found \
                  — update this list if it was renamed or removed"
-            )),
+            ));
         }
     }
 
-    for path in &files {
-        let path_s = path
-            .strip_prefix(workspace_root)
+    let relative = |path: &std::path::Path| {
+        path.strip_prefix(workspace_root)
             .unwrap_or(path)
             .to_string_lossy()
-            .replace('\\', "/");
-        if SYSCALL_CALLSITE_EXCLUDED_DIRS
+            .replace('\\', "/")
+    };
+    let excluded = |path_s: &str| {
+        SYSCALL_CALLSITE_EXCLUDED_DIRS
             .iter()
             .any(|d| path_s.starts_with(d))
-        {
+    };
+
+    for path in &files {
+        let path_s = relative(path);
+        if excluded(&path_s) {
             continue;
         }
         let Ok(src) = fs::read_to_string(path) else {
             continue;
         };
-        // Comments only — NOT strings: the pattern being searched for
-        // (`"li a7, N"`) lives inside an asm! template string literal by
-        // construction, so stripping string contents (as the other three
-        // checks correctly do for *their* token searches) would erase the
-        // very thing this check exists to find. Comments still must be
-        // stripped: fjell-init's and fjell-proxy-text's own explanatory
-        // comments quote `"li a7, 22"` verbatim, which would otherwise be a
-        // false positive — confirmed live during this RFC's audit.
+        // Comments only — NOT strings: the `ecall` and the number live inside asm! template string literals by construction, so stripping
+        // string contents (as the other checks correctly do for *their* token searches) would erase the very thing this check reads.
+        // Comments still must be stripped: fjell-init's and fjell-proxy-text's own explanatory comments quote `"li a7, 22"` verbatim.
         let stripped = strip_comments_only(&src);
-        for (offset, syscall_nr) in find_raw_syscall_sites(&stripped) {
-            let line = 1 + stripped[..offset].matches('\n').count();
-            let in_allowed_span = allowed_spans
-                .iter()
-                .find(|(f, _, start, end)| *f == path_s && offset >= *start && offset < *end);
-            let Some((_, fn_name, span_start, span_end)) = in_allowed_span else {
-                violations.push(format!(
-                    "{path_s}:{line}: raw syscall {syscall_nr} asm! block not on the \
-                     allowlist — call the fjell-syscall wrapper, or add an entry here \
-                     if none covers this shape"
-                ));
-                continue;
-            };
-            let body = &stripped[*span_start..*span_end];
-            for reg in registers_requiring_inlateout(syscall_nr) {
-                let plain_in = format!("in(\"{reg}\")");
-                if body.contains(&plain_in) {
-                    violations.push(format!(
-                        "{path_s}:{line}: allowlisted site {fn_name} declares `{reg}` as a \
-                         plain `in` — syscall {syscall_nr} requires `inlateout(\"{reg}\")` \
-                         (the kernel overwrites it on completion)"
-                    ));
-                }
-            }
-        }
+        let allowed_fns: Vec<&str> = ALLOWED_RAW_SYSCALL_SITES
+            .iter()
+            .filter(|(f, _)| *f == path_s)
+            .map(|(_, name)| *name)
+            .collect();
+        violations.extend(judge_ecall_blocks(&path_s, &stripped, &allowed_fns));
         // RFC-0.57-008 D5: an `IpcReply` (23), allowed or not, sets `a1`..`a5`.
         for (line, missing) in ipc_replies_leaving_registers_unset(&stripped) {
             violations.push(format!(
@@ -429,55 +732,29 @@ fn check_syscall_asm_callsite(workspace_root: &std::path::Path) -> Vec<String> {
         }
     }
 
+    // Assembly files: `.S` and `.s`. (`files_with_extension` is exact on the case.)
+    for ext in ["S", "s"] {
+        let Ok(asm_files) = fjell_repo_scope::files_with_extension(
+            &workspace_root.join("crates"),
+            fjell_repo_scope::Scope::Working,
+            ext,
+        ) else {
+            violations
+                .push("could not list assembly files under crates/ — cannot verify".to_string());
+            continue;
+        };
+        for path in asm_files {
+            let path_s = relative(&path);
+            if excluded(&path_s) {
+                continue;
+            }
+            if let Ok(src) = fs::read_to_string(&path) {
+                violations.extend(judge_assembly_file(&path_s, &src));
+            }
+        }
+    }
+
     violations
-}
-
-/// Find every raw syscall-issuing site in already comment-stripped source:
-/// the literal `"li a7, N"` asm template fragment this codebase's
-/// hand-rolled blocks use exclusively (confirmed during this RFC's audit —
-/// `fjell-syscall`'s own wrapper crate is the only place a syscall number
-/// is set via a register instead). Returns `(byte_offset, syscall_number)`
-/// pairs, offset pointing at the opening `"`.
-fn find_raw_syscall_sites(stripped_src: &str) -> Vec<(usize, u32)> {
-    const NEEDLE: &str = "\"li a7, ";
-    let mut out = literal_a7_operand_sites(stripped_src);
-    let mut search_from = 0usize;
-    while let Some(rel) = stripped_src[search_from..].find(NEEDLE) {
-        let abs = search_from + rel;
-        let digits_start = abs + NEEDLE.len();
-        let digits_end = stripped_src[digits_start..]
-            .find(|c: char| !c.is_ascii_digit())
-            .map(|i| digits_start + i)
-            .unwrap_or(stripped_src.len());
-        if let Ok(nr) = stripped_src[digits_start..digits_end].parse::<u32>() {
-            out.push((abs, nr));
-        }
-        search_from = digits_end.max(abs + NEEDLE.len());
-    }
-    out
-}
-
-/// The other way a block names its syscall: `in("a7") 20usize` (the number as a literal operand). The check found only the `"li a7, N"`
-/// template form; a block written this way was invisible to it (RFC-0.57-008: `svc-timeout` had one, and the audit did not know).
-fn literal_a7_operand_sites(stripped_src: &str) -> Vec<(usize, u32)> {
-    const NEEDLE: &str = "in(\"a7\") ";
-    let mut out = Vec::new();
-    let mut from = 0usize;
-    while let Some(rel) = stripped_src[from..].find(NEEDLE) {
-        let abs = from + rel;
-        let digits_start = abs + NEEDLE.len();
-        let digits_end = stripped_src[digits_start..]
-            .find(|c: char| !c.is_ascii_digit())
-            .map(|i| digits_start + i)
-            .unwrap_or(stripped_src.len());
-        if digits_end > digits_start
-            && let Ok(nr) = stripped_src[digits_start..digits_end].parse::<u32>()
-        {
-            out.push((abs, nr));
-        }
-        from = digits_end.max(abs + NEEDLE.len());
-    }
-    out
 }
 
 // ── Check 5: SYSCALL-CALLSITE-002 (RFC-0.28-004, D3) ────────────────────────
@@ -518,6 +795,7 @@ fn fjell_syscall_internal_required_registers(syscall_nr: u32) -> &'static [&'sta
 /// `SyscallNumber` variants this check recognises when a block names its
 /// syscall symbolically rather than with a literal `"li a7, N"`.
 const SYSCALL_VARIANT_NUMBERS: &[(&str, u32)] = &[
+    ("IpcSend", 20),
     ("IpcRecv", 21),
     ("IpcCall", 22),
     ("IpcReply", 23),
@@ -559,12 +837,10 @@ fn check_fjell_syscall_internal_registers(workspace_root: &std::path::Path) -> V
         }
         let line = 1 + stripped[..start].matches('\n').count();
         for reg in required {
-            let declared_output = block.contains(&format!("inlateout(\"{reg}\")"))
-                || block.contains(&format!("lateout(\"{reg}\")"));
-            if declared_output {
+            if block_declares_register_overwritten(block, reg) {
                 continue;
             }
-            if block.contains(&format!("in(\"{reg}\")")) {
+            if block_sets_register(block, reg) {
                 violations.push(format!(
                     "{path}:{line}: block issuing syscall {nr} declares `{reg}` as a \
                      plain `in` — the kernel overwrites it on completion"
@@ -580,73 +856,71 @@ fn check_fjell_syscall_internal_registers(workspace_root: &std::path::Path) -> V
     violations
 }
 
-/// Determine which syscall a raw asm block's text issues, if any: the
-/// literal `"li a7, N"` template fragment, or `SyscallNumber::<Variant>` as
-/// text (this crate's own register-based `in("a7") ...` convention — see
-/// `ecall2`/`ecall3`/`sys_dma_alloc`/`sys_ipc_call_words`). Returns `None`
-/// for a block whose syscall number comes from a runtime parameter (the
-/// generic `ecall0`-`ecall3` helpers themselves) — deliberately: those stay
-/// unaudited per-syscall by this check, per the governing RFC's settled
-/// scope.
-fn syscall_number_in_block(block: &str) -> Option<u32> {
-    const NEEDLE: &str = "\"li a7, ";
-    if let Some(rel) = block.find(NEEDLE) {
-        let digits_start = rel + NEEDLE.len();
-        let digits_end = block[digits_start..]
-            .find(|c: char| !c.is_ascii_digit())
-            .map(|i| digits_start + i)
-            .unwrap_or(block.len());
-        if let Ok(nr) = block[digits_start..digits_end].parse::<u32>() {
-            return Some(nr);
-        }
-    }
-    for (name, nr) in SYSCALL_VARIANT_NUMBERS {
-        if block.contains(&format!("SyscallNumber::{name}")) {
-            return Some(*nr);
-        }
-    }
-    None
-}
-
-/// Find every `core::arch::asm!( ... )` call's `[start, end)` byte span
-/// (start at `core`, end just past the matching close-paren). Safe over
-/// already comment-stripped source with parens counted naively (no string-
-/// literal awareness needed): none of this crate's asm template strings
-/// contain a paren character, confirmed by inspection.
+/// Find every `asm!`-family macro call's `[start, end)` byte span in already comment-stripped source (start at the macro's name, end just
+/// past the matching close delimiter): `asm!`, `global_asm!`, `naked_asm!`, however the path before it is written (`core::arch::asm!`,
+/// `::core::arch::asm!`, or a bare `asm!` after a `use`), with any spacing (`asm ! (`), and any of `(`, `[`, `{` as the delimiter. A macro
+/// whose name merely ends in `asm` is read as one too: a block that hides behind a wrapper's name is read, not trusted.
 fn find_asm_block_spans(stripped_src: &str) -> Vec<(usize, usize)> {
-    const NEEDLE: &str = "core::arch::asm!(";
+    let bytes = stripped_src.as_bytes();
     let mut out = Vec::new();
-    let mut search_from = 0usize;
-    while let Some(rel) = stripped_src[search_from..].find(NEEDLE) {
-        let abs = search_from + rel;
-        let open_paren = abs + NEEDLE.len() - 1;
-        match find_matching_paren(stripped_src, open_paren) {
-            Some(close) => {
-                out.push((abs, close + 1));
-                search_from = close + 1;
-            }
-            None => search_from = abs + NEEDLE.len(),
+    let mut from = 0usize;
+    while let Some(rel) = stripped_src[from..].find("asm") {
+        let at = from + rel;
+        from = at + 3;
+        let mut k = at + 3;
+        while bytes.get(k).is_some_and(|b| b.is_ascii_whitespace()) {
+            k += 1;
+        }
+        if bytes.get(k) != Some(&b'!') {
+            continue;
+        }
+        k += 1;
+        while bytes.get(k).is_some_and(|b| b.is_ascii_whitespace()) {
+            k += 1;
+        }
+        if !matches!(bytes.get(k), Some(b'(' | b'[' | b'{')) {
+            continue;
+        }
+        // The start of the macro's name: back over identifier bytes (`global_`, `naked_`).
+        let mut name_start = at;
+        while name_start > 0 && is_ident_byte(bytes[name_start - 1]) {
+            name_start -= 1;
+        }
+        if let Some(close) = find_matching_delimiter(stripped_src, k) {
+            out.push((name_start, close + 1));
+            from = close + 1;
         }
     }
     out
 }
 
-/// Given the byte index of an opening `(`, return the index of its
-/// depth-matched closing `)`.
-fn find_matching_paren(src: &str, open_idx: usize) -> Option<usize> {
+/// Given the byte index of an opening `(`, `[` or `{`, return the index of its depth-matched closing delimiter. A delimiter inside a string
+/// literal does not count (an asm template may well hold a `)`).
+fn find_matching_delimiter(src: &str, open_idx: usize) -> Option<usize> {
     let bytes = src.as_bytes();
     let mut depth = 0i32;
     let mut i = open_idx;
+    let mut in_string = false;
     while i < bytes.len() {
-        match bytes[i] {
-            b'(' => depth += 1,
-            b')' => {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(i);
-                }
+        let b = bytes[i];
+        if in_string {
+            match b {
+                b'\\' => i += 1,
+                b'"' => in_string = false,
+                _ => {}
             }
-            _ => {}
+        } else {
+            match b {
+                b'"' => in_string = true,
+                b'(' | b'[' | b'{' => depth += 1,
+                b')' | b']' | b'}' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(i);
+                    }
+                }
+                _ => {}
+            }
         }
         i += 1;
     }
@@ -1043,36 +1317,6 @@ mod tests {
         assert!(!stripped.contains("mentioned here too"));
     }
 
-    // ── find_raw_syscall_sites ─────────────────────────────────────────────
-
-    #[test]
-    fn finds_a_real_syscall_site() {
-        let src = "core::arch::asm!(\"li a7, 21\", \"ecall\", options(nostack));";
-        let sites = find_raw_syscall_sites(src);
-        assert_eq!(sites.len(), 1);
-        assert_eq!(sites[0].1, 21);
-        assert_eq!(sites[0].0, src.find("\"li a7, 21\"").unwrap());
-    }
-
-    #[test]
-    fn ignores_a_syscall_number_mentioned_only_in_a_comment() {
-        // Comments must be stripped by the caller first; this exercises
-        // that find_raw_syscall_sites itself has no special comment logic
-        // (the false positive fjell-init/fjell-proxy-text's real comments
-        // hit is a stripping-order bug, not a parsing one).
-        let raw = "// a7 is written by \"li a7, 22\". Declare as clobber.";
-        let stripped = strip_comments_only(raw);
-        assert!(find_raw_syscall_sites(&stripped).is_empty());
-    }
-
-    #[test]
-    fn finds_multiple_sites_in_one_file() {
-        let src = "\"li a7, 20\", \"ecall\" ... \"li a7, 21\", \"ecall\"";
-        let sites = find_raw_syscall_sites(src);
-        assert_eq!(sites.len(), 2);
-        assert_eq!(sites[1].1, 21);
-    }
-
     // ── find_function_body_span ────────────────────────────────────────────
 
     #[test]
@@ -1157,10 +1401,10 @@ mod tests {
     // ── SYSCALL-CALLSITE-002 (RFC-0.28-004, D3) ────────────────────────────
 
     #[test]
-    fn find_matching_paren_handles_nested_parens() {
-        let src = "asm!(\"ecall\", in(\"a7\") f(x, y), options(nostack))";
+    fn find_matching_delimiter_handles_nesting_and_a_delimiter_inside_a_string() {
+        let src = "asm!(\"ecall\", in(\"a7\") f(x, y), \"a )\", options(nostack))";
         let open = src.find('(').unwrap();
-        let close = find_matching_paren(src, open).unwrap();
+        let close = find_matching_delimiter(src, open).unwrap();
         assert_eq!(close, src.len() - 1);
         assert_eq!(&src[open..=close], &src[open..]);
     }
@@ -1171,7 +1415,7 @@ mod tests {
         let spans = find_asm_block_spans(src);
         assert_eq!(spans.len(), 1);
         let (s, e) = spans[0];
-        assert!(src[s..e].starts_with("core::arch::asm!("));
+        assert!(src[s..e].starts_with("asm!("));
         assert!(src[s..e].ends_with(')'));
     }
 
@@ -1309,22 +1553,6 @@ mod tests {
         assert!(ipc_syscalls_through_the_general_wrapper(&strip_comments_only(src)).is_empty());
     }
 
-    /// The literal-operand form of a syscall number is found. (`svc-timeout` once had a block written this way and the check did not see it.)
-    #[test]
-    fn a_block_naming_its_syscall_as_a_literal_a7_operand_is_found() {
-        let src = "fn f() { unsafe { core::arch::asm!(\"ecall\", in(\"a7\") 20usize, inlateout(\"a0\") s => r); } }";
-        let found = find_raw_syscall_sites(&strip_comments_only(src));
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].1, 20);
-    }
-
-    /// The runtime-number form is not a site (the general helpers themselves): `in("a7") nr` has no digits.
-    #[test]
-    fn a_runtime_a7_operand_is_not_a_site() {
-        let src = "fn f() { unsafe { core::arch::asm!(\"ecall\", in(\"a7\") nr, inlateout(\"a0\") a0 => r0); } }";
-        assert!(find_raw_syscall_sites(&strip_comments_only(src)).is_empty());
-    }
-
     /// The required registers of an `IpcCall`, an `IpcRecv` and an `IpcTryRecv` include the tag (`a1`), and the last two the sender (`a6`).
     #[test]
     fn the_receiving_syscalls_are_required_to_declare_the_tag_and_the_words() {
@@ -1338,5 +1566,216 @@ mod tests {
             fjell_syscall_internal_required_registers(22),
             &["a1", "a2", "a3", "a4", "a5"]
         );
+    }
+
+    // ── RFC-0.57-008 round 1, R1: a block is found by `ecall`, not by how its number is spelled ──────────────────────────────────────────
+
+    /// The shape every refusal below is a spelling of: one block, in a service, inside `fn reply`, that issues a system call.
+    fn service_with(block: &str) -> String {
+        format!("fn reply(tag: usize) {{ unsafe {{ {block} }} }}")
+    }
+
+    fn judged(src: &str, allowed: &[&str]) -> Vec<String> {
+        judge_ecall_blocks(
+            "crates/services/x/src/main.rs",
+            &strip_comments_only(src),
+            allowed,
+        )
+    }
+
+    /// The reviewer's four spellings, the one found earlier, and the plain template: each is refused in a service that is not allowed, **by the
+    /// `ecall`, not by the number** -- the same text with a number nobody uses is refused too.
+    #[test]
+    fn an_ecall_block_is_refused_whatever_way_it_spells_its_number() {
+        let spellings = [
+            // the reviewer's four
+            "core::arch::asm!(\"ecall\", in(\"a7\") SyscallNumber::IpcCall as usize, inlateout(\"a0\") e => s);",
+            "core::arch::asm!(\"li a7,22\", \"ecall\", inlateout(\"a0\") e => s);",
+            "core::arch::asm!(\"ecall\", in(\"a7\") NR, inlateout(\"a0\") e => s);",
+            "core::arch::asm!(\"li x17, 23\", \"ecall\", inlateout(\"a0\") e => s);",
+            // the one that was added earlier, and the plain template
+            "core::arch::asm!(\"ecall\", in(\"a7\") 20usize, inlateout(\"a0\") e => s);",
+            "core::arch::asm!(\"li a7, 20\", \"ecall\", inlateout(\"a0\") e => s);",
+            // a number that is no syscall at all
+            "core::arch::asm!(\"li a7, 9999\", \"ecall\");",
+            // other ways to write the macro
+            "::core::arch::asm!(\"ecall\", in(\"a7\") 1usize);",
+            "asm!(\"ecall\", in(\"x17\") 1usize);",
+            "core::arch::asm ! [ \"ecall\", in(\"a7\") 1usize ];",
+            "core::arch::asm!{ \"ecall\", in(\"a7\") 1usize }",
+            "core::arch::naked_asm!(\"ecall\", in(\"a7\") 1usize);",
+            // the mnemonic in capitals
+            "core::arch::asm!(\"ECALL\", in(\"a7\") 1usize);",
+            // the number set by something else than `li`
+            "core::arch::asm!(\"mv a7, a0\", \"ecall\");",
+        ];
+        for block in spellings {
+            let found = judged(&service_with(block), &[]);
+            assert_eq!(found.len(), 1, "{block}: {found:?}");
+            assert!(
+                found[0].contains("not on the allowlist"),
+                "{block}: {found:?}"
+            );
+        }
+    }
+
+    /// `global_asm!` that contains `ecall` is refused as well (it was not looked at before).
+    #[test]
+    fn a_global_asm_with_an_ecall_is_refused() {
+        let src = "core::arch::global_asm!(\".globl f\", \"f: li a7, 93\", \"ecall\");";
+        let found = judged(src, &[]);
+        assert_eq!(found.len(), 1, "{found:?}");
+    }
+
+    /// **The control**: an `asm!` without `ecall` is not a system call, and the entry stubs of every service (a `global_asm!` that sets the
+    /// stack and jumps) must not be refused.
+    #[test]
+    fn an_asm_block_without_an_ecall_is_not_refused() {
+        let csr = "fn f() { unsafe { core::arch::asm!(\"csrr {}, misa\", out(reg) v, options(nostack)); } }";
+        assert!(judged(csr, &[]).is_empty());
+        let entry = "core::arch::global_asm!(\".section .text.entry\", \".globl _start\", \"_start: la sp, stack_top\", \"call main\");";
+        assert!(judged(entry, &[]).is_empty());
+    }
+
+    /// **The control for the allowlist**: the same block, in a function allowed by name, with a number the check can read, passes. Without it
+    /// the refusals above would pass on a check that refuses everything.
+    #[test]
+    fn an_allowed_function_may_issue_a_system_call_it_has_written_readably() {
+        for block in [
+            "core::arch::asm!(\"li a7, 20\", \"ecall\", inlateout(\"a0\") e => s, in(\"a1\") t);",
+            "core::arch::asm!(\"li  a7 ,  20\", \"ecall\", inlateout(\"a0\") e => s);",
+            "core::arch::asm!(\"li x17, 20\", \"ecall\", inlateout(\"a0\") e => s);",
+            "core::arch::asm!(\"ecall\", in(\"a7\") 20usize, inlateout(\"a0\") e => s);",
+            "core::arch::asm!(\"ecall\", in(\"x17\") SyscallNumber::IpcSend as usize, inlateout(\"a0\") e => s);",
+        ] {
+            assert!(
+                judged(&service_with(block), &["reply"]).is_empty(),
+                "{block}"
+            );
+        }
+    }
+
+    /// An allowed block whose number cannot be read is refused: D5 cannot be judged on it.
+    #[test]
+    fn an_allowed_block_whose_number_cannot_be_read_is_refused() {
+        for (block, why) in [
+            (
+                "core::arch::asm!(\"ecall\", in(\"a7\") NR, inlateout(\"a0\") e => s);",
+                "neither a number",
+            ),
+            (
+                "core::arch::asm!(\"ecall\", in(\"a7\") nr, inlateout(\"a0\") e => s);",
+                "neither a number",
+            ),
+            (
+                "core::arch::asm!(\"mv a7, a0\", \"ecall\", in(\"a0\") x);",
+                "does not read",
+            ),
+            (
+                "core::arch::asm!(\"ecall\", in(\"a7\") SyscallNumber::NotOneWeKnow as usize);",
+                "neither a number",
+            ),
+            (
+                "core::arch::asm!(\"ecall\", inlateout(\"a0\") e => s);",
+                "sets no system call number",
+            ),
+            (
+                "core::arch::asm!(\"li a7, 20\", \"li a7, 23\", \"ecall\");",
+                "more than one",
+            ),
+        ] {
+            let found = judged(&service_with(block), &["reply"]);
+            assert_eq!(found.len(), 1, "{block}: {found:?}");
+            assert!(
+                found[0].contains("cannot read") && found[0].contains(why),
+                "{block}: {found:?}"
+            );
+        }
+    }
+
+    /// An allowed `IpcCall` block that declares `a2` as a plain `in` is still flagged (the D5 rule holds inside the allowlist), by either
+    /// name of the register.
+    #[test]
+    fn an_allowed_block_still_has_its_clobbers_judged() {
+        for reg in ["a2", "x12"] {
+            let block = format!(
+                "core::arch::asm!(\"li a7, 22\", \"ecall\", inlateout(\"a0\") e => s, in(\"{reg}\") w0, inlateout(\"a3\") w1 => _, inlateout(\"a4\") w2 => _, inlateout(\"a5\") w3 => _);"
+            );
+            let found = judged(&service_with(&block), &["reply"]);
+            assert_eq!(found.len(), 1, "{reg}: {found:?}");
+            assert!(found[0].contains("plain `in`"), "{reg}: {found:?}");
+        }
+    }
+
+    /// A register named by its other name is the same register: a reply that sets `a1`..`a5` as `x11`..`x15` is complete, and one that
+    /// leaves `x15` out is missing `a5`.
+    #[test]
+    fn a_register_is_the_same_register_under_either_name() {
+        let full = "fn f() { unsafe { core::arch::asm!(\"li x17, 23\", \"ecall\", inlateout(\"x10\") 0usize => _, in(\"x11\") t, in(\"x12\") a, in(\"x13\") b, in(\"x14\") c, in(\"x15\") d); } }";
+        assert!(ipc_replies_leaving_registers_unset(&strip_comments_only(full)).is_empty());
+        let short = full.replace(", in(\"x15\") d", "");
+        let found = ipc_replies_leaving_registers_unset(&strip_comments_only(&short));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].1, vec!["a5"]);
+    }
+
+    /// An assembly file with `ecall` is refused; one without is not.
+    #[test]
+    fn an_assembly_file_with_an_ecall_is_refused() {
+        assert_eq!(
+            judge_assembly_file("crates/x/start.S", "start:\n  li a7, 93\n  ECALL\n").len(),
+            1
+        );
+        assert!(
+            judge_assembly_file("crates/x/start.S", "start:\n  la sp, stack\n  call main\n")
+                .is_empty()
+        );
+    }
+
+    /// A comment that quotes the old spelling is not a block (the comment is stripped before the block is looked for).
+    #[test]
+    fn an_ecall_mentioned_only_in_a_comment_is_not_a_block() {
+        let src = "// reply with core::arch::asm!(\"li a7, 23\", \"ecall\")\nfn reply() {}";
+        assert!(judged(src, &[]).is_empty());
+    }
+
+    /// Mutation target for the whole tree: the shipped sources contain no `ecall` block outside the allowlist, and none the check cannot read.
+    /// (`shipped_tree_has_no_syscall_callsite_violations` runs the same on the files; this one names the five.)
+    #[test]
+    fn the_five_allowed_sites_are_the_only_ecall_blocks_in_the_services() {
+        let root = test_workspace_root();
+        let mut with_ecall = Vec::new();
+        for path in walk_rs(root.join("crates")).unwrap() {
+            let rel = path
+                .strip_prefix(&root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            if SYSCALL_CALLSITE_EXCLUDED_DIRS
+                .iter()
+                .any(|d| rel.starts_with(d))
+            {
+                continue;
+            }
+            let stripped = strip_comments_only(&fs::read_to_string(&path).unwrap());
+            for (s, e) in find_asm_block_spans(&stripped) {
+                if stripped[s..e].to_ascii_lowercase().contains("ecall") {
+                    with_ecall.push((rel.clone(), 1 + stripped[..s].matches('\n').count()));
+                }
+            }
+        }
+        let files: std::collections::BTreeSet<&str> =
+            with_ecall.iter().map(|(f, _)| f.as_str()).collect();
+        assert_eq!(
+            files,
+            [
+                "crates/services/fjell-neg-test/src/ipc_probe.rs",
+                "crates/services/fjell-svc-timeout/src/main.rs"
+            ]
+            .into_iter()
+            .collect(),
+            "{with_ecall:?}"
+        );
+        assert_eq!(with_ecall.len(), 5, "{with_ecall:?}");
     }
 }
