@@ -39,17 +39,20 @@ pub extern "C" fn service_main() -> ! {
 }
 ```
 
-Two hard rules learned from real page-fault debugging:
+Rules learned from real page-fault debugging and from the IPC ABI:
 
 - **No `static mut` state.** Service state must be stack-resident
   (loop-local variables); BSS writes fault in the current memory layout.
-- **IPC reply ABI:** the tag goes in `a1`, not `a0` (standing invariant
-  across all IPC work).
-- **IPC words ABI (v0.20.0 fix):** `sys_ipc_call_words` packs the word count
-  into tag bits 16–23; `deliver()` writes w0..w3 to a2..a5 with identity in
-  a6. Services using `sys_ipc_recv_msg` read w0 from a2. The sender badge is
-  not delivered. An earlier defect silently dropped all payload words; label-
-  only protocols were unaffected but any word-carrying protocol failed.
+- **A message carries what was sent and nothing else.** A label is a `u16` and
+  a *name*: `sys_ipc_reply(label)`, `sys_ipc_send(ep, label)`, `sys_ipc_call(ep, label)`
+  and the rest take and return one, and add the word count themselves. A value
+  (a length, an id, an epoch) goes in a word: `sys_ipc_reply4(label, [value, 0, 0, 0])`.
+  A message carries up to four words and no capability; a word that was not sent
+  arrives as zero, and a reply's words are zero beyond what it carries. Reply
+  only through the wrappers: a hand-written `IpcReply` is refused by the callsite
+  audit, because the one that left a register unset handed its caller the
+  service's own state (E-183). Read the full contract in
+  [IPC register layout](../abi/ipc-register-layout.md).
 
 ## 3. Register the service with the kernel
 

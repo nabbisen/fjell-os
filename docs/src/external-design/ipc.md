@@ -35,8 +35,8 @@ Summary:
 | a6 | kernel-attested sender identity (out, on recv) |
 | a7 | syscall number |
 
-`sys_ipc_call_words` packs the word count into tag bits 16–23; `deliver()`
-writes words to a2..a5 and the sender identity to a6. The identity is written by
+The library wrappers pack the word count into tag bits 16–23; a message carries up to four words and no capability, and `deliver()`
+writes all four word registers (zero beyond what was sent) and the sender identity to a6. The identity is written by
 the kernel and cannot be forged by the sender — a service validating a caller's
 authority uses a6, not any self-reported payload word.
 

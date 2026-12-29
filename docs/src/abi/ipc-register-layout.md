@@ -19,99 +19,78 @@ All IPC syscalls use the RISC-V ecall convention.
 
 ## Register contract (all IPC paths)
 
+**A word that was not sent is zero.** That is the whole of it, and it holds in both directions: what a receiver is given, and what a caller is given by a reply.
+
 | Register | Direction | Field | Notes |
 |----------|-----------|-------|-------|
-| a0 | in | endpoint cap handle (u32) | For call/send: the endpoint to call/send to. For recv: the endpoint to listen on. |
+| a0 | in | endpoint cap handle (u32) | For call/send: the endpoint to call/send to. For recv: the endpoint to listen on. A reply ignores it. |
 | a0 | out | status (0 = Ok, negative = SysError) | Set by the kernel on return from ecall. |
-| a1 | in (call/send) | packed tag (usize) | `label \| (words << 16) \| (caps << 24)`: the label is the low 16 bits, the word count bits 16–23, the capability count bits 24–31. The count must be set explicitly (see below). A count above 8 words or above 1 capability is refused with `MsgTooLong`. |
-| a1 | out (recv) | packed tag (usize) | `label \| (words << 16) \| (caps << 24)`, as the sender packed it. |
-| a2..a5 | in (call/send) | message words w0..w3 | At most four words are read, whatever the count says: the kernel copies `min(count, 4)` from a2. |
-| a2..a5 | out (recv) | message words w0..w3 | Written from a2, **only as many as were sent** (at most four). **A register beyond that is not written**: it keeps what the receiver had in it, it is not zero. |
+| a1 | in (send, call, **reply**) | packed tag (usize) | `label \| (words << 16) \| (caps << 24)`: the label is the low 16 bits, the word count bits 16–23, the capability count bits 24–31. **A tag naming more than four words, or any capability, is refused with `MsgTooLong`.** The count is the number of words that follow in a2..a5, and the kernel copies exactly that many. |
+| a1 | out (recv, call) | packed tag (usize) | The tag as the sender packed it. A call's out value is the reply's. |
+| a2..a5 | in (send, call, reply) | message words w0..w3 | Only the first `count` are read. A register beyond the count is **not read**: whatever it holds does not travel. |
+| a2..a5 | out (recv, call) | message words w0..w3 | **All four are written**: the first `count` as sent, and **zero** in the rest. |
 | a6 | out (recv) | kernel-attested sender identity | `(sender_tid as u16) \| ((sender_image_id as u16) << 16)`. Written by `deliver()`; cannot be forged by the sender. |
 | a7 | in | syscall number | `SyscallNumber::IpcCall`, `IpcRecv`, `IpcReply`, `IpcSend`, `IpcTryRecv`. |
 
-### What is NOT delivered
+The limits are the registers there are: four words, and no capability, because no transfer exists to carry one (`IPC_WORDS` and `IPC_CAPS` in `fjell-ipc`). A message larger than four words is not a larger count; it is a design for later.
 
-The sender badge is no longer written to any register. An earlier
-implementation wrote it to a2 and shifted the words to a3..a6, causing
-word 3 to collide with the identity write and w0 to always read 0 at the
-receiver. The badge had no userspace consumer; it is dropped.
+**A label is a label.** The 16 bits name the message; a value (a length, a lease id, an epoch, a byte) is a word. The library wrappers take and return a `u16` label and add the word count themselves, so a value cannot be built into a label by accident.
 
 ---
 
 ## Syscall details
 
-### `sys_ipc_call(ep_handle, tag) → Result<reply_label, SysError>`
+### `sys_ipc_call(ep_handle, label) → Result<reply_label, SysError>`
 
-Synchronous call. Blocks until the server replies.
-
-```
-send:  a0 = ep_handle, a1 = tag (label only, word_count = 0), a7 = IpcCall
-recv:  a0 = status, a1 = reply_label
-```
-
-For word-carrying calls use `sys_ipc_call_words` (three words in, one label out) or `sys_ipc_call4` (four in, the label and four reply words out).
-
-### `sys_ipc_call_words(ep, tag, w0, w1, w2) → Result<reply_label, SysError>`
-
-Synchronous call with up to 3 payload words.
+Synchronous call with no data word. Blocks until the server replies.
 
 ```
-send:  a0 = ep, a1 = tag | (3 << 16), a2 = w0, a3 = w1, a4 = w2, a7 = IpcCall
-recv:  a0 = status, a1 = reply_label
+send:  a0 = ep_handle, a1 = label (word count 0), a7 = IpcCall
+recv:  a0 = status, a1 = reply tag, a2..a5 = the reply's words (not returned by this wrapper)
 ```
 
-The word count (3) is packed into tag bits 16–23 by the wrapper. The
-kernel's `build_msg` reads this field to know how many words to copy.
-Sending the raw label without the packed count results in `tag.words = 0`
-and silently drops all payload — this was the v0.20 ABI defect.
+For word-carrying calls use `sys_ipc_call_words` (three words in, the reply label out) or `sys_ipc_call4` (four in, the reply label and four words out).
 
-### `sys_ipc_call4(ep, tag, [w0, w1, w2, w3]) → Result<(reply_label, [w0, w1, w2, w3]), SysError>`
-
-Synchronous call with four payload words, returning the label and all four reply words.
+### `sys_ipc_call_words(ep, label, w0, w1, w2) → Result<reply_label, SysError>`
 
 ```
-send:  a0 = ep, a1 = (tag & 0xFFFF) | (4 << 16), a2..a5 = w0..w3, a7 = IpcCall
-recv:  a0 = status, a1 = reply_label, a2..a5 = reply words
+send:  a0 = ep, a1 = label | (3 << 16), a2 = w0, a3 = w1, a4 = w2, a7 = IpcCall
+recv:  a0 = status, a1 = reply tag
 ```
 
-The wrapper returns `reply_label & 0xFFFF`.
+The wrapper packs the count (3); the fourth word is not sent.
 
-### `sys_ipc_recv(ep_handle) → Result<packed_tag, SysError>`
+### `sys_ipc_call4(ep, label, [w0, w1, w2, w3]) → Result<(reply_label, [w0, w1, w2, w3]), SysError>`
 
-Block on `ep_handle`. Returns `a1` as the kernel wrote it: **the packed tag, not the label alone.** Mask it with `0xFFFF` if the sender may have sent words.
+```
+send:  a0 = ep, a1 = label | (4 << 16), a2..a5 = w0..w3, a7 = IpcCall
+recv:  a0 = status, a1 = reply tag, a2..a5 = reply words
+```
+
+### `sys_ipc_recv(ep_handle) → Result<label, SysError>` and `sys_ipc_recv_msg(ep_handle) → Result<(label, w0, w1, w2, w3, identity), SysError>`
+
+Block on `ep_handle`. Both return the **label**, not the packed tag; `sys_ipc_recv_msg` also returns the four words and the kernel-attested identity.
 
 ```
 send:  a0 = ep_handle, a7 = IpcRecv
-recv:  a0 = status, a1 = packed tag
+recv:  a0 = status, a1 = packed tag, a2..a5 = words, a6 = identity
 ```
 
-### `sys_ipc_recv_msg(ep_handle) → Result<(label, w0, w1, w2, w3, identity), SysError>`
+### `sys_ipc_reply(label)` and `sys_ipc_reply4(label, [w0, w1, w2, w3])` → `Result<(), SysError>`
 
-Block on `ep_handle`. Returns label (the wrapper masks the tag) + all four words + kernel-attested identity.
-
-```
-send:  a0 = ep_handle, a7 = IpcRecv
-recv:  a0 = status, a1 = packed tag, a2 = w0, a3 = w1, a4 = w2, a5 = w3, a6 = identity
-```
-
-### `sys_ipc_reply(reply_tag) → Result<(), SysError>`
-
-Reply to the pending reply edge. Non-blocking. **The kernel copies the replier's `a2`..`a5` into the caller's frame unconditionally**, as the reply's
-four words, whether or not the replier set them. `sys_ipc_reply` sets `a2` and `a3` to zero and leaves `a4` and `a5` to the compiler, so it is a reply for
-a caller that reads only the label. **Those two registers still reach the caller, holding whatever the replier had in them (E-183).** A reply that carries words uses `sys_ipc_reply4(reply_tag, [w0, w1, w2, w3])`.
+Reply to the pending reply edge. Non-blocking. `sys_ipc_reply` carries no word (count 0, and all four registers zero); `sys_ipc_reply4` carries four.
 
 ```
-send:  a0 = 0 (unused), a1 = reply_tag, a2..a5 = reply words (reply4), a7 = IpcReply
+send:  a0 = 0 (unused), a1 = label | (count << 16), a2..a5 = reply words, a7 = IpcReply
 recv:  a0 = status
+       MsgTooLong   → the tag names more than four words or claims a capability. Refused **before** the reply edge is taken: the call is still the server's to answer
        BadState     → there is no pending reply edge: none was received, it was already used, or it was cancelled (e.g. by lease revoke)
        LeaseRevoked → defense-in-depth check: edge's lease was revoked
 ```
 
-The caller gets `a0 = Ok`, `a1 = reply_tag` (the whole word; `sys_ipc_call4` keeps its low 16 bits) and `a2..a5`. A reply to a caller that is no longer blocked
-is dropped, and the reply still returns `Ok`.
+The caller is given the tag, the first `count` words, and zero in the rest. A reply to a caller that is no longer blocked is dropped, and the reply still returns `Ok`.
 
-### `sys_ipc_send(ep_handle, tag) → Result<(), SysError>`
+### `sys_ipc_send(ep_handle, label) → Result<(), SysError>`
 
 One-way **rendezvous** send (no reply expected) — not a buffered post.
 `sendq`/`recvq` are waiter queues, not message buffers: if a receiver is
@@ -125,13 +104,13 @@ announcing into an endpoint only it will ever receive on deadlocks here,
 permanently.
 
 ```
-send:  a0 = ep_handle, a1 = tag, a7 = IpcSend
+send:  a0 = ep_handle, a1 = label, a7 = IpcSend
 recv:  a0 = status
 ```
 
-`sys_ipc_send_words(ep, tag, w0, w1)` sends the same way with two words (`tag | (2 << 16)` in a1, the words in a2 and a3).
+`sys_ipc_send_words(ep, label, w0, w1)` sends the same way with two words (`label | (2 << 16)` in a1, the words in a2 and a3).
 
-### `sys_ipc_try_recv(ep_handle) → Result<packed_tag, SysError>`
+### `sys_ipc_try_recv(ep_handle) → Result<(label, [w0, w1, w2, w3]), SysError>`
 
 The non-blocking receive: it takes a message if a sender is waiting, with the delivery above, and otherwise returns `WouldBlock` at once.
 
