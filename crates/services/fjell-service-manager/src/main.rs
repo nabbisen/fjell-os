@@ -108,7 +108,7 @@ const READY_ACCEPTED_THRESHOLD: u32 = 10;
 /// ready. Reuses each service's own pre-existing tag constant rather than
 /// inventing a new vocabulary — `init`'s wait functions already expect
 /// exactly these values.
-fn relay_tag_for(sender_img: u16) -> Option<usize> {
+fn relay_tag_for(sender_img: u16) -> Option<u16> {
     use fjell_service_api::{attestd, measuredd, recoveryd, storaged};
     if sender_img == ImageId::STORAGED.0 {
         Some(storaged::READY)
@@ -127,7 +127,7 @@ fn relay_tag_for(sender_img: u16) -> Option<usize> {
 /// was thrown away, so a verdict `bootctl` could not act on -- it had not yet been told what the boot found -- was lost and nothing could
 /// learn so. Now the reply is read (`fjell_service_api::health::Ack`, whose tests hold the reading), and any answer but *decided* is said:
 /// *held* is not a loss, and *refused*, *no reply* and an unknown reply are each a verdict nothing will act on, reported by name.
-fn report_health(verdict: usize) {
+fn report_health(verdict: u16) {
     let ack = fjell_service_api::health::Ack::of(
         sys_ipc_call4(BOOTCTL_HEALTH_CALL_SLOT, verdict, [0; 4])
             .ok()
@@ -418,10 +418,10 @@ pub extern "C" fn service_main() -> ! {
         // relies on.
         match sys_ipc_recv_msg(SLOT_EP) {
             Ok((label, w0, w1, _w2, _w3, sender)) => {
-                let tag = label & 0xFFFF;
+                let tag = label;
                 let sender_img = ipc_sender_image_id(sender);
 
-                if tag == (tags::SM_REGISTER_REQUIRED & 0xFFFF) {
+                if tag == tags::SM_REGISTER_REQUIRED {
                     // RFC-0.33-001 D9: only init may register a required
                     // task — a required entry's fault drives whether
                     // bootctl resets, so this is not a claim any service
@@ -503,7 +503,7 @@ pub extern "C" fn service_main() -> ! {
                     }
                 }
 
-                if tag == (tags::SERVICE_READY & 0xFFFF) {
+                if tag == tags::SERVICE_READY {
                     // RFC-0.28-001: relay to init, if init is waiting on
                     // this specific service. One-way send, best-effort —
                     // if init is not yet at its own receive for this

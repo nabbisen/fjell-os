@@ -88,16 +88,17 @@ fn ecall0(nr: usize) -> usize {
 
 #[inline]
 
-/// Receive an IPC message and return all five values (label, w0..w3).
+/// Receive an IPC message and return all values (label, w0..w3, sender identity).
 ///
-/// Returns `Ok((label, w0, w1, w2, w3))` on success.
+/// Returns `Ok((label, w0, w1, w2, w3, sender))` on success. **`label` is a `u16`** (RFC-0.57-008 A3, A4): a message's tag is a
+/// 16-bit label and a word count, and what comes back is the label. The words the sender did not send are zero (D3).
 /// Use this variant when the caller needs the full 4-word payload.
 /// RFC 055: returns 6-tuple; a6 carries kernel-attested sender identity.
 ///
 /// The 6th element packs `(sender_tid as u16) | (sender_image_id << 16)`.
 /// This allows receivers (e.g. cap-broker) to authenticate the sender without
 /// trusting message payload words.
-pub fn sys_ipc_recv_msg(ep: u32) -> Result<(usize, usize, usize, usize, usize, usize), SysError> {
+pub fn sys_ipc_recv_msg(ep: u32) -> Result<(u16, usize, usize, usize, usize, usize), SysError> {
     let status: usize;
     let label: usize;
     let w0: usize;
@@ -133,7 +134,7 @@ pub fn sys_ipc_recv_msg(ep: u32) -> Result<(usize, usize, usize, usize, usize, u
         sender = 0;
     }
     to_result(status)?;
-    Ok((label & 0xFFFF, w0, w1, w2, w3, sender))
+    Ok((label_of(label), w0, w1, w2, w3, sender))
 }
 
 // RFC-0.33-001 D9: a `sys_ipc_try_recv_msg` (non-blocking, full message —
@@ -174,6 +175,20 @@ fn to_result(raw: usize) -> Result<usize, SysError> {
     }
 }
 
+/// The tag a send, a call or a reply puts in `a1`: the 16-bit `label` and the number of data words that follow (RFC-0.57-008 A1, A3).
+/// A word count is the wrapper's to say and never the caller's, so a label cannot be built from a value, and the kernel copies exactly
+/// this many words and writes zero for the rest.
+#[inline]
+const fn ipc_tag(label: u16, words: usize) -> usize {
+    (label as usize) | (words << 16)
+}
+
+/// The label of a tag the kernel delivered: its low 16 bits (RFC-0.57-008 A4).
+#[inline]
+const fn label_of(tag: usize) -> u16 {
+    (tag & 0xFFFF) as u16
+}
+
 // ── M2 syscalls ───────────────────────────────────────────────────────────────
 
 /// Cooperatively yield the CPU.
@@ -193,17 +208,37 @@ pub fn sys_exit(code: i32) -> ! {
 
 // ── M3 IPC syscalls ───────────────────────────────────────────────────────────
 
-/// Blocking call to `ep_handle`; returns `(status, reply_tag)`.
-#[inline]
-pub fn sys_ipc_call(ep_handle: u32, tag: usize) -> Result<usize, SysError> {
-    let (r0, _r1) = ecall2(
-        SyscallNumber::IpcCall as usize,
-        ep_handle as usize,
-        tag,
-        0,
-        0,
-    );
-    to_result(r0)
+/// Blocking call to `ep_handle` with no data word; returns the **label** of the reply.
+///
+/// RFC-0.57-008 D2: this used to go through the general `ecall2`, which tells the compiler that `a2` and `a3` survive and says nothing of
+/// `a4` and `a5`, while the kernel writes all of `a1`..`a5` when the reply arrives. A source comment called that "structurally exempt"
+/// because the return type shows nothing of them; the reason was wrong, since a value the compiler kept in one of those registers was
+/// silently replaced. All five are declared as overwritten here, and the callsite audit holds that.
+pub fn sys_ipc_call(ep_handle: u32, label: u16) -> Result<u16, SysError> {
+    let status: usize;
+    let reply: usize;
+    #[cfg(target_arch = "riscv64")]
+    // SAFETY: category=csr-asm called only on riscv64gc target; register constraints match the Fjell syscall ABI.
+    unsafe {
+        core::arch::asm!(
+            "ecall",
+            in("a7") SyscallNumber::IpcCall as usize,
+            inlateout("a0") ep_handle as usize => status,
+            inlateout("a1") ipc_tag(label, 0) => reply,
+            inlateout("a2") 0usize => _,
+            inlateout("a3") 0usize => _,
+            inlateout("a4") 0usize => _,
+            inlateout("a5") 0usize => _,
+            options(nostack),
+        );
+    }
+    #[cfg(not(target_arch = "riscv64"))]
+    {
+        let _ = (ep_handle, label);
+        status = 0;
+        reply = 0;
+    }
+    to_result(status).map(|_| label_of(reply))
 }
 
 /// Block waiting to receive on `ep_handle`; returns `(status, sender_tag)`.
@@ -218,7 +253,7 @@ pub fn sys_ipc_call(ep_handle: u32, tag: usize) -> Result<usize, SysError> {
 /// returns only the tag, on purpose (see the governing RFC's answer document
 /// §5(c) for whether that discard is still worth a dedicated wrapper — an
 /// open escalation, not resolved by this fix).
-pub fn sys_ipc_recv(ep_handle: u32) -> Result<usize, SysError> {
+pub fn sys_ipc_recv(ep_handle: u32) -> Result<u16, SysError> {
     let status: usize;
     let label: usize;
     #[cfg(target_arch = "riscv64")]
@@ -243,30 +278,31 @@ pub fn sys_ipc_recv(ep_handle: u32) -> Result<usize, SysError> {
         status = 0;
         label = 0;
     }
-    to_result(status).map(|_| label)
+    to_result(status).map(|_| label_of(label))
 }
 
-/// Reply to the pending reply edge with the given tag.
-#[inline]
-/// Send a reply to a pending call.
+/// Reply to the pending reply edge with `label` and **no data word**; the caller receives zero in all four.
 ///
-/// ABI: the kernel reads `reply_label` from `a1`; `a0` is the (ignored)
-/// ep handle slot.  `ecall1` would put the tag in `a0`, so we use `ecall2`
-/// explicitly to place it in `a1`.  Fixed in v0.2.9 — RB-04.
-pub fn sys_ipc_reply(reply_tag: usize) -> Result<(), SysError> {
-    to_result(ecall2(SyscallNumber::IpcReply as usize, 0, reply_tag, 0, 0).0).map(|_| ())
+/// RFC-0.57-008 D1, A1, A3. The reply's tag carries a word count (here zero) and the kernel copies that many words and writes zero in the
+/// rest, so what the caller receives does not depend on what this function leaves in `a2`..`a5`. It also sets all four to zero, as a second
+/// layer: until this, `a2` and `a3` were zero and `a4` and `a5` were whatever the compiler last left there, and the kernel copied them to
+/// the caller (E-183). `label` is a `u16`: a value belongs in a word ([`sys_ipc_reply4`]), never in the label.
+#[inline]
+pub fn sys_ipc_reply(label: u16) -> Result<(), SysError> {
+    reply_with(label, 0, [0; 4])
 }
 
 /// Reply to the caller blocked in `IpcCall`, carrying **four words** (RFC-0.44-001 R3).
 ///
-/// `sys_ipc_reply` carries none: it declares only `a0..a3`, so `a2..a5` -- the registers
-/// the kernel copies into the caller's frame -- are whatever the compiler left there. A reply
-/// that must carry a whole 32-byte digest (`attestd`'s `LATEST_DIGEST_REPLY`) needs all four
-/// declared, and until now the only site that did was `measuredd`'s hand-written asm, held on
-/// the callsite audit's allowlist. This is the audited wrapper for the same shape, so a second
-/// service does not need a second allowlist entry. Whatever a caller does not need it passes as
-/// zero: nothing is left to chance in a register the kernel reads.
-pub fn sys_ipc_reply4(reply_tag: usize, words: [usize; 4]) -> Result<(), SysError> {
+/// A reply that must carry a whole 32-byte digest (`attestd`'s `LATEST_DIGEST_REPLY`), or a value such as a lease id or an epoch, uses
+/// this. Whatever a caller does not need it passes as zero.
+pub fn sys_ipc_reply4(label: u16, words: [usize; 4]) -> Result<(), SysError> {
+    reply_with(label, 4, words)
+}
+
+/// The one `IpcReply` block: every register the kernel reads (`a1` the tag, `a2`..`a5` the words) is set, and `a0` -- where the kernel
+/// writes its status -- is declared as overwritten (RFC-0.57-008 D1, D5).
+fn reply_with(label: u16, count: usize, words: [usize; 4]) -> Result<(), SysError> {
     let status: usize;
     #[cfg(target_arch = "riscv64")]
     // SAFETY: category=csr-asm called only on riscv64gc target; register constraints match the Fjell syscall ABI.
@@ -274,7 +310,7 @@ pub fn sys_ipc_reply4(reply_tag: usize, words: [usize; 4]) -> Result<(), SysErro
         core::arch::asm!(
             "li a7, 23", "ecall",
             inlateout("a0") 0usize => status,
-            in("a1") reply_tag,
+            in("a1") ipc_tag(label, count),
             in("a2") words[0],
             in("a3") words[1],
             in("a4") words[2],
@@ -285,7 +321,7 @@ pub fn sys_ipc_reply4(reply_tag: usize, words: [usize; 4]) -> Result<(), SysErro
     }
     #[cfg(not(target_arch = "riscv64"))]
     {
-        let _ = (reply_tag, words);
+        let _ = (label, count, words);
         status = 0;
     }
     to_result(status).map(|_| ())
@@ -442,12 +478,12 @@ pub fn sys_lease_create(cap_handle: u32, flags: u32) -> Result<LeaseId, SysError
 /// same blocking behaviour. See `crates/fjell-kernel/src/cap/syscall.rs`'s
 /// `sys_ipc_send` for the kernel side, and RFC-0.27-002's `§4` answer
 /// document for why a non-blocking variant is not added instead.
-pub fn sys_ipc_send(ep_slot: u32, label: usize) -> Result<(), SysError> {
+pub fn sys_ipc_send(ep_slot: u32, label: u16) -> Result<(), SysError> {
     to_result(
         ecall2(
             SyscallNumber::IpcSend as usize,
             ep_slot as usize,
-            label,
+            ipc_tag(label, 0),
             0,
             0,
         )
@@ -463,7 +499,7 @@ pub fn sys_ipc_send(ep_slot: u32, label: usize) -> Result<(), SysError> {
 /// 16-23 of that same word and copies only that many words from `a2..`. This
 /// packs `tag | (2 << 16)` into `a1` and the two words into `a2`/`a3`, the
 /// same convention `sys_ipc_call_words` uses for `IpcCall`.
-pub fn sys_ipc_send_words(ep_slot: u32, tag: usize, w0: usize, w1: usize) -> Result<(), SysError> {
+pub fn sys_ipc_send_words(ep_slot: u32, tag: u16, w0: usize, w1: usize) -> Result<(), SysError> {
     let r0: usize;
     #[cfg(target_arch = "riscv64")]
     // SAFETY: category=csr-asm called only on riscv64gc target; register constraints match the Fjell syscall ABI.
@@ -472,7 +508,7 @@ pub fn sys_ipc_send_words(ep_slot: u32, tag: usize, w0: usize, w1: usize) -> Res
             "ecall",
             in("a7")        SyscallNumber::IpcSend as usize,
             inlateout("a0") ep_slot as usize => r0,
-            in("a1")        tag | (2usize << 16),
+            in("a1")        ipc_tag(tag, 2),
             in("a2")        w0,
             in("a3")        w1,
             options(nostack),
@@ -684,13 +720,38 @@ pub fn sys_dma_alloc(dma_cap: u32, size_bytes: usize) -> Result<(usize, usize), 
     Ok((r1, r2))
 }
 
-/// `sys_ipc_try_recv(ep_handle) -> Ok(tag_packed) | Err(WouldBlock | ...)`
+/// `sys_ipc_try_recv(ep_handle) -> Ok((label, words)) | Err(WouldBlock | ...)`
 ///
 /// RFC 019: Non-blocking IPC receive.  Returns `Err(SysError::WouldBlock)` if
-/// no message is pending, without blocking the calling task.
-pub fn sys_ipc_try_recv(ep: CapHandle) -> Result<usize, SysError> {
-    let (r0, r1) = ecall2(SyscallNumber::IpcTryRecv as usize, ep.0 as usize, 0, 0, 0);
-    to_result(r0).map(|_| r1)
+/// no message is pending, without blocking the calling task. On delivery the kernel writes the same registers a blocking receive does
+/// (`a1` the tag, `a2`..`a5` the words, `a6` the sender's identity), and all of them are declared as overwritten here (RFC-0.57-008 A8:
+/// this wrapper went through `ecall2`, which declared two of the six). The four words are returned: a word that was not sent is zero (D3).
+pub fn sys_ipc_try_recv(ep: CapHandle) -> Result<(u16, [usize; 4]), SysError> {
+    let status: usize;
+    let tag: usize;
+    let (w0, w1, w2, w3): (usize, usize, usize, usize);
+    #[cfg(target_arch = "riscv64")]
+    // SAFETY: category=csr-asm called only on riscv64gc target; register constraints match the Fjell syscall ABI.
+    unsafe {
+        core::arch::asm!(
+            "ecall",
+            in("a7") SyscallNumber::IpcTryRecv as usize,
+            inlateout("a0") ep.0 as usize => status,
+            lateout("a1") tag,
+            lateout("a2") w0,
+            lateout("a3") w1,
+            lateout("a4") w2,
+            lateout("a5") w3,
+            lateout("a6") _,
+            options(nostack),
+        );
+    }
+    #[cfg(not(target_arch = "riscv64"))]
+    {
+        let _ = ep;
+        (status, tag, w0, w1, w2, w3) = (0, 0, 0, 0, 0, 0);
+    }
+    to_result(status).map(|_| (label_of(tag), [w0, w1, w2, w3]))
 }
 
 /// `sys_mmio_map(mmio_cap, offset, size) → Ok(user_va) | Err`
@@ -779,37 +840,28 @@ pub unsafe fn sys_audit_drain_raw(ptr: usize, cap: u32) -> usize {
     r0
 }
 
-/// `sys_ipc_call` with up to 3 data words (RFC 042 / cap-broker protocol).
+/// `sys_ipc_call` with three data words (RFC 042 / cap-broker protocol).
 ///
 /// The cap-broker protocol passes:
 /// - `w0` = requester ImageId
 /// - `w1` = resource class discriminant
 /// - `w2` = requested rights mask
 ///
-/// Returns `Ok(reply_label)` on success.
-/// Passes w0→a2, w1→a3, w2→a4 in the ECALL so the kernel copies them into
-/// the `PendingMessage.words` array for the server to read.
+/// Returns `Ok(reply_label)`. The reply's words are not returned here; [`sys_ipc_call4`] returns them.
+/// Passes w0→a2, w1→a3, w2→a4 in the ECALL so the kernel copies them into the `PendingMessage.words` array for the server to read; the
+/// fourth word is not sent and arrives as zero (RFC-0.57-008 D3).
 ///
-/// RFC-0.28-004 (found extending `SYSCALL-CALLSITE-001` into this crate,
-/// beyond the RFC's own named two): `a2`-`a4` were declared plain `in`,
-/// but `sys_ipc_reply`'s kernel handler copies the replier's `a2`-`a5`
-/// into this caller's frame unconditionally on completion — the identical
-/// defect RFC-0.28-002's "Finding 1" fixed in three *service*-side 4-word
-/// `IpcCall` sites, undiscovered until now in the wrapper those sites exist
-/// to call instead. `sys_ipc_call` (the tag-only variant, routed through
-/// the generic `ecall2`) is structurally exempt: it does not expose `a1`-`a5`
-/// through its own return type at all, so nothing can observe the
-/// corruption through it — the distinction that keeps this fix from
-/// widening into `ecall2` itself.
+/// All of `a1`..`a5` are declared as overwritten: the kernel writes the reply's tag into `a1` and its words into `a2`..`a5`
+/// (RFC-0.28-004 declared `a2`..`a5`, RFC-0.57-008 D2 holds `sys_ipc_call` to the same).
 pub fn sys_ipc_call_words(
     ep: u32,
-    tag: usize,
+    tag: u16,
     w0: usize,
     w1: usize,
     w2: usize,
-) -> Result<usize, SysError> {
+) -> Result<u16, SysError> {
     let r0: usize;
-    let r1: usize; // reply label
+    let r1: usize; // reply tag
     #[cfg(target_arch = "riscv64")]
     // SAFETY: category=csr-asm called only on riscv64gc target; register constraints match the Fjell syscall ABI.
     unsafe {
@@ -817,21 +869,13 @@ pub fn sys_ipc_call_words(
             "ecall",
             in("a7")          SyscallNumber::IpcCall as usize,
             inlateout("a0")   ep as usize => r0,
-            // Pack the word count into bits 16-23 of the tag (kernel
-            // build_msg only copies `tag.words` words from a2..; sending the
-            // raw label silently dropped every payload word — ABI fix v0.20).
-            inlateout("a1")   tag | (3usize << 16) => r1,
+            // The word count (3) is the wrapper's, in bits 16-23 of the tag; the kernel copies exactly that many words.
+            inlateout("a1")   ipc_tag(tag, 3) => r1,
             inlateout("a2")   w0 => _,
             inlateout("a3")   w1 => _,
             inlateout("a4")   w2 => _,
-            // No fourth data word is sent (this call is 3-word by design —
-            // see `fjell_service_api::chunked::ipc_call4` for the 4-word
-            // shape), but `sys_ipc_reply`'s kernel handler copies all four
-            // of `a2`-`a5` unconditionally regardless of the call's own
-            // word count, so `a5` is clobbered on every reply too. Caught
-            // live by `SYSCALL-CALLSITE-002`, not reasoned about: this
-            // register was entirely undeclared before, not merely `in`.
-            lateout("a5")     _,
+            // No fourth data word is sent, and the kernel overwrites `a5` with the reply's fourth word.
+            inlateout("a5")   0usize => _,
             options(nostack),
         );
     }
@@ -842,29 +886,20 @@ pub fn sys_ipc_call_words(
         r1 = 0;
     }
     to_result(r0)?;
-    Ok(r1)
+    Ok(label_of(r1))
 }
 
 /// `IpcCall` with four request words and **all four reply words returned**
 /// (RFC-0.38-001 R4).
 ///
-/// `sys_ipc_call_words` sends three words and returns one result word;
-/// `sys_ipc_call` returns the label alone. A reply carries four words —
-/// `sys_ipc_reply` copies the replier's `a2..a5` into this caller's frame
-/// unconditionally — and a service that must receive a whole 32-byte value
-/// (`measuredd`'s `HEAD_REPLY`) needs them all. Returns
-/// `Ok((reply_label, [w0, w1, w2, w3]))`.
+/// `sys_ipc_call_words` sends three words and returns the label alone; this returns the reply's label and its four words, which a service
+/// that must receive a whole 32-byte value (`measuredd`'s `HEAD_REPLY`) needs. Returns `Ok((reply_label, [w0, w1, w2, w3]))`; a word the
+/// replier did not send is zero (RFC-0.57-008 D3).
 ///
-/// All of `a1`..`a5` are declared `inlateout`: the kernel writes the reply's
-/// label into `a1` and its words into `a2..a5` (the registers
-/// `SYSCALL-CALLSITE-002` requires an `IpcCall` block to declare).
-pub fn sys_ipc_call4(
-    ep: u32,
-    tag: usize,
-    words: [usize; 4],
-) -> Result<(usize, [usize; 4]), SysError> {
+/// All of `a1`..`a5` are declared `inlateout`: the kernel writes the reply's tag into `a1` and its words into `a2..a5`.
+pub fn sys_ipc_call4(ep: u32, tag: u16, words: [usize; 4]) -> Result<(u16, [usize; 4]), SysError> {
     let status: usize;
-    let label: usize;
+    let reply: usize;
     let (w0, w1, w2, w3): (usize, usize, usize, usize);
     #[cfg(target_arch = "riscv64")]
     // SAFETY: category=csr-asm called only on riscv64gc target; register constraints match the Fjell syscall ABI.
@@ -873,7 +908,7 @@ pub fn sys_ipc_call4(
             "li a7, 22", "ecall",
             inlateout("a0") ep as usize => status,
             // Word count 4 in tag bits 16-23, as `ipc_call4` does.
-            inlateout("a1") (tag & 0xFFFF) | (4usize << 16) => label,
+            inlateout("a1") ipc_tag(tag, 4) => reply,
             inlateout("a2") words[0] => w0,
             inlateout("a3") words[1] => w1,
             inlateout("a4") words[2] => w2,
@@ -885,10 +920,10 @@ pub fn sys_ipc_call4(
     #[cfg(not(target_arch = "riscv64"))]
     {
         let _ = (ep, tag, words);
-        (status, label, w0, w1, w2, w3) = (0, 0, 0, 0, 0, 0);
+        (status, reply, w0, w1, w2, w3) = (0, 0, 0, 0, 0, 0);
     }
     to_result(status)?;
-    Ok((label & 0xFFFF, [w0, w1, w2, w3]))
+    Ok((label_of(reply), [w0, w1, w2, w3]))
 }
 
 // ── Cap manipulation wrappers (RFC 042) ───────────────────────────────────────

@@ -218,7 +218,7 @@ const _: () = {
 /// other.
 const ENV_BUF_SIZE: usize = wire::MAX_WIRE_BYTES.div_ceil(32) * 32;
 
-fn recv_call() -> (usize, usize, usize, usize, usize, usize) {
+fn recv_call() -> (u16, usize, usize, usize, usize, usize) {
     // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
     // is a correct superset. The sender identity (kernel-attested) is kept
     // now: `PRESENT_NEXT` is keyed by it (RFC-0.34-001 D8).
@@ -228,14 +228,10 @@ fn recv_call() -> (usize, usize, usize, usize, usize, usize) {
     }
 }
 
-/// RFC-0.28-002 (E-032 audit, kept — escalated, not deleted): see
-/// `fjell-measuredd::reply`'s identical note — 3-word `IpcReply` has no
-/// `fjell-syscall` wrapper.
-fn reply(tag: usize, w0: usize, w1: usize, w2: usize) {
-    // SAFETY: category=csr-asm IPC call slot is valid; response buffer length is bounded by MAX_IPC_MSG.
-    unsafe {
-        core::arch::asm!("li a7, 23","ecall", inlateout("a0") 0usize => _, in("a1") tag, in("a2") w0, in("a3") w1, in("a4") w2, lateout("a7") _, options(nostack));
-    }
+/// Reply with `tag` and up to three words; the fourth, and any word not given, is zero. RFC-0.57-008 A7: this was a hand-written `IpcReply`
+/// block that set `a2`..`a4` and left `a5` as whatever the compiler last put there (E-183); the wrapper sets all four.
+fn reply(tag: u16, w0: usize, w1: usize, w2: usize) {
+    let _ = fjell_syscall::sys_ipc_reply4(tag, [w0, w1, w2, 0]);
 }
 
 fn write_u64(mut n: u64) {
@@ -359,7 +355,7 @@ pub extern "C" fn service_main() -> ! {
                 say(PRESENTATIONS[i].name, r);
             }
         }
-        let tag = tag_packed & 0xFFFF;
+        let tag = tag_packed;
         match tag {
             t if t == proto::PUBLISH_BEGIN => {
                 // RFC-0.32-002 D3: the declared length is recorded, not

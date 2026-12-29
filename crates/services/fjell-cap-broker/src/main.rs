@@ -80,7 +80,7 @@ const CAP_INSTALL_CAP: CapHandle = CapHandle(10);
 const LEASE_ADMIN_CAP: CapHandle = CapHandle(11);
 
 /// `CAP_REVOKE` request label (RFC 040 §2.5).
-const CAP_REVOKE_TAG: usize = 0x023;
+const CAP_REVOKE_TAG: u16 = 0x023;
 
 // ── CapRights constants (v0.2 u64 bit layout) ───────────────────────────────
 //
@@ -695,10 +695,10 @@ pub extern "C" fn service_main() -> ! {
         // in current fjell-syscall; replace when IpcTryRecv is exposed).
         match sys_ipc_recv_msg(0u32) {
             Ok((label, w0, w1, w2, _w3, sender_identity)) => {
-                let tag = (label & 0xFFFF) as usize;
+                let tag = label;
 
                 // ── Bootstrap handoff ────────────────────────────────────────
-                if tag == (tags::BOOTSTRAP_COMPLETE & 0xFFFF) {
+                if tag == tags::BOOTSTRAP_COMPLETE {
                     if state == BrokerState::Bootstrap {
                         // RFC 055: verify sender is init (ImageId 0) via attested identity.
                         let sender_image_id = fjell_syscall::ipc_sender_image_id(sender_identity);
@@ -718,7 +718,7 @@ pub extern "C" fn service_main() -> ! {
                 }
 
                 // ── Capability request ───────────────────────────────────────
-                if tag == (tags::CAP_REQUEST & 0xFFFF) {
+                if tag == tags::CAP_REQUEST {
                     // Reject in Bootstrap state: policy engine not yet active.
                     if state == BrokerState::Bootstrap {
                         let _ = sys_ipc_reply(tags::CAP_DENIED);
@@ -877,7 +877,8 @@ pub extern "C" fn service_main() -> ! {
                         Ok(new_epoch) => {
                             // Cascade: remove delegation records for this lease.
                             tree.revoke_lease(lid);
-                            let _ = sys_ipc_reply4(tags::CAP_REVOKED, [new_epoch.0 as usize, 0, 0, 0]);
+                            let _ =
+                                sys_ipc_reply4(tags::CAP_REVOKED, [new_epoch.0 as usize, 0, 0, 0]);
                         }
                         Err(_) => {
                             let _ = sys_ipc_reply(tags::REFUSED);
@@ -887,7 +888,7 @@ pub extern "C" fn service_main() -> ! {
                 }
 
                 // ── Shutdown ─────────────────────────────────────────────────
-                if tag == (tags::SERVICE_SHUTDOWN & 0xFFFF) {
+                if tag == tags::SERVICE_SHUTDOWN {
                     let _ = sys_ipc_reply(0);
                     break;
                 }

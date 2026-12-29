@@ -77,7 +77,7 @@ fn send_ready() {
     );
 }
 
-fn recv_msg() -> (usize, usize, usize) {
+fn recv_msg() -> (u16, usize, usize) {
     // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
     // is a correct superset (`w2`/`w3`/sender discarded, not needed here).
     // Listen on this service's own endpoint (slot 0, `NETD_EP_OBJECT`).

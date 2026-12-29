@@ -116,11 +116,11 @@ impl BlockDevice for Ram {
 }
 
 impl Storaged for Node {
-    fn call(&mut self, label: usize, w: [usize; 4]) -> Option<(usize, [usize; 4])> {
+    fn call(&mut self, label: u16, w: [usize; 4]) -> Option<(u16, [usize; 4])> {
         // This node is `init`'s end: the policy is asked about the image the kernel would attest.
         let r = self.session.handle(
             sender_identity(ImageId::INIT, 1),
-            (label | (4 << 16), w[0], w[1], w[2], w[3]),
+            (label, w[0], w[1], w[2], w[3]),
             &mut self.disk,
         );
         Some((r.tag, r.words))
@@ -234,10 +234,10 @@ fn boots_of(case: Option<&str>, boots: u32, confirm: bool) -> (String, Ram) {
         // health report arrives after the handover here. The QEMU tier is the instrument of record for the boot's own order.
         {
             let Node { session, disk: ram } = &mut node;
-            let mut call = |label: usize, w: [usize; 4]| {
+            let mut call = |label: u16, w: [usize; 4]| {
                 let r = session.handle(
                     sender_identity(ImageId::BOOTCTL, 2),
-                    (label | (4 << 16), w[0], w[1], w[2], w[3]),
+                    (label, w[0], w[1], w[2], w[3]),
                     ram,
                 );
                 Some((r.tag, r.words))

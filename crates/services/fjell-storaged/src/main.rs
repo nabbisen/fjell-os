@@ -434,7 +434,7 @@ fn send_ready() {
 /// Block until a call arrives on our endpoint.
 /// Returns the call (tag, w0, w1, w2, w3) and **the kernel-attested sender identity**, `sys_ipc_recv_msg`'s sixth value, as it came
 /// (`fjell_storaged::sender_image` decodes it). It was discarded here until RFC-0.55-003 (E-160), so every caller shared one session.
-fn recv_call() -> ((usize, usize, usize, usize, usize), usize) {
+fn recv_call() -> ((u16, usize, usize, usize, usize), usize) {
     // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg` is a correct superset.
     match fjell_syscall::sys_ipc_recv_msg(EP_SLOT) {
         Ok((tag, w0, w1, w2, w3, sender)) => ((tag, w0, w1, w2, w3), sender),

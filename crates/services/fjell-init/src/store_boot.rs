@@ -27,10 +27,10 @@ use fjell_store_format::{
 
 /// One call to `storaged`: a label and four words out, a label and four words back. `None` if the call itself failed.
 pub trait Storaged {
-    fn call(&mut self, label: usize, words: [usize; 4]) -> Option<(usize, [usize; 4])>;
+    fn call(&mut self, label: u16, words: [usize; 4]) -> Option<(u16, [usize; 4])>;
 }
 
-fn label_of<S: Storaged>(s: &mut S, label: usize, words: [usize; 4]) -> Option<usize> {
+fn label_of<S: Storaged>(s: &mut S, label: u16, words: [usize; 4]) -> Option<u16> {
     s.call(label, words).map(|r| r.0)
 }
 

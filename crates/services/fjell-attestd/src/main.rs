@@ -84,7 +84,7 @@ fn send_ready() {
     );
 }
 
-fn recv_call() -> (usize, usize, usize) {
+fn recv_call() -> (u16, usize, usize) {
     // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
     // is a correct superset (`w2`/`w3`/sender discarded, not needed here).
     match fjell_syscall::sys_ipc_recv_msg(EP_SLOT) {
@@ -93,14 +93,14 @@ fn recv_call() -> (usize, usize, usize) {
     }
 }
 
-fn reply(tag: usize) {
+fn reply(tag: u16) {
     // RFC-0.28-002: was a hand-rolled asm block; now the audited wrapper.
     let _ = fjell_syscall::sys_ipc_reply(tag);
 }
 
 /// Reply carrying a whole digest: four words, little-endian, in the order
 /// `measuredd::{digest_to_words, words_to_digest}` define for every reader and writer.
-fn reply_digest(tag: usize, d: &Digest32) {
+fn reply_digest(tag: u16, d: &Digest32) {
     let _ = fjell_syscall::sys_ipc_reply4(tag, fjell_service_api::measuredd::digest_to_words(&d.0));
 }
 
@@ -376,7 +376,7 @@ pub extern "C" fn service_main() -> ! {
 
     loop {
         let (tag_packed, w0, _w1) = recv_call();
-        let tag = tag_packed & 0xFFFF;
+        let tag = tag_packed;
         match tag {
             proto::GENERATE => {
                 // RFC-0.40-001: GENERATE takes no words. It used to take the

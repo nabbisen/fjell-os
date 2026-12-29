@@ -43,7 +43,7 @@ mod proto {
     // it reads the same declaration this dispatch matches on, not a second
     // hand-kept copy of the same three numbers.
     pub use fjell_service_api::tags::{VERIFY, VERIFY_FAIL, VERIFY_OK};
-    pub const ERR: usize = 0xFFFF;
+    pub const ERR: u16 = fjell_service_api::tags::REFUSED;
 }
 
 // ── IPC helpers ─────────────────────────────────────────────────────────────
@@ -66,7 +66,7 @@ fn send_ready() {
     );
 }
 
-fn recv_call() -> (usize, usize, usize) {
+fn recv_call() -> (u16, usize, usize) {
     // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block missing the `a6`
     // clobber (the exact bug RFC-0.28-001 hit); `sys_ipc_recv_msg` is a
     // correct superset — `w2`/`w3`/sender discarded, not needed here.
@@ -76,7 +76,7 @@ fn recv_call() -> (usize, usize, usize) {
     }
 }
 
-fn reply(tag: usize) {
+fn reply(tag: u16) {
     // RFC-0.28-002: was a hand-rolled asm block; now the audited wrapper.
     let _ = fjell_syscall::sys_ipc_reply(tag);
 }
@@ -172,7 +172,7 @@ pub extern "C" fn service_main() -> ! {
 
     loop {
         let (tag_packed, w0, w1) = recv_call();
-        let tag = tag_packed & 0xFFFF;
+        let tag = tag_packed;
         match tag {
             proto::VERIFY => {
                 if verify_dev(&keyring, w0 as u64, w1 as u64) {

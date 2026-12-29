@@ -5,7 +5,7 @@
 //! property-tested on the host.
 //!
 //! # Modules
-//! - [`message`]  — `MessageTag`, `IpcBuffer` layout constants
+//! - [`message`]  — `MessageTag` and the limits of a message
 //! - [`endpoint`] — `Endpoint`, `PendingMessage`, send/recv/call/reply
 //! - [`reply`]    — One-shot `ReplyEdge`
 

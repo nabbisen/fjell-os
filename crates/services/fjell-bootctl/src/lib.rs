@@ -179,7 +179,7 @@ impl Owner {
     /// **A restart report from `service-manager`** (RFC-0.51-001 D9/D11c; RFC-0.55-003 round 2, R2-4). It is recorded -- said, nothing more: `bootctl`
     /// decides nothing on it -- or refused, and **the answer says which**: `BOOT_RESTART_RECORDED` or `BOOT_RESTART_REFUSED`, so a restart
     /// that happened and was not recorded is a thing its sender can say. The sender is the kernel's word, never the message's.
-    pub fn restart_report(sender_image: u16, words: [usize; 2], out: &mut dyn Write) -> usize {
+    pub fn restart_report(sender_image: u16, words: [usize; 2], out: &mut dyn Write) -> u16 {
         if sender_image != ImageId::SERVICE_MANAGER.0 {
             let _ = writeln!(
                 out,
@@ -203,7 +203,7 @@ impl Owner {
     /// test that stands where `main` stands, so that *a try consumed but not persisted* is a thing a test can see.
     pub fn settle(
         &mut self,
-        call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
+        call: &mut dyn FnMut(u16, [usize; 4]) -> Option<(u16, [usize; 4])>,
         out: &mut dyn Write,
     ) -> [Option<bool>; HELD_VERDICTS] {
         self.persist(call, out);
@@ -221,7 +221,7 @@ impl Owner {
     pub fn decide(
         &mut self,
         healthy: bool,
-        call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
+        call: &mut dyn FnMut(u16, [usize; 4]) -> Option<(u16, [usize; 4])>,
         out: &mut dyn Write,
     ) -> Decision {
         let verdict = match self.health(healthy) {
@@ -278,7 +278,7 @@ impl Owner {
     /// what reached the disk.
     fn persist(
         &mut self,
-        call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
+        call: &mut dyn FnMut(u16, [usize; 4]) -> Option<(u16, [usize; 4])>,
         out: &mut dyn Write,
     ) -> Option<Persisted> {
         match &mut self.held {
@@ -334,7 +334,7 @@ impl Owner {
     }
 
     /// Whether `label` is one of the handover's three tags.
-    pub fn is_handover(label: usize) -> bool {
+    pub fn is_handover(label: u16) -> bool {
         matches!(
             label,
             tags::BOOT_HANDOVER_BEGIN | tags::BOOT_HANDOVER_CHUNK | tags::BOOT_HANDOVER_COMMIT
@@ -348,10 +348,10 @@ impl Owner {
     pub fn handover(
         &mut self,
         sender_image: u16,
-        label: usize,
+        label: u16,
         words: [usize; 4],
         out: &mut dyn Write,
-    ) -> usize {
+    ) -> u16 {
         if sender_image != ImageId::INIT.0 {
             let _ = writeln!(
                 out,

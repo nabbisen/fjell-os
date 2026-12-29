@@ -17,7 +17,7 @@ mod rt;
 
 use fjell_abi::error::SysError;
 use fjell_abi::service::SERVICE_READY_SEND_SLOT;
-use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_ipc_send, sys_yield};
+use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_yield};
 
 /// `-NN` for a `SysError` code, without `core::fmt` (this image has none).
 fn put_code(code: isize) {
@@ -42,13 +42,34 @@ fn put_code(code: isize) {
 /// A tag whose word count (bits 16..23) is 255: the kernel refuses it as `MsgTooLong` once the capability is accepted.
 const INVALID_TAG: usize = 0xFF << 16;
 
+/// `IpcSend` with a tag no wrapper can build: every wrapper in `fjell-syscall` adds the word count itself, so none can say 255
+/// (RFC-0.57-008 A3). This probe's whole purpose is to send the tag the kernel must refuse, so it is the one raw `ecall` here, allowed
+/// **by name** in the callsite audit (`svc-timeout` `probe_send`) and for this reason only. Returns the kernel's status.
+fn probe_send(slot: u32, tag: usize) -> Result<(), SysError> {
+    let status: usize;
+    // SAFETY: category=csr-asm called only on riscv64gc target; register constraints match the Fjell syscall ABI (`IpcSend`: a0 the slot in and the status out, a1 the tag; no word is read, as the tag names none that is valid).
+    unsafe {
+        core::arch::asm!(
+            "li a7, 20", "ecall",
+            inlateout("a0") slot as usize => status,
+            in("a1") tag,
+            lateout("a7") _,
+            options(nostack),
+        );
+    }
+    match status as isize {
+        s if s >= 0 => Ok(()),
+        s => Err(SysError::from_isize(s)),
+    }
+}
+
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
 #[unsafe(no_mangle)]
 pub extern "C" fn service_main() -> ! {
     let mut reported = false;
     loop {
         if !reported {
-            match sys_ipc_send(SERVICE_READY_SEND_SLOT, INVALID_TAG) {
+            match probe_send(SERVICE_READY_SEND_SLOT, INVALID_TAG) {
                 Err(SysError::LeaseRevoked) => {
                     sys_debug_writeln("NEG:BOOTLEASE:CHILD_SEND_REFUSED_LEASE_REVOKED:PASS");
                     reported = true;

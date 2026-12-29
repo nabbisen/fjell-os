@@ -73,7 +73,7 @@ const SXT_FAULTED: u16 = 0x010b;
 /// id and channel kind this function's callers pass are facts the receiver
 /// can and does act on.
 fn send_sxt(tag: u16, w0: usize) {
-    let _ = fjell_syscall::sys_ipc_send_words(CAP_SXT_EP.0, tag as usize, w0, 0);
+    let _ = fjell_syscall::sys_ipc_send_words(CAP_SXT_EP.0, tag, w0, 0);
 }
 
 fn recv_sxt() -> (u16, usize) {

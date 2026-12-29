@@ -157,7 +157,7 @@ pub fn handover(outcome: &Outcome) -> Option<BootHandover> {
 }
 
 /// Tell `bootctl`, over `call`: one four-word call to it, returning its reply tag. True if it accepted.
-pub fn tell(call: impl FnMut(usize, [usize; 4]) -> usize, told: &BootHandover) -> bool {
+pub fn tell(call: impl FnMut(u16, [usize; 4]) -> u16, told: &BootHandover) -> bool {
     let (bytes, n) = told.encode();
     send_with(
         call,

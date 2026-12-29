@@ -25,7 +25,7 @@ fn send_ready() {
         fjell_service_api::tags::SERVICE_READY,
     );
 }
-fn recv_call() -> (usize, usize, usize, usize, usize) {
+fn recv_call() -> (u16, usize, usize, usize, usize) {
     // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
     // is a correct superset (also returns the sender identity, unused here).
     match fjell_syscall::sys_ipc_recv_msg(EP_SLOT) {
@@ -33,14 +33,10 @@ fn recv_call() -> (usize, usize, usize, usize, usize) {
         Err(_) => (0, 0, 0, 0, 0),
     }
 }
-/// RFC-0.28-002 (E-032 audit, kept — escalated, not deleted): see
-/// `fjell-measuredd::reply`'s identical note — 3-word `IpcReply` has no
-/// `fjell-syscall` wrapper.
-fn reply(tag: usize, w0: usize, w1: usize, w2: usize) {
-    // SAFETY: category=csr-asm IPC call slot is valid; response buffer length is bounded by MAX_IPC_MSG.
-    unsafe {
-        core::arch::asm!("li a7, 23","ecall", inlateout("a0") 0usize => _, in("a1") tag, in("a2") w0, in("a3") w1, in("a4") w2, lateout("a7") _, options(nostack));
-    }
+/// Reply with `tag` and one word; the other three are zero. RFC-0.57-008 A7: this was a hand-written `IpcReply` block that set three of the four
+/// registers the kernel copies to the caller and left the fourth as whatever the compiler last put there (E-183); the wrapper sets all four.
+fn reply(tag: u16, w0: usize) {
+    let _ = fjell_syscall::sys_ipc_reply4(tag, [w0, 0, 0, 0]);
 }
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
 #[unsafe(no_mangle)]
@@ -48,12 +44,11 @@ pub extern "C" fn service_main() -> ! {
     send_ready();
     sys_debug_writeln("M8: recoveryd started");
     loop {
-        let (tag_packed, _w0, _w1, w2, _w3) = recv_call();
-        let tag = tag_packed & 0xFFFF;
+        let (tag, _w0, _w1, w2, _w3) = recv_call();
         // RFC-0.57-007 D4 (E-180): this service measures nothing, so it answers nothing as fact. It used to reply with a snapshot count of one and a slot
         // inspection of `Confirmed, 2 tries, Passed`, written in this file; `init` published them. Every request now gets an error that says which thing is
         // not available -- decided in `fjell_recoveryd::answer`, where the host tests are.
         let (reply_tag, code) = fjell_recoveryd::answer(tag, w2);
-        reply(reply_tag, code, 0, 0);
+        reply(reply_tag, code);
     }
 }

@@ -51,7 +51,7 @@ const SLOT_REBOOT: u32 = 1;
 const SLOT_STORAGED: u32 = fjell_abi::service::BOOTCTL_STORAGED_CALL_SLOT;
 
 /// One call to `storaged`, the shape `fjell_service_api::storaged::write_sector` writes through.
-fn call_storaged(label: usize, words: [usize; 4]) -> Option<(usize, [usize; 4])> {
+fn call_storaged(label: u16, words: [usize; 4]) -> Option<(u16, [usize; 4])> {
     fjell_syscall::sys_ipc_call4(SLOT_STORAGED, label, words).ok()
 }
 
@@ -94,7 +94,7 @@ impl Write for Console {
 /// it could not be recorded it says so, and **nothing here resets** (RFC-0.57-005 D6, E-177). A rollback is answered before the machine resets,
 /// because the reset does not return.
 fn health(owner: &mut Owner, healthy: bool, live: bool) {
-    let answer = |tag: usize| {
+    let answer = |tag: u16| {
         if live {
             let _ = sys_ipc_reply(tag);
         }
@@ -180,11 +180,11 @@ pub extern "C" fn service_main() -> ! {
                 continue;
             }
         };
-        let label = label & 0xFFFF;
+
         // RFC-0.51-001 D9/D11c: `service-manager` reports a **restart** of a required service. It travels beside the health verdict and
         // **never in place of it**: a service that restarts cleanly and is still broken must not silently disable A/B rollback. `bootctl`
         // records it and decides nothing on it -- the verdict, sent at the first fault, is what it acts on.
-        if label == (tags::BOOT_SERVICE_RESTARTED & 0xFFFF) {
+        if label == tags::BOOT_SERVICE_RESTARTED {
             // **Answered by what became of it** (RFC-0.55-003 round 2, R2-4): recorded, or refused. Unlike a health verdict nothing here
             // is decided, but a restart that happened and was not recorded is something its sender can say, so the two are not both `0`.
             let reply = Owner::restart_report(ipc_sender_image_id(sender), [w0, w1], &mut Console);
@@ -214,7 +214,7 @@ pub extern "C" fn service_main() -> ! {
             }
             continue;
         }
-        if label == (tags::BOOT_SHUTDOWN & 0xFFFF) {
+        if label == tags::BOOT_SHUTDOWN {
             let _ = sys_ipc_reply(0);
             sys_exit(0);
         }
@@ -223,8 +223,8 @@ pub extern "C" fn service_main() -> ! {
         // `BOOT_HEALTH_HELD` (no block yet; applied when `init` tells us) or `BOOT_HEALTH_REFUSED`. Nothing is answered `0` or `usize::MAX`
         // any more: a sender that cannot tell a verdict that was acted on from one that was thrown away is the fault this closes.
         let health_report = match label {
-            l if l == (tags::BOOT_HEALTH_OK & 0xFFFF) => Some(true),
-            l if l == (tags::BOOT_HEALTH_FAILED & 0xFFFF) => Some(false),
+            l if l == tags::BOOT_HEALTH_OK => Some(true),
+            l if l == tags::BOOT_HEALTH_FAILED => Some(false),
             _ => None,
         };
         // Only the service that observes health may report it. The sender is
@@ -242,16 +242,16 @@ pub extern "C" fn service_main() -> ! {
             health(&mut owner, healthy, true);
             continue;
         }
-        let request = if label == (tags::BOOT_PENDING_QUERY & 0xFFFF) {
+        let request = if label == tags::BOOT_PENDING_QUERY {
             "state query"
-        } else if label == (tags::BOOT_PROBE_ACTIVE_SLOT_WRITE & 0xFFFF) {
+        } else if label == tags::BOOT_PROBE_ACTIVE_SLOT_WRITE {
             "candidate-set probe"
         } else {
             let _ = sys_ipc_reply(tags::REFUSED);
             continue;
         };
         // The state query is answered from the block as it stands now, and says what it said (RFC-0.57-007 D3).
-        if label == (tags::BOOT_PENDING_QUERY & 0xFFFF) {
+        if label == tags::BOOT_PENDING_QUERY {
             match owner.state() {
                 Ok(reported) => {
                     // The line a tier compares with what `init` published: the same answer, from the one place that holds it.
@@ -279,7 +279,7 @@ pub extern "C" fn service_main() -> ! {
             }
         };
         match label {
-            l if l == (tags::BOOT_PROBE_ACTIVE_SLOT_WRITE & 0xFFFF) => {
+            l if l == tags::BOOT_PROBE_ACTIVE_SLOT_WRITE => {
                 // RFC-0.35-001 R7: no payload read — the slot this probes is
                 // `bcb`'s own `active()`, never a word a caller could
                 // misreport (the whole point: a receiver never authorises,

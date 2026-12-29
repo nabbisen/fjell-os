@@ -423,7 +423,7 @@ fn a_failed_write_tells_bootctl_nothing() {
 fn a_reply_that_is_not_acceptance_is_not_taken_for_it() {
     for reply in [
         0,
-        usize::MAX,
+        tags::REFUSED,
         tags::BOOT_HANDOVER_REFUSED,
         tags::BOOT_HANDOVER_ACK,
     ] {
@@ -522,10 +522,10 @@ fn a_copy_not_understood_or_not_read_is_byte_for_byte_what_it_was_after_the_whol
         // `bootctl`'s side of the boot: the try consumed is written back, then a health report confirms the slot and that is written back.
         let session = &mut r.session;
         let disk = &mut r.disk;
-        let mut call = |label: usize, w: [usize; 4]| {
+        let mut call = |label: u16, w: [usize; 4]| {
             let reply = session.handle(
                 sender_identity(ImageId::BOOTCTL, 2),
-                (label | (4 << 16), w[0], w[1], w[2], w[3]),
+                (label, w[0], w[1], w[2], w[3]),
                 disk,
             );
             Some((reply.tag, reply.words))

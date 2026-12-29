@@ -113,7 +113,7 @@ const CAP_ATTESTD_EP: CapHandle = CapHandle(5);
 /// no longer has. What remains true: `secure-transportd`'s receive loop
 /// serves one endpoint and never this service's, which is E-069's closure
 /// and `capability-topology`'s waiver for slot 2, not a pending fix.
-fn send_tag(ep: CapHandle, tag: usize) {
+fn send_tag(ep: CapHandle, tag: u16) {
     let _ = fjell_syscall::sys_ipc_send(ep.0, tag);
 }
 
@@ -122,7 +122,7 @@ fn send_tag(ep: CapHandle, tag: usize) {
 /// tag" (RFC-0.35-002 R5) is not forced to overload a sentinel value to do
 /// it — `query_measurement_head`/`push_bundle` don't need the distinction
 /// (either one is just "no usable reply") and fold it away themselves.
-fn recv_msg(ep: CapHandle) -> Result<(usize, usize, usize), ()> {
+fn recv_msg(ep: CapHandle) -> Result<(u16, usize, usize), ()> {
     // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
     // is a correct superset (`w2`/`w3`/sender discarded, not needed here).
     match fjell_syscall::sys_ipc_recv_msg(ep.0) {

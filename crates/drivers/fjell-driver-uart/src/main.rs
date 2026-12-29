@@ -10,7 +10,7 @@ mod rt;
 
 use fjell_cap::CapHandle;
 use fjell_syscall::{
-    sys_debug_writeln, sys_exit, sys_ipc_send, sys_irq_ack, sys_irq_bind, sys_irq_wait,
+    sys_debug_writeln, sys_exit, sys_ipc_send_words, sys_irq_ack, sys_irq_bind, sys_irq_wait,
     sys_mmio_map,
 };
 
@@ -84,10 +84,14 @@ pub extern "C" fn service_main() -> ! {
                     // MMIO-ORDER: status_read
                     let byte = unsafe { (device_va as *const u8).add(UART_RBR).read_volatile() };
                     sys_debug_writeln("driver-uart: byte received");
-                    // The endpoint carries exactly one message shape (a
-                    // received byte), so the raw label IS the byte value —
-                    // no separate tag namespace needed.
-                    let _ = sys_ipc_send(CAP_INIT_EP.0, byte as usize);
+                    // The endpoint carries exactly one message shape (a received byte): label `UART_BYTE`, the byte in word 0.
+                    // A value does not belong in a label (RFC-0.57-008 A3).
+                    let _ = sys_ipc_send_words(
+                        CAP_INIT_EP.0,
+                        fjell_service_api::tags::UART_BYTE,
+                        byte as usize,
+                        0,
+                    );
                 }
                 sys_irq_ack(CAP_IRQ).unwrap_or_default();
             }

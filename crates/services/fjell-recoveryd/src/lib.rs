@@ -11,9 +11,9 @@ extern crate std;
 use fjell_recovery_format::{Operation, RecoveryError, answer_without_a_measurement};
 use fjell_service_api::recoveryd as proto;
 
-/// The reply to a request with tag `tag` (the low sixteen bits of the label) and `w2` (the operator-confirmed word of a rollback): the reply tag and its first
+/// The reply to a request with tag `tag` (the label) and `w2` (the operator-confirmed word of a rollback): the reply tag and its first
 /// word. **Always [`proto::ERR`].**
-pub fn answer(tag: usize, w2: usize) -> (usize, usize) {
+pub fn answer(tag: u16, w2: usize) -> (u16, usize) {
     let op = match tag {
         proto::LIST_SNAPSHOTS => Operation::ListSnapshots,
         proto::INSPECT_SLOT => Operation::InspectSlot,
@@ -33,7 +33,7 @@ pub fn answer(tag: usize, w2: usize) -> (usize, usize) {
 mod tests {
     use super::*;
 
-    const REQUESTS: [usize; 6] = [
+    const REQUESTS: [u16; 6] = [
         proto::LIST_SNAPSHOTS,
         proto::INSPECT_SLOT,
         proto::INSPECT_FAILURE,
@@ -41,7 +41,7 @@ mod tests {
         proto::SELECT_ROLLBACK,
         proto::EXPORT_DIAGNOSTICS,
     ];
-    const VALUE_REPLIES: [usize; 7] = [
+    const VALUE_REPLIES: [u16; 7] = [
         proto::SNAPSHOT_LIST,
         proto::SLOT_INSPECTION,
         proto::FAILURE_SUMMARY,
@@ -81,7 +81,7 @@ mod tests {
     #[test]
     fn an_unknown_tag_is_internal_and_the_confirmed_word_changes_only_a_rollback() {
         assert_eq!(
-            answer(0x1234, 1),
+            answer(0x1234_u16, 1),
             (proto::ERR, RecoveryError::Internal as usize)
         );
         for tag in REQUESTS {

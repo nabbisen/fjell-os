@@ -102,8 +102,7 @@ pub static USER_TASK_C: &[u8] = &[
 //   li a0, 0        # ep_handle = CapHandle(0)
 //   li a7, 21       # IpcRecv
 //   ecall           # recv — blocks until client calls
-//   li a0, 0        # reply tag
-//   li a7, 23       # IpcReply
+//   li a7, 23       # IpcReply (a1 still holds the tag the receive delivered: label 1, no word, no capability -- a valid reply tag; a2..a5 are zero, D3)
 //   ecall           # reply — wakes client
 //   li a0, 0        # exit code
 //   li a7, 1        # Exit
@@ -115,7 +114,8 @@ pub static USER_TASK_B: &[u8] = &[
     0x13, 0x05, 0x00, 0x00,
     // li a7, 21  (IpcRecv) — 21<<20 = 0x1500000; |0x893 = 0x01500893
     0x93, 0x08, 0x50, 0x01, // ecall
-    0x73, 0x00, 0x00, 0x00, // li a0, 0  (reply tag)
+    0x73, 0x00, 0x00,
+    0x00, // li a0, 0  (the endpoint argument, which a reply ignores; the tag is a1, delivered by the receive)
     0x13, 0x05, 0x00, 0x00,
     // li a7, 23  (IpcReply) — 23<<20 = 0x1700000; |0x893 = 0x01700893
     0x93, 0x08, 0x70, 0x01, // ecall

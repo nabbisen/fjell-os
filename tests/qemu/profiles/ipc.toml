@@ -11,6 +11,27 @@ expected_markers = [
   "NEG:IPC:TRY_RECV_CALL_REPLIED:PASS",
   # RFC-0.46-003: the kernel refuses a revocation by a non-owner (a `LeaseAdmin` without LEASE_REVOKE_ANY).
   "NEG:LEASE:REVOKE_NOT_OWNER_REFUSED:PASS",
+  # RFC-0.57-008: a message carries what was sent and nothing else. Every IPC call behind these is issued by hand (neg-test `ipc_probe.rs`),
+  # so the kernel is what is tested and the library is out of the way.
+  # Criterion 7: a reply of count zero with sentinels in all four registers gives the caller four zeros; count two gives two and two zeros.
+  "NEG:IPC:REPLY_COUNT_ZERO_CALLER_GETS_ZEROS:PASS",
+  "NEG:IPC:REPLY_COUNT_TWO_CALLER_GETS_TWO_AND_ZEROS:PASS",
+  # Criteria 8, 9: a reply whose tag cannot be valid is refused, and the correct reply after it reaches the same caller.
+  "NEG:IPC:REPLY_BAD_COUNT_REFUSED:PASS",
+  "NEG:IPC:REPLY_AFTER_BAD_COUNT_REACHES_CALLER:PASS",
+  "NEG:IPC:REPLY_CLAIMING_A_CAP_REFUSED:PASS",
+  "NEG:IPC:REPLY_AFTER_CAP_CLAIM_REACHES_CALLER:PASS",
+  # Criterion 3: a word that was not sent is zero, over a call and a send, receiver already waiting and receiver later.
+  "NEG:IPC:UNSENT_WORD_ZERO:CALL:RECEIVER_WAITING:PASS",
+  "NEG:IPC:UNSENT_WORD_ZERO:CALL:RECEIVER_LATER:PASS",
+  "NEG:IPC:UNSENT_WORD_ZERO:SEND:RECEIVER_WAITING:PASS",
+  "NEG:IPC:UNSENT_WORD_ZERO:SEND:RECEIVER_LATER:PASS",
+  # Criteria 4, 9: five words and a claimed capability are refused on a send and on a call; four words are accepted.
+  "NEG:IPC:TAG_NAMING_FIVE_WORDS_REFUSED:SEND:PASS",
+  "NEG:IPC:TAG_NAMING_FIVE_WORDS_REFUSED:CALL:PASS",
+  "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:SEND:PASS",
+  "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:CALL:PASS",
+  "NEG:IPC:TAG_NAMING_FOUR_WORDS_ACCEPTED:PASS",
 ]
 # All three markers confirmed real in v0.20.0 after three stacked fixes:
 # (1) IPC words ABI — sys_ipc_call_words never packed the word count and

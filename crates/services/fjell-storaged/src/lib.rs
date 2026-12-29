@@ -107,12 +107,12 @@ pub trait BlockDevice {
 /// the caller is left to whatever the compiler had in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Reply {
-    pub tag: usize,
+    pub tag: u16,
     pub words: [usize; 4],
 }
 
 impl Reply {
-    const fn tag(tag: usize) -> Self {
+    const fn tag(tag: u16) -> Self {
         Reply { tag, words: [0; 4] }
     }
 }
@@ -149,7 +149,7 @@ impl Session {
         recv: Recv,
         dev: &mut D,
     ) -> Reply {
-        match recv.0 & 0xFFFF {
+        match recv.0 {
             WRITE_BEGIN => {
                 let lba = decode_begin(recv);
                 self.off = 0;
@@ -271,7 +271,7 @@ impl Storaged {
         match policy.iter().position(|(i, _)| *i == image) {
             Some(row) => self.sessions[row].handle(policy, image, recv, dev),
             // The table does not name this sender: refuse in the dialect it spoke.
-            None => match recv.0 & 0xFFFF {
+            None => match recv.0 {
                 WRITE_BEGIN | WRITE_CHUNK | WRITE_COMMIT => Reply::tag(WRITE_REFUSED),
                 READ_BEGIN | READ_COMMIT | READ_CHUNK => Reply::tag(READ_ERR),
                 _ => Reply::tag(0),
@@ -339,12 +339,12 @@ mod tests {
     /// A table that lets `init` write the whole test disk: for the tests of the protocol, which are not about the real policy.
     static OPEN: &[(ImageId, &[u64])] = &[(ImageId::INIT, &[0, 1, 2, 3, 4, 5, 6, 7])];
 
-    fn call(s: &mut Storaged, d: &mut Disk, tag: usize, w: [usize; 4]) -> Reply {
+    fn call(s: &mut Storaged, d: &mut Disk, tag: u16, w: [usize; 4]) -> Reply {
         call_as(s, d, ImageId::INIT, tag, w)
     }
 
-    fn call_as(s: &mut Storaged, d: &mut Disk, image: ImageId, tag: usize, w: [usize; 4]) -> Reply {
-        s.handle(who(image), (tag | (4 << 16), w[0], w[1], w[2], w[3]), d)
+    fn call_as(s: &mut Storaged, d: &mut Disk, image: ImageId, tag: u16, w: [usize; 4]) -> Reply {
+        s.handle(who(image), (tag, w[0], w[1], w[2], w[3]), d)
     }
 
     fn read_all(s: &mut Storaged, d: &mut Disk, lba: u64) -> Option<[u8; SECTOR_BYTES]> {
@@ -774,8 +774,7 @@ mod tests {
         d.sectors.resize(40, [0; SECTOR_BYTES]);
         let mut s = Storaged::new();
         let begin = |s: &mut Storaged, d: &mut Disk, ident: usize| {
-            s.handle(ident, (WRITE_BEGIN | (4 << 16), 1, 0, 0, 0), d)
-                .tag
+            s.handle(ident, (WRITE_BEGIN, 1, 0, 0, 0), d).tag
         };
         assert_eq!(begin(&mut s, &mut d, id), WRITE_ACK);
         assert_eq!(begin(&mut s, &mut d, swapped), WRITE_REFUSED);

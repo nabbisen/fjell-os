@@ -35,43 +35,20 @@ use fjell_service_api::attestd as attestd_proto;
 use fjell_service_api::measuredd as measuredd_proto;
 use fjell_service_api::storaged as storaged_proto;
 
-/// IpcCall: send label+words, block until reply; return reply label.
-/// `nwords` = number of data words (w0..w3) to send (max 4 here).
+/// IpcCall: send a label and four words, block until the reply; return the reply's label.
 ///
-/// RFC-0.28-002 (E-032 audit, kept — escalated, not deleted; see the
-/// governing RFC's answer document): 4-word `IpcCall` has no
-/// `fjell-syscall` wrapper (`sys_ipc_call_words` covers only 3). `a2`-`a5`
-/// are declared `inlateout` because `sys_ipc_reply` copies all four of the
-/// replier's words into this caller's frame unconditionally on completion
-/// — the same register-contract defect as Bug B, on the call side.
-/// Previously declared plain `in`, which told the compiler these registers
-/// kept their *input* values after the call.
-fn ipc_call(ep: usize, label: usize, w0: usize, w1: usize, w2: usize, w3: usize) -> usize {
-    // Pack word count into label bits 16-23 so the kernel can copy them.
-    let packed_label = (label & 0xFFFF) | (4usize << 16); // always 4 data words
-    let reply: usize;
-    // SAFETY: category=csr-asm capability handle is valid at this point; address is within the kernel-mapped segment.
-    unsafe {
-        core::arch::asm!(
-            "li a7, 22", "ecall",
-            inlateout("a0") ep           => _,
-            inlateout("a1") packed_label => reply,
-            inlateout("a2") w0 => _, inlateout("a3") w1 => _,
-            inlateout("a4") w2 => _, inlateout("a5") w3 => _,
-            // a7 is written by "li a7, 22". Declare as clobber so the compiler
-            // does not allocate a7 for a live variable across this ecall.
-            lateout("a7") _,
-            options(nostack),
-        );
-    }
-    reply & 0xFFFF
+/// RFC-0.57-008 A7: this was a hand-written `IpcCall` block, allowed by name in the callsite audit, kept since RFC-0.28-002 on the ground
+/// that the wrapper returned no reply word. [`sys_ipc_call4`] does, and the block is gone. A call that failed has no reply: it returns label
+/// `0`, which no protocol uses.
+fn ipc_call(ep: u32, label: u16, words: [usize; 4]) -> u16 {
+    sys_ipc_call4(ep, label, words).map_or(0, |(reply, _)| reply)
 }
 
 /// `storaged`, over its private endpoint: the audited four-word call.
 struct IpcStoraged(u32);
 
 impl store_boot::Storaged for IpcStoraged {
-    fn call(&mut self, label: usize, words: [usize; 4]) -> Option<(usize, [usize; 4])> {
+    fn call(&mut self, label: u16, words: [usize; 4]) -> Option<(u16, [usize; 4])> {
         sys_ipc_call4(self.0, label, words).ok()
     }
 }
@@ -111,7 +88,7 @@ impl core::fmt::Write for Console {
 /// RFC-0.28-002 (E-032, closing it structurally rather than case-by-case)
 /// deletes both hand-rolled blocks entirely: `sys_ipc_recv_msg` already
 /// declares every register the kernel writes, including `a6`.
-fn wait_relay_exact(expected_tag: usize) {
+fn wait_relay_exact(expected_tag: u16) {
     loop {
         let Ok((tag, ..)) =
             fjell_syscall::sys_ipc_recv_msg(fjell_service_api::ready::INIT_RELAY_RECV_SLOT)
@@ -651,7 +628,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     };
     let bootctl_ep = CapHandle::new(fjell_abi::service::INIT_BOOTCTL_CALL_SLOT as u16, 0);
     let accepted = boot_control::tell(
-        |tag, words| sys_ipc_call4(bootctl_ep.0, tag, words).map_or(usize::MAX, |(r, _)| r),
+        |tag, words| sys_ipc_call4(bootctl_ep.0, tag, words).map_or(0, |(r, _)| r),
         &handover,
     );
     if !accepted {
@@ -737,7 +714,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // (2,3,4) here silently pointed at the wrong slots (storaged's slot
     // and unallocated ones), so this section never actually ran.
     let measuredd_ep = 3usize;
-    let attestd_ep = 4usize;
+    let attestd_ep = 4u32;
 
     // RFC-0.28-001: relayed via service-manager, not received directly on
     // each service's own private endpoint any more — this single call
@@ -809,10 +786,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
             attestd_proto::GENERATE,
             // RFC-0.40-001: no word. `attestd` reads the chain itself and refuses a
             // non-zero one; the sequence used to be passed here and never read.
-            0,
-            0,
-            0,
-            0,
+            [0; 4],
         );
         if r == attestd_proto::GENERATED {
             sys_debug_writeln("M8: attestation record generated");
@@ -821,7 +795,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
             // Non-fatal: attestd might not have measurement data yet.
         }
         // Verify latest.
-        let vr = ipc_call(attestd_ep, attestd_proto::VERIFY_LATEST, 0, 0, 0, 0);
+        let vr = ipc_call(attestd_ep, attestd_proto::VERIFY_LATEST, [0; 4]);
         if vr == attestd_proto::VERIFY_OK {
             sys_debug_writeln("M8: attestation verified");
             emit_attestation_status();
@@ -896,7 +870,8 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         let mut delivered: u32 = 0;
         for _ in 0..POLL_BUDGET {
             match sys_ipc_try_recv(UART_RX_EP) {
-                Ok(byte) => {
+                // The byte is word 0 of a `UART_BYTE` message; any other label on this endpoint is not a byte and is ignored.
+                Ok((fjell_service_api::tags::UART_BYTE, [byte, ..])) => {
                     delivered += 1;
                     sys_debug_write("v0.25: uart byte='");
                     sys_debug_write_byte(byte as u8);
@@ -995,6 +970,8 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
                         break;
                     }
                 }
+                // Not a console byte: this endpoint carries none other, and nothing is made of it.
+                Ok(_) => {}
                 Err(_) => sys_yield(),
             }
         }

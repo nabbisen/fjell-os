@@ -49,7 +49,7 @@ fn send_ready() {
 /// image id of the sender** (RFC-0.39-001). The image id is the stable half of
 /// the attested identity word; nothing in the payload can change it.
 struct Request {
-    tag: usize,
+    tag: u16,
     w: [usize; 4],
     sender_image: u16,
 }
@@ -73,31 +73,13 @@ fn recv_call() -> Request {
     }
 }
 
-/// RFC-0.28-002 (E-032 audit, kept — escalated, not deleted): `IpcReply`
-/// with a word payload has no wrapper in `fjell-syscall` —
-/// `sys_ipc_reply` only carries the tag; the kernel's `sys_ipc_reply`
-/// (`crates/fjell-kernel/src/cap/syscall.rs`) unconditionally copies the
-/// replier's `a2..a5` into the caller's frame, so a real word payload can
-/// only be sent by declaring those registers here directly. See the
-/// governing RFC's answer document (§ "Finding 1") for why this is kept
-/// rather than deleted, and for the allowlisted-guard rule this site must
-/// satisfy.
+/// Reply with `tag` and four words (whatever a caller does not need is zero: nothing is left to chance in a register the kernel reads).
 ///
-/// RFC-0.38-001 R4 (closes E-085): widened from three words to **four**. The
-/// kernel copies four, so a reply is exactly 32 bytes — one whole digest — and
-/// the old helper, which declared `a2..a4` and left `a5` to whatever the
-/// register held, could not return one. Whatever a caller does not need it
-/// passes as zero: nothing is left to chance in a register the kernel reads.
-fn reply(tag: usize, w0: usize, w1: usize, w2: usize, w3: usize) {
-    // SAFETY: category=csr-asm IPC reply ecall; register constraints match the Fjell syscall ABI, and no memory is touched.
-    unsafe {
-        core::arch::asm!(
-            "li a7, 23", "ecall",
-            inlateout("a0") 0usize => _, in("a1") tag,
-            in("a2") w0, in("a3") w1, in("a4") w2, in("a5") w3,
-            lateout("a7") _, options(nostack)
-        );
-    }
+/// RFC-0.57-008 A7: this was a hand-written `IpcReply` block, kept since RFC-0.28-002 on the ground that the wrapper carried no word payload.
+/// It does ([`fjell_syscall::sys_ipc_reply4`], RFC-0.44-001 R3), and the block has no reason to exist; it is gone, and so is its entry in the
+/// callsite audit's list of raw sites.
+fn reply(tag: u16, w0: usize, w1: usize, w2: usize, w3: usize) {
+    let _ = fjell_syscall::sys_ipc_reply4(tag, [w0, w1, w2, w3]);
 }
 
 /// Print one hex line: `<label><64 hex digits>`. R6's recorded value.
@@ -234,7 +216,7 @@ pub extern "C" fn service_main() -> ! {
     loop {
         let req = recv_call();
         let [w0, w1, w2, w3] = req.w;
-        let tag = req.tag & 0xFFFF;
+        let tag = req.tag;
         match tag {
             // An event appended by message: the appender supplies the subject digest, of which only 16 of the 32 bytes travel (see `proto::APPEND_EVENT`).
             // RFC-0.57-007 A2 (E-095): the three verification kinds (release, rootfs, policy bundle) are refused from every appender but `verifyd` -- `init` used

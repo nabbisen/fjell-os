@@ -86,7 +86,7 @@ const CAP_UPGRAD_EP: CapHandle = CapHandle(2);
 /// right channel instead of channel `0` (never valid — see
 /// `ChannelTable::find_mut`).
 fn send_tag(ep: CapHandle, tag: u16, w0: usize) {
-    let _ = fjell_syscall::sys_ipc_send_words(ep.0, tag as usize, w0, 0);
+    let _ = fjell_syscall::sys_ipc_send_words(ep.0, tag, w0, 0);
 }
 
 /// `Err(())` on a recv error, kept distinct from `Ok` (RFC-0.35-002 R5) so

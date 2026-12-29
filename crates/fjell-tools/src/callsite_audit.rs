@@ -99,7 +99,8 @@ pub fn cmd_callsite_audit() -> ExitCode {
         if violations.is_empty() {
             println!(
                 "  [PASS] SYSCALL-CALLSITE-001  every raw syscall asm! block outside \
-                fjell-syscall is on the allowlist, with correct clobbers"
+                fjell-syscall is on the allowlist, with correct clobbers, and no IpcReply \
+                leaves a1..a5 unset"
             );
         } else {
             for v in &violations {
@@ -114,8 +115,9 @@ pub fn cmd_callsite_audit() -> ExitCode {
         let violations = check_fjell_syscall_internal_registers(std::path::Path::new("."));
         if violations.is_empty() {
             println!(
-                "  [PASS] SYSCALL-CALLSITE-002  every IpcRecv/IpcCall/CapInspect \
-                block inside fjell-syscall declares the registers that syscall writes"
+                "  [PASS] SYSCALL-CALLSITE-002  every IpcRecv/IpcCall/IpcTryRecv/CapInspect \
+                block inside fjell-syscall declares the registers that syscall writes; IpcReply sets a1..a5; \
+                no IPC syscall that writes past a0 goes through the general wrapper"
             );
         } else {
             for v in &violations {
@@ -209,34 +211,39 @@ fn check_cap_callsite(src: &str) -> CheckResult {
 // 4). Per-syscall-number refusal was the wrong axis; see the answer
 // document for why.
 const ALLOWED_RAW_SYSCALL_SITES: &[(&str, &str)] = &[
-    // 4-word IpcCall (22): sys_ipc_call_words only covers 3 words.
-    ("crates/fjell-service-api/src/lib.rs", "ipc_call4"),
-    // RFC-0.34-001 D8: a zero-word IpcCall whose *reply* carries a label and
-    // four words (a chunk). `sys_ipc_call` returns the tag alone and
-    // `sys_ipc_call_words` returns one result word; neither hands back the
-    // other three, which is the whole point of `presentation::ask`.
-    ("crates/fjell-service-api/src/lib.rs", "ask"),
-    ("crates/services/fjell-init/src/main.rs", "ipc_call"),
+    // RFC-0.57-008 A7: the blocks that stood here -- a 4-word `IpcCall` in `fjell-service-api` (`ipc_call4`, `ask`), in `fjell-init`
+    // (`ipc_call`), in `proxy-text` and `svc-presentation-liar` (`ipc_call_action`), and the hand-written `IpcReply` blocks of `measuredd`,
+    // `recoveryd`, `semantic-stream` and `fjell-service-api` (`reply`, `reply4`) -- are gone: each did what `sys_ipc_call4` or
+    // `sys_ipc_reply4` does, and four of the five replies left a register unset that the kernel copied to the caller (E-183). None is
+    // allowed here again: **no service issues an `IpcReply` by hand**.
+    //
+    // What remains is two kinds of test, each allowed by name and for the reason beside it.
+    //
+    // The IPC probes of RFC-0.57-008: the whole point is a call, a send, a receive and a reply issued with registers the library would
+    // have set -- a count of zero with sentinels in all four, a tag naming five words, a tag claiming a capability -- so the kernel is what
+    // is tested and the library is out of the way. (`reply_by_hand` still sets `a1`..`a5`: the D5 rule below holds for it too.)
     (
-        "crates/services/fjell-proxy-text/src/main.rs",
-        "ipc_call_action",
+        "crates/services/fjell-neg-test/src/ipc_probe.rs",
+        "reply_by_hand",
     ),
-    // RFC-0.34-004 D5/R6: identical shape and reason as proxy-text's site
-    // above — this test-only presentation issues the same 4-word
-    // DISPATCH_ACTION call, needing the reply's data word.
     (
-        "crates/services/fjell-svc-presentation-liar/src/main.rs",
-        "ipc_call_action",
+        "crates/services/fjell-neg-test/src/ipc_probe.rs",
+        "send_by_hand",
     ),
-    // Worded IpcReply (23): sys_ipc_reply carries the tag only, no payload.
-    ("crates/services/fjell-measuredd/src/main.rs", "reply"),
-    ("crates/services/fjell-recoveryd/src/main.rs", "reply"),
-    ("crates/services/fjell-semantic-stream/src/main.rs", "reply"),
-    // RFC-0.34-001 D8: a four-word IpcReply. The stream answers a
-    // presentation's `NEXT` with one 32-byte chunk as the reply's words; the
-    // three-word `reply` above cannot carry it. Reply is the one IPC that never
-    // blocks its issuer, which is why the stream uses it and nothing else.
-    ("crates/fjell-service-api/src/lib.rs", "reply4"),
+    (
+        "crates/services/fjell-neg-test/src/ipc_probe.rs",
+        "call_by_hand",
+    ),
+    (
+        "crates/services/fjell-neg-test/src/ipc_probe.rs",
+        "recv_dirty",
+    ),
+    // RFC-0.48-001: `svc-timeout` probes its boot capability with a send whose tag names 255 words, which every wrapper refuses to build
+    // (each adds the count itself). The kernel refuses it `MsgTooLong` after the funnel has accepted the capability, which is the point.
+    (
+        "crates/services/fjell-svc-timeout/src/main.rs",
+        "probe_send",
+    ),
 ];
 
 /// Directories this check does not scan: `fjell-syscall` is where raw
@@ -262,6 +269,68 @@ const SYSCALL_CALLSITE_EXCLUDED_DIRS: &[&str] = &[
 /// (both already conventionally declared `inlateout` everywhere in this
 /// tree; a future syscall violating that convention is a new finding, not
 /// one this check's narrow scope claims to catch).
+/// **Registers an `IpcReply` must set** (RFC-0.57-008 D5). The kernel copies a reply's words to the caller, so a reply that leaves one
+/// unset hands the caller whatever the replier last had in it (E-183). `a1` is the tag, `a2`..`a5` the words.
+const IPC_REPLY_REQUIRED_INPUTS: &[&str] = &["a1", "a2", "a3", "a4", "a5"];
+
+/// For every `IpcReply` (23) asm block in `stripped_src`: `(line, registers it does not set)`. A register is *set* if it is an input
+/// (`in("aN")` or `inlateout("aN")`). Used for the whole tree outside the exempt directories and for `fjell-syscall`, so there is no place a
+/// reply can be written that this does not read.
+fn ipc_replies_leaving_registers_unset(stripped_src: &str) -> Vec<(usize, Vec<&'static str>)> {
+    let mut out = Vec::new();
+    for (start, end) in find_asm_block_spans(stripped_src) {
+        let block = &stripped_src[start..end];
+        if syscall_number_in_block(block) != Some(23) {
+            continue;
+        }
+        let missing: Vec<&'static str> = IPC_REPLY_REQUIRED_INPUTS
+            .iter()
+            .copied()
+            .filter(|reg| {
+                !block.contains(&format!("in(\"{reg}\")"))
+                    && !block.contains(&format!("inlateout(\"{reg}\")"))
+            })
+            .collect();
+        if !missing.is_empty() {
+            out.push((1 + stripped_src[..start].matches('\n').count(), missing));
+        }
+    }
+    out
+}
+
+/// The IPC syscalls whose kernel handler writes registers beyond `a0`: they may not be issued through the general `ecall0`..`ecall3`
+/// helpers, which declare two of the six (RFC-0.57-008 D5). `IpcSend` writes `a0` only and may use them.
+const IPC_SYSCALLS_NOT_FOR_THE_GENERAL_WRAPPER: &[&str] =
+    &["IpcRecv", "IpcCall", "IpcReply", "IpcTryRecv"];
+
+/// Every use of `SyscallNumber::<one of those>` in already comment-stripped `fjell-syscall` source that is **not** inside a bespoke `asm!`
+/// block: that is a syscall number handed to a general wrapper. `(line, variant)`.
+fn ipc_syscalls_through_the_general_wrapper(stripped_src: &str) -> Vec<(usize, &'static str)> {
+    let spans = find_asm_block_spans(stripped_src);
+    let mut out = Vec::new();
+    for variant in IPC_SYSCALLS_NOT_FOR_THE_GENERAL_WRAPPER {
+        let needle = format!("SyscallNumber::{variant}");
+        let mut from = 0usize;
+        while let Some(rel) = stripped_src[from..].find(&needle) {
+            let at = from + rel;
+            from = at + needle.len();
+            // `IpcCall` must not match the start of a longer name.
+            if stripped_src[from..]
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_')
+            {
+                continue;
+            }
+            if !spans.iter().any(|(s, e)| at >= *s && at < *e) {
+                out.push((1 + stripped_src[..at].matches('\n').count(), *variant));
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
 fn registers_requiring_inlateout(syscall_nr: u32) -> &'static [&'static str] {
     match syscall_nr {
         23 => &["a0"], // IpcReply: kernel writes the replier's own status into a0.
@@ -350,6 +419,14 @@ fn check_syscall_asm_callsite(workspace_root: &std::path::Path) -> Vec<String> {
                 }
             }
         }
+        // RFC-0.57-008 D5: an `IpcReply` (23), allowed or not, sets `a1`..`a5`.
+        for (line, missing) in ipc_replies_leaving_registers_unset(&stripped) {
+            violations.push(format!(
+                "{path_s}:{line}: IpcReply leaves {} unset — the kernel copies a reply's words to the caller, so it hands over whatever the \
+                 replier last had there (E-183); set all of a1..a5",
+                missing.join(", ")
+            ));
+        }
     }
 
     violations
@@ -363,7 +440,7 @@ fn check_syscall_asm_callsite(workspace_root: &std::path::Path) -> Vec<String> {
 /// pairs, offset pointing at the opening `"`.
 fn find_raw_syscall_sites(stripped_src: &str) -> Vec<(usize, u32)> {
     const NEEDLE: &str = "\"li a7, ";
-    let mut out = Vec::new();
+    let mut out = literal_a7_operand_sites(stripped_src);
     let mut search_from = 0usize;
     while let Some(rel) = stripped_src[search_from..].find(NEEDLE) {
         let abs = search_from + rel;
@@ -376,6 +453,29 @@ fn find_raw_syscall_sites(stripped_src: &str) -> Vec<(usize, u32)> {
             out.push((abs, nr));
         }
         search_from = digits_end.max(abs + NEEDLE.len());
+    }
+    out
+}
+
+/// The other way a block names its syscall: `in("a7") 20usize` (the number as a literal operand). The check found only the `"li a7, N"`
+/// template form; a block written this way was invisible to it (RFC-0.57-008: `svc-timeout` had one, and the audit did not know).
+fn literal_a7_operand_sites(stripped_src: &str) -> Vec<(usize, u32)> {
+    const NEEDLE: &str = "in(\"a7\") ";
+    let mut out = Vec::new();
+    let mut from = 0usize;
+    while let Some(rel) = stripped_src[from..].find(NEEDLE) {
+        let abs = from + rel;
+        let digits_start = abs + NEEDLE.len();
+        let digits_end = stripped_src[digits_start..]
+            .find(|c: char| !c.is_ascii_digit())
+            .map(|i| digits_start + i)
+            .unwrap_or(stripped_src.len());
+        if digits_end > digits_start
+            && let Ok(nr) = stripped_src[digits_start..digits_end].parse::<u32>()
+        {
+            out.push((abs, nr));
+        }
+        from = digits_end.max(abs + NEEDLE.len());
     }
     out
 }
@@ -407,17 +507,23 @@ fn find_raw_syscall_sites(stripped_src: &str) -> Vec<(usize, u32)> {
 /// syscall register knowledge — that is `ecall0`-`ecall3`'s whole point).
 fn fjell_syscall_internal_required_registers(syscall_nr: u32) -> &'static [&'static str] {
     match syscall_nr {
-        21 => &["a2", "a3", "a4", "a5", "a6"], // IpcRecv: words + RFC-055 sender identity.
-        22 => &["a2", "a3", "a4", "a5"], // IpcCall: sys_ipc_reply overwrites these on completion.
-        14 => &["a1", "a2", "a3"],       // CapInspect: kind, rights, badge.
+        21 => &["a1", "a2", "a3", "a4", "a5", "a6"], // IpcRecv: the tag, the words and the RFC-055 sender identity.
+        22 => &["a1", "a2", "a3", "a4", "a5"], // IpcCall: the reply's tag and words overwrite these on completion.
+        24 => &["a1", "a2", "a3", "a4", "a5", "a6"], // IpcTryRecv: the same six as IpcRecv, when a message is pending (RFC-0.57-008 A8).
+        14 => &["a1", "a2", "a3"],                   // CapInspect: kind, rights, badge.
         _ => &[],
     }
 }
 
 /// `SyscallNumber` variants this check recognises when a block names its
 /// syscall symbolically rather than with a literal `"li a7, N"`.
-const SYSCALL_VARIANT_NUMBERS: &[(&str, u32)] =
-    &[("IpcRecv", 21), ("IpcCall", 22), ("CapInspect", 14)];
+const SYSCALL_VARIANT_NUMBERS: &[(&str, u32)] = &[
+    ("IpcRecv", 21),
+    ("IpcCall", 22),
+    ("IpcReply", 23),
+    ("IpcTryRecv", 24),
+    ("CapInspect", 14),
+];
 
 /// `workspace_root` is `.` for the real invocation; tests pass an absolute
 /// path computed from `CARGO_MANIFEST_DIR` (see `check_syscall_asm_callsite`
@@ -429,6 +535,19 @@ fn check_fjell_syscall_internal_registers(workspace_root: &std::path::Path) -> V
     };
     let stripped = strip_comments_only(&src);
     let mut violations = Vec::new();
+    // RFC-0.57-008 D5: a reply sets `a1`..`a5`, and no IPC syscall whose handler writes past `a0` goes through the general wrapper.
+    for (line, missing) in ipc_replies_leaving_registers_unset(&stripped) {
+        violations.push(format!(
+            "{path}:{line}: IpcReply leaves {} unset — the kernel copies a reply's words to the caller (E-183); set all of a1..a5",
+            missing.join(", ")
+        ));
+    }
+    for (line, variant) in ipc_syscalls_through_the_general_wrapper(&stripped) {
+        violations.push(format!(
+            "{path}:{line}: SyscallNumber::{variant} used outside a bespoke asm! block — the general ecall helpers declare two of the registers \
+             this syscall's handler writes; issue it with a block of its own that declares them all (RFC-0.57-008 D5)"
+        ));
+    }
     for (start, end) in find_asm_block_spans(&stripped) {
         let block = &stripped[start..end];
         let Some(nr) = syscall_number_in_block(block) else {
@@ -1116,6 +1235,108 @@ mod tests {
         assert!(
             violations.is_empty(),
             "unexpected SYSCALL-CALLSITE-002 violations on the shipped tree: {violations:#?}"
+        );
+    }
+
+    // ── RFC-0.57-008 D5: a reply sets every register; the general wrapper carries no IPC syscall that writes past a0 ──────────────────────
+
+    const FULL_REPLY: &str = "fn reply() { unsafe { core::arch::asm!(\"li a7, 23\", \"ecall\", inlateout(\"a0\") 0usize => _, in(\"a1\") t, in(\"a2\") w0, in(\"a3\") w1, in(\"a4\") w2, in(\"a5\") w3, lateout(\"a7\") _); } }";
+
+    /// **The control**: a reply that sets `a1`..`a5` is not flagged. Without it, every refusal below would pass on a check that flags everything.
+    #[test]
+    fn a_reply_that_sets_all_five_registers_is_not_flagged() {
+        assert!(ipc_replies_leaving_registers_unset(&strip_comments_only(FULL_REPLY)).is_empty());
+    }
+
+    /// For each of `a1`..`a5`: a reply that leaves *that* one unset is flagged, and the message names it. (`a4` and `a5` were the two the old
+    /// `sys_ipc_reply` left to the compiler, and `measuredd`'s block had `a5` and `recoveryd`'s `a5` too.)
+    #[test]
+    fn a_reply_that_leaves_any_one_register_unset_is_flagged_by_name() {
+        for reg in IPC_REPLY_REQUIRED_INPUTS {
+            let mutated = FULL_REPLY
+                .replace(&format!("in(\"{reg}\") "), "in(\"a6\") ")
+                .replace(&format!("in(\"{reg}\")"), "in(\"a6\")");
+            let found = ipc_replies_leaving_registers_unset(&strip_comments_only(&mutated));
+            assert_eq!(found.len(), 1, "{reg}");
+            assert_eq!(found[0].1, vec![*reg], "{reg}");
+        }
+    }
+
+    /// A block issuing another syscall is not read as a reply, whatever it leaves unset.
+    #[test]
+    fn only_an_ipc_reply_is_held_to_the_reply_rule() {
+        let send = "fn f() { unsafe { core::arch::asm!(\"li a7, 20\", \"ecall\", inlateout(\"a0\") 0usize => _, in(\"a1\") t); } }";
+        assert!(ipc_replies_leaving_registers_unset(&strip_comments_only(send)).is_empty());
+    }
+
+    /// An `IpcReply` named by variant (the `fjell-syscall` form) is held to the rule too.
+    #[test]
+    fn a_reply_named_by_variant_is_held_to_the_rule() {
+        let src = "fn f() { unsafe { core::arch::asm!(\"ecall\", in(\"a7\") SyscallNumber::IpcReply as usize, inlateout(\"a0\") 0usize => _, in(\"a1\") t, in(\"a2\") w0, in(\"a3\") w1); } }";
+        let found = ipc_replies_leaving_registers_unset(&strip_comments_only(src));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].1, vec!["a4", "a5"]);
+    }
+
+    const BESPOKE_CALL: &str = "fn call() { unsafe { core::arch::asm!(\"ecall\", in(\"a7\") SyscallNumber::IpcCall as usize, inlateout(\"a0\") e => s); } }";
+
+    /// The control: an `IpcCall` in a block of its own is not a use of the general wrapper.
+    #[test]
+    fn an_ipc_call_in_a_bespoke_block_is_not_the_general_wrapper() {
+        assert!(
+            ipc_syscalls_through_the_general_wrapper(&strip_comments_only(BESPOKE_CALL)).is_empty()
+        );
+    }
+
+    /// Each IPC syscall whose handler writes past `a0` is refused through the general helper; `IpcSend`, which writes `a0` only, is not.
+    #[test]
+    fn an_ipc_syscall_through_the_general_wrapper_is_refused() {
+        for variant in ["IpcCall", "IpcReply", "IpcRecv", "IpcTryRecv"] {
+            let src =
+                format!("fn f() {{ ecall2(SyscallNumber::{variant} as usize, a, b, c, d); }}");
+            let found = ipc_syscalls_through_the_general_wrapper(&strip_comments_only(&src));
+            assert_eq!(found.len(), 1, "{variant}");
+            assert_eq!(found[0].1, variant);
+        }
+        let send = "fn f() { ecall2(SyscallNumber::IpcSend as usize, a, b, c, d); }";
+        assert!(ipc_syscalls_through_the_general_wrapper(&strip_comments_only(send)).is_empty());
+    }
+
+    /// A variant that merely begins with a name on the list is not that syscall.
+    #[test]
+    fn a_longer_variant_name_is_not_mistaken_for_a_listed_one() {
+        let src = "fn f() { ecall2(SyscallNumber::IpcCallBack as usize, a, b, c, d); }";
+        assert!(ipc_syscalls_through_the_general_wrapper(&strip_comments_only(src)).is_empty());
+    }
+
+    /// The literal-operand form of a syscall number is found. (`svc-timeout` once had a block written this way and the check did not see it.)
+    #[test]
+    fn a_block_naming_its_syscall_as_a_literal_a7_operand_is_found() {
+        let src = "fn f() { unsafe { core::arch::asm!(\"ecall\", in(\"a7\") 20usize, inlateout(\"a0\") s => r); } }";
+        let found = find_raw_syscall_sites(&strip_comments_only(src));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].1, 20);
+    }
+
+    /// The runtime-number form is not a site (the general helpers themselves): `in("a7") nr` has no digits.
+    #[test]
+    fn a_runtime_a7_operand_is_not_a_site() {
+        let src = "fn f() { unsafe { core::arch::asm!(\"ecall\", in(\"a7\") nr, inlateout(\"a0\") a0 => r0); } }";
+        assert!(find_raw_syscall_sites(&strip_comments_only(src)).is_empty());
+    }
+
+    /// The required registers of an `IpcCall`, an `IpcRecv` and an `IpcTryRecv` include the tag (`a1`), and the last two the sender (`a6`).
+    #[test]
+    fn the_receiving_syscalls_are_required_to_declare_the_tag_and_the_words() {
+        for nr in [21, 24] {
+            assert_eq!(
+                fjell_syscall_internal_required_registers(nr),
+                &["a1", "a2", "a3", "a4", "a5", "a6"]
+            );
+        }
+        assert_eq!(
+            fjell_syscall_internal_required_registers(22),
+            &["a1", "a2", "a3", "a4", "a5"]
         );
     }
 }

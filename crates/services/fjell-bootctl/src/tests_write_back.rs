@@ -102,11 +102,11 @@ impl Service {
         &'a mut self,
         disk: &'a mut Disk,
         image: ImageId,
-    ) -> impl FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])> + 'a {
+    ) -> impl FnMut(u16, [usize; 4]) -> Option<(u16, [usize; 4])> + 'a {
         move |label, w| {
             let r = self.0.handle(
                 sender_identity(image, 5),
-                (label | (4 << 16), w[0], w[1], w[2], w[3]),
+                (label, w[0], w[1], w[2], w[3]),
                 disk,
             );
             Some((r.tag, r.words))

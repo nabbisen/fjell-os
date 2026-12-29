@@ -82,7 +82,7 @@ pub mod boot_state {
 
     /// What a reply says, or `None` if it is not a state reply or says something this reader does not know. A caller that gets `None` has **no** answer
     /// and must not make one up.
-    pub fn decode(label: usize, words: [usize; 4]) -> Option<Reported> {
+    pub fn decode(label: u16, words: [usize; 4]) -> Option<Reported> {
         if label != BOOT_STATE_REPLY {
             return None;
         }
@@ -138,7 +138,11 @@ pub mod boot_state {
                 on_trial: true,
             });
             assert!(decode(BOOT_STATE_REPLY, ok).is_some());
-            assert_eq!(decode(super::super::tags::REFUSED, ok), None, "the refusal label");
+            assert_eq!(
+                decode(super::super::tags::REFUSED, ok),
+                None,
+                "the refusal label"
+            );
             assert_eq!(decode(0, ok), None);
             assert_eq!(
                 decode(BOOT_STATE_REPLY, [3, 0, 0, 0]),
@@ -156,30 +160,30 @@ pub mod boot_state {
 }
 
 pub mod tags {
-    pub const SERVICE_READY: usize = 0x001;
-    pub const SERVICE_HEARTBEAT: usize = 0x002;
-    pub const SERVICE_SHUTDOWN: usize = 0x003;
-    pub const CONFIG_VALIDATE: usize = 0x010;
-    pub const CONFIG_VALIDATED: usize = 0x011;
-    pub const CONFIG_INVALID: usize = 0x012;
-    pub const CONFIG_GET: usize = 0x013;
-    pub const CAP_REQUEST: usize = 0x020;
-    pub const CAP_GRANTED: usize = 0x021;
-    pub const CAP_DENIED: usize = 0x022;
+    pub const SERVICE_READY: u16 = 0x001;
+    pub const SERVICE_HEARTBEAT: u16 = 0x002;
+    pub const SERVICE_SHUTDOWN: u16 = 0x003;
+    pub const CONFIG_VALIDATE: u16 = 0x010;
+    pub const CONFIG_VALIDATED: u16 = 0x011;
+    pub const CONFIG_INVALID: u16 = 0x012;
+    pub const CONFIG_GET: u16 = 0x013;
+    pub const CAP_REQUEST: u16 = 0x020;
+    pub const CAP_GRANTED: u16 = 0x021;
+    pub const CAP_DENIED: u16 = 0x022;
     /// `fjell-cap-broker` carried out a `CAP_REVOKE`: **word 0 is the lease's new epoch** (RFC-0.57-008 A3; it used to be the reply's label).
-    pub const CAP_REVOKED: usize = 0x024;
+    pub const CAP_REVOKED: u16 = 0x024;
     /// The one label a service answers with to say *I refused this*, when no more specific label of its protocol says it (RFC-0.57-008 A3).
     /// It used to be `usize::MAX`, which is not a label. Nothing else uses `0xFFFF`: a caller that wants to know whether it was refused compares
     /// the label with this, and a caller that wants to know whether it succeeded compares it with the label of the success it expects, never with
     /// "not this".
-    pub const REFUSED: usize = 0xFFFF;
-    pub const AUDIT_EVENT: usize = 0x030;
-    pub const AUDIT_DRAIN_READY: usize = 0x031;
-    pub const SM_START_SERVICE: usize = 0x040;
-    pub const SM_STOP_SERVICE: usize = 0x041;
-    pub const SM_STATUS_QUERY: usize = 0x042;
-    pub const SM_STATUS_REPLY: usize = 0x043;
-    pub const SM_CORE_TARGET_READY: usize = 0x044;
+    pub const REFUSED: u16 = 0xFFFF;
+    pub const AUDIT_EVENT: u16 = 0x030;
+    pub const AUDIT_DRAIN_READY: u16 = 0x031;
+    pub const SM_START_SERVICE: u16 = 0x040;
+    pub const SM_STOP_SERVICE: u16 = 0x041;
+    pub const SM_STATUS_QUERY: u16 = 0x042;
+    pub const SM_STATUS_REPLY: u16 = 0x043;
+    pub const SM_CORE_TARGET_READY: u16 = 0x044;
     /// RFC-0.33-001 D9: `init` tells `service-manager` a task it just spawned
     /// is required for boot health, and which task handle to watch. Word 0:
     /// the image id. Word 1: the task handle (`init` has both immediately
@@ -191,8 +195,8 @@ pub mod tags {
     /// One-way `sys_ipc_send` cannot carry a payload word (see
     /// `BOOT_HEALTH_OK`'s doc comment for why), so this needs a real
     /// word-carrying send — `fjell_syscall::sys_ipc_send_words`.
-    pub const SM_REGISTER_REQUIRED: usize = 0x045;
-    pub const BOOTSTRAP_COMPLETE: usize = 0x100;
+    pub const SM_REGISTER_REQUIRED: u16 = 0x045;
+    pub const BOOTSTRAP_COMPLETE: u16 = 0x100;
     // ── RFC 057 / RFC-0.33-001: bootctl protocol ─────────────────────────────
     //
     // The one protocol `bootctl` speaks. 0x071 and 0x072 were `BOOT_CONFIRM` and
@@ -201,10 +205,10 @@ pub mod tags {
     // left unused, not reassigned.
     /// A question with no payload: what slot is the boot running, and has `bootctl` decided it is good? Answered by [`BOOT_STATE_REPLY`] with the
     /// answer **in the words** (see [`super::boot_state`]), or refused ([`REFUSED`]) when `bootctl` has no block to answer from.
-    pub const BOOT_PENDING_QUERY: usize = 0x070;
+    pub const BOOT_PENDING_QUERY: u16 = 0x070;
     /// The answer to [`BOOT_PENDING_QUERY`]. Its label is this tag and nothing else: the state used to ride in the label's high bits, which no caller
     /// could read (RFC-0.57-007 D3).
-    pub const BOOT_STATE_REPLY: usize = 0x073;
+    pub const BOOT_STATE_REPLY: u16 = 0x073;
     /// The boot met its health target. Accepted only from `service-manager`,
     /// by the kernel-attested sender identity.
     ///
@@ -219,41 +223,41 @@ pub mod tags {
     /// RFC-0.57-007 moved its state into words), and this is not a reply. Two tags carry the verdict in the
     /// label itself, which every other two-outcome protocol here already does
     /// (`CONFIG_VALIDATED`/`CONFIG_INVALID`, `CAP_GRANTED`/`CAP_DENIED`).
-    pub const BOOT_HEALTH_OK: usize = 0x074;
+    pub const BOOT_HEALTH_OK: u16 = 0x074;
     /// The boot did not meet its health target. Same sender restriction as
     /// [`BOOT_HEALTH_OK`].
-    pub const BOOT_HEALTH_FAILED: usize = 0x075;
+    pub const BOOT_HEALTH_FAILED: u16 = 0x075;
     /// RFC-0.35-001 R7 (E-072/E-070's sibling line): a test probe, not a
     /// real staging command — "try to set the *active* slot as its own
     /// candidate" always exercises `BootControlBlock::set_candidate`'s
     /// `ActiveSlot` refusal (ADR-0009: an update stages to the *inactive*
     /// slot). No payload; `bootctl` reads its own `active()`, not a word a
     /// caller could misreport.
-    pub const BOOT_PROBE_ACTIVE_SLOT_WRITE: usize = 0x076;
+    pub const BOOT_PROBE_ACTIVE_SLOT_WRITE: u16 = 0x076;
     /// Reply: the probe got exactly the `ActiveSlot` refusal it exists to
     /// demonstrate. Any other outcome (success, or a different error) is a
     /// generic refuse ([`REFUSED`]), not this tag — this is a check, not a
     /// status word.
-    pub const BOOT_ACTIVE_SLOT_WRITE_REJECTED: usize = 0x077;
+    pub const BOOT_ACTIVE_SLOT_WRITE_REJECTED: u16 = 0x077;
     /// RFC-0.51-001 D9/D11: `service-manager` tells `bootctl` that it **restarted** a required service. Sent **beside** the health verdict, never
     /// in place of it: a restart that succeeds must not preempt `BOOT_HEALTH_FAILED` (a service that restarts cleanly and is still broken would
     /// silently disable A/B rollback, which is the last recoverable step the system has). Word 0: the image id. Word 1: the restart number
     /// within the current window. Word 2: the budget. `bootctl` records and prints it; it decides nothing on it. Accepted only from
     /// `service-manager`, by the kernel-attested sender identity. **Answered** (RFC-0.55-003 round 2): `BOOT_RESTART_RECORDED` or
     /// `BOOT_RESTART_REFUSED`.
-    pub const BOOT_SERVICE_RESTARTED: usize = 0x078;
+    pub const BOOT_SERVICE_RESTARTED: u16 = 0x078;
     /// RFC-0.55-001 R7: `init` tells `bootctl` what it found in the boot-control region
     /// (`fjell_upgrade_format::BootHandover`), framed as `chunked` frames a message: `BEGIN` (word 0: the length), `CHUNK`s,
     /// `COMMIT`. **Accepted only from `init`**, by the kernel-attested sender identity, and once. Until it has been accepted
     /// `bootctl` gives no A/B answer. The reply to `COMMIT` is `BOOT_HANDOVER_ACCEPTED`; every other outcome of any of the
     /// three is `BOOT_HANDOVER_REFUSED`, except a `BEGIN` or `CHUNK` taken, which is `BOOT_HANDOVER_ACK`.
-    pub const BOOT_HANDOVER_BEGIN: usize = 0x079;
-    pub const BOOT_HANDOVER_CHUNK: usize = 0x07A;
-    pub const BOOT_HANDOVER_COMMIT: usize = 0x07B;
-    pub const BOOT_HANDOVER_ACK: usize = 0x07C;
-    pub const BOOT_HANDOVER_ACCEPTED: usize = 0x07D;
-    pub const BOOT_HANDOVER_REFUSED: usize = 0x07E;
-    pub const BOOT_SHUTDOWN: usize = 0x07F;
+    pub const BOOT_HANDOVER_BEGIN: u16 = 0x079;
+    pub const BOOT_HANDOVER_CHUNK: u16 = 0x07A;
+    pub const BOOT_HANDOVER_COMMIT: u16 = 0x07B;
+    pub const BOOT_HANDOVER_ACK: u16 = 0x07C;
+    pub const BOOT_HANDOVER_ACCEPTED: u16 = 0x07D;
+    pub const BOOT_HANDOVER_REFUSED: u16 = 0x07E;
+    pub const BOOT_SHUTDOWN: u16 = 0x07F;
     // ── RFC-0.55-003 D5, R5: the health verdict is acknowledged ───────────────────────
     //
     // `BOOT_HEALTH_OK` / `BOOT_HEALTH_FAILED` are now **calls**, and `bootctl` answers with one of these three. Until this line the
@@ -261,18 +265,18 @@ pub mod tags {
     // told it what the boot found -- was lost, and nothing could learn that it had been. Which reply was sent is not decided by the sender's
     // position in the boot order.
     /// The block decided on the verdict (a confirmation, a rollback, or -- the last confirmed slot failing -- a deliberate no change).
-    pub const BOOT_HEALTH_DECIDED: usize = 0x080;
+    pub const BOOT_HEALTH_DECIDED: u16 = 0x080;
     /// `bootctl` has **no block yet**, so it is holding the verdict and will apply it when `init` tells it what the boot found. Not lost.
-    pub const BOOT_HEALTH_HELD: usize = 0x081;
+    pub const BOOT_HEALTH_HELD: u16 = 0x081;
     /// Not taken, and nothing will be done with it: the sender is not `service-manager`, there is no usable block and will not be one, the
     /// block refused the verdict, or `bootctl` is already holding as many as it can. **The sender must say so**, not discard it.
-    pub const BOOT_HEALTH_REFUSED: usize = 0x082;
+    pub const BOOT_HEALTH_REFUSED: u16 = 0x082;
     /// RFC-0.55-003 round 2, R2-4: `bootctl`'s answers to `BOOT_SERVICE_RESTARTED`. A restart report is not a verdict -- `bootctl` decides nothing
     /// on it -- but it is still **answered by what became of it**: it was recorded, or it was refused (the sender is not `service-manager`), so a
     /// restart that happened and was not recorded is something the sender can say.
-    pub const BOOT_RESTART_RECORDED: usize = 0x083;
+    pub const BOOT_RESTART_RECORDED: u16 = 0x083;
     /// The report was **not** recorded. See [`BOOT_RESTART_RECORDED`].
-    pub const BOOT_RESTART_REFUSED: usize = 0x084;
+    pub const BOOT_RESTART_REFUSED: u16 = 0x084;
 
     // ── RFC v0.3-002 / RFC-0.35-001 R7: verifyd protocol ──────────────────────
     //
@@ -282,20 +286,24 @@ pub mod tags {
     // the same three numbers.
     /// Verify a dev `DevDigest32` signature. `w0` = `digest_lo`, `w1` =
     /// `sig_lo` (both the low 8 bytes of the full 32-byte value).
-    pub const VERIFY: usize = 0x0010;
-    pub const VERIFY_OK: usize = 0x0011;
-    pub const VERIFY_FAIL: usize = 0x0012;
+    pub const VERIFY: u16 = 0x0010;
+    pub const VERIFY_OK: u16 = 0x0011;
+    pub const VERIFY_FAIL: u16 = 0x0012;
+
+    /// `driver-uart` posts one received console byte to `init`: **word 0 is the byte**. (It was the label: the byte value was the whole
+    /// tag, so any byte was also a label a receiver might read as a protocol, RFC-0.57-008 A3.)
+    pub const UART_BYTE: u16 = 0x090;
 
     // ── RFC 042: neg-test IPC protocol ───────────────────────────────────────
     /// Sent by neg-test to a helper service: "bind lease_id (in w0) to your
     /// endpoint cap and block in ipc_recv so we can test revocation wakeup."
-    pub const BIND_LEASE_FOR_IPC_TEST: usize = 0x060;
+    pub const BIND_LEASE_FOR_IPC_TEST: u16 = 0x060;
     /// Sent by neg-test (as server): bind lease_id (w0) to a copied endpoint
     /// cap (slot 6) and immediately call neg-test back on that leased cap.
     /// Demonstrates BLOCKED_CALL_WAKES and LATE_REPLY_REJECTED in one exchange.
-    pub const BIND_LEASE_AND_CALL_BACK: usize = 0x061;
+    pub const BIND_LEASE_AND_CALL_BACK: u16 = 0x061;
     /// Callback message sent by sample-service back to neg-test.
-    pub const CALL_BACK_MSG: usize = 0x062;
+    pub const CALL_BACK_MSG: u16 = 0x062;
     /// RFC-0.28-003: one-way announcement sent by `sample-service` to
     /// `neg-test` (on the same dedicated object 6, via `SLOT_SAMPLE_EP`'s
     /// `RECV` right) immediately before `sample-service` blocks in
@@ -307,18 +315,56 @@ pub mod tags {
     /// document. Not an announcement of *blocked-ness* (D1 forbids that) —
     /// only of *identity*; the wait itself is still the `sys_task_status`
     /// poll, which starts only after this message is drained.
-    pub const IPC_TEST_ABOUT_TO_BLOCK: usize = 0x063;
+    pub const IPC_TEST_ABOUT_TO_BLOCK: u16 = 0x063;
 
     // ── RFC-0.38-003 R4: a call served through the non-blocking receive ──────
     /// Sent by neg-test to a helper service: "call me back on your own
     /// endpoint (object 6) and expect a reply." neg-test then drains that
     /// endpoint with `sys_ipc_try_recv` only and replies — the one place in the
     /// tree where a *call* is dequeued by the non-blocking receive.
-    pub const TRY_RECV_CALL_TEST: usize = 0x064;
+    pub const TRY_RECV_CALL_TEST: u16 = 0x064;
     /// The call the helper service makes in answer to `TRY_RECV_CALL_TEST`.
-    pub const TRY_RECV_CALL_MSG: usize = 0x065;
+    pub const TRY_RECV_CALL_MSG: u16 = 0x065;
     /// The reply label neg-test sends; the helper service asserts it arrives.
-    pub const TRY_RECV_CALL_REPLY: usize = 0x066;
+    pub const TRY_RECV_CALL_REPLY: u16 = 0x066;
+
+    // ── RFC-0.57-008: what a message carries, shown on the running kernel ─────
+    /// Sent by neg-test to a helper service: "call me back on your own endpoint (object 6), once for each `IPC_PROBE_*` below, and say what
+    /// you received." neg-test serves each call **by hand** -- its own `IpcReply` and `IpcRecv` blocks, because the library's wrappers are
+    /// what is *not* under test -- and the helper reads what arrives and prints the marker.
+    pub const IPC_PROBE_TEST: u16 = 0x067;
+    /// Probe: neg-test replies with a tag of count zero and sentinels in all four registers. The caller must receive four zeros.
+    pub const IPC_PROBE_REPLY_COUNT_ZERO: u16 = 0x068;
+    /// Probe: neg-test replies with a tag of count two and four sentinel words. The caller must receive the first two and two zeros.
+    pub const IPC_PROBE_REPLY_COUNT_TWO: u16 = 0x069;
+    /// Probe: neg-test replies with a tag naming five words (refused), then with a correct reply: the same caller must receive the second.
+    pub const IPC_PROBE_REPLY_BAD_COUNT: u16 = 0x06A;
+    /// Probe: neg-test replies with a tag claiming a capability (refused), then with a correct reply: the same caller must receive the second.
+    pub const IPC_PROBE_REPLY_CLAIMS_CAP: u16 = 0x06B;
+    /// Probe: the helper **calls** with three words while neg-test is already waiting in `IpcRecv`; the fourth must arrive zero.
+    pub const IPC_PROBE_CALL_WAITING: u16 = 0x06C;
+    /// Probe: the helper **calls** with three words before neg-test receives (the call queues); the fourth must arrive zero.
+    pub const IPC_PROBE_CALL_LATER: u16 = 0x06D;
+    /// Probe: the helper **sends** two words while neg-test is already waiting; the other two must arrive zero.
+    pub const IPC_PROBE_SEND_WAITING: u16 = 0x06E;
+    /// Probe: the helper **sends** two words before neg-test receives (the message queues); the other two must arrive zero.
+    pub const IPC_PROBE_SEND_LATER: u16 = 0x06F;
+    /// The label of a correct reply to a probe.
+    pub const IPC_PROBE_REPLIED: u16 = 0x0A0;
+}
+
+/// The values `neg-test` and `sample-service` agree on for the IPC probes (RFC-0.57-008): two private copies of a number would drift, and a
+/// drift here would read as a kernel fault.
+pub mod ipc_probe {
+    /// Put in all four registers of a hand-issued reply, and in the registers of a hand-issued receive: a word the kernel leaves alone is
+    /// seen as one of these, never as zero.
+    pub const SENTINELS: [usize; 4] = [0x5E47_0001, 0x5E47_0002, 0x5E47_0003, 0x5E47_0004];
+    /// The words the helper sends: three of a call, two of a send. The rest of the four are not sent.
+    pub const HELPER_WORDS: [usize; 3] = [0xA1, 0xA2, 0xA3];
+    /// Word 0 of the correct reply sent after a refused one (bad count).
+    pub const AFTER_BAD_COUNT: usize = 0xB0;
+    /// Word 0 of the correct reply sent after a refused one (a capability claimed).
+    pub const AFTER_CAP_CLAIM: usize = 0xC0;
 }
 
 // ── RFC 019: storaged IPC protocol ────────────────────────────────────────────
@@ -391,12 +437,12 @@ pub mod health {
         /// The call itself failed: there was no reply to read.
         NoReply,
         /// A reply that is none of the three; the label is carried.
-        Unexpected(usize),
+        Unexpected(u16),
     }
 
     impl Ack {
         /// Read a reply label (`None`: the call failed).
-        pub fn of(reply: Option<usize>) -> Ack {
+        pub fn of(reply: Option<u16>) -> Ack {
             match reply.map(|l| l & 0xFFFF) {
                 None => Ack::NoReply,
                 Some(l) if l == BOOT_HEALTH_DECIDED => Ack::Decided,
@@ -447,12 +493,12 @@ pub mod health {
         /// The call failed: there was no reply to read.
         NoReply,
         /// A reply that is neither of the two.
-        Unexpected(usize),
+        Unexpected(u16),
     }
 
     impl RestartAck {
         /// Read a reply label (`None`: the call failed).
-        pub fn of(reply: Option<usize>) -> RestartAck {
+        pub fn of(reply: Option<u16>) -> RestartAck {
             use super::tags::{BOOT_RESTART_RECORDED, BOOT_RESTART_REFUSED};
             match reply.map(|l| l & 0xFFFF) {
                 None => RestartAck::NoReply,
@@ -488,8 +534,6 @@ pub mod health {
             assert_eq!(Ack::of(Some(BOOT_HEALTH_DECIDED)), Ack::Decided);
             assert_eq!(Ack::of(Some(BOOT_HEALTH_HELD)), Ack::Held);
             assert_eq!(Ack::of(Some(BOOT_HEALTH_REFUSED)), Ack::Refused);
-            // the high half of a reply label is not part of the tag
-            assert_eq!(Ack::of(Some(BOOT_HEALTH_REFUSED | (4 << 16))), Ack::Refused);
         }
 
         /// **Negative case 6, the sender's half.** A refusal, a call that got no reply and a reply nobody speaks are each *not taken*, and each
@@ -558,35 +602,35 @@ pub mod health {
 
 pub mod storaged {
     /// Storaged is ready; init may proceed with storage operations.
-    pub const READY: usize = 0x200;
+    pub const READY: u16 = 0x200;
     /// Begin a 512-byte sector write. Data words: `w0` = LBA low 32 bits, `w1` = LBA high
     /// 32 bits, `w2`/`w3` = 0 (see [`begin_words`]). Reply: `WRITE_ACK`.
-    pub const WRITE_BEGIN: usize = 0x201;
+    pub const WRITE_BEGIN: u16 = 0x201;
     /// One 32-byte chunk of sector data: the four data words `w0..w3`, each little-endian
     /// (see [`chunk_words`]); sixteen of them make a sector. Reply: `WRITE_ACK`.
-    pub const WRITE_CHUNK: usize = 0x202;
+    pub const WRITE_CHUNK: u16 = 0x202;
     /// Commit the staged write. Reply: WRITE_OK or WRITE_ERR.
-    pub const WRITE_COMMIT: usize = 0x203;
-    pub const WRITE_ACK: usize = 0x204; // ack for BEGIN/CHUNK
-    pub const WRITE_OK: usize = 0x205;
-    pub const WRITE_ERR: usize = 0x206;
+    pub const WRITE_COMMIT: u16 = 0x203;
+    pub const WRITE_ACK: u16 = 0x204; // ack for BEGIN/CHUNK
+    pub const WRITE_OK: u16 = 0x205;
+    pub const WRITE_ERR: u16 = 0x206;
     // Read protocol
-    pub const READ_BEGIN: usize = 0x207;
-    pub const READ_CHUNK: usize = 0x208;
-    pub const READ_COMMIT: usize = 0x209;
-    pub const READ_ACK: usize = 0x20A;
-    pub const READ_DATA: usize = 0x20B;
-    pub const READ_OK: usize = 0x20C;
-    pub const READ_ERR: usize = 0x20D;
+    pub const READ_BEGIN: u16 = 0x207;
+    pub const READ_CHUNK: u16 = 0x208;
+    pub const READ_COMMIT: u16 = 0x209;
+    pub const READ_ACK: u16 = 0x20A;
+    pub const READ_DATA: u16 = 0x20B;
+    pub const READ_OK: u16 = 0x20C;
+    pub const READ_ERR: u16 = 0x20D;
 
     // ── Refusals the caller can act on (RFC-0.55-003 R1, R2) ─────────────────────────
     /// `WRITE_BEGIN` refused: **this sender's image may not write that LBA** (or `storaged` has no
     /// session left for it). Nothing is staged, and a `WRITE_COMMIT` that follows writes nothing.
-    pub const WRITE_REFUSED: usize = 0x20E;
+    pub const WRITE_REFUSED: u16 = 0x20E;
     /// `WRITE_CHUNK` or `WRITE_COMMIT` refused: **this sender has no `WRITE_BEGIN` staged** -- it never
     /// sent one, its last was refused or already committed, or the one in flight is another sender's
     /// and is none of its business (E-160).
-    pub const WRITE_NOT_STAGED: usize = 0x20F;
+    pub const WRITE_NOT_STAGED: u16 = 0x20F;
 
     // ── The write codec (RFC-0.42-003, closes E-105) ──────────────────────────────
     //
@@ -599,7 +643,7 @@ pub mod storaged {
 
     /// What `sys_ipc_recv_msg` hands a receiver: the label (`tag`, possibly with the word
     /// count packed above bit 16) and the **four data words**, in that order.
-    pub type Recv = (usize, usize, usize, usize, usize);
+    pub type Recv = (u16, usize, usize, usize, usize);
 
     // A word is 8 bytes: four of them are the 32-byte chunk, and `lba >> 32` is a real
     // half. Fjell's only target is riscv64gc; this keeps a host build honest.
@@ -650,7 +694,7 @@ pub mod storaged {
         /// The device refused the write ([`WRITE_ERR`]).
         Device,
         /// A reply that is none of the protocol's for that message; the tag is carried.
-        Unexpected(usize),
+        Unexpected(u16),
     }
 
     /// **The client side of one sector write**, once: `WRITE_BEGIN`, sixteen `WRITE_CHUNK`s and `WRITE_COMMIT`, **every reply checked** (E-105:
@@ -658,11 +702,11 @@ pub mod storaged {
     /// words back, `None` if the call itself failed -- so `init`, `bootctl` and a host test all write through the same encoding and the same
     /// checks, and none is a copy of another.
     pub fn write_sector(
-        call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
+        call: &mut dyn FnMut(u16, [usize; 4]) -> Option<(u16, [usize; 4])>,
         lba: u64,
         data: &[u8; 512],
     ) -> Result<(), WriteFault> {
-        let mut expect = |label: usize, words: [usize; 4], ok: usize| match call(label, words) {
+        let mut expect = |label: u16, words: [usize; 4], ok: u16| match call(label, words) {
             None => Err(WriteFault::NoReply),
             Some((tag, _)) if tag == ok => Ok(()),
             Some((WRITE_REFUSED, _)) => Err(WriteFault::Refused),
@@ -684,7 +728,7 @@ pub mod storaged {
         use super::*;
 
         /// What the kernel delivers to `storaged` when `init` calls with `tag` and `w`.
-        fn delivered(tag: usize, w: [usize; 4]) -> Recv {
+        fn delivered(tag: u16, w: [usize; 4]) -> Recv {
             (tag, w[0], w[1], w[2], w[3])
         }
 
@@ -761,7 +805,7 @@ pub mod storaged {
 // ── M8: measuredd IPC protocol ────────────────────────────────────────────────
 pub mod measuredd {
     /// Service is ready.
-    pub const READY: usize = 0x300;
+    pub const READY: u16 = 0x300;
     /// Append one measurement event whose subject digest is **not** a full
     /// digest: words[0] = kind<<24|**reserved (zero)**<<16|subject<<8|flags,
     /// words[1] = subject_digest bytes 0-7, words[2] = bytes 8-15 (the rest of
@@ -779,19 +823,19 @@ pub mod measuredd {
     /// byte, `InvalidKind` (0x09) / `InvalidSubject` (0x0A) for a kind or
     /// subject byte that names none, checked in that order.
     /// Reply: APPEND_OK (seq in words[0]) or ERR.
-    pub const APPEND_EVENT: usize = 0x301;
+    pub const APPEND_EVENT: u16 = 0x301;
     /// Reply to an append: words[0] = the event's sequence number.
-    pub const APPEND_OK: usize = 0x302;
+    pub const APPEND_OK: u16 = 0x302;
     /// Get the chain head's digest. Reply: HEAD_REPLY.
-    pub const GET_HEAD: usize = 0x303;
+    pub const GET_HEAD: u16 = 0x303;
     /// Reply to `GET_HEAD`: words[0..4] = the chain digest, **whole** — all
     /// 32 bytes, little-endian words (RFC-0.38-001 R4, closes E-085). A reply
     /// carries exactly four words, so there is no room for anything else; the
     /// head's sequence number and drop count are `GET_HEAD_STATS`.
-    pub const HEAD_REPLY: usize = 0x304;
+    pub const HEAD_REPLY: u16 = 0x304;
     /// Get a specific event by seq.
-    pub const GET_EVENT: usize = 0x305;
-    pub const EVENT_REPLY: usize = 0x306;
+    pub const GET_EVENT: u16 = 0x305;
+    pub const EVENT_REPLY: u16 = 0x306;
     // 0x307..=0x309 were `EXPORT_LOG` / `EXPORT_CHUNK` / `EXPORT_DONE`: a chunked export
     // that replied one chunk (the sequence number) and `EXPORT_DONE`, transferring nothing
     // (E-087). Deleted by RFC-0.44-001 R6, not stubbed -- the way `AUDIT_QUERY` went in
@@ -808,10 +852,10 @@ pub mod measuredd {
     /// `init` and replies `ERR` / `PermissionDenied` to anyone else, so the
     /// `Kernel` label cannot be obtained by holding the capability alone.
     /// Reply: APPEND_OK (seq in words[0]) or ERR.
-    pub const APPEND_IMAGE_SET: usize = 0x30A;
+    pub const APPEND_IMAGE_SET: u16 = 0x30A;
     /// Get the chain head's bookkeeping: its sequence number, the number of
     /// events dropped, and the chain's composition. Reply: HEAD_STATS_REPLY.
-    pub const GET_HEAD_STATS: usize = 0x30B;
+    pub const GET_HEAD_STATS: u16 = 0x30B;
     /// Reply to `GET_HEAD_STATS`: words[0] = latest_seq (the events appended),
     /// words[1] = dropped, words[2] = the last event's kind, and
     /// **words[3] = the number of events whose digest arrived by
@@ -829,8 +873,8 @@ pub mod measuredd {
     ///
     /// The spare fourth word rather than a new op: a reply carries exactly four
     /// words and this one was unused, so a second round trip would buy nothing.
-    pub const HEAD_STATS_REPLY: usize = 0x30C;
-    pub const ERR: usize = 0x30F;
+    pub const HEAD_STATS_REPLY: u16 = 0x30C;
+    pub const ERR: u16 = 0x30F;
 
     // A message carries four machine words. On this 64-bit target that is
     // exactly 32 bytes, one whole digest; the conversion below is only
@@ -915,16 +959,16 @@ pub mod measuredd {
 
 // ── M8: attestd IPC protocol ──────────────────────────────────────────────────
 pub mod attestd {
-    pub const READY: usize = 0x310;
+    pub const READY: u16 = 0x310;
     /// Generate a local attestation record. **Takes no words** (RFC-0.40-001): the
     /// record's measurement section is read from `measuredd` by `attestd` itself,
     /// and a non-zero word is refused with `ERR` rather than ignored.
-    pub const GENERATE: usize = 0x311;
-    pub const GENERATED: usize = 0x312;
+    pub const GENERATE: u16 = 0x311;
+    pub const GENERATED: u16 = 0x312;
     /// Verify the latest record.
-    pub const VERIFY_LATEST: usize = 0x313;
-    pub const VERIFY_OK: usize = 0x314;
-    pub const VERIFY_FAIL: usize = 0x315;
+    pub const VERIFY_LATEST: u16 = 0x313;
+    pub const VERIFY_OK: u16 = 0x314;
+    pub const VERIFY_FAIL: u16 = 0x315;
     // 0x316..=0x318 were `EXPORT` / `EXPORT_CHUNK` / `EXPORT_DONE`: the handler replied
     // `EXPORT_DONE` having sent no chunk at all (E-120). Deleted by RFC-0.44-001 R6; the
     // consumer, once identified (`diagnosticsd`'s bundle), wants 32 bytes, not the record.
@@ -934,7 +978,7 @@ pub mod attestd {
     /// Takes no words. Needs a `CALL` capability (the reply uses `sys_ipc_reply`, which
     /// needs the reply edge only an `IpcCall` creates). Reply: `LATEST_DIGEST_REPLY` or
     /// `NO_RECORD`.
-    pub const LATEST_DIGEST: usize = 0x319;
+    pub const LATEST_DIGEST: u16 = 0x319;
     /// Reply to `LATEST_DIGEST`: words[0..4] = the `Digest32` of the last
     /// `AttestationRecordV2`, **whole**, in the shared little-endian word order
     /// (`measuredd::words_to_digest`). Sent only for a record that was built, signed and
@@ -944,46 +988,46 @@ pub mod attestd {
     /// record's claims are mostly placeholders (E-095): a real boot reports `measurement=1`
     /// with every other availability bit `0`. A reader who treats a digest arriving here as
     /// "this node's state has been attested" has read more into it than it says.
-    pub const LATEST_DIGEST_REPLY: usize = 0x31A;
+    pub const LATEST_DIGEST_REPLY: u16 = 0x31A;
     /// Reply to `LATEST_DIGEST` when no record has been generated (or the last
     /// `GENERATE` failed to produce a verified one). A tag of its own, **not a zero
     /// digest**: a caller that cannot tell "none yet" from "here it is" is E-076.
-    pub const NO_RECORD: usize = 0x31B;
-    pub const ERR: usize = 0x31F;
+    pub const NO_RECORD: u16 = 0x31B;
+    pub const ERR: u16 = 0x31F;
 }
 
 // ── M8: recoveryd IPC protocol ────────────────────────────────────────────────
 pub mod recoveryd {
-    pub const READY: usize = 0x320;
+    pub const READY: u16 = 0x320;
     /// List snapshots.
-    pub const LIST_SNAPSHOTS: usize = 0x321;
-    pub const SNAPSHOT_LIST: usize = 0x322;
+    pub const LIST_SNAPSHOTS: u16 = 0x321;
+    pub const SNAPSHOT_LIST: u16 = 0x322;
     /// Inspect a slot (words[0] = SlotId).
-    pub const INSPECT_SLOT: usize = 0x323;
-    pub const SLOT_INSPECTION: usize = 0x324;
+    pub const INSPECT_SLOT: u16 = 0x323;
+    pub const SLOT_INSPECTION: u16 = 0x324;
     /// Inspect latest failure.
-    pub const INSPECT_FAILURE: usize = 0x325;
-    pub const FAILURE_SUMMARY: usize = 0x326;
+    pub const INSPECT_FAILURE: u16 = 0x325;
+    pub const FAILURE_SUMMARY: u16 = 0x326;
     /// Enter recovery target (words[0] = reason).
-    pub const ENTER_RECOVERY: usize = 0x327;
-    pub const RECOVERY_ENTERED: usize = 0x328;
+    pub const ENTER_RECOVERY: u16 = 0x327;
+    pub const RECOVERY_ENTERED: u16 = 0x328;
     /// Request manual rollback (words[0]=slot, words[1]=reason, words[2]=confirmed).
-    pub const SELECT_ROLLBACK: usize = 0x329;
-    pub const ROLLBACK_SELECTED: usize = 0x32A;
+    pub const SELECT_ROLLBACK: u16 = 0x329;
+    pub const ROLLBACK_SELECTED: u16 = 0x32A;
     /// Export diagnostics (words[0] = format).
-    pub const EXPORT_DIAGNOSTICS: usize = 0x32B;
-    pub const DIAGNOSTICS_CHUNK: usize = 0x32C;
-    pub const DIAGNOSTICS_DONE: usize = 0x32D;
-    pub const ERR: usize = 0x32F;
+    pub const EXPORT_DIAGNOSTICS: u16 = 0x32B;
+    pub const DIAGNOSTICS_CHUNK: u16 = 0x32C;
+    pub const DIAGNOSTICS_DONE: u16 = 0x32D;
+    pub const ERR: u16 = 0x32F;
 }
 
 // ── M8: verifyd freshness extension ──────────────────────────────────────────
 pub mod verifyd {
-    pub const READY: usize = 0x330;
-    pub const CHECK_FRESHNESS: usize = 0x331;
-    pub const FRESHNESS_OK: usize = 0x332;
-    pub const FRESHNESS_REJECTED: usize = 0x333;
-    pub const ERR: usize = 0x33F;
+    pub const READY: u16 = 0x330;
+    pub const CHECK_FRESHNESS: u16 = 0x331;
+    pub const FRESHNESS_OK: u16 = 0x332;
+    pub const FRESHNESS_REJECTED: u16 = 0x333;
+    pub const ERR: u16 = 0x33F;
 }
 
 // ── RFC 038 (v0.2.0): Service Plane Separation Foundation ────────────────────
@@ -1005,16 +1049,16 @@ pub mod ready {
     /// ```text
     /// ipc_send(service_control_ep, label=SERVICE_READY_LABEL, words=0)
     /// ```
-    pub const LABEL: usize = crate::tags::SERVICE_READY;
+    pub const LABEL: u16 = crate::tags::SERVICE_READY;
 
     /// Default start timeout in milliseconds (RFC 038 §"Service manifest").
     pub const START_TIMEOUT_MS: u64 = 1000;
 
     /// Service fault notification from service-manager to auditd/semantic-stream.
-    pub const FAULT_LABEL: usize = 0x050;
+    pub const FAULT_LABEL: u16 = 0x050;
 
     /// Service start timeout notification.
-    pub const TIMEOUT_LABEL: usize = 0x051;
+    pub const TIMEOUT_LABEL: u16 = 0x051;
 
     // RFC-0.28-001: readiness topology constants (dedicated endpoint
     // objects and CSpace slots) are defined in `fjell_abi::service` rather
@@ -1232,6 +1276,42 @@ pub mod negative_markers {
     /// A call dequeued by `sys_ipc_try_recv` can be replied to: the caller is
     /// woken with the reply (RFC-0.38-003 R4, E-089).
     pub const IPC_TRY_RECV_CALL_REPLIED: &str = "NEG:IPC:TRY_RECV_CALL_REPLIED:PASS";
+
+    // ── RFC-0.57-008: a message carries what was sent and nothing else ───────
+    /// A reply issued by hand with a count of zero and sentinels in all four registers: the caller received four zeros (criterion 7).
+    pub const IPC_REPLY_COUNT_ZERO_GIVES_ZEROS: &str =
+        "NEG:IPC:REPLY_COUNT_ZERO_CALLER_GETS_ZEROS:PASS";
+    /// A reply with a count of two and four sentinel words: the caller received two and two zeros (criterion 7).
+    pub const IPC_REPLY_COUNT_TWO_GIVES_TWO: &str =
+        "NEG:IPC:REPLY_COUNT_TWO_CALLER_GETS_TWO_AND_ZEROS:PASS";
+    /// A reply whose tag names five words was refused `MsgTooLong` (criterion 8).
+    pub const IPC_REPLY_BAD_COUNT_REFUSED: &str = "NEG:IPC:REPLY_BAD_COUNT_REFUSED:PASS";
+    /// ... and the correct reply sent after it reached the same caller (criterion 8).
+    pub const IPC_REPLY_AFTER_BAD_COUNT_REACHES_CALLER: &str =
+        "NEG:IPC:REPLY_AFTER_BAD_COUNT_REACHES_CALLER:PASS";
+    /// A reply whose tag claims a capability was refused `MsgTooLong` (criterion 9).
+    pub const IPC_REPLY_CLAIMING_CAP_REFUSED: &str = "NEG:IPC:REPLY_CLAIMING_A_CAP_REFUSED:PASS";
+    /// ... and the correct reply sent after it reached the same caller (criteria 8, 9).
+    pub const IPC_REPLY_AFTER_CAP_CLAIM_REACHES_CALLER: &str =
+        "NEG:IPC:REPLY_AFTER_CAP_CLAIM_REACHES_CALLER:PASS";
+    /// A call of three words, received by a task already waiting / by a task that came later: the fourth word arrived zero (criterion 3).
+    pub const IPC_UNSENT_ZERO_CALL_WAITING: &str =
+        "NEG:IPC:UNSENT_WORD_ZERO:CALL:RECEIVER_WAITING:PASS";
+    pub const IPC_UNSENT_ZERO_CALL_LATER: &str =
+        "NEG:IPC:UNSENT_WORD_ZERO:CALL:RECEIVER_LATER:PASS";
+    /// A send of two words, received by a task already waiting / by a task that came later: the other two arrived zero (criterion 3).
+    pub const IPC_UNSENT_ZERO_SEND_WAITING: &str =
+        "NEG:IPC:UNSENT_WORD_ZERO:SEND:RECEIVER_WAITING:PASS";
+    pub const IPC_UNSENT_ZERO_SEND_LATER: &str =
+        "NEG:IPC:UNSENT_WORD_ZERO:SEND:RECEIVER_LATER:PASS";
+    /// A tag naming five words was refused `MsgTooLong` on a send and on a call (criterion 4).
+    pub const IPC_FIVE_WORDS_REFUSED_SEND: &str = "NEG:IPC:TAG_NAMING_FIVE_WORDS_REFUSED:SEND:PASS";
+    pub const IPC_FIVE_WORDS_REFUSED_CALL: &str = "NEG:IPC:TAG_NAMING_FIVE_WORDS_REFUSED:CALL:PASS";
+    /// A tag naming four words was accepted, and the reply came (criterion 4).
+    pub const IPC_FOUR_WORDS_ACCEPTED: &str = "NEG:IPC:TAG_NAMING_FOUR_WORDS_ACCEPTED:PASS";
+    /// A tag claiming a capability was refused `MsgTooLong` on a send and on a call (criterion 9; the reply's is `IPC_REPLY_CLAIMING_CAP_REFUSED`).
+    pub const IPC_CAP_CLAIM_REFUSED_SEND: &str = "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:SEND:PASS";
+    pub const IPC_CAP_CLAIM_REFUSED_CALL: &str = "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:CALL:PASS";
 
     // ── MMIO boundary (RFC 035) ───────────────────────────────────────────────
     /// `sys_mmio_map` rejects a cap without `MMIO_MAP` right.
@@ -1473,17 +1553,17 @@ pub mod negative_markers {
 // ── RFC v0.4-005: diagnosticsd IPC protocol ───────────────────────────────────
 pub mod diagnosticsd {
     /// diagnosticsd is ready (sent to service-manager).
-    pub const READY: usize = 0x400;
+    pub const READY: u16 = 0x400;
     /// Operator requests a bundle be built (w0 = current_tick as u64).
-    pub const BUILD_BUNDLE: usize = 0x401;
+    pub const BUILD_BUNDLE: u16 = 0x401;
     /// Bundle is ready (w0 = audit_event_count).
-    pub const BUNDLE_READY: usize = 0x402;
+    pub const BUNDLE_READY: u16 = 0x402;
     /// Operator requests a push to the remote endpoint (w0 = current_tick).
-    pub const PUSH: usize = 0x403;
+    pub const PUSH: u16 = 0x403;
     /// Push acknowledged (w0 = 0 on success).
-    pub const PUSH_ACK: usize = 0x404;
+    pub const PUSH_ACK: u16 = 0x404;
     /// Push failed (w0 = error code).
-    pub const PUSH_FAULT: usize = 0x40F;
+    pub const PUSH_FAULT: u16 = 0x40F;
     // RFC-0.35-002 (closes E-068): the auditd query sub-protocol that lived
     // here — AUDIT_QUERY/AUDIT_RECORD/AUDIT_STREAM_END — is retracted.
     // `fjell-auditd` never implemented it; `diagnosticsd`'s own loop waiting
@@ -1512,12 +1592,12 @@ pub mod diagnosticsd {
 //   COMMIT                             — decode + act; reply OK or ERR
 pub mod semantic_stream {
     /// Service is ready.
-    pub const READY: usize = 0x500;
-    pub const PUBLISH_BEGIN: usize = 0x501;
-    pub const PUBLISH_CHUNK: usize = 0x502;
-    pub const PUBLISH_COMMIT: usize = 0x503;
-    pub const PUBLISH_OK: usize = 0x504;
-    pub const PUBLISH_ERR: usize = 0x505;
+    pub const READY: u16 = 0x500;
+    pub const PUBLISH_BEGIN: u16 = 0x501;
+    pub const PUBLISH_CHUNK: u16 = 0x502;
+    pub const PUBLISH_COMMIT: u16 = 0x503;
+    pub const PUBLISH_OK: u16 = 0x504;
+    pub const PUBLISH_ERR: u16 = 0x505;
     /// An ActionRequest submitted by proxy-text for capability-checked
     /// dispatch (words[0]=correlation_id, words[1]=action_id, words[2]=
     /// whatever rights the caller claims to hold). **`words[2]` is not read
@@ -1527,22 +1607,22 @@ pub mod semantic_stream {
     /// policy row, never from what a caller sends. The word stays on the
     /// wire — `proxy-text` still sends its own `sys_cap_inspect` reading in
     /// it — so the call shape is unchanged, but it is informational only.
-    pub const DISPATCH_ACTION: usize = 0x50A;
+    pub const DISPATCH_ACTION: u16 = 0x50A;
     /// Reply: EventResult as usize (see fjell_semantic_format::EventResult).
-    pub const ACTION_RESULT: usize = 0x50B;
-    pub const ERR: usize = 0x50F;
+    pub const ACTION_RESULT: u16 = 0x50B;
+    pub const ERR: u16 = 0x50F;
 }
 
 pub mod proxy_text {
     /// Service is ready.
-    pub const READY: usize = 0x510;
+    pub const READY: u16 = 0x510;
     /// Chunked node transfer from semantic-stream — same shape as
     /// semantic_stream::PUBLISH_BEGIN/CHUNK/COMMIT above.
-    pub const RENDER_BEGIN: usize = 0x511;
-    pub const RENDER_CHUNK: usize = 0x512;
-    pub const RENDER_COMMIT: usize = 0x513;
-    pub const RENDER_OK: usize = 0x514;
-    pub const ERR: usize = 0x51F;
+    pub const RENDER_BEGIN: u16 = 0x511;
+    pub const RENDER_CHUNK: u16 = 0x512;
+    pub const RENDER_COMMIT: u16 = 0x513;
+    pub const RENDER_OK: u16 = 0x514;
+    pub const ERR: u16 = 0x51F;
 }
 
 /// The one message `init` sends `neg-test` (RFC-0.33-001 D17): the console byte
@@ -1550,22 +1630,22 @@ pub mod proxy_text {
 pub mod neg_test {
     /// `init` → `neg-test`, one-way, no words. Only ever sent on the endpoint
     /// that is `neg-test`'s alone (`fjell_abi::service::NEG_TEST_EP_OBJECT`).
-    pub const RUN_REBOOT: usize = 0x5F0;
+    pub const RUN_REBOOT: u16 = 0x5F0;
     /// `init` → `neg-test`, one-way, no words (RFC-0.39-004 R4): run the scenario
     /// that revokes a DMA region and then reads through the revoked virtual
     /// address, which must fault. Sent only on the console byte the `dma` profile
     /// injects, so no other profile ever runs it -- and the scenario ends with
     /// `neg-test` taking the fault it is demonstrating.
-    pub const RUN_DMA_REVOKED_READ: usize = 0x5F1;
+    pub const RUN_DMA_REVOKED_READ: u16 = 0x5F1;
     /// `init` → `neg-test`, one-way, no words (RFC-0.49-001): run the **task lifecycle** scenario -- kill a hung task, reuse
     /// its slot, refuse the stale handle, fill the task table and survive refilling it. It spawns and destroys tasks until the
     /// table is full, so it runs only on the console byte the `task-lifecycle` profile injects, once `init` has spawned
     /// everything it will spawn; no other profile ever runs it.
-    pub const RUN_TASK_LIFECYCLE: usize = 0x5F2;
+    pub const RUN_TASK_LIFECYCLE: u16 = 0x5F2;
     /// `init` → `neg-test`, one-way, no words (RFC-0.49-002): map a device page, unmap it, and **read through the old address**,
     /// which must fault. Sent only on the console byte the `mmio-unmap` profile injects, and the scenario ends with `neg-test`
     /// taking the fault it is demonstrating -- the shape of `RUN_DMA_REVOKED_READ`.
-    pub const RUN_MMIO_UNMAPPED_READ: usize = 0x5F3;
+    pub const RUN_MMIO_UNMAPPED_READ: u16 = 0x5F3;
 }
 
 // RFC-0.37-001 R2 (closes E-083): `secure-transportd`'s own `SxtTag` enum
@@ -1582,11 +1662,11 @@ pub mod neg_test {
 // `AttestChallenge`, `FleetEnrollStep`, `Closed`, `Faulted`) have no second
 // copy anywhere and stay exactly where they are.
 pub mod sxt {
-    pub const OPEN_CHANNEL: usize = 0x0100;
-    pub const OPENED: usize = 0x0101;
-    pub const DIAG_PUSH: usize = 0x0104;
-    pub const DIAG_ACK: usize = 0x0105;
-    pub const CLOSE: usize = 0x0109;
+    pub const OPEN_CHANNEL: u16 = 0x0100;
+    pub const OPENED: u16 = 0x0101;
+    pub const DIAG_PUSH: u16 = 0x0104;
+    pub const DIAG_ACK: u16 = 0x0105;
+    pub const CLOSE: u16 = 0x0109;
 }
 
 // RFC-0.37-001 R3/R6: `fleetd` becomes the node-side endpoint of the
@@ -1599,7 +1679,7 @@ pub mod fleetd {
     /// that is `fleetd`'s own trigger-receive slot
     /// (`fjell_abi::service::FLEETD_TRIGGER_EP_OBJECT`). Asks `fleetd` to
     /// run its one scenario: ask `diagnosticsd` for a bundle.
-    pub const RUN_REMOTE_DIAG: usize = 0x410;
+    pub const RUN_REMOTE_DIAG: u16 = 0x410;
 }
 
 /// The machine's own configuration, read the way any driver reads a device.
@@ -1678,19 +1758,19 @@ pub mod machine {
 /// kernel-attested sender identity of the call.
 pub mod presentation {
     /// Presentation → stream, a call with no words: "give me my next message".
-    pub const NEXT: usize = 0x520;
+    pub const NEXT: u16 = 0x520;
     /// Stream → presentation, as the reply: nothing is queued; you are parked.
-    pub const EMPTY: usize = 0x521;
+    pub const EMPTY: u16 = 0x521;
     /// Stream → presentation, one-way, to a parked presentation: there is
     /// something now. Carries nothing; ask.
-    pub const WAKE: usize = 0x522;
+    pub const WAKE: u16 = 0x522;
 
     /// The stream's answer to [`ask`].
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     pub enum Ask {
         /// `tag` is `proxy_text::RENDER_BEGIN`, `RENDER_CHUNK` or
         /// `RENDER_COMMIT`; `words` are that message's four words.
-        Message { tag: usize, words: [usize; 4] },
+        Message { tag: u16, words: [usize; 4] },
         /// Nothing queued — or the call failed, which is treated the same way:
         /// fail closed into parking rather than spinning.
         Empty,
@@ -1700,51 +1780,18 @@ pub mod presentation {
     /// next message. Blocks only until the stream answers, and the stream
     /// answers every `NEXT` immediately.
     pub fn ask(stream_ep_slot: u32) -> Ask {
-        let (status, tag, w0, w1, w2, w3): (usize, usize, usize, usize, usize, usize);
-        #[cfg(target_arch = "riscv64")]
-        // SAFETY: category=csr-asm IPC call slot is valid; register constraints match the Fjell syscall ABI (zero-word ipc_call whose reply carries a label and four words, as chunked::ipc_call4 documents).
-        unsafe {
-            core::arch::asm!(
-                "li a7, 22", "ecall",
-                inlateout("a0") stream_ep_slot as usize => status,
-                inlateout("a1") NEXT => tag,
-                inlateout("a2") 0usize => w0, inlateout("a3") 0usize => w1,
-                inlateout("a4") 0usize => w2, inlateout("a5") 0usize => w3,
-                lateout("a7") _,
-                options(nostack),
-            );
-        }
-        #[cfg(not(target_arch = "riscv64"))]
-        {
-            let _ = stream_ep_slot;
-            (status, tag, w0, w1, w2, w3) = (1, EMPTY, 0, 0, 0, 0);
-        }
-        let tag = tag & 0xFFFF;
-        if status != 0 || tag == EMPTY {
-            return Ask::Empty;
-        }
-        Ask::Message {
-            tag,
-            words: [w0, w1, w2, w3],
+        // RFC-0.57-008 A7: this was a hand-written `IpcCall` block; it is [`fjell_syscall::sys_ipc_call4`] now.
+        match fjell_syscall::sys_ipc_call4(stream_ep_slot, NEXT, [0; 4]) {
+            Ok((tag, _)) if tag == EMPTY => Ask::Empty,
+            Ok((tag, words)) => Ask::Message { tag, words },
+            Err(_) => Ask::Empty,
         }
     }
 
-    /// Reply with a label and four words (`IpcReply`, 23). `fjell-syscall`'s
-    /// reply wrappers carry fewer, and a chunk is four.
-    pub fn reply4(tag: usize, w0: usize, w1: usize, w2: usize, w3: usize) {
-        #[cfg(target_arch = "riscv64")]
-        // SAFETY: category=csr-asm IPC reply; the kernel copies the four reply words a2..a5 to the caller unconditionally (sys_ipc_reply), and no memory is touched.
-        unsafe {
-            core::arch::asm!(
-                "li a7, 23", "ecall",
-                inlateout("a0") 0usize => _,
-                in("a1") tag, in("a2") w0, in("a3") w1, in("a4") w2, in("a5") w3,
-                lateout("a7") _,
-                options(nostack),
-            );
-        }
-        #[cfg(not(target_arch = "riscv64"))]
-        let _ = (tag, w0, w1, w2, w3);
+    /// Reply with a label and four words. RFC-0.57-008 A7: this was a hand-written `IpcReply` block; it is [`fjell_syscall::sys_ipc_reply4`]
+    /// now, the one place a reply sets every register the kernel reads.
+    pub fn reply4(tag: u16, w0: usize, w1: usize, w2: usize, w3: usize) {
+        let _ = fjell_syscall::sys_ipc_reply4(tag, [w0, w1, w2, w3]);
     }
 }
 
@@ -1781,45 +1828,21 @@ pub mod chunked {
     /// Bug B, on the call side. Previously declared plain `in`, which told
     /// the compiler these registers kept their *input* values after the
     /// call.
-    pub fn ipc_call4(
-        ep_slot: u32,
-        tag: usize,
-        w0: usize,
-        w1: usize,
-        w2: usize,
-        w3: usize,
-    ) -> usize {
-        let reply: usize;
-        #[cfg(target_arch = "riscv64")]
-        // SAFETY: category=csr-asm IPC call slot is valid; register constraints match the Fjell syscall ABI (4-word ipc_call, RFC-v0.23-001).
-        unsafe {
-            core::arch::asm!(
-                "li a7, 22", "ecall",
-                inlateout("a0") ep_slot as usize => _,
-                inlateout("a1") tag | (4usize << 16) => reply,
-                inlateout("a2") w0 => _, inlateout("a3") w1 => _,
-                inlateout("a4") w2 => _, inlateout("a5") w3 => _,
-                lateout("a7") _,
-                options(nostack),
-            );
-        }
-        #[cfg(not(target_arch = "riscv64"))]
-        {
-            let _ = (ep_slot, tag, w0, w1, w2, w3);
-            reply = 0;
-        }
-        reply & 0xFFFF
+    pub fn ipc_call4(ep_slot: u32, tag: u16, w0: usize, w1: usize, w2: usize, w3: usize) -> u16 {
+        // RFC-0.57-008 A7: this was a hand-written `IpcCall` block, the wrapper's twin; a call that failed has no reply and answers label 0,
+        // which no protocol uses.
+        fjell_syscall::sys_ipc_call4(ep_slot, tag, [w0, w1, w2, w3]).map_or(0, |(label, _)| label)
     }
 
     /// Send `bytes` to `ep_slot` as BEGIN/CHUNK.../COMMIT. Returns the
     /// COMMIT step's reply tag (e.g. `PUBLISH_OK`/`PUBLISH_ERR`).
     pub fn send(
         ep_slot: u32,
-        begin_tag: usize,
-        chunk_tag: usize,
-        commit_tag: usize,
+        begin_tag: u16,
+        chunk_tag: u16,
+        commit_tag: u16,
         bytes: &[u8],
-    ) -> usize {
+    ) -> u16 {
         send_with(
             |tag, [w0, w1, w2, w3]| ipc_call4(ep_slot, tag, w0, w1, w2, w3),
             begin_tag,
@@ -1832,12 +1855,12 @@ pub mod chunked {
     /// [`send`] over any four-word call: the framing itself, which a host test can run
     /// against the receiving end ([`Reassembler`]).
     pub fn send_with(
-        mut call: impl FnMut(usize, [usize; 4]) -> usize,
-        begin_tag: usize,
-        chunk_tag: usize,
-        commit_tag: usize,
+        mut call: impl FnMut(u16, [usize; 4]) -> u16,
+        begin_tag: u16,
+        chunk_tag: u16,
+        commit_tag: u16,
         bytes: &[u8],
-    ) -> usize {
+    ) -> u16 {
         call(begin_tag, [bytes.len(), 0, 0, 0]);
         let mut i = 0;
         while i < bytes.len() {

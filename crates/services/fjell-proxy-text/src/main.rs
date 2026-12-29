@@ -64,41 +64,14 @@ fn dispatch_action(correlation_id: u64, action_id: ActionId) {
     }
 }
 
-/// Single (non-chunked) 4-word blocking IPC call — used for DISPATCH_ACTION,
-/// which fits entirely in one message (correlation_id, action_id,
-/// granted_rights).
+/// `DISPATCH_ACTION` is a single call carrying three words (correlation_id, action_id, granted_rights); the reply's first word, the
+/// `EventResult`, is returned. A call that failed has no result: it returns `usize::MAX`, which is no `EventResult`.
 ///
-/// RFC-0.28-002 (E-032 audit, kept — escalated, not deleted): 4-word
-/// `IpcCall` has no `fjell-syscall` wrapper (`sys_ipc_call_words` covers
-/// only 3) — see the governing RFC's answer document. `a3`/`a4`/`a5` are
-/// now declared `inlateout` alongside `a2`: this file's own history already
-/// records the `a2` half of this exact bug (see the comment below), and the
-/// same defect was live, unfixed, in the other three reply-word registers.
-fn ipc_call_action(ep_slot: u32, tag: usize, w0: usize, w1: usize, w2: usize) -> usize {
-    let reply_tag: usize;
-    let result_word: usize;
-    // SAFETY: category=csr-asm IPC call slot is valid; register constraints match the Fjell syscall ABI (4-word ipc_call, RFC-v0.23-001).
-    //
-    // `sys_ipc_reply` (crates/fjell-kernel/src/cap/syscall.rs) copies all
-    // four reply words (a2..a5) into the caller's trap frame unconditionally
-    // — the reply tag carries no word-count packing, unlike a call/send tag.
-    // This must capture a2 as a lateout to read the reply's data word (the
-    // `EventResult`); an earlier version only captured a1 (the reply tag)
-    // and silently discarded the result, which is why every action came
-    // back "not applicable" despite the lookup succeeding on the server side.
-    unsafe {
-        core::arch::asm!(
-            "li a7, 22", "ecall",
-            inlateout("a0") ep_slot as usize => _,
-            inlateout("a1") tag | (4usize << 16) => reply_tag,
-            inlateout("a2") w0 => result_word,
-            inlateout("a3") w1 => _, inlateout("a4") w2 => _, inlateout("a5") 0usize => _,
-            lateout("a7") _,
-            options(nostack),
-        );
-    }
-    let _ = reply_tag;
-    result_word
+/// RFC-0.57-008 A7: this was a hand-written `IpcCall` block, allowed by name in the callsite audit; [`fjell_syscall::sys_ipc_call4`] does the
+/// same, with all of `a1`..`a5` declared as the kernel writes them, and the block is gone.
+fn ipc_call_action(ep_slot: u32, tag: u16, w0: usize, w1: usize, w2: usize) -> usize {
+    fjell_syscall::sys_ipc_call4(ep_slot, tag, [w0, w1, w2, 0])
+        .map_or(usize::MAX, |(_, words)| words[0])
 }
 
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.

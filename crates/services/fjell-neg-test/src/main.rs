@@ -21,6 +21,7 @@
 
 #![no_std]
 #![no_main]
+mod ipc_probe;
 mod rt;
 
 use fjell_abi::service::{ImageId, TaskLifecycle};
@@ -98,13 +99,13 @@ const SLOT_VERIFYD_EP: u32 = 19; // CALL-only cap to verifyd (RFC-0.35-001 R7)
 /// `sample-service`'s own private `LEASE_REPLY` has the same value -- two copies
 /// rather than a new public constant; if they drift the handshake fails and the
 /// `NEG:IPC:*` markers vanish.
-const LEASE_REPLY: usize = 0x1000;
+const LEASE_REPLY: u16 = 0x1000;
 
 /// The lease named by a handshake reply, if it is one.
 ///
 /// RFC-0.42-001 R2: a task binds only leases it created, so `sample-service` makes
 /// the lease it binds and tells us which, instead of us making one for it.
-fn lease_from_reply(label: usize, words: [usize; 4]) -> Option<fjell_abi::lease::LeaseId> {
+fn lease_from_reply(label: u16, words: [usize; 4]) -> Option<fjell_abi::lease::LeaseId> {
     if label == LEASE_REPLY {
         Some(fjell_abi::lease::LeaseId(words[0] as u32))
     } else {
@@ -481,8 +482,8 @@ fn test_try_recv_serves_a_call() {
     let mut arrived = false;
     for _ in 0..POLL_BUDGET {
         match fjell_syscall::sys_ipc_try_recv(CapHandle(SLOT_SAMPLE_EP)) {
-            Ok(tag) => {
-                arrived = tag & 0xFFFF == tags::TRY_RECV_CALL_MSG;
+            Ok((label, _)) => {
+                arrived = label == tags::TRY_RECV_CALL_MSG;
                 break;
             }
             Err(fjell_abi::error::SysError::WouldBlock) => sys_yield(),
@@ -778,12 +779,12 @@ fn test_dma_revoke_explicit() {
 }
 
 /// Diagnostic for an unexpected cap-broker reply (no silent skips).
-fn debug_policy(label: &str, r: Result<usize, fjell_abi::error::SysError>) {
+fn debug_policy(label: &str, r: Result<u16, fjell_abi::error::SysError>) {
     sys_debug_writeln(label);
     match r {
         Ok(v) => {
             sys_debug_writeln("neg-test: unexpected reply:");
-            debug_u(v);
+            debug_u(v as usize);
         }
         Err(e) => {
             sys_debug_writeln("neg-test: ipc err:");
@@ -1064,7 +1065,7 @@ fn test_ipc_blocked_call_and_late_reply() {
             Some(id) => id, // sample-service replied and is now calling us back
             None => {
                 sys_debug_writeln("neg-test: blocked_call handshake unexpected:");
-                debug_u(label);
+                debug_u(label as usize);
                 return;
             }
         },
@@ -1129,7 +1130,7 @@ fn test_policy_default_deny() {
         0xFF, // w1 = requested rights
         0, // w2 unused
     ) {
-        Ok(reply) if (reply & 0xFFFF) == (tags::CAP_DENIED & 0xFFFF) => {
+        Ok(reply) if reply == tags::CAP_DENIED => {
             check(true, M::POLICY_DEFAULT_DENY);
         }
         other => debug_policy("neg-test: default_deny unexpected:", other),
@@ -1205,7 +1206,7 @@ const RIGHT_SEND_BIT: usize = 1 << 3;
 const CLASS_ENDPOINT: usize = 1;
 const CLASS_SEMANTIC: usize = 7;
 /// `CAP_REVOKE` (RFC 040 §2.5), as `fjell-cap-broker` spells it.
-const CAP_REVOKE_TAG: usize = 0x023;
+const CAP_REVOKE_TAG: u16 = 0x023;
 
 /// What the broker's reply to an `Endpoint` request carries (RFC-0.46-001: four words, not a packed label).
 struct Grant {
@@ -2756,6 +2757,8 @@ pub extern "C" fn service_main() -> ! {
     test_ipc_blocked_call_and_late_reply();
     // RFC-0.38-003 R4: the one call in the tree served through try_recv.
     test_try_recv_serves_a_call();
+    // RFC-0.57-008: what a message carries, shown on the running kernel with every IPC call issued by hand.
+    ipc_probe::run();
 
     // ── Audit trail (RFC 041, RFC-0.41-001) ──────────────────────────────────
     // Late, and after a settle: these assert what `auditd` printed, and `auditd` prints

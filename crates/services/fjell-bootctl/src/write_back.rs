@@ -155,7 +155,7 @@ pub enum Written {
 pub fn write_back(
     block: &mut BootControlBlock,
     copies: &mut Copies,
-    call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
+    call: &mut dyn FnMut(u16, [usize; 4]) -> Option<(u16, [usize; 4])>,
 ) -> Result<Written, WriteBackFault> {
     let first = other_than(copies.newest);
     if let Some(why) = Unwritable::of(copies.other) {
@@ -225,7 +225,7 @@ impl core::fmt::Display for NotWritten {
 pub fn persist(
     block: &mut BootControlBlock,
     copies: &mut Copies,
-    call: &mut dyn FnMut(usize, [usize; 4]) -> Option<(usize, [usize; 4])>,
+    call: &mut dyn FnMut(u16, [usize; 4]) -> Option<(u16, [usize; 4])>,
     out: &mut dyn Write,
 ) -> Persisted {
     let first_of_two = other_than(copies.newest);

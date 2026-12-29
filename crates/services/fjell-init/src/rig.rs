@@ -53,11 +53,11 @@ pub(crate) struct Rig {
 }
 
 impl Storaged for Rig {
-    fn call(&mut self, label: usize, w: [usize; 4]) -> Option<(usize, [usize; 4])> {
+    fn call(&mut self, label: u16, w: [usize; 4]) -> Option<(u16, [usize; 4])> {
         // This rig is `init`: the kernel attests that sender, and the policy is asked about it.
         let r = self.session.handle(
             sender_identity(ImageId::INIT, 1),
-            (label | (4 << 16), w[0], w[1], w[2], w[3]),
+            (label, w[0], w[1], w[2], w[3]),
             &mut self.disk,
         );
         Some((r.tag, r.words))

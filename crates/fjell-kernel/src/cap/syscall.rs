@@ -373,6 +373,23 @@ pub fn sys_cap_install(
 
 // ── IPC syscalls ──────────────────────────────────────────────────────────────
 
+/// Read a message tag from the register a send, a call or a reply puts it in. A tag that names more words than a message carries
+/// (`IPC_WORDS`, four: the registers there are) or any capability (`IPC_CAPS`, none: no transfer exists) is **refused** with `MsgTooLong`
+/// (RFC-0.57-008 D4, A5). The reading is `MessageTag::from_register`, where the host tests are: one for the three syscalls, so they cannot
+/// disagree about what a tag may say.
+fn parse_tag(raw: u64) -> Result<MessageTag, SysError> {
+    MessageTag::from_register(raw).ok_or(SysError::MsgTooLong)
+}
+
+/// Write a message's tag and **every** word register a receiver reads: the words the tag names, zero in the rest (RFC-0.57-008 D3, A1).
+/// `a1` = the packed tag, `a2`..`a5` = words 0..3. Which words arrive is `MessageTag::delivered`, where the host test is.
+fn write_message(tf: &mut TrapFrame, tag: MessageTag, words: &[u64; IPC_WORDS]) {
+    tf.gpr[REG_A1] = tag.to_register();
+    for (i, w) in tag.delivered(words).iter().enumerate() {
+        tf.gpr[12 + i] = *w as usize;
+    }
+}
+
 /// Build a PendingMessage from the trap frame.
 /// a0 = ep_handle, a1 = packed tag, a2..a5 = words 0..3
 fn build_msg(
@@ -383,26 +400,17 @@ fn build_msg(
     is_call: bool,
 ) -> Result<(u32, PendingMessage), SysError> {
     let ep_h = CapHandle(tf.gpr[10] as u32);
-    let raw = tf.gpr[11] as u64;
-    let tag = MessageTag {
-        label: (raw & 0xFFFF) as u16,
-        words: ((raw >> 16) & 0xFF) as u8,
-        caps: ((raw >> 24) & 0xFF) as u8,
-        flags: 0,
-        _pad: 0,
-    };
-    if !tag.is_valid() {
-        return Err(SysError::MsgTooLong);
-    }
+    let tag = parse_tag(tf.gpr[11] as u64)?;
 
     let cs = ct.cspace(tidx).ok_or(SysError::InternalError)?;
     // The caller (`sys_ipc_send` / `sys_ipc_call`) has already put `ep_h` through the funnel as an `Endpoint`
     // with the right; this reads the object it names and the badge.
     let cap = cs.get(ep_h)?;
 
+    // The words the tag names, and zero for every other (RFC-0.57-008 D3): a word that was not sent is not whatever the register held.
     let mut words = [0u64; IPC_WORDS];
-    for i in 0..(tag.words as usize).min(4) {
-        words[i] = tf.gpr[12 + i] as u64;
+    for (i, w) in words.iter_mut().enumerate().take(tag.words as usize) {
+        *w = tf.gpr[12 + i] as u64;
     }
 
     // RFC 055: look up sender's image_id for kernel-attested identity. From the task table the caller
@@ -639,13 +647,7 @@ pub fn sys_cap_bind_lease(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
 /// transit. The badge is no longer delivered; no userspace consumer existed.
 fn deliver(tf: &mut TrapFrame, msg: &PendingMessage) {
     ok(tf);
-    let packed = (msg.tag.label as usize)
-        | ((msg.tag.words as usize) << 16)
-        | ((msg.tag.caps as usize) << 24);
-    tf.gpr[REG_A1] = packed;
-    for i in 0..(msg.tag.words as usize).min(4) {
-        tf.gpr[12 + i] = msg.words[i] as usize;
-    }
+    write_message(tf, msg.tag, &msg.words);
     // RFC 055: a6 = (sender_tid | sender_image_id << 16) — kernel-attested identity.
     tf.gpr[16] = (msg.sender_tid as usize) | ((msg.sender_image_id as usize) << 16);
 }
@@ -855,6 +857,17 @@ pub fn sys_ipc_reply(
     tasks: &mut TaskTable,
     sched: &mut Scheduler,
 ) {
+    // RFC-0.57-008 A1, A2: a reply's tag says how many words it carries, as a send's does, and the kernel holds that boundary -- it
+    // copies that many words and writes zero in the rest, whatever the replier's library did. A tag that cannot be valid is refused
+    // **before the reply edge is taken**, so the server is still the one who can answer: refusing after would leave the caller waiting
+    // for ever.
+    let tag = match parse_tag(tf.gpr[REG_A1] as u64) {
+        Ok(t) => t,
+        Err(e) => {
+            err(tf, e);
+            return;
+        }
+    };
     let edge = match ct.take_reply(tidx) {
         Ok(e) => e,
         Err(e) => {
@@ -887,13 +900,13 @@ pub fn sys_ipc_reply(
         // Guard: only deliver reply to a task that is still blocked waiting for it.
         // If the caller already exited or faulted, silently drop the reply.
         if matches!(caller.state, crate::task::tcb::TaskState::Blocked(_)) {
-            // Reply label is in a1 (gpr[11]); a0 is the ep handle arg (ignored).
-            let reply_label = tf.gpr[REG_A1] as usize;
-            caller.trap_frame.gpr[REG_A0] = SysError::Ok as isize as usize;
-            caller.trap_frame.gpr[REG_A1] = reply_label;
-            for i in 0..4usize {
-                caller.trap_frame.gpr[12 + i] = tf.gpr[12 + i];
+            // The tag is in a1 and the words in a2..a5; a0 is the ep handle arg (ignored).
+            let mut words = [0u64; IPC_WORDS];
+            for (i, w) in words.iter_mut().enumerate() {
+                *w = tf.gpr[12 + i] as u64;
             }
+            caller.trap_frame.gpr[REG_A0] = SysError::Ok as isize as usize;
+            write_message(&mut caller.trap_frame, tag, &words);
             caller.state = crate::task::tcb::TaskState::Runnable;
             sched.enqueue_runnable(caller_id, PRIORITY_USER);
         }

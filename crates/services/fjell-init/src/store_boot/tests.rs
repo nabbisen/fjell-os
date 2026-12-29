@@ -42,7 +42,7 @@ fn the_bytes_read_through_the_protocol_are_the_bytes_on_the_disk() {
 fn an_unexpected_reply_is_a_failed_read_never_a_partly_filled_sector() {
     struct Short(usize);
     impl Storaged for Short {
-        fn call(&mut self, label: usize, _: [usize; 4]) -> Option<(usize, [usize; 4])> {
+        fn call(&mut self, label: u16, _: [usize; 4]) -> Option<(u16, [usize; 4])> {
             Some(match label {
                 READ_BEGIN => (READ_ACK, [0; 4]),
                 READ_COMMIT => (READ_OK, [0; 4]),

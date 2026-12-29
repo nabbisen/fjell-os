@@ -30,7 +30,7 @@ use fjell_service_api::semantic_stream as sem_proto;
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{
     sys_cap_bind_lease, sys_cap_copy, sys_cap_drop, sys_debug_writeln, sys_exit, sys_ipc_recv,
-    sys_ipc_recv_msg, sys_ipc_reply, sys_ipc_reply4, sys_lease_create, sys_lease_revoke,
+    sys_ipc_recv_msg, sys_ipc_reply, sys_ipc_reply4, sys_lease_create, sys_lease_revoke, sys_yield,
 };
 
 // Scratch CSpace slots for IPC tests.
@@ -43,7 +43,81 @@ const SLOT_LEASE_ADMIN: u32 = 1;
 /// Reply label of the lease handshake (the lease id is in word 0). The same value is
 /// `neg-test`'s `LEASE_REPLY` -- two private copies rather than a new public
 /// constant; if they drift, the handshake fails and the `NEG:IPC:*` markers vanish.
-const LEASE_REPLY: usize = 0x1000;
+const LEASE_REPLY: u16 = 0x1000;
+
+/// Yields enough that neg-test, on the other end, has reached its `IpcRecv` and is waiting in it.
+const SETTLE: u32 = 400;
+
+/// The probes of RFC-0.57-008, in the order neg-test serves them. Each *call* is checked here against what the reply must hold; each
+/// *send* has no reply, and neg-test prints what it received.
+fn ipc_probes() {
+    use fjell_service_api::ipc_probe::{AFTER_BAD_COUNT, AFTER_CAP_CLAIM, HELPER_WORDS, SENTINELS};
+    let call = |label: u16| fjell_syscall::sys_ipc_call4(SLOT_OWN_EP, label, [0; 4]);
+    // 1. neg-test replies with count zero and sentinels in all four registers: all four arrive zero.
+    match call(tags::IPC_PROBE_REPLY_COUNT_ZERO) {
+        Ok((l, w)) if l == tags::IPC_PROBE_REPLIED && w == [0; 4] => {
+            sys_debug_writeln(M::IPC_REPLY_COUNT_ZERO_GIVES_ZEROS)
+        }
+        _ => sys_debug_writeln("sample: ipc probe 1: the reply was not four zeros"),
+    }
+    // 2. Count two: the two sent words and two zeros.
+    match call(tags::IPC_PROBE_REPLY_COUNT_TWO) {
+        Ok((l, w)) if l == tags::IPC_PROBE_REPLIED && w == [SENTINELS[0], SENTINELS[1], 0, 0] => {
+            sys_debug_writeln(M::IPC_REPLY_COUNT_TWO_GIVES_TWO)
+        }
+        _ => sys_debug_writeln("sample: ipc probe 2: the reply was not two words and two zeros"),
+    }
+    // 3. neg-test's first reply is refused; the second is the one that reaches this caller.
+    match call(tags::IPC_PROBE_REPLY_BAD_COUNT) {
+        Ok((l, w)) if l == tags::IPC_PROBE_REPLIED && w == [AFTER_BAD_COUNT, 0, 0, 0] => {
+            sys_debug_writeln(M::IPC_REPLY_AFTER_BAD_COUNT_REACHES_CALLER)
+        }
+        _ => sys_debug_writeln("sample: ipc probe 3: the reply after a refused one did not arrive"),
+    }
+    // 4. Likewise, for a tag that claimed a capability.
+    match call(tags::IPC_PROBE_REPLY_CLAIMS_CAP) {
+        Ok((l, w)) if l == tags::IPC_PROBE_REPLIED && w == [AFTER_CAP_CLAIM, 0, 0, 0] => {
+            sys_debug_writeln(M::IPC_REPLY_AFTER_CAP_CLAIM_REACHES_CALLER)
+        }
+        _ => sys_debug_writeln("sample: ipc probe 4: the reply after a refused one did not arrive"),
+    }
+    // 5. A call of three words to a receiver that is already waiting: settle first, so neg-test is in its receive.
+    for _ in 0..SETTLE {
+        sys_yield();
+    }
+    let _ = fjell_syscall::sys_ipc_call_words(
+        SLOT_OWN_EP,
+        tags::IPC_PROBE_CALL_WAITING,
+        HELPER_WORDS[0],
+        HELPER_WORDS[1],
+        HELPER_WORDS[2],
+    );
+    // 6. ... and to a receiver that comes later: at once, while neg-test settles.
+    let _ = fjell_syscall::sys_ipc_call_words(
+        SLOT_OWN_EP,
+        tags::IPC_PROBE_CALL_LATER,
+        HELPER_WORDS[0],
+        HELPER_WORDS[1],
+        HELPER_WORDS[2],
+    );
+    // 7. A send of two words to a receiver that is already waiting (neg-test is in its receive once the call above returned and it looped).
+    for _ in 0..SETTLE {
+        sys_yield();
+    }
+    let _ = fjell_syscall::sys_ipc_send_words(
+        SLOT_OWN_EP,
+        tags::IPC_PROBE_SEND_WAITING,
+        HELPER_WORDS[0],
+        HELPER_WORDS[1],
+    );
+    // 8. ... and to a receiver that comes later.
+    let _ = fjell_syscall::sys_ipc_send_words(
+        SLOT_OWN_EP,
+        tags::IPC_PROBE_SEND_LATER,
+        HELPER_WORDS[0],
+        HELPER_WORDS[1],
+    );
+}
 
 /// Create a lease, copy our endpoint to `dst`, and bind the copy to the lease.
 ///
@@ -361,6 +435,16 @@ pub extern "C" fn service_main() -> ! {
                         debug_err(e);
                     }
                 }
+            }
+
+            // ── RFC-0.57-008: what a message carries ─────────────────────────
+            //
+            // neg-test sends IPC_PROBE_TEST. We reply, then CALL (or SEND to) our own dedicated endpoint (object 6) once for each probe, and
+            // print what came back. neg-test serves each one with IPC syscalls it issues by hand (`neg-test`'s `ipc_probe.rs`); it prints
+            // the markers for what *it* received.
+            l if l == tags::IPC_PROBE_TEST => {
+                let _ = sys_ipc_reply(0);
+                ipc_probes();
             }
 
             // ── Unknown label ────────────────────────────────────────────────

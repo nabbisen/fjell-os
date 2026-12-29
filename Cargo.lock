@@ -658,6 +658,7 @@ name = "fjell-driver-uart"
 version = "0.56.0"
 dependencies = [
  "fjell-cap",
+ "fjell-service-api",
  "fjell-syscall",
 ]
 

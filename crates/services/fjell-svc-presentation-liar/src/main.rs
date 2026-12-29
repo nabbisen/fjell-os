@@ -53,26 +53,14 @@ pub extern "C" fn service_main() -> ! {
     }
 }
 
-/// Single (non-chunked) 4-word blocking IPC call for `DISPATCH_ACTION` —
-/// identical in shape to `fjell-proxy-text`'s `ipc_call_action` (RFC-0.28-002,
-/// E-032 audit: `sys_ipc_call_words` only covers 3 words, this call needs the
-/// tag plus 3 words **and** the reply's data word, which that wrapper
-/// discards).
+/// `DISPATCH_ACTION`: one call carrying three words, and the reply's first word (the `EventResult`) returned. RFC-0.57-008 A7: this was a
+/// hand-written `IpcCall` block, allowed by name in the callsite audit; [`fjell_syscall::sys_ipc_call4`] does the same and the block is gone.
+/// A call that failed has no result: it returns `usize::MAX`, which is no `EventResult`.
 fn ipc_call_action(ep_slot: u32, w0: usize, w1: usize, w2: usize) -> usize {
-    let reply_tag: usize;
-    let result_word: usize;
-    // SAFETY: category=csr-asm IPC call slot is valid; register constraints match the Fjell syscall ABI (4-word ipc_call, identical to fjell-proxy-text's ipc_call_action).
-    unsafe {
-        core::arch::asm!(
-            "li a7, 22", "ecall",
-            inlateout("a0") ep_slot as usize => _,
-            inlateout("a1") fjell_service_api::semantic_stream::DISPATCH_ACTION | (4usize << 16) => reply_tag,
-            inlateout("a2") w0 => result_word,
-            inlateout("a3") w1 => _, inlateout("a4") w2 => _, inlateout("a5") 0usize => _,
-            lateout("a7") _,
-            options(nostack),
-        );
-    }
-    let _ = reply_tag;
-    result_word
+    fjell_syscall::sys_ipc_call4(
+        ep_slot,
+        fjell_service_api::semantic_stream::DISPATCH_ACTION,
+        [w0, w1, w2, 0],
+    )
+    .map_or(usize::MAX, |(_, words)| words[0])
 }
