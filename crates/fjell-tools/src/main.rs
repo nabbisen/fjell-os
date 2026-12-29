@@ -292,7 +292,8 @@ Build and boot:
   qemu-log-check <log-file> <marker>
   boot-loop [--boots N] [--jobs J] [--drive-extra STR] [--kernel PATH] [--out DIR]
   disk explain <image>           print the boot's own reports of a node image; reads it only (RFC-0.55-002)
-  dev run --svc <name> --kernel <path>  (RFC v0.9-005)  |  dev lint <manifest.toml>  |  dev log-check ...
+  dev run <--trace|--gdb>        boot as the smoke test does; --trace ends itself at the pass marker  (RFC v0.9-005, RFC-0.57-009)
+  dev lint <manifest.toml>  |  dev log-check ...
 
 Tests, audits and proofs:
   test-all [--no-qemu]           run every tier, save logs to tests/runs/

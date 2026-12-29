@@ -85,6 +85,14 @@ pub fn cmd_qemu_test(milestone: Option<&str>) -> ExitCode {
     run_profile(&profile)
 }
 
+/// The profile `qemu-test` runs with no argument: the one place a developer mode (`dev run`) takes the smoke test's machine, its pass
+/// marker and its time limit from, so none of the three is written a second time.
+pub(crate) fn default_profile() -> Profile {
+    let (mid, marker) =
+        lookup(DEFAULT_MILESTONE).expect("the default milestone is one MILESTONES accepts");
+    Profile::smoke(mid, marker)
+}
+
 fn lookup(name: &str) -> Option<(&'static str, &'static str)> {
     MILESTONES.iter().copied().find(|(n, _)| *n == name)
 }
