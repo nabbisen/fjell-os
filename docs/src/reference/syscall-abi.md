@@ -1,13 +1,15 @@
 # Syscall ABI
 
-Defined in `crates/fjell-abi/src/lib.rs`.  Calling convention:
+**Read against the tree at:** 0.57
+
+The numbers are defined in `crates/fjell-abi/src/syscall.rs` and the error codes in `crates/fjell-abi/src/error.rs`.  Calling convention:
 
 | Register | Role |
 |---|---|
 | `a7` | Syscall number |
 | `a0`–`a5` | Arguments (in order) |
 | `a0` (return) | `SysError` code (`0` = OK, negative = error) |
-| `a1`–`a3` (return) | Optional return values on success |
+| `a1`–`a5` (return) | Optional return values on success, for the syscalls that have them (`sys_clock_now` returns the time in `a1`; the IPC calls return a tag in `a1` and words in `a2`–`a5`, and a receive also sets `a6`: see the [IPC register layout](../abi/ipc-register-layout.md)) |
 
 `sepc` is advanced by 4 after every `ecall` before `sret`.
 
@@ -19,10 +21,12 @@ Defined in `crates/fjell-abi/src/lib.rs`.  Calling convention:
 |---|---|---|---|
 | 0 | `sys_yield` | — | OK |
 | 1 | `sys_exit` | `a0`: exit code | never |
-| 2 | `sys_debug_write` | `a0`: ptr, `a1`: len | OK or InvalidArg |
+| 2 | `sys_debug_write` | `a0`: **one byte** (the low eight bits) | OK, or InternalError if the caller has no slot in the kernel's console-line table |
 
-`sys_debug_write` is a smoke-test aid.  It will be removed or
-capability-protected in the production ABI (M3+).
+`sys_debug_write` takes one byte per `ecall`: the kernel appends it to the calling task's console line and prints the line when it sees a newline
+or the line fills. The helpers in `fjell-syscall` (`sys_debug_write(&str)`, `sys_debug_writeln`) loop over the bytes. **It checks no capability**: any
+task may call it, and every service prints through it. The [Syscall Reference](../api/syscalls.md) marks it *Debug (dev only)*; the kernel does not
+enforce that.
 
 ## Error codes
 

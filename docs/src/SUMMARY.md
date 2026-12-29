@@ -27,7 +27,7 @@
 - [ABI Stability Policy](./abi/policy.md)
 - [Stability Tiers](./abi/stability.md)
 - [IPC Register Layout](./abi/ipc-register-layout.md)
-- [Fjell OS v0.1 ABI / Protocol Inventory](./abi/v0.1-inventory.md)
+- [Fjell OS ABI / Protocol Inventory](./abi/v0.1-inventory.md)
 
 ---
 

@@ -1,7 +1,10 @@
 # Intent Stream Schema
 
-Defined in `crates/fjell-semantic-format/src/lib.rs`.
+**Read against the tree at:** 0.57
 
-Full `IntentNode` schema (title, description, severity, actions, children) is implemented in M7.
+Defined in `crates/formats/fjell-semantic-format/src/lib.rs`.
+
+An `IntentNode` carries `kind`, `title`, `description`, `severity`, `actions`, `consequences` and `expires_at_tick`. The same crate defines the other two node
+types the stream carries, `StateNode` and `EventNode`; the [semantic catalogue](../api/semantic-catalog.md) lists the nodes services emit.
 
 See [ADR-0005 — Semantic Stream First](../adr/0005-semantic-stream-first.md) (renumbered from ADR-0004 by RFC 045).
