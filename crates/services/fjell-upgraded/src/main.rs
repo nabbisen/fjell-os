@@ -75,13 +75,11 @@ fn send_sxt(tag: u16, w0: usize) {
     let _ = fjell_syscall::sys_ipc_send_words(CAP_SXT_EP.0, tag, w0, 0);
 }
 
-fn recv_sxt() -> (u16, usize) {
-    // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
-    // is a correct superset (`w1`-`w3`/sender discarded, not needed here).
-    match fjell_syscall::sys_ipc_recv_msg(CAP_SXT_EP.0) {
-        Ok((t, w0, _w1, _w2, _w3, _sender)) => (t, w0),
-        Err(_) => (0, 0),
-    }
+/// Wait for one answer from `secure-transportd`: its label and first word. `None` is **no answer** (the receive failed -- it has said so on the console
+/// and yielded), which is not a wrong answer and has no label (RFC-0.57-008 F1: it used to be `(0, 0)`).
+fn recv_sxt() -> Option<(u16, usize)> {
+    let msg = fjell_service_api::receive::Listener::new("upgraded").recv(CAP_SXT_EP.0)?;
+    Some((msg.label, msg.words[0]))
 }
 
 /// Fetch the remote update index over a `secure-transportd` channel.
@@ -96,7 +94,7 @@ pub fn fetch_update_index() -> Option<u32> {
     // as.
     const KIND_UPDATE_METADATA: usize = 0x01 << 24;
     send_sxt(SXT_OPEN_CHANNEL, KIND_UPDATE_METADATA);
-    let (reply_tag, w0) = recv_sxt();
+    let (reply_tag, w0) = recv_sxt()?;
     if reply_tag != SXT_OPENED {
         return None;
     }
@@ -106,8 +104,8 @@ pub fn fetch_update_index() -> Option<u32> {
     // channel id the `Opened` reply just gave — no longer looked up against
     // `0` on the receiving end (E-070).
     send_sxt(SXT_UPDATE_METADATA_FETCH, channel_id as usize);
-    let (reply_tag2, _w0_2) = recv_sxt();
-    if reply_tag2 != SXT_UPDATE_METADATA_REPLY {
+    // No answer is not an answer: the channel is closed either way.
+    if !matches!(recv_sxt(), Some((SXT_UPDATE_METADATA_REPLY, _))) {
         send_sxt(SXT_CLOSE, channel_id as usize);
         return None;
     }

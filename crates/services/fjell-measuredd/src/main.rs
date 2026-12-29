@@ -45,34 +45,6 @@ fn send_ready() {
     );
 }
 
-/// One received request: the tag, four payload words, and the **kernel-attested
-/// image id of the sender** (RFC-0.39-001). The image id is the stable half of
-/// the attested identity word; nothing in the payload can change it.
-struct Request {
-    tag: u16,
-    w: [usize; 4],
-    sender_image: u16,
-}
-
-fn recv_call() -> Request {
-    // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
-    // is a correct superset.
-    match fjell_syscall::sys_ipc_recv_msg(EP_SLOT) {
-        Ok((t, w0, w1, w2, w3, sender)) => Request {
-            tag: t,
-            w: [w0, w1, w2, w3],
-            sender_image: fjell_syscall::ipc_sender_image_id(sender),
-        },
-        // A failed receive has no sender to attest. `u16::MAX` is no service's
-        // image id, and the tag is 0, which matches no operation below.
-        Err(_) => Request {
-            tag: 0,
-            w: [0; 4],
-            sender_image: u16::MAX,
-        },
-    }
-}
-
 /// Reply with `tag` and four words (whatever a caller does not need is zero: nothing is left to chance in a register the kernel reads).
 ///
 /// RFC-0.57-008 A7: this was a hand-written `IpcReply` block, kept since RFC-0.28-002 on the ground that the wrapper carried no word payload.
@@ -213,10 +185,16 @@ pub extern "C" fn service_main() -> ! {
     send_ready();
     sys_debug_writeln("measuredd ready");
 
+    // RFC-0.57-008 F1: a receive that failed is `None` -- not a request with tag 0 and a sender that is no image.
+    let mut rx = fjell_service_api::receive::Listener::new("measuredd");
     loop {
-        let req = recv_call();
-        let [w0, w1, w2, w3] = req.w;
-        let tag = req.tag;
+        let Some(msg) = rx.recv(EP_SLOT) else {
+            continue;
+        };
+        // The kernel-attested image id of the sender (RFC-0.39-001): the stable half of the attested identity word; nothing in the payload can change it.
+        let sender_image = fjell_syscall::ipc_sender_image_id(msg.sender);
+        let [w0, w1, w2, w3] = msg.words;
+        let tag = msg.label;
         match tag {
             // An event appended by message: the appender supplies the subject digest, of which only 16 of the 32 bytes travel (see `proto::APPEND_EVENT`).
             // RFC-0.57-007 A2 (E-095): the three verification kinds (release, rootfs, policy bundle) are refused from every appender but `verifyd` -- `init` used
@@ -226,7 +204,7 @@ pub extern "C" fn service_main() -> ! {
             // is derived from the kernel-attested sender, and a request that
             // tries to declare one, names an unknown kind or subject, or comes
             // from an appender with no source is refused with the reason.
-            proto::APPEND_EVENT => match decode_append_word(req.sender_image, w0) {
+            proto::APPEND_EVENT => match decode_append_word(sender_image, w0) {
                 Ok((kind, source, subject)) => {
                     let mut sd = [0u8; 32];
                     sd[0..8].copy_from_slice(&w1.to_le_bytes());
@@ -250,7 +228,7 @@ pub extern "C" fn service_main() -> ! {
             // RFC-0.39-001: and only `init` may send it. `source: Kernel` means
             // the kernel produced the digest; without this check it would be a
             // label any holder of the capability could obtain.
-            proto::APPEND_IMAGE_SET if require_init(req.sender_image).is_err() => reply(
+            proto::APPEND_IMAGE_SET if require_init(sender_image).is_err() => reply(
                 proto::ERR,
                 MeasurementError::PermissionDenied as usize,
                 0,

@@ -30,7 +30,7 @@ mod rt;
 
 use fjell_cap::CapHandle;
 use fjell_service_api::diagnosticsd as proto;
-use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_exit, sys_yield};
+use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_exit};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -84,23 +84,21 @@ pub extern "C" fn service_main() -> ! {
 /// `diagnosticsd` for a bundle. Never exits — the structural fact E-081
 /// named missing.
 fn run_event_loop() -> ! {
+    // RFC-0.57-008 F1: a receive that failed is `None`; the listener says so once, with the error, and yields (this loop said it every time).
+    let mut rx = fjell_service_api::receive::Listener::new("fleetd");
     loop {
-        match fjell_syscall::sys_ipc_recv_msg(fjell_abi::service::FLEETD_TRIGGER_RECV_SLOT) {
-            Ok((tag, ..)) if tag == fjell_service_api::fleetd::RUN_REMOTE_DIAG => {
+        match rx.recv(fjell_abi::service::FLEETD_TRIGGER_RECV_SLOT) {
+            Some(msg) if msg.label == fjell_service_api::fleetd::RUN_REMOTE_DIAG => {
                 sys_debug_writeln(
                     "fleetd: remote-diag trigger received; asking diagnosticsd for a bundle",
                 );
                 request_remote_diag();
             }
-            Ok(_) => {
+            Some(_) => {
                 sys_debug_writeln("fleetd: unexpected tag on trigger endpoint");
             }
-            Err(_) => {
-                // Mirrors `diagnosticsd::recv_msg`'s own reasoning (RFC-0.35-001
-                // R5): a recv error must not be a tight loop.
-                sys_debug_writeln("fleetd: trigger endpoint recv error; yielding");
-                sys_yield();
-            }
+            // A receive that failed: said, once, and yielded, by the listener (RFC-0.35-001 R5: a recv error must not be a tight loop).
+            None => {}
         }
     }
 }
@@ -110,15 +108,16 @@ fn run_event_loop() -> ! {
 /// RFC-0.34-004's `semantic-liar` tier established.
 fn request_remote_diag() {
     let _ = fjell_syscall::sys_ipc_send(CAP_DIAGNOSTICSD_EP.0, proto::BUILD_BUNDLE);
-    match fjell_syscall::sys_ipc_recv_msg(CAP_DIAGNOSTICSD_EP.0) {
-        Ok((tag, w0, ..)) if tag == proto::BUNDLE_READY => {
+    match fjell_service_api::receive::Listener::new("fleetd").recv(CAP_DIAGNOSTICSD_EP.0) {
+        Some(msg) if msg.label == proto::BUNDLE_READY => {
             sys_debug_write("fleetd: bundle ready (audit_event_count=");
-            write_u64(w0 as u64);
+            write_u64(msg.words[0] as u64);
             sys_debug_writeln(")");
             sys_debug_writeln(fjell_service_api::negative_markers::REMOTE_DIAG_BUNDLE_READY);
         }
-        Ok(_) => sys_debug_writeln("fleetd: unexpected reply from diagnosticsd"),
-        Err(_) => sys_debug_writeln("fleetd: diagnosticsd recv error"),
+        Some(_) => sys_debug_writeln("fleetd: unexpected reply from diagnosticsd"),
+        // No answer (the listener has said why).
+        None => sys_debug_writeln("fleetd: diagnosticsd gave no answer"),
     }
 }
 

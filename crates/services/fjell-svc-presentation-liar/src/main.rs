@@ -18,7 +18,7 @@
 #![no_main]
 mod rt;
 
-use fjell_syscall::{sys_debug_writeln, sys_ipc_recv_msg};
+use fjell_syscall::sys_debug_writeln;
 
 /// This task's own endpoint: unused. This presentation never calls
 /// `presentation::ask`, so the stream never wakes it; it parks here forever
@@ -51,10 +51,12 @@ pub extern "C" fn service_main() -> ! {
             sys_debug_writeln("svc-presentation-liar: forged claim: the call FAILED, no answer")
         }
     }
+    // RFC-0.57-008 F1: a receive that failed is said once, with the error, and yields.
+    let mut rx = fjell_service_api::receive::Listener::new("svc-presentation-liar");
     loop {
         // Nothing more to do, and nobody wakes a presentation that never
         // asked — this blocks forever.
-        let _ = sys_ipc_recv_msg(EP_SLOT);
+        let _ = rx.recv(EP_SLOT);
     }
 }
 

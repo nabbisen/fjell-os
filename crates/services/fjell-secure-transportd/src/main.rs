@@ -40,7 +40,7 @@ use fjell_net_format::ChannelKind;
 // `SxtError`, not the crypto crate's); dropped rather than allowed.
 #[cfg(feature = "simulated-transport")]
 use fjell_sxt_crypto::tls_state::TlsHandshakeState;
-use fjell_syscall::{sys_debug_writeln, sys_exit, sys_yield};
+use fjell_syscall::{sys_debug_writeln, sys_exit};
 
 use channel::{ChannelState, ChannelTable, SxtError, SxtTag};
 
@@ -87,37 +87,6 @@ const CAP_UPGRAD_EP: CapHandle = CapHandle(2);
 /// `ChannelTable::find_mut`).
 fn send_tag(ep: CapHandle, tag: u16, w0: usize) {
     let _ = fjell_syscall::sys_ipc_send_words(ep.0, tag, w0, 0);
-}
-
-/// `Err(())` on a recv error, kept distinct from `Ok` (RFC-0.35-002 R5) so
-/// the main loop can tell "capability can't receive" apart from "received
-/// an unrecognised tag" rather than overloading a sentinel value to do it.
-fn recv_msg(ep: CapHandle) -> Result<(u16, usize, usize), ()> {
-    // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
-    // is a correct superset (`w2`/`w3`/sender discarded, not needed here).
-    match fjell_syscall::sys_ipc_recv_msg(ep.0) {
-        Ok((t, w0, w1, _w2, _w3, _sender)) => Ok((t, w0, w1)),
-        Err(_) => {
-            // RFC-0.35-001 (closes E-072): `sys_ipc_recv` errors instead of
-            // blocking on a capability slot the kernel never installed
-            // (`InvalidCap`) — this loop's only call site (`CAP_UPGRAD_EP`,
-            // this service's one served peer since RFC-0.35-002 closed
-            // E-069) used to re-enter at once on every such error,
-            // busy-spinning for the lifetime of every boot (E-072's own
-            // measurement: 27 recorded boots, never a single real message).
-            // `CAP_UPGRAD_EP` is installed, so this branch is not expected
-            // to fire in a committed tier — kept as the general case rather
-            // than one tied to a specific slot: a recv error must not be a
-            // tight loop, whatever caused it. RFC-0.35-002 R5: disclosed on
-            // the console every time, unlike `diagnosticsd`'s chronic
-            // every-iteration case — this one is not expected to recur, so
-            // printing it every time it does is not a flood risk, and an
-            // operator seeing it at all is new information.
-            sys_debug_writeln("secure-transportd: CAP_UPGRAD_EP recv failed");
-            sys_yield();
-            Err(())
-        }
-    }
 }
 
 // ── TLS handshake (RFC-v0.7.3-001) ───────────────────────────────────────────
@@ -185,11 +154,15 @@ pub extern "C" fn service_main() -> ! {
     // endpoint, `CAP_UPGRAD_EP`, was ever served; `diagnosticsd`'s and
     // `attestd`'s are gone (above). This loop receives on the one endpoint
     // this service actually speaks to.
+    // RFC-0.57-008 F1 (RFC-0.35-001 closes E-072, RFC-0.35-002 R5): a receive that failed is `None`, not a message, and a loop on a capability the kernel
+    // never installed is not a tight loop: the listener says so once, with the error, and yields. (It said it every time, without the error, and this
+    // file kept its own copy of the receive.)
+    let mut rx = fjell_service_api::receive::Listener::new("secure-transportd");
     loop {
-        let (tag, w0, _w1) = match recv_msg(CAP_UPGRAD_EP) {
-            Err(()) => continue, // disclosed inside recv_msg; nothing more to do here
-            Ok((tag, w0, w1)) => (tag, w0, w1),
+        let Some(msg) = rx.recv(CAP_UPGRAD_EP.0) else {
+            continue;
         };
+        let (tag, w0) = (msg.label, msg.words[0]);
         match SxtTag::from_u16(tag) {
             Some(SxtTag::OpenChannel) => {
                 // RFC-0.35-001 R6 (closes E-070): `w0` is carried for real

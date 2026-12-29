@@ -77,16 +77,6 @@ fn send_ready() {
     );
 }
 
-fn recv_msg() -> (u16, usize, usize) {
-    // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
-    // is a correct superset (`w2`/`w3`/sender discarded, not needed here).
-    // Listen on this service's own endpoint (slot 0, `NETD_EP_OBJECT`).
-    match fjell_syscall::sys_ipc_recv_msg(CAP_OWN_EP.0) {
-        Ok((t, w0, w1, _w2, _w3, _sender)) => (t, w0, w1),
-        Err(_) => (0, 0, 0),
-    }
-}
-
 // ── Session table ─────────────────────────────────────────────────────────────
 
 struct SessionTable {
@@ -170,9 +160,14 @@ pub extern "C" fn service_main() -> ! {
 fn run_event_loop(mut sessions: SessionTable) -> ! {
     let _dev = NetDeviceDescriptor::QEMU_VIRT_DEFAULT;
     let mut link_up = false;
+    // Listen on this service's own endpoint (slot 0, `NETD_EP_OBJECT`). RFC-0.57-008 F1: a receive that failed is `None`, not label 0.
+    let mut rx = fjell_service_api::receive::Listener::new("netd");
 
     loop {
-        let (tag, w0, _w1) = recv_msg();
+        let Some(msg) = rx.recv(CAP_OWN_EP.0) else {
+            continue;
+        };
+        let (tag, w0) = (msg.label, msg.words[0]);
 
         match NetIpcTag::from_u16(tag) {
             Some(NetIpcTag::LinkUp) => {

@@ -431,18 +431,6 @@ fn send_ready() {
     );
 }
 
-/// Block until a call arrives on our endpoint.
-/// Returns the call (tag, w0, w1, w2, w3) and **the kernel-attested sender identity**, `sys_ipc_recv_msg`'s sixth value, as it came
-/// (`fjell_storaged::sender_image` decodes it). It was discarded here until RFC-0.55-003 (E-160), so every caller shared one session.
-fn recv_call() -> ((u16, usize, usize, usize, usize), usize) {
-    // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg` is a correct superset.
-    match fjell_syscall::sys_ipc_recv_msg(EP_SLOT) {
-        Ok((tag, w0, w1, w2, w3, sender)) => ((tag, w0, w1, w2, w3), sender),
-        // No sender is attested for a failed receive: `0xFFFF << 16` is an image no table names, so it is refused.
-        Err(_) => ((0, 0, 0, 0, 0), 0xFFFF << 16),
-    }
-}
-
 fn reply(r: Reply) {
     // The audited four-word wrapper: every register the kernel copies to the caller is one we set (RFC-0.54-001: `READ_DATA` carries the
     // sector's bytes in them; every other reply carries zeros).
@@ -628,11 +616,16 @@ pub extern "C" fn service_main() -> ! {
     let mut session = Storaged::new();
     let mut disk = Virtio { mmio, va, pa };
 
+    // RFC-0.57-008 F1: a receive that failed is `None`. It was a call of label 0 from an image no table names, answered `REFUSED` to nobody.
+    let mut rx = fjell_service_api::receive::Listener::new("storaged");
     loop {
-        // `recv_call` returns (tag, w0, w1, w2, w3): four DATA words. This used to bind the
-        // second to `_badge` and throw it away, so every field was read one word late (E-105,
-        // RFC-0.42-003).
-        let (recv, sender) = recv_call();
-        reply(session.handle(sender, recv, &mut disk));
+        let Some(msg) = rx.recv(EP_SLOT) else {
+            continue;
+        };
+        // The call (label, four DATA words -- this used to bind the second to `_badge` and throw it away, so every field was read one word late,
+        // E-105, RFC-0.42-003) and **the kernel-attested sender identity**, as it came (`fjell_storaged::sender_image` decodes it). It was discarded
+        // here until RFC-0.55-003 (E-160), so every caller shared one session.
+        let [w0, w1, w2, w3] = msg.words;
+        reply(session.handle(msg.sender, (msg.label, w0, w1, w2, w3), &mut disk));
     }
 }

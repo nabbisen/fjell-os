@@ -25,14 +25,6 @@ fn send_ready() {
         fjell_service_api::tags::SERVICE_READY,
     );
 }
-fn recv_call() -> (u16, usize, usize, usize, usize) {
-    // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
-    // is a correct superset (also returns the sender identity, unused here).
-    match fjell_syscall::sys_ipc_recv_msg(EP_SLOT) {
-        Ok((t, w0, w1, w2, w3, _sender)) => (t, w0, w1, w2, w3),
-        Err(_) => (0, 0, 0, 0, 0),
-    }
-}
 /// Reply with `tag` and one word; the other three are zero. RFC-0.57-008 A7: this was a hand-written `IpcReply` block that set three of the four
 /// registers the kernel copies to the caller and left the fourth as whatever the compiler last put there (E-183); the wrapper sets all four.
 fn reply(tag: u16, w0: usize) {
@@ -43,8 +35,13 @@ fn reply(tag: u16, w0: usize) {
 pub extern "C" fn service_main() -> ! {
     send_ready();
     sys_debug_writeln("M8: recoveryd started");
+    // RFC-0.57-008 F1: a receive that failed is `None` -- not label 0, words 0, sender 0.
+    let mut rx = fjell_service_api::receive::Listener::new("recoveryd");
     loop {
-        let (tag, _w0, _w1, w2, _w3) = recv_call();
+        let Some(msg) = rx.recv(EP_SLOT) else {
+            continue;
+        };
+        let (tag, w2) = (msg.label, msg.words[2]);
         // RFC-0.57-007 D4 (E-180): this service measures nothing, so it answers nothing as fact. It used to reply with a snapshot count of one and a slot
         // inspection of `Confirmed, 2 tries, Passed`, written in this file; `init` published them. Every request now gets an error that says which thing is
         // not available -- decided in `fjell_recoveryd::answer`, where the host tests are.

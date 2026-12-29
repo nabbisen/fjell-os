@@ -8,8 +8,9 @@
 #![no_main]
 mod rt;
 
+use fjell_service_api::receive::{Listener, Message};
 use fjell_service_api::tags;
-use fjell_syscall::{sys_exit, sys_ipc_recv, sys_ipc_reply, sys_ipc_reply4};
+use fjell_syscall::{sys_exit, sys_ipc_reply, sys_ipc_reply4};
 
 /// Embedded bootstrap service manifest (validated at compile time).
 ///
@@ -79,19 +80,26 @@ pub extern "C" fn service_main() -> ! {
     }
 
     // Serve config requests
+    // RFC-0.57-008 F1: a receive that failed is `None` -- it has no caller to answer, and the listener says so once and yields.
+    let mut rx = Listener::new("configd");
     loop {
-        match sys_ipc_recv(ep) {
-            Ok(tags::CONFIG_GET) => {
+        match rx.recv(ep) {
+            Some(Message {
+                label: tags::CONFIG_GET,
+                ..
+            }) => {
                 // Return number of services in manifest
                 let _ = sys_ipc_reply4(tags::CONFIG_GET, [BOOTSTRAP_MANIFEST.len(), 0, 0, 0]);
             }
-            Ok(tags::SERVICE_SHUTDOWN) => break,
-            // RFC-0.57-008 R2: a request this service does not know is refused (it was answered with label 0, which a service also used for
-            // *ok*). A receive that failed has no caller to answer.
-            Ok(_) => {
+            Some(Message {
+                label: tags::SERVICE_SHUTDOWN,
+                ..
+            }) => break,
+            // RFC-0.57-008 R2: a request this service does not know is refused (it was answered with label 0, which a service also used for *ok*).
+            Some(_) => {
                 let _ = sys_ipc_reply(tags::REFUSED);
             }
-            Err(_) => {}
+            None => {}
         }
     }
 

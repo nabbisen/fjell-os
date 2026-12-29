@@ -49,7 +49,7 @@ use fjell_diag_format::{BundleBuilder, MeasurementReport};
 use fjell_measure_format::Digest32;
 use fjell_service_api::diagnosticsd as proto;
 use fjell_service_api::{measuredd, sxt};
-use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_exit, sys_yield};
+use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_exit};
 use fjell_trust_provider::ids::TrustProviderId;
 
 #[panic_handler]
@@ -117,25 +117,11 @@ fn send_tag(ep: CapHandle, tag: u16) {
     let _ = fjell_syscall::sys_ipc_send(ep.0, tag);
 }
 
-/// `Err(())` on a recv error, kept distinct from `Ok` so a caller that needs
-/// to tell "capability can't receive" apart from "received an unrecognised
-/// tag" (RFC-0.35-002 R5) is not forced to overload a sentinel value to do
-/// it — `query_measurement_head`/`push_bundle` don't need the distinction
-/// (either one is just "no usable reply") and fold it away themselves.
-fn recv_msg(ep: CapHandle) -> Result<(u16, usize, usize), ()> {
-    // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
-    // is a correct superset (`w2`/`w3`/sender discarded, not needed here).
-    match fjell_syscall::sys_ipc_recv_msg(ep.0) {
-        Ok((t, w0, w1, _w2, _w3, _sender)) => Ok((t, w0, w1)),
-        Err(_) => {
-            // RFC-0.35-001 (closes E-072): a recv error must not be a tight
-            // loop, independent of which slot caused it or which caller is
-            // asking — yielding here, unconditionally, covers every call
-            // site in this file, not just the main loop's.
-            sys_yield();
-            Err(())
-        }
-    }
+/// Wait for one answer on `ep`: its label and first word. `None` is **no answer** -- the receive failed (it has said so on the console and yielded) --
+/// which has no label and is not a wrong answer (RFC-0.57-008 F1: a caller used to read it as label 0).
+fn recv_answer(ep: CapHandle) -> Option<(u16, usize)> {
+    let msg = fjell_service_api::receive::Listener::new("diagnosticsd").recv(ep.0)?;
+    Some((msg.label, msg.words[0]))
 }
 
 // ── Measurement head query ────────────────────────────────────────────────────
@@ -253,7 +239,7 @@ fn build_bundle(
 
 fn push_bundle(_bundle: &fjell_diag_format::bundle::DiagnosticBundle) -> bool {
     send_tag(CAP_SXT_EP, sxt::OPEN_CHANNEL);
-    let Ok((reply, w0, _)) = recv_msg(CAP_SXT_EP) else {
+    let Some((reply, w0)) = recv_answer(CAP_SXT_EP) else {
         return false;
     };
     if reply != sxt::OPENED {
@@ -261,9 +247,10 @@ fn push_bundle(_bundle: &fjell_diag_format::bundle::DiagnosticBundle) -> bool {
     }
     let _channel_id = w0;
     send_tag(CAP_SXT_EP, sxt::DIAG_PUSH);
-    let ack = recv_msg(CAP_SXT_EP).map(|(t, _, _)| t).unwrap_or(0);
+    // No answer is not the wrong answer; neither is an acknowledgement.
+    let acknowledged = matches!(recv_answer(CAP_SXT_EP), Some((sxt::DIAG_ACK, _)));
     send_tag(CAP_SXT_EP, sxt::CLOSE);
-    ack == sxt::DIAG_ACK
+    acknowledged
 }
 
 /// Print `n` in decimal (no allocation; `sys_debug_write` takes a `&str`).
@@ -329,22 +316,14 @@ pub extern "C" fn service_main() -> ! {
     // not happen once the capability is correctly installed, kept rather
     // than removed on the same "yield and keep listening, not exit"
     // principle — a transient failure should not take the service down.
-    let mut recv_error_disclosed = false;
+    // RFC-0.57-008 F1: a receive that failed is `None` and is said once, with the error (it was said once here, without the error, and the
+    // client side of this file read it as label 0).
+    let mut rx = fjell_service_api::receive::Listener::new("diagnosticsd");
     loop {
-        let (tag, w0) = match recv_msg(CAP_TOOLS_EP) {
-            Err(()) => {
-                if !recv_error_disclosed {
-                    sys_debug_writeln(
-                        "diagnosticsd: CAP_TOOLS_EP recv error -- yielding and listening, \
-                         not exiting; this will recur every iteration and is only \
-                         disclosed once",
-                    );
-                    recv_error_disclosed = true;
-                }
-                continue;
-            }
-            Ok((tag, w0, _w1)) => (tag, w0),
+        let Some(msg) = rx.recv(CAP_TOOLS_EP.0) else {
+            continue;
         };
+        let (tag, w0) = (msg.label, msg.words[0]);
         if tag == proto::BUILD_BUNDLE {
             let (bundle, attestation) = build_bundle(PROVIDER_ID, w0 as u64);
             sys_debug_writeln("diagnosticsd: bundle built");

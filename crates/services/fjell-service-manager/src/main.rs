@@ -51,6 +51,7 @@ use fjell_abi::service::{
 };
 use fjell_abi::spawn::RESTARTABLE;
 use fjell_cap::CapHandle;
+use fjell_service_api::receive::{Listener, Message};
 use fjell_service_api::restart::{
     Response, RestartPolicy, RestartRefusal, RestartState, respond, restarts_after_fault,
     task_verdict,
@@ -58,8 +59,7 @@ use fjell_service_api::restart::{
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{
     ipc_sender_image_id, sys_clock_now_ns, sys_debug_write, sys_debug_writeln, sys_ipc_call4,
-    sys_ipc_recv_msg, sys_ipc_send, sys_task_kill, sys_task_spawn_leased, sys_task_start,
-    sys_task_status, sys_yield,
+    sys_ipc_send, sys_task_kill, sys_task_spawn_leased, sys_task_start, sys_task_status, sys_yield,
 };
 
 // Slot 0 is service-manager's own identity endpoint — RFC-0.28-001 gives
@@ -406,6 +406,8 @@ pub extern "C" fn service_main() -> ! {
     let mut health_ok_sent = false;
     let mut health_failed_sent = false;
 
+    // RFC-0.57-008 F1: a receive that failed is `None`.
+    let mut rx = Listener::new("service-manager");
     loop {
         sys_yield();
         yields += 1;
@@ -416,8 +418,12 @@ pub extern "C" fn service_main() -> ! {
         // is exactly the kind of message this unblocks for, the same
         // rendezvous every other one-way send in this project already
         // relies on.
-        match sys_ipc_recv_msg(SLOT_EP) {
-            Ok((tag, w0, w1, _w2, _w3, sender)) => {
+        match rx.recv(SLOT_EP) {
+            Some(Message {
+                label: tag,
+                words: [w0, w1, _w2, _w3],
+                sender,
+            }) => {
                 let sender_img = ipc_sender_image_id(sender);
 
                 if tag == tags::SM_REGISTER_REQUIRED {
@@ -585,7 +591,8 @@ pub extern "C" fn service_main() -> ! {
                     }
                 }
             }
-            Err(_) => {} // No message or error — continue polling
+            // A receive that failed: nothing to answer, and the listener has said so (once) and yielded.
+            None => {}
         }
 
         // ── Timeout and fault checks (every 50 yields) ───────────────────────

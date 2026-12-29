@@ -84,15 +84,6 @@ fn send_ready() {
     );
 }
 
-fn recv_call() -> (u16, usize, usize) {
-    // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
-    // is a correct superset (`w2`/`w3`/sender discarded, not needed here).
-    match fjell_syscall::sys_ipc_recv_msg(EP_SLOT) {
-        Ok((t, w0, w1, _w2, _w3, _sender)) => (t, w0, w1),
-        Err(_) => (0, 0, 0),
-    }
-}
-
 fn reply(tag: u16) {
     // RFC-0.28-002: was a hand-rolled asm block; now the audited wrapper.
     let _ = fjell_syscall::sys_ipc_reply(tag);
@@ -374,8 +365,13 @@ pub extern "C" fn service_main() -> ! {
     // `VERIFY_LATEST` can never disagree about whether there is a latest record.
     let mut latest: Option<Digest32> = None;
 
+    // RFC-0.57-008 F1: a receive that failed is `None` -- not label 0, words 0, sender 0.
+    let mut rx = fjell_service_api::receive::Listener::new("attestd");
     loop {
-        let (tag, w0, _w1) = recv_call();
+        let Some(msg) = rx.recv(EP_SLOT) else {
+            continue;
+        };
+        let (tag, w0) = (msg.label, msg.words[0]);
         match tag {
             proto::GENERATE => {
                 // RFC-0.40-001: GENERATE takes no words. It used to take the

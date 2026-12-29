@@ -89,13 +89,13 @@ impl core::fmt::Write for Console {
 /// deletes both hand-rolled blocks entirely: `sys_ipc_recv_msg` already
 /// declares every register the kernel writes, including `a6`.
 fn wait_relay_exact(expected_tag: u16) {
+    // RFC-0.57-008 F1: a receive that failed was `continue`d in silence, at full speed; the listener says so once, with the error, and yields.
+    let mut rx = fjell_service_api::receive::Listener::new("init");
     loop {
-        let Ok((tag, ..)) =
-            fjell_syscall::sys_ipc_recv_msg(fjell_service_api::ready::INIT_RELAY_RECV_SLOT)
-        else {
+        let Some(msg) = rx.recv(fjell_service_api::ready::INIT_RELAY_RECV_SLOT) else {
             continue;
         };
-        if tag == expected_tag {
+        if msg.label == expected_tag {
             break;
         }
     }
@@ -111,13 +111,13 @@ fn wait_relay_all_m8_ready() {
     use fjell_service_api::measuredd::READY as MREADY;
     use fjell_service_api::recoveryd::READY as RREADY;
     let (mut m, mut a, mut r) = (false, false, false);
+    // RFC-0.57-008 F1: as `wait_relay_exact`.
+    let mut rx = fjell_service_api::receive::Listener::new("init");
     while !(m && a && r) {
-        let Ok((tag, ..)) =
-            fjell_syscall::sys_ipc_recv_msg(fjell_service_api::ready::INIT_RELAY_RECV_SLOT)
-        else {
+        let Some(msg) = rx.recv(fjell_service_api::ready::INIT_RELAY_RECV_SLOT) else {
             continue;
         };
-        match tag {
+        match msg.label {
             t if t == MREADY => m = true,
             t if t == AREADY => a = true,
             t if t == RREADY => r = true,

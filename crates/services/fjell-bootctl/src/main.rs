@@ -40,8 +40,8 @@ use fjell_cap::CapHandle;
 use fjell_service_api::boot_state::{self, Health, Reported, Slot};
 use fjell_service_api::tags;
 use fjell_syscall::{
-    ipc_sender_image_id, sys_debug_write, sys_debug_writeln, sys_exit, sys_ipc_recv_msg,
-    sys_ipc_reply, sys_ipc_reply4, sys_reboot,
+    ipc_sender_image_id, sys_debug_write, sys_debug_writeln, sys_exit, sys_ipc_reply,
+    sys_ipc_reply4, sys_reboot,
 };
 use fjell_upgrade_format::BootError;
 
@@ -172,14 +172,14 @@ pub extern "C" fn service_main() -> ! {
     // No block until `init` hands one over (RFC-0.55-001 R7).
     let mut owner = Owner::new();
 
+    // RFC-0.57-008 F1: a receive that failed is `None`. It was answered `REFUSED` -- a reply to a caller nobody had sent.
+    let mut rx = fjell_service_api::receive::Listener::new("bootctl");
     loop {
-        let (label, w0, w1, w2, w3, sender) = match sys_ipc_recv_msg(SLOT_OWN_EP) {
-            Ok(m) => m,
-            Err(_) => {
-                let _ = sys_ipc_reply(tags::REFUSED);
-                continue;
-            }
+        let Some(msg) = rx.recv(SLOT_OWN_EP) else {
+            continue;
         };
+        let (label, sender) = (msg.label, msg.sender);
+        let [w0, w1, w2, w3] = msg.words;
 
         // RFC-0.51-001 D9/D11c: `service-manager` reports a **restart** of a required service. It travels beside the health verdict and
         // **never in place of it**: a service that restarts cleanly and is still broken must not silently disable A/B rollback. `bootctl`

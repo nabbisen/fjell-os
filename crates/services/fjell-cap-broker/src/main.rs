@@ -62,10 +62,11 @@ mod rt;
 
 use fjell_abi::lease::LeaseId;
 use fjell_cap::CapHandle;
+use fjell_service_api::receive::{Listener, Message};
 use fjell_service_api::tags;
 use fjell_syscall::{
-    sys_cap_install, sys_debug_writeln, sys_exit, sys_ipc_recv_msg, sys_ipc_reply, sys_ipc_reply4,
-    sys_lease_create, sys_lease_revoke, sys_yield,
+    sys_cap_install, sys_debug_writeln, sys_exit, sys_ipc_reply, sys_ipc_reply4, sys_lease_create,
+    sys_lease_revoke,
 };
 
 // ── The broker's own capabilities (installed by the kernel at spawn) ─────────
@@ -687,11 +688,17 @@ pub extern "C" fn service_main() -> ! {
     let mut state = BrokerState::Bootstrap;
     let mut tree = DelegationTree::new();
 
+    // RFC-0.57-008 F1: a receive that failed is `None`; the listener has said so once and yielded.
+    let mut rx = Listener::new("cap-broker");
     loop {
         // RFC 037 cooperative shape: blocking recv (try_recv not available
         // in current fjell-syscall; replace when IpcTryRecv is exposed).
-        match sys_ipc_recv_msg(0u32) {
-            Ok((tag, w0, w1, w2, _w3, sender_identity)) => {
+        match rx.recv(0u32) {
+            Some(Message {
+                label: tag,
+                words: [w0, w1, w2, _w3],
+                sender: sender_identity,
+            }) => {
                 // ── Bootstrap handoff ────────────────────────────────────────
                 if tag == tags::BOOTSTRAP_COMPLETE {
                     if state == BrokerState::Bootstrap {
@@ -894,10 +901,8 @@ pub extern "C" fn service_main() -> ! {
                 // RFC-0.57-008 R2: a request this service does not know is refused, and not answered with a label that also means *ok*.
                 let _ = sys_ipc_reply(tags::REFUSED);
             }
-            Err(_) => {
-                // IPC error — yield and retry.
-                sys_yield();
-            }
+            // A receive that failed: nothing to answer. The listener yielded.
+            None => {}
         }
     }
 

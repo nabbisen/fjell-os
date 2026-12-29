@@ -4,6 +4,7 @@
 
 #![no_std]
 
+pub mod receive;
 pub mod restart;
 
 /// **What `bootctl` answers to `BOOT_PENDING_QUERY`** (RFC-0.57-007 D3, corrected by Amendment 2 A3): the slot the boot is running, **this boot's health

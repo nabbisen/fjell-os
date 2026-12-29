@@ -30,7 +30,7 @@ use fjell_service_api::semantic_stream as sem_proto;
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{
     sys_cap_bind_lease, sys_cap_copy, sys_cap_drop, sys_debug_writeln, sys_exit, sys_ipc_recv,
-    sys_ipc_recv_msg, sys_ipc_reply, sys_ipc_reply4, sys_lease_create, sys_lease_revoke, sys_yield,
+    sys_ipc_reply, sys_ipc_reply4, sys_lease_create, sys_lease_revoke, sys_yield,
 };
 
 // Scratch CSpace slots for IPC tests.
@@ -305,12 +305,13 @@ pub extern "C" fn service_main() -> ! {
     // to, and silently dropped by, anyone else.
     emit_sample_intent();
 
+    // RFC-0.57-008 F1: a receive that failed is `None` -- it has no caller to answer (R2: it used to be answered with label 0), and the listener says
+    // so once and yields.
+    let mut rx = fjell_service_api::receive::Listener::new("sample-service");
     loop {
-        let (label, _, _, _, _, _) = match sys_ipc_recv_msg(ep) {
-            // RFC 055: ignore sender identity
-            Ok(v) => v,
-            // A receive that failed has no caller to answer (RFC-0.57-008 R2: it used to be answered with label 0).
-            Err(_) => continue,
+        // RFC 055: ignore sender identity
+        let Some(fjell_service_api::receive::Message { label, .. }) = rx.recv(ep) else {
+            continue;
         };
 
         match label {

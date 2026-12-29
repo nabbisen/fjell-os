@@ -17,7 +17,7 @@
 mod rt;
 
 use fjell_service_api::presentation;
-use fjell_syscall::{sys_debug_writeln, sys_ipc_recv_msg};
+use fjell_syscall::sys_debug_writeln;
 
 /// This task's own endpoint: where the stream's wake arrives.
 const EP_SLOT: u32 = 0;
@@ -27,6 +27,8 @@ const STREAM_EP: u32 = 1;
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
 #[unsafe(no_mangle)]
 pub extern "C" fn service_main() -> ! {
+    // RFC-0.57-008 F1: a receive that failed is not a wake: the listener says so once, with the error, and yields; the loop asks again.
+    let mut rx = fjell_service_api::receive::Listener::new("svc-presentation-fault");
     loop {
         match presentation::ask(STREAM_EP) {
             presentation::Ask::Message { .. } => {
@@ -42,7 +44,7 @@ pub extern "C" fn service_main() -> ! {
             }
             presentation::Ask::Empty => {
                 // Parked, as every presentation does; the wake brings the next ask.
-                let _ = sys_ipc_recv_msg(EP_SLOT);
+                let _ = rx.recv(EP_SLOT);
             }
         }
     }

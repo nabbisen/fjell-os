@@ -218,16 +218,6 @@ const _: () = {
 /// other.
 const ENV_BUF_SIZE: usize = wire::MAX_WIRE_BYTES.div_ceil(32) * 32;
 
-fn recv_call() -> (u16, usize, usize, usize, usize, usize) {
-    // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
-    // is a correct superset. The sender identity (kernel-attested) is kept
-    // now: `PRESENT_NEXT` is keyed by it (RFC-0.34-001 D8).
-    match fjell_syscall::sys_ipc_recv_msg(EP_SLOT) {
-        Ok((t, w0, w1, w2, w3, sender)) => (t, w0, w1, w2, w3, sender),
-        Err(_) => (0, 0, 0, 0, 0, 0),
-    }
-}
-
 /// Reply with `tag` and up to three words; the fourth, and any word not given, is zero. RFC-0.57-008 A7: this was a hand-written `IpcReply`
 /// block that set `a2`..`a4` and left `a5` as whatever the compiler last put there (E-183); the wrapper sets all four.
 fn reply(tag: u16, w0: usize, w1: usize, w2: usize) {
@@ -344,8 +334,15 @@ pub extern "C" fn service_main() -> ! {
     // a static: a service image cannot write to one.
     let mut fanout: Fanout<{ PRESENTATIONS.len() }, RING_BYTES> = Fanout::with_dormant(DORMANT);
 
+    // RFC-0.57-008 F1: a receive that failed is `None`. It used to be label 0 from sender 0 -- `init`'s image id -- and it ticked the stream as
+    // activity. The sender identity (kernel-attested) is kept: `PRESENT_NEXT` is keyed by it (RFC-0.34-001 D8).
+    let mut rx = fjell_service_api::receive::Listener::new("semantic-stream");
     loop {
-        let (tag, w0, w1, w2, w3, sender) = recv_call();
+        let Some(msg) = rx.recv(EP_SLOT) else {
+            continue;
+        };
+        let [w0, w1, w2, w3] = msg.words;
+        let (tag, sender) = (msg.label, msg.sender);
         // The stream's own activity is the only clock there is: every call it
         // serves ticks it, and a presentation with work queued that has not
         // asked for a while is reported (RFC-0.34-001 D8 -- absence must be

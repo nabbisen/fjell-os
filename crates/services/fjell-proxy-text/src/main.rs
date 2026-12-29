@@ -7,7 +7,7 @@ use fjell_semantic_format::{ActionId, CorrelationId, SemanticPayload, wire};
 use fjell_service_api::presentation;
 use fjell_service_api::proxy_text as proto;
 use fjell_service_api::semantic_stream as sem_proto;
-use fjell_syscall::{sys_cap_inspect, sys_debug_writeln, sys_ipc_recv_msg};
+use fjell_syscall::{sys_cap_inspect, sys_debug_writeln};
 
 /// This task's own endpoint (object 8): where the stream's wake arrives.
 const EP_SLOT: u32 = 0;
@@ -104,6 +104,8 @@ pub extern "C" fn service_main() -> ! {
     // Nothing between being told "parked" and reaching `recv` below can fault
     // but this one call: that window is the one place the stream can wait on a
     // presentation (its wake), and it is a named survivor of E-058.
+    // RFC-0.57-008 F1: a receive that failed is not a wake: the listener says so once, with the error, and yields; the loop asks again.
+    let mut rx = fjell_service_api::receive::Listener::new("proxy-text");
     loop {
         match presentation::ask(SEM_STREAM_EP) {
             presentation::Ask::Message { tag, words } => match tag {
@@ -157,7 +159,7 @@ pub extern "C" fn service_main() -> ! {
             presentation::Ask::Empty => {
                 // Parked. The stream sends one wake when there is something;
                 // whatever arrives, ask again.
-                let _ = sys_ipc_recv_msg(EP_SLOT);
+                let _ = rx.recv(EP_SLOT);
             }
         }
     }

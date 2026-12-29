@@ -30,7 +30,7 @@ mod rt;
 
 use fjell_semantic_format::wire;
 use fjell_service_api::{presentation, proxy_text as msg};
-use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_ipc_recv_msg};
+use fjell_syscall::{sys_debug_write, sys_debug_writeln};
 
 /// This task's own endpoint (object 14): where the stream's wake arrives.
 const EP_SLOT: u32 = 0;
@@ -45,6 +45,8 @@ const ENV_BUF_SIZE: usize = wire::MAX_WIRE_BYTES.div_ceil(32) * 32;
 #[unsafe(no_mangle)]
 pub extern "C" fn service_main() -> ! {
     let mut frames = fjell_service_api::chunked::Reassembler::<ENV_BUF_SIZE>::new();
+    // RFC-0.57-008 F1: a receive that failed is not a wake: the listener says so once, with the error, and yields; the loop asks again.
+    let mut rx = fjell_service_api::receive::Listener::new("proxy-braille");
     loop {
         match presentation::ask(STREAM_EP) {
             presentation::Ask::Message { tag, words } => match tag {
@@ -87,7 +89,7 @@ pub extern "C" fn service_main() -> ! {
             presentation::Ask::Empty => {
                 // Parked. The stream sends one wake when there is something;
                 // whatever arrives, ask again.
-                let _ = sys_ipc_recv_msg(EP_SLOT);
+                let _ = rx.recv(EP_SLOT);
             }
         }
     }
