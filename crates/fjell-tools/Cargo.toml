@@ -14,7 +14,6 @@ name = "fjell-tools"
 path = "src/main.rs"
 
 [dependencies]
-fjell-dev-harness       = { path = "../fjell-dev-harness" }
 fjell-cap-manifest      = { path = "../fjell-cap-manifest" }
 fjell-sig-ed25519       = { path = "../fjell-sig-ed25519" }
 # RFC-0.29-002 §7: the one shared ERRATA.md table parser, so Gate 7 reads

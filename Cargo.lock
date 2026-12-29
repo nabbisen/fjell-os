@@ -614,10 +614,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fjell-dev-harness"
-version = "0.56.0"
-
-[[package]]
 name = "fjell-device-format"
 version = "0.56.0"
 
@@ -1229,7 +1225,6 @@ dependencies = [
  "fjell-bootctl",
  "fjell-cap-manifest",
  "fjell-consistency-check",
- "fjell-dev-harness",
  "fjell-init",
  "fjell-measure-format",
  "fjell-repo-scope",

@@ -1,6 +1,6 @@
 # Fjell Service Cookbook
 
-*RFC-v0.14-003 R1–R8. Each recipe is verified against `fjell-config-sync`
+*RFC-v0.14-003 R1–R7. Each recipe is verified against `fjell-config-sync`
 (RFC-v0.14-002) or the existing kernel services.*
 
 ---
@@ -162,31 +162,6 @@ cargo xtask sign-bundle \
     --key    .signing/release.key \
     --out    my-service.bundle.sig
 ```
-
----
-
-## R8 — Write a service test with dev-harness
-
-```rust
-#[cfg(test)]
-mod harness_tests {
-    use fjell_sdk::dev_harness::TestHarness;
-
-    #[test]
-    fn service_handles_update_message() {
-        let mut h = TestHarness::new();
-        // Inject a CONFIG_UPDATE IPC message
-        h.inject_ipc(0xC001, &[0u64; 8]);
-        // Run one event-loop tick
-        h.tick();
-        // Assert the service emitted CONFIG.DIGEST_REPORTED
-        assert!(h.saw_intent(0xC003));
-    }
-}
-```
-
-The dev-harness is available in `fjell_sdk::dev_harness` under the
-`test-harness` feature. It does not require QEMU.
 
 ---
 

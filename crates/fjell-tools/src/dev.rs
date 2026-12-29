@@ -5,7 +5,6 @@
 //! (RFC-0.57-009 A3 removed it with the `--svc` option).
 
 use fjell_cap_manifest::{lint_manifest, parse_manifest};
-use fjell_dev_harness::check_log_for_marker;
 use std::process::ExitCode;
 
 /// The SDK API revision this tool was built against (RFC v0.9-001).
@@ -134,13 +133,20 @@ pub fn cmd_dev_log_check(log_path: Option<&str>, marker: Option<&str>) -> ExitCo
             return ExitCode::FAILURE;
         }
     };
-    if check_log_for_marker(&content, marker) {
+    if log_has_marker(&content, marker) {
         println!("PASS: `{}` found in `{}`", marker, log_path);
         ExitCode::SUCCESS
     } else {
         eprintln!("FAIL: `{}` NOT found in `{}`", marker, log_path);
         ExitCode::FAILURE
     }
+}
+
+/// Whether `marker` appears anywhere in a captured serial log. What `dev log-check` decides, kept apart from the file read so a test can
+/// give it a log and a marker. (It was `fjell_dev_harness::check_log_for_marker`; RFC-0.57-009 follow-up removed that crate with the
+/// QEMU launcher no command called.)
+fn log_has_marker(log_content: &str, marker: &str) -> bool {
+    log_content.contains(marker)
 }
 
 fn dev_usage() {
@@ -156,4 +162,22 @@ Subcommands:
   log-check <log-file> <marker>
        Check a captured serial log for a marker (offline CI check)."
     );
+}
+
+#[cfg(test)]
+mod log_check_tests {
+    use super::*;
+
+    const LOG: &str = "boot ok\nTEST:M8:PASS\nshutdown\n";
+
+    #[test]
+    fn a_marker_in_the_log_is_found() {
+        assert!(log_has_marker(LOG, "TEST:M8:PASS"));
+    }
+
+    #[test]
+    fn a_marker_not_in_the_log_is_not_found() {
+        assert!(!log_has_marker(LOG, "TEST:M9:PASS"));
+        assert!(!log_has_marker("", "TEST:M8:PASS"));
+    }
 }

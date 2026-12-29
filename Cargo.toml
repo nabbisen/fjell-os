@@ -98,7 +98,6 @@ members = [
     "crates/fjell-cap-manifest",
     "crates/formats/fjell-bundle-format",
     "crates/fjell-semantic-toolkit",
-    "crates/fjell-dev-harness",
     "crates/fjell-sig-ed25519",
     "crates/fjell-replay-cache",
     "crates/fjell-dtb-validate",
