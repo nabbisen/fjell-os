@@ -513,9 +513,13 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     sys_yield();
     // RFC-0.57-008 R3: the line is a person's evidence that the boundary is up, so it is printed on the broker's own word that it is, and not
     // because a call returned. Anything else -- a refusal, an answer that is not that one, no answer -- is said, and the boot goes on as it did.
-    if sys_ipc_call_words(1, fjell_service_api::tags::BOOTSTRAP_COMPLETE, 0, 0, 0)
-        == Ok(fjell_service_api::tags::BOOTSTRAP_ENFORCING)
-    {
+    if fjell_init::broker::broker_confirms_enforcing(sys_ipc_call_words(
+        1,
+        fjell_service_api::tags::BOOTSTRAP_COMPLETE,
+        0,
+        0,
+        0,
+    )) {
         sys_debug_writeln("M4: cap-broker Enforcing");
     } else {
         sys_debug_writeln("M4: cap-broker did NOT confirm Enforcing");

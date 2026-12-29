@@ -6,6 +6,7 @@ extern crate std;
 
 pub mod boot_control;
 pub mod boot_status;
+pub mod broker;
 #[cfg(test)]
 mod rig;
 pub mod store_boot;
