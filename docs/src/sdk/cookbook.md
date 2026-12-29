@@ -153,7 +153,8 @@ cargo xtask dev lint cap-manifest.toml
 # Build the service binary
 cargo build --release -p my-service
 
-# Build a signed bundle
+# Lint the service's cap-manifest (this builds and signs no bundle; the demo's
+# `build-bundle` is the same lint)
 cargo xtask fleet-demo build-bundle
 
 # Or with explicit signing key

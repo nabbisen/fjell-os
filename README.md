@@ -55,9 +55,9 @@ cargo xtask build
 cargo xtask qemu-test m8
 # → TEST:M8:PASS
 
-# Three-node fleet demo
-cargo xtask fleet-demo deploy
-# → TEST:V0.10-FLEET-DEMO:PASS
+# Three-node QEMU demo: checks a manifest, starts three nodes, and its verify step
+# fails (nothing prints the markers it waits for) -- read the tutorial first
+# cargo xtask fleet-demo deploy
 
 # Trust Report
 cargo xtask trust-report --dry-run
