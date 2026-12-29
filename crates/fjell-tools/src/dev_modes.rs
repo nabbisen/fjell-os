@@ -512,16 +512,24 @@ mod tests {
         assert!(matches!(end, TraceEnd::NotStarted(_)), "{end:?}");
     }
 
-    /// Criterion 6, `--gdb`: a port that is taken is found out and refused before anything starts.
+    /// Criterion 6, `--gdb`: a port that is taken is found out and refused before anything starts. While this test holds the port, both functions say
+    /// so, always. Once it lets go, they say it is free -- unless another test in this binary has been handed the same ephemeral port in that
+    /// instant, so a fresh port is tried a few times: a function that never said "free" would fail every attempt.
     #[test]
     fn a_taken_port_is_refused() {
-        let held = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
-        let port = held.local_addr().unwrap().port();
-        assert!(port_is_free(port).is_err());
-        assert_eq!(port_listening(port), Some(true));
-        drop(held);
-        assert!(port_is_free(port).is_ok());
-        assert_eq!(port_listening(port), Some(false));
+        let mut said_free = false;
+        for _ in 0..20 {
+            let held = std::net::TcpListener::bind(("0.0.0.0", 0)).unwrap();
+            let port = held.local_addr().unwrap().port();
+            assert!(port_is_free(port).is_err(), "port {port} is held here");
+            assert_eq!(port_listening(port), Some(true), "port {port} is held here");
+            drop(held);
+            if port_is_free(port).is_ok() && port_listening(port) == Some(false) {
+                said_free = true;
+                break;
+            }
+        }
+        assert!(said_free, "a port that was let go is never reported free");
     }
 
     #[test]
