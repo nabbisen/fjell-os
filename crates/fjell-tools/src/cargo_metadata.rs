@@ -328,6 +328,64 @@ pub fn cmd_host_lib_tests() -> std::process::ExitCode {
     }
 }
 
+/// The workspace crates a host `cargo check` leaves out, **each with the reason** (RFC-0.57-008 F2).
+///
+/// A crate is here because it **cannot be checked for the host**, not because checking it is inconvenient: a bare-metal crate that *can* be (every
+/// service but one, and the libraries they share) is checked, and stays checked when it grows, because the set is the workspace's. The reason is
+/// read by [`host_check_argv`]'s caller and printed with the run, so a person who sees a crate missing from it is told why in the log.
+///
+/// An entry that names no workspace member fails `cargo check` itself (`package ID specification ... did not match any packages`), so a renamed
+/// or removed crate cannot leave a stale exclusion behind.
+pub const HOST_CHECK_EXCLUDED: &[(&str, &str)] = &[
+    (
+        "fjell-kernel",
+        "RISC-V only: its `arch::riscv64` module, CSR access and `ecall` handling have no host build. `ci-cross-check` and `cargo xtask build` check it for its own target.",
+    ),
+    (
+        "fjell-svc-timeout",
+        "its hand-written `IpcSend` block names RISC-V registers (`a0`, `a1`, `a7`) with no `cfg`, which the host assembler refuses. `cargo xtask build` checks it for its own target.",
+    ),
+];
+
+/// The single `cargo check` invocation for every crate the **host** can type-check (RFC-0.57-008 F2) -- shared by `test_all`'s tier `01c-host-check`
+/// and by `cargo xtask host-check` (CI's `ci-check` job), so the two cannot name different crates.
+///
+/// **The set is the workspace's**, minus [`HOST_CHECK_EXCLUDED`] (each with its reason): not a `-p` list. The list in `ci.yml` this replaces held 22
+/// crates (five libraries, four services and thirteen formats), and no local gate ran it; a probe that compiled only for RISC-V made `neg-test`
+/// fail it, and no local run saw it. A crate added to the workspace is checked for the host the day it is added.
+///
+/// The feature is passed as [`host_lib_test_argv`] passes it: `fjell-sxt-crypto`'s own `compile_error!` guard needs it, and left to unification it is
+/// enabled only by accident.
+pub fn host_check_argv() -> Vec<String> {
+    let mut argv: Vec<String> = [
+        "cargo",
+        "check",
+        "--workspace",
+        "--features",
+        "fjell-sxt-crypto/crypto-profile-development",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    for (name, _reason) in HOST_CHECK_EXCLUDED {
+        argv.push("--exclude".into());
+        argv.push((*name).into());
+    }
+    argv
+}
+
+/// `cargo xtask host-check` -- the entry point CI's `ci-check` job runs; prints each exclusion with its reason, then inherits stdio.
+pub fn cmd_host_check() -> std::process::ExitCode {
+    let argv = host_check_argv();
+    for (name, reason) in HOST_CHECK_EXCLUDED {
+        println!("host-check: leaves out {name}: {reason}");
+    }
+    match Command::new(&argv[0]).args(&argv[1..]).status() {
+        Ok(s) if s.success() => std::process::ExitCode::SUCCESS,
+        _ => std::process::ExitCode::FAILURE,
+    }
+}
+
 /// The single `cargo test` invocation for "everything `--lib` cannot reach"
 /// (RFC-0.29-001 R1) — shared by `test_all`'s own tier and
 /// `cargo xtask host-bin-tests` (CI's `ci-host-bins` job), so the flag
@@ -547,6 +605,78 @@ mod tests {
         assert!(
             !rehearsal.contains("\"--lib\","),
             "release-rehearsal spells its own lib command again -- the 0.45.0 drift"
+        );
+    }
+
+    // ── RFC-0.57-008 F2: one definition of "every crate the host can type-check" ──
+
+    #[test]
+    fn the_check_argv_is_the_workspace_and_names_no_package() {
+        let argv = host_check_argv();
+        assert_eq!(&argv[..3], ["cargo", "check", "--workspace"]);
+        assert!(
+            !argv.iter().any(|a| a == "-p" || a == "--package"),
+            "a hand-picked package is what let a crate fail CI that no local run covered: {argv:?}"
+        );
+        let excluded: Vec<&str> = argv
+            .windows(2)
+            .filter(|w| w[0] == "--exclude")
+            .map(|w| w[1].as_str())
+            .collect();
+        let declared: Vec<&str> = HOST_CHECK_EXCLUDED.iter().map(|(n, _)| *n).collect();
+        assert_eq!(
+            excluded, declared,
+            "every exclusion is declared with a reason, and only those"
+        );
+        assert!(
+            argv.windows(2)
+                .any(|w| w[0] == "--features"
+                    && w[1] == "fjell-sxt-crypto/crypto-profile-development"),
+            "the crypto feature is passed, not inherited"
+        );
+    }
+
+    /// An exclusion without a reason is a crate nobody can be told is missing; an exclusion of a crate that no longer exists is stale.
+    #[test]
+    fn every_exclusion_has_a_reason_and_names_a_crate_the_workspace_has() {
+        let members = bare_metal_crate_names().unwrap();
+        for (name, reason) in HOST_CHECK_EXCLUDED {
+            assert!(
+                reason.len() > 40,
+                "{name}: the reason is a sentence, not a word"
+            );
+            assert!(
+                members.iter().any(|m| m == name),
+                "{name} is excluded from the host check and is not a bare-metal workspace member (renamed? removed? then its exclusion goes too)"
+            );
+        }
+    }
+
+    /// Two consumers, one definition: `test-all`'s tier calls the function rather than spelling the command, and CI's `ci-check` job runs the
+    /// subcommand that calls it -- with no `-p` of its own, which is what it had.
+    #[test]
+    fn test_all_and_ci_check_use_the_shared_check_definition() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let test_all =
+            std::fs::read_to_string(root.join("crates/fjell-tools/src/test_all.rs")).unwrap();
+        assert!(test_all.contains("host_check_argv()"));
+        assert!(
+            !test_all.contains("\"check\","),
+            "test-all spells its own check command"
+        );
+        let ci = std::fs::read_to_string(root.join(".github/workflows/ci.yml")).unwrap();
+        let job = ci
+            .split("\n  ci-check:")
+            .nth(1)
+            .and_then(|rest| rest.split("\n  ci-cross-check:").next())
+            .expect("the ci-check job");
+        assert!(
+            job.contains("cargo xtask host-check"),
+            "ci-check no longer runs the shared definition"
+        );
+        assert!(
+            !job.contains("-p fjell"),
+            "ci-check names packages again: {job}"
         );
     }
 

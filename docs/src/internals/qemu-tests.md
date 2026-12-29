@@ -88,7 +88,7 @@ All jobs run automatically in `.github/workflows/ci.yml` on every push to
 `main` and on pull requests.  Jobs:
 
 - `ci-format` — `cargo fmt --check`
-- `ci-check` — host-buildable crates (format, cap, ipc, syscall, tools, ...)
+- `ci-check` — every crate the host can type-check, workspace-derived (`cargo xtask host-check`; `test-all`'s tier `01c-host-check` runs the same)
 - `ci-cross-check` — RISC-V cross-build check (kernel + service binaries)
 - `ci-test-lib` — every crate's lib tests, workspace-derived (`cargo xtask host-lib-tests`)
 - `ci-docs` — `mdbook build`

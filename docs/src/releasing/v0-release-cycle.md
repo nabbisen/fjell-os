@@ -51,9 +51,9 @@ column says the runner runs and the code does not, or the reverse, fails). **Thi
 one it used to carry (*"three of twelve"*) was a figure a person typed, and it was already wrong about criterion 4.
 
 **Criterion 4 was covered only partly until 0.51, and is now covered in full.** Its evidence is `cargo xtask test-all
---no-qemu`, which runs **six** tiers; the runner's Gates 1, 2 and 3 run three of them (host-lib, unsafe-audit,
+--no-qemu`, which runs **seven** tiers (the seventh, `01c-host-check`, joined at 0.57 with RFC-0.57-008 F2); the runner's Gates 1, 2 and 3 run three of them (host-lib, unsafe-audit,
 mmio-audit), so the 0.50 text -- *"in full"* -- over-claimed the row above the one that bit. **Gate 15 now runs the
-command itself** (all six tiers), at the price of running three of them twice; a test holds the document's evidence
+command itself** (all seven tiers), at the price of running three of them twice; a test holds the document's evidence
 cell and the gate's argv to the same command. *The block the runner prints still lists what it does not cover: that is
 the thing that would have stopped E-139, and it stays whatever the gates are.*
 
@@ -91,7 +91,7 @@ the table does not make for you.
 | Job | Class | Local counterpart, or why none |
 |---|---|---|
 | `ci-format` | gate | `Gate 13` (`cargo fmt --all --check`; exit criterion 3) |
-| `ci-check` | can be local | `cargo check` over a **hand-written `-p` list** in `ci.yml` (22 crates, three of them bare-metal crates checked for the host). A gate must *derive* that list, not copy it -- Gate 1 once held a second copy of its command and went red alone (0.45.0 cut) -- so folding it in is a design change, not a line. 0.4 s warm |
+| `ci-check` | tier | `01c-host-check` (`cargo xtask host-check`): `cargo check --workspace` for the host, **derived from the workspace**, not the 22-crate `-p` list the job used to hold; the one definition (`cargo_metadata::host_check_argv`) is the one `test-all` runs. A crate the host cannot check is left out by name and **reason** in `HOST_CHECK_EXCLUDED` (`fjell-kernel`, `fjell-svc-timeout`), and each run prints them. Opened as *can be local* in 0.51; closed by RFC-0.57-008 F2 after the job failed on `neg-test` with no local run to show it |
 | `ci-cross-check` | by hand, local | `cargo xtask build` (exit criterion 2) builds the same kernel and services for `riscv64gc-unknown-none-elf` |
 | `ci-test-lib` | tier | `01-host-lib` (also `Gate 1`) |
 | `ci-gates` | gate | `Gate 12` (`consistency-check --all`) and `Gate 4` (`abi-snapshot --verify`), on every push since 0.57 |

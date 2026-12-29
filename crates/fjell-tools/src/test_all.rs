@@ -7,6 +7,7 @@
 //! ## Tier order
 //!
 //! 1. **host-lib**   — `cargo_metadata::host_lib_test_argv` (the workspace's lib tests)
+//! 1c. **host-check** — `cargo_metadata::host_check_argv` (`cargo check` over every crate the host can type-check; CI's `ci-check` runs the same)
 //! 1b. **host-bins** — `cargo test --workspace --bins --tests --exclude
 //!     fjell-proptest --exclude <bare-metal crates>` (RFC-0.29-001 R1:
 //!     `--lib` alone leaves every crate with no lib target — the gate
@@ -68,9 +69,10 @@ pub(crate) const SMOKE_PROFILES: &[&str] = &["m8", "v0.4-net", "v0.5-platform", 
 /// `readme_figures` fails the host-bins tier when the README disagrees. The ids below are **checked
 /// against this file's own source** by a test, so a tier added to `cmd_test_all` without being added
 /// here is a failure, not a silent undercount.
-pub const FIXED_TIER_IDS: [&str; 6] = [
+pub const FIXED_TIER_IDS: [&str; 7] = [
     "01-host-lib",
     "01b-host-bins",
+    "01c-host-check",
     "02-proptest",
     "03-unsafe-audit",
     "03c-mmio-audit",
@@ -196,6 +198,16 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
             ));
         }
     }
+
+    // ── Tier 1c: host type-check (RFC-0.57-008 F2) ───────────────────────────
+    // CI's `ci-check` job had a hand-written `-p` list and no local run, so a crate that compiled for RISC-V only failed it unseen. The shared
+    // definition is the same one `cargo xtask host-check` (that job) runs.
+    results.push(run_tier_owned(
+        &run_dir,
+        "01c-host-check",
+        "Host type-check (CI's ci-check)",
+        &cargo_metadata::host_check_argv(),
+    ));
 
     // ── Tier 2: proptest ─────────────────────────────────────────────────────
     results.push(run_tier(

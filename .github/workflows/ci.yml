@@ -60,34 +60,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install toolchain
         uses: ./.github/actions/toolchain
-      - name: cargo check (host-buildable crates)
-        # Covers format/api/tools crates plus the enforcement and syscall
-        # libraries added in v0.2.  The RISC-V kernel and service binaries
-        # are covered by ci-cross-check.
-        run: |
-          cargo check \
-              -p fjell-tools \
-              -p fjell-cap \
-              -p fjell-ipc \
-              -p fjell-syscall \
-              -p fjell-service-api \
-              -p fjell-cap-broker \
-              -p fjell-neg-test \
-              -p fjell-service-manager \
-              -p fjell-bootctl \
-              -p fjell-attestation-format \
-              -p fjell-audit-format \
-              -p fjell-block-format \
-              -p fjell-config-format \
-              -p fjell-device-format \
-              -p fjell-measure-format \
-              -p fjell-recovery-format \
-              -p fjell-rootfs-format \
-              -p fjell-semantic-format \
-              -p fjell-snapshot-format \
-              -p fjell-store-format \
-              -p fjell-upgrade-format \
-              -p fjell-verify-format
+      - name: cargo xtask host-check
+        # Every crate the host can type-check, derived from the workspace -- not a `-p` list (RFC-0.57-008 F2). One definition,
+        # `cargo_metadata::host_check_argv`, which `cargo xtask test-all` runs too (tier `01c-host-check`); the crates it leaves out are
+        # named in `HOST_CHECK_EXCLUDED`, each with its reason, and printed by this step. The RISC-V kernel and service binaries are
+        # covered by ci-cross-check.
+        run: cargo xtask host-check
 
   ci-cross-check:
     name: cross-check

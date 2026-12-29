@@ -26,6 +26,8 @@
 //!                                        checks  (RFC-v0.22-001, Gate 12)
 //!   host-lib-tests                     — every crate's lib tests, workspace-derived;
 //!                                        the one definition test-all, CI and Gate 1 share
+//!   host-check                         — `cargo check` over every crate the host can type-check,
+//!                                        workspace-derived; the one definition test-all and CI share
 //!   test-all [--no-qemu]              — run every test tier; write
 //!                                        dated log bundle to tests/runs/
 //!   evidence promote ...               — promote a QEMU serial log (or, with
@@ -98,6 +100,7 @@ fn main() -> ExitCode {
         Some("qemu-negative") => negative::cmd_qemu_negative(args.get(1).map(String::as_str)),
         Some("list-negative-categories") => negative::cmd_list_negative_categories(),
         Some("host-lib-tests") => cargo_metadata::cmd_host_lib_tests(),
+        Some("host-check") => cargo_metadata::cmd_host_check(),
         Some("host-bin-tests") => cargo_metadata::cmd_host_bin_tests(),
         Some("qemu-log-check") => qemu_log_check::cmd_qemu_log_check(
             args.get(1).map(String::as_str),
@@ -297,6 +300,7 @@ Tests, audits and proofs:
   test-all [--no-qemu]           run every tier, save logs to tests/runs/
   host-lib-tests                 the entry point CI's `ci-test-lib` job runs
   host-bin-tests
+  host-check                     the entry point CI's `ci-check` job runs: `cargo check` over every crate the host can check
   bench
   repro-check                    the reproducibility gate (two builds, compared)
   two-build-check
