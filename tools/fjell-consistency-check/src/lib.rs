@@ -30,6 +30,7 @@ pub mod errata;
 pub mod exit_criteria; // 0.51 small item B: a release record carries one evidenced row per exit criterion
 pub mod landing_page; // 0.48 small item A (E-130): the crates.io landing page's errata figures are derived from the register
 pub mod page_stamps; // RFC-0.57-002 D5: every page has a verdict, every claim-bearing page a stamp (NOT yet in SUBCHECK_NAMES: see page_stamps_gate)
+pub mod process_by_name; // RFC-0.57-009 D5/A5: no tool finds a process by name or stops one it did not start
 pub mod qemu_records; // E-135: the gated profiles and the recorded ones are compared, as three sets
 pub mod readme_counts;
 pub mod release_records; // RFC-0.48-003: a release has a CHANGELOG section and a record; the workflow is the one described
@@ -98,4 +99,5 @@ pub const SUBCHECK_NAMES: &[&str] = &[
     "procedure-exercised",
     "changelog",
     "xtask-commands",
+    "process-by-name",
 ];

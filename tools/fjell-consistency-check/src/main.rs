@@ -57,6 +57,7 @@
 //!     artefacts, and no record is orphaned (E-135)
 //!   - `repo-scope` — every Rust source that walks the tree asks `fjell-repo-scope` or is classified
 //!     with a reason; an unclassifiable walker fails (0.46 small item B, E-125)
+//!   - `process-by-name` — no tracked source finds a process by name or stops one it did not start (RFC-0.57-009 D5/A5); it names the ways it knows and says it cannot prove there is no other
 //!   - `ships-in` — every RFC in `proposed/` and `accepted/` declares `**Ships in:** <milestone>`, a bare milestone and nothing else;
 //!     `rfc promote` selects by it (RFC-0.55-004, E-163)
 //!   - `procedure-exercised` — every numbered step of `release-checklist.md` has a row in its table of what each step has been exercised at
@@ -96,6 +97,7 @@ mod landing_page_gate; // 0.48 small item A (E-130): the subcheck's file-reading
 mod object_zero; // RFC-0.41-002 R5: nothing may receive on endpoint object 0
 mod page_stamps_gate; // RFC-0.57-002 D5: not registered until the pages have been read
 mod procedure_exercised; // RFC-0.56-004: the checklist's table of what each step has been exercised at, and what each row cites resolves
+mod process_by_name_gate; // RFC-0.57-009 D5/A5: the subcheck's file-reading half (logic is in the lib)
 mod qemu_records_gate; // E-135: the subcheck's file-reading half (logic is in the lib)
 mod readiness_summary;
 mod release_records_gate; // RFC-0.48-003: the subcheck's file-reading half (logic is in the lib)
@@ -218,6 +220,8 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     // RFC-0.57-004: every version section links to its record, the window is what the cycle document says, and a retired section is in one place.
     ("changelog", changelog_gate::check),
     ("xtask-commands", xtask_commands_gate::check),
+    // RFC-0.57-009 D5/A5: nothing under crates/, tools/, scripts/, xtask/ or .github/ finds a process by name or stops one it did not start.
+    ("process-by-name", process_by_name_gate::check),
 ];
 
 #[cfg(test)]
