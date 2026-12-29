@@ -21,6 +21,8 @@
 
 #![no_std]
 #![no_main]
+#[cfg(target_arch = "riscv64")]
+// its system calls are hand-written RISC-V; CI also type-checks this crate for the host
 mod ipc_probe;
 mod rt;
 
@@ -2749,6 +2751,7 @@ pub extern "C" fn service_main() -> ! {
     // RFC-0.38-003 R4: the one call in the tree served through try_recv.
     test_try_recv_serves_a_call();
     // RFC-0.57-008: what a message carries, shown on the running kernel with every IPC call issued by hand.
+    #[cfg(target_arch = "riscv64")]
     ipc_probe::run();
 
     // ── Audit trail (RFC 041, RFC-0.41-001) ──────────────────────────────────

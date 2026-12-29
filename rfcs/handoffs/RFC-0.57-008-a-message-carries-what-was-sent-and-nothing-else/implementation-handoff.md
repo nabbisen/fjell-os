@@ -106,4 +106,10 @@ You found two services that turn a failed receive into label `0`. **There are se
 - Show it for one service on the running kernel, with a mutation that takes its endpoint away.
 - Images, baseline and snapshot in the commit that changes them; the affected tiers, then one `test-all` at the tip.
 
-**Then** RFC-0.57-002: the rest of round 2b, and round 3 (§13 of `rfcs/handoffs/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism/implementation-handoff.md`). F1 can be its own short request.
+**F2 — the CI job that failed on this RFC has no local run. Do it with F1.**
+
+After the push, `ci-check` was red: it type-checks 22 crates for the host, `neg-test` among them, and the hand-written RISC-V probes do not compile there. No local gate runs that command, so neither of us saw it. I compile the probes for RISC-V only, and the job's own command passes.
+`v0-release-cycle.md` has listed this job as *can be local* and open since 0.51. Close it: one definition of the crate list that both CI and `test-all` run, derived from the workspace and not copied, as `host-lib-tests` is. A bare-metal crate that cannot be checked for the host is left out by a reason in that
+definition (`svc-timeout`, for one, fails there today). Update the job's row in the table. Show it RED by taking my `cfg` away.
+
+**Then** RFC-0.57-002: the rest of round 2b, and round 3 (§13 of `rfcs/handoffs/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism/implementation-handoff.md`). F1 and F2 can be one short request.
