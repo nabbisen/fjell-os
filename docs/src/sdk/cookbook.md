@@ -147,21 +147,19 @@ cargo xtask dev lint cap-manifest.toml   # examples/cap-manifest.toml is one tha
 
 ---
 
-## R7 — Package and sign a bundle
+## R7 — Lint a manifest
 
 ```bash
 # Build the service binary
 cargo build --release -p my-service
 
-# Lint the service's cap-manifest (this builds and signs no bundle)
+# Lint the service's cap-manifest
 cargo xtask dev lint cap-manifest.toml   # examples/cap-manifest.toml is one that passes
-
-# Or with explicit signing key
-cargo xtask sign-bundle \
-    --bundle target/.../my-service.bundle \
-    --key    .signing/release.key \
-    --out    my-service.bundle.sig
 ```
+
+No command builds a service bundle yet, so there is no bundle to sign. `cargo xtask sign-bundle` signs the SHA-256 of any
+file (the release checklist uses it on the release archive); a service's manifest digest is the first 16 bytes of the SHA-256
+of its canonical text (`fjell_cap_manifest::manifest_digest`).
 
 ---
 

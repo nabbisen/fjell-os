@@ -441,6 +441,9 @@ version = "0.56.0"
 [[package]]
 name = "fjell-abi-snapshot"
 version = "0.56.0"
+dependencies = [
+ "sha2 0.10.9",
+]
 
 [[package]]
 name = "fjell-arch"
@@ -580,6 +583,7 @@ dependencies = [
 name = "fjell-cap-manifest"
 version = "0.56.0"
 dependencies = [
+ "fjell-measure-format",
  "fjell-semantic-v1",
 ]
 
@@ -591,6 +595,7 @@ version = "0.56.0"
 name = "fjell-config-sync"
 version = "0.56.0"
 dependencies = [
+ "fjell-measure-format",
  "fjell-sdk",
 ]
 

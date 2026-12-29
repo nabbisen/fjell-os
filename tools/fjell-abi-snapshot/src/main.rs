@@ -85,7 +85,7 @@ struct AbiItem {
     impl_type: String,
     kind: String, // fn | struct | enum | trait | const | type
     name: String,
-    sig_hash: String, // first 16 hex chars of SHA-256-like hash of full sig line
+    sig_hash: String, // SHA-256 (64 hex chars) of the normalised signature, with its members and ABI attributes
     /// RFC-0.33-004 D5 / RFC-0.34-003 D3: for a braced `enum`, `struct` or `trait`, its
     /// **members** in source order — an enum's variants, a struct's fields, a trait's
     /// item signatures — each whitespace-normalised, with its attributes, discriminant
@@ -1412,19 +1412,32 @@ fn tidy(s: &str) -> String {
     }
 }
 
-/// Fast non-cryptographic hash sufficient for change detection.
+/// The SHA-256 of an item's normalised signature, in lowercase hex (64 characters).
+///
+/// RFC-0.57-010 A1 / criterion 7. A hash that only notices a change by accident is nothing against someone who edits an
+/// item's signature on purpose in a way that leaves the hash as it was, which is the one case this gate exists for (a
+/// breaking change to the stable ABI that the snapshot does not show).
 fn simple_hash(s: &str) -> String {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for b in s.bytes() {
-        h ^= b as u64;
-        h = h.wrapping_mul(0x100000001b3);
-    }
-    format!("{:016x}", h)
+    use sha2::{Digest, Sha256};
+    Sha256::digest(s.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `printf 'pub fn foo()' | sha256sum` prints this (RFC-0.57-010 criterion 1's instrument, applied to the snapshot).
+    #[test]
+    fn the_hash_is_the_sha256_that_sha256sum_prints() {
+        assert_eq!(
+            simple_hash("pub fn foo()"),
+            "d5a718cda0109bf2d963045795988da2fb532c857a82e8484e3581a308f1da70"
+        );
+        assert_eq!(simple_hash("pub fn foo()").len(), 64);
+    }
 
     #[test]
     fn simple_hash_deterministic() {

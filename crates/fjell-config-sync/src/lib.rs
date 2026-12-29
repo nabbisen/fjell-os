@@ -3,8 +3,10 @@
 //! Reference configuration-sync service for the Fjell SDK developer
 //! ecosystem trial (RFC-v0.14-002).
 //!
-//! Written strictly within `fjell-sdk`'s stable surface; reaching past
-//! the SDK boundary is a `ci-sdk-purity` gate failure.
+//! Written within `fjell-sdk`'s stable surface, with one exception: the content digest is the workspace's SHA-256,
+//! `fjell_measure_format::Digest32` (RFC-0.57-010 A1), which the SDK does not re-export. RFC-v0.14-002 §3 said the crate
+//! has exactly one Fjell dependency and named a `ci-sdk-purity` gate to hold it; that gate was never written (there is no
+//! `tools/fjell-sdk-purity/`), and this crate now has two.
 //!
 //! ## What it does
 //!
@@ -23,6 +25,7 @@
 //! | SDK version | `fjell_sdk::SDK_API_REV` |
 
 // host-testable library; no_std when built as the actual service
+use fjell_measure_format::Digest32;
 use fjell_sdk::abi::SysError;
 use fjell_sdk::cap::CapHandle;
 use fjell_sdk::{SDK_API_REV, sdk_emit};
@@ -42,29 +45,11 @@ impl ConfigDigest {
         self.0 == [0u8; 32]
     }
 
-    /// Compute a digest from raw bytes using a simple FNV-based hash.
+    /// The SHA-256 of `bytes` (RFC-0.57-010 A1). Two nodes agree on which configuration is applied when, and only when,
+    /// they hold the same bytes; a value that someone could make collide on purpose would let two different
+    /// configurations report as one.
     pub fn of(bytes: &[u8]) -> Self {
-        let mut h = [0u64; 4];
-        let bases = [
-            0xcbf29ce484222325u64,
-            0xcbf29ce484222327,
-            0xcbf29ce484222329,
-            0xcbf29ce484222331,
-        ];
-        for (i, &b) in bases.iter().enumerate() {
-            let mut hv: u64 = b;
-            for &byte in bytes {
-                hv ^= byte as u64;
-                hv = hv.wrapping_mul(0x100000001b3);
-                hv ^= i as u64;
-            }
-            h[i] = hv;
-        }
-        let mut out = [0u8; 32];
-        for (i, &hv) in h.iter().enumerate() {
-            out[i * 8..(i + 1) * 8].copy_from_slice(&hv.to_le_bytes());
-        }
-        Self(out)
+        Self(Digest32::of(bytes).0)
     }
 }
 
@@ -177,6 +162,20 @@ mod tests {
         let d1 = ConfigDigest::of(b"my config");
         let d2 = ConfigDigest::of(b"my config");
         assert_eq!(d1, d2);
+    }
+
+    /// The expected values are what `sha256sum` prints: `printf 'my config' | sha256sum` and `printf '' | sha256sum`.
+    #[test]
+    fn config_digest_is_sha256() {
+        let hex = |d: ConfigDigest| d.0.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        assert_eq!(
+            hex(ConfigDigest::of(b"my config")),
+            "e1f7f2e4acf608ee20308fffe4f18783c4d5f16986f08dfc583dc92a635f9c8c"
+        );
+        assert_eq!(
+            hex(ConfigDigest::of(b"")),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
     }
 
     #[test]

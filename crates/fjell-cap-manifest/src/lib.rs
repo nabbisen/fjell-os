@@ -28,6 +28,7 @@
 //! Host-only. This crate uses `std`. The manifest is build-tooling;
 //! Fjell services and kernel never read it at runtime.
 
+use fjell_measure_format::Digest32;
 use std::collections::BTreeSet;
 use std::fmt;
 
@@ -419,18 +420,18 @@ fn known_right(name: &str) -> bool {
 /// what `fjell-bundle-format` (RFC v0.9-004) embeds in the bundle's
 /// metadata so a swapped manifest invalidates the bundle signature.
 ///
-/// The hash function lives in `fjell-measure-format`; we re-import via
-/// a simple FNV-style fallback here to keep this crate self-contained
-/// for the alpha. v0.9.1 swaps in the real SHA-256.
+/// The hash is `fjell_measure_format::Digest32`, the SHA-256 the workspace already has (RFC-0.57-010 A1): the digest has to be
+/// one that nobody can make a second manifest collide with, because it is what the bundle signature is bound to.
+///
+/// **Why 16 bytes and not 32.** The bundle header carries `manifest_digest: [u8; 16]` and its canonical encoding writes
+/// those 16 bytes; that layout is frozen (`fjell-bundle-format/schema/service-bundle-digest-v1.frozen`), so widening it is a
+/// new schema version of the bundle format and not a change to this function. At 128 bits, finding a second manifest
+/// with a given digest costs about 2^128, and finding two manifests with the same digest about 2^64.
 pub fn manifest_digest(m: &CapManifest) -> [u8; 16] {
     let canonical = canonicalize(m);
-    let mut h: u128 = 0xCBF29CE484222325;
-    for b in canonical.bytes() {
-        h ^= b as u128;
-        h = h.wrapping_mul(0x100000001B3);
-    }
+    let full = Digest32::of(canonical.as_bytes());
     let mut out = [0u8; 16];
-    out.copy_from_slice(&h.to_le_bytes());
+    out.copy_from_slice(&full.0[..16]);
     out
 }
 
@@ -584,6 +585,19 @@ sdk_api_rev = 0
 
         a.service = "different".to_string();
         assert_ne!(manifest_digest(&a), manifest_digest(&b));
+    }
+
+    /// The expected value is what `sha256sum` prints for the canonical text, taken outside Rust:
+    /// `printf 'svc:fjell-example\nrev:1\ncaps:AuditDrain,Endpoint\nrights:AUDIT_DRAIN,RECV,SEND\nipc:v0_7::SYNC_ENVELOPE\nint:0101,0102' | sha256sum`
+    /// gives `44d30f1acfae7d519aedbe2653ff7d94860dd748b35ea3dd3757329ec449abde`; the digest is its first 16 bytes.
+    #[test]
+    fn digest_is_the_first_16_bytes_of_the_sha256_of_the_canonical_text() {
+        let m = parse_manifest(ok_input()).unwrap();
+        let expected: [u8; 16] = [
+            0x44, 0xd3, 0x0f, 0x1a, 0xcf, 0xae, 0x7d, 0x51, 0x9a, 0xed, 0xbe, 0x26, 0x53, 0xff,
+            0x7d, 0x94,
+        ];
+        assert_eq!(manifest_digest(&m), expected);
     }
 
     #[test]

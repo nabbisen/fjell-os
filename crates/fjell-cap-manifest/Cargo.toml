@@ -12,3 +12,6 @@ publish     = false
 
 [dependencies]
 fjell-semantic-v1 = { path = "../fjell-semantic-v1" }
+# The workspace's SHA-256 (RFC-0.57-010 A1): `manifest_digest` is the first 16 bytes of it. no_std. It adds `fjell-abi` to
+# this crate's tree (`fjell-canon` was there through `fjell-semantic-v1`) and no crate from outside the workspace.
+fjell-measure-format = { path = "../formats/fjell-measure-format" }

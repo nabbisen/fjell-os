@@ -10,3 +10,8 @@ publish = false
 [[bin]]
 name = "fjell-abi-snapshot"
 path = "src/main.rs"
+
+[dependencies]
+# RFC-0.57-010 A1: a signature's hash is SHA-256. The same version `fjell-repro-check` and `fjell-tools` already use; no new
+# crate enters the workspace's lockfile.
+sha2 = "0.10"

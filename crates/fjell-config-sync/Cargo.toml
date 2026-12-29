@@ -7,9 +7,9 @@ authors.workspace = true
 description = "Reference configuration-sync service for the Fjell SDK trial (RFC-v0.14-002)."
 publish     = false
 
-# Exactly ONE Fjell dependency — the SDK boundary (RFC-v0.14-002 §3).
+# The SDK boundary (RFC-v0.14-002 §3) and the workspace's SHA-256 (RFC-0.57-010 A1). RFC-v0.14-002 §3 said "exactly ONE Fjell
+# dependency", enforced by a `ci-sdk-purity` gate; no such gate exists (no `tools/fjell-sdk-purity/`), and `fjell-sdk` does not
+# re-export a digest. `fjell-measure-format` is no_std and adds no crate from outside the workspace.
 [dependencies]
-fjell-sdk = { path = "../fjell-sdk" }
-
-# Runtime flag: if this dependency is referenced outside fjell-sdk, CI
-# gate `ci-sdk-purity` will fail (tools/fjell-sdk-purity/).
+fjell-sdk            = { path = "../fjell-sdk" }
+fjell-measure-format = { path = "../formats/fjell-measure-format" }
