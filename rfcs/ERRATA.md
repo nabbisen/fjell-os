@@ -12336,7 +12336,11 @@ which is history removes the disagreement instead of detecting it, and needs no 
   (`usize::MAX`, a lease id, an epoch). `sys_ipc_call` returns the status where it documents the reply's tag. A tag that claims a capability is accepted and nothing is transferred.
 - **Consequence:** information crosses from one service to another without either deciding it. The boundary between services is what this kernel exists to hold.
 - **Why no gate caught it:** the audit asks whether a wrapper declares what the kernel *writes*. It does not ask whether a reply sets what the kernel *reads*.
-- **Status:** **OPEN**, tracked **RFC-0.57-008**.
+- **Corrected by RFC-0.57-008:** the kernel copies only the words a tag counts and writes zero in the rest, for a send, a call and a reply, so what a caller gets no longer depends on the replier's library.
+  A tag that names more than four words, claims a capability or sets a bit above 31 is refused, and a refused reply leaves the call answerable. A label is a `u16`, and values travel in words.
+  The callsite audit refuses every `ecall` in a service or library outside the functions it allows by name, however the number is written, and requires a reply to set `a1` to `a5`.
+  It reads source text: an instruction written as raw bytes would not be found.
+- **Status:** **CLOSED 2026-12-29**, tracked **RFC-0.57-008**.
 
 ## E-184 — the three-node demo cannot pass, and stopping it stops every QEMU on the machine
 
@@ -12381,6 +12385,17 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Corrected with this entry:** the two comments. The crate now has a second dependency, `fjell-measure-format`, because the SDK offers no digest. That is recorded here as a gap in the SDK. What the SDK offers is
   decided when a service from outside can run on a node, and not for one library now.
 - **Status:** **CLOSED 2026-12-29**, tracked **RFC-0.57-010**.
+
+## E-187 — `init` said the capability broker was enforcing without reading its answer
+
+- **RFC:** none
+- **Filed:** 2026-12-29, by the architect, at the first review of RFC-0.57-008.
+- **Claim:** the console line `M4: cap-broker Enforcing` means that the capability broker enforces its policy.
+- **Tree:** `init` sent `BOOTSTRAP_COMPLETE`, threw the reply away and printed the line. A refusal and a call that failed printed it too. No test profile required the line.
+- **What was true:** the broker did enforce on every recorded boot, and says so itself. Until it does, it denies every request, so a missing confirmation never opened anything. The line was right by luck.
+- **Consequence:** it is one of the lines a person reads to know that the boundary is up, and it could not have said otherwise.
+- **Corrected by RFC-0.57-008:** the broker answers with a label of its own, `BOOTSTRAP_ENFORCING`. `init` prints the line for that answer only, and otherwise `M4: cap-broker did NOT confirm Enforcing`. The `policy` profile requires the line.
+- **Status:** **CLOSED 2026-12-29**, tracked **RFC-0.57-008**.
 
 ## Summary
 
@@ -12606,7 +12621,8 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-180 **the node's display tells its operator that things were verified, and nothing verified them** — on every boot `init` publishes made-up results to the text and braille presentations: manifests verified, slot B confirmed, a stale bundle rejected, a recovery action available | RFC-0.57-007 | CLOSED |
 | E-181 **the trust report shipped with each release says the semantic catalog is empty and frozen** — §4 publishes `Total entries : 0` and version `unknown` because its reader does not match how the catalog is written | RFC-0.57-007 | CLOSED |
 | E-182 **two developer commands print made-up results and succeed** — `dev run --measure` prints a measurement written in its source, and `fleet-demo build-bundle` says PASS and builds no bundle | RFC-0.57-007 | CLOSED |
-| E-183 **a reply hands the caller registers the replier never set** — `sys_ipc_reply` leaves `a4` and `a5` to the compiler and the kernel copies them to the caller; three smaller gaps of the same kind in the call, the receive and the word count | RFC-0.57-008 | OPEN |
+| E-183 **a reply hands the caller registers the replier never set** — `sys_ipc_reply` leaves `a4` and `a5` to the compiler and the kernel copies them to the caller; three smaller gaps of the same kind in the call, the receive and the word count | RFC-0.57-008 | CLOSED |
 | E-184 **the three-node demo cannot pass, and stopping it stops every QEMU on the machine** — nothing prints its markers, and `fleet-demo down` is `pkill -f qemu-system-riscv64` | RFC-0.57-009 | CLOSED |
 | E-185 **the release signing tool signs a checksum that was never meant to resist forgery** — `sign-bundle` signs an FNV digest of the file; no release has been signed with it | RFC-0.57-010 | CLOSED |
 | E-186 **an RFC says a CI gate keeps the reference service inside the SDK, and there is no such gate** — `ci-sdk-purity` was never written, and two comments said it was there | RFC-0.57-010 | CLOSED |
+| E-187 **`init` said the capability broker was enforcing without reading its answer** — the line was printed after any call, and no profile required it | RFC-0.57-008 | CLOSED |

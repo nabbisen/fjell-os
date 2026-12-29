@@ -86,8 +86,6 @@ fn ecall0(nr: usize) -> usize {
     ecall2(nr, 0, 0, 0, 0).0
 }
 
-#[inline]
-
 /// Receive an IPC message and return all values (label, w0..w3, sender identity).
 ///
 /// Returns `Ok((label, w0, w1, w2, w3, sender))` on success. **`label` is a `u16`** (RFC-0.57-008 A3, A4): a message's tag is a
@@ -98,6 +96,7 @@ fn ecall0(nr: usize) -> usize {
 /// The 6th element packs `(sender_tid as u16) | (sender_image_id << 16)`.
 /// This allows receivers (e.g. cap-broker) to authenticate the sender without
 /// trusting message payload words.
+#[inline]
 pub fn sys_ipc_recv_msg(ep: u32) -> Result<(u16, usize, usize, usize, usize, usize), SysError> {
     let status: usize;
     let label: usize;
@@ -241,7 +240,7 @@ pub fn sys_ipc_call(ep_handle: u32, label: u16) -> Result<u16, SysError> {
     to_result(status).map(|_| label_of(reply))
 }
 
-/// Block waiting to receive on `ep_handle`; returns `(status, sender_tag)`.
+/// Block waiting to receive on `ep_handle`; returns the message's label.
 ///
 /// RFC-0.28-004 (closes E-033, widened): this used to route through `ecall2`,
 /// which declares only `a0`/`a1`. On delivery the kernel also writes `a2`-`a5`
@@ -249,8 +248,8 @@ pub fn sys_ipc_call(ep_handle: u32, label: u16) -> Result<u16, SysError> {
 /// variant that keeps them) and `a6` (RFC-055 attested sender identity,
 /// `cap/syscall.rs`'s `deliver()`) — both undeclared, `E-032`'s Bug A and Bug
 /// B in the crate that consolidates services *away* from exactly this
-/// defect. Signature and discarded values are unchanged: this call still
-/// returns only the tag, on purpose (see the governing RFC's answer document
+/// defect. The discarded values are unchanged: this call returns only the
+/// label (a `u16`, RFC-0.57-008 A3), on purpose (see the governing RFC's answer document
 /// §5(c) for whether that discard is still worth a dedicated wrapper — an
 /// open escalation, not resolved by this fix).
 pub fn sys_ipc_recv(ep_handle: u32) -> Result<u16, SysError> {

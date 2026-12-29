@@ -76,3 +76,34 @@ on constants that are `u16` now. After it, clippy's `unnecessary_cast` over the 
 **Order:** R1 alone; then R2, R3, R6 and R7 (services); then R4 and R5 (kernel and probes), with images, baseline and snapshot in the commit that changes them. Run the affected tiers between, and one full `test-all` at the tip. Do not push yet: I push when round 2 is accepted.
 
 **Stop and ask me** if a service needs to tell *refused* from *unknown request* and its protocol has no label for it.
+
+## Review, round 2 — 2026-12-29: accepted
+
+R1 to R7 are done. I read every change, and ran the gates, both test suites, `repro-check --skip-build` and the `ipc` (26 markers) and `policy` (21) tiers. K1 now turns both reply probes RED. **E-183 is closed.** `init`'s unread answer is **E-187**, filed and closed.
+
+Reporting `R3c`, a mutation that stayed GREEN, and then moving the decision to where a test can reach it, is how this should go.
+
+**Your questions**
+
+- `upgraded` may depend on `fjell-service-api`. One definition of a label is worth the dependency.
+- The names stay.
+
+**What I changed**
+
+- **The audit had one more way past it.** It skipped an `ecall` that was in no block it found. A template that comes from a macro (`asm!(t!(), …)`), and a raw string that holds a quote, both passed on the tree. Now an `ecall` that is outside every block the check can read is refused.
+  Test: `an_ecall_outside_every_readable_block_is_refused`, with the plain call as the control. The audit reads source text, so an instruction written as raw bytes is still not found; E-183 says so.
+- The comment about unknown requests stood above the reserved-bit markers. `sys_ipc_recv`'s comment still described the old return value, and an `#[inline]` was separated from its function.
+
+**F1 — a receive that failed is not a message. Do this next, before the rest of RFC-0.57-002.**
+
+You found two services that turn a failed receive into label `0`. **There are seven:** `netd`, `upgraded`, `attestd`, `verifyd`, `measuredd`, `recoveryd` and `semantic-stream`. `diagnosticsd` does it for its acknowledgement (`unwrap_or(0)`). In `semantic-stream` the made-up message also carries sender `0`, which is
+`init`'s image id, and counts as activity. No request is granted by it today, because no protocol uses label `0`. A failed receive should not be able to look like a message at all.
+
+- The receive helper returns an `Option` or a `Result`. A failure has no label, no words and no sender.
+- A serving loop answers nobody, says **once** on the console that its receive failed and with which error, yields, and tries again. Today such a service spins in silence, and nobody can see that it is deaf.
+- A client that waits for one answer (`upgraded`, `diagnosticsd`) treats it as *no answer*, which is not the same as a wrong answer.
+- Search for the pattern again yourself, in the services and the drivers, and list what you find: my list comes from one `grep`.
+- Show it for one service on the running kernel, with a mutation that takes its endpoint away.
+- Images, baseline and snapshot in the commit that changes them; the affected tiers, then one `test-all` at the tip.
+
+**Then** RFC-0.57-002: the rest of round 2b, and round 3 (§13 of `rfcs/handoffs/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism/implementation-handoff.md`). F1 can be its own short request.

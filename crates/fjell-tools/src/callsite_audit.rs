@@ -614,7 +614,20 @@ fn judge_ecall_blocks(path_s: &str, stripped: &str, allowed_fns: &[&str]) -> Vec
         .filter_map(|f| find_function_body_span(stripped, f).map(|(s, e)| (*f, s, e)))
         .collect();
     let mut violations = Vec::new();
-    for (start, end) in find_asm_block_spans(stripped) {
+    let spans = find_asm_block_spans(stripped);
+    // The other half of the rule: an `ecall` in the code that is in no block found above. A template can come from a macro
+    // (`asm!(t!(), …)` with `"ecall"` in `t!`), and a block whose end is misread is not found at all; both passed this check until the
+    // review of round 2 tried them. Whatever the reason, an `ecall` this check cannot place is refused, not skipped.
+    for (at, _) in stripped.to_ascii_lowercase().match_indices("ecall") {
+        if !spans.iter().any(|(s, e)| at >= *s && at < *e) {
+            violations.push(format!(
+                "{path_s}:{}: `ecall` outside any asm! block this check can read — call the fjell-syscall wrapper; if this is a \
+                 template or a block with an unusual string, write it as a plain asm! block in a function on the allowlist",
+                1 + stripped[..at].matches('\n').count()
+            ));
+        }
+    }
+    for (start, end) in spans {
         let block = &stripped[start..end];
         if !block.to_ascii_lowercase().contains("ecall") {
             continue;
@@ -1483,6 +1496,25 @@ mod tests {
     }
 
     // ── RFC-0.57-008 D5: a reply sets every register; the general wrapper carries no IPC syscall that writes past a0 ──────────────────────
+
+    /// An `ecall` that is in no block the check found is refused, even in a file with an allowed function: a template from a macro, a block
+    /// whose raw string holds a quote (its end is misread), and one that never closes. The control is the same call written plainly.
+    #[test]
+    fn an_ecall_outside_every_readable_block_is_refused() {
+        let plain = "fn f() { unsafe { core::arch::asm!(\"li a7, 20\", \"ecall\", inlateout(\"a0\") s => r); } }";
+        assert!(judge_ecall_blocks("x.rs", &strip_comments_only(plain), &["f"]).is_empty());
+        for src in [
+            "macro_rules! t { () => { \"ecall\" } } fn f() { unsafe { asm!(t!(), in(\"a7\") 20usize); } }",
+            "fn f() { unsafe { asm!(r#\"li a7, 20 # \" \"#, \"ecall\"); } }",
+            "fn f() { unsafe { asm!(\"li a7, 20\", \"ecall\"",
+        ] {
+            let found = judge_ecall_blocks("x.rs", &strip_comments_only(src), &["f"]);
+            assert!(
+                found.iter().any(|v| v.contains("outside any asm! block")),
+                "{src}: {found:?}"
+            );
+        }
+    }
 
     const FULL_REPLY: &str = "fn reply() { unsafe { core::arch::asm!(\"li a7, 23\", \"ecall\", inlateout(\"a0\") 0usize => _, in(\"a1\") t, in(\"a2\") w0, in(\"a3\") w1, in(\"a4\") w2, in(\"a5\") w3, lateout(\"a7\") _); } }";
 

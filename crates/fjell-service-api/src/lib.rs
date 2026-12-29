@@ -1339,8 +1339,7 @@ pub mod negative_markers {
     /// A tag claiming a capability was refused `MsgTooLong` on a send and on a call (criterion 9; the reply's is `IPC_REPLY_CLAIMING_CAP_REFUSED`).
     pub const IPC_CAP_CLAIM_REFUSED_SEND: &str = "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:SEND:PASS";
     pub const IPC_CAP_CLAIM_REFUSED_CALL: &str = "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:CALL:PASS";
-    /// A request no protocol names is answered `REFUSED` -- by `fjell-cap-broker` and by `sample-service` -- and not with label `0`, which a service
-    /// also used for *ok* (RFC-0.57-008 R2).
+    /// A tag setting a reserved bit (32-63) was refused `MsgTooLong` on a send and on a call (RFC-0.57-008 R5).
     pub const IPC_RESERVED_BITS_REFUSED_SEND: &str =
         "NEG:IPC:TAG_WITH_RESERVED_BITS_REFUSED:SEND:PASS";
     pub const IPC_RESERVED_BITS_REFUSED_CALL: &str =
@@ -1350,6 +1349,7 @@ pub mod negative_markers {
         "NEG:IPC:REPLY_WITH_RESERVED_BITS_REFUSED:PASS";
     pub const IPC_REPLY_AFTER_RESERVED_BITS_REACHES_CALLER: &str =
         "NEG:IPC:REPLY_AFTER_RESERVED_BITS_REACHES_CALLER:PASS";
+    /// A request no protocol names is answered `REFUSED` -- by `fjell-cap-broker` and by `sample-service` -- not label `0`, which also meant *ok* (RFC-0.57-008 R2).
     pub const IPC_UNKNOWN_REQUEST_REFUSED_CAP_BROKER: &str =
         "NEG:IPC:UNKNOWN_REQUEST_REFUSED:CAP_BROKER:PASS";
     pub const IPC_UNKNOWN_REQUEST_REFUSED_SAMPLE_SERVICE: &str =

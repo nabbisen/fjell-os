@@ -78,3 +78,10 @@ four also leave `a5` unset. This matters more under A1: a hand-written reply tha
 9. A tag claiming one capability is refused on send, call and reply.
 10. No label is built from a value anywhere in the tree. The request lists each place that did and where the value travels now.
 11. Every changed item of the public interface is in the ABI snapshot, in the commit that changes it.
+
+**Added at the review, 2026-12-29**
+
+12. A tag with any of bits 32 to 63 set is refused with `MsgTooLong` on a send, a call and a reply. They are reserved: if one is ever given a meaning, no program that sets it by accident may already exist.
+13. No service answers with a bare label `0`. A request it does not know is refused, a success has a named label, and a call that failed is not a label at all.
+
+Noted at the review: **E-187**, `init` printed that the capability broker was enforcing without reading its answer. Found and closed here.
