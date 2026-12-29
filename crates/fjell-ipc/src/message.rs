@@ -72,16 +72,20 @@ impl MessageTag {
 mod tests {
     use super::*;
 
-    const DIRTY: [u64; IPC_WORDS] = [0xD1, 0xD2, 0xD3, 0xD4];
+    /// Distinct, non-zero, and as many as a message can carry -- so a limit that grows does not stop this compiling: it makes a test fail.
+    fn dirty() -> [u64; IPC_WORDS] {
+        core::array::from_fn(|i| 0xD1 + i as u64)
+    }
 
     /// **A word that was not sent is zero** (RFC-0.57-008 D3, A1; criterion 3). The kernel writes what this returns into every word
     /// register of the receiver, so the registers it did not fill hold nothing the receiver or the replier left there.
     #[test]
     fn a_word_that_was_not_sent_arrives_as_zero() {
         for n in 0..=IPC_WORDS as u8 {
-            let got = MessageTag::new(7, n, 0).delivered(&DIRTY);
+            let dirty = dirty();
+            let got = MessageTag::new(7, n, 0).delivered(&dirty);
             for (i, w) in got.iter().enumerate() {
-                let want = if i < n as usize { DIRTY[i] } else { 0 };
+                let want = if i < n as usize { dirty[i] } else { 0 };
                 assert_eq!(*w, want, "count {n}, word {i}");
             }
         }
