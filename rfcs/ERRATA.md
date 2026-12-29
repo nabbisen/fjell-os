@@ -12366,7 +12366,21 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Not reached:** no archive has been signed with the real key (row `12b` of the release checklist), and no release carries a `.sig` file. Tags are signed by git and are not affected.
 - **Consequence:** had the step been performed, a different archive built to match could have passed as ours.
 - **Why no gate caught it:** the reproducible-build gate moved from FNV to SHA-256 in RFC-v0.16-005. Nobody asked where else FNV was used.
-- **Status:** **OPEN**, tracked **RFC-0.57-010**.
+- **Corrected by RFC-0.57-010:** the signature covers the file's SHA-256 (schema 2, domain `FJELL-BUNDLE-SIG-V2`), and the key's id is made with SHA-256. The verifier checks every field it reads and prints
+  the digest and the key id. A schema 1 file is refused by name. A key file whose public key does not belong to its secret key cannot sign. The other FNV digests (`manifest_digest`, `ConfigDigest`, the ABI
+  snapshot) are SHA-256 too.
+- **Status:** **CLOSED 2026-12-29**, tracked **RFC-0.57-010**.
+
+## E-186 — an RFC says a CI gate keeps the reference service inside the SDK, and there is no such gate
+
+- **RFC:** RFC-v0.14-002
+- **Filed:** 2026-12-29, by the architect. **The implementation model found it** while doing RFC-0.57-010.
+- **Claim:** `fjell-config-sync` depends on `fjell-sdk` and on nothing else of ours, and the CI lint `ci-sdk-purity` enforces it.
+- **Tree:** no such lint was ever written. Two comments in the crate said that it was there.
+- **Consequence:** small. The claim about the dependency was true until 0.57, by care and not by a check.
+- **Corrected with this entry:** the two comments. The crate now has a second dependency, `fjell-measure-format`, because the SDK offers no digest. That is recorded here as a gap in the SDK. What the SDK offers is
+  decided when a service from outside can run on a node, and not for one library now.
+- **Status:** **CLOSED 2026-12-29**, tracked **RFC-0.57-010**.
 
 ## Summary
 
@@ -12594,4 +12608,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-182 **two developer commands print made-up results and succeed** — `dev run --measure` prints a measurement written in its source, and `fleet-demo build-bundle` says PASS and builds no bundle | RFC-0.57-007 | CLOSED |
 | E-183 **a reply hands the caller registers the replier never set** — `sys_ipc_reply` leaves `a4` and `a5` to the compiler and the kernel copies them to the caller; three smaller gaps of the same kind in the call, the receive and the word count | RFC-0.57-008 | OPEN |
 | E-184 **the three-node demo cannot pass, and stopping it stops every QEMU on the machine** — nothing prints its markers, and `fleet-demo down` is `pkill -f qemu-system-riscv64` | RFC-0.57-009 | CLOSED |
-| E-185 **the release signing tool signs a checksum that was never meant to resist forgery** — `sign-bundle` signs an FNV digest of the file; no release has been signed with it | RFC-0.57-010 | OPEN |
+| E-185 **the release signing tool signs a checksum that was never meant to resist forgery** — `sign-bundle` signs an FNV digest of the file; no release has been signed with it | RFC-0.57-010 | CLOSED |
+| E-186 **an RFC says a CI gate keeps the reference service inside the SDK, and there is no such gate** — `ci-sdk-purity` was never written, and two comments said it was there | RFC-0.57-010 | CLOSED |

@@ -26,3 +26,25 @@ Accepted by the owner on 2026-12-29. Read Amendment 1. **Do it after RFC-0.57-00
 - The tests that exist flip a byte of the signature and of the file. Each field in criterion 2 needs its own test, and each must fail for its own reason: assert the message.
 
 No boot path changes, so no QEMU run is needed: run the host tests, `consistency-check --all` and `abi-snapshot --verify`.
+
+## Review — 2026-12-29: accepted
+
+All seven criteria hold, and the RFC-0.57-009 follow-up is accepted with them. I compared the two ABI snapshots field by field: 666 items, nothing differs but the hash, and equal old hashes gave equal new ones.
+
+**Your questions**
+
+- **The second dependency of `fjell-config-sync` stands.** Widening the public SDK for one library is the change that is hard to take back. The gate that never existed is filed as E-186 (closed): when a document names a gate that is
+  not in the tree, that is an erratum.
+- **`manifest_digest` stays at 16 bytes.** A new bundle schema waits for the update path, when something builds a bundle.
+- **The key id has no domain string.** Right: a person can check it with `sha256sum`.
+- **The clippy findings in `sign_bundle.rs`:** leave them.
+
+**Corrected by the architect, in the review commit**
+
+- **A3 was still open by another way.** A key file stores its public key in clear beside the secret, and nothing binds the two. With another key's public key put in, `sign-bundle` signed under that key's id and exited 0. The public key is now
+  made from the secret and compared, for both formats, with a test.
+- `--pubkey` could panic on text that is not ASCII, and accepted `+a` as hex. It is refused.
+- The VisionFive page said that the project signs the release archive today, and pointed to a public key that a release publishes. Neither has happened. It says so now.
+- `v1-readiness.md`: the dev-harness and the registry are DEFERRED, as you proposed. E-185 is closed.
+
+**Next:** RFC-0.57-008.

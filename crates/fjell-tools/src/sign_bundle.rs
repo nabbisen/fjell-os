@@ -392,7 +392,24 @@ fn read_pubkey_only(path: &str) -> Result<[u8; 32], String> {
 /// Load a key file, decrypting if it is the encrypted `FJK2` format.
 /// Passphrase is resolved from `args` (`--passphrase`) or the
 /// `FJELL_KEY_PASSPHRASE` environment variable.
+///
+/// The public key is stored in clear beside the secret, and nothing in either format binds the two. A file whose public key was exchanged
+/// would sign under another key's id, so the public key is made from the secret again and must be the one in the file.
 fn load_raw_key_with_args(path: &str, args: &[String]) -> Result<([u8; 32], [u8; 32]), String> {
+    let (seed, stored) = read_key_file(path, args)?;
+    let made = ed25519_pubkey(&seed);
+    if made != stored {
+        return Err(format!(
+            "the key file is damaged or was changed: it holds public key {}, and its secret key makes {}",
+            hex(&stored),
+            hex(&made)
+        ));
+    }
+    Ok((seed, made))
+}
+
+/// The secret and the public key exactly as the file holds them, not checked against each other.
+fn read_key_file(path: &str, args: &[String]) -> Result<([u8; 32], [u8; 32]), String> {
     let bytes = fs::read(path).map_err(|e| format!("cannot read key file: {}", e))?;
 
     if crate::key_crypto::is_encrypted(&bytes) {
@@ -545,6 +562,10 @@ fn unhex32(s: &str) -> Result<[u8; 32], String> {
 }
 
 fn unhex_bytes(s: &str) -> Result<Vec<u8>, String> {
+    // Checked first: slicing below would panic inside a character that is not ASCII, and `from_str_radix` accepts a leading `+`.
+    if !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("invalid hex char".into());
+    }
     if s.len() % 2 != 0 {
         return Err("odd-length hex".into());
     }
@@ -839,6 +860,44 @@ mod tests {
         assert_eq!(cmd_sign_bundle(&base), ExitCode::SUCCESS);
         assert_eq!(std::fs::read(&out).unwrap().len(), SIGMANIFEST_LEN);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A key file whose stored public key belongs to another key: signing would succeed under that key's id. Both formats store the public
+    /// key in clear, so both are tried. The control is the same file unchanged.
+    #[test]
+    fn a_key_file_whose_public_key_is_not_its_own_is_refused() {
+        let dir = std::env::temp_dir().join(format!("fjell-key-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("k.key");
+        let args: Vec<String> = vec!["--passphrase".into(), "a test passphrase".into()];
+        let seed = seed();
+        let own = ed25519_pubkey(&seed);
+        let others = ed25519_pubkey(&self::seed());
+        let plain = |public: &[u8; 32]| [&b"FJKY"[..], &seed[..], &public[..]].concat();
+        let sealed = |public: &[u8; 32]| {
+            crate::key_crypto::encrypt_key(&seed, public, b"a test passphrase", &[1; 16], &[2; 12])
+                .unwrap()
+        };
+        for (good, changed) in [
+            (plain(&own), plain(&others)),
+            (sealed(&own), sealed(&others)),
+        ] {
+            std::fs::write(&path, &good).unwrap();
+            assert_eq!(
+                load_raw_key_with_args(path.to_str().unwrap(), &args),
+                Ok((seed, own))
+            );
+            std::fs::write(&path, &changed).unwrap();
+            let e = load_raw_key_with_args(path.to_str().unwrap(), &args).unwrap_err();
+            assert!(e.contains("damaged or was changed"), "{e}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn hex_that_is_not_hex_is_refused_and_does_not_panic() {
+        assert!(unhex32(&"+a".repeat(32)).is_err());
+        assert!(unhex32(&format!("a\u{e9}{}", "0".repeat(61))).is_err());
     }
 
     #[test]

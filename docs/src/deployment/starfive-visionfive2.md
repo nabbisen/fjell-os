@@ -106,9 +106,9 @@ or the firmware to match.
 
 ## Trust spine
 
-What the project signs today is the release archive, with `cargo xtask sign-bundle` (an Ed25519 signature over the
-archive's SHA-256). No service bundle is built or signed, so there is nothing of that kind to verify before flashing. Check
-the archive you downloaded against the public key the release publishes:
+**No release archive has been signed yet**, no release public key is published, and no service bundle is built or signed. Today
+there is nothing to verify a download with before flashing. The release checklist signs the archive from `1.0.0` on, with
+`cargo xtask sign-bundle` (an Ed25519 signature over the archive's SHA-256). A signed release is then checked like this:
 
 ```bash
 cargo xtask verify-bundle-sig \

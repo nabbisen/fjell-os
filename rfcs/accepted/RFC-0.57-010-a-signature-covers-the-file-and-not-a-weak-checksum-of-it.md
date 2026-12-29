@@ -52,3 +52,5 @@ case D6 is about. `fjell-config-sync` calls its value *"a content hash"* and use
 
 6. A signature that names another key's id is refused, although the signature itself is good. So are an unknown schema and a reserved byte that is not zero.
 7. No FNV digest remains in `crates/` or `tools/`, apart from the text in `fjell-repro-check` that refuses an old baseline.
+
+**Noted at the review, 2026-12-29:** A1 gave `fjell-config-sync` a second dependency, and with that it was found that the CI gate RFC-v0.14-002 names for this was never written. Filed as **E-186**, closed.

@@ -47,7 +47,7 @@ the distinction is written here rather than left to the tool.*
 | Anti-rollback metadata | RFC v0.3-003 | **DONE** (v0.3.0) |
 | Attestation profile v2 | RFC v0.3-004 | **DONE** (v0.3.0) — the *profile* is implemented, and since **0.40.0** the record it produces says only what is true (**RFC-0.40-001**, closes **E-094**, limitations row 13): the three `*_verified` flags read **false**, the digests nothing computes are written as zero behind an availability byte the encoder zeroes rather than trusting the caller, and `attestd` holds a `CALL`-only capability to `measuredd`, so the measurement section is the chain's real head or says it is unavailable. **Truthful, not complete**: the kernel's own image is unmeasured, nothing verifies a release, a rootfs or a policy bundle, and since 0.57 the chain no longer records that something did (**E-095**, closed by RFC-0.57-007), every claim it cannot compute now carries an availability byte and is written zero by the encoder (**E-101**, closed 2026-10-31 by RFC-0.41-003, `SCHEMA_VERSION` 4), and the signature is the development provider's keyed SHA-256 rather than a hardware root |
 | Real Ed25519 signature backend | RFC-v0.11-002 | **DONE** (v0.11.0) |
-| Bundle signing pipeline | RFC-v0.11-003 | **DONE** (v0.11.0) |
+| Bundle signing pipeline | RFC-v0.11-003 | **DONE** (v0.11.0; it signed an FNV checksum until 0.57, when RFC-0.57-010 made it SHA-256, E-185). No release has been signed with it |
 | Key rotation and revocation records | RFC-v0.11-004 | **DONE** (v0.11.0) |
 | Replay cache and attestation freshness | RFC-v0.11-005 | **DONE** (v0.11.0) |
 
@@ -97,10 +97,10 @@ the distinction is written here rather than left to the tool.*
 | `fjell-sdk` published | RFC v0.9-001 | **DONE** (v0.9.0) |
 | CapManifest format | RFC v0.9-002 | **DONE** (v0.9.0) |
 | Bundle format | RFC v0.9-004 | **DONE** (v0.9.0) |
-| Dev-harness | RFC v0.9-005 | **DONE** (v0.9.0) |
+| Dev-harness | RFC v0.9-005 | **DEFERRED** (this row said DONE from v0.9.0 until 0.57). It started QEMU for one service, but no step ever put that service in the image. RFC-0.57-009 removed it. `cargo xtask dev run` boots the whole node |
 | Typed catalog structs + cookbook | RFC-v0.14-003 | **DONE** (v0.14.0) |
 | First external service (reference) | RFC-v0.14-002 | **DONE** (v0.14.0) |
-| Bundle publishing flow + registry | RFC-v0.14-004 | **DONE** (v0.14.0) |
+| Bundle publishing flow + registry | RFC-v0.14-004 | **DEFERRED** (this row said DONE from v0.14.0 until 0.57). Nothing builds a bundle, and `install` installed nothing. RFC-0.57-009 and RFC-0.57-010 removed both commands. A registry returns with the update path, step 4 of the forward plan in `ROADMAP.md` |
 | Developer mode tooling | RFC-v0.14-005 | **DONE** (v0.14.0) |
 
 ## Dimension 8 — Governance and Process
@@ -123,16 +123,16 @@ the distinction is written here rather than left to the tool.*
 
 | Status | Count |
 |--------|-------|
-| DONE | 55 |
+| DONE | 53 |
 | IN PROGRESS | 2 |
-| DEFERRED | 4 |
+| DEFERRED | 6 |
 | OPEN | 0 |
 
 *Zero OPEN cells. Two IN PROGRESS rows — RFC-0.33-002 D9's remaining inclusion rows,
 an input path decided and this limitations section kept true — both `→ v1.x`.*
 
-> **Changed 2026-12-29, between releases.** The fleet demo row moved from DONE to DEFERRED (E-184), so this
-> table counts **DONE 55 / IN PROGRESS 2 / DEFERRED 4 / OPEN 0**. The 0.56.0 record says 56 and 3, and is not changed.
+> **Changed 2026-12-29, between releases.** Three rows moved from DONE to DEFERRED: the fleet demo (E-184), the
+> dev-harness, and the registry. This table counts **DONE 53 / IN PROGRESS 2 / DEFERRED 6 / OPEN 0**. The 0.56.0 record says 56 and 3, and is not changed.
 >
 > **Corrected 2026-10-13, at 0.34's scoping.** This summary disagreed with its own
 > rows in three ways: it was headed *"at v0.9.4"*, it said **DONE 42** where
