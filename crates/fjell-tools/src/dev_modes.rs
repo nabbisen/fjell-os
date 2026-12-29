@@ -120,8 +120,7 @@ fn run_gdb_mode(svc: &str) -> ExitCode {
         "[dev] --gdb: launching QEMU with gdbserver on port {}",
         GDB_PORT
     );
-    println!("[dev] (requires kernel built with `dev-symbols` feature)");
-    println!("[dev] service: {}", svc);
+    println!("[dev] service argument (not used by this mode): {}", svc);
     println!();
 
     let gdb_binary = find_gdb_binary();
@@ -157,10 +156,6 @@ fn run_gdb_mode(svc: &str) -> ExitCode {
             println!("[dev]       -ex 'target remote :{}'  \\", GDB_PORT);
             println!("[dev]       -ex 'set architecture riscv:rv64' \\");
             println!("[dev]       {}", KERNEL);
-            println!();
-            println!("[dev] Useful breakpoints (see docs/dev/breakpoints.gdb):");
-            println!("[dev]   break fjell_kernel::init::run");
-            println!("[dev]   break fjell_kernel::service_manager::ready");
             println!();
             println!("[dev] Press Enter to terminate QEMU …");
             let _ = std::io::stdin().read_line(&mut String::new());
@@ -236,6 +231,12 @@ mod tests {
             "PLATFORM.PROFILES_READY",
             "a3b4c5d6e7f80910",
             "measurement #1",
+            // Hints `--gdb` used to print that name things the tree does not have: no `dev-symbols` feature, no `docs/dev/breakpoints.gdb`,
+            // no `fjell_kernel::init::run` or `service_manager::ready` function.
+            "dev-symbols",
+            "breakpoints.gdb",
+            "fjell_kernel::init::run",
+            "service_manager::ready",
         ] {
             assert!(!code.contains(invented), "{invented}");
         }
