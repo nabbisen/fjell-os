@@ -1,6 +1,6 @@
 //! RFC-0.57-009 D5/A5: **no tool of this repository stops a process it did not start, and none finds a process by name.**
 //!
-//! `fleet-demo down` ran `pkill -f qemu-system-riscv64`, which stops every QEMU on the machine -- the owner's virtual machines
+//! the three-node demo's `down` command ran `pkill -f qemu-system-riscv64`, which stops every QEMU on the machine -- the owner's virtual machines
 //! included. The rule that replaced it is that a tool stops what it started, by the handle it got when it started it, and nothing in
 //! `crates/`, `tools/`, `scripts/`, `xtask/` or `.github/` looks a process up by name. This is the check that holds the rule.
 //!
