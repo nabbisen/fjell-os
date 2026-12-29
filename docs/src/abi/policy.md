@@ -9,9 +9,8 @@ RFC-v0.10-002 has the full policy.
 
 Before v1.0 the RFC requires that a breaking change carry a CHANGELOG `### Breaking` entry and an ABI snapshot update. **Only the second has a check.** No check reads the CHANGELOG for it, and `CHANGELOG.md` has no `### Breaking` heading in any release.
 
-Gate: `cargo xtask abi-snapshot --verify`. It is run by `cargo xtask release-rehearsal` and is a line of the
-[release checklist](../releasing/release-checklist.md); **neither `test-all` nor CI runs it**, so an addition to a stable crate fails it until someone
-runs `--generate`.
+Gate: `cargo xtask abi-snapshot --verify`. CI runs it on every push (job `gates`), and `cargo xtask release-rehearsal` runs it at a release.
+`test-all` does not. An addition to a stable crate fails it until the line that makes the addition runs `--generate`.
 
 ## ABI snapshot gate — scope and limits (RFC-v0.16-005, H-03)
 

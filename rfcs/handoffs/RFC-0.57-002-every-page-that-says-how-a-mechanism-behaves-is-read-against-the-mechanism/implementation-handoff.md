@@ -199,3 +199,25 @@ evidence row for each page says what it was compared with. Hand over after any o
 - `tutorials/three-node-fleet.md` promises *"the complete Fjell fleet flow: build, enrol, deploy bundle, measure"*. Compare each step with what `fleet_demo.rs` does.
 - `dev/modes.md` was rewritten under RFC-0.57-007. Read and stamp it like any other page.
 - The column *v0.1.x testable* in `internals/negative-tests.md` answers a question that nobody asks now.
+
+## §13 Round 2b, first part: accepted
+
+`5637691..98b8de2`. This is the reading the RFC asked for: you ran the commands a page shows and searched for the lines it promises. Two of your findings are faults in code and
+have their own errata, E-183 (your F3) and E-184 (your F1). **Do not fix them in this RFC**; each has a proposed RFC that waits for the owner.
+
+**What I changed, so that you know your tree**
+
+- **CI now runs `consistency-check --all` and `abi-snapshot --verify` on every push** (job `gates`). It ran neither. Your finding about the snapshot led there.
+- `abi/ipc-register-layout.md`: `sys_ipc_recv` and `sys_ipc_try_recv` return the packed tag, not the label. Only `sys_ipc_recv_msg` masks it. **The lesson:** for a wrapper, compare the page with what the wrapper
+  *returns*, as well as with what the kernel writes.
+- `fjell-sdk`'s comment about a semver gate that does not exist is corrected, and the page's sentence about it is gone.
+
+**Rulings**
+
+- **F2** (`sys_debug_write` needs no capability): already recorded for the owner under invariant I1. The page is right as it is.
+- **F4:** leave the pages as you wrote them. The snapshot is the check. The changelog rule belongs to a frozen interface, which we do not have.
+- **F5, F7, F8:** agreed.
+- **F6:** `claim-bearing` is right, because a check reads its error table.
+- **The snapshot command in `test-all`:** no. CI and the release rehearsal are enough.
+
+**Next: `internals/` and `architecture/`**, then `security/` and `releasing/`. `internals/trap-syscall.md` is still unread, as you say. `tutorials/three-node-fleet.md` may be removed by RFC-0.57-009; spend no more time on it.

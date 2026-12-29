@@ -599,7 +599,12 @@ is in progress.** It carries two open errata, E-178 and E-179. Gate 7 refuses th
 
 ---
 
-## Proposed (proposed/) — 0 RFCs
+## Proposed (proposed/) — 2 RFCs
+
+| RFC | Title | Milestone |
+|-----|-------|-----------|
+| 0.57-008 | [A message carries what was sent and nothing else](./proposed/RFC-0.57-008-a-message-carries-what-was-sent-and-nothing-else.md) — a reply stops handing the replier's leftover registers to the caller; closes E-183 | 0.57 |
+| 0.57-009 | [A demo that cannot pass is not kept](./proposed/RFC-0.57-009-a-demo-that-cannot-pass-is-not-kept.md) — `fleet-demo` is retired until nodes can reach each other, and `install` and `dev run --trace` say and do what they are named for; closes E-184 | 0.57 |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 

@@ -77,29 +77,29 @@ recv:  a0 = status, a1 = reply_label, a2..a5 = reply words
 
 The wrapper returns `reply_label & 0xFFFF`.
 
-### `sys_ipc_recv(ep_handle) → Result<label, SysError>`
+### `sys_ipc_recv(ep_handle) → Result<packed_tag, SysError>`
 
-Block on `ep_handle`. Returns the message label.
+Block on `ep_handle`. Returns `a1` as the kernel wrote it: **the packed tag, not the label alone.** Mask it with `0xFFFF` if the sender may have sent words.
 
 ```
 send:  a0 = ep_handle, a7 = IpcRecv
-recv:  a0 = status, a1 = label
+recv:  a0 = status, a1 = packed tag
 ```
 
 ### `sys_ipc_recv_msg(ep_handle) → Result<(label, w0, w1, w2, w3, identity), SysError>`
 
-Block on `ep_handle`. Returns label + all four words + kernel-attested identity.
+Block on `ep_handle`. Returns label (the wrapper masks the tag) + all four words + kernel-attested identity.
 
 ```
 send:  a0 = ep_handle, a7 = IpcRecv
-recv:  a0 = status, a1 = label, a2 = w0, a3 = w1, a4 = w2, a5 = w3, a6 = identity
+recv:  a0 = status, a1 = packed tag, a2 = w0, a3 = w1, a4 = w2, a5 = w3, a6 = identity
 ```
 
 ### `sys_ipc_reply(reply_tag) → Result<(), SysError>`
 
 Reply to the pending reply edge. Non-blocking. **The kernel copies the replier's `a2`..`a5` into the caller's frame unconditionally**, as the reply's
 four words, whether or not the replier set them. `sys_ipc_reply` sets `a2` and `a3` to zero and leaves `a4` and `a5` to the compiler, so it is a reply for
-a caller that reads only the label. A reply that carries words uses `sys_ipc_reply4(reply_tag, [w0, w1, w2, w3])`.
+a caller that reads only the label. **Those two registers still reach the caller, holding whatever the replier had in them (E-183).** A reply that carries words uses `sys_ipc_reply4(reply_tag, [w0, w1, w2, w3])`.
 
 ```
 send:  a0 = 0 (unused), a1 = reply_tag, a2..a5 = reply words (reply4), a7 = IpcReply
@@ -131,7 +131,7 @@ recv:  a0 = status
 
 `sys_ipc_send_words(ep, tag, w0, w1)` sends the same way with two words (`tag | (2 << 16)` in a1, the words in a2 and a3).
 
-### `sys_ipc_try_recv(ep_handle) → Result<label, SysError>`
+### `sys_ipc_try_recv(ep_handle) → Result<packed_tag, SysError>`
 
 The non-blocking receive: it takes a message if a sender is waiting, with the delivery above, and otherwise returns `WouldBlock` at once.
 

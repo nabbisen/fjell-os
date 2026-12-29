@@ -94,6 +94,7 @@ the table does not make for you.
 | `ci-check` | can be local | `cargo check` over a **hand-written `-p` list** in `ci.yml` (22 crates, three of them bare-metal crates checked for the host). A gate must *derive* that list, not copy it -- Gate 1 once held a second copy of its command and went red alone (0.45.0 cut) -- so folding it in is a design change, not a line. 0.4 s warm |
 | `ci-cross-check` | by hand, local | `cargo xtask build` (exit criterion 2) builds the same kernel and services for `riscv64gc-unknown-none-elf` |
 | `ci-test-lib` | tier | `01-host-lib` (also `Gate 1`) |
+| `ci-gates` | gate | `Gate 12` (`consistency-check --all`) and `Gate 4` (`abi-snapshot --verify`), on every push since 0.57 |
 | `ci-cross-check-services` | by hand, local | `cargo xtask build` (exit criterion 2) |
 | `ci-docs` | gate | `Gate 14` (`cd docs && mdbook build`) |
 | `ci-dependency-advisories` | criterion 9 | reads the network and a database no more than 7 days old; exit criterion 11 |

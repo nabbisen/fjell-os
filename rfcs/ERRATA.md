@@ -12320,6 +12320,36 @@ which is history removes the disagreement instead of detecting it, and needs no 
   nothing (`5d6a07e`).
 - **Status:** **CLOSED 2026-12-29**, tracked **RFC-0.57-007**.
 
+## E-183 — a reply hands the caller registers the replier never set
+
+- **RFC:** none
+- **Filed:** 2026-12-29, by the architect. **The implementation model found it** while reading `abi/ipc-register-layout.md` for RFC-0.57-002, and reported it as F3.
+- **Claim:** a message carries the words its sender sent. The page said *"Unset words are 0"*.
+- **Tree:** `sys_ipc_reply` in `fjell-syscall` sets `a2` and `a3` to zero and says nothing of `a4` and `a5`. The kernel copies all four into the caller. The caller therefore
+  receives two registers of the replying service's own state.
+- **Seen in a shipped image:** in `fjell-cap-broker` at `0x40678`, the reply that denies a request leaves in `a4` and `a5` the end address of the message it had just printed.
+  That value is a constant and harms nothing. Which value is left there is the compiler's choice at each of the 46 call sites, and nobody chose it.
+- **Three more of the same kind.** (1) `sys_ipc_call` uses a general wrapper that does not tell the compiler the kernel overwrites `a2` to `a5`, so a value the compiler kept there would
+  be silently replaced. The source says that this call is *"structurally exempt"*, and the callsite audit skips it for that reason; the reason is wrong. (2) A receive does not write the words that were not sent, so
+  a receiver that reads one reads its own old register. (3) A tag that names five to eight words is accepted, and four arrive.
+- **Consequence:** information crosses from one service to another without either deciding it. The boundary between services is what this kernel exists to hold.
+- **Why no gate caught it:** the audit asks whether a wrapper declares what the kernel *writes*. It does not ask whether a reply sets what the kernel *reads*.
+- **Status:** **OPEN**, tracked **RFC-0.57-008**.
+
+## E-184 — the three-node demo cannot pass, and stopping it stops every QEMU on the machine
+
+- **RFC:** RFC-v0.10-005
+- **Filed:** 2026-12-29, by the architect. **The implementation model found it** while reading `tutorials/three-node-fleet.md` for RFC-0.57-002, and reported it as F1.
+- **Claim:** `cargo xtask fleet-demo deploy` builds, enrols, deploys, measures and prints four pass markers.
+- **Tree:** nothing prints the markers. The nodes have no disk and no link, and the role is not passed to them. `verify` fails on every run. `down`, which `deploy` also runs, is
+  `pkill -f qemu-system-riscv64`: **it stops every such virtual machine on the computer**, whoever started it, and reports that it stopped three.
+- **Two more commands lean on it.** `cargo xtask install` finds a file, prints its checksum, installs nothing and says `install: PASS (deploy via cargo xtask fleet-demo deploy for live install)`.
+  `cargo xtask dev run --trace` boots without a disk and waits for a line that such a boot never prints.
+- **Consequence:** a person who follows a tutorial can lose work in an unrelated virtual machine.
+- **Why no gate caught it:** the profile says that no gate runs it, and E-135 waived its missing record for that reason.
+- **Corrected with this entry:** the tutorial and the two READMEs say what the demo does and warn about `down`. **Still to do, in RFC-0.57-009:** the commands.
+- **Status:** **OPEN**, tracked **RFC-0.57-009**.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12544,3 +12574,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-180 **the node's display tells its operator that things were verified, and nothing verified them** — on every boot `init` publishes made-up results to the text and braille presentations: manifests verified, slot B confirmed, a stale bundle rejected, a recovery action available | RFC-0.57-007 | CLOSED |
 | E-181 **the trust report shipped with each release says the semantic catalog is empty and frozen** — §4 publishes `Total entries : 0` and version `unknown` because its reader does not match how the catalog is written | RFC-0.57-007 | CLOSED |
 | E-182 **two developer commands print made-up results and succeed** — `dev run --measure` prints a measurement written in its source, and `fleet-demo build-bundle` says PASS and builds no bundle | RFC-0.57-007 | CLOSED |
+| E-183 **a reply hands the caller registers the replier never set** — `sys_ipc_reply` leaves `a4` and `a5` to the compiler and the kernel copies them to the caller; three smaller gaps of the same kind in the call, the receive and the word count | RFC-0.57-008 | OPEN |
+| E-184 **the three-node demo cannot pass, and stopping it stops every QEMU on the machine** — nothing prints its markers, and `fleet-demo down` is `pkill -f qemu-system-riscv64` | RFC-0.57-009 | OPEN |

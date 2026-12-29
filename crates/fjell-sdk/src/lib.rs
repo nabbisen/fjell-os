@@ -28,9 +28,9 @@
 
 /// Stability-tier markers used to annotate the SDK surface.
 ///
-/// These are zero-sized types whose only purpose is documentation and
-/// (in future) automated semver enforcement. The CI semver-gate
-/// inspects which tier a removed export carried before refusing a PR.
+/// These are zero-sized types whose only purpose is documentation. Nothing
+/// reads them: the ABI snapshot gate refuses a removed or changed export
+/// whatever its tier.
 pub mod tier {
     /// Stable: covered by semver. Removal or signature change requires
     /// a major-version bump and a deprecation cycle.
