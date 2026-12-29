@@ -138,7 +138,7 @@ pub mod boot_state {
                 on_trial: true,
             });
             assert!(decode(BOOT_STATE_REPLY, ok).is_some());
-            assert_eq!(decode(usize::MAX, ok), None, "the refusal label");
+            assert_eq!(decode(super::super::tags::REFUSED, ok), None, "the refusal label");
             assert_eq!(decode(0, ok), None);
             assert_eq!(
                 decode(BOOT_STATE_REPLY, [3, 0, 0, 0]),
@@ -166,6 +166,13 @@ pub mod tags {
     pub const CAP_REQUEST: usize = 0x020;
     pub const CAP_GRANTED: usize = 0x021;
     pub const CAP_DENIED: usize = 0x022;
+    /// `fjell-cap-broker` carried out a `CAP_REVOKE`: **word 0 is the lease's new epoch** (RFC-0.57-008 A3; it used to be the reply's label).
+    pub const CAP_REVOKED: usize = 0x024;
+    /// The one label a service answers with to say *I refused this*, when no more specific label of its protocol says it (RFC-0.57-008 A3).
+    /// It used to be `usize::MAX`, which is not a label. Nothing else uses `0xFFFF`: a caller that wants to know whether it was refused compares
+    /// the label with this, and a caller that wants to know whether it succeeded compares it with the label of the success it expects, never with
+    /// "not this".
+    pub const REFUSED: usize = 0xFFFF;
     pub const AUDIT_EVENT: usize = 0x030;
     pub const AUDIT_DRAIN_READY: usize = 0x031;
     pub const SM_START_SERVICE: usize = 0x040;
@@ -193,7 +200,7 @@ pub mod tags {
     // nothing ever sent. A reporter reports; `bootctl` decides. The numbers are
     // left unused, not reassigned.
     /// A question with no payload: what slot is the boot running, and has `bootctl` decided it is good? Answered by [`BOOT_STATE_REPLY`] with the
-    /// answer **in the words** (see [`super::boot_state`]), or refused (`usize::MAX`) when `bootctl` has no block to answer from.
+    /// answer **in the words** (see [`super::boot_state`]), or refused ([`REFUSED`]) when `bootctl` has no block to answer from.
     pub const BOOT_PENDING_QUERY: usize = 0x070;
     /// The answer to [`BOOT_PENDING_QUERY`]. Its label is this tag and nothing else: the state used to ride in the label's high bits, which no caller
     /// could read (RFC-0.57-007 D3).
@@ -225,7 +232,7 @@ pub mod tags {
     pub const BOOT_PROBE_ACTIVE_SLOT_WRITE: usize = 0x076;
     /// Reply: the probe got exactly the `ActiveSlot` refusal it exists to
     /// demonstrate. Any other outcome (success, or a different error) is a
-    /// generic refuse (`usize::MAX`), not this tag — this is a check, not a
+    /// generic refuse ([`REFUSED`]), not this tag — this is a check, not a
     /// status word.
     pub const BOOT_ACTIVE_SLOT_WRITE_REJECTED: usize = 0x077;
     /// RFC-0.51-001 D9/D11: `service-manager` tells `bootctl` that it **restarted** a required service. Sent **beside** the health verdict, never

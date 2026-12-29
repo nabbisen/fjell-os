@@ -49,7 +49,7 @@
 //!
 //! CAP_REVOKE (label=0x023): w0 = lease id. Honoured only for a lease in the broker's own
 //!   delegation table, and only at the request of that record's grantee or of `init`
-//!   (RFC-0.45-002 R7). Reply: the lease's new epoch, or usize::MAX if refused.
+//!   (RFC-0.45-002 R7). Reply: `CAP_REVOKED` with the lease's new epoch in word 0, or `REFUSED`.
 //!
 //! BOOTSTRAP_COMPLETE (label=0x100):
 //!   no payload
@@ -704,7 +704,7 @@ pub extern "C" fn service_main() -> ! {
                         let sender_image_id = fjell_syscall::ipc_sender_image_id(sender_identity);
                         if sender_image_id != 0 {
                             // init has ImageId(0)
-                            let _ = sys_ipc_reply(usize::MAX);
+                            let _ = sys_ipc_reply(tags::REFUSED);
                             continue;
                         }
                         state = BrokerState::Enforcing;
@@ -712,7 +712,7 @@ pub extern "C" fn service_main() -> ! {
                         let _ = sys_ipc_reply(0); // ok
                     } else {
                         // Already enforcing — reject.
-                        let _ = sys_ipc_reply(usize::MAX);
+                        let _ = sys_ipc_reply(tags::REFUSED);
                     }
                     continue;
                 }
@@ -870,17 +870,17 @@ pub extern "C" fn service_main() -> ! {
                         sys_debug_writeln(
                             "cap-broker: CAP_REVOKE refused (not the grantee, or not a granted lease)",
                         );
-                        let _ = sys_ipc_reply(usize::MAX);
+                        let _ = sys_ipc_reply(tags::REFUSED);
                         continue;
                     }
                     match sys_lease_revoke(LEASE_ADMIN_CAP.0, LeaseId(lid)) {
                         Ok(new_epoch) => {
                             // Cascade: remove delegation records for this lease.
                             tree.revoke_lease(lid);
-                            let _ = sys_ipc_reply(new_epoch.0 as usize);
+                            let _ = sys_ipc_reply4(tags::CAP_REVOKED, [new_epoch.0 as usize, 0, 0, 0]);
                         }
                         Err(_) => {
-                            let _ = sys_ipc_reply(usize::MAX);
+                            let _ = sys_ipc_reply(tags::REFUSED);
                         }
                     }
                     continue;

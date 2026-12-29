@@ -7,7 +7,7 @@
 //! 2. sample-service **creates a lease** (RFC-0.42-001 R2: a task binds only
 //!    leases it created, so the binder is the creator), copies its endpoint cap
 //!    to a scratch slot, binds the lease, replies with the lease id (label
-//!    `LEASE_REPLY | id`), then calls `sys_ipc_recv` on the leased copy.
+//!    `LEASE_REPLY`, the id in word 0), then calls `sys_ipc_recv` on the leased copy.
 //! 3. neg-test revokes the lease and the kernel wakes sample-service with `LeaseRevoked`
 //!    → sample-service prints `NEG:IPC:BLOCKED_RECV_WAKES_ON_REVOKE:PASS`.
 //!
@@ -30,7 +30,7 @@ use fjell_service_api::semantic_stream as sem_proto;
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{
     sys_cap_bind_lease, sys_cap_copy, sys_cap_drop, sys_debug_writeln, sys_exit, sys_ipc_recv,
-    sys_ipc_recv_msg, sys_ipc_reply, sys_lease_create, sys_lease_revoke,
+    sys_ipc_recv_msg, sys_ipc_reply, sys_ipc_reply4, sys_lease_create, sys_lease_revoke,
 };
 
 // Scratch CSpace slots for IPC tests.
@@ -40,7 +40,7 @@ const SLOT_CALL_EP: u32 = 6; // blocked-call test (BIND_LEASE_AND_CALL_BACK)
 const SLOT_OWN_EP: u32 = 0;
 // LeaseAdmin capability (installed by spawn.rs; RFC 042, `LEASE_BIND` per RFC-0.42-001).
 const SLOT_LEASE_ADMIN: u32 = 1;
-/// Reply label of the lease handshake: `LEASE_REPLY | lease_id`. The same value is
+/// Reply label of the lease handshake (the lease id is in word 0). The same value is
 /// `neg-test`'s `LEASE_REPLY` -- two private copies rather than a new public
 /// constant; if they drift, the handshake fails and the `NEG:IPC:*` markers vanish.
 const LEASE_REPLY: usize = 0x1000;
@@ -245,7 +245,7 @@ pub extern "C" fn service_main() -> ! {
             // lease, because a task binds only leases it created):
             //   1. Create a lease; copy slot 0 (Endpoint, obj 0) → SLOT_LEASED_EP;
             //      bind the lease to the copy.
-            //   2. Reply `LEASE_REPLY | lease_id` so neg-test knows we're ready to
+            //   2. Reply `LEASE_REPLY`, with the lease id in word 0, so neg-test knows we're ready to
             //      block, and which lease to revoke (and to try, and fail, to bind).
             //   3. Call sys_ipc_recv(SLOT_LEASED_EP):
             //      - Lease still active → task enters recvq.
@@ -254,11 +254,11 @@ pub extern "C" fn service_main() -> ! {
             l if l == (tags::BIND_LEASE_FOR_IPC_TEST & 0xFFFF) => {
                 let leased = lease_and_bound_copy(SLOT_LEASED_EP, "sample: blocked_recv");
                 let Some((lease_id, leased_h)) = leased else {
-                    let _ = sys_ipc_reply(usize::MAX); // setup failed
+                    let _ = sys_ipc_reply(tags::REFUSED); // setup failed
                     continue;
                 };
                 // Reply with the lease -- neg-test is now unblocked.
-                let _ = sys_ipc_reply(LEASE_REPLY | lease_id.0 as usize);
+                let _ = sys_ipc_reply4(LEASE_REPLY, [lease_id.0 as usize, 0, 0, 0]);
 
                 // RFC-0.28-003 (§4, shape 3): announce our identity to
                 // neg-test before blocking, so it can poll sys_task_status
@@ -295,7 +295,7 @@ pub extern "C" fn service_main() -> ! {
             //
             // neg-test sends BIND_LEASE_AND_CALL_BACK (we create the lease; see above):
             //   1. Create a lease; copy slot 0 → slot SLOT_CALL_EP; bind it to the copy.
-            //   2. Reply `LEASE_REPLY | lease_id` so neg-test knows we're ready.
+            //   2. Reply `LEASE_REPLY`, with the lease id in word 0, so neg-test knows we're ready.
             //   3. Call neg-test back on the leased copy → blocks waiting reply.
             //   4. neg-test revokes lease → kernel wakes us with LeaseRevoked.
             //      → print BLOCKED_CALL_WAKES_ON_REVOKE marker.
@@ -304,11 +304,11 @@ pub extern "C" fn service_main() -> ! {
                 let Some((lease_id, call_h)) =
                     lease_and_bound_copy(SLOT_CALL_EP, "sample: blocked_call")
                 else {
-                    let _ = sys_ipc_reply(usize::MAX);
+                    let _ = sys_ipc_reply(tags::REFUSED);
                     continue;
                 };
                 // Reply with the lease -- neg-test will now call sys_ipc_recv(0).
-                let _ = sys_ipc_reply(LEASE_REPLY | lease_id.0 as usize);
+                let _ = sys_ipc_reply4(LEASE_REPLY, [lease_id.0 as usize, 0, 0, 0]);
                 // Call neg-test back with the leased cap.
                 // neg-test will receive this, revoke the lease, and try to reply.
                 // Fail-closed (RB-01 pattern): the marker is emitted ONLY for

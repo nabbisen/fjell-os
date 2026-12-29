@@ -9,7 +9,7 @@
 mod rt;
 
 use fjell_service_api::tags;
-use fjell_syscall::{sys_exit, sys_ipc_recv, sys_ipc_reply};
+use fjell_syscall::{sys_exit, sys_ipc_recv, sys_ipc_reply, sys_ipc_reply4};
 
 /// Embedded bootstrap service manifest (validated at compile time).
 ///
@@ -83,7 +83,7 @@ pub extern "C" fn service_main() -> ! {
         match sys_ipc_recv(ep) {
             Ok(tags::CONFIG_GET) => {
                 // Return number of services in manifest
-                let _ = sys_ipc_reply(tags::CONFIG_GET | (BOOTSTRAP_MANIFEST.len() << 12));
+                let _ = sys_ipc_reply4(tags::CONFIG_GET, [BOOTSTRAP_MANIFEST.len(), 0, 0, 0]);
             }
             Ok(tags::SERVICE_SHUTDOWN) => break,
             Ok(_) | Err(_) => {

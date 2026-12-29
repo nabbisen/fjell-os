@@ -94,7 +94,7 @@ const SLOT_MMIO_RAM: u32 = 35; // MmioRegion cap for region 4 (neg-test-RAM, str
 const SLOT_BOOTCTL_EP: u32 = 18; // CALL-only cap to bootctl (RFC-0.35-001 R7)
 const SLOT_VERIFYD_EP: u32 = 19; // CALL-only cap to verifyd (RFC-0.35-001 R7)
 
-/// Reply label of the lease handshake with `sample-service`: `LEASE_REPLY | lease_id`.
+/// Reply label of the lease handshake with `sample-service`; the lease id is **word 0** of the reply (RFC-0.57-008 A3).
 /// `sample-service`'s own private `LEASE_REPLY` has the same value -- two copies
 /// rather than a new public constant; if they drift the handshake fails and the
 /// `NEG:IPC:*` markers vanish.
@@ -104,9 +104,9 @@ const LEASE_REPLY: usize = 0x1000;
 ///
 /// RFC-0.42-001 R2: a task binds only leases it created, so `sample-service` makes
 /// the lease it binds and tells us which, instead of us making one for it.
-fn lease_from_reply(reply: usize) -> Option<fjell_abi::lease::LeaseId> {
-    if reply & !0xFFF == LEASE_REPLY {
-        Some(fjell_abi::lease::LeaseId((reply & 0xFFF) as u32))
+fn lease_from_reply(label: usize, words: [usize; 4]) -> Option<fjell_abi::lease::LeaseId> {
+    if label == LEASE_REPLY {
+        Some(fjell_abi::lease::LeaseId(words[0] as u32))
     } else {
         None
     }
@@ -921,14 +921,12 @@ fn test_ipc_blocked_recv() {
     //    This is an ipc_call -- we block until it replies. RFC-0.42-001 R2: a task
     //    binds only leases it created, so sample-service creates the lease, binds
     //    its copy to it, and names it in the reply.
-    let lease_id = match sys_ipc_call_words(
+    let lease_id = match fjell_syscall::sys_ipc_call4(
         SLOT_SAMPLE_EP, // endpoint 6 → sample-service
         tags::BIND_LEASE_FOR_IPC_TEST,
-        0,
-        0,
-        0,
+        [0; 4],
     ) {
-        Ok(v) => match lease_from_reply(v) {
+        Ok((label, words)) => match lease_from_reply(label, words) {
             Some(id) => id,
             None => return,
         },
@@ -1057,13 +1055,16 @@ fn test_ipc_blocked_call_and_late_reply() {
     // 1+2. Tell sample-service to create a lease, bind it and call us back.
     //    RFC-0.42-001 R2: a task binds only leases it created, so sample-service
     //    makes the lease and names it in the reply.
-    let lease_id = match sys_ipc_call_words(SLOT_SAMPLE_EP, tags::BIND_LEASE_AND_CALL_BACK, 0, 0, 0)
-    {
-        Ok(v) => match lease_from_reply(v) {
+    let lease_id = match fjell_syscall::sys_ipc_call4(
+        SLOT_SAMPLE_EP,
+        tags::BIND_LEASE_AND_CALL_BACK,
+        [0; 4],
+    ) {
+        Ok((label, words)) => match lease_from_reply(label, words) {
             Some(id) => id, // sample-service replied and is now calling us back
             None => {
                 sys_debug_writeln("neg-test: blocked_call handshake unexpected:");
-                debug_u(v);
+                debug_u(label);
                 return;
             }
         },
@@ -1138,10 +1139,10 @@ fn test_policy_default_deny() {
 /// POLICY: send BOOTSTRAP_COMPLETE to a broker that is already Enforcing.
 ///
 /// RFC 040: cap-broker transitions Bootstrap→Enforcing exactly once.
-/// A second BOOTSTRAP_COMPLETE returns usize::MAX (rejection sentinel).
+/// A second BOOTSTRAP_COMPLETE is answered `REFUSED`.
 fn test_policy_bootstrap_guard() {
     match sys_ipc_call_words(SLOT_CAP_BROKER, tags::BOOTSTRAP_COMPLETE, 0, 0, 0) {
-        Ok(reply) if reply == usize::MAX => {
+        Ok(reply) if reply == tags::REFUSED => {
             check(true, M::POLICY_BOOTSTRAP_GUARD);
         }
         other => debug_policy("neg-test: bootstrap_guard unexpected:", other),
@@ -1308,7 +1309,8 @@ fn test_policy_grant_installs_and_revoke_kills() {
 
     // R7: the grantee asks the broker to revoke the lease it was granted under.
     match sys_ipc_call_words(SLOT_CAP_BROKER, CAP_REVOKE_TAG, lease.0 as usize, 0, 0) {
-        Ok(v) if v != usize::MAX => {}
+        // The success it expects, by name -- not "anything but the refusal" (RFC-0.57-008 A3).
+        Ok(v) if v == tags::CAP_REVOKED => {}
         _ => {
             setup_failed("grant: CAP_REVOKE of own grant was refused");
             let _ = _sys_cap_drop(handle);
@@ -1341,7 +1343,7 @@ fn test_policy_revoke_foreign_lease_refused() {
     let reply = sys_ipc_call_words(SLOT_CAP_BROKER, CAP_REVOKE_TAG, lease.0 as usize, 0, 0);
     let after = sys_lease_inspect(SLOT_LEASE_ADMIN, lease);
     match (reply, before, after) {
-        (Ok(v), Ok(b), Ok(a)) if v == usize::MAX && b == a => {
+        (Ok(v), Ok(b), Ok(a)) if v == tags::REFUSED && b == a => {
             check(true, M::POLICY_REVOKE_FOREIGN_LEASE_REFUSED);
         }
         (r, _, _) => debug_policy("neg-test: foreign revoke unexpected:", r),

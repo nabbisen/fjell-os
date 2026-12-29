@@ -176,7 +176,7 @@ pub extern "C" fn service_main() -> ! {
         let (label, w0, w1, w2, w3, sender) = match sys_ipc_recv_msg(SLOT_OWN_EP) {
             Ok(m) => m,
             Err(_) => {
-                let _ = sys_ipc_reply(usize::MAX);
+                let _ = sys_ipc_reply(tags::REFUSED);
                 continue;
             }
         };
@@ -247,7 +247,7 @@ pub extern "C" fn service_main() -> ! {
         } else if label == (tags::BOOT_PROBE_ACTIVE_SLOT_WRITE & 0xFFFF) {
             "candidate-set probe"
         } else {
-            let _ = sys_ipc_reply(usize::MAX);
+            let _ = sys_ipc_reply(tags::REFUSED);
             continue;
         };
         // The state query is answered from the block as it stands now, and says what it said (RFC-0.57-007 D3).
@@ -264,7 +264,7 @@ pub extern "C" fn service_main() -> ! {
                 }
                 Err(none) => {
                     none.refuse(request, &mut Console);
-                    let _ = sys_ipc_reply(usize::MAX);
+                    let _ = sys_ipc_reply(tags::REFUSED);
                 }
             }
             continue;
@@ -274,7 +274,7 @@ pub extern "C" fn service_main() -> ! {
             Ok(bcb) => bcb,
             Err(none) => {
                 none.refuse(request, &mut Console);
-                let _ = sys_ipc_reply(usize::MAX);
+                let _ = sys_ipc_reply(tags::REFUSED);
                 continue;
             }
         };
@@ -303,12 +303,12 @@ pub extern "C" fn service_main() -> ! {
                             "bootctl: active-slot-write probe did not get ActiveSlot",
                         );
                         let _ = other; // observable only via the absent marker
-                        let _ = sys_ipc_reply(usize::MAX);
+                        let _ = sys_ipc_reply(tags::REFUSED);
                     }
                 }
             }
             _ => {
-                let _ = sys_ipc_reply(usize::MAX);
+                let _ = sys_ipc_reply(tags::REFUSED);
             }
         }
     }
