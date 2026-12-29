@@ -68,7 +68,7 @@ pub fn cmd_dev_run(args: &[String]) -> ExitCode {
     if gdb {
         return run_gdb_mode(&profile, &disk);
     }
-    run_trace_mode(qemu_command(&profile, &disk, &[]), &profile)
+    run_trace_mode(qemu_command(&profile, &disk, &[]), &profile, &disk)
 }
 
 // ── the machine ───────────────────────────────────────────────────────────────
@@ -86,11 +86,17 @@ impl BlankDisk {
         std::fs::File::create(&path)?.set_len(16 * 1024 * 1024)?;
         Ok(Self { path })
     }
+
+    /// Take the name away once QEMU has the file open: QEMU keeps its open file, and a run ended by Ctrl-C (which runs no `Drop`) then
+    /// leaves nothing behind.
+    fn unlink(&self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
 }
 
 impl Drop for BlankDisk {
     fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        self.unlink();
     }
 }
 
@@ -131,7 +137,7 @@ enum TraceEnd {
     NotStarted(std::io::Error),
 }
 
-fn run_trace_mode(qemu: Command, profile: &Profile) -> ExitCode {
+fn run_trace_mode(qemu: Command, profile: &Profile, disk: &BlankDisk) -> ExitCode {
     let marker = profile.expected_markers[0].as_str();
     let limit = Duration::from_secs(profile.timeout_secs as u64);
     println!(
@@ -141,6 +147,7 @@ fn run_trace_mode(qemu: Command, profile: &Profile) -> ExitCode {
     println!("[dev] each line is prefixed with the seconds since launch: [t=<secs>s] <line>\n");
 
     match trace(qemu, marker, limit, |t, line| {
+        disk.unlink(); // the kernel is running, so QEMU has it open
         println!("[t={:.3}s] {}", t.as_secs_f64(), line)
     }) {
         TraceEnd::Marker => {
@@ -241,6 +248,15 @@ fn run_gdb_mode(profile: &Profile, disk: &BlankDisk) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
+    // A listener on IPv6 only leaves the IPv4 port free to bind, so the question above misses it. It would then be taken for QEMU's
+    // below, and gdb's `:1234` may reach it instead of QEMU.
+    if port_listening(GDB_PORT) == Some(true) {
+        eprintln!(
+            "[dev] --gdb: FAIL — something already listens on port {GDB_PORT}; nothing was started. Stop what holds it, or attach to that."
+        );
+        return ExitCode::FAILURE;
+    }
+
     let mut qemu = qemu_command(
         profile,
         disk,
@@ -300,6 +316,7 @@ fn run_gdb_mode(profile: &Profile, disk: &BlankDisk) -> ExitCode {
         }
     }
 
+    disk.unlink(); // QEMU has it open, and Ctrl-C from here on runs no destructor
     let gdb_binary = find_gdb_binary();
     println!("[dev] kernel paused at _start, listening on port {GDB_PORT}. Attach with:");
     println!("[dev]   {gdb_binary} \\");
@@ -530,6 +547,17 @@ mod tests {
             }
         }
         assert!(said_free, "a port that was let go is never reported free");
+    }
+
+    /// A listener on IPv6 loopback only: the IPv4 bind succeeds, so `port_listening` is what finds it, and `--gdb` asks both.
+    #[test]
+    fn a_port_held_on_ipv6_only_is_seen_by_the_listening_table() {
+        let Ok(held) = std::net::TcpListener::bind(("::1", 0)) else {
+            eprintln!("no IPv6 loopback here: not tested");
+            return;
+        };
+        let port = held.local_addr().unwrap().port();
+        assert_eq!(port_listening(port), Some(true));
     }
 
     #[test]

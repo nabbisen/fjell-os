@@ -72,7 +72,7 @@ the distinction is written here rather than left to the tool.*
 
 | Item | RFC | Status |
 |------|-----|--------|
-| Reference QEMU fleet demo | RFC-v0.10-005 | **DONE** (v1.0.0) |
+| Reference QEMU fleet demo | RFC-v0.10-005 | **DEFERRED** (this row said DONE from v1.0.0 until 0.57). The demo could not pass: nothing printed its markers, and its nodes could not reach each other. RFC-0.57-009 removed it. A demo returns when nodes can reach each other, step 5 of the forward plan in `ROADMAP.md` |
 | Trust Report (six sections) | RFC 061 §6 | **DONE** (v0.9.4) |
 | Fleet partition reconciliation | RFC-v0.13-002 | **DONE** (v0.13.0) |
 | Key compromise recovery playbook | RFC-v0.13-003 | **DONE** (v0.13.0) — library code on the host; there is no playbook page and no command an operator can run (E-179) |
@@ -123,14 +123,17 @@ the distinction is written here rather than left to the tool.*
 
 | Status | Count |
 |--------|-------|
-| DONE | 56 |
+| DONE | 55 |
 | IN PROGRESS | 2 |
-| DEFERRED | 3 |
+| DEFERRED | 4 |
 | OPEN | 0 |
 
 *Zero OPEN cells. Two IN PROGRESS rows — RFC-0.33-002 D9's remaining inclusion rows,
 an input path decided and this limitations section kept true — both `→ v1.x`.*
 
+> **Changed 2026-12-29, between releases.** The fleet demo row moved from DONE to DEFERRED (E-184), so this
+> table counts **DONE 55 / IN PROGRESS 2 / DEFERRED 4 / OPEN 0**. The 0.56.0 record says 56 and 3, and is not changed.
+>
 > **Corrected 2026-10-13, at 0.34's scoping.** This summary disagreed with its own
 > rows in three ways: it was headed *"at v0.9.4"*, it said **DONE 42** where
 > `readiness-check` counts **56**, and its prose said **three** IN PROGRESS items

@@ -28,3 +28,20 @@ show the old behaviour. The owner has virtual machines on this computer.
 - An empty `examples/` or an emptied list can make a check pass over nothing. Look at what each check counted after the removal.
 
 No boot path changes, so a full `test-all` is not needed: run the host tests, `consistency-check --all`, one smoke tier, and the two `dev run` modes.
+
+## Review — 2026-12-29: accepted, with one follow-up
+
+All seven criteria hold. Your readings of "the last line of a good boot" and of comment lines stand, and deleting the unreachable `dev run` in `dev.rs` was right.
+
+**Corrected by the architect, in the review commit:**
+
+- `dev run --gdb` said "listening on port 1234" while another program held that port on IPv6 only. It took that listener for QEMU's. It now asks the listening table before it starts QEMU, and refuses.
+- Ctrl-C left the blank disk in the temporary directory, because no destructor runs then. The file's name is now removed as soon as QEMU has it open.
+- `process-by-name` did not know `ps -C <name>`, `ps -eo`, `ps -A` or `fuser`. It does now. `ps -p <pid>` stays allowed.
+- `v1-limitations.md` row 30, `v1-readiness.md`, E-184. The readiness row is **DEFERRED** and not *REMOVED*: that page allows only DONE and DEFERRED at the tag, and the demo is to return.
+
+**Follow-up, before RFC-0.57-010:** `crates/fjell-dev-harness` lost its last user of the QEMU half with your deletion. `QemuBuilder`, `QemuHandle` and `DevRunConfig` are called by nothing but their own tests, and the crate's
+opening text describes a `dev run --svc` that is refused, a bundle build that does not exist, and a frozen disk that nothing enforces. A4's rule applies: remove them. Keep `check_log_for_marker` where `dev log-check` uses it; if that is all
+that remains, move it into `fjell-tools` and remove the crate. Search again after the removal, and look at which counts move. Send it with the RFC-0.57-010 review request.
+
+**For your commit script:** both of your wrong commits had one cause, a script that went on after a step failed. Stop at the first non-zero exit status.

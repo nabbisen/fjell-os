@@ -24,16 +24,19 @@ pub const COMMANDS: &[&str] = &[
     "pgrep",
     "pidof",
     "taskkill",
+    "fuser",
     "processes_by_name",
     "processes_by_exact_name",
 ];
 
-/// Process-table queries, as the text they appear as.
+/// Process-table queries, as the text they begin with, at the start of a word. `ps -e` covers `-ef` and `-eo`; `ps -C` selects by name.
+/// `ps -p <pid>` is not here: it asks about a process whose id is already known.
 pub const PROCESS_TABLE: &[&str] = &[
     "ps aux",
-    "ps -ef",
-    "ps -e ",
     "ps ax",
+    "ps -e",
+    "ps -A",
+    "ps -C",
     "Command::new(\"ps\")",
 ];
 
@@ -85,6 +88,13 @@ fn has_word(line: &str, word: &str) -> bool {
     })
 }
 
+/// `text` occurs in `line` at the start of a word: `ps -e` is in `ps -eo comm` and not in `steps -e`.
+fn starts_word(line: &str, text: &str) -> bool {
+    let b = line.as_bytes();
+    line.match_indices(text)
+        .any(|(i, _)| i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_'))
+}
+
 /// Every known way to find or stop a process by name that `text` (the file `path`) uses outside a comment.
 pub fn scan(path: &str, text: &str) -> Vec<Hit> {
     let mut hits = Vec::new();
@@ -105,7 +115,7 @@ pub fn scan(path: &str, text: &str) -> Vec<Hit> {
             }
         }
         for q in PROCESS_TABLE {
-            if line.contains(q) {
+            if starts_word(line, q) {
                 say(format!(
                     "`{}` lists the process table, to find a process by name",
                     q.trim()
@@ -175,6 +185,9 @@ mod tests {
             let sh = format!("{c} -f qemu-system-riscv64\n");
             assert_eq!(scan(".github/scripts/x.sh", &sh).len(), 1, "{c}");
         }
+        for by_name in ["ps -C qemu -o pid=", "ps -eo pid,comm", "ps -A"] {
+            assert_eq!(scan(".github/scripts/x.sh", by_name).len(), 1, "{by_name}");
+        }
         for q in PROCESS_TABLE {
             assert_eq!(
                 scan("tools/t/src/x.rs", &format!("run(\"{q}\")\n")).len(),
@@ -221,6 +234,8 @@ mod tests {
             "let my_pgrepx = 2;",
             "fn killall_the_things() {}",
             "process_id",
+            "ps -p 123 -o stat=",
+            "steps -e",
         ] {
             assert!(scan("crates/a/src/x.rs", fine).is_empty(), "{fine}");
         }

@@ -12350,8 +12350,11 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **The demo's service does not compile**, and no check builds it. Found the same day, by trying.
 - **Consequence:** a person who follows a tutorial can lose work in an unrelated virtual machine.
 - **Why no gate caught it:** the profile says that no gate runs it, and E-135 waived its missing record for that reason.
-- **Corrected with this entry:** the tutorial and the two READMEs say what the demo does and warn about `down`. **Still to do, in RFC-0.57-009:** the commands.
-- **Status:** **OPEN**, tracked **RFC-0.57-009**.
+- **Corrected with this entry:** the tutorial and the two READMEs say what the demo does and warn about `down`. the commands, by RFC-0.57-009.
+- **Corrected by RFC-0.57-009:** `fleet-demo`, its profile, its service, its tutorial and `cargo xtask install` are removed. `dev run --trace` boots the smoke test's machine, stops at the smoke test's marker,
+  and fails if QEMU ends early or the time limit passes. `dev run --gdb` fails if port 1234 is taken or QEMU is missing. Each stops only the QEMU it started. The `process-by-name` check fails if a tool uses a
+  known way to find or stop a process by name; it cannot prove that there is no other way.
+- **Status:** **CLOSED 2026-12-29**, tracked **RFC-0.57-009**.
 
 ## E-185 — the release signing tool signs a checksum that was never meant to resist forgery
 
@@ -12590,5 +12593,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-181 **the trust report shipped with each release says the semantic catalog is empty and frozen** — §4 publishes `Total entries : 0` and version `unknown` because its reader does not match how the catalog is written | RFC-0.57-007 | CLOSED |
 | E-182 **two developer commands print made-up results and succeed** — `dev run --measure` prints a measurement written in its source, and `fleet-demo build-bundle` says PASS and builds no bundle | RFC-0.57-007 | CLOSED |
 | E-183 **a reply hands the caller registers the replier never set** — `sys_ipc_reply` leaves `a4` and `a5` to the compiler and the kernel copies them to the caller; three smaller gaps of the same kind in the call, the receive and the word count | RFC-0.57-008 | OPEN |
-| E-184 **the three-node demo cannot pass, and stopping it stops every QEMU on the machine** — nothing prints its markers, and `fleet-demo down` is `pkill -f qemu-system-riscv64` | RFC-0.57-009 | OPEN |
+| E-184 **the three-node demo cannot pass, and stopping it stops every QEMU on the machine** — nothing prints its markers, and `fleet-demo down` is `pkill -f qemu-system-riscv64` | RFC-0.57-009 | CLOSED |
 | E-185 **the release signing tool signs a checksum that was never meant to resist forgery** — `sign-bundle` signs an FNV digest of the file; no release has been signed with it | RFC-0.57-010 | OPEN |
