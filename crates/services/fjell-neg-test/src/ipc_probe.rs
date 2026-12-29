@@ -94,6 +94,8 @@ fn recv_dirty(slot: u32) -> Result<(u16, [usize; 4]), SysError> {
             options(nostack),
         );
     }
+    // The one place a label is cut out of a register by hand: this block *is* the receive, and what it gets is the raw tag word (label in the low 16
+    // bits, the sender's word count above). Nothing else reads a label this way (RFC-0.57-008 R6).
     status(st).map(|_| ((tag & 0xFFFF) as u16, [w0, w1, w2, w3]))
 }
 
@@ -132,6 +134,7 @@ fn refusals_and_the_four_word_message() {
         tag(tags::SERVICE_HEARTBEAT, 4, 0),
         [1, 2, 3, 4],
     ) {
+        // `call_by_hand` returns the raw tag register (a hand-written block, like `recv_dirty`): its label is the low sixteen bits.
         Ok(reply) if (reply & 0xFFFF) as u16 == tags::SERVICE_HEARTBEAT => {
             sys_debug_writeln(M::IPC_FOUR_WORDS_ACCEPTED)
         }
@@ -229,11 +232,28 @@ fn serve() {
     }
 }
 
+/// A label no protocol uses.
+const UNKNOWN_LABEL: u16 = 0x0777;
+/// `neg-test`'s endpoint capability to `cap-broker` (object 5).
+const SLOT_CAP_BROKER: u32 = 3;
+
+/// RFC-0.57-008 R2: a request a service does not know is answered `REFUSED`. It used to be answered with label `0`, which `cap-broker` also sent
+/// for *yes, I now enforce* and which a failed call also read as: three different things under one number.
+fn unknown_requests_are_refused() {
+    if fjell_syscall::sys_ipc_call(SLOT_CAP_BROKER, UNKNOWN_LABEL) == Ok(tags::REFUSED) {
+        sys_debug_writeln(M::IPC_UNKNOWN_REQUEST_REFUSED_CAP_BROKER);
+    }
+    if fjell_syscall::sys_ipc_call(SLOT_SAMPLE_EP, UNKNOWN_LABEL) == Ok(tags::REFUSED) {
+        sys_debug_writeln(M::IPC_UNKNOWN_REQUEST_REFUSED_SAMPLE_SERVICE);
+    }
+}
+
 /// The whole scenario: the refusals, then the handshake and the probes.
 pub fn run() {
+    unknown_requests_are_refused();
     refusals_and_the_four_word_message();
     match fjell_syscall::sys_ipc_call(SLOT_SAMPLE_EP, tags::IPC_PROBE_TEST) {
-        Ok(_) => serve(),
-        Err(_) => setup_failed("ipc_probe: handshake with sample-service"),
+        Ok(tags::IPC_PROBE_STARTED) => serve(),
+        _ => setup_failed("ipc_probe: handshake with sample-service"),
     }
 }

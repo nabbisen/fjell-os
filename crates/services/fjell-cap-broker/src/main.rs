@@ -79,9 +79,6 @@ const CAP_INSTALL_CAP: CapHandle = CapHandle(10);
 /// `LeaseAdmin` capability: `LEASE_CREATE | LEASE_REVOKE` (not `LEASE_BIND`).
 const LEASE_ADMIN_CAP: CapHandle = CapHandle(11);
 
-/// `CAP_REVOKE` request label (RFC 040 §2.5).
-const CAP_REVOKE_TAG: u16 = 0x023;
-
 // ── CapRights constants (v0.2 u64 bit layout) ───────────────────────────────
 //
 // Must match fjell_cap::CapRights bit layout.
@@ -694,9 +691,7 @@ pub extern "C" fn service_main() -> ! {
         // RFC 037 cooperative shape: blocking recv (try_recv not available
         // in current fjell-syscall; replace when IpcTryRecv is exposed).
         match sys_ipc_recv_msg(0u32) {
-            Ok((label, w0, w1, w2, _w3, sender_identity)) => {
-                let tag = label;
-
+            Ok((tag, w0, w1, w2, _w3, sender_identity)) => {
                 // ── Bootstrap handoff ────────────────────────────────────────
                 if tag == tags::BOOTSTRAP_COMPLETE {
                     if state == BrokerState::Bootstrap {
@@ -709,7 +704,8 @@ pub extern "C" fn service_main() -> ! {
                         }
                         state = BrokerState::Enforcing;
                         sys_debug_writeln("RFC040: cap-broker Enforcing");
-                        let _ = sys_ipc_reply(0); // ok
+                        // RFC-0.57-008 R2: the broker says *I now enforce* in a label of its own; `init` prints its line on this and nothing else.
+                        let _ = sys_ipc_reply(tags::BOOTSTRAP_ENFORCING);
                     } else {
                         // Already enforcing — reject.
                         let _ = sys_ipc_reply(tags::REFUSED);
@@ -851,7 +847,7 @@ pub extern "C" fn service_main() -> ! {
                 }
 
                 // ── Grant revocation (RFC-0.45-002 R7) ───────────────────────
-                if tag == CAP_REVOKE_TAG {
+                if tag == tags::CAP_REVOKE {
                     // w0 = lease id. **Authorised**: this arm revokes with the broker's own
                     // `LeaseAdmin`, which -- unlike the requester's -- can revoke any lease in
                     // the system. Without these two checks, any service that can call the
@@ -889,13 +885,14 @@ pub extern "C" fn service_main() -> ! {
 
                 // ── Shutdown ─────────────────────────────────────────────────
                 if tag == tags::SERVICE_SHUTDOWN {
-                    let _ = sys_ipc_reply(0);
+                    let _ = sys_ipc_reply(tags::SERVICE_STOPPING);
                     break;
                 }
 
                 // ── Unknown ──────────────────────────────────────────────────
                 let _ = (w0, w1, w2); // suppress unused-var lint
-                let _ = sys_ipc_reply(0);
+                // RFC-0.57-008 R2: a request this service does not know is refused, and not answered with a label that also means *ok*.
+                let _ = sys_ipc_reply(tags::REFUSED);
             }
             Err(_) => {
                 // IPC error — yield and retry.

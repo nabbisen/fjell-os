@@ -86,9 +86,12 @@ pub extern "C" fn service_main() -> ! {
                 let _ = sys_ipc_reply4(tags::CONFIG_GET, [BOOTSTRAP_MANIFEST.len(), 0, 0, 0]);
             }
             Ok(tags::SERVICE_SHUTDOWN) => break,
-            Ok(_) | Err(_) => {
-                let _ = sys_ipc_reply(0);
+            // RFC-0.57-008 R2: a request this service does not know is refused (it was answered with label 0, which a service also used for
+            // *ok*). A receive that failed has no caller to answer.
+            Ok(_) => {
+                let _ = sys_ipc_reply(tags::REFUSED);
             }
+            Err(_) => {}
         }
     }
 

@@ -38,10 +38,10 @@ use fjell_service_api::storaged as storaged_proto;
 /// IpcCall: send a label and four words, block until the reply; return the reply's label.
 ///
 /// RFC-0.57-008 A7: this was a hand-written `IpcCall` block, allowed by name in the callsite audit, kept since RFC-0.28-002 on the ground
-/// that the wrapper returned no reply word. [`sys_ipc_call4`] does, and the block is gone. A call that failed has no reply: it returns label
-/// `0`, which no protocol uses.
-fn ipc_call(ep: u32, label: u16, words: [usize; 4]) -> u16 {
-    sys_ipc_call4(ep, label, words).map_or(0, |(reply, _)| reply)
+/// that the wrapper returned no reply word. [`sys_ipc_call4`] does, and the block is gone. A call that failed has no reply: it is `None`
+/// (R2; it was label `0`, which a service also answered for *ok* and for *I do not know this*).
+fn ipc_call(ep: u32, label: u16, words: [usize; 4]) -> Option<u16> {
+    sys_ipc_call4(ep, label, words).ok().map(|(reply, _)| reply)
 }
 
 /// `storaged`, over its private endpoint: the audited four-word call.
@@ -177,7 +177,7 @@ fn emit_envelope(envelope: SemanticEnvelope) -> bool {
         fjell_service_api::semantic_stream::PUBLISH_CHUNK,
         fjell_service_api::semantic_stream::PUBLISH_COMMIT,
         bytes,
-    ) == fjell_service_api::semantic_stream::PUBLISH_OK
+    ) == Some(fjell_service_api::semantic_stream::PUBLISH_OK)
 }
 
 /// producer_index=1 (init's own task index) for every node init emits.
@@ -511,8 +511,15 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // Yield twice first so cap-broker enters its recv loop.
     sys_yield();
     sys_yield();
-    let _ = sys_ipc_call_words(1, fjell_service_api::tags::BOOTSTRAP_COMPLETE, 0, 0, 0);
-    sys_debug_writeln("M4: cap-broker Enforcing");
+    // RFC-0.57-008 R3: the line is a person's evidence that the boundary is up, so it is printed on the broker's own word that it is, and not
+    // because a call returned. Anything else -- a refusal, an answer that is not that one, no answer -- is said, and the boot goes on as it did.
+    if sys_ipc_call_words(1, fjell_service_api::tags::BOOTSTRAP_COMPLETE, 0, 0, 0)
+        == Ok(fjell_service_api::tags::BOOTSTRAP_ENFORCING)
+    {
+        sys_debug_writeln("M4: cap-broker Enforcing");
+    } else {
+        sys_debug_writeln("M4: cap-broker did NOT confirm Enforcing");
+    }
     spawn(ImageId::AUDITD, "M4: auditd started");
     spawn(ImageId::SERVICE_MANAGER, "M4: service-manager started");
     spawn(ImageId::SAMPLE_SERVICE, "M4: sample service started");
@@ -628,7 +635,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     };
     let bootctl_ep = CapHandle::new(fjell_abi::service::INIT_BOOTCTL_CALL_SLOT as u16, 0);
     let accepted = boot_control::tell(
-        |tag, words| sys_ipc_call4(bootctl_ep.0, tag, words).map_or(0, |(r, _)| r),
+        |tag, words| sys_ipc_call4(bootctl_ep.0, tag, words).ok().map(|(r, _)| r),
         &handover,
     );
     if !accepted {
@@ -788,7 +795,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
             // non-zero one; the sequence used to be passed here and never read.
             [0; 4],
         );
-        if r == attestd_proto::GENERATED {
+        if r == Some(attestd_proto::GENERATED) {
             sys_debug_writeln("M8: attestation record generated");
         } else {
             sys_debug_writeln("M8: attestation FAILED");
@@ -796,7 +803,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         }
         // Verify latest.
         let vr = ipc_call(attestd_ep, attestd_proto::VERIFY_LATEST, [0; 4]);
-        if vr == attestd_proto::VERIFY_OK {
+        if vr == Some(attestd_proto::VERIFY_OK) {
             sys_debug_writeln("M8: attestation verified");
             emit_attestation_status();
         }

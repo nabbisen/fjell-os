@@ -208,7 +208,8 @@ impl Session {
                     words: chunk_words(&chunk),
                 }
             }
-            _ => Reply::tag(0),
+            // RFC-0.57-008 R2: a request this service does not know is refused, not answered with label 0.
+            _ => Reply::tag(fjell_service_api::tags::REFUSED),
         }
     }
 }
@@ -274,7 +275,7 @@ impl Storaged {
             None => match recv.0 {
                 WRITE_BEGIN | WRITE_CHUNK | WRITE_COMMIT => Reply::tag(WRITE_REFUSED),
                 READ_BEGIN | READ_COMMIT | READ_CHUNK => Reply::tag(READ_ERR),
-                _ => Reply::tag(0),
+                _ => Reply::tag(fjell_service_api::tags::REFUSED),
             },
         }
     }
@@ -441,7 +442,10 @@ mod tests {
                 "{tag:#x}"
             );
         }
-        assert_eq!(call(&mut s, &mut d, 0x7FF, [0; 4]).tag, 0);
+        assert_eq!(
+            call(&mut s, &mut d, 0x7FF, [0; 4]).tag,
+            fjell_service_api::tags::REFUSED
+        );
     }
 
     // ── RFC-0.55-003: a session per sender, and the sectors an image may write ─────────────────────────────

@@ -7,26 +7,25 @@ use fjell_net_format::{ChannelKind, MAX_SXT_CHANNELS};
 // ── IPC tag constants ─────────────────────────────────────────────────────────
 
 // RFC-0.37-001 R2 (closes E-083): five of these twelve were also hand-copied
-// by `fjell-diagnosticsd` under its own local `SXT_*` names — two
+// by `fjell-diagnosticsd` under its own local `SXT_*` names -- two
 // independently-kept copies of one protocol. Moved to
 // `fjell_service_api::sxt` as the single declaration both sides now read
-// (the shape RFC-0.36-001 already used for `verifyd`'s tags); these five
-// discriminants and match arms reference it rather than repeating the
-// literal. The other seven have no second copy anywhere and keep their own
-// literals.
-const OPEN_CHANNEL: u16 = fjell_service_api::sxt::OPEN_CHANNEL as u16;
-const OPENED: u16 = fjell_service_api::sxt::OPENED as u16;
-const DIAG_PUSH: u16 = fjell_service_api::sxt::DIAG_PUSH as u16;
-const DIAG_ACK: u16 = fjell_service_api::sxt::DIAG_ACK as u16;
-const CLOSE: u16 = fjell_service_api::sxt::CLOSE as u16;
+// (the shape RFC-0.36-001 already used for `verifyd`'s tags). RFC-0.57-008 R7:
+// `fjell-upgraded` kept its own copy of three more (the metadata fetch and its
+// reply, and the fault label), so those are there too: eight of the twelve.
+// The other four have no second copy anywhere and keep their own literals.
+use fjell_service_api::sxt::{
+    CLOSE, DIAG_ACK, DIAG_PUSH, FAULTED, OPEN_CHANNEL, OPENED, UPDATE_METADATA_FETCH,
+    UPDATE_METADATA_REPLY,
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u16)]
 pub enum SxtTag {
     OpenChannel = OPEN_CHANNEL,
     Opened = OPENED,
-    UpdateMetadataFetch = 0x0102,
-    UpdateMetadataReply = 0x0103,
+    UpdateMetadataFetch = UPDATE_METADATA_FETCH,
+    UpdateMetadataReply = UPDATE_METADATA_REPLY,
     DiagPush = DIAG_PUSH,
     DiagAck = DIAG_ACK,
     AttestPush = 0x0106,
@@ -34,7 +33,7 @@ pub enum SxtTag {
     FleetEnrollStep = 0x0108,
     Close = CLOSE,
     Closed = 0x010a,
-    Faulted = 0x010b,
+    Faulted = FAULTED,
 }
 
 impl SxtTag {
@@ -42,8 +41,8 @@ impl SxtTag {
         match v {
             OPEN_CHANNEL => Some(Self::OpenChannel),
             OPENED => Some(Self::Opened),
-            0x0102 => Some(Self::UpdateMetadataFetch),
-            0x0103 => Some(Self::UpdateMetadataReply),
+            UPDATE_METADATA_FETCH => Some(Self::UpdateMetadataFetch),
+            UPDATE_METADATA_REPLY => Some(Self::UpdateMetadataReply),
             DIAG_PUSH => Some(Self::DiagPush),
             DIAG_ACK => Some(Self::DiagAck),
             0x0106 => Some(Self::AttestPush),
@@ -51,7 +50,7 @@ impl SxtTag {
             0x0108 => Some(Self::FleetEnrollStep),
             CLOSE => Some(Self::Close),
             0x010a => Some(Self::Closed),
-            0x010b => Some(Self::Faulted),
+            FAULTED => Some(Self::Faulted),
             _ => None,
         }
     }

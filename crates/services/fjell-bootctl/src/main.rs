@@ -215,7 +215,7 @@ pub extern "C" fn service_main() -> ! {
             continue;
         }
         if label == tags::BOOT_SHUTDOWN {
-            let _ = sys_ipc_reply(0);
+            let _ = sys_ipc_reply(tags::BOOT_SHUTTING_DOWN);
             sys_exit(0);
         }
         // BOOT_HEALTH_OK / BOOT_HEALTH_FAILED carry the verdict in the label itself, not in a data word (see `tags::BOOT_HEALTH_OK`'s

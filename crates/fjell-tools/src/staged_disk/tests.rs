@@ -224,7 +224,7 @@ fn boots_of(case: Option<&str>, boots: u32, confirm: bool) -> (String, Ram) {
         let told = handover(&found).expect("nothing failed to write");
         let mut owner = Owner::new();
         let accepted = tell(
-            |tag, words| owner.handover(ImageId::INIT.0, tag, words, &mut out),
+            |tag, words| Some(owner.handover(ImageId::INIT.0, tag, words, &mut out)),
             &told,
         );
         assert!(accepted, "{out}");

@@ -18,12 +18,13 @@ fn block(generation: u64) -> BootControlBlock {
 pub(crate) fn send_bytes(owner: &mut Owner, sender: u16, bytes: &[u8]) -> (u16, String) {
     let mut out = String::new();
     let reply = send_with(
-        |tag, words| owner.handover(sender, tag, words, &mut out),
+        |tag, words| Some(owner.handover(sender, tag, words, &mut out)),
         tags::BOOT_HANDOVER_BEGIN,
         tags::BOOT_HANDOVER_CHUNK,
         tags::BOOT_HANDOVER_COMMIT,
         bytes,
-    );
+    )
+    .expect("this call cannot fail: it is a function call, not an IPC call");
     (reply, out)
 }
 
@@ -126,7 +127,7 @@ fn another_sender_cannot_disturb_a_handover_in_progress() {
     send_with(
         |tag, words| {
             frames.push((tag, words));
-            0
+            Some(0)
         },
         tags::BOOT_HANDOVER_BEGIN,
         tags::BOOT_HANDOVER_CHUNK,

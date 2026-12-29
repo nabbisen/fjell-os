@@ -56,14 +56,13 @@ pub extern "C" fn service_main() -> ! {
 use fjell_cap::CapHandle;
 const CAP_SXT_EP: CapHandle = CapHandle(6);
 
-/// SXT IPC tag constants (must match secure-transportd).
-const SXT_OPEN_CHANNEL: u16 = 0x0100;
-const SXT_UPDATE_METADATA_FETCH: u16 = 0x0102;
-const SXT_CLOSE: u16 = 0x0109;
-const SXT_OPENED: u16 = 0x0101;
-const SXT_UPDATE_METADATA_REPLY: u16 = 0x0103;
-#[allow(dead_code)] // v0.7: SXT channel fault state tracking
-const SXT_FAULTED: u16 = 0x010b;
+/// The SXT labels are `fjell_service_api::sxt`'s: one declaration, read by this service and by `secure-transportd` (RFC-0.57-008 R7; this
+/// file kept its own copy of five of them).
+use fjell_service_api::sxt::{
+    CLOSE as SXT_CLOSE, OPEN_CHANNEL as SXT_OPEN_CHANNEL, OPENED as SXT_OPENED,
+    UPDATE_METADATA_FETCH as SXT_UPDATE_METADATA_FETCH,
+    UPDATE_METADATA_REPLY as SXT_UPDATE_METADATA_REPLY,
+};
 
 /// RFC-0.35-001 R6 (closes E-070): `send_sxt` carries a real data word
 /// again, via `sys_ipc_send_words`. RFC-0.34-004 §C dropped the parameter
@@ -80,7 +79,7 @@ fn recv_sxt() -> (u16, usize) {
     // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
     // is a correct superset (`w1`-`w3`/sender discarded, not needed here).
     match fjell_syscall::sys_ipc_recv_msg(CAP_SXT_EP.0) {
-        Ok((t, w0, _w1, _w2, _w3, _sender)) => ((t & 0xFFFF) as u16, w0),
+        Ok((t, w0, _w1, _w2, _w3, _sender)) => (t, w0),
         Err(_) => (0, 0),
     }
 }

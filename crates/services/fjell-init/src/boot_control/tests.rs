@@ -392,7 +392,9 @@ fn bootctl_decides_with_the_block_on_the_disk_or_with_none() {
         let told = handover(&outcome).expect("a boot that wrote or read says something");
         let mut owner = Owner::new();
         let accepted = tell(
-            |tag, words| owner.handover(fjell_abi::service::ImageId::INIT.0, tag, words, &mut out),
+            |tag, words| {
+                Some(owner.handover(fjell_abi::service::ImageId::INIT.0, tag, words, &mut out))
+            },
             &told,
         );
         assert!(accepted, "{what}:\n{out}");
@@ -422,16 +424,23 @@ fn a_failed_write_tells_bootctl_nothing() {
 #[test]
 fn a_reply_that_is_not_acceptance_is_not_taken_for_it() {
     for reply in [
-        0,
-        tags::REFUSED,
-        tags::BOOT_HANDOVER_REFUSED,
-        tags::BOOT_HANDOVER_ACK,
+        Some(0),
+        Some(tags::REFUSED),
+        Some(tags::BOOT_HANDOVER_REFUSED),
+        Some(tags::BOOT_HANDOVER_ACK),
+        // No answer at all: the call failed. It is not a label, and it is not acceptance.
+        None,
     ] {
         assert!(
             !tell(|_, _| reply, &BootHandover::NoUsableMirror),
-            "{reply:#x}"
+            "{reply:?}"
         );
     }
+    // The control: the one label that is acceptance is taken for it.
+    assert!(tell(
+        |_, _| Some(tags::BOOT_HANDOVER_ACCEPTED),
+        &BootHandover::NoUsableMirror
+    ));
 }
 
 /// **The permit has one way in.** What the test above cannot see is a second constructor beside it, so this reads the module's source:
@@ -514,7 +523,7 @@ fn a_copy_not_understood_or_not_read_is_byte_for_byte_what_it_was_after_the_whol
         let mut owner = Owner::new();
         assert!(
             tell(
-                |tag, words| owner.handover(ImageId::INIT.0, tag, words, &mut out),
+                |tag, words| Some(owner.handover(ImageId::INIT.0, tag, words, &mut out)),
                 &told
             ),
             "{what}:\n{out}"

@@ -95,18 +95,12 @@ const SLOT_MMIO_RAM: u32 = 35; // MmioRegion cap for region 4 (neg-test-RAM, str
 const SLOT_BOOTCTL_EP: u32 = 18; // CALL-only cap to bootctl (RFC-0.35-001 R7)
 const SLOT_VERIFYD_EP: u32 = 19; // CALL-only cap to verifyd (RFC-0.35-001 R7)
 
-/// Reply label of the lease handshake with `sample-service`; the lease id is **word 0** of the reply (RFC-0.57-008 A3).
-/// `sample-service`'s own private `LEASE_REPLY` has the same value -- two copies
-/// rather than a new public constant; if they drift the handshake fails and the
-/// `NEG:IPC:*` markers vanish.
-const LEASE_REPLY: u16 = 0x1000;
-
 /// The lease named by a handshake reply, if it is one.
 ///
 /// RFC-0.42-001 R2: a task binds only leases it created, so `sample-service` makes
 /// the lease it binds and tells us which, instead of us making one for it.
 fn lease_from_reply(label: u16, words: [usize; 4]) -> Option<fjell_abi::lease::LeaseId> {
-    if label == LEASE_REPLY {
+    if label == tags::LEASE_REPLY {
         Some(fjell_abi::lease::LeaseId(words[0] as u32))
     } else {
         None
@@ -473,7 +467,7 @@ fn test_cap_binding_is_set_once() {
 fn test_try_recv_serves_a_call() {
     const POLL_BUDGET: u32 = 20_000;
     match sys_ipc_call_words(SLOT_SAMPLE_EP, tags::TRY_RECV_CALL_TEST, 0, 0, 0) {
-        Ok(0) => {}
+        Ok(tags::TRY_RECV_CALL_STARTED) => {}
         _ => {
             setup_failed("try_recv_call: handshake with sample-service");
             return;
@@ -1091,7 +1085,8 @@ fn test_ipc_blocked_call_and_late_reply() {
             // 5. Try to reply — the edge is gone (cancelled by revoke above).
             // Fail-closed (RB-01): the marker is emitted ONLY on the two
             // contract-specified errors; anything else is a harness failure.
-            match fjell_syscall::sys_ipc_reply(0) {
+            // (The label does not matter: the kernel refuses this reply, which is what is tested. It is not a bare `0`, RFC-0.57-008 R2.)
+            match fjell_syscall::sys_ipc_reply(tags::REFUSED) {
                 // RFC 050: accept BadState (edge cancelled by revoke) or
                 // LeaseRevoked (defense-in-depth check in sys_ipc_reply).
                 Err(e)
@@ -1163,7 +1158,7 @@ fn test_policy_deny_priority() {
         0xFF, // w1 = requested rights
         0,    // w2 unused
     ) {
-        Ok(reply) if (reply & 0xFFFF) == (tags::CAP_DENIED & 0xFFFF) => {
+        Ok(reply) if reply == tags::CAP_DENIED => {
             check(true, M::POLICY_DENY_PRIORITY);
         }
         other => debug_policy("neg-test: deny_priority unexpected:", other),
@@ -1185,7 +1180,7 @@ fn test_policy_identity_spoofing() {
         0xFF, // w1 = requested rights
         0,
     ) {
-        Ok(reply) if (reply & 0xFFFF) == (tags::CAP_DENIED & 0xFFFF) => {
+        Ok(reply) if reply == tags::CAP_DENIED => {
             check(true, M::POLICY_IDENTITY_SPOOFING_REJECTED);
         }
         other => debug_policy("neg-test: identity_spoofing unexpected:", other),
@@ -1205,8 +1200,6 @@ const RIGHT_SEND_BIT: usize = 1 << 3;
 /// Broker resource classes (`fjell-cap-broker`'s `ResourceClass`).
 const CLASS_ENDPOINT: usize = 1;
 const CLASS_SEMANTIC: usize = 7;
-/// `CAP_REVOKE` (RFC 040 §2.5), as `fjell-cap-broker` spells it.
-const CAP_REVOKE_TAG: u16 = 0x023;
 
 /// What the broker's reply to an `Endpoint` request carries (RFC-0.46-001: four words, not a packed label).
 struct Grant {
@@ -1229,14 +1222,12 @@ fn request_endpoint_grant() -> GrantOutcome {
         tags::CAP_REQUEST,
         [CLASS_ENDPOINT, 0, RIGHT_SEND_BIT, 0],
     ) {
-        Ok((label, w)) if (label & 0xFFFF) == (tags::CAP_GRANTED & 0xFFFF) => {
-            GrantOutcome::Granted(Grant {
-                handle: CapHandle(w[0] as u32),
-                lease: fjell_abi::lease::LeaseId(w[1] as u32),
-                requester_tid: w[2],
-            })
-        }
-        Ok((label, _)) if (label & 0xFFFF) == (tags::CAP_DENIED & 0xFFFF) => GrantOutcome::Denied,
+        Ok((label, w)) if label == tags::CAP_GRANTED => GrantOutcome::Granted(Grant {
+            handle: CapHandle(w[0] as u32),
+            lease: fjell_abi::lease::LeaseId(w[1] as u32),
+            requester_tid: w[2],
+        }),
+        Ok((label, _)) if label == tags::CAP_DENIED => GrantOutcome::Denied,
         _ => GrantOutcome::Failed,
     }
 }
@@ -1309,7 +1300,7 @@ fn test_policy_grant_installs_and_revoke_kills() {
     );
 
     // R7: the grantee asks the broker to revoke the lease it was granted under.
-    match sys_ipc_call_words(SLOT_CAP_BROKER, CAP_REVOKE_TAG, lease.0 as usize, 0, 0) {
+    match sys_ipc_call_words(SLOT_CAP_BROKER, tags::CAP_REVOKE, lease.0 as usize, 0, 0) {
         // The success it expects, by name -- not "anything but the refusal" (RFC-0.57-008 A3).
         Ok(v) if v == tags::CAP_REVOKED => {}
         _ => {
@@ -1341,7 +1332,7 @@ fn test_policy_revoke_foreign_lease_refused() {
         }
     };
     let before = sys_lease_inspect(SLOT_LEASE_ADMIN, lease);
-    let reply = sys_ipc_call_words(SLOT_CAP_BROKER, CAP_REVOKE_TAG, lease.0 as usize, 0, 0);
+    let reply = sys_ipc_call_words(SLOT_CAP_BROKER, tags::CAP_REVOKE, lease.0 as usize, 0, 0);
     let after = sys_lease_inspect(SLOT_LEASE_ADMIN, lease);
     match (reply, before, after) {
         (Ok(v), Ok(b), Ok(a)) if v == tags::REFUSED && b == a => {
@@ -1365,7 +1356,7 @@ fn test_policy_unmapped_class_refused() {
         0,
         RIGHT_SEND_BIT,
     ) {
-        Ok(reply) if (reply & 0xFFFF) == (tags::CAP_DENIED & 0xFFFF) => {
+        Ok(reply) if reply == tags::CAP_DENIED => {
             check(true, M::POLICY_UNMAPPED_CLASS_REFUSED);
         }
         other => debug_policy("neg-test: unmapped class unexpected:", other),
@@ -1546,7 +1537,7 @@ fn test_lease_owner_quota() {
     match request_endpoint_grant() {
         GrantOutcome::Granted(g) => {
             check(true, M::LEASE_QUOTA_DOES_NOT_STARVE_OTHERS);
-            let _ = sys_ipc_call_words(SLOT_CAP_BROKER, CAP_REVOKE_TAG, g.lease.0 as usize, 0, 0);
+            let _ = sys_ipc_call_words(SLOT_CAP_BROKER, tags::CAP_REVOKE, g.lease.0 as usize, 0, 0);
             let _ = _sys_cap_drop(g.handle);
         }
         _ => sys_debug_writeln("neg-test: quota: another owner could not get a lease"),
@@ -1592,7 +1583,7 @@ fn test_policy_abandon_loop_bounded() {
         M::POLICY_ABANDON_LOOP_BOUNDED,
     );
     for g in held.iter().flatten() {
-        let _ = sys_ipc_call_words(SLOT_CAP_BROKER, CAP_REVOKE_TAG, g.lease.0 as usize, 0, 0);
+        let _ = sys_ipc_call_words(SLOT_CAP_BROKER, tags::CAP_REVOKE, g.lease.0 as usize, 0, 0);
         let _ = _sys_cap_drop(g.handle);
         let_auditd_keep_up();
     }
@@ -1695,7 +1686,7 @@ fn test_audit_install_reaches_the_trail() {
     sys_debug_write("neg-test: audit: installed cap arg0=");
     debug_dec(requester_tid as u64);
     sys_debug_writeln("");
-    let _ = sys_ipc_call_words(SLOT_CAP_BROKER, CAP_REVOKE_TAG, lease.0 as usize, 0, 0);
+    let _ = sys_ipc_call_words(SLOT_CAP_BROKER, tags::CAP_REVOKE, lease.0 as usize, 0, 0);
     let _ = _sys_cap_drop(handle);
     // Let `auditd` print what this queued before the next scenario starts. The lost-wakeup
     // sweep that follows measures *when* a record is printed relative to its round, and its
@@ -2598,7 +2589,7 @@ fn test_reboot() {
     match sys_cap_mint(
         CapHandle(SLOT_REBOOT),
         SLOT_REBOOT_NARROW,
-        fjell_cap::CapRights::MINT.0 as u64,
+        fjell_cap::CapRights::MINT.0,
     ) {
         Ok(narrow) => check_err(
             sys_reboot(narrow, 0),
@@ -2635,7 +2626,7 @@ fn test_upgrade_verify_rejections() {
     // Unsigned: sig_lo = 0, the value nothing legitimately signs with.
     match sys_ipc_call_words(SLOT_VERIFYD_EP, tags::VERIFY, DIGEST_LO, 0, 0) {
         Ok(reply_tag) => check(
-            reply_tag & 0xFFFF == tags::VERIFY_FAIL,
+            reply_tag == tags::VERIFY_FAIL,
             M::UPGRADE_UNSIGNED_RELEASE_REJECTED,
         ),
         Err(_) => sys_debug_writeln("NEG:HARNESS:UPGRADE_VERIFY_UNSIGNED_CALL_FAILED"),
@@ -2644,7 +2635,7 @@ fn test_upgrade_verify_rejections() {
     // Invalid: a non-zero sig_lo that does not verify against the dev anchor.
     match sys_ipc_call_words(SLOT_VERIFYD_EP, tags::VERIFY, DIGEST_LO, 0xDEAD_BEEF, 0) {
         Ok(reply_tag) => check(
-            reply_tag & 0xFFFF == tags::VERIFY_FAIL,
+            reply_tag == tags::VERIFY_FAIL,
             M::UPGRADE_INVALID_SIGNATURE_REJECTED,
         ),
         Err(_) => sys_debug_writeln("NEG:HARNESS:UPGRADE_VERIFY_INVALID_CALL_FAILED"),
@@ -2657,7 +2648,7 @@ fn test_upgrade_verify_rejections() {
 fn test_upgrade_active_slot_write_rejected() {
     match sys_ipc_call_words(SLOT_BOOTCTL_EP, tags::BOOT_PROBE_ACTIVE_SLOT_WRITE, 0, 0, 0) {
         Ok(reply_tag) => check(
-            reply_tag & 0xFFFF == (tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED & 0xFFFF),
+            reply_tag == tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED,
             M::UPGRADE_ACTIVE_SLOT_WRITE_REJECTED,
         ),
         Err(_) => sys_debug_writeln("NEG:HARNESS:UPGRADE_ACTIVE_SLOT_CALL_FAILED"),
@@ -2802,16 +2793,16 @@ pub extern "C" fn service_main() -> ! {
     // that can send here, and the capability check on `sys_reboot` is still
     // this task's own.
     if let Ok((tag, ..)) = sys_ipc_recv_msg(fjell_abi::service::NEG_TEST_TRIGGER_RECV_SLOT) {
-        if tag & 0xFFFF == fjell_service_api::neg_test::RUN_REBOOT {
+        if tag == fjell_service_api::neg_test::RUN_REBOOT {
             test_reboot();
         }
-        if tag & 0xFFFF == fjell_service_api::neg_test::RUN_DMA_REVOKED_READ {
+        if tag == fjell_service_api::neg_test::RUN_DMA_REVOKED_READ {
             test_dma_revoked_va_faults();
         }
-        if tag & 0xFFFF == fjell_service_api::neg_test::RUN_TASK_LIFECYCLE {
+        if tag == fjell_service_api::neg_test::RUN_TASK_LIFECYCLE {
             test_task_lifecycle();
         }
-        if tag & 0xFFFF == fjell_service_api::neg_test::RUN_MMIO_UNMAPPED_READ {
+        if tag == fjell_service_api::neg_test::RUN_MMIO_UNMAPPED_READ {
             test_mmio_unmapped_va_faults();
         }
     }

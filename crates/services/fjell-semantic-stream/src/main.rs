@@ -345,7 +345,7 @@ pub extern "C" fn service_main() -> ! {
     let mut fanout: Fanout<{ PRESENTATIONS.len() }, RING_BYTES> = Fanout::with_dormant(DORMANT);
 
     loop {
-        let (tag_packed, w0, w1, w2, w3, sender) = recv_call();
+        let (tag, w0, w1, w2, w3, sender) = recv_call();
         // The stream's own activity is the only clock there is: every call it
         // serves ticks it, and a presentation with work queued that has not
         // asked for a while is reported (RFC-0.34-001 D8 -- absence must be
@@ -355,7 +355,6 @@ pub extern "C" fn service_main() -> ! {
                 say(PRESENTATIONS[i].name, r);
             }
         }
-        let tag = tag_packed;
         match tag {
             t if t == proto::PUBLISH_BEGIN => {
                 // RFC-0.32-002 D3: the declared length is recorded, not

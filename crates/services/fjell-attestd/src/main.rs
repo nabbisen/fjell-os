@@ -375,8 +375,7 @@ pub extern "C" fn service_main() -> ! {
     let mut latest: Option<Digest32> = None;
 
     loop {
-        let (tag_packed, w0, _w1) = recv_call();
-        let tag = tag_packed;
+        let (tag, w0, _w1) = recv_call();
         match tag {
             proto::GENERATE => {
                 // RFC-0.40-001: GENERATE takes no words. It used to take the

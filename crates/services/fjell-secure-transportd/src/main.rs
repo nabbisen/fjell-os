@@ -96,7 +96,7 @@ fn recv_msg(ep: CapHandle) -> Result<(u16, usize, usize), ()> {
     // RFC-0.28-002: was a hand-rolled `IpcRecv` asm block; `sys_ipc_recv_msg`
     // is a correct superset (`w2`/`w3`/sender discarded, not needed here).
     match fjell_syscall::sys_ipc_recv_msg(ep.0) {
-        Ok((t, w0, w1, _w2, _w3, _sender)) => Ok(((t & 0xFFFF) as u16, w0, w1)),
+        Ok((t, w0, w1, _w2, _w3, _sender)) => Ok((t, w0, w1)),
         Err(_) => {
             // RFC-0.35-001 (closes E-072): `sys_ipc_recv` errors instead of
             // blocking on a capability slot the kernel never installed

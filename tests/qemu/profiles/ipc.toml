@@ -32,6 +32,9 @@ expected_markers = [
   "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:SEND:PASS",
   "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:CALL:PASS",
   "NEG:IPC:TAG_NAMING_FOUR_WORDS_ACCEPTED:PASS",
+  # R2: a request no protocol names is answered REFUSED, not label 0 (which a service also used for "ok").
+  "NEG:IPC:UNKNOWN_REQUEST_REFUSED:CAP_BROKER:PASS",
+  "NEG:IPC:UNKNOWN_REQUEST_REFUSED:SAMPLE_SERVICE:PASS",
 ]
 # All three markers confirmed real in v0.20.0 after three stacked fixes:
 # (1) IPC words ABI — sys_ipc_call_words never packed the word count and

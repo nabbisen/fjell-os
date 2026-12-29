@@ -55,23 +55,30 @@ fn dispatch_action(correlation_id: u64, action_id: ActionId) {
         action_id.0 as usize,
         granted_rights as usize,
     );
-    if result == fjell_semantic_format::EventResult::Ok as usize {
-        sys_debug_writeln("proxy-text: action accepted");
-    } else if result == fjell_semantic_format::EventResult::Denied as usize {
-        sys_debug_writeln("proxy-text: action DENIED (capability not held)");
-    } else {
-        sys_debug_writeln("proxy-text: action result: not applicable");
+    // RFC-0.57-008 R2: a call that failed is not an answer, and is not printed as one ("not applicable" is what the stream *says* for an action
+    // it cannot apply).
+    match result {
+        Some(r) if r == fjell_semantic_format::EventResult::Ok as usize => {
+            sys_debug_writeln("proxy-text: action accepted");
+        }
+        Some(r) if r == fjell_semantic_format::EventResult::Denied as usize => {
+            sys_debug_writeln("proxy-text: action DENIED (capability not held)");
+        }
+        Some(_) => sys_debug_writeln("proxy-text: action result: not applicable"),
+        None => sys_debug_writeln("proxy-text: action call FAILED: no answer"),
     }
 }
 
 /// `DISPATCH_ACTION` is a single call carrying three words (correlation_id, action_id, granted_rights); the reply's first word, the
-/// `EventResult`, is returned. A call that failed has no result: it returns `usize::MAX`, which is no `EventResult`.
+/// `EventResult`, is returned. A call that failed has no result: it is `None` (it used to be `usize::MAX`, a value read as "not applicable"
+/// -- an answer nobody gave).
 ///
 /// RFC-0.57-008 A7: this was a hand-written `IpcCall` block, allowed by name in the callsite audit; [`fjell_syscall::sys_ipc_call4`] does the
 /// same, with all of `a1`..`a5` declared as the kernel writes them, and the block is gone.
-fn ipc_call_action(ep_slot: u32, tag: u16, w0: usize, w1: usize, w2: usize) -> usize {
+fn ipc_call_action(ep_slot: u32, tag: u16, w0: usize, w1: usize, w2: usize) -> Option<usize> {
     fjell_syscall::sys_ipc_call4(ep_slot, tag, [w0, w1, w2, 0])
-        .map_or(usize::MAX, |(_, words)| words[0])
+        .ok()
+        .map(|(_, words)| words[0])
 }
 
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.

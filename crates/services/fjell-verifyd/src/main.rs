@@ -171,8 +171,7 @@ pub extern "C" fn service_main() -> ! {
     sys_debug_writeln("verifyd ready");
 
     loop {
-        let (tag_packed, w0, w1) = recv_call();
-        let tag = tag_packed;
+        let (tag, w0, w1) = recv_call();
         match tag {
             proto::VERIFY => {
                 if verify_dev(&keyring, w0 as u64, w1 as u64) {

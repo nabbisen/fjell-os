@@ -163,6 +163,9 @@ pub mod tags {
     pub const SERVICE_READY: u16 = 0x001;
     pub const SERVICE_HEARTBEAT: u16 = 0x002;
     pub const SERVICE_SHUTDOWN: u16 = 0x003;
+    /// The answer to [`SERVICE_SHUTDOWN`]: *I am stopping*, sent before the service exits. It is a named label because the answer to a
+    /// request used to be a bare `0`, which three other things also meant (RFC-0.57-008 R2).
+    pub const SERVICE_STOPPING: u16 = 0x004;
     pub const CONFIG_VALIDATE: u16 = 0x010;
     pub const CONFIG_VALIDATED: u16 = 0x011;
     pub const CONFIG_INVALID: u16 = 0x012;
@@ -170,6 +173,9 @@ pub mod tags {
     pub const CAP_REQUEST: u16 = 0x020;
     pub const CAP_GRANTED: u16 = 0x021;
     pub const CAP_DENIED: u16 = 0x022;
+    /// `fjell-neg-test` and `init` → `fjell-cap-broker`: revoke the lease in word 0, which the broker granted (RFC-0.45-002 R7). Answered by
+    /// [`CAP_REVOKED`] or [`REFUSED`]. It lived as a private constant in the broker and a second one in `neg-test` (RFC-0.57-008 R7).
+    pub const CAP_REVOKE: u16 = 0x023;
     /// `fjell-cap-broker` carried out a `CAP_REVOKE`: **word 0 is the lease's new epoch** (RFC-0.57-008 A3; it used to be the reply's label).
     pub const CAP_REVOKED: u16 = 0x024;
     /// The one label a service answers with to say *I refused this*, when no more specific label of its protocol says it (RFC-0.57-008 A3).
@@ -197,6 +203,9 @@ pub mod tags {
     /// word-carrying send — `fjell_syscall::sys_ipc_send_words`.
     pub const SM_REGISTER_REQUIRED: u16 = 0x045;
     pub const BOOTSTRAP_COMPLETE: u16 = 0x100;
+    /// The answer to [`BOOTSTRAP_COMPLETE`] when `fjell-cap-broker` has gone from *Bootstrap* to *Enforcing*. A refusal (the sender is not `init`,
+    /// or the broker already enforces) is [`REFUSED`]. `init` prints "M4: cap-broker Enforcing" only on this label (RFC-0.57-008 R2, R3).
+    pub const BOOTSTRAP_ENFORCING: u16 = 0x101;
     // ── RFC 057 / RFC-0.33-001: bootctl protocol ─────────────────────────────
     //
     // The one protocol `bootctl` speaks. 0x071 and 0x072 were `BOOT_CONFIRM` and
@@ -258,6 +267,8 @@ pub mod tags {
     pub const BOOT_HANDOVER_ACCEPTED: u16 = 0x07D;
     pub const BOOT_HANDOVER_REFUSED: u16 = 0x07E;
     pub const BOOT_SHUTDOWN: u16 = 0x07F;
+    /// The answer to [`BOOT_SHUTDOWN`]: `bootctl` is exiting (RFC-0.57-008 R2; it was a bare `0`).
+    pub const BOOT_SHUTTING_DOWN: u16 = 0x085;
     // ── RFC-0.55-003 D5, R5: the health verdict is acknowledged ───────────────────────
     //
     // `BOOT_HEALTH_OK` / `BOOT_HEALTH_FAILED` are now **calls**, and `bootctl` answers with one of these three. Until this line the
@@ -302,6 +313,9 @@ pub mod tags {
     /// cap (slot 6) and immediately call neg-test back on that leased cap.
     /// Demonstrates BLOCKED_CALL_WAKES and LATE_REPLY_REJECTED in one exchange.
     pub const BIND_LEASE_AND_CALL_BACK: u16 = 0x061;
+    /// The reply to [`BIND_LEASE_AND_CALL_BACK`] and [`BIND_LEASE_FOR_IPC_TEST`]: **word 0 is the lease id** the helper created (RFC-0.57-008
+    /// A3). `neg-test` and `sample-service` each kept a copy of the number (RFC-0.57-008 R7).
+    pub const LEASE_REPLY: u16 = 0x1000;
     /// Callback message sent by sample-service back to neg-test.
     pub const CALL_BACK_MSG: u16 = 0x062;
     /// RFC-0.28-003: one-way announcement sent by `sample-service` to
@@ -327,12 +341,16 @@ pub mod tags {
     pub const TRY_RECV_CALL_MSG: u16 = 0x065;
     /// The reply label neg-test sends; the helper service asserts it arrives.
     pub const TRY_RECV_CALL_REPLY: u16 = 0x066;
+    /// The helper's answer to [`TRY_RECV_CALL_TEST`], sent before it makes the call it was asked to make (RFC-0.57-008 R2; it was a bare `0`).
+    pub const TRY_RECV_CALL_STARTED: u16 = 0x0A1;
 
     // ── RFC-0.57-008: what a message carries, shown on the running kernel ─────
     /// Sent by neg-test to a helper service: "call me back on your own endpoint (object 6), once for each `IPC_PROBE_*` below, and say what
     /// you received." neg-test serves each call **by hand** -- its own `IpcReply` and `IpcRecv` blocks, because the library's wrappers are
     /// what is *not* under test -- and the helper reads what arrives and prints the marker.
     pub const IPC_PROBE_TEST: u16 = 0x067;
+    /// The helper's answer to [`IPC_PROBE_TEST`], sent before the probes begin (RFC-0.57-008 R2; it was a bare `0`).
+    pub const IPC_PROBE_STARTED: u16 = 0x0A2;
     /// Probe: neg-test replies with a tag of count zero and sentinels in all four registers. The caller must receive four zeros.
     pub const IPC_PROBE_REPLY_COUNT_ZERO: u16 = 0x068;
     /// Probe: neg-test replies with a tag of count two and four sentinel words. The caller must receive the first two and two zeros.
@@ -443,7 +461,7 @@ pub mod health {
     impl Ack {
         /// Read a reply label (`None`: the call failed).
         pub fn of(reply: Option<u16>) -> Ack {
-            match reply.map(|l| l & 0xFFFF) {
+            match reply {
                 None => Ack::NoReply,
                 Some(l) if l == BOOT_HEALTH_DECIDED => Ack::Decided,
                 Some(l) if l == BOOT_HEALTH_HELD => Ack::Held,
@@ -500,7 +518,7 @@ pub mod health {
         /// Read a reply label (`None`: the call failed).
         pub fn of(reply: Option<u16>) -> RestartAck {
             use super::tags::{BOOT_RESTART_RECORDED, BOOT_RESTART_REFUSED};
-            match reply.map(|l| l & 0xFFFF) {
+            match reply {
                 None => RestartAck::NoReply,
                 Some(l) if l == BOOT_RESTART_RECORDED => RestartAck::Recorded,
                 Some(l) if l == BOOT_RESTART_REFUSED => RestartAck::Refused,
@@ -1312,6 +1330,12 @@ pub mod negative_markers {
     /// A tag claiming a capability was refused `MsgTooLong` on a send and on a call (criterion 9; the reply's is `IPC_REPLY_CLAIMING_CAP_REFUSED`).
     pub const IPC_CAP_CLAIM_REFUSED_SEND: &str = "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:SEND:PASS";
     pub const IPC_CAP_CLAIM_REFUSED_CALL: &str = "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:CALL:PASS";
+    /// A request no protocol names is answered `REFUSED` -- by `fjell-cap-broker` and by `sample-service` -- and not with label `0`, which a service
+    /// also used for *ok* (RFC-0.57-008 R2).
+    pub const IPC_UNKNOWN_REQUEST_REFUSED_CAP_BROKER: &str =
+        "NEG:IPC:UNKNOWN_REQUEST_REFUSED:CAP_BROKER:PASS";
+    pub const IPC_UNKNOWN_REQUEST_REFUSED_SAMPLE_SERVICE: &str =
+        "NEG:IPC:UNKNOWN_REQUEST_REFUSED:SAMPLE_SERVICE:PASS";
 
     // ── MMIO boundary (RFC 035) ───────────────────────────────────────────────
     /// `sys_mmio_map` rejects a cap without `MMIO_MAP` right.
@@ -1664,9 +1688,12 @@ pub mod neg_test {
 pub mod sxt {
     pub const OPEN_CHANNEL: u16 = 0x0100;
     pub const OPENED: u16 = 0x0101;
+    pub const UPDATE_METADATA_FETCH: u16 = 0x0102;
+    pub const UPDATE_METADATA_REPLY: u16 = 0x0103;
     pub const DIAG_PUSH: u16 = 0x0104;
     pub const DIAG_ACK: u16 = 0x0105;
     pub const CLOSE: u16 = 0x0109;
+    pub const FAULTED: u16 = 0x010b;
 }
 
 // RFC-0.37-001 R3/R6: `fleetd` becomes the node-side endpoint of the
@@ -1828,21 +1855,30 @@ pub mod chunked {
     /// Bug B, on the call side. Previously declared plain `in`, which told
     /// the compiler these registers kept their *input* values after the
     /// call.
-    pub fn ipc_call4(ep_slot: u32, tag: u16, w0: usize, w1: usize, w2: usize, w3: usize) -> u16 {
-        // RFC-0.57-008 A7: this was a hand-written `IpcCall` block, the wrapper's twin; a call that failed has no reply and answers label 0,
-        // which no protocol uses.
-        fjell_syscall::sys_ipc_call4(ep_slot, tag, [w0, w1, w2, w3]).map_or(0, |(label, _)| label)
+    pub fn ipc_call4(
+        ep_slot: u32,
+        tag: u16,
+        w0: usize,
+        w1: usize,
+        w2: usize,
+        w3: usize,
+    ) -> Option<u16> {
+        // RFC-0.57-008 A7: this was a hand-written `IpcCall` block, the wrapper's twin. A call that failed has no reply, and is `None`: it used to
+        // answer label 0, which a service also used for *ok* and for *I do not know this* (R2).
+        fjell_syscall::sys_ipc_call4(ep_slot, tag, [w0, w1, w2, w3])
+            .ok()
+            .map(|(label, _)| label)
     }
 
     /// Send `bytes` to `ep_slot` as BEGIN/CHUNK.../COMMIT. Returns the
-    /// COMMIT step's reply tag (e.g. `PUBLISH_OK`/`PUBLISH_ERR`).
+    /// COMMIT step's reply tag (e.g. `PUBLISH_OK`/`PUBLISH_ERR`), or `None` when that call failed and nobody answered.
     pub fn send(
         ep_slot: u32,
         begin_tag: u16,
         chunk_tag: u16,
         commit_tag: u16,
         bytes: &[u8],
-    ) -> u16 {
+    ) -> Option<u16> {
         send_with(
             |tag, [w0, w1, w2, w3]| ipc_call4(ep_slot, tag, w0, w1, w2, w3),
             begin_tag,
@@ -1855,12 +1891,12 @@ pub mod chunked {
     /// [`send`] over any four-word call: the framing itself, which a host test can run
     /// against the receiving end ([`Reassembler`]).
     pub fn send_with(
-        mut call: impl FnMut(u16, [usize; 4]) -> u16,
+        mut call: impl FnMut(u16, [usize; 4]) -> Option<u16>,
         begin_tag: u16,
         chunk_tag: u16,
         commit_tag: u16,
         bytes: &[u8],
-    ) -> u16 {
+    ) -> Option<u16> {
         call(begin_tag, [bytes.len(), 0, 0, 0]);
         let mut i = 0;
         while i < bytes.len() {

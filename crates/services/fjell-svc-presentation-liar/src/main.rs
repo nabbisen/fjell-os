@@ -41,10 +41,15 @@ const ACTION_REQUIRING_MMIO_MAP: usize = 1;
 pub extern "C" fn service_main() -> ! {
     sys_debug_writeln("svc-presentation-liar: claiming rights it does not hold");
     let result = ipc_call_action(STREAM_EP, 1, ACTION_REQUIRING_MMIO_MAP, FORGED_RIGHTS);
-    if result == fjell_semantic_format::EventResult::Ok as usize {
-        sys_debug_writeln("svc-presentation-liar: forged claim ACCEPTED");
-    } else {
-        sys_debug_writeln("svc-presentation-liar: forged claim refused");
+    // RFC-0.57-008 R2: "refused" is what the stream answered; a call that got no answer is not a refusal.
+    match result {
+        Some(r) if r == fjell_semantic_format::EventResult::Ok as usize => {
+            sys_debug_writeln("svc-presentation-liar: forged claim ACCEPTED");
+        }
+        Some(_) => sys_debug_writeln("svc-presentation-liar: forged claim refused"),
+        None => {
+            sys_debug_writeln("svc-presentation-liar: forged claim: the call FAILED, no answer")
+        }
     }
     loop {
         // Nothing more to do, and nobody wakes a presentation that never
@@ -55,12 +60,13 @@ pub extern "C" fn service_main() -> ! {
 
 /// `DISPATCH_ACTION`: one call carrying three words, and the reply's first word (the `EventResult`) returned. RFC-0.57-008 A7: this was a
 /// hand-written `IpcCall` block, allowed by name in the callsite audit; [`fjell_syscall::sys_ipc_call4`] does the same and the block is gone.
-/// A call that failed has no result: it returns `usize::MAX`, which is no `EventResult`.
-fn ipc_call_action(ep_slot: u32, w0: usize, w1: usize, w2: usize) -> usize {
+/// A call that failed has no result: it is `None` (it used to be `usize::MAX`, which the caller then printed as a refusal).
+fn ipc_call_action(ep_slot: u32, w0: usize, w1: usize, w2: usize) -> Option<usize> {
     fjell_syscall::sys_ipc_call4(
         ep_slot,
         fjell_service_api::semantic_stream::DISPATCH_ACTION,
         [w0, w1, w2, 0],
     )
-    .map_or(usize::MAX, |(_, words)| words[0])
+    .ok()
+    .map(|(_, words)| words[0])
 }

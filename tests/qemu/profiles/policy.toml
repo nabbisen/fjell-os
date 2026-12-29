@@ -5,6 +5,9 @@
 name             = "policy"
 timeout_secs     = 90
 expected_markers = [
+  # RFC-0.57-008 R3: `init` prints this only when the broker's own answer to BOOTSTRAP_COMPLETE says it now enforces. Before, it printed it after a
+  # call that might have failed, and no profile required it.
+  "M4: cap-broker Enforcing",
   "NEG:POLICY:DEFAULT_DENY:PASS",
   "NEG:POLICY:BOOTSTRAP_GUARD:PASS",
   "NEG:POLICY:DENY_PRIORITY:PASS",

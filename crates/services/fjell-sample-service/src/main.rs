@@ -40,10 +40,6 @@ const SLOT_CALL_EP: u32 = 6; // blocked-call test (BIND_LEASE_AND_CALL_BACK)
 const SLOT_OWN_EP: u32 = 0;
 // LeaseAdmin capability (installed by spawn.rs; RFC 042, `LEASE_BIND` per RFC-0.42-001).
 const SLOT_LEASE_ADMIN: u32 = 1;
-/// Reply label of the lease handshake (the lease id is in word 0). The same value is
-/// `neg-test`'s `LEASE_REPLY` -- two private copies rather than a new public
-/// constant; if they drift, the handshake fails and the `NEG:IPC:*` markers vanish.
-const LEASE_REPLY: u16 = 0x1000;
 
 /// Yields enough that neg-test, on the other end, has reached its `IpcRecv` and is waiting in it.
 const SETTLE: u32 = 400;
@@ -239,7 +235,7 @@ fn emit_sample_intent() {
         sem_proto::PUBLISH_COMMIT,
         bytes,
     );
-    if reply == sem_proto::PUBLISH_OK {
+    if reply == Some(sem_proto::PUBLISH_OK) {
         sys_debug_writeln("sample-service: intent emitted");
     } else {
         sys_debug_writeln("sample-service: intent emit FAILED");
@@ -298,18 +294,16 @@ pub extern "C" fn service_main() -> ! {
         let (label, _, _, _, _, _) = match sys_ipc_recv_msg(ep) {
             // RFC 055: ignore sender identity
             Ok(v) => v,
-            Err(_) => {
-                let _ = sys_ipc_reply(0);
-                continue;
-            }
+            // A receive that failed has no caller to answer (RFC-0.57-008 R2: it used to be answered with label 0).
+            Err(_) => continue,
         };
 
         match label {
             // ── Normal service operations ────────────────────────────────────
-            l if l == (tags::SERVICE_HEARTBEAT & 0xFFFF) => {
+            l if l == tags::SERVICE_HEARTBEAT => {
                 let _ = sys_ipc_reply(tags::SERVICE_HEARTBEAT);
             }
-            l if l == (tags::SERVICE_SHUTDOWN & 0xFFFF) => {
+            l if l == tags::SERVICE_SHUTDOWN => {
                 break;
             }
 
@@ -325,14 +319,14 @@ pub extern "C" fn service_main() -> ! {
             //      - Lease still active → task enters recvq.
             //      - neg-test revokes the lease → kernel wakes us with LeaseRevoked.
             //   4. Print marker; drop scratch slot; loop continues.
-            l if l == (tags::BIND_LEASE_FOR_IPC_TEST & 0xFFFF) => {
+            l if l == tags::BIND_LEASE_FOR_IPC_TEST => {
                 let leased = lease_and_bound_copy(SLOT_LEASED_EP, "sample: blocked_recv");
                 let Some((lease_id, leased_h)) = leased else {
                     let _ = sys_ipc_reply(tags::REFUSED); // setup failed
                     continue;
                 };
                 // Reply with the lease -- neg-test is now unblocked.
-                let _ = sys_ipc_reply4(LEASE_REPLY, [lease_id.0 as usize, 0, 0, 0]);
+                let _ = sys_ipc_reply4(tags::LEASE_REPLY, [lease_id.0 as usize, 0, 0, 0]);
 
                 // RFC-0.28-003 (§4, shape 3): announce our identity to
                 // neg-test before blocking, so it can poll sys_task_status
@@ -359,7 +353,7 @@ pub extern "C" fn service_main() -> ! {
                     Ok(_) => {
                         // Unexpected message arrived before the lease was revoked.
                         // Reply and continue — marker is not emitted in this case.
-                        let _ = sys_ipc_reply(0);
+                        let _ = sys_ipc_reply(tags::REFUSED);
                     }
                 }
                 let _ = sys_cap_drop(leased_h);
@@ -374,7 +368,7 @@ pub extern "C" fn service_main() -> ! {
             //   4. neg-test revokes lease → kernel wakes us with LeaseRevoked.
             //      → print BLOCKED_CALL_WAKES_ON_REVOKE marker.
             //   5. Drop SLOT_CALL_EP; continue.
-            l if l == (tags::BIND_LEASE_AND_CALL_BACK & 0xFFFF) => {
+            l if l == tags::BIND_LEASE_AND_CALL_BACK => {
                 let Some((lease_id, call_h)) =
                     lease_and_bound_copy(SLOT_CALL_EP, "sample: blocked_call")
                 else {
@@ -382,7 +376,7 @@ pub extern "C" fn service_main() -> ! {
                     continue;
                 };
                 // Reply with the lease -- neg-test will now call sys_ipc_recv(0).
-                let _ = sys_ipc_reply4(LEASE_REPLY, [lease_id.0 as usize, 0, 0, 0]);
+                let _ = sys_ipc_reply4(tags::LEASE_REPLY, [lease_id.0 as usize, 0, 0, 0]);
                 // Call neg-test back with the leased cap.
                 // neg-test will receive this, revoke the lease, and try to reply.
                 // Fail-closed (RB-01 pattern): the marker is emitted ONLY for
@@ -415,8 +409,8 @@ pub extern "C" fn service_main() -> ! {
             // printed by the CALLER, on the reply label it was told to expect:
             // the property is "the caller got its reply", not "the server's
             // reply returned Ok".
-            l if l == (tags::TRY_RECV_CALL_TEST & 0xFFFF) => {
-                let _ = sys_ipc_reply(0);
+            l if l == tags::TRY_RECV_CALL_TEST => {
+                let _ = sys_ipc_reply(tags::TRY_RECV_CALL_STARTED);
                 // `sys_ipc_call_words` returns the reply label; `sys_ipc_call` returns
                 // only the status, which cannot tell a reply from another reply.
                 match fjell_syscall::sys_ipc_call_words(
@@ -426,7 +420,7 @@ pub extern "C" fn service_main() -> ! {
                     0,
                     0,
                 ) {
-                    Ok(v) if v & 0xFFFF == tags::TRY_RECV_CALL_REPLY => {
+                    Ok(v) if v == tags::TRY_RECV_CALL_REPLY => {
                         sys_debug_writeln(M::IPC_TRY_RECV_CALL_REPLIED);
                     }
                     Ok(_) => sys_debug_writeln("sample: try_recv call: unexpected reply label"),
@@ -443,13 +437,14 @@ pub extern "C" fn service_main() -> ! {
             // print what came back. neg-test serves each one with IPC syscalls it issues by hand (`neg-test`'s `ipc_probe.rs`); it prints
             // the markers for what *it* received.
             l if l == tags::IPC_PROBE_TEST => {
-                let _ = sys_ipc_reply(0);
+                let _ = sys_ipc_reply(tags::IPC_PROBE_STARTED);
                 ipc_probes();
             }
 
             // ── Unknown label ────────────────────────────────────────────────
+            // RFC-0.57-008 R2: a label this service does not know is refused, not answered with a label that also means *ok*.
             _ => {
-                let _ = sys_ipc_reply(0);
+                let _ = sys_ipc_reply(tags::REFUSED);
             }
         }
     }

@@ -172,8 +172,7 @@ fn run_event_loop(mut sessions: SessionTable) -> ! {
     let mut link_up = false;
 
     loop {
-        let (tag_raw, w0, _w1) = recv_msg();
-        let tag = (tag_raw & 0xFFFF) as u16;
+        let (tag, w0, _w1) = recv_msg();
 
         match NetIpcTag::from_u16(tag) {
             Some(NetIpcTag::LinkUp) => {

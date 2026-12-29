@@ -156,8 +156,8 @@ pub fn handover(outcome: &Outcome) -> Option<BootHandover> {
     }
 }
 
-/// Tell `bootctl`, over `call`: one four-word call to it, returning its reply tag. True if it accepted.
-pub fn tell(call: impl FnMut(u16, [usize; 4]) -> u16, told: &BootHandover) -> bool {
+/// Tell `bootctl`, over `call`: one four-word call to it, returning its reply tag (`None` when the call failed and nobody answered). True if it accepted.
+pub fn tell(call: impl FnMut(u16, [usize; 4]) -> Option<u16>, told: &BootHandover) -> bool {
     let (bytes, n) = told.encode();
     send_with(
         call,
@@ -165,7 +165,7 @@ pub fn tell(call: impl FnMut(u16, [usize; 4]) -> u16, told: &BootHandover) -> bo
         tags::BOOT_HANDOVER_CHUNK,
         tags::BOOT_HANDOVER_COMMIT,
         &bytes[..n],
-    ) == tags::BOOT_HANDOVER_ACCEPTED
+    ) == Some(tags::BOOT_HANDOVER_ACCEPTED)
 }
 
 #[cfg(test)]

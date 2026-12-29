@@ -417,8 +417,7 @@ pub extern "C" fn service_main() -> ! {
         // rendezvous every other one-way send in this project already
         // relies on.
         match sys_ipc_recv_msg(SLOT_EP) {
-            Ok((label, w0, w1, _w2, _w3, sender)) => {
-                let tag = label;
+            Ok((tag, w0, w1, _w2, _w3, sender)) => {
                 let sender_img = ipc_sender_image_id(sender);
 
                 if tag == tags::SM_REGISTER_REQUIRED {
