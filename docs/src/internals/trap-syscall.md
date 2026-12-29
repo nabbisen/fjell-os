@@ -38,7 +38,7 @@ After `ecall` dispatch, `sepc` is advanced by 4 before `sret`.
 |---|---|---|
 | 0 | `sys_yield` | Voluntarily relinquish the CPU |
 | 1 | `sys_exit` | Terminate the calling task |
-| 2 | `sys_debug_write` | Write bytes to UART (smoke-test only, removed in production ABI) |
+| 2 | `sys_debug_write` | Append one byte (`a0`) to the calling task's console line; no capability is checked ([Syscall ABI](../reference/syscall-abi.md)) |
 
 IPC and capability syscalls are added in M3.
 

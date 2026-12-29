@@ -1,7 +1,6 @@
 # Fjell OS — Negative Tests
 
-**Produced by:** RFC 026 (also known as RFC-v0.1.x-003), landed in v0.1.2.  
-**Status:** v0.1.2 baseline. Each v0.2 RFC extends this document.
+**Read against the tree at:** 0.57
 
 Negative tests are the evidence that Fjell OS rejects **invalid
 operations**, not just that it performs valid ones. Positive smoke
@@ -22,119 +21,42 @@ Every negative test follows the same pattern:
 5. emit:   print NEG:<CATEGORY>:<CASE>:PASS to serial
 ```
 
-CI checks for the marker using `cargo xtask qemu-negative <category>` (part of `test-all` tier 10–18).
+CI runs one tier per category with `cargo xtask qemu-negative <category>`; `cargo xtask qemu-negative` with no argument names every category. A tier
+passes when every marker its profile lists was printed, and none of the forbidden ones.
 
-A test that does **not** print the marker (timeout, panic, or
-missing the line) causes CI to fail.
-
-A test that prints `NEG:<CATEGORY>:<CASE>:FAIL` explicitly fails CI.
-
-A test that prints `NEG:<CATEGORY>:<CASE>:DEFERRED` is counted as
-a placeholder pass. The DEFERRED annotation is removed when the
-test is fully implemented.
+A test that does **not** print its marker (timeout, panic, or the line missing) fails the tier: the profile's expected marker is missing.
 
 ---
 
 ## Marker naming convention
 
 ```
-NEG : <CATEGORY> : <CASE> : PASS | FAIL | DEFERRED
+NEG : <CATEGORY> : <CASE> : PASS
 ```
 
-- `CATEGORY` is upper-case: `CAP`, `IPC`, `MMIO`, `DMA`,
-  `STORE`, `UPGRADE`, `LEASE` (added by RFC 033), `USER_COPY`
-  (RFC 039), `AUDIT` (RFC 039), `POLICY` (RFC 040), `EVIDENCE`
-  (RFC 041), `SVC` (RFC 038).
-- `CASE` is upper-case with underscores.
+- `CATEGORY` and `CASE` are upper-case with underscores (a few cases keep a mixed-case word, for instance `NEG:HARNESS:CSpace_LAYOUT_VALID`).
 - `:PASS` means the test ran and the invalid operation was rejected.
-- `:FAIL` means the test ran and the invalid operation was **not**
-  rejected (this is a regression — it always fails CI).
-- `:DEFERRED` means the enforcement is not yet implemented;
-  this counts as placeholder-PASS per RFC 025.
+- A test that finds the invalid operation was **not** rejected does not print `:PASS`, and the tier fails for want of it.
 
-As of v0.20.0 the fail-closed harness (`qemu_run.rs`) treats the
-following as **forbidden markers** — the run fails even if every
-expected marker matched:
-
-```
-NEG:HARNESS:WRONG_ERROR
-NEG:HARNESS:UNEXPECTED_OK
-TEST:FAIL
-kernel panic
-panicked at
-```
-
-Setup failures emit `NEG:HARNESS:SETUP_FAILED` (informational;
-the missing expected marker already fails the run).
+**Forbidden markers.** The harness (`qemu_run.rs`, the list named `FORBIDDEN`) fails a run whose serial log contains any of these, even when every
+expected marker matched: `NEG:HARNESS:WRONG_ERROR`, `NEG:HARNESS:UNEXPECTED_OK`, and each `NEG:HARNESS:*` marker `fjell-neg-test` prints for a setup or
+call that failed (`SETUP_FAILED`, `REBOOT_RETURNED`, and the others the list names); the kernel's refusals to zero, free or unmap a DMA frame; the line that
+says a page-table page is not tagged to its owner; `kernel panic` and `panicked at`. **A new `NEG:HARNESS:*` marker has no effect until it is added to
+that list by name.** On top of that list, every profile is judged against `FORBIDDEN_EVERYWHERE`: the statements a node must never print because nothing
+established them (RFC-0.57-007).
 
 ---
 
-## Category: CAP (Capability)
+## Where the markers are
 
-**Enforcement status:** Fully enforced via `require_cap()` (RFC 031, v0.2). All markers in this category are real QEMU tests as of v0.19.0.
+**This page does not list them.** The list it had named markers by category (capability, IPC, MMIO, DMA); most of those names were not printed by any
+code, and the ones that are printed had other names, so a reader looking for a marker from the page found none. The authority is:
 
-| Marker | Description | v0.1.x testable |
-|---|---|---|
-| `NEG:CAP:INVALID_HANDLE:PASS` | syscall with an out-of-range handle rejects | Partial |
-| `NEG:CAP:GENERATION_MISMATCH:PASS` | stale generation in handle rejects | Partial |
-| `NEG:CAP:MISSING_RIGHT:PASS` | call without required right rejects | Deferred to v0.2 |
-| `NEG:CAP:REVOKED_LEASE:PASS` | use of a lease-revoked capability rejects | Deferred to v0.2 |
-| `NEG:CAP:DROPPED_HANDLE:PASS` | use after `sys_cap_drop` rejects | Deferred to v0.2 |
-| `NEG:CAP:WRONG_KIND:PASS` | wrong CapKind rejects | Deferred to v0.2 |
-| `NEG:CAP:SCOPE_MISMATCH:PASS` | wrong ObjectScope rejects | Deferred to v0.2 |
-| `NEG:CAP:STALE_AFTER_DROP:PASS` | stale handle after drop fails generation check | Deferred to v0.2 |
-| `NEG:CAP:DROP_REVOKED_CAP:PASS` | drop of a revoked cap succeeds | Deferred to v0.2 |
-| `NEG:CAP:CSpace_REUSE_AFTER_DROP:PASS` | grant/revoke/drop cycle does not exhaust CSpace | Deferred to v0.2 |
-| `NEG:CAP:DROP_INVALID_HANDLE_REJECTED:PASS` | drop with invalid handle rejects | Deferred to v0.2 |
+- `tests/qemu/profiles/<category>.toml` — the markers the tier asserts (`expected_markers`), and what else it judges;
+- `tests/qemu/artifacts/<category>/expected-markers.txt` — the same, as recorded by the last green run;
+- `fjell_service_api::negative_markers` (`crates/fjell-service-api/src/lib.rs`) — the marker strings, one constant each; `fjell-neg-test` prints most of them, `fjell-init`'s `store_boot.rs` prints the `STORE` ones.
 
----
-
-## Category: IPC
-
-**Enforcement status:** Fully enforced via `require_cap()` (RFC 031, v0.2). All markers in this category are real QEMU tests as of v0.19.0.
-Blocked-IPC wake/cancel lands in v0.2 (RFC 034).
-
-| Marker | Description | v0.1.x testable |
-|---|---|---|
-| `NEG:IPC:SEND_WITHOUT_RIGHT:PASS` | `ipc_send` without SEND right rejects | Deferred to v0.2 |
-| `NEG:IPC:CALL_WITHOUT_RIGHT:PASS` | `ipc_call` without CALL right rejects | Deferred to v0.2 |
-| `NEG:IPC:REPLY_INVALID_CALL_ID:PASS` | reply with stale CallId rejects | Partial |
-| `NEG:IPC:REPLY_AFTER_REVOKE:PASS` | reply after lease revoke rejects | Deferred to v0.2 |
-| `NEG:IPC:BLOCKED_CALL_WAKES_ON_REVOKE:PASS` | blocked caller returns `LeaseRevoked` | Deferred to v0.2 |
-| `NEG:IPC:BLOCKED_RECV_WAKES_ON_REVOKE:PASS` | blocked receiver wakes on revoke | Deferred to v0.2 |
-| `NEG:IPC:LATE_REPLY_REJECTED:PASS` | reply after CallFrame cancellation rejects | Deferred to v0.2 |
-| `NEG:IPC:TRY_RECV_EMPTY_RETURNS_WOULDBLOCK:PASS` | `ipc_try_recv` returns WouldBlock when empty | Partial |
-| `NEG:IPC:TRY_RECV_WITHOUT_RIGHT:PASS` | `ipc_try_recv` without RECV right rejects | Deferred to v0.2 |
-
----
-
-## Category: MMIO
-
-**Enforcement status:** Not enforced at v0.1.2.  
-MmioRegion capability ABI lands in v0.2 (RFC 035).
-
-| Marker | Description | v0.1.x testable |
-|---|---|---|
-| `NEG:MMIO:MAP_WITHOUT_CAP:PASS` | `sys_mmio_map` without cap rejects | Deferred to v0.2 |
-| `NEG:MMIO:MAP_RAM_REJECTED:PASS` | mapping RAM range via mmio_map rejects | Partial (RAM guard, RFC 005) |
-| `NEG:MMIO:OFFSET_OUT_OF_RANGE:PASS` | offset + size beyond region rejects | Deferred to v0.2 |
-| `NEG:MMIO:REVOKED_REGION_REJECTED:PASS` | revoked MmioRegion cap rejects | Deferred to v0.2 |
-
----
-
-## Category: DMA
-
-**Enforcement status:** Not enforced at v0.1.2.  
-DmaRegion capability ABI lands in v0.2 (RFC 036).
-
-| Marker | Description | v0.1.x testable |
-|---|---|---|
-| `NEG:DMA:ALLOC_WITHOUT_CAP:PASS` | `dma_alloc` without cap rejects | Deferred to v0.2 |
-| `NEG:DMA:SIZE_TOO_LARGE:PASS` | DMA alloc > 1 page rejects | Deferred to v0.2 |
-| `NEG:DMA:REVOKED_REGION_REJECTED:PASS` | revoked DmaRegion cap rejects | Deferred to v0.2 |
-| `NEG:DMA:ZEROIZED_ON_EXIT:PASS` | DMA page is zeroized on task exit | Deferred to v0.2 |
-| `NEG:DMA:QUARANTINE_TIMEOUT:PASS` | quarantine timeout fires audit event | Deferred to v0.2 |
-| `NEG:DMA:QUARANTINED_PAGE_NOT_REUSED:PASS` | quarantined page not reused before zeroize | Deferred to v0.2 |
+Some categories are asserted by a profile through lines other than `NEG:` markers: the sections below say which.
 
 ---
 
@@ -147,27 +69,20 @@ Three release-gated tiers boot a disk the runner damaged before power-on:
 cut short) and `store-refused` (both mirrors rejected over a log). No single disk
 earns all five.
 
-> **Corrected 2026-12-02, at the 0.53.0 cut (E-148).** This block read
-> *"Testable at v0.1.2. Store corruption rejection **is part of** the M5 + M6
-> recovery path."* No recovery path existed to be part of: until 0.53 nothing in
-> the tree read a superblock, a record or the log. The row below each said `Yes`
-> in a column headed *v0.1.x testable*, which was and is accurate — the false
-> sentence was this header, which an eye skims as the section's status.
-
-| Marker | Description | v0.1.x testable |
-|---|---|---|
-| `NEG:STORE:CORRUPT_RECORD_REJECTED:PASS` | a corrupt committed record is rejected; it and what follows are kept, not used | Yes |
-| `NEG:STORE:PARTIAL_TAIL_IGNORED:PASS` | partial tail record is not replayed | Yes |
-| `NEG:STORE:BAD_SUPERBLOCK_MIRROR_REJECTED:PASS` | corrupt superblock mirror is not selected | Yes |
-| `NEG:STORE:VALID_PREFIX_RECOVERED:PASS` | valid prefix up to corruption is recovered | Yes |
-| `NEG:STORE:UNRECOVERABLE_REFUSED:PASS` | a store with no valid superblock that may not be formatted (a mirror declaring another version or layout, a non-zero log head, or a refused read) is left as it is; `init` stops | From 0.54 |
+| Marker | Description |
+|---|---|
+| `NEG:STORE:CORRUPT_RECORD_REJECTED:PASS` | a corrupt committed record is rejected; it and what follows are kept, not used |
+| `NEG:STORE:PARTIAL_TAIL_IGNORED:PASS` | partial tail record is not replayed |
+| `NEG:STORE:BAD_SUPERBLOCK_MIRROR_REJECTED:PASS` | corrupt superblock mirror is not selected |
+| `NEG:STORE:VALID_PREFIX_RECOVERED:PASS` | valid prefix up to corruption is recovered |
+| `NEG:STORE:UNRECOVERABLE_REFUSED:PASS` | a store with no valid superblock that may not be formatted (a mirror declaring another version or layout, a non-zero log head, or a refused read) is left as it is; `init` stops |
 
 ---
 
 ## Boot control (no `NEG:` markers)
 
 Since 0.55 (RFC-0.55-001) `init` reads both boot-control mirrors before it writes
-either. Nine release-gated tiers assert the line the boot prints, with the
+either. Release-gated tiers assert the line the boot prints, with the
 block's generation: `boot-control` (a blank disk booted twice: written, then
 selected), `boot-control-only-a`, `boot-control-only-b`, `boot-control-stale`,
 `boot-control-damaged` (the control: a new block and no selection),
@@ -219,29 +134,12 @@ for and the slot answered about is the running candidate.
 no slot has an image (row 42 of [v1.0 Known Limitations](../releasing/v1-limitations.md)). Each marker is a refusal by one service of one
 message that `neg-test` sends it, and the description says which.
 
-| Marker | What is refused | v0.1.x testable |
-|---|---|---|
-| `NEG:UPGRADE:UNSIGNED_RELEASE_REJECTED:PASS` | `verifyd` answers `VERIFY_FAIL` to a verify request whose signature word is `0` | Yes |
-| `NEG:UPGRADE:INVALID_SIGNATURE_REJECTED:PASS` | `verifyd` answers `VERIFY_FAIL` to a verify request with a non-zero signature word that does not verify | Yes |
-| `NEG:UPGRADE:ACTIVE_SLOT_WRITE_REJECTED:PASS` | `bootctl` refuses to set the *active* slot as the candidate; no image is written, the block's candidate-set is what is refused | Yes |
-| `NEG:UPGRADE:HEALTH_FAILURE_NOT_CONFIRMED:PASS` | on a health failure of the last confirmed slot `bootctl` does not confirm and does not reset, because there is no other slot to fall back to | Yes |
-
----
-
-## v0.2 additions
-
-The following categories are registered for v0.2 but contain no
-markers in v0.1.2. Each category's profile exists with
-`expected_markers = []` (placeholder per RFC 025).
-
-| Category | Introducing RFC | Target |
-|---|---|---|
-| `NEG:LEASE:*` | RFC 033 | v0.2.0 |
-| `NEG:USER_COPY:*` | RFC 039 | v0.2.0 |
-| `NEG:AUDIT:*` | RFC 039 | v0.2.0 |
-| `NEG:POLICY:*` | RFC 040 | v0.2.0 |
-| `NEG:EVIDENCE:*` | RFC 041 | v0.2.0 |
-| `NEG:SVC:*` | RFCs 037, 038 | v0.2.0 |
+| Marker | What is refused |
+|---|---|
+| `NEG:UPGRADE:UNSIGNED_RELEASE_REJECTED:PASS` | `verifyd` answers `VERIFY_FAIL` to a verify request whose signature word is `0` |
+| `NEG:UPGRADE:INVALID_SIGNATURE_REJECTED:PASS` | `verifyd` answers `VERIFY_FAIL` to a verify request with a non-zero signature word that does not verify |
+| `NEG:UPGRADE:ACTIVE_SLOT_WRITE_REJECTED:PASS` | `bootctl` refuses to set the *active* slot as the candidate; no image is written, the block's candidate-set is what is refused |
+| `NEG:UPGRADE:HEALTH_FAILURE_NOT_CONFIRMED:PASS` | on a health failure of the last confirmed slot `bootctl` does not confirm and does not reset, because there is no other slot to fall back to |
 
 ---
 
@@ -250,8 +148,7 @@ markers in v0.1.2. Each category's profile exists with
 Each category maps to:
 
 - `tests/qemu/profiles/<category>.toml` — machine-readable marker list
-- `cargo xtask qemu-negative <category>` — CI runner
-- Upload artefact: `tests/qemu/artifacts/negative-<category>/`
+- `cargo xtask qemu-negative <category>` — the runner
+- the run's artefacts, `tests/qemu/artifacts/<category>/`, uploaded by CI as `qemu-negative-<category>`
 
-See `.github/workflows/ci.yml` §`ci-qemu-negative` for the
-matrix definition and artefact paths.
+The category list in `.github/workflows/ci.yml` is derived from the profiles (job `ci-negative-matrix`), not written there.
