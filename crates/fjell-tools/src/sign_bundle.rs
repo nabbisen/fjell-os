@@ -803,15 +803,42 @@ mod tests {
 
     // ── A3: --key-id is gone ───────────────────────────────────────────────────────
 
+    /// A real bundle and a real (plaintext fixture) key, so that without the refusal this command would succeed: the
+    /// refusal is then the only thing that can make it fail, and the control shows it does succeed without the flag.
     #[test]
     fn sign_bundle_refuses_the_removed_key_id_flag() {
-        let args: Vec<String> = [
-            "--bundle", "a", "--key", "b", "--out", "c", "--key-id", "00",
+        let dir = std::env::temp_dir().join(format!("fjell-sign-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (bundle, key, out) = (dir.join("f.bin"), dir.join("k.key"), dir.join("f.sig"));
+        std::fs::write(&bundle, BUNDLE).unwrap();
+        let s = |p: &std::path::Path| p.to_str().unwrap().to_string();
+        let gen_args: Vec<String> = vec!["--out".into(), s(&key), "--insecure-plaintext".into()];
+        assert_eq!(cmd_key(Some("gen"), &gen_args), ExitCode::SUCCESS);
+        let base: Vec<String> = [
+            "--bundle",
+            &s(&bundle),
+            "--key",
+            &s(&key),
+            "--out",
+            &s(&out),
         ]
         .iter()
-        .map(|s| s.to_string())
+        .map(|x| x.to_string())
         .collect();
-        assert_eq!(cmd_sign_bundle(&args), ExitCode::FAILURE);
+
+        // With the removed flag: refused, and no signature file is written.
+        let mut with_flag = base.clone();
+        with_flag.extend([
+            "--key-id".to_string(),
+            "00112233445566778899aabbccddeeff".to_string(),
+        ]);
+        assert_eq!(cmd_sign_bundle(&with_flag), ExitCode::FAILURE);
+        assert!(!out.exists(), "a refused command must write nothing");
+
+        // The control: the same arguments without the flag sign.
+        assert_eq!(cmd_sign_bundle(&base), ExitCode::SUCCESS);
+        assert_eq!(std::fs::read(&out).unwrap().len(), SIGMANIFEST_LEN);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
