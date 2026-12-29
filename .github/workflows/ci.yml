@@ -2,7 +2,7 @@
 #
 # Job topology:
 #   ci-format          — cargo fmt --check
-#   ci-check           — cargo check (host-buildable crates)
+#   ci-check           — cargo check (every crate the host can type-check)
 #   ci-cross-check     — cargo check (RISC-V service + kernel crates)
 #   ci-test-lib        — every crate's lib tests, workspace-derived
 #                        (RFC-0.33-004; replaced test-host, test-services'

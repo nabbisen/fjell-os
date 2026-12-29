@@ -113,3 +113,19 @@ After the push, `ci-check` was red: it type-checks 22 crates for the host, `neg-
 definition (`svc-timeout`, for one, fails there today). Update the job's row in the table. Show it RED by taking my `cfg` away.
 
 **Then** RFC-0.57-002: the rest of round 2b, and round 3 (§13 of `rfcs/handoffs/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism/implementation-handoff.md`). F1 and F2 can be one short request.
+
+## Review, round 3 — 2026-12-30: F1 and F2 accepted; this RFC is finished
+
+Finding the sites that were silent, and not only the ones my `grep` could see, is what F1 needed. The register entry is **E-188**, filed and closed.
+
+**What I changed**
+
+- **A client no longer says that it "tries again".** `upgraded`, `diagnosticsd` and `fleetd` wait for one answer through a one-shot `Listener`, whose line promises a retry that they do not make. They use `receive::answer` now: `<who>: no answer: the receive failed: <error>; it is not tried again`. Shown on the running kernel with `fleetd` receiving on an empty slot. Three images, their baseline lines and one snapshot item changed.
+- **The test of "a success ends the run" tested a copy.** `received()` was compiled for tests only, and `recv` had its own reset. `recv` calls it now, and emptying it turns the test RED.
+- **`fjell-svc-timeout` is checked for the host.** Its block has a `cfg`, as the wrappers in `fjell-syscall` do, and its image is unchanged. `HOST_CHECK_EXCLUDED` holds the kernel alone, which is what its own comment says it is for.
+- **The row in `v1-limitations.md` was not still true.** It said that `CAP_TOOLS_EP` errors on every boot. RFC-0.37-001 installed it, and your control log has no such line.
+- **`sdk/writing-a-service.md`** taught `recv_msg()`, which does not exist, and a baseline command that does not record. Both are corrected. `sdk/cookbook.md` is still yours, in round 2b.
+
+**Take care.** `qemu-negative` boots the kernel that is already built. After `build-services`, run `cargo xtask build`, or the tier is about the previous images. My own first mutation run was.
+
+**Next:** RFC-0.57-002, the rest of round 2b and round 3 (§13 of `rfcs/handoffs/RFC-0.57-002-every-page-that-says-how-a-mechanism-behaves-is-read-against-the-mechanism/implementation-handoff.md`), then RFC-0.57-001.

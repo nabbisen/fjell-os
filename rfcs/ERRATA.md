@@ -12397,6 +12397,17 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Corrected by RFC-0.57-008:** the broker answers with a label of its own, `BOOTSTRAP_ENFORCING`. `init` prints the line for that answer only, and otherwise `M4: cap-broker did NOT confirm Enforcing`. The `policy` profile requires the line.
 - **Status:** **CLOSED 2026-12-29**, tracked **RFC-0.57-008**.
 
+## E-188 — a receive that failed was read as a message, or was not said
+
+- **RFC:** none
+- **Filed:** 2026-12-30, by the architect, from the second and third reviews of RFC-0.57-008.
+- **Claim:** a service acts on what it was sent, and a service that cannot listen can be told from one with nothing to do.
+- **Tree:** `netd`, `upgraded`, `attestd`, `verifyd`, `measuredd`, `recoveryd`, `semantic-stream` and `storaged` turned a failed receive into a message with label `0`, and `diagnosticsd` read one as an acknowledgement `0`. In `semantic-stream` its sender was `0`, which is `init`. `storaged` and `bootctl` answered it. `configd`, `cap-broker`, `sample-service`, `service-manager`, the presentations and `init`'s two waits went on without a word, some at full speed.
+- **What was true:** no protocol uses label `0`, so no request was granted by it.
+- **Consequence:** a deaf service looked like an idle one, and the first protocol to use label `0` would have been asked for things nobody sent.
+- **Corrected by RFC-0.57-008 (F1):** a serving loop receives through `fjell_service_api::receive::Listener`. A failure is `None`, with no label, words or sender; it is said once with its error, and the loop yields. A client waiting for one answer uses `receive::answer`, which says that there was none. Both were shown on the running kernel with the endpoint taken away.
+- **Status:** **CLOSED 2026-12-30**, tracked **RFC-0.57-008**.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12626,3 +12637,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-185 **the release signing tool signs a checksum that was never meant to resist forgery** — `sign-bundle` signs an FNV digest of the file; no release has been signed with it | RFC-0.57-010 | CLOSED |
 | E-186 **an RFC says a CI gate keeps the reference service inside the SDK, and there is no such gate** — `ci-sdk-purity` was never written, and two comments said it was there | RFC-0.57-010 | CLOSED |
 | E-187 **`init` said the capability broker was enforcing without reading its answer** — the line was printed after any call, and no profile required it | RFC-0.57-008 | CLOSED |
+| E-188 **a receive that failed was read as a message, or was not said** — eight services made up a message with label `0`, one a sender that is `init`; others were deaf in silence | RFC-0.57-008 | CLOSED |

@@ -75,10 +75,10 @@ fn send_sxt(tag: u16, w0: usize) {
     let _ = fjell_syscall::sys_ipc_send_words(CAP_SXT_EP.0, tag, w0, 0);
 }
 
-/// Wait for one answer from `secure-transportd`: its label and first word. `None` is **no answer** (the receive failed -- it has said so on the console
-/// and yielded), which is not a wrong answer and has no label (RFC-0.57-008 F1: it used to be `(0, 0)`).
+/// Wait for one answer from `secure-transportd`: its label and first word. `None` is **no answer** (the receive failed; the console says so,
+/// with the error), which is not a wrong answer and has no label (RFC-0.57-008 F1: it used to be `(0, 0)`).
 fn recv_sxt() -> Option<(u16, usize)> {
-    let msg = fjell_service_api::receive::Listener::new("upgraded").recv(CAP_SXT_EP.0)?;
+    let msg = fjell_service_api::receive::answer("upgraded", CAP_SXT_EP.0)?;
     Some((msg.label, msg.words[0]))
 }
 

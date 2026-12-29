@@ -1,5 +1,5 @@
 [
-  {"count":721},
+  {"count":722},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"enum","name":"BootInfoError","sig":"4a2c8347a4d30690256f53a33222467680d6baa96a0b316cd21a11b48ed3a05f"},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"struct","name":"BootInfo","sig":"14db41142a409131c68ee61d28b99dc7e174afe59c31568757fb899c60b9b582"},
   {"crate":"fjell-abi","module":"boot","impl_type":"BootInfo","kind":"const","name":"ABSENT","sig":"7f37638f5da4358ffd48ed9ec33844d7aa67042e450ad6e58371b49fd19596b6"},
@@ -511,6 +511,7 @@
   {"crate":"fjell-service-api","module":"ready","impl_type":"","kind":"const","name":"LABEL","sig":"4502c8f3f01fce57d0e6bf8598b1c4bc7127246116b7fc4e712b180c12f5d6ba"},
   {"crate":"fjell-service-api","module":"ready","impl_type":"","kind":"const","name":"START_TIMEOUT_MS","sig":"a4b784069b9dede23ed94c52da8a0e4915e8467adbec62adacc06680ead74d1f"},
   {"crate":"fjell-service-api","module":"ready","impl_type":"","kind":"const","name":"TIMEOUT_LABEL","sig":"af4d4a66038a40770d63c1cfad8627eb4e5a84f20b59efdf99e872117eb05b5a"},
+  {"crate":"fjell-service-api","module":"receive","impl_type":"","kind":"fn","name":"answer","sig":"bd150ce6497695528bb6b5340beb30a55bbec8c27e9c9d45fce963d2c20de41c"},
   {"crate":"fjell-service-api","module":"receive","impl_type":"","kind":"struct","name":"Listener","sig":"9f0b56c8577b65c0925f8ec07a3554e706af899faa28de7591059074348c9b02"},
   {"crate":"fjell-service-api","module":"receive","impl_type":"","kind":"struct","name":"Message","sig":"2fd73857b5ab466f0f27cd487a4f485f1327a69055ffef942ab015df4248b796"},
   {"crate":"fjell-service-api","module":"receive","impl_type":"Listener","kind":"fn","name":"new","sig":"50b02a287f9a57ccdd604ed9d40c3b290b4baeb4154b7582c36d6dbaf17724fa"},

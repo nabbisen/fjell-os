@@ -47,6 +47,7 @@ const INVALID_TAG: usize = 0xFF << 16;
 /// **by name** in the callsite audit (`svc-timeout` `probe_send`) and for this reason only. Returns the kernel's status.
 fn probe_send(slot: u32, tag: usize) -> Result<(), SysError> {
     let status: usize;
+    #[cfg(target_arch = "riscv64")]
     // SAFETY: category=csr-asm called only on riscv64gc target; register constraints match the Fjell syscall ABI (`IpcSend`: a0 the slot in and the status out, a1 the tag; no word is read, as the tag names none that is valid).
     unsafe {
         core::arch::asm!(
@@ -56,6 +57,12 @@ fn probe_send(slot: u32, tag: usize) -> Result<(), SysError> {
             lateout("a7") _,
             options(nostack),
         );
+    }
+    // The host only type-checks this crate (`cargo xtask host-check`); it never runs it. As the wrappers in `fjell-syscall` do.
+    #[cfg(not(target_arch = "riscv64"))]
+    {
+        let _ = (slot, tag);
+        status = 0;
     }
     match status as isize {
         s if s >= 0 => Ok(()),

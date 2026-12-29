@@ -91,7 +91,7 @@ the table does not make for you.
 | Job | Class | Local counterpart, or why none |
 |---|---|---|
 | `ci-format` | gate | `Gate 13` (`cargo fmt --all --check`; exit criterion 3) |
-| `ci-check` | tier | `01c-host-check` (`cargo xtask host-check`): `cargo check --workspace` for the host, **derived from the workspace**, not the 22-crate `-p` list the job used to hold; the one definition (`cargo_metadata::host_check_argv`) is the one `test-all` runs. A crate the host cannot check is left out by name and **reason** in `HOST_CHECK_EXCLUDED` (`fjell-kernel`, `fjell-svc-timeout`), and each run prints them. Opened as *can be local* in 0.51; closed by RFC-0.57-008 F2 after the job failed on `neg-test` with no local run to show it |
+| `ci-check` | tier | `01c-host-check` (`cargo xtask host-check`): `cargo check --workspace` for the host, **derived from the workspace**, not the 22-crate `-p` list the job used to hold; the one definition (`cargo_metadata::host_check_argv`) is the one `test-all` runs. A crate the host cannot check is left out by name and **reason** in `HOST_CHECK_EXCLUDED` (`fjell-kernel` alone: hand-written RISC-V in a service is guarded by `cfg` instead), and each run prints it. Opened as *can be local* in 0.51; closed by RFC-0.57-008 F2 after the job failed on `neg-test` with no local run to show it |
 | `ci-cross-check` | by hand, local | `cargo xtask build` (exit criterion 2) builds the same kernel and services for `riscv64gc-unknown-none-elf` |
 | `ci-test-lib` | tier | `01-host-lib` (also `Gate 1`) |
 | `ci-gates` | gate | `Gate 12` (`consistency-check --all`) and `Gate 4` (`abi-snapshot --verify`), on every push since 0.57 |

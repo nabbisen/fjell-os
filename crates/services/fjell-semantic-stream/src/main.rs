@@ -309,7 +309,7 @@ pub extern "C" fn service_main() -> ! {
     // (rendezvous IPC), but at the time this was written the wrapper was
     // named `sys_ipc_try_send` and documented a non-blocking, fire-and-
     // forget contract the kernel never implemented. Calling `send_ready()`
-    // here — before this task has reached its own `recv_call()` — queued
+    // here — before this task has reached its own receive loop — queued
     // the message against the very endpoint only this task could ever
     // drain, self-deadlocking permanently (confirmed live: this task never
     // reached its own "M5: semantic-stream started" print with the old

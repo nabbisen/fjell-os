@@ -53,7 +53,7 @@ const EP_SLOT: u32 = 0;
 fn send_ready() {
     // RFC-0.28-001: sends to the dedicated, unconditionally-installed
     // readiness slot (service-manager's own object), not `EP_SLOT` — slot
-    // 0 is this service's own identity endpoint (`recv_call` below), which
+    // 0 is this service's own identity endpoint (the receive loop below), which
     // happens to default to the same "shared" object 0 that auditd and
     // bootctl also default to for their own, unrelated protocols. That
     // collision is unrelated to readiness and is not addressed here (out

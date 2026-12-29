@@ -108,7 +108,7 @@ fn run_event_loop() -> ! {
 /// RFC-0.34-004's `semantic-liar` tier established.
 fn request_remote_diag() {
     let _ = fjell_syscall::sys_ipc_send(CAP_DIAGNOSTICSD_EP.0, proto::BUILD_BUNDLE);
-    match fjell_service_api::receive::Listener::new("fleetd").recv(CAP_DIAGNOSTICSD_EP.0) {
+    match fjell_service_api::receive::answer("fleetd", CAP_DIAGNOSTICSD_EP.0) {
         Some(msg) if msg.label == proto::BUNDLE_READY => {
             sys_debug_write("fleetd: bundle ready (audit_event_count=");
             write_u64(msg.words[0] as u64);
@@ -116,7 +116,7 @@ fn request_remote_diag() {
             sys_debug_writeln(fjell_service_api::negative_markers::REMOTE_DIAG_BUNDLE_READY);
         }
         Some(_) => sys_debug_writeln("fleetd: unexpected reply from diagnosticsd"),
-        // No answer (the listener has said why).
+        // No answer (the line above it says why).
         None => sys_debug_writeln("fleetd: diagnosticsd gave no answer"),
     }
 }

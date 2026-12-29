@@ -31,10 +31,19 @@ smallest complete example):
 pub extern "C" fn service_main() -> ! {
     sys_debug_writeln("mysvc: starting");
     // ... initialise ...
-    send_ready(CAP_SMGR_EP);     // signal readiness to svc-manager
+    // Signal readiness to service-manager.
+    let _ = sys_ipc_send(ready::SERVICE_READY_SEND_SLOT, tags::SERVICE_READY);
+    let mut rx = Listener::new("mysvc"); // fjell_service_api::receive
     loop {
-        let (tag, w0, w1) = recv_msg();
-        // dispatch on tag; reply with sys_ipc_reply
+        let Some(msg) = rx.recv(EP_SLOT) else {
+            continue; // the receive failed: there is no message, and nobody to answer
+        };
+        match msg.label {
+            // your labels; `msg.words` are the four words, `msg.sender` the kernel-attested sender
+            _ => {
+                let _ = sys_ipc_reply(tags::REFUSED); // a request this service does not know
+            }
+        }
     }
 }
 ```
@@ -43,6 +52,10 @@ Rules learned from real page-fault debugging and from the IPC ABI:
 
 - **No `static mut` state.** Service state must be stack-resident
   (loop-local variables); BSS writes fault in the current memory layout.
+- **A receive that failed is not a message.** `Listener::recv` returns `None`: no
+  label, no words, no sender. It has said so on the console, once, with the
+  error, and yielded; answer nobody and ask again. A client waiting for one
+  answer uses `receive::answer`, where `None` means there was no answer.
 - **A message carries what was sent and nothing else.** A label is a `u16` and
   a *name*: `sys_ipc_reply(label)`, `sys_ipc_send(ep, label)`, `sys_ipc_call(ep, label)`
   and the rest take and return one, and add the word count themselves. A value
@@ -70,12 +83,20 @@ A new private-endpoint service touches four places:
 
 ```bash
 cargo xtask build-services      # cross-build + objcopy into prebuilt/
+cargo xtask build               # the kernel, which embeds those images
 cargo xtask qemu-test m8        # boot and check markers
 ```
 
+`cargo xtask qemu-negative <profile>` boots the kernel that is already built, so
+build it first, or the run is about the previous images.
+
 If you rebuilt the prebuilt service binaries, re-record the reproducibility
-baseline (`rm tests/repro/baseline-digests.txt && cargo xtask repro-check
---skip-build`) and commit both together.
+baseline and commit both together:
+
+```bash
+rm tests/repro/baseline-digests.txt
+cargo run -p fjell-repro-check -- --skip-build --record-baseline
+```
 
 ## 5. Authority comes last, and explicitly
 

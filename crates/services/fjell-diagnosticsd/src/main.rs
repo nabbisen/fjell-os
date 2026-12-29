@@ -117,10 +117,10 @@ fn send_tag(ep: CapHandle, tag: u16) {
     let _ = fjell_syscall::sys_ipc_send(ep.0, tag);
 }
 
-/// Wait for one answer on `ep`: its label and first word. `None` is **no answer** -- the receive failed (it has said so on the console and yielded) --
+/// Wait for one answer on `ep`: its label and first word. `None` is **no answer** -- the receive failed (the console says so, with the error) --
 /// which has no label and is not a wrong answer (RFC-0.57-008 F1: a caller used to read it as label 0).
 fn recv_answer(ep: CapHandle) -> Option<(u16, usize)> {
-    let msg = fjell_service_api::receive::Listener::new("diagnosticsd").recv(ep.0)?;
+    let msg = fjell_service_api::receive::answer("diagnosticsd", ep.0)?;
     Some((msg.label, msg.words[0]))
 }
 

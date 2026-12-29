@@ -1704,11 +1704,11 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   waived — `secure-transportd`'s smgr-readiness slot, `diagnosticsd`'s tools,
   secure-transportd and measuredd slots — remain RFC-0.35-002's own residual
   decisions, each still named with its reason. A recv error is also no longer a
-  tight loop in either service, independent of which slot caused it —
-  `fjell-diagnosticsd`'s own `CAP_TOOLS_EP` remains unfixed (still RFC-0.35-002's
-  decision not to install it; this line's own non-goals forbid it too) and will
-  keep erroring on every boot, but it now yields and discloses once, rather than
-  spinning or erroring silently (RFC-0.35-002 R5). Two readiness notifications were
+  tight loop in either service, independent of which slot caused it: it is said once, with the error, and the
+  service yields (RFC-0.35-002 R5; every serving loop since RFC-0.57-008).
+  `fjell-diagnosticsd`'s own `CAP_TOOLS_EP` was left uninstalled by that line and
+  errored on every boot; **RFC-0.37-001 installed it** (E-078, below), and it no
+  longer does. Two readiness notifications were
   still wrong — one sends into an empty slot, one into the service's **own** shared
   endpoint instead of `service-manager`'s — untouched by either line. *(Closed by
   RFC-0.36-001, 2026-10-15, below under E-075: both now send through

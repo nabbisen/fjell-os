@@ -331,21 +331,15 @@ pub fn cmd_host_lib_tests() -> std::process::ExitCode {
 /// The workspace crates a host `cargo check` leaves out, **each with the reason** (RFC-0.57-008 F2).
 ///
 /// A crate is here because it **cannot be checked for the host**, not because checking it is inconvenient: a bare-metal crate that *can* be (every
-/// service but one, and the libraries they share) is checked, and stays checked when it grows, because the set is the workspace's. The reason is
+/// service, and the libraries they share) is checked, and stays checked when it grows, because the set is the workspace's. The reason is
 /// read by [`host_check_argv`]'s caller and printed with the run, so a person who sees a crate missing from it is told why in the log.
 ///
 /// An entry that names no workspace member fails `cargo check` itself (`package ID specification ... did not match any packages`), so a renamed
 /// or removed crate cannot leave a stale exclusion behind.
-pub const HOST_CHECK_EXCLUDED: &[(&str, &str)] = &[
-    (
-        "fjell-kernel",
-        "RISC-V only: its `arch::riscv64` module, CSR access and `ecall` handling have no host build. `ci-cross-check` and `cargo xtask build` check it for its own target.",
-    ),
-    (
-        "fjell-svc-timeout",
-        "its hand-written `IpcSend` block names RISC-V registers (`a0`, `a1`, `a7`) with no `cfg`, which the host assembler refuses. `cargo xtask build` checks it for its own target.",
-    ),
-];
+pub const HOST_CHECK_EXCLUDED: &[(&str, &str)] = &[(
+    "fjell-kernel",
+    "RISC-V only: its `arch::riscv64` module, CSR access and `ecall` handling have no host build. `ci-cross-check` and `cargo xtask build` check it for its own target.",
+)];
 
 /// The single `cargo check` invocation for every crate the **host** can type-check (RFC-0.57-008 F2) -- shared by `test_all`'s tier `01c-host-check`
 /// and by `cargo xtask host-check` (CI's `ci-check` job), so the two cannot name different crates.

@@ -84,4 +84,4 @@ four also leave `a5` unset. This matters more under A1: a hand-written reply tha
 12. A tag with any of bits 32 to 63 set is refused with `MsgTooLong` on a send, a call and a reply. They are reserved: if one is ever given a meaning, no program that sets it by accident may already exist.
 13. No service answers with a bare label `0`. A request it does not know is refused, a success has a named label, and a call that failed is not a label at all.
 
-Noted at the review: **E-187**, `init` printed that the capability broker was enforcing without reading its answer. Found and closed here.
+Noted at the review: **E-187**, `init` printed that the capability broker was enforcing without reading its answer. Found and closed here. **E-188**, a failed receive read as a message, likewise.

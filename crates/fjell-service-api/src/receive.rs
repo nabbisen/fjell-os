@@ -10,6 +10,8 @@
 //! * `None` is a receive that failed. **It has no label, no words and no sender.** The listener has already said so on the console, **once**
 //!   (with the error), and has yielded; the loop answers nobody and asks again.
 //!
+//! A client that waits for one answer uses [`answer`], which says that there was none and does not ask again.
+//!
 //! The service images have no writable statics, so "once" is a field of a value the loop owns, not a flag in the image: [`Listener::new`] before
 //! the loop, `recv` in it. A run of failures says one line; a receive that succeeds ends the run, and the next failure is news again.
 
@@ -46,7 +48,7 @@ impl Listener {
     pub fn recv(&mut self, ep: u32) -> Option<Message> {
         match sys_ipc_recv_msg(ep) {
             Ok((label, w0, w1, w2, w3, sender)) => {
-                self.said = false;
+                self.received();
                 Some(Message {
                     label,
                     words: [w0, w1, w2, w3],
@@ -74,10 +76,30 @@ impl Listener {
         first
     }
 
-    /// A receive succeeded: the next failure is news again. Only [`Listener::recv`] calls it; named so the host test can.
-    #[cfg(test)]
+    /// A receive succeeded: the next failure is news again. Apart from the syscall for the same reason, and the one [`Listener::recv`] runs.
     fn received(&mut self) {
         self.said = false;
+    }
+}
+
+/// Wait on `ep` for **one** answer: what a client does after it has asked, where a serving loop uses a [`Listener`].
+///
+/// `None` is *no answer*: the receive failed. It is on the console, with the error, as what it is -- this does not try again, and does not say
+/// that it will. The caller decides what having no answer means; it is not a wrong answer, and it has no label.
+pub fn answer(who: &str, ep: u32) -> Option<Message> {
+    match sys_ipc_recv_msg(ep) {
+        Ok((label, w0, w1, w2, w3, sender)) => Some(Message {
+            label,
+            words: [w0, w1, w2, w3],
+            sender,
+        }),
+        Err(error) => {
+            let _ = writeln!(
+                Console,
+                "{who}: no answer: the receive failed: {error:?}; it is not tried again"
+            );
+            None
+        }
     }
 }
 
