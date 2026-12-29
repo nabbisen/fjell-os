@@ -12332,6 +12332,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Three more of the same kind.** (1) `sys_ipc_call` uses a general wrapper that does not tell the compiler the kernel overwrites `a2` to `a5`, so a value the compiler kept there would
   be silently replaced. The source says that this call is *"structurally exempt"*, and the callsite audit skips it for that reason; the reason is wrong. (2) A receive does not write the words that were not sent, so
   a receiver that reads one reads its own old register. (3) A tag that names five to eight words is accepted, and four arrive.
+- **Found the same day, while checking the RFC:** the kernel copies the four registers whatever a service's library does, so repairing the library alone would leave the boundary with the services. Services also put values into the label
+  (`usize::MAX`, a lease id, an epoch). `sys_ipc_call` returns the status where it documents the reply's tag. A tag that claims a capability is accepted and nothing is transferred.
 - **Consequence:** information crosses from one service to another without either deciding it. The boundary between services is what this kernel exists to hold.
 - **Why no gate caught it:** the audit asks whether a wrapper declares what the kernel *writes*. It does not ask whether a reply sets what the kernel *reads*.
 - **Status:** **OPEN**, tracked **RFC-0.57-008**.
@@ -12345,10 +12347,23 @@ which is history removes the disagreement instead of detecting it, and needs no 
   `pkill -f qemu-system-riscv64`: **it stops every such virtual machine on the computer**, whoever started it, and reports that it stopped three.
 - **Two more commands lean on it.** `cargo xtask install` finds a file, prints its checksum, installs nothing and says `install: PASS (deploy via cargo xtask fleet-demo deploy for live install)`.
   `cargo xtask dev run --trace` boots without a disk and waits for a line that such a boot never prints.
+- **The demo's service does not compile**, and no check builds it. Found the same day, by trying.
 - **Consequence:** a person who follows a tutorial can lose work in an unrelated virtual machine.
 - **Why no gate caught it:** the profile says that no gate runs it, and E-135 waived its missing record for that reason.
 - **Corrected with this entry:** the tutorial and the two READMEs say what the demo does and warn about `down`. **Still to do, in RFC-0.57-009:** the commands.
 - **Status:** **OPEN**, tracked **RFC-0.57-009**.
+
+## E-185 — the release signing tool signs a checksum that was never meant to resist forgery
+
+- **RFC:** RFC-v0.11-003
+- **Filed:** 2026-12-29, by the architect, while checking RFC-0.57-009.
+- **Claim:** `sign-bundle` signs a bundle or an archive, and `verify-bundle-sig: PASS` means that the file is the one that was signed.
+- **Tree:** the signature covers `fnv_digest_32` of the file, four 64-bit FNV values. The source comment says *"not for security"*, and gives as its reason that *"real security"* is in the signature over it. That is wrong:
+  a signature is worth no more than the digest it covers. The key's id is made the same way.
+- **Not reached:** no archive has been signed with the real key (row `12b` of the release checklist), and no release carries a `.sig` file. Tags are signed by git and are not affected.
+- **Consequence:** had the step been performed, a different archive built to match could have passed as ours.
+- **Why no gate caught it:** the reproducible-build gate moved from FNV to SHA-256 in RFC-v0.16-005. Nobody asked where else FNV was used.
+- **Status:** **OPEN**, tracked **RFC-0.57-010**.
 
 ## Summary
 
@@ -12576,3 +12591,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-182 **two developer commands print made-up results and succeed** — `dev run --measure` prints a measurement written in its source, and `fleet-demo build-bundle` says PASS and builds no bundle | RFC-0.57-007 | CLOSED |
 | E-183 **a reply hands the caller registers the replier never set** — `sys_ipc_reply` leaves `a4` and `a5` to the compiler and the kernel copies them to the caller; three smaller gaps of the same kind in the call, the receive and the word count | RFC-0.57-008 | OPEN |
 | E-184 **the three-node demo cannot pass, and stopping it stops every QEMU on the machine** — nothing prints its markers, and `fleet-demo down` is `pkill -f qemu-system-riscv64` | RFC-0.57-009 | OPEN |
+| E-185 **the release signing tool signs a checksum that was never meant to resist forgery** — `sign-bundle` signs an FNV digest of the file; no release has been signed with it | RFC-0.57-010 | OPEN |

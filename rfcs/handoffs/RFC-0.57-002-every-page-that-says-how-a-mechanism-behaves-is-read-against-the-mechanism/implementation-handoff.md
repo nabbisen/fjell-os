@@ -221,3 +221,8 @@ have their own errata, E-183 (your F3) and E-184 (your F1). **Do not fix them in
 - **The snapshot command in `test-all`:** no. CI and the release rehearsal are enough.
 
 **Next: `internals/` and `architecture/`**, then `security/` and `releasing/`. `internals/trap-syscall.md` is still unread, as you say. `tutorials/three-node-fleet.md` may be removed by RFC-0.57-009; spend no more time on it.
+
+**Added 2026-12-29: do RFC-0.57-009 and RFC-0.57-008 before you go on here.** Both are accepted and have their own handoffs, and -008 changes what `internals/trap-syscall.md` and the SDK pages must say.
+
+**`sdk/` is part of round 2b, and I had not said so.** `sdk/cookbook.md` says that each recipe is *"verified"*. Recipe 1 passes `sys_ipc_recv` a buffer that it does not take, and I do not find `sys_cap_derive` or `fjell_sdk::store`.
+Reading prose will not find such faults, so **compile every Rust block on the five pages**. A recipe that cannot be made to compile is removed. Then tell me what it would take for a check to compile them on every run.

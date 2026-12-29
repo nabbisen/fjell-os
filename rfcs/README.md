@@ -579,7 +579,7 @@ mid-milestone and blocked the cut.
 
 ---
 
-## Accepted (accepted/) — 6 RFCs
+## Accepted (accepted/) — 8 RFCs
 
 **RFC-0.57-004, -005, -006 and -007 are implemented and accepted**, and move to `done/` at the cut. **RFC-0.57-002
 is in progress.** It carries two open errata, E-178 and E-179. Gate 7 refuses the tag until both are closed.
@@ -594,17 +594,18 @@ is in progress.** It carries two open errata, E-178 and E-179. Gate 7 refuses th
 | 0.57-005 | [The copy being written is never the one the node would need](./accepted/RFC-0.57-005-the-copy-being-written-is-never-the-one-the-node-would-need.md) — closes E-175, E-176 and E-177 | 0.57 |
 | 0.57-006 | [The proof that blocks a release is of the decision the boot makes](./accepted/RFC-0.57-006-the-proof-that-blocks-a-release-is-of-the-decision-the-boot-makes.md) — closes E-174, and carries out the owner's ruling | 0.57 |
 | 0.57-007 | [The node says only what it checked](./accepted/RFC-0.57-007-the-node-says-only-what-it-checked.md) — the status display, the trust report and two developer commands stop reporting results that nothing produced; closes E-095, E-180, E-181 and E-182 | 0.57 |
+| 0.57-008 | [A message carries what was sent and nothing else](./accepted/RFC-0.57-008-a-message-carries-what-was-sent-and-nothing-else.md) — accepted 2026-12-29, with Amendment 1; closes E-183 | 0.57 |
+| 0.57-009 | [A demo that cannot pass is not kept](./accepted/RFC-0.57-009-a-demo-that-cannot-pass-is-not-kept.md) — accepted 2026-12-29, with Amendment 1; closes E-184 | 0.57 |
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
-## Proposed (proposed/) — 2 RFCs
+## Proposed (proposed/) — 1 RFC
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
-| 0.57-008 | [A message carries what was sent and nothing else](./proposed/RFC-0.57-008-a-message-carries-what-was-sent-and-nothing-else.md) — a reply stops handing the replier's leftover registers to the caller; closes E-183 | 0.57 |
-| 0.57-009 | [A demo that cannot pass is not kept](./proposed/RFC-0.57-009-a-demo-that-cannot-pass-is-not-kept.md) — `fleet-demo` is retired until nodes can reach each other, and `install` and `dev run --trace` say and do what they are named for; closes E-184 | 0.57 |
+| 0.57-010 | [A signature covers the file and not a weak checksum of it](./proposed/RFC-0.57-010-a-signature-covers-the-file-and-not-a-weak-checksum-of-it.md) — the release signing tool uses SHA-256, and the unused registry goes; closes E-185 | 0.57 |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 
