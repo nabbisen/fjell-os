@@ -1,6 +1,6 @@
 # RFC-0.57-010: A signature covers the file and not a weak checksum of it
 
-**Status:** Proposed — written 2026-12-29
+**Status:** Accepted — accepted 2026-12-29
 **Milestone:** 0.57
 **Ships in:** 0.57
 **Order:** before the `0.57.0` candidate; independent of the others
@@ -36,3 +36,19 @@ it, and the page about it says it is not available yet. RFC-0.57-009 removes `in
 3. A schema 1 file is refused by name.
 4. No page or help text names `publish` or `install`, apart from records. `v1-non-goals.md` no longer says a registry is provided.
 5. The checklist's step 12b is run as written with a throwaway key, and its expected output is corrected to match.
+
+## Amendment 1 — 2026-12-29
+
+Written at acceptance, after reading the verifier and the two other uses of FNV. Where it differs from the text above, this amendment holds.
+
+**A1 — D6 is decided, with no "or".** Both uses change to SHA-256. `fjell_cap_manifest::manifest_digest` documents itself as SHA-256, says it exists *"so a swapped manifest invalidates the bundle signature"*, and computes FNV: the
+case D6 is about. `fjell-config-sync` calls its value *"a content hash"* and uses it to say which configuration is applied.
+
+**A2 — the verifier checks everything it reads.** Today it reads neither the schema number nor the reserved byte, and it never compares the key id with the key it was given. The id must be the one made from `--pubkey`.
+
+**A3 — `sign-bundle --key-id` is removed.** It lets a signature carry the id of another key. With A2 such a file could never verify.
+
+**Criteria added**
+
+6. A signature that names another key's id is refused, although the signature itself is good. So are an unknown schema and a reserved byte that is not zero.
+7. No FNV digest remains in `crates/` or `tools/`, apart from the text in `fjell-repro-check` that refuses an old baseline.
