@@ -19,7 +19,6 @@
 - [SDK Overview](./sdk/overview.md)
 - [Writing a Service](./sdk/writing-a-service.md)
 - [Capability Manifests](./sdk/cap-manifest.md)
-- [Bundle Publishing](./sdk/bundle-publishing.md)
 - [Service Cookbook](./sdk/cookbook.md)
 - [Intent Catalog v1](./api/semantic-catalog.md)  *(auto-generated from fjell-semantic-v1)*
 - [Syscall Reference](./api/syscalls.md)

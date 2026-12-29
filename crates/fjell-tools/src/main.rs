@@ -63,7 +63,6 @@ mod qemu;
 mod qemu_log_check;
 mod qemu_run;
 mod qemu_shutdown; // RFC-0.33-001: telling a machine reset from a hang
-mod registry;
 mod release_preflight; // RFC-0.48-003: what judges a release tag before a Release is created from it
 mod release_rehearsal; // RFC-v0.16-008 release gate runner
 mod rfc_promote; // RFC-0.43-004 rfc promote (step 7 of the cut)
@@ -75,7 +74,7 @@ mod smoke;
 mod staged_disk; // RFC-0.54-001 D9: the store tiers' disks, staged and proved before QEMU
 mod test_all; // full test-all runner with log bundle
 mod trust_report; // RFC 061 §6 Trust Report
-mod verus_check; // RFC-v0.17-005 verus proof gate // RFC-v0.14-005 --trace/--measure/--gdb    // RFC-v0.14-004 publish  // RFC-v0.11-003 bundle signing pipeline        // RFC-v0.10-004 criterion bench runner
+mod verus_check; // RFC-v0.17-005 verus proof gate
 
 use std::process::ExitCode;
 
@@ -126,7 +125,6 @@ fn main() -> ExitCode {
                 dev::cmd_dev(args.get(1).map(String::as_str), &args[2.min(args.len())..])
             }
         }
-        Some("publish") => registry::cmd_publish(&args[1..]),
         Some("sign-bundle") => sign_bundle::cmd_sign_bundle(&args[1..]),
         Some("verify-bundle-sig") => sign_bundle::cmd_verify_bundle_sig(&args[1..]),
         Some("key") => {
@@ -311,11 +309,10 @@ Tests, audits and proofs:
   verus-check [--candidate] [<target>|--all-pilot|--release-required]  (RFC-v0.17-005; --candidate: RFC-0.43-001 A1, run proofs under a mismatched pin, certifies nothing)
   verus-count                    state the prover's verified counts and the named ids, each with its definition; gates nothing (0.47 item D)
 
-Bundles, keys and the registry:
-  sign-bundle ...
-  verify-bundle-sig ...
+Keys and signatures:
+  sign-bundle --bundle <f> --key <k> --out <sig>   sign the SHA-256 of a file (RFC-0.57-010)
+  verify-bundle-sig --bundle <f> --sig <s> --pubkey <hex>   prints the SHA-256 and the key id it checked
   key <gen|show> [options]
-  publish --bundle <f> --version <v> [--sig <f>] [--notes <s>] [--registry <dir>]
   toolkit regenerate
 
 Release:

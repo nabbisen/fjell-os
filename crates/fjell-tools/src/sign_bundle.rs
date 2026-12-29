@@ -1,28 +1,126 @@
-//! RFC-v0.11-003: bundle signing pipeline.
+//! RFC-v0.11-003: bundle signing pipeline; RFC-0.57-010: the signature covers a SHA-256 of the file.
 //!
-//! Provides three xtask subcommands:
+//! Provides these xtask subcommands:
 //!
 //! `cargo xtask key gen   --out <file>`          — generate encrypted signing key
 //! `cargo xtask key show  --in  <file>`          — print public key fingerprint
 //! `cargo xtask sign-bundle --bundle <f> --key <k> --out <sig>`
 //! `cargo xtask verify-bundle-sig --bundle <f> --sig <s> --pubkey <hex>`
+//!
+//! ## What is signed
+//!
+//! The file's **SHA-256** (RFC-0.57-010 D1), with the key id, the algorithm and the time, under the domain string
+//! `FJELL-BUNDLE-SIG-V2`. The key id is the first 16 bytes of the SHA-256 of the public key (D3). Schema 1 signed a
+//! 256-bit FNV checksum, which was made to find accidental differences and does not stop a second file built on purpose
+//! to have the same checksum; a file of schema 1 is refused by name and nothing reads both (D2).
+//!
+//! ## What the verifier checks (RFC-0.57-010 A2)
+//!
+//! Everything it reads: the length, the magic, the schema number, the key id (against the id made from `--pubkey`), the
+//! algorithm, the reserved byte (must be zero), the digest (against the file) and the signature (over id, algorithm,
+//! digest and time). The schema number and the reserved byte are not under the signature, so only these checks keep them
+//! from being changed freely.
 
+use sha2::{Digest, Sha256};
+use std::fmt;
 use std::fs;
 use std::path::Path;
 use std::process::ExitCode;
 
-// Domain separator for the signed message (RFC-v0.11-003 §2).
-const SIG_DOMAIN: &[u8] = b"FJELL-BUNDLE-SIG-V1";
+// Domain separator for the signed message (RFC-v0.11-003 §2). `V2`: the digest is SHA-256 (RFC-0.57-010 D2).
+const SIG_DOMAIN: &[u8] = b"FJELL-BUNDLE-SIG-V2";
 
 // Magic for the SignedManifest wire format.
 const SIGMANIFEST_MAGIC: u32 = 0xFB_51_53_01; // "FBQS1"
-const SIGMANIFEST_SCHEMA: u16 = 1;
+/// The schema this tool writes and the only one it reads.
+const SIGMANIFEST_SCHEMA: u16 = 2;
+/// The schema whose digest was not a cryptographic one; refused by name, with the reason in the message.
+const SIGMANIFEST_SCHEMA_ONE: u16 = 1;
 const SIG_ALG_ED25519: u8 = 1;
 
-/// 88-byte on-wire signed manifest.
+/// 128-byte on-wire signed manifest.
 /// Layout: magic(4) schema(2) key_id(16) alg(1) reserved(1)
-///         bundle_digest(32) signed_at_ns(8) signature(64) = 128 bytes.
+///         digest(32) signed_at_ns(8) signature(64) = 128 bytes.
 pub const SIGMANIFEST_LEN: usize = 128;
+
+// ── Why a signature was refused ──────────────────────────────────────────────
+
+/// The reason a signature file was refused. One variant per check, so a test names the check that fired.
+#[derive(Debug, PartialEq, Eq)]
+enum SigError {
+    WrongLength(usize),
+    BadMagic,
+    /// Schema 1: signed over a checksum that was never meant to resist forgery (RFC-0.57-010 D2).
+    SchemaOne,
+    UnknownSchema(u16),
+    /// The id in the file is not the id made from the public key that was given (A2).
+    KeyIdMismatch {
+        in_file: [u8; 16],
+        of_pubkey: [u8; 16],
+    },
+    UnsupportedAlgorithm(u8),
+    ReservedNotZero(u8),
+    /// The file is not the one whose SHA-256 the signature records.
+    DigestMismatch {
+        recorded: [u8; 32],
+        actual: [u8; 32],
+    },
+    /// The Ed25519 signature does not verify over the id, algorithm, digest and time.
+    SignatureInvalid,
+}
+
+impl fmt::Display for SigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SigError::WrongLength(n) => {
+                write!(
+                    f,
+                    "a signature file is {SIGMANIFEST_LEN} bytes, this one is {n}"
+                )
+            }
+            SigError::BadMagic => write!(f, "this is not a bundle signature file (bad magic)"),
+            SigError::SchemaOne => write!(
+                f,
+                "schema 1 is refused: it signed a 256-bit FNV checksum of the file, which does not stop a second file \
+                 built on purpose to have the same checksum (RFC-0.57-010); sign the file again with this tool, which \
+                 writes schema 2 over its SHA-256"
+            ),
+            SigError::UnknownSchema(n) => {
+                write!(
+                    f,
+                    "unknown schema {n}: this tool reads schema {SIGMANIFEST_SCHEMA} only"
+                )
+            }
+            SigError::KeyIdMismatch { in_file, of_pubkey } => write!(
+                f,
+                "the signature names key id {}, and the public key given has key id {}",
+                hex(in_file),
+                hex(of_pubkey)
+            ),
+            SigError::UnsupportedAlgorithm(a) => write!(f, "unsupported algorithm {a}"),
+            SigError::ReservedNotZero(b) => {
+                write!(f, "the reserved byte is {b:#04x}, and must be zero")
+            }
+            SigError::DigestMismatch { recorded, actual } => write!(
+                f,
+                "the file is not the one that was signed: its SHA-256 is {}, the signature records {}",
+                hex(actual),
+                hex(recorded)
+            ),
+            SigError::SignatureInvalid => write!(
+                f,
+                "the signature does not verify with this public key over the digest, key id and time it records"
+            ),
+        }
+    }
+}
+
+/// What a signature that verified was about: printed, so a person can compare it with what was published (D4).
+#[derive(Debug, PartialEq, Eq)]
+struct Verified {
+    sha256: [u8; 32],
+    key_id: [u8; 16],
+}
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
@@ -38,17 +136,23 @@ pub fn cmd_key(sub: Option<&str>, args: &[String]) -> ExitCode {
 }
 
 pub fn cmd_sign_bundle(args: &[String]) -> ExitCode {
+    // RFC-0.57-010 A3: the id is made from the key. A flag that let a signature carry another key's id is gone, and
+    // `flag()` would ignore it silently, so it is named and refused.
+    if args.iter().any(|a| a == "--key-id") {
+        eprintln!(
+            "sign-bundle: --key-id was removed (RFC-0.57-010): the key id is made from the key, and a signature that \
+             names another key's id is refused by the verifier"
+        );
+        return ExitCode::FAILURE;
+    }
     let bundle_path = flag(args, "--bundle");
     let key_path = flag(args, "--key");
     let out_path = flag(args, "--out");
-    let key_id_hex = flag(args, "--key-id");
 
     let (bundle_path, key_path, out_path) = match (bundle_path, key_path, out_path) {
         (Some(b), Some(k), Some(o)) => (b, k, o),
         _ => {
-            eprintln!(
-                "Usage: cargo xtask sign-bundle --bundle <f> --key <k> --out <sig> [--key-id <hex>]"
-            );
+            eprintln!("Usage: cargo xtask sign-bundle --bundle <f> --key <k> --out <sig>");
             return ExitCode::FAILURE;
         }
     };
@@ -61,30 +165,30 @@ pub fn cmd_sign_bundle(args: &[String]) -> ExitCode {
         }
     };
 
-    let (secret_seed, key_id) = match load_key(&key_path, &key_id_hex, args) {
+    let (secret_seed, pubkey) = match load_raw_key_with_args(&key_path, args) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("sign-bundle: {}", e);
             return ExitCode::FAILURE;
         }
     };
+    let key_id = key_id_from_pubkey(&pubkey);
 
-    // Compute bundle_digest
-    let bundle_digest = fnv_digest_32(&bundle_bytes);
+    let digest = sha256(&bundle_bytes);
 
-    // Build canonical message: SIG_DOMAIN || key_id || alg || bundle_digest || signed_at_ns
+    // Build canonical message: SIG_DOMAIN || key_id || alg || digest || signed_at_ns
     let signed_at_ns: u64 = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos() as u64)
         .unwrap_or(0);
 
-    let message = build_signed_message(&key_id, &bundle_digest, signed_at_ns);
+    let message = build_signed_message(&key_id, &digest, signed_at_ns);
 
     // Sign using Ed25519
     let signature = ed25519_sign(&secret_seed, &message);
 
     // Write SignedManifest
-    let manifest = build_sigmanifest(&key_id, &bundle_digest, signed_at_ns, &signature);
+    let manifest = build_sigmanifest(&key_id, &digest, signed_at_ns, &signature);
 
     if let Some(parent) = Path::new(&out_path).parent() {
         fs::create_dir_all(parent).ok();
@@ -96,8 +200,8 @@ pub fn cmd_sign_bundle(args: &[String]) -> ExitCode {
                 manifest.len(),
                 out_path
             );
-            println!("sign-bundle: bundle_digest = {}", hex(&bundle_digest));
-            println!("sign-bundle: key_id        = {}", hex(&key_id));
+            println!("sign-bundle: sha256 = {}", hex(&digest));
+            println!("sign-bundle: key_id = {}", hex(&key_id));
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -146,8 +250,11 @@ pub fn cmd_verify_bundle_sig(args: &[String]) -> ExitCode {
     };
 
     match verify_sigmanifest(&bundle_bytes, &sig_bytes, &pubkey) {
-        Ok(()) => {
+        Ok(v) => {
+            // RFC-0.57-010 D4: what was checked, so it can be compared with what was published.
             println!("verify-bundle-sig: PASS");
+            println!("verify-bundle-sig: sha256 = {}", hex(&v.sha256));
+            println!("verify-bundle-sig: key_id = {}", hex(&v.key_id));
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -265,19 +372,6 @@ fn key_show(args: &[String]) -> ExitCode {
 
 // ── Signing internals ─────────────────────────────────────────────────────────
 
-fn load_key(
-    path: &str,
-    key_id_override: &Option<String>,
-    args: &[String],
-) -> Result<([u8; 32], [u8; 16]), String> {
-    let (seed, pubkey) = load_raw_key_with_args(path, args)?;
-    let key_id = match key_id_override {
-        Some(hex_str) => unhex16(hex_str)?,
-        None => key_id_from_pubkey(&pubkey),
-    };
-    Ok((seed, key_id))
-}
-
 /// Read only the public key, which is stored cleartext in both the
 /// encrypted `FJK2` format (offset 34) and the plaintext `FJKY` format
 /// (offset 36). No passphrase required.
@@ -316,24 +410,29 @@ fn load_raw_key_with_args(path: &str, args: &[String]) -> Result<([u8; 32], [u8;
     Ok((seed, pubkey))
 }
 
-fn key_id_from_pubkey(pubkey: &[u8; 32]) -> [u8; 16] {
-    let h = fnv_digest_32(pubkey);
-    h[..16].try_into().unwrap()
+/// SHA-256 of `data`: the digest the signature covers, and the id of a key (RFC-0.57-010 D1, D3).
+fn sha256(data: &[u8]) -> [u8; 32] {
+    Sha256::digest(data).into()
 }
 
-fn build_signed_message(key_id: &[u8; 16], bundle_digest: &[u8; 32], signed_at_ns: u64) -> Vec<u8> {
+/// A key's id: the first 16 bytes of the SHA-256 of its public key (RFC-0.57-010 D3). A person compares it by eye.
+fn key_id_from_pubkey(pubkey: &[u8; 32]) -> [u8; 16] {
+    sha256(pubkey)[..16].try_into().unwrap()
+}
+
+fn build_signed_message(key_id: &[u8; 16], digest: &[u8; 32], signed_at_ns: u64) -> Vec<u8> {
     let mut m = Vec::new();
     m.extend_from_slice(SIG_DOMAIN);
     m.extend_from_slice(key_id);
     m.push(SIG_ALG_ED25519);
-    m.extend_from_slice(bundle_digest);
+    m.extend_from_slice(digest);
     m.extend_from_slice(&signed_at_ns.to_be_bytes());
     m
 }
 
 fn build_sigmanifest(
     key_id: &[u8; 16],
-    bundle_digest: &[u8; 32],
+    digest: &[u8; 32],
     signed_at_ns: u64,
     signature: &[u8; 64],
 ) -> Vec<u8> {
@@ -343,45 +442,66 @@ fn build_sigmanifest(
     m.extend_from_slice(key_id);
     m.push(SIG_ALG_ED25519);
     m.push(0u8); // reserved
-    m.extend_from_slice(bundle_digest);
+    m.extend_from_slice(digest);
     m.extend_from_slice(&signed_at_ns.to_le_bytes());
     m.extend_from_slice(signature);
     m
 }
 
+/// Check a signature file against the file it signs and the public key it must have been made with (RFC-0.57-010 A2).
+///
+/// Every field read is checked, in the order of the file: length, magic, schema, key id, algorithm, reserved byte,
+/// digest, then the signature. Each check has its own error, so a test can tell which one refused.
 fn verify_sigmanifest(
     bundle_bytes: &[u8],
     sig_bytes: &[u8],
     pubkey: &[u8; 32],
-) -> Result<(), &'static str> {
+) -> Result<Verified, SigError> {
     if sig_bytes.len() != SIGMANIFEST_LEN {
-        return Err("wrong manifest length");
+        return Err(SigError::WrongLength(sig_bytes.len()));
     }
-    // Parse
     let magic = u32::from_le_bytes(sig_bytes[0..4].try_into().unwrap());
     if magic != SIGMANIFEST_MAGIC {
-        return Err("bad magic");
+        return Err(SigError::BadMagic);
+    }
+    let schema = u16::from_le_bytes(sig_bytes[4..6].try_into().unwrap());
+    if schema == SIGMANIFEST_SCHEMA_ONE {
+        return Err(SigError::SchemaOne);
+    }
+    if schema != SIGMANIFEST_SCHEMA {
+        return Err(SigError::UnknownSchema(schema));
     }
     let key_id: [u8; 16] = sig_bytes[6..22].try_into().unwrap();
+    let of_pubkey = key_id_from_pubkey(pubkey);
+    if key_id != of_pubkey {
+        return Err(SigError::KeyIdMismatch {
+            in_file: key_id,
+            of_pubkey,
+        });
+    }
     let alg = sig_bytes[22];
     if alg != SIG_ALG_ED25519 {
-        return Err("unsupported algorithm");
+        return Err(SigError::UnsupportedAlgorithm(alg));
     }
-    let manifest_digest: [u8; 32] = sig_bytes[24..56].try_into().unwrap();
+    let reserved = sig_bytes[23];
+    if reserved != 0 {
+        return Err(SigError::ReservedNotZero(reserved));
+    }
+    let recorded: [u8; 32] = sig_bytes[24..56].try_into().unwrap();
     let signed_at_ns = u64::from_le_bytes(sig_bytes[56..64].try_into().unwrap());
     let signature: [u8; 64] = sig_bytes[64..128].try_into().unwrap();
 
-    // Re-compute bundle digest
-    let actual_digest = fnv_digest_32(bundle_bytes);
-    if actual_digest != manifest_digest {
-        return Err("Tampered: bundle digest mismatch");
+    let actual = sha256(bundle_bytes);
+    if actual != recorded {
+        return Err(SigError::DigestMismatch { recorded, actual });
     }
 
-    // Rebuild canonical message
-    let message = build_signed_message(&key_id, &manifest_digest, signed_at_ns);
-
-    // Verify Ed25519 signature
-    ed25519_verify(pubkey, &message, &signature).map_err(|_| "SigVerifyFailed")
+    let message = build_signed_message(&key_id, &recorded, signed_at_ns);
+    ed25519_verify(pubkey, &message, &signature).map_err(|_| SigError::SignatureInvalid)?;
+    Ok(Verified {
+        sha256: actual,
+        key_id,
+    })
 }
 
 // ── Ed25519 thin wrappers ─────────────────────────────────────────────────────
@@ -424,13 +544,6 @@ fn unhex32(s: &str) -> Result<[u8; 32], String> {
         .map_err(|_| "expected 32-byte (64-char) hex".into())
 }
 
-fn unhex16(s: &str) -> Result<[u8; 16], String> {
-    let bytes = unhex_bytes(s)?;
-    bytes
-        .try_into()
-        .map_err(|_| "expected 16-byte (32-char) hex".into())
-}
-
 fn unhex_bytes(s: &str) -> Result<Vec<u8>, String> {
     if s.len() % 2 != 0 {
         return Err("odd-length hex".into());
@@ -441,99 +554,264 @@ fn unhex_bytes(s: &str) -> Result<Vec<u8>, String> {
         .collect()
 }
 
-fn fnv_digest_32(data: &[u8]) -> [u8; 32] {
-    // 256-bit FNV-1a for content addressing (not for security; bundle_digest
-    // uses this for fast change detection; real security in signature over it).
-    let mut hash = [0u64; 4];
-    let primes = [
-        0xcbf29ce484222325u64,
-        0xcbf29ce484222327,
-        0xcbf29ce484222329,
-        0xcbf29ce484222331,
-    ];
-    for (i, &p) in primes.iter().enumerate() {
-        let mut h: u64 = p;
-        for (j, &b) in data.iter().enumerate() {
-            h ^= b.wrapping_add(i as u8).wrapping_add(j as u8) as u64;
-            h = h.wrapping_mul(0x100000001b3);
-        }
-        hash[i] = h;
-    }
-    let mut out = [0u8; 32];
-    for (i, &h) in hash.iter().enumerate() {
-        out[i * 8..(i + 1) * 8].copy_from_slice(&h.to_le_bytes());
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    // Offsets in the 128-byte signature file.
+    const SCHEMA: usize = 4;
+    const KEY_ID: usize = 6;
+    const RESERVED: usize = 23;
+    const DIGEST: usize = 24;
+    const SIGNED_AT: usize = 56;
+    const SIGNATURE: usize = 64;
+
+    const BUNDLE: &[u8] = b"fake bundle payload for test";
+
+    fn seed() -> [u8; 32] {
+        let mut seed = [0u8; 32];
+        getrandom::getrandom(&mut seed).unwrap();
+        seed
+    }
+
+    /// Sign `file` correctly with `seed`, but let the signature carry `key_id` (the real one or a false one) and
+    /// `signed_at_ns`. The signature is over exactly what the file says, so it is a *good* signature.
+    fn sign_with_id(seed: &[u8; 32], key_id: &[u8; 16], file: &[u8], signed_at_ns: u64) -> Vec<u8> {
+        let digest = sha256(file);
+        let message = build_signed_message(key_id, &digest, signed_at_ns);
+        let signature = ed25519_sign(seed, &message);
+        build_sigmanifest(key_id, &digest, signed_at_ns, &signature)
+    }
+
+    fn signed(seed: &[u8; 32], file: &[u8]) -> (Vec<u8>, [u8; 32]) {
+        let pubkey = ed25519_pubkey(seed);
+        let id = key_id_from_pubkey(&pubkey);
+        (sign_with_id(seed, &id, file, 123_456_789), pubkey)
+    }
+
+    // ── Criterion 1: the digest is the SHA-256 that `sha256sum` prints ──────────────
+
+    /// FIPS 180-2 vectors. `printf abc | sha256sum` prints the first, `printf '' | sha256sum` the second.
+    #[test]
+    fn the_digest_is_sha256() {
+        assert_eq!(
+            hex(&sha256(b"abc")),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        assert_eq!(
+            hex(&sha256(b"")),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+    }
+
+    #[test]
+    fn a_key_id_is_the_first_sixteen_bytes_of_the_sha256_of_the_public_key() {
+        let pubkey = [7u8; 32];
+        assert_eq!(key_id_from_pubkey(&pubkey)[..], sha256(&pubkey)[..16]);
+    }
+
     #[test]
     fn sign_verify_round_trip() {
-        // Generate a test key
-        let mut seed = [0u8; 32];
-        getrandom::getrandom(&mut seed).unwrap();
-
-        let pubkey = ed25519_pubkey(&seed);
-        let bundle_bytes = b"fake bundle payload for test";
-
-        // Build a manifest
-        let bundle_digest = fnv_digest_32(bundle_bytes);
-        let signed_at_ns = 123456789u64;
-        let key_id = key_id_from_pubkey(&pubkey);
-        let message = build_signed_message(&key_id, &bundle_digest, signed_at_ns);
-        let signature = ed25519_sign(&seed, &message);
-        let manifest = build_sigmanifest(&key_id, &bundle_digest, signed_at_ns, &signature);
-
-        // Verify
+        let (manifest, pubkey) = signed(&seed(), BUNDLE);
         assert_eq!(manifest.len(), SIGMANIFEST_LEN);
-        verify_sigmanifest(bundle_bytes, &manifest, &pubkey).expect("round-trip must verify");
+        let v = verify_sigmanifest(BUNDLE, &manifest, &pubkey).expect("round-trip must verify");
+        // D4: what a person is shown is the file's SHA-256 and the id of the key that checked it.
+        assert_eq!(v.sha256, sha256(BUNDLE));
+        assert_eq!(v.key_id, key_id_from_pubkey(&pubkey));
+    }
+
+    // ── Criterion 2: one changed field, one refusal, each for its own reason ────────
+
+    #[test]
+    fn a_changed_byte_in_the_file_is_refused_as_a_digest_mismatch() {
+        let (manifest, pubkey) = signed(&seed(), BUNDLE);
+        let mut file = BUNDLE.to_vec();
+        file[3] ^= 1;
+        match verify_sigmanifest(&file, &manifest, &pubkey) {
+            Err(SigError::DigestMismatch { recorded, actual }) => {
+                assert_eq!(recorded, sha256(BUNDLE));
+                assert_eq!(actual, sha256(&file));
+            }
+            other => panic!("expected DigestMismatch, got {other:?}"),
+        }
+        assert!(
+            verify_sigmanifest(&file, &manifest, &pubkey)
+                .unwrap_err()
+                .to_string()
+                .contains("not the one that was signed")
+        );
     }
 
     #[test]
-    fn tampered_bundle_fails_verify() {
-        let mut seed = [0u8; 32];
-        getrandom::getrandom(&mut seed).unwrap();
+    fn a_changed_digest_in_the_signature_file_is_refused_as_a_digest_mismatch() {
+        let (mut manifest, pubkey) = signed(&seed(), BUNDLE);
+        manifest[DIGEST] ^= 1;
+        assert!(matches!(
+            verify_sigmanifest(BUNDLE, &manifest, &pubkey),
+            Err(SigError::DigestMismatch { .. })
+        ));
+    }
+
+    /// The digest check passes here (the file and the recorded digest agree), so only the signature can refuse: it was
+    /// made over the old digest. This is the test that the digest is *under* the signature and not merely compared.
+    #[test]
+    fn a_digest_changed_to_match_a_changed_file_is_refused_by_the_signature() {
+        let (mut manifest, pubkey) = signed(&seed(), BUNDLE);
+        let other = b"a different file the attacker wants accepted";
+        manifest[DIGEST..DIGEST + 32].copy_from_slice(&sha256(other));
+        assert_eq!(
+            verify_sigmanifest(other, &manifest, &pubkey),
+            Err(SigError::SignatureInvalid)
+        );
+    }
+
+    #[test]
+    fn a_changed_key_id_is_refused_as_a_key_id_mismatch() {
+        let (mut manifest, pubkey) = signed(&seed(), BUNDLE);
+        manifest[KEY_ID] ^= 1;
+        assert!(matches!(
+            verify_sigmanifest(BUNDLE, &manifest, &pubkey),
+            Err(SigError::KeyIdMismatch { .. })
+        ));
+    }
+
+    /// Criterion 6: the signature is *good*. It was made with the right key, over exactly the false id the file names,
+    /// the right digest and the right time, so the only thing wrong is the id. A corrupted file would fail for another
+    /// reason and prove nothing.
+    #[test]
+    fn a_good_signature_that_names_another_keys_id_is_refused() {
+        let seed = seed();
         let pubkey = ed25519_pubkey(&seed);
-        let bundle_bytes = b"original bundle";
-        let bundle_digest = fnv_digest_32(bundle_bytes);
-        let signed_at = 0u64;
-        let key_id = key_id_from_pubkey(&pubkey);
-        let message = build_signed_message(&key_id, &bundle_digest, signed_at);
-        let signature = ed25519_sign(&seed, &message);
-        let manifest = build_sigmanifest(&key_id, &bundle_digest, signed_at, &signature);
+        let false_id = key_id_from_pubkey(&ed25519_pubkey(&self::seed()));
+        assert_ne!(false_id, key_id_from_pubkey(&pubkey));
+        let manifest = sign_with_id(&seed, &false_id, BUNDLE, 5);
 
-        let tampered = b"tampered bundle";
-        let result = verify_sigmanifest(tampered, &manifest, &pubkey);
-        assert!(result.is_err(), "tampered bundle must fail");
+        // The control: that signature verifies as a signature.
+        let message = build_signed_message(&false_id, &sha256(BUNDLE), 5);
+        assert!(
+            ed25519_verify(&pubkey, &message, manifest[SIGNATURE..].try_into().unwrap()).is_ok(),
+            "the control signature must be a good one"
+        );
+        // And the verifier still refuses it, naming both ids.
+        match verify_sigmanifest(BUNDLE, &manifest, &pubkey) {
+            Err(SigError::KeyIdMismatch { in_file, of_pubkey }) => {
+                assert_eq!(in_file, false_id);
+                assert_eq!(of_pubkey, key_id_from_pubkey(&pubkey));
+            }
+            other => panic!("expected KeyIdMismatch, got {other:?}"),
+        }
     }
 
     #[test]
-    fn tampered_signature_fails_verify() {
-        let mut seed = [0u8; 32];
-        getrandom::getrandom(&mut seed).unwrap();
-        let pubkey = ed25519_pubkey(&seed);
-        let bundle_bytes = b"bundle";
-        let bundle_digest = fnv_digest_32(bundle_bytes);
-        let signed_at = 0u64;
-        let key_id = key_id_from_pubkey(&pubkey);
-        let message = build_signed_message(&key_id, &bundle_digest, signed_at);
-        let signature = ed25519_sign(&seed, &message);
-        let mut manifest = build_sigmanifest(&key_id, &bundle_digest, signed_at, &signature);
-        manifest[64] ^= 0xFF; // corrupt first byte of signature
-        let result = verify_sigmanifest(bundle_bytes, &manifest, &pubkey);
-        assert!(result.is_err(), "tampered sig must fail");
+    fn a_changed_time_is_refused_by_the_signature() {
+        let (mut manifest, pubkey) = signed(&seed(), BUNDLE);
+        manifest[SIGNED_AT] ^= 1;
+        assert_eq!(
+            verify_sigmanifest(BUNDLE, &manifest, &pubkey),
+            Err(SigError::SignatureInvalid)
+        );
     }
 
     #[test]
-    fn fnv_digest_deterministic() {
-        let a = fnv_digest_32(b"hello");
-        let b = fnv_digest_32(b"hello");
-        assert_eq!(a, b);
-        let c = fnv_digest_32(b"world");
-        assert_ne!(a, c);
+    fn a_changed_signature_is_refused_by_the_signature_check() {
+        let (mut manifest, pubkey) = signed(&seed(), BUNDLE);
+        manifest[SIGNATURE] ^= 0xFF;
+        assert_eq!(
+            verify_sigmanifest(BUNDLE, &manifest, &pubkey),
+            Err(SigError::SignatureInvalid)
+        );
+    }
+
+    #[test]
+    fn a_signature_made_with_another_key_is_refused_as_a_key_id_mismatch() {
+        let (manifest, _) = signed(&seed(), BUNDLE);
+        let other_pubkey = ed25519_pubkey(&seed());
+        assert!(matches!(
+            verify_sigmanifest(BUNDLE, &manifest, &other_pubkey),
+            Err(SigError::KeyIdMismatch { .. })
+        ));
+    }
+
+    // ── Criterion 3 and 6: the fields the signature does not cover ──────────────────
+
+    /// A file whose schema number says 1 is refused by name, before anything else is read. (The test changes the schema
+    /// number of a valid file; it does not rebuild an old schema 1 signature, because the checksum that schema signed is no longer in the tree.)
+    #[test]
+    fn a_schema_1_file_is_refused_by_name() {
+        let (mut manifest, pubkey) = signed(&seed(), BUNDLE);
+        manifest[SCHEMA..SCHEMA + 2].copy_from_slice(&1u16.to_le_bytes());
+        let err = verify_sigmanifest(BUNDLE, &manifest, &pubkey).unwrap_err();
+        assert_eq!(err, SigError::SchemaOne);
+        let text = err.to_string();
+        assert!(text.contains("schema 1 is refused"), "{text}");
+        assert!(
+            text.contains("FNV"),
+            "the message must name the reason: {text}"
+        );
+        assert!(text.contains("sign the file again"), "{text}");
+    }
+
+    #[test]
+    fn an_unknown_schema_is_refused() {
+        for n in [0u16, 3, 0xFFFF] {
+            let (mut manifest, pubkey) = signed(&seed(), BUNDLE);
+            manifest[SCHEMA..SCHEMA + 2].copy_from_slice(&n.to_le_bytes());
+            assert_eq!(
+                verify_sigmanifest(BUNDLE, &manifest, &pubkey),
+                Err(SigError::UnknownSchema(n))
+            );
+        }
+    }
+
+    #[test]
+    fn a_reserved_byte_that_is_not_zero_is_refused() {
+        let (mut manifest, pubkey) = signed(&seed(), BUNDLE);
+        manifest[RESERVED] = 1;
+        assert_eq!(
+            verify_sigmanifest(BUNDLE, &manifest, &pubkey),
+            Err(SigError::ReservedNotZero(1))
+        );
+    }
+
+    #[test]
+    fn a_wrong_length_magic_or_algorithm_is_refused() {
+        let (manifest, pubkey) = signed(&seed(), BUNDLE);
+        assert_eq!(
+            verify_sigmanifest(BUNDLE, &manifest[..127], &pubkey),
+            Err(SigError::WrongLength(127))
+        );
+        let mut m = manifest.clone();
+        m[0] ^= 1;
+        assert_eq!(
+            verify_sigmanifest(BUNDLE, &m, &pubkey),
+            Err(SigError::BadMagic)
+        );
+        let mut m = manifest.clone();
+        m[22] = 2;
+        assert_eq!(
+            verify_sigmanifest(BUNDLE, &m, &pubkey),
+            Err(SigError::UnsupportedAlgorithm(2))
+        );
+    }
+
+    /// The domain string is part of the signed message, so a V1 signature over the same digest does not verify as V2.
+    #[test]
+    fn the_domain_string_says_v2() {
+        assert_eq!(SIG_DOMAIN, b"FJELL-BUNDLE-SIG-V2");
+        assert_eq!(SIGMANIFEST_SCHEMA, 2);
+    }
+
+    // ── A3: --key-id is gone ───────────────────────────────────────────────────────
+
+    #[test]
+    fn sign_bundle_refuses_the_removed_key_id_flag() {
+        let args: Vec<String> = [
+            "--bundle", "a", "--key", "b", "--out", "c", "--key-id", "00",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(cmd_sign_bundle(&args), ExitCode::FAILURE);
     }
 
     #[test]

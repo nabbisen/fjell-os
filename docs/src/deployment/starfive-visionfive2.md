@@ -106,15 +106,19 @@ or the firmware to match.
 
 ## Trust spine
 
-Bundles deployed to this board are signed with the v0.11 signing pipeline.
-Verify before flashing:
+What the project signs today is the release archive, with `cargo xtask sign-bundle` (an Ed25519 signature over the
+archive's SHA-256). No service bundle is built or signed, so there is nothing of that kind to verify before flashing. Check
+the archive you downloaded against the public key the release publishes:
 
 ```bash
 cargo xtask verify-bundle-sig \
-  --bundle <bundle.bundle> \
-  --sig <bundle.bundle.sig> \
+  --bundle fjell-os-v<version>.tar.gz \
+  --sig fjell-os-v<version>.tar.gz.sig \
   --pubkey <release-pubkey-hex>
 ```
+
+It prints `PASS`, the SHA-256 of the file and the id of the key it checked with. Compare the last two with what the release
+published (the key id is also what `cargo xtask key show` prints for a key).
 
 *TODO: Attestation over hardware trust anchor (TPM/secure-element)
 is deferred to v0.13 once the VisionFive 2 secure-element story is

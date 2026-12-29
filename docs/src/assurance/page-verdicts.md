@@ -197,7 +197,6 @@ that table is prose.
 | `roadmap/v0.1.x-stabilization.md` | claim-bearing | says **Status: Active** of a v0.1.x roadmap; the statement can be false |
 | `roadmap/v0.2-preparation-backlog.md` | record | frozen at the v0.1.5 tag, by its own header: a record |
 | `roadmap/v0.23-direction-options.md` | record | an options paper that says it "decides nothing" and whose numbers were measured at 0.22.0: a record of that planning moment |
-| `sdk/bundle-publishing.md` | claim-bearing | describes the publish flow and says it has not landed: a statement of what exists |
 | `sdk/cap-manifest.md` | claim-bearing | describes the manifest and its validation command |
 | `sdk/cookbook.md` | claim-bearing | recipes with code for writing a service |
 | `sdk/overview.md` | claim-bearing | states what `fjell-sdk` exports and how it is used |

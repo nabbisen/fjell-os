@@ -276,6 +276,8 @@ cargo xtask sign-bundle \
     --key    /path/to/v1.0-release.key \
     --out    fjell-os-v1.0.0.tar.gz.sig
 # Expected: sign-bundle: wrote 128 bytes to fjell-os-v1.0.0.tar.gz.sig
+#           sign-bundle: sha256 = <64 hex: what `sha256sum fjell-os-v1.0.0.tar.gz` prints>
+#           sign-bundle: key_id = <32 hex: what `cargo xtask key show --in <key>` prints as key_id>
 
 # Verify it against the public key (`cargo xtask key show --in <key>` prints it):
 cargo xtask verify-bundle-sig \
@@ -283,7 +285,13 @@ cargo xtask verify-bundle-sig \
     --sig    fjell-os-v1.0.0.tar.gz.sig \
     --pubkey <64-hex public key>
 # Expected: verify-bundle-sig: PASS
+#           verify-bundle-sig: sha256 = <the same 64 hex>
+#           verify-bundle-sig: key_id = <the same 32 hex>
 ```
+
+The signature covers the file's SHA-256 (RFC-0.57-010), and `verify-bundle-sig` refuses a signature whose key id is not the one
+made from `--pubkey`. The two lines it prints let a person compare the file with `sha256sum` of the archive they hold, and the
+key with the key id of the public key they trust.
 
 **Then attach the archive and its signature to the Release the tag created** — the one thing the workflow cannot do, because
 the signature did not exist when the tag was pushed: `gh release upload <version> fjell-os-v<version>.tar.gz
@@ -294,9 +302,11 @@ with a CI-held key — so signing is the owner's step and not the cutter's, and 
 something. The `verify-bundle-sig` above is a command and is run like any other.)*
 
 *Measured with a throwaway key, because the release key is offline (which release, and the record that says so, is row `12b` of the
-table, not this note): `sign-bundle` printed exactly the line above and `verify-bundle-sig` printed `PASS`. Two controls: the same signature against a wrong public key gave
-`FAIL — SigVerifyFailed`, and against the archive with one byte appended gave
-`FAIL — Tampered: bundle digest mismatch`.*
+table, not this note): `sign-bundle` printed the three lines above, its `sha256` was what `sha256sum` printed for the file, and
+`verify-bundle-sig` printed `PASS` with the same `sha256` and `key_id`. Controls: the same signature against another key's public key gave
+`FAIL — the signature names key id <a>, and the public key given has key id <b>`; against the archive with one byte appended it gave
+`FAIL — the file is not the one that was signed: its SHA-256 is <x>, the signature records <y>`; and a file whose schema number
+says 1 gave `FAIL — schema 1 is refused: …`.*
 
 ---
 

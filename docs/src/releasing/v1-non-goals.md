@@ -43,7 +43,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Fjell does not provide:** Recursive dependency resolution, version constraint solving, or a dependency graph.
 
-**What Fjell does provide:** A file-based artifact registry with flat versioning (RFC-v0.14-004).
+**What Fjell does provide:** No registry of any kind. The file-based one (RFC-v0.14-004) copied a file into a folder and checked nothing, and was removed (RFC-0.57-010 D5); a registry comes back with the update path in the forward plan.
 
 **Why rejected:** Dependency resolution introduces ambient transitive authority. Each Fjell bundle is self-contained by design.
 
@@ -121,7 +121,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Fjell does not provide:** A hosted registry, discovery service, or monetisation platform for third-party bundles.
 
-**Why rejected:** The v0.14 registry is file-based and operator-local. A public marketplace changes trust boundaries.
+**Why rejected:** A public marketplace changes trust boundaries. (There is no registry, hosted or local, in v1.)
 
 ---
 
