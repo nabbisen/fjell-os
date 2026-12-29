@@ -1,0 +1,13 @@
+# An example capability manifest, for a service named `fjell-sample-service`.
+#
+# Check one of your own with:   cargo xtask dev lint <manifest.toml>
+#
+# `cargo xtask dev lint` parses a manifest and lints it against the SDK API revision this tree
+# builds; it builds nothing and signs nothing. A host test in `fjell-tools` lints THIS file on every
+# run, so it cannot go stale without a test turning red.
+service     = "fjell-sample-service"
+sdk_api_rev = 1
+caps        = ["Endpoint", "AuditDrain"]
+rights      = ["SEND", "RECV", "AUDIT_DRAIN"]
+ipc_tags    = ["tags::READY"]
+intents     = [0x0101]
