@@ -359,6 +359,9 @@ pub mod tags {
     pub const IPC_PROBE_REPLY_BAD_COUNT: u16 = 0x06A;
     /// Probe: neg-test replies with a tag claiming a capability (refused), then with a correct reply: the same caller must receive the second.
     pub const IPC_PROBE_REPLY_CLAIMS_CAP: u16 = 0x06B;
+    /// Probe: neg-test replies with a tag that sets a reserved bit (32; RFC-0.57-008 R5, refused), then with a correct reply: the same caller must
+    /// receive the second.
+    pub const IPC_PROBE_REPLY_RESERVED_BITS: u16 = 0x0A3;
     /// Probe: the helper **calls** with three words while neg-test is already waiting in `IpcRecv`; the fourth must arrive zero.
     pub const IPC_PROBE_CALL_WAITING: u16 = 0x06C;
     /// Probe: the helper **calls** with three words before neg-test receives (the call queues); the fourth must arrive zero.
@@ -383,6 +386,12 @@ pub mod ipc_probe {
     pub const AFTER_BAD_COUNT: usize = 0xB0;
     /// Word 0 of the correct reply sent after a refused one (a capability claimed).
     pub const AFTER_CAP_CLAIM: usize = 0xC0;
+    /// Word 0 of the correct reply sent after a refused one (a reserved bit set).
+    pub const AFTER_RESERVED_BITS: usize = 0xD0;
+    /// The words **the caller** sends in the probes that test what a reply leaves in its registers. Non-zero, and none of them one of
+    /// [`SENTINELS`]: a register the kernel did not write on the reply reads back as the caller's own word, and is seen as one (R4). With zeros
+    /// going in, a reply that never wrote the unsent registers would read as correct.
+    pub const CALLER_WORDS: [usize; 4] = [0xCA11_0001, 0xCA11_0002, 0xCA11_0003, 0xCA11_0004];
 }
 
 // ── RFC 019: storaged IPC protocol ────────────────────────────────────────────
@@ -1332,6 +1341,15 @@ pub mod negative_markers {
     pub const IPC_CAP_CLAIM_REFUSED_CALL: &str = "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:CALL:PASS";
     /// A request no protocol names is answered `REFUSED` -- by `fjell-cap-broker` and by `sample-service` -- and not with label `0`, which a service
     /// also used for *ok* (RFC-0.57-008 R2).
+    pub const IPC_RESERVED_BITS_REFUSED_SEND: &str =
+        "NEG:IPC:TAG_WITH_RESERVED_BITS_REFUSED:SEND:PASS";
+    pub const IPC_RESERVED_BITS_REFUSED_CALL: &str =
+        "NEG:IPC:TAG_WITH_RESERVED_BITS_REFUSED:CALL:PASS";
+    /// The reply's own: refused, and the reply that follows reaches the same caller (as with a bad count).
+    pub const IPC_REPLY_RESERVED_BITS_REFUSED: &str =
+        "NEG:IPC:REPLY_WITH_RESERVED_BITS_REFUSED:PASS";
+    pub const IPC_REPLY_AFTER_RESERVED_BITS_REACHES_CALLER: &str =
+        "NEG:IPC:REPLY_AFTER_RESERVED_BITS_REACHES_CALLER:PASS";
     pub const IPC_UNKNOWN_REQUEST_REFUSED_CAP_BROKER: &str =
         "NEG:IPC:UNKNOWN_REQUEST_REFUSED:CAP_BROKER:PASS";
     pub const IPC_UNKNOWN_REQUEST_REFUSED_SAMPLE_SERVICE: &str =

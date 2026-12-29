@@ -41,9 +41,15 @@ impl MessageTag {
     }
 
     /// The tag a send, a call or a reply puts in `a1`: the label in bits 0-15, the number of data words in bits 16-23 and the number of
-    /// capabilities in bits 24-31. **A tag that names more words than a message carries, or any capability, is refused (`None`)**
-    /// (RFC-0.57-008 D4, A5). One reading for the three syscalls, so they cannot disagree about what a tag may say.
+    /// capabilities in bits 24-31. **A tag that names more words than a message carries, or any capability, or sets a bit above 31, is
+    /// refused (`None`)** (RFC-0.57-008 D4, A5, R5). One reading for the three syscalls, so they cannot disagree about what a tag may say.
+    ///
+    /// Bits 32-63 are reserved and must be zero. The kernel used to read the low half and ignore the rest, so a tag could say something
+    /// that was accepted and dropped; if those bits are ever given a meaning, programs that set them by accident would already exist.
     pub fn from_register(raw: u64) -> Option<Self> {
+        if raw >> 32 != 0 {
+            return None;
+        }
         let tag = MessageTag::new(
             (raw & 0xFFFF) as u16,
             ((raw >> 16) & 0xFF) as u8,
@@ -106,6 +112,21 @@ mod tests {
         assert_eq!(MessageTag::from_register(7 | (1 << 24)), None);
         assert_eq!(MessageTag::from_register(7 | (2 << 16) | (1 << 24)), None);
         assert!(MessageTag::from_register(7 | (2 << 16)).is_some());
+    }
+
+    /// R5: a tag with any of bits 32-63 set is refused -- each bit alone, and with an otherwise valid tag.
+    #[test]
+    fn a_tag_with_a_bit_above_31_is_refused() {
+        let valid = MessageTag::new(7, 2, 0).to_register() as u64;
+        assert!(MessageTag::from_register(valid).is_some(), "the control");
+        for bit in 32..64 {
+            assert_eq!(
+                MessageTag::from_register(valid | (1 << bit)),
+                None,
+                "bit {bit}"
+            );
+            assert_eq!(MessageTag::from_register(1 << bit), None, "bit {bit} alone");
+        }
     }
 
     #[test]

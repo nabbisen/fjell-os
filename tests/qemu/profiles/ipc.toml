@@ -32,6 +32,11 @@ expected_markers = [
   "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:SEND:PASS",
   "NEG:IPC:TAG_CLAIMING_A_CAP_REFUSED:CALL:PASS",
   "NEG:IPC:TAG_NAMING_FOUR_WORDS_ACCEPTED:PASS",
+  # R5: bits 32-63 of a tag are reserved and must be zero: refused on a send, a call and a reply, and the call stays answerable.
+  "NEG:IPC:TAG_WITH_RESERVED_BITS_REFUSED:SEND:PASS",
+  "NEG:IPC:TAG_WITH_RESERVED_BITS_REFUSED:CALL:PASS",
+  "NEG:IPC:REPLY_WITH_RESERVED_BITS_REFUSED:PASS",
+  "NEG:IPC:REPLY_AFTER_RESERVED_BITS_REACHES_CALLER:PASS",
   # R2: a request no protocol names is answered REFUSED, not label 0 (which a service also used for "ok").
   "NEG:IPC:UNKNOWN_REQUEST_REFUSED:CAP_BROKER:PASS",
   "NEG:IPC:UNKNOWN_REQUEST_REFUSED:SAMPLE_SERVICE:PASS",

@@ -47,8 +47,14 @@ const SETTLE: u32 = 400;
 /// The probes of RFC-0.57-008, in the order neg-test serves them. Each *call* is checked here against what the reply must hold; each
 /// *send* has no reply, and neg-test prints what it received.
 fn ipc_probes() {
-    use fjell_service_api::ipc_probe::{AFTER_BAD_COUNT, AFTER_CAP_CLAIM, HELPER_WORDS, SENTINELS};
-    let call = |label: u16| fjell_syscall::sys_ipc_call4(SLOT_OWN_EP, label, [0; 4]);
+    use fjell_service_api::ipc_probe::{
+        AFTER_BAD_COUNT, AFTER_CAP_CLAIM, AFTER_RESERVED_BITS, CALLER_WORDS, HELPER_WORDS,
+        SENTINELS,
+    };
+    // RFC-0.57-008 R4: the caller sends **its own non-zero words** in all four registers. With zeros going in, a kernel that did not write
+    // the registers a reply leaves unsent would hand back the caller's zeros, and the probe would read them as the zeros it was told to expect.
+    // With these going in, such a register comes back as one of them, which no reply carries.
+    let call = |label: u16| fjell_syscall::sys_ipc_call4(SLOT_OWN_EP, label, CALLER_WORDS);
     // 1. neg-test replies with count zero and sentinels in all four registers: all four arrive zero.
     match call(tags::IPC_PROBE_REPLY_COUNT_ZERO) {
         Ok((l, w)) if l == tags::IPC_PROBE_REPLIED && w == [0; 4] => {
@@ -76,6 +82,15 @@ fn ipc_probes() {
             sys_debug_writeln(M::IPC_REPLY_AFTER_CAP_CLAIM_REACHES_CALLER)
         }
         _ => sys_debug_writeln("sample: ipc probe 4: the reply after a refused one did not arrive"),
+    }
+    // 4b. R5: likewise, for a reply tag that set a reserved bit.
+    match call(tags::IPC_PROBE_REPLY_RESERVED_BITS) {
+        Ok((l, w)) if l == tags::IPC_PROBE_REPLIED && w == [AFTER_RESERVED_BITS, 0, 0, 0] => {
+            sys_debug_writeln(M::IPC_REPLY_AFTER_RESERVED_BITS_REACHES_CALLER)
+        }
+        _ => {
+            sys_debug_writeln("sample: ipc probe 4b: the reply after a refused one did not arrive")
+        }
     }
     // 5. A call of three words to a receiver that is already waiting: settle first, so neg-test is in its receive.
     for _ in 0..SETTLE {

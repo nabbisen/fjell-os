@@ -25,7 +25,7 @@ All IPC syscalls use the RISC-V ecall convention.
 |----------|-----------|-------|-------|
 | a0 | in | endpoint cap handle (u32) | For call/send: the endpoint to call/send to. For recv: the endpoint to listen on. A reply ignores it. |
 | a0 | out | status (0 = Ok, negative = SysError) | Set by the kernel on return from ecall. |
-| a1 | in (send, call, **reply**) | packed tag (usize) | `label \| (words << 16) \| (caps << 24)`: the label is the low 16 bits, the word count bits 16–23, the capability count bits 24–31. **A tag naming more than four words, or any capability, is refused with `MsgTooLong`.** The count is the number of words that follow in a2..a5, and the kernel copies exactly that many. |
+| a1 | in (send, call, **reply**) | packed tag (usize) | `label \| (words << 16) \| (caps << 24)`: the label is the low 16 bits, the word count bits 16–23, the capability count bits 24–31. **A tag naming more than four words, or any capability, or setting any of bits 32–63 (reserved, and zero), is refused with `MsgTooLong`.** A reserved bit is refused rather than ignored: if one is ever given a meaning, a program that set it by accident must not already exist. The count is the number of words that follow in a2..a5, and the kernel copies exactly that many. |
 | a1 | out (recv, call) | packed tag (usize) | The tag as the sender packed it. A call's out value is the reply's. |
 | a2..a5 | in (send, call, reply) | message words w0..w3 | Only the first `count` are read. A register beyond the count is **not read**: whatever it holds does not travel. |
 | a2..a5 | out (recv, call) | message words w0..w3 | **All four are written**: the first `count` as sent, and **zero** in the rest. |

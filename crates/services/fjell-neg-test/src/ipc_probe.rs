@@ -8,7 +8,9 @@
 //! what it received; this side serves the call and prints what *it* received. Each marker is printed by the task that read the value.
 
 use fjell_abi::error::SysError;
-use fjell_service_api::ipc_probe::{AFTER_BAD_COUNT, AFTER_CAP_CLAIM, HELPER_WORDS, SENTINELS};
+use fjell_service_api::ipc_probe::{
+    AFTER_BAD_COUNT, AFTER_CAP_CLAIM, AFTER_RESERVED_BITS, HELPER_WORDS, SENTINELS,
+};
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{sys_debug_writeln, sys_yield};
 
@@ -99,6 +101,9 @@ fn recv_dirty(slot: u32) -> Result<(u16, [usize; 4]), SysError> {
     status(st).map(|_| ((tag & 0xFFFF) as u16, [w0, w1, w2, w3]))
 }
 
+/// A bit of the tag that is reserved: bits 32-63 must be zero (RFC-0.57-008 R5).
+const RESERVED_BIT: usize = 1 << 32;
+
 fn tag(label: u16, words: usize, caps: usize) -> usize {
     (label as usize) | (words << 16) | (caps << 24)
 }
@@ -127,6 +132,14 @@ fn refusals_and_the_four_word_message() {
         == Err(SysError::MsgTooLong)
     {
         sys_debug_writeln(M::IPC_CAP_CLAIM_REFUSED_CALL);
+    }
+    // R5: a reserved bit (32) set in an otherwise valid tag, on a send and on a call. The kernel used to read the low half and ignore the rest.
+    let reserved = tag(tags::SERVICE_HEARTBEAT, 0, 0) | RESERVED_BIT;
+    if send_by_hand(SLOT_SAMPLE_EP, reserved, [0; 4]) == Err(SysError::MsgTooLong) {
+        sys_debug_writeln(M::IPC_RESERVED_BITS_REFUSED_SEND);
+    }
+    if call_by_hand(SLOT_SAMPLE_EP, reserved, [0; 4]) == Err(SysError::MsgTooLong) {
+        sys_debug_writeln(M::IPC_RESERVED_BITS_REFUSED_CALL);
     }
     // Four words are accepted, and the reply comes: the limit is five, not four.
     match call_by_hand(
@@ -192,6 +205,21 @@ fn serve() {
         sys_debug_writeln(M::IPC_REPLY_CLAIMING_CAP_REFUSED);
     }
     let _ = reply_by_hand(tag(IPC_PROBE_REPLIED, 1, 0), [AFTER_CAP_CLAIM, 0, 0, 0]);
+    // 4b. R5: a reserved bit in an otherwise valid reply tag is refused, and the same call is still ours to answer.
+    if expect(
+        IPC_PROBE_REPLY_RESERVED_BITS,
+        "ipc_probe: reserved-bits call",
+    )
+    .is_none()
+    {
+        return;
+    }
+    if reply_by_hand(tag(IPC_PROBE_REPLIED, 0, 0) | RESERVED_BIT, SENTINELS)
+        == Err(SysError::MsgTooLong)
+    {
+        sys_debug_writeln(M::IPC_REPLY_RESERVED_BITS_REFUSED);
+    }
+    let _ = reply_by_hand(tag(IPC_PROBE_REPLIED, 1, 0), [AFTER_RESERVED_BITS, 0, 0, 0]);
     // 5. A call of three words to a receiver that is already waiting: this task is in `IpcRecv` before the helper calls (it settles first).
     if let Some(w) = expect(IPC_PROBE_CALL_WAITING, "ipc_probe: call-waiting") {
         if unsent_are_zero(w, 3) {
