@@ -54,7 +54,7 @@
 //!   - `dead-tests` — a bare-metal crate's binary contains no `#[test]`/`#[cfg(test)]`: the host cannot compile one, so it would report
 //!     coverage it has not got (E-134, RFC-0.50-001 D6)
 //!   - `qemu-records` — every release-gated QEMU profile (and each smoke milestone `test-all` runs) has its recorded marker
-//!     artefacts, a `multi_node` profile without one is waived by name and reason, and no record is orphaned (E-135)
+//!     artefacts, and no record is orphaned (E-135)
 //!   - `repo-scope` — every Rust source that walks the tree asks `fjell-repo-scope` or is classified
 //!     with a reason; an unclassifiable walker fails (0.46 small item B, E-125)
 //!   - `ships-in` — every RFC in `proposed/` and `accepted/` declares `**Ships in:** <milestone>`, a bare milestone and nothing else;
@@ -201,7 +201,7 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     ("bootstrap-leases", bootstrap_leases_gate::check),
     // RFC-0.48-003: every release record has a CHANGELOG section; the release workflow is the one the RFC describes.
     ("release-records", release_records_gate::check),
-    // E-135: every release-gated QEMU profile has its recorded marker artefacts; a multi_node profile without one is waived by name; nothing recorded is orphaned.
+    // E-135: every release-gated QEMU profile has its recorded marker artefacts; nothing recorded is orphaned.
     ("qemu-records", qemu_records_gate::check),
     // RFC-0.50-002: the Syscall Reference and kernel.md's group table are compared with `SyscallNumber` (the check 0.22 named and aimed at source).
     ("syscall-doc", syscall_doc_gate::check),

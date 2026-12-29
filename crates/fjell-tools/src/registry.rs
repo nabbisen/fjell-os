@@ -1,5 +1,5 @@
-//! `cargo xtask publish` and `cargo xtask install` — local artifact registry
-//! (RFC-v0.14-004).
+//! `cargo xtask publish` — local artifact registry (RFC-v0.14-004). There is no `install`: it read a bundle back and printed that it had
+//! "installed" it, installed nothing and produced nothing a node reads (RFC-0.57-009 Amendment 2).
 //!
 //! The registry is a file-tree at `registry/`:
 //!
@@ -121,56 +121,6 @@ pub fn cmd_publish(args: &[String]) -> ExitCode {
         service, version, reg, service, version
     );
     println!("publish: bundle_digest = {}", &bundle_digest[..16]);
-    ExitCode::SUCCESS
-}
-
-pub fn cmd_install(args: &[String]) -> ExitCode {
-    let service = flag(args, "--service");
-    let version = flag(args, "--version");
-    let reg = flag(args, "--registry").unwrap_or_else(|| "registry".into());
-
-    let service = match service {
-        Some(s) => s,
-        None => {
-            eprintln!("install: --service <name> required");
-            return ExitCode::FAILURE;
-        }
-    };
-
-    // Resolve version
-    let version =
-        version.unwrap_or_else(|| latest_version(&reg, &service).unwrap_or_else(|| "0.0.0".into()));
-
-    let bundle_path = PathBuf::from(&reg)
-        .join("bundles")
-        .join(&service)
-        .join(&version)
-        .join("bundle.bundle");
-
-    if !bundle_path.exists() {
-        eprintln!(
-            "install: {}/{} not found in registry {}",
-            service, version, reg
-        );
-        return ExitCode::FAILURE;
-    }
-
-    let bundle_bytes = match fs::read(&bundle_path) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("install: {}", e);
-            return ExitCode::FAILURE;
-        }
-    };
-
-    let digest = fnv_hex32(&bundle_bytes);
-    println!(
-        "install: {} v{} (digest {}…)",
-        service,
-        version,
-        &digest[..12]
-    );
-    println!("install: PASS (deploy via `cargo xtask fleet-demo deploy` for live install)");
     ExitCode::SUCCESS
 }
 

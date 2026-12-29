@@ -10,7 +10,6 @@
 - [Why Fjell?](./intro/why-fjell.md)
 - [Non-Goals](./intro/non-goals.md)
 - [Quick Start](./tutorials/quick-start.md)
-- [Three-Node Fleet Tutorial](./tutorials/three-node-fleet.md)
 - [FAQ](./faq.md)
 
 ---

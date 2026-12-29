@@ -52,7 +52,6 @@ mod dev; // RFC v0.9-005 developer workflow
 mod dev_modes;
 mod disk_explain; // RFC-0.55-002 item B: a node's image, read and not touched
 mod evidence; // RFC-0.27-004 evidence promotion
-mod fleet_demo;
 mod image_set; // RFC-0.38-001 R6: the independent host recomputation of the image-set digest
 mod key_crypto; // RFC-v0.16-006 encrypted key storage
 mod lint_allow_report; // RFC-0.37-002 R5: crate-level #![allow(...)] census
@@ -76,7 +75,7 @@ mod smoke;
 mod staged_disk; // RFC-0.54-001 D9: the store tiers' disks, staged and proved before QEMU
 mod test_all; // full test-all runner with log bundle
 mod trust_report; // RFC 061 §6 Trust Report
-mod verus_check; // RFC-v0.17-005 verus proof gate // RFC-v0.14-005 --trace/--measure/--gdb    // RFC-v0.14-004 publish/install  // RFC-v0.11-003 bundle signing pipeline   // RFC-v0.10-005 three-node fleet demo        // RFC-v0.10-004 criterion bench runner
+mod verus_check; // RFC-v0.17-005 verus proof gate // RFC-v0.14-005 --trace/--measure/--gdb    // RFC-v0.14-004 publish  // RFC-v0.11-003 bundle signing pipeline        // RFC-v0.10-004 criterion bench runner
 
 use std::process::ExitCode;
 
@@ -128,14 +127,10 @@ fn main() -> ExitCode {
             }
         }
         Some("publish") => registry::cmd_publish(&args[1..]),
-        Some("install") => registry::cmd_install(&args[1..]),
         Some("sign-bundle") => sign_bundle::cmd_sign_bundle(&args[1..]),
         Some("verify-bundle-sig") => sign_bundle::cmd_verify_bundle_sig(&args[1..]),
         Some("key") => {
             sign_bundle::cmd_key(args.get(1).map(String::as_str), &args[2.min(args.len())..])
-        }
-        Some("fleet-demo") => {
-            fleet_demo::cmd_fleet_demo(args.get(1).map(String::as_str), &args[2.min(args.len())..])
         }
         Some("toolkit") => {
             if args.get(1).map(String::as_str) == Some("regenerate") {
@@ -275,9 +270,9 @@ fn main() -> ExitCode {
 fn usage() {
     // Every arm of the dispatch above must appear here, and nothing here may name a subcommand the
     // dispatch does not have. `consistency-check xtask-help` holds the two equal, because this list
-    // was hand-maintained and had drifted to 19 of 39 entries: `fleet-demo` was missing while the
-    // root README's own Quick Start told the reader to run it, so the tool denied having the command
-    // its documentation had just recommended. That is the same family as E-025/E-125 -- an explicit
+    // was hand-maintained and had drifted to 19 of 39 entries: a command the root README's own
+    // Quick Start told the reader to run was missing, so the tool denied having the command its
+    // documentation had just recommended. That is the same family as E-025/E-125 -- an explicit
     // enumeration drifting from reality -- in the operator-facing surface rather than in a gate.
     eprintln!(
         "Usage: cargo xtask <subcommand>
@@ -320,11 +315,7 @@ Bundles, keys and the registry:
   verify-bundle-sig ...
   key <gen|show> [options]
   publish --bundle <f> --version <v> [--sig <f>] [--notes <s>] [--registry <dir>]
-  install ...
   toolkit regenerate
-
-Fleet:
-  fleet-demo <up|down|status|verify|build-bundle|deploy>
 
 Release:
   rfc promote <version> [--dry-run]  (RFC-0.43-004: step 7 of the cut -- move the milestone's RFCs accepted/ -> done/; never touches the git index)

@@ -2,7 +2,7 @@
 //! `--help` names no subcommand the dispatch does not have.
 //!
 //! **Why this exists.** The list in `usage()` is hand-written, and it had drifted to **19 of 39**
-//! entries. The twenty missing included **`fleet-demo`**, which the repository's own `README.md`
+//! entries. The twenty missing included a command that the repository's own `README.md`
 //! Quick Start tells a reader to run — so a newcomer who followed the documentation and then asked
 //! the tool what it could do was told that command did not exist. Nothing listed was fake, which is
 //! the milder half: the list under-reported, it did not lie about what runs.
@@ -119,8 +119,8 @@ mod tests {
     const FAKE: &str = r#"
     match args.first().map(String::as_str) {
         Some("build") => build(),
-        Some("fleet-demo") => {
-            fleet();
+        Some("sample-cmd") => {
+            sample();
         }
         Some("dev") => {
             if args.get(1).map(String::as_str) == Some("run") {
@@ -138,7 +138,7 @@ fn usage() {
 
 Build:
   build
-  fleet-demo <up|down>
+  sample-cmd <up|down>
   dev run --svc <name>  |  dev lint <m.toml>"
     );
 }
@@ -147,12 +147,12 @@ Build:
     #[test]
     fn reads_top_level_arms_only() {
         // `run` is a nested verb, `--profile` a flag, `nested` is deeper than the dispatch.
-        assert_eq!(dispatched(FAKE), ["build", "dev", "fleet-demo"]);
+        assert_eq!(dispatched(FAKE), ["build", "dev", "sample-cmd"]);
     }
 
     #[test]
     fn reads_the_first_token_of_each_help_line() {
-        assert_eq!(listed(FAKE), ["build", "dev", "fleet-demo"]);
+        assert_eq!(listed(FAKE), ["build", "dev", "sample-cmd"]);
     }
 
     #[test]
@@ -161,10 +161,10 @@ Build:
         // of the name reported the tool as denying a command it lists.
         let s = FAKE.replace(
             "  dev run --svc <name>  |  dev lint <m.toml>\"",
-            "  dev run --svc <name>\n  fleet-demo\"",
+            "  dev run --svc <name>\n  sample-cmd\"",
         );
         assert!(
-            listed(&s).contains(&"fleet-demo".to_string()),
+            listed(&s).contains(&"sample-cmd".to_string()),
             "{:?}",
             listed(&s)
         );
@@ -177,11 +177,11 @@ Build:
 
     #[test]
     fn a_missing_subcommand_is_caught_and_named() {
-        let s = FAKE.replace("  fleet-demo <up|down>\n", "");
+        let s = FAKE.replace("  sample-cmd <up|down>\n", "");
         let e = judge(&s).unwrap_err();
         assert_eq!(e.len(), 1);
         assert!(e[0].contains("denies having commands it runs"), "{:?}", e);
-        assert!(e[0].contains("fleet-demo"), "{:?}", e);
+        assert!(e[0].contains("sample-cmd"), "{:?}", e);
     }
 
     #[test]
@@ -195,7 +195,7 @@ Build:
     #[test]
     fn both_directions_are_reported_together() {
         let s = FAKE
-            .replace("  fleet-demo <up|down>\n", "")
+            .replace("  sample-cmd <up|down>\n", "")
             .replace("  build\n", "  build\n  ghost-command\n");
         assert_eq!(judge(&s).unwrap_err().len(), 2);
     }

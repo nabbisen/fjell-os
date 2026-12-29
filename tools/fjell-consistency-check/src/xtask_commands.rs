@@ -221,7 +221,7 @@ mod tests {
         Some("dev") => dev(),
         Some("qemu-negative") => qn(),
         Some("test-all") => t(),
-        Some("fleet-demo") => f(),
+        Some("sample-cmd") => f(),
     }
 }
 
@@ -236,7 +236,7 @@ Build:
   dev run --svc <n> | dev lint <m> | dev log-check ...
   qemu-negative <capability|ipc|...>
   test-all [--no-qemu]
-  fleet-demo <up|down|status>
+  sample-cmd <up|down|status>
 "
     );
 }
@@ -252,7 +252,7 @@ Build:
         assert_eq!(c.subcommands["key"], vec!["gen", "show"]);
         assert_eq!(c.subcommands["disk"], vec!["explain"]);
         assert_eq!(c.subcommands["dev"], vec!["lint", "log-check", "run"]);
-        assert_eq!(c.subcommands["fleet-demo"], vec!["down", "status", "up"]);
+        assert_eq!(c.subcommands["sample-cmd"], vec!["down", "status", "up"]);
         // an open list, a flag and a bare command are not read as having subcommands
         for none in ["qemu-negative", "test-all", "build"] {
             assert!(!c.subcommands.contains_key(none), "{none}");
@@ -261,7 +261,7 @@ Build:
 
     #[test]
     fn a_command_that_exists_and_a_subcommand_that_exists_pass() {
-        let t = "run `cargo xtask build` then\n```\ncargo xtask key gen --epoch 2\ncargo xtask fleet-demo up\n```\n";
+        let t = "run `cargo xtask build` then\n```\ncargo xtask key gen --epoch 2\ncargo xtask sample-cmd up\n```\n";
         let r = judge(MAIN, &pages(t)).unwrap();
         assert!(r.contains("3 `cargo xtask` commands"), "{r}");
         assert!(

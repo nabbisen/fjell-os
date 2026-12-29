@@ -141,7 +141,7 @@ intents = [0x0101, 0x0102]
 Validate before bundling:
 
 ```bash
-cargo xtask dev lint cap-manifest.toml
+cargo xtask dev lint cap-manifest.toml   # examples/cap-manifest.toml is one that passes
 # dev lint: OK  service=`my-service` sdk_api_rev=1
 ```
 
@@ -153,9 +153,8 @@ cargo xtask dev lint cap-manifest.toml
 # Build the service binary
 cargo build --release -p my-service
 
-# Lint the service's cap-manifest (this builds and signs no bundle; the demo's
-# `build-bundle` is the same lint)
-cargo xtask fleet-demo build-bundle
+# Lint the service's cap-manifest (this builds and signs no bundle)
+cargo xtask dev lint cap-manifest.toml   # examples/cap-manifest.toml is one that passes
 
 # Or with explicit signing key
 cargo xtask sign-bundle \

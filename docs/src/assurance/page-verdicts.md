@@ -209,4 +209,3 @@ that table is prose.
 | `security/threat-model-v1.md` | claim-bearing | the threat model, authoritative for v1.0.0: threats and the mechanisms said to counter them |
 | `security/v0.1.0-known-non-goals.md` | record | its status line: Frozen at v0.1.0 (May 2026) |
 | `tutorials/quick-start.md` | claim-bearing | commands a newcomer runs, in order |
-| `tutorials/three-node-fleet.md` | claim-bearing | commands and expected output of the fleet demo |

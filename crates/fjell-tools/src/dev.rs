@@ -160,26 +160,73 @@ fn cmd_dev_lint(args: &[String]) -> ExitCode {
         }
     };
 
-    let manifest = match parse_manifest(&content) {
-        Ok(m) => m,
-        Err(e) => {
-            eprintln!("dev lint: parse error: {}", e);
-            return ExitCode::FAILURE;
-        }
-    };
-
-    match lint_manifest(&manifest, HOST_SDK_API_REV) {
-        Ok(()) => {
-            println!(
-                "dev lint: OK  service=`{}` sdk_api_rev={}",
-                manifest.service, manifest.sdk_api_rev
-            );
+    match lint_text(&content) {
+        Ok((service, rev)) => {
+            println!("dev lint: OK  service=`{service}` sdk_api_rev={rev}");
             ExitCode::SUCCESS
         }
         Err(e) => {
-            eprintln!("dev lint: FAIL  {}", e);
+            eprintln!("{e}");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// What `dev lint` does to a manifest's text: parse it, lint it against the SDK API revision this tree builds. Returns the service
+/// name and revision, or the line `dev lint` prints on failure. **One function, so the host test that lints `examples/cap-manifest.toml`
+/// runs the command's own judgement and not a copy of it.**
+fn lint_text(content: &str) -> Result<(String, u32), String> {
+    let manifest = parse_manifest(content).map_err(|e| format!("dev lint: parse error: {e}"))?;
+    lint_manifest(&manifest, HOST_SDK_API_REV).map_err(|e| format!("dev lint: FAIL  {e}"))?;
+    Ok((manifest.service, manifest.sdk_api_rev))
+}
+
+#[cfg(test)]
+mod lint_tests {
+    use super::*;
+
+    const EXAMPLE: &str = "examples/cap-manifest.toml";
+
+    fn example_text() -> String {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(EXAMPLE);
+        std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()))
+    }
+
+    /// RFC-0.57-009 Amendment 1: the one manifest example is linted by the command the pages tell a reader to run, so it cannot go stale.
+    #[test]
+    fn the_example_manifest_passes_the_lint_a_reader_is_told_to_run() {
+        let (service, rev) = lint_text(&example_text()).expect("examples/cap-manifest.toml lints");
+        assert_eq!((service.as_str(), rev), ("fjell-sample-service", 1));
+    }
+
+    /// The control: the same function refuses an invalid manifest, so the test above is not one that passes whatever it is given.
+    #[test]
+    fn the_same_lint_refuses_the_example_made_invalid() {
+        let text = example_text();
+        // a duplicate capability, an SDK revision this tree does not build, and an empty service name
+        let duplicated = text.replace(
+            "caps        = [\"Endpoint\", \"AuditDrain\"]",
+            "caps        = [\"Endpoint\", \"Endpoint\"]",
+        );
+        assert_ne!(duplicated, text, "the mutation must change the file");
+        assert!(
+            lint_text(&duplicated)
+                .unwrap_err()
+                .contains("duplicate cap")
+        );
+        let future = text.replace("sdk_api_rev = 1", "sdk_api_rev = 99");
+        assert_ne!(future, text);
+        assert!(lint_text(&future).is_err());
+        let nameless = text.replace(
+            "service     = \"fjell-sample-service\"",
+            "service     = \"\"",
+        );
+        assert_ne!(nameless, text);
+        assert!(lint_text(&nameless).is_err());
+        assert!(lint_text("not a manifest").is_err());
     }
 }
 

@@ -2,15 +2,13 @@
 //!
 //! `.gitignore` and `qemu_run.rs::ArtifactDir` both say that three summary files -- `expected-markers.txt`, `qemu-command.txt`,
 //! `result-summary.txt` -- are tracked for every profile `test-all` gates. For a long time nothing compared the set of gated profiles
-//! with the set of recorded ones, so `fleet-demo` never had them and nothing noticed, and two profiles added at 0.49 stage 2
+//! with the set of recorded ones, so one profile never had them and nothing noticed, and two profiles added at 0.49 stage 2
 //! (`task-lifecycle`, `mmio-unmap`) could not record their own first copy because the writer waited for a file that only it could
 //! create. What an `rfc-evidence` `marker:<profile>:<text>` citation resolves against is that recorded rendering, so a profile with
 //! none cannot be cited by marker in its own RFC.
 //!
-//! **Three sets, not two** -- running the obvious two-set comparison (the 27 categories `qemu-negative` lists against the 29
-//! recorded directories) fails on the two missing records and on four `smoke-*` directories that look like orphans, and **passes
-//! over `fleet-demo`**, which is in neither set: it is `multi_node`, so it is excluded from the categories, and run by a different
-//! runner. The sets are:
+//! **Three sets, not two** -- running the obvious two-set comparison (the categories `qemu-negative` lists against the recorded
+//! directories) fails on four `smoke-*` directories that look like orphans, which are owned by the smoke tier and not by a profile. The sets are:
 //!
 //! 1. **the profile TOMLs** (`tests/qemu/profiles/*.toml`) -- every one is accounted for;
 //! 2. **the smoke tier** (`test_all::SMOKE_PROFILES`) -- four names that `qemu_run::Profile::smoke` turns into `smoke-<name>`
@@ -23,9 +21,6 @@
 //!   the remedy is to *run it* (the writer produces the files) and not to write them.
 //! * **`release_gated = false`** (`store` until 0.54; none today) -- a record is optional: the profile runs and fails honestly, and `ArtifactDir` keeps a
 //!   committed record refreshed. Its absence is not a failure; its presence is not an orphan.
-//! * **`multi_node`** (`fleet-demo`) -- must have a record **or a named waiver with a reason**, so that its absence is *visible in
-//!   the gate's own output* and not a gap by construction. A waiver for a profile that has since gained a record, is not
-//!   `multi_node`, or does not exist is itself a failure -- the `unsafe-audit` exemption shape.
 //! * **a recorded directory owned by nothing** -- an orphan, and a failure.
 
 use std::collections::BTreeSet;
@@ -34,18 +29,16 @@ use std::collections::BTreeSet;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProfileInfo {
     pub name: String,
-    pub multi_node: bool,
     pub release_gated: bool,
 }
 
-/// Read `name`, `multi_node` and `release_gated` from a profile TOML's top-level `key = value` lines.
+/// Read `name` and `release_gated` from a profile TOML's top-level `key = value` lines.
 ///
-/// Deliberately narrow, as `qemu_run::load_profile` is the real parser and this reads three scalar keys: a line is
+/// Deliberately narrow, as `qemu_run::load_profile` is the real parser and this reads two scalar keys: a line is
 /// `<key> = <value>` with the key at column 0, and `release_gated` defaults to `true` as the loader's does (RFC-0.29-001 D5).
 /// A missing `name` is an error, not a guess from the file name.
 pub fn parse_profile(toml: &str) -> Result<ProfileInfo, String> {
     let mut name: Option<String> = None;
-    let mut multi_node = false;
     let mut release_gated = true;
     for line in toml.lines() {
         let Some((k, v)) = line.split_once('=') else {
@@ -58,7 +51,6 @@ pub fn parse_profile(toml: &str) -> Result<ProfileInfo, String> {
         let v = v.split('#').next().unwrap_or("").trim();
         match k {
             "name" => name = Some(v.trim_matches('"').to_string()),
-            "multi_node" => multi_node = parse_bool(v, "multi_node")?,
             "release_gated" => release_gated = parse_bool(v, "release_gated")?,
             _ => {}
         }
@@ -69,7 +61,6 @@ pub fn parse_profile(toml: &str) -> Result<ProfileInfo, String> {
     }
     Ok(ProfileInfo {
         name,
-        multi_node,
         release_gated,
     })
 }
@@ -139,17 +130,10 @@ pub fn owned_names(profiles: &[ProfileInfo], smoke: &[String]) -> BTreeSet<Strin
         .collect()
 }
 
-/// A `multi_node` profile with no record, accounted for by name and reason.
-pub struct Waiver<'a> {
-    pub profile: &'a str,
-    pub reason: &'a str,
-}
-
 pub struct Inputs<'a> {
     pub profiles: &'a [ProfileInfo],
     pub smoke: &'a [String],
     pub recorded: &'a BTreeSet<String>,
-    pub waivers: &'a [Waiver<'a>],
 }
 
 #[derive(Debug)]
@@ -159,7 +143,6 @@ pub struct Report {
     pub smoke_recorded: usize,
     pub not_gated_recorded: Vec<String>,
     pub not_gated_unrecorded: Vec<String>,
-    pub waived: Vec<(String, String)>,
     pub recorded_total: usize,
 }
 
@@ -169,7 +152,6 @@ pub fn evaluate(i: &Inputs) -> Result<Report, Vec<String>> {
     let mut gated_recorded = 0usize;
     let mut not_gated_recorded = Vec::new();
     let mut not_gated_unrecorded = Vec::new();
-    let mut waived = Vec::new();
     let mut seen = BTreeSet::new();
 
     for p in i.profiles {
@@ -178,30 +160,6 @@ pub fn evaluate(i: &Inputs) -> Result<Report, Vec<String>> {
         }
         owned.insert(p.name.clone());
         let has = i.recorded.contains(&p.name);
-        let waiver = i.waivers.iter().find(|w| w.profile == p.name);
-        if p.multi_node {
-            match (has, waiver) {
-                (true, Some(w)) => problems.push(format!(
-                    "stale waiver for `{}`: it has a record now, so the waiver (\"{}\") is retired",
-                    p.name, w.reason
-                )),
-                (true, None) => gated_recorded += 1,
-                (false, Some(w)) => waived.push((p.name.clone(), w.reason.to_string())),
-                (false, None) => problems.push(format!(
-                    "`{}` is `multi_node` and has no recorded `expected-markers.txt` and no waiver. A multi-node profile is run by a different \
-                     runner and was never in the categories `qemu-negative` lists, which is how one stayed unrecorded for many releases; \
-                     record it, or waive it by name WITH a reason in the gate",
-                    p.name
-                )),
-            }
-            continue;
-        }
-        if let Some(w) = waiver {
-            problems.push(format!(
-                "stale waiver for `{}`: it is not `multi_node`, so there is nothing to waive (\"{}\")",
-                p.name, w.reason
-            ));
-        }
         if p.release_gated {
             if has {
                 gated_recorded += 1;
@@ -217,21 +175,6 @@ pub fn evaluate(i: &Inputs) -> Result<Report, Vec<String>> {
             not_gated_recorded.push(p.name.clone());
         } else {
             not_gated_unrecorded.push(p.name.clone());
-        }
-    }
-
-    for w in i.waivers {
-        if !i.profiles.iter().any(|p| p.name == w.profile) {
-            problems.push(format!(
-                "stale waiver for `{}`: no profile of that name exists any more",
-                w.profile
-            ));
-        }
-        if w.reason.trim().is_empty() {
-            problems.push(format!(
-                "waiver for `{}` has no reason: a waiver without one is a record, not an exception",
-                w.profile
-            ));
         }
     }
 
@@ -269,7 +212,6 @@ pub fn evaluate(i: &Inputs) -> Result<Report, Vec<String>> {
             smoke_recorded,
             not_gated_recorded,
             not_gated_unrecorded,
-            waived,
             recorded_total: i.recorded.len(),
         })
     } else {
@@ -285,7 +227,7 @@ mod tests {
     /// `owned_names` returns is accepted by `evaluate` as the owner of a recorded directory, and a name it does not return is an orphan.
     #[test]
     fn owned_names_is_what_evaluate_treats_as_owned() {
-        let profiles = vec![p("alpha", false, true), p("beta", false, false)];
+        let profiles = vec![p("alpha", true), p("beta", false)];
         let smoke = vec!["m8".to_string()];
         let owned = owned_names(&profiles, &smoke);
         assert_eq!(
@@ -302,7 +244,6 @@ mod tests {
                 profiles: &profiles,
                 smoke: &smoke,
                 recorded: &recorded,
-                waivers: &[],
             });
             assert!(r.is_ok(), "{name}: {r:?}");
         }
@@ -315,7 +256,6 @@ mod tests {
             profiles: &profiles,
             smoke: &smoke,
             recorded: &recorded,
-            waivers: &[],
         })
         .unwrap_err();
         assert!(
@@ -340,10 +280,9 @@ mod tests {
         }
     }
 
-    fn p(name: &str, multi_node: bool, release_gated: bool) -> ProfileInfo {
+    fn p(name: &str, release_gated: bool) -> ProfileInfo {
         ProfileInfo {
             name: name.into(),
-            multi_node,
             release_gated,
         }
     }
@@ -353,19 +292,11 @@ mod tests {
     fn smoke() -> Vec<String> {
         vec!["m8".into()]
     }
-    const FLEET_WAIVER: Waiver<'static> = Waiver {
-        profile: "fleet-demo",
-        reason: "run by `cargo xtask fleet-demo`, which records nothing",
-    };
 
-    /// A consistent world: one gated profile with a record, one not-gated profile with one, the smoke tier, one waived fleet.
+    /// A consistent world: one gated profile with a record, one not-gated profile with one, the smoke tier.
     fn world() -> (Vec<ProfileInfo>, Vec<String>, BTreeSet<String>) {
         (
-            vec![
-                p("audit", false, true),
-                p("store", false, false),
-                p("fleet-demo", true, true),
-            ],
+            vec![p("audit", true), p("store", false)],
             smoke(),
             set(&["audit", "store", "smoke-m8"]),
         )
@@ -375,32 +306,28 @@ mod tests {
         profiles: &[ProfileInfo],
         smoke: &[String],
         recorded: &BTreeSet<String>,
-        waivers: &[Waiver],
     ) -> Result<Report, Vec<String>> {
         evaluate(&Inputs {
             profiles,
             smoke,
             recorded,
-            waivers,
         })
     }
 
     #[test]
-    fn a_consistent_world_passes_and_reports_the_waiver_by_name() {
+    fn a_consistent_world_passes() {
         let (pr, sm, rec) = world();
-        let r = run(&pr, &sm, &rec, &[FLEET_WAIVER]).unwrap();
-        assert_eq!((r.profiles, r.gated_recorded, r.smoke_recorded), (3, 1, 1));
+        let r = run(&pr, &sm, &rec).unwrap();
+        assert_eq!((r.profiles, r.gated_recorded, r.smoke_recorded), (2, 1, 1));
         assert_eq!(r.not_gated_recorded, vec!["store"]);
-        assert_eq!(r.waived.len(), 1);
-        assert_eq!(r.waived[0].0, "fleet-demo");
     }
 
     /// Direction 1: a gated profile with no record. The remedy named is to RUN it, not to write the files.
     #[test]
     fn a_gated_profile_without_a_record_fails_and_says_to_run_it() {
         let (mut pr, sm, rec) = world();
-        pr.push(p("task-lifecycle", false, true));
-        let err = run(&pr, &sm, &rec, &[FLEET_WAIVER]).unwrap_err();
+        pr.push(p("task-lifecycle", true));
+        let err = run(&pr, &sm, &rec).unwrap_err();
         assert!(
             err.iter()
                 .any(|e| e.contains("`task-lifecycle` is release-gated")
@@ -415,11 +342,11 @@ mod tests {
     fn an_orphaned_record_fails_and_a_smoke_directory_is_not_one() {
         let (pr, sm, mut rec) = world();
         assert!(
-            run(&pr, &sm, &rec, &[FLEET_WAIVER]).is_ok(),
+            run(&pr, &sm, &rec).is_ok(),
             "smoke-m8 is owned by SMOKE_PROFILES"
         );
         rec.insert("removed-profile".into());
-        let err = run(&pr, &sm, &rec, &[FLEET_WAIVER]).unwrap_err();
+        let err = run(&pr, &sm, &rec).unwrap_err();
         assert!(
             err.iter()
                 .any(|e| e.contains("`removed-profile`") && e.contains("orphaned")),
@@ -428,76 +355,11 @@ mod tests {
         assert!(!err.iter().any(|e| e.contains("smoke-m8")), "{err:?}");
     }
 
-    /// Direction 3 -- the one the two-set comparison misses: a `multi_node` profile outside the categories, with no record.
-    #[test]
-    fn a_multi_node_profile_with_no_record_and_no_waiver_fails() {
-        let (pr, sm, rec) = world();
-        let err = run(&pr, &sm, &rec, &[]).unwrap_err();
-        assert!(
-            err.iter()
-                .any(|e| e.contains("`fleet-demo` is `multi_node`") && e.contains("no waiver")),
-            "{err:?}"
-        );
-    }
-
-    #[test]
-    fn a_waiver_with_no_reason_or_for_nothing_or_gone_stale_fails() {
-        let (pr, sm, rec) = world();
-        // no reason
-        let w = [Waiver {
-            profile: "fleet-demo",
-            reason: " ",
-        }];
-        assert!(
-            run(&pr, &sm, &rec, &w)
-                .unwrap_err()
-                .iter()
-                .any(|e| e.contains("has no reason"))
-        );
-        // no such profile
-        let w = [
-            FLEET_WAIVER,
-            Waiver {
-                profile: "ghost",
-                reason: "x",
-            },
-        ];
-        assert!(
-            run(&pr, &sm, &rec, &w)
-                .unwrap_err()
-                .iter()
-                .any(|e| e.contains("no profile of that name"))
-        );
-        // the profile has a record now: the waiver is retired
-        let mut rec2 = rec.clone();
-        rec2.insert("fleet-demo".into());
-        assert!(
-            run(&pr, &sm, &rec2, &[FLEET_WAIVER])
-                .unwrap_err()
-                .iter()
-                .any(|e| e.contains("stale waiver") && e.contains("record now"))
-        );
-        // waiving a profile that is not multi_node
-        let w = [
-            FLEET_WAIVER,
-            Waiver {
-                profile: "audit",
-                reason: "x",
-            },
-        ];
-        assert!(
-            run(&pr, &sm, &rec, &w)
-                .unwrap_err()
-                .iter()
-                .any(|e| e.contains("not `multi_node`"))
-        );
-    }
-
     #[test]
     fn a_not_gated_profile_may_have_a_record_or_none() {
         let (pr, sm, mut rec) = world();
         rec.remove("store");
-        let r = run(&pr, &sm, &rec, &[FLEET_WAIVER]).unwrap();
+        let r = run(&pr, &sm, &rec).unwrap();
         assert_eq!(r.not_gated_unrecorded, vec!["store"]);
     }
 
@@ -505,7 +367,7 @@ mod tests {
     fn a_smoke_milestone_test_all_runs_must_be_recorded() {
         let (pr, _, rec) = world();
         let sm = vec!["m8".to_string(), "v9".to_string()];
-        let err = run(&pr, &sm, &rec, &[FLEET_WAIVER]).unwrap_err();
+        let err = run(&pr, &sm, &rec).unwrap_err();
         assert!(
             err.iter().any(|e| e.contains("smoke milestone `v9`")),
             "{err:?}"
@@ -513,16 +375,13 @@ mod tests {
     }
 
     #[test]
-    fn parse_profile_reads_the_three_keys_and_defaults_release_gated_true() {
-        let t = "# c\nname = \"fleet-demo\"\ntimeout_secs = 120\nmulti_node = true\nexpected_markers = [\n    \"a\",\n]\n";
+    fn parse_profile_reads_the_two_keys_and_defaults_release_gated_true() {
+        let t = "# c\nname = \"audit\"\ntimeout_secs = 120\nexpected_markers = [\n    \"a\",\n]\n";
         let i = parse_profile(t).unwrap();
-        assert_eq!(
-            (i.name.as_str(), i.multi_node, i.release_gated),
-            ("fleet-demo", true, true)
-        );
+        assert_eq!((i.name.as_str(), i.release_gated), ("audit", true));
         let t = "name = \"store\"\nrelease_gated = false # why\nnot_gated_reason = \"x\"\n";
         let i = parse_profile(t).unwrap();
-        assert_eq!((i.multi_node, i.release_gated), (false, false));
+        assert!(!i.release_gated);
         assert!(
             parse_profile("timeout_secs = 1\n").is_err(),
             "no name is an error, not a guess"

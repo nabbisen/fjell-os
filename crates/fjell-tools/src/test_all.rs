@@ -261,8 +261,8 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
 
     // RFC-0.29-001 R3/§6: the negative categories are derived from
     // `tests/qemu/profiles/*.toml`, not enumerated here — see
-    // `qemu_run::discover_negative_categories`'s own doc-comment for why
-    // `fleet-demo` is excluded and a profile that is not release-gated is not.
+    // `qemu_run::discover_negative_categories`'s own doc-comment: every profile is a
+    // category, gated or not.
     let neg_categories = match qemu_run::discover_negative_categories() {
         Ok(cats) => cats,
         Err(e) => {

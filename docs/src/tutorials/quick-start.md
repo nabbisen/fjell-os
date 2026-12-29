@@ -96,9 +96,8 @@ The xtask exits successfully when the `TEST:M8:PASS` marker is matched:
 ## If it does not work
 
 Every symptom below is a message one of these commands really prints; none is
-invented. The [Three-Node Fleet Tutorial](three-node-fleet.md) has carried a
-"Common failures" table since v0.10 and this page carried nothing, so a newcomer
-whose **first** command failed had less help than one whose seventh did.
+invented. A newcomer whose **first** command fails should have help at hand, so
+this table is here and not further on.
 
 | What you see | What it means | What to do |
 |---|---|---|

@@ -57,14 +57,6 @@ pub struct Profile {
     /// other profile: they keep the plain `Command::output()` path
     /// unchanged (no piped stdin, no reader threads).
     pub inject_after_marker: Option<(String, Vec<u8>)>,
-    /// RFC-0.29-001 D1: the structural signal that separates a negative
-    /// (or smoke) profile, runnable by this module's single-QEMU
-    /// `run_profile`, from a profile like `fleet-demo` that requires
-    /// several simultaneous QEMU instances and a dedicated runner
-    /// (`cargo xtask fleet-demo`). Anything deriving "the negative-test
-    /// categories" from `tests/qemu/profiles/*.toml` must exclude these —
-    /// see `discover_negative_categories`.
-    pub multi_node: bool,
     /// RFC-0.29-001 D5: `true` unless the profile's own `.toml` says
     /// otherwise. A category can be swept into derived scope (D1) while
     /// still being explicitly excluded from what a release blocks on —
@@ -225,7 +217,6 @@ impl Profile {
             extra_args: vec![],
             pre_blk_args: vec![],
             inject_after_marker: None,
-            multi_node: false,
             release_gated: gated,
             not_gated_reason: if gated {
                 None
@@ -1554,7 +1545,6 @@ fn run_with_stdin_injection(argv: &[String], marker: &[u8], inject_bytes: &[u8])
 ///   extra_args       = ["-d", "trace:..."]
 ///   pre_blk_args     = ["-netdev", ...]   (RFC-0.50-003 D5: QEMU args placed BEFORE the blk device)
 ///   staged_disk      = "<case>"     (RFC-0.54-001: the disk state at power-on, a case in `staged_disk.rs`)
-///   multi_node       = true|false   (RFC-0.29-001)
 ///   release_gated    = true|false   (RFC-0.29-001; requires not_gated_reason when false)
 ///   not_gated_reason = "string"     (RFC-0.29-001)
 ///   expect_shutdown  = "guest-reset" | "guest-shutdown"   (RFC-0.33-001)
@@ -1583,7 +1573,6 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
     let mut extra: Vec<String> = Vec::new();
     let mut inject_after_marker_v: Option<String> = None;
     let mut inject_bytes_v: Option<String> = None;
-    let mut multi_node_v = false;
     let mut release_gated_v = true;
     let mut not_gated_reason_v: Option<String> = None;
     let mut expect_shutdown_v: Option<String> = None;
@@ -1670,9 +1659,6 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
             // both keys must be present or injection is disabled.
             "inject_after_marker" => inject_after_marker_v = Some(unquote(v)),
             "inject_bytes" => inject_bytes_v = Some(unquote(v)),
-            "multi_node" => {
-                multi_node_v = parse_bool(v).map_err(|e| format!("bad multi_node: {e}"))?
-            }
             "release_gated" => {
                 release_gated_v = parse_bool(v).map_err(|e| format!("bad release_gated: {e}"))?
             }
@@ -1792,7 +1778,6 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
         extra_args: extra,
         pre_blk_args: pre_blk,
         inject_after_marker,
-        multi_node: multi_node_v,
         release_gated: release_gated_v,
         not_gated_reason: not_gated_reason_v,
         expect_shutdown: expect_shutdown_v,
@@ -1977,15 +1962,12 @@ pub struct CategoryInfo {
 /// RFC-0.29-001 D1/§6: the authority for "the negative-test categories" is
 /// `tests/qemu/profiles/*.toml` itself, not any of the five lists the RFC
 /// found disagreeing (this project's own `NEG_CATEGORIES`, `ci.yml`'s
-/// matrix, two `KNOWN_*` constants, and a stale doc-comment). A profile is
-/// a negative-test category unless its own `multi_node = true` says it
-/// needs a different runner entirely (`fleet-demo`, which requires three
-/// simultaneous QEMU instances and is invoked through `cargo xtask
-/// fleet-demo`, never through this module's single-QEMU `run_profile`) —
-/// a structural exclusion that does not grow as new single-QEMU profiles
-/// are added, unlike a name a person must remember to list.
+/// matrix, two `KNOWN_*` constants, and a stale doc-comment). Every profile
+/// is a negative-test category, and every profile is run by this module's
+/// single-QEMU `run_profile` (RFC-0.57-009: the one profile that needed a
+/// different runner is gone, and with it the key that excluded it).
 ///
-/// Every remaining profile is included, gated or not (D5): one with
+/// Every profile is included, gated or not (D5): one with
 /// `release_gated = false` is swept in like any other category,
 /// distinguished only by that field — the derivation does not special-
 /// case anything by name.
@@ -2017,9 +1999,6 @@ pub fn discover_negative_categories_at(root: &Path) -> Result<Vec<CategoryInfo>,
     let mut out = Vec::new();
     for name in names {
         let p = load_profile(root, &name)?;
-        if p.multi_node {
-            continue;
-        }
         out.push(CategoryInfo {
             name,
             release_gated: p.release_gated,
@@ -2608,32 +2587,26 @@ mod discover_tests {
     }
 
     #[test]
-    fn discover_negative_categories_excludes_fleet_demo_and_includes_the_store_tiers_gated() {
+    fn discover_negative_categories_includes_every_profile_and_the_store_tiers_gated() {
         let cats = discover_negative_categories_at(&test_workspace_root())
             .expect("discover should succeed against the real tree");
         let names: Vec<&str> = cats.iter().map(|c| c.name.as_str()).collect();
-        assert!(
-            !names.contains(&"fleet-demo"),
-            "fleet-demo is multi_node, must be excluded"
-        );
+        // Every profile TOML is a category: a count read from the directory, not a number written here.
+        let tomls = fs::read_dir(test_workspace_root().join("tests/qemu/profiles"))
+            .expect("the profile directory")
+            .filter(|e| {
+                e.as_ref()
+                    .is_ok_and(|e| e.path().extension().and_then(|x| x.to_str()) == Some("toml"))
+            })
+            .count();
+        assert!(tomls > 0, "a count over no profiles proves nothing");
+        assert_eq!(names.len(), tomls);
         assert!(names.contains(&"upgrade"));
         // RFC-0.54-001 R15: all three can fail, so all three block a release.
         for name in ["store", "store-tail", "store-refused"] {
             let c = cats.iter().find(|c| c.name == name).expect(name);
             assert!(c.release_gated && c.not_gated_reason.is_none(), "{name}");
         }
-    }
-
-    #[test]
-    fn multi_node_profile_without_release_gated_still_loads() {
-        // fleet-demo has no release_gated key at all — confirms the
-        // default (true) applies and the loader does not require the key
-        // on every profile, only on ones that opt out.
-        let p = load_profile(&test_workspace_root(), "fleet-demo")
-            .expect("fleet-demo.toml should still parse on its own");
-        assert!(p.multi_node);
-        assert!(p.release_gated);
-        assert!(p.not_gated_reason.is_none());
     }
 
     /// E-040's neighbour, found while accounting for three untracked
