@@ -218,4 +218,14 @@ It re-exports them as *Provisional*, and the examples are written against `fjell
 15. Removing or renaming a re-export of `fjell-sdk` makes `abi-snapshot --verify` RED, naming the module and the item.
 
 **Added at the review of `architecture/`, 2026-12-30:** two defects found by reading. A keyring snapshot could not be applied after an eviction (**E-192**, corrected).
-`verifyd` refuses every signature, so two of the `upgrade` tier's markers prove less than they say (**E-191**, open, for the owner to decide).
+`verifyd` refuses every signature, so two of the `upgrade` tier's markers prove less than they say (**E-191**, open).
+
+## Amendment 4 — 2026-12-30, by the architect, on the project owner's decision
+
+**`verifyd` stops offering a verification it cannot perform.** The `VERIFY` request and the two markers that rest on it are removed. Repairing the request now would mean building a protocol for a
+caller that does not exist, on a development stand-in that step 3 of the forward plan replaces. The next one is built with its caller, with real cryptography, and with a genuine signature that is accepted.
+
+**Acceptance criterion added:**
+
+16. No service offers `VERIFY`, and no tier or page claims that a signature is refused on a node. What only that request used is gone with it: its tags, its two markers, and `neg-test`'s capability to
+    `verifyd`. What `verifyd` prints and what the pages say agree that it verifies nothing.

@@ -12444,8 +12444,9 @@ which is history removes the disagreement instead of detecting it, and needs no 
   service that always says no, so they are not evidence that a bad signature is recognised.
 - **Why no gate caught it:** a refusal was tested without its control, a genuine signature that is accepted.
 - **Corrected so far:** `internals/negative-tests.md` and the keyring page say it.
-- **To close:** the project owner decides whether the request and its two markers are removed until the node verifies what it runs (step 3 of the
-  forward plan), or kept and recorded as a limitation.
+- **Decided by the project owner, 2026-12-30:** the request and its two markers are removed in 0.57. They come back when the node verifies what it runs
+  (step 3 of the forward plan), with a genuine signature that is accepted as their control.
+- **To close:** RFC-0.57-002 criterion 16.
 - **Status:** **OPEN**, tracked **RFC-0.57-002**.
 
 ## E-192 — a keyring snapshot taken after an eviction could not be applied

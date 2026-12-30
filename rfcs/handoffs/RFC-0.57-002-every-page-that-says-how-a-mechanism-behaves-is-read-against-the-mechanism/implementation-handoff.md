@@ -301,8 +301,8 @@ E-190 is closed. Refusing a form that the tool cannot read, instead of skipping 
 
 - **F1:** row 42, E-178 and ADR-v0.4-004 are corrected.
 - **F2, snapshot:** corrected as you suggested (**E-192**, closed). No prebuilt moved.
-- **F2, `verifyd`:** this is **E-191**, open, and it blocks `0.57.0`. The two markers would pass against a service that always says no. The owner decides whether the request and the markers are removed. **Do nothing
-  on it until the decision is written here.** Look for the same fault as you read on: a refusal with no control that is accepted.
+- **F2, `verifyd`:** this is **E-191**, open, and it blocks `0.57.0`. The two markers would pass against a service that always says no. **The owner decided on 2026-12-30 that the request and
+  the markers are removed: §17 is the order.** Look for the same fault as you read on: a refusal with no control that is accepted.
 - Raw identifiers stay refused.
 
 **Next**
@@ -311,3 +311,36 @@ E-190 is closed. Refusing a form that the tool cannot read, instead of skipping 
 2. What is left. **`external-design/security-trust.md` needs care:** it says, as built, that `verifyd` verifies Ed25519 signatures before anything is executed. `verifyd` does not do Ed25519, and nothing asks it before
    starting a service.
 3. Round 3: stamps, `page-stamps` into `--all`, E-178 and E-179.
+
+## §17 The order for E-191 (Amendment 4, criterion 16)
+
+Its own request and its own commit, because it moves prebuilts. Do it before or after `security/` and `releasing/`, not mixed with them.
+
+**Remove**
+
+1. `verifyd`: the `VERIFY` arm, `verify_dev`, and the imports only they use. Any request is answered `REFUSED`, as an unknown one is today.
+2. `fjell-service-api`: `VERIFY`, `VERIFY_OK` and `VERIFY_FAIL` in `tags`, and the two `UPGRADE_*` marker constants. Also the `verifyd` module (`CHECK_FRESHNESS` and the rest), **if your search confirms that nothing
+   uses it**: it promises a second check that was never built. `attestd` has its own `VERIFY_OK` and `VERIFY_FAIL` (`0x314`, `0x315`). Those stay.
+3. `neg-test`: `test_upgrade_verify_rejections` and `SLOT_VERIFYD_EP`.
+4. Kernel, `spawn.rs`: `neg-test`'s grant in slot 19. A capability that nothing uses is not kept. `verifyd`'s own endpoint object stays, since it still receives on it.
+5. `tests/qemu/profiles/upgrade.toml`: the `verifyd` line, the two markers, and the comments about them. The `bootctl` half stays as it is.
+
+**Keep:** the service itself, its keyring, and its development anchor. Removing those was not asked of the owner.
+
+**Make what is left tell the truth**
+
+- `verifyd` prints that its keyring is wired and that it is ready. Its output must also say that it verifies nothing. The module comment too.
+- `provision-dev` prints what the key is for. Read it against what then uses the key, and correct it.
+- `internals/negative-tests.md`, `architecture/v0.3-002-keyring.md`, `external-design/services.md`, and limitations row 14 if it needs it. `external-design/boot-upgrade.md` line 85 says that the `NEG:UPGRADE:*` markers are not
+  emitted at run time. The two that remain are.
+- Comments that cite `VERIFY` as their example: `spawn.rs`, `crates/fjell-kernel/src/main.rs`, and the `sxt` module of `fjell-service-api`.
+- Records stay as they are: `tests/evidence/`, `rfcs/done/`, `docs/src/history/`.
+
+**Prove**
+
+- `abi-snapshot --verify` before you regenerate it, so that the removed items it names are exactly these. Then regenerate.
+- The two endpoint counts, `callsite-audit` and `capability-topology` with one grant fewer.
+- Prebuilts rebuilt, and the reproducibility baseline re-recorded in the same commit.
+- Run `cargo xtask build` first, then these tiers one after another: `upgrade`, `capability`, `policy`, `svc`, and `m8`. **As the control:** in `upgrade`, plant the removed marker in the profile and see the tier fail by name.
+
+If something else turns out to depend on the request, stop and report it.
