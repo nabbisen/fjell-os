@@ -117,7 +117,7 @@ are explicitly out of scope for Verus adoption in Fjell OS v1.x:
 - Scheduler internals
 - MMIO ordering proofs (covered by the MMIO audit gate)
 - DMA memory management
-- General service code
+- General service code (one function is in scope: `bootctl`'s `write_back`, which decides the order in which the two boot-control copies are written)
 
 Proposals to add Verus to these areas require a separate RFC with architect
 approval.

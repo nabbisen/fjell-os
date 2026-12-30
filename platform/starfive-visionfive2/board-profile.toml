@@ -19,8 +19,8 @@ ram_size_bytes  = "0x200000000"   # 8 GiB
 uart_mmio_base  = "0x10000000"
 
 # VirtIO devices are not native on this board; QEMU-style virtio-mmio
-# is not present. Fjell v0.12 uses storaged over the native eMMC/SD
-# path wired through the in-tree block driver.
+# is not present. The board stores on eMMC/SD, and **no driver for either
+# exists in the tree**: storage on this board is not built (E-004).
 # virtio_blk_base = n/a
 
 # Required devices at v0.12

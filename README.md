@@ -91,7 +91,7 @@ into the repository; the site renders the same pages.
 - [RFC Process](rfcs/README.md) — 265 files in `done/`
 - [Deployment: StarFive VisionFive 2](docs/src/deployment/starfive-visionfive2.md)
 - [Performance Baseline](docs/src/perf/baseline.md)
-- [MMIO Audit Report](docs/src/assurance/mmio-audit-v0.12.md)
+- [MMIO Audit, as made at v0.12](docs/src/assurance/mmio-audit-v0.12.md) (a record; `test-all` runs the current one)
 
 ---
 

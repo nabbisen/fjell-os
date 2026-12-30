@@ -9,9 +9,18 @@ stated as one:
 * **A decision that changes is replaced by a new ADR**, never by an edit to the
   old one. The old text stays legible, because the reason a decision was
   reversed is usually more useful than the decision itself.
-* **A consequence that becomes true is recorded as a dated `## Amended at …`
-  section** on the ADR it belongs to. This is not a changed decision and does
-  not need a new ADR.
+* **A consequence that becomes true is recorded with a date** on the ADR it
+  belongs to: an `## Amended at …` section, or a dated `> **Correction**` or
+  `> **Note**` beside the sentence it is about. This is not a changed decision
+  and does not need a new ADR.
+
+**A decision is not a description of the system.** "Accepted" says that the
+decision is in force. It does not say that everything it describes was built.
+So each ADR carries an **As built** note directly under its header, above the
+Context: what of it holds today, what was never built, what changed since, and
+the page that is current. **The `Read against the tree at` line is the date of
+that note.** The text below the note stays as it was decided.
+An ADR without that line has not been read against the tree yet.
 
 *Corrected 2026-12-05 (ADR-0.55-001).* This paragraph previously read *"it is
 not edited once accepted"* without that distinction — a rule the tree already

@@ -96,13 +96,13 @@ The DTB validation (RFC-v0.12-003) is intended to fire at early boot. On mismatc
 FJELL-BOOT-FAIL: DTB R4 <mmio_address>
 ```
 
-If it appeared, the firmware DTB device tree does not match the
+If it appeared, the firmware DTB device tree would not match the
 `platform/starfive-visionfive2/board-profile.toml`. Update the profile
 or the firmware to match.
 
 ---
 
-## Failure modes (intended; none of these strings or commands exists in the tree)
+## Failure modes (intended; no board has shown any of them, and the tree prints no `FJELL-BOOT-FAIL`)
 
 | Symptom | Cause | Resolution |
 |---------|-------|------------|

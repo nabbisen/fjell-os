@@ -1029,7 +1029,7 @@ fn strip_comment(v: &str) -> String {
     v.trim().to_string()
 }
 
-/// What `maps_to` names: every `path[::item]` joined by `+`, **all of it** (`lease` maps two things).
+/// What `maps_to` names: every `path[::item]` joined by `+`, **all of it** (`lease` maps three things).
 fn mapped(maps_to: &str) -> Vec<(&str, Option<&str>)> {
     maps_to
         .split('+')
@@ -1253,8 +1253,8 @@ maps_to          = "m.rs::Type::item + n.rs"
         let lease = targets.iter().find(|t| t.name == "lease").unwrap();
         assert_eq!(
             mapped(&lease.maps_to).len(),
-            2,
-            "lease maps two things, and all of it is read"
+            3,
+            "lease maps three things, and all of it is read"
         );
     }
 }

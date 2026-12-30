@@ -12482,6 +12482,48 @@ which is history removes the disagreement instead of detecting it, and needs no 
   naming key epoch `1` in the envelope when its keyring holds no attestation key: it signs nothing then.
 - **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
+## E-194 — the capability broker's policy names five services by the wrong number, and its tests read a copy
+
+- **RFC:** none
+- **Filed:** 2026-12-30, by the architect, from the dev team's finding while reading the ADRs.
+- **Claim:** `crates/services/fjell-cap-broker/src/main.rs`: the image ids *"Must match `fjell_abi::service::ImageId` values"*. `crates/fjell-tools/src/policy_eval.rs`: the policy's *"correctness can be verified without
+  QEMU"*, and *"Any change to the policy table must be reflected here"*.
+- **Tree:** five of the ids do not match. The policy has `netd` 21, `virtio-net` 22, `secure-transportd` 23, `attestd` 13 and `diagnosticsd` 24; the real ids are 24, 23, 25, 18 and 26. So the rules written for `netd` apply to `svc-timeout`,
+  those for `virtio-net` to `svc-fault`, those for `secure-transportd` to the network driver, those for `attestd` to `powerd`, and those for `diagnosticsd` to `netd`.
+- **The tests read something else.** `policy_eval.rs` holds its own copy of the rules and of the evaluator, with about half of the rules. The five services are not in it, and neither is `neg-test`: its test
+  `deny_priority_wins_over_allow` passes by default deny, with no deny rule and no allow rule for that service in the copy.
+- **Also:** the rule that lets `diagnosticsd` hold `DiagBundle` can never apply, because the rule after it denies that class to everyone and a deny always wins.
+- **Consequence today:** none on a node. Each of these rules names no object, so the broker refuses the request whoever makes it. The one rule that installs a capability names `neg-test`, whose id is right.
+- **Consequence later:** the first of these rules to be given an object hands that authority to another service.
+- **Why no gate caught it:** the comment asks a person to keep the numbers equal. `endpoint-envelope` compares rights and objects, and says in its own header that it does not compare requesters.
+- **To close:** RFC-0.57-002 Amendment 6, criterion 20.
+- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+
+## E-195 — `cargo xtask bench --check` compares nothing and reports no regression
+
+- **RFC:** none
+- **Filed:** 2026-12-30, by the architect, from the dev team's finding while reading `perf/baseline.md`.
+- **Claim:** `--check` will *"run and fail if any metric exceeds its tolerance band"*. The readiness matrix lists the regression check as done since 0.10.0.
+- **Tree:** the reader looks for `median_ns`, and `benches/baseline.json` says `median`. No line is read, every metric is printed as new, and the run ends with `0 regression(s)` and exit 0. If that word matched it would
+  still compare nothing: the file names a metric `audit_from_bytes_ns`, and the run names it `audit_from_bytes`. The file is from 0.9.4, and does not have the form that `--baseline` writes.
+- **Consequence:** a person who runs the check is told that nothing got slower. No tier, workflow or release gate runs it, so no release rested on it.
+- **Why no gate caught it:** the tests cover the arguments and the units, and none gives the check a baseline.
+- **Same family as:** E-077, in the same command.
+- **To close:** RFC-0.57-002 Amendment 6, criterion 21.
+- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+
+## E-196 — several commands ignore an argument they do not know, and one of them then overwrites a release record
+
+- **RFC:** none
+- **Filed:** 2026-12-30, by the architect, from two accidents the dev team reported.
+- **Claim:** `cargo xtask --help`: *"Most subcommands print their own usage, or name the flags they require"*.
+- **Tree:** `cargo xtask trust-report --help` writes `releases/trust-report.txt`, a tracked record that is regenerated only at a cut. `host-bin-tests --help` starts the test build. `build`, `build-services`, `host-lib-tests`, `host-check`,
+  `sdk-examples`, `package-release`, `callsite-audit`, `lint-allow-report`, `list-negative-categories` and `qemu` are never given their arguments, so a mistyped one is lost without a word.
+- **Consequence:** asking a command what it does runs it. A person who types `--dryrun` for `--dry-run` overwrites the record.
+- **Why no gate caught it:** E-077 and the release rehearsal each repaired one command. Nothing asks the question of every command.
+- **To close:** RFC-0.57-002 Amendment 6, criterion 22.
+- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12717,3 +12759,6 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-191 **`verifyd` refuses every signature, and two release-gated tests pass because of it** — a genuine signature is cut to 8 bytes before the compare, so a refusal shows nothing about the signature | RFC-0.57-002 | CLOSED |
 | E-192 **a keyring snapshot taken after an eviction could not be applied** — listed in slot order, refused as an epoch that goes back | RFC-0.57-002 | CLOSED |
 | E-193 **the signed attestation record says which slot booted and which boot it is, and nobody read either** — two constants with no availability byte, signed as facts; five more groups of the same kind found when every field was read | RFC-0.57-002 | CLOSED |
+| E-194 **the capability broker's policy names five services by the wrong number, and its tests read a copy** — no authority is misgiven today, because none of those rules installs anything | RFC-0.57-002 | OPEN |
+| E-195 **`cargo xtask bench --check` compares nothing and reports no regression** — its reader looks for a word the baseline file does not contain | RFC-0.57-002 | OPEN |
+| E-196 **several commands ignore an argument they do not know, and one of them then overwrites a release record** — `trust-report --help` writes the trust report | RFC-0.57-002 | OPEN |

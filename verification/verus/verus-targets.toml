@@ -25,7 +25,7 @@ tier             = 3
 release_required = true   # promoted v0.18.0 (RFC-v0.18-001)
 rust_conformance = "crates/fjell-cap/tests/lease_conformance.rs"
 conformance_cmd  = "cargo test -p fjell-cap --test lease_conformance"
-maps_to          = "crates/fjell-kernel/src/lease/mod.rs + crates/fjell-abi/src/lease.rs"
+maps_to          = "crates/fjell-lease/src/lib.rs + crates/fjell-kernel/src/lease/mod.rs + crates/fjell-abi/src/lease.rs"
 
 [[target]]
 name             = "boot-control"

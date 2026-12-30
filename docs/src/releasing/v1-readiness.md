@@ -66,7 +66,7 @@ runs, the row says so.*
 | QEMU negative tier (≥ 9 categories, fail-closed) | RFC-v0.7.1-002 | **DONE** (v0.20.0 — real from v0.19.0; fail-closed gate v0.20.0) |
 | Reproducible-build gate | RFC-v0.10-003 | **DONE** (v0.9.4) |
 | ABI snapshot gate | RFC-v0.10-002 | **DONE** (v0.9.4) |
-| Benchmark baseline + regression check | RFC-v0.10-004 | **DONE** (v0.10.0) — a command, `cargo xtask bench --check`. The RFC made it a tier of `test-all`; no tier, workflow or rehearsal gate runs it |
+| Benchmark baseline + regression check | RFC-v0.10-004 | **DONE** (v0.10.0) — a command, `cargo xtask bench --check`. The RFC made it a tier of `test-all`; no tier, workflow or rehearsal gate runs it. **It has never compared anything** (E-195), which 0.57 corrects |
 | MMIO ordering audit | RFC-v0.12-004 | **DONE** (v0.12.0) |
 
 ## Dimension 5 — Operability

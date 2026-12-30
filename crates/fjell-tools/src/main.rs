@@ -291,8 +291,8 @@ Tests, audits and proofs:
   host-check                     the entry point CI's `ci-check` job runs: `cargo check` over every crate the host can check
   sdk-examples                   build for RISC-V the services the SDK's pages include (the guide's service is a file, not a copy)
   bench
-  repro-check                    the reproducibility gate (two builds, compared)
-  two-build-check
+  repro-check [--record-baseline]  compare the images already built with the recorded digests; builds nothing
+  two-build-check                the reproducibility check: two independent builds, compared
   callsite-audit
   lint-allow-report
   abi-snapshot

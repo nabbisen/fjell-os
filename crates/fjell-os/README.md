@@ -95,7 +95,7 @@ Every release must pass a set of mechanical gates, a manual review and a
 53-tier test suite, and every divergence between what a document claims and
 what shipped is recorded in the errata register rather than fixed silently.
 
-That register currently carries **5 accepted limitations and 2 open** — including
+That register currently carries **5 accepted limitations and 5 open** — including
 several found by auditing the verification tooling itself, which turned out to
 have instruments that reported success without checking. See
 [`docs/src/assurance/instrument-audit-closeout.md`](https://github.com/nabbisen/fjell-os/blob/main/docs/src/assurance/instrument-audit-closeout.md).

@@ -331,7 +331,7 @@ critical at v0.1.2:
 ## 14. v0.2 Security Boundary Closure Plan
 
 v0.2.0 closes the eight weaknesses listed in §12 via nine phases
-and 13 RFCs (031–043). See `docs/roadmap/v0.1.x-stabilization.md`
+and 13 RFCs (031–043). See `docs/src/roadmap/v0.1.x-stabilization.md`
 §v0.2.0 and the v0.2 RFC set for the implementation plan.
 
 The v0.2 acceptance criteria (RFC 043 §gate) are the functional

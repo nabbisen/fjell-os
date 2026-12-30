@@ -249,3 +249,21 @@ names a check that nobody made. They are corrected in the same version step, so 
 19. No path of `attestd` signs a record of literals. The version 1 path and what only it used are gone.
 
 *Criterion 17, clarified at the review:* `provenance.result` is written as `3`, the format's own code for *absent*, behind `provenance.present = 0`. That predates this amendment and stays.
+
+## Amendment 6 — 2026-12-30, by the architect, at the review of the remaining pages
+
+**A1 — an ADR says at its top what of it is built.** The dev team read the 31 accepted ADRs. Most describe, in the present tense, things that were never built. Two ways to finish were offered: a dated note on each, or
+the verdict *record* with a *Historical* status line. **The note.** These decisions are in force, and *Historical* would say that they are not. The note stands under the header and above the Context, because a correction at the end
+of a page is read after the mistake it corrects.
+
+**A2 — three defects found by the reading are corrected in this line** (**E-194**, **E-195**, **E-196**). In each, a thing that people rely on to tell them the truth does not: a policy whose tests read a copy, a check that
+compares nothing, and commands that run when asked for help.
+
+**Acceptance criteria added:**
+
+20. The broker's policy table and its evaluator exist once, in a library that the service and the host tests both use. Services are named by `ImageId` and rights by `CapRights`, with no copied number. `policy_eval.rs` is gone. A
+    test fails, naming the rule, for an `Allow` that a `Deny` always defeats, except the one that `neg-test` exists to show.
+21. `bench --check` fails if it compared nothing, if a measured metric has no baseline, or if a baseline metric was not measured. It refuses a baseline recorded on another machine. One piece of code defines the form of the file, and a
+    test writes a baseline, reads it back, and sees a planted regression fail.
+22. Every `cargo xtask` command refuses an argument it does not know with exit 2, before it does any work, and answers `--help` with its usage and exit 0. The test takes the list of commands from the dispatch, so that a new command is included.
+23. Every accepted ADR carries the *As built* note and the stamp. The text of the decision is not edited.

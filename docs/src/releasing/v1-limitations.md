@@ -1566,8 +1566,8 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   `compute_chain_digest` and `fjell-bundle-format`'s `compute_bundle_digest` now
   write through `Canon`, which gained one new method — a big-endian `u32`, with
   the same "default writes what the encoder already wrote" treatment
-  RFC-0.34-003's five additions got, so **the existing eighteen descriptions are
-  unchanged**. Goldens captured from the unmodified encoders first (a
+  RFC-0.34-003's five additions got, so **the eighteen descriptions that existed
+  then are unchanged**. Goldens captured from the unmodified encoders first (a
   metadata-absent and a metadata-present case for the chain; a short and a
   `SERVICE_NAME_MAX`-length name for the bundle) are reproduced byte for byte by
   the moved encoders. The bundle digest's `name` carries no length prefix — the

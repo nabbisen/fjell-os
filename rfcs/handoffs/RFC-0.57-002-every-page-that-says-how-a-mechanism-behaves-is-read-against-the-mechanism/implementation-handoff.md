@@ -492,3 +492,60 @@ kinds, the ungated syscalls, the boot order, the refusal of `cap_bind_lease` and
 
 1. The claim-bearing pages that nobody has read yet. List them in the request, so that round 3 can compare the list with the stamps.
 2. Round 3: stamps, `page-stamps` into `--all`, E-178 and E-179. I read and stamp `v1-limitations.md` and `v1-readiness.md`.
+
+## §23 The remaining pages: accepted with corrections; then the ADRs and three defects (Amendment 6)
+
+The 45 pages, the two records and the corrections are accepted. You were right not to stamp an ADR to make the check pass, and right to stop at the broker. Saying which findings you did not re-check, and that the quick-start commands were
+read and not run, is what let me choose what to sample.
+
+**What I changed**
+
+- `CRA-I-2f` and `CRA-I-2k` are `partial`. The evidence you corrected no longer supports `met`. **When the evidence under a verdict changes, the verdict is part of the same correction**: propose the new one.
+- `CRA-II-7` still said that `upgraded` runs the rollback rule on made-up records, the sentence you removed from ADR-0009 in the same round.
+- The VisionFive 2 failure table said that none of its commands exists, and one of them is `disk explain`, which does. The board profile no longer claims an eMMC/SD driver.
+- `cargo xtask --help` described `repro-check` as two builds compared. It builds nothing.
+- The `lease` target's `maps_to` names `crates/fjell-lease`. `proof-gate-policy.md` names `write_back` as the exception it is.
+- `adr/README.md` has the rule for the note below, and no longer allows only one of the two forms that the ADRs use.
+- The path in `threat-model-v0.1.md`, and the label in `README.md`. In my own pages, *eighteen descriptions* and the `bench` row.
+
+**Your open points:** both record verdicts are right. *No undrifted target* stays without an instrument, as the page says. `adr/README.md` keeps its stamp.
+
+**Order: four commits, then one review**
+
+**1. E-194, the broker's policy (criterion 20).** Do this first: it is the only one that touches authority.
+
+- Give `fjell-cap-broker` a library, as `fjell-storaged` and `fjell-bootctl` have. Move `ResourceClass`, the rule types, `POLICY` and `evaluate` into it.
+- **Do not correct the five numbers. Remove the numbers.** A requester is an `ImageId` or *any*; make that an `enum`, because `0xFFFF` is also the id of a task that has no image. Rights are `CapRights`. The literal `0` that stands for `init` goes too.
+- Delete `policy_eval.rs`. Its tests move to the library and run on the real table. `deny_priority_wins_over_allow` must fail when `neg-test`'s deny rule is removed; today it cannot.
+- Remove the rule that denies `DiagBundle` to everyone. The default already denies it, and the rule defeats the `diagnosticsd` rule above it. A node refuses the class before and after, since it has no installable mapping. Say in the request what you saw.
+- `endpoint-envelope` reads the file you are moving. Prefer a test that evaluates the real table over a check that reads its text. List everything that the check holds today and where each part is held afterwards. If the subcheck goes, the documents that state the count go with it.
+- Run `policy`, `capability`, `svc`, `audit` and `m8`, one after another. Re-record the baseline in the same commit, and say which images moved.
+- Look for the same comment elsewhere: another *must match* that a type could hold.
+
+**2. E-195, `bench --check` (criterion 21).** The names differ as well as the key: `audit_from_bytes_ns` in the file, `audit_from_bytes` in the run. Record a new baseline with `--baseline`, and let `perf/baseline.md` show that file. The machine is identified by processor
+model and `rustc` version: **no host name, user name or path.** It stays a command and not a gate, because times from a shared machine would fail for reasons that are not ours. The module's header says that a tier in `test-all` runs it; none does.
+
+**3. E-196, arguments (criterion 22).** One place decides, before the dispatch does any work, so that a command cannot forget. Then remove the sentence in `dev/trust-report.md` which says that an unknown flag writes the file. **A trap in a command is repaired, not documented.** Do not run
+`trust-report` without `--dry-run` to test it.
+
+**4. The ADRs (criterion 23).** A note and a stamp on each of the 31, directly under the header:
+
+```
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: … Never built: … Changed since: … Current: [page](…).
+```
+
+- Short: what a reader would otherwise believe wrongly, each with the page that is current. Leave out a heading that has nothing under it. The full tables stay in your record.
+- Do not edit the text of a decision. If a page already has notes, the new one summarises them, and the old ones stay where they are.
+- A sentence that is wrong and is **not** part of the decision, such as a broken reference, a line number or a count, is corrected in place.
+- **Tell me where a decision itself was left**, rather than not yet built. It needs a new ADR, which is mine to write. From your record I expect ADR-0002 (how a capability reaches another task) and the time limit in ADR-0011. Confirm those and name any other.
+- Re-check each finding that you put in a note. You took most of them from the readers.
+
+With the ADRs:
+
+- **ADR-0.55-001:** give `FormatPermit` the test that `CreatePermit` has. It is the permit that destroys a store.
+- **ADR-v0.6-001:** the four files in `crates/fjell-proptest/regressions/` are read by nothing, and their `cc` lines are not real seeds. Each describes a sequence and the result to expect. Write the four as ordinary tests, delete the files, and remove the setting and the comment about a
+  master seed that is not used.
+
+**Then round 3:** `page-stamps` into `--all`, E-178 and E-179. I read and stamp `v1-limitations.md` and `v1-readiness.md`.
