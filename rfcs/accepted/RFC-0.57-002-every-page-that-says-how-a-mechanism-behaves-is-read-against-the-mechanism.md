@@ -280,3 +280,16 @@ display, and worked from a list. This asks the question of every service.
 **Added 2026-12-31, with ADR-0.57-002 (the owner's decision on development crypto).**
 
 25. Every console and display line about signing, verifying or attesting that rests on the development key says that it is a development key, and none can be read as proof that the node is authentic.
+
+## Amendment 8 — 2026-12-31, by the architect, at the review of Amendment 7
+
+**A test marker is also a statement, and the project believes it more than any other.** The kernel prints `TEST:M8:PASS` before M8 begins, so the main smoke test passes without the services it is about (**E-198**). Three more tiers pass when a
+service that does nothing exits. `init` prints four results that nothing checks.
+
+**Acceptance criteria added:**
+
+26. The kernel prints no `TEST:…:PASS`. `TEST:M7:PASS` and `TEST:M8:PASS` each have one source, `init`, at the point they name. The `m8` tier also requires what M8 is about: the measurement chain read back, and the attestation record checked. It fails when `init` is
+    stopped before the evidence services, and when `attestd` makes no record.
+27. The milestones `v0.4-net`, `v0.5-platform` and `v0.7-sync` are gone from the kernel, the tool, `test-all`, CI and the recorded artefacts. What each boot still shows is held by a tier that says it.
+28. No line of `init` states a result that nothing checked. No line says that an upgrade foundation exists.
+29. `qemu-negative` cannot judge a kernel that is older than the tree without saying so.

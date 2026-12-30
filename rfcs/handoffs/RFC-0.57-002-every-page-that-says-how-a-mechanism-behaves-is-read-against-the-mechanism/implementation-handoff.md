@@ -601,3 +601,47 @@ Two lines on every boot do not keep that rule. Do them as part of §24 item 1:
 `attestd: ... v2 signing active` and `verifyd: keyring wired (dev, ...)` are two more to hold against the rule. Look for others: the four are the ones I know, not a list to work from.
 
 Say what was checked and with what key, in words that a person who does not know the project can read. Move the tiers, tests and pages that quote a changed line in the same commit. If a line must stay as it is because something outside the tree reads it, stop and tell me.
+
+## §26 Amendment 7 accepted; the markers themselves (Amendment 8)
+
+Accepted: `c55d608a`, `baf7b7c1`, `e5480bb6`, `d49535c1`. Criterion 25 is met. E-178 and E-179 are closed on your evidence. You removed lines instead of softening them, and you named the test that holds each removed check. You found that `attestd` reported a record it had not made. You discarded
+a batch of passing tiers because the kernel was old, and said so.
+
+**What you left to me is where the real defect was.** You wrote that three milestones prove only a clean exit. The same function prints `TEST:M8:PASS` when `upgraded` exits, before M8 starts. **E-198** has the demonstration. Criterion 24 stays open for `init`'s lines, which you reported correctly.
+
+**What I changed**
+
+- **The ABI snapshot.** `SERVICE_BASE_VA` and `SERVICE_STACK_TOP` were added to `fjell-abi`, and `cargo xtask abi-snapshot --verify` failed at your tip. Your request does not list that gate. **Run it whenever `fjell-abi` changes.** The two constants are now in the snapshot.
+- Rows 25 and 48, as you proposed. I read both pages whole and stamped them, so `--all` passes. The long list under the table now says that it is a record, and about fifteen of its sentences were out of date.
+- `perform_tls_handshake`'s comment still described a *release path*. It is one path, and it refuses. The image does not change.
+- `PLATFORM.PROFILES_READY` in the catalog stays: that page already says that no service emits any tag.
+
+**Order: one commit for each item, then one review**
+
+**1. E-198, the markers (criteria 26 and 27)**
+
+- Remove `check_smoke_pass`'s `PASS` lines, and with them the exit latch and what only they use in `fjell-task`. Keep the line that says `init` did not exit cleanly: `boot-loop` reads it, and it is a fact the kernel knows. Give it words that are not a test's if nothing prevents it.
+- `init` prints `TEST:M7:PASS` twice, the second time *"for backward compatibility"*. Once is right.
+- RFC-0.31-001 moved the markers into the kernel because lines from two programs were mixed on the console. The kernel now buffers each task's line (RFC-0.34-002). Check that this holds for a marker before you rely on it, and say how you checked.
+- `m8` requires, in order: the measurement chain read back, the attestation record checked, `TEST:M8:PASS`. When `VERIFY_LATEST` does not answer `VERIFY_OK`, `init` prints nothing at all today. It must say so.
+- Remove the three milestones. Before you do, write down what each boot showed that `m8` does not. I expect nothing. Their CI job goes too, and their recorded artefacts, and the readiness row's count.
+- The test that compares the tool's list with the kernel's source now asks a different question: that each marker the tool accepts is printed in one place only, and that the kernel prints none.
+- **Two mutations, both red by name:** `init` stopped just before it starts `measuredd`; `attestd` answering that it made no record. The second also gives your `attestd` correction the boot test it lacks.
+- **`uart-rx-unbound`** waits for the marker that moves. Run it ten times before and ten times after, one run at a time, and report both counts. If the early marker was the cause of its failures, that ends an old question. If it was not, say so.
+
+**2. `init`'s lines (criterion 28)**
+
+- `M4: core.target ready`, `M5: semantic policy loaded` (from `init`) and `M5: semantic operations ready`: remove. `semantic.toml` then waits for something that `semantic-stream` or a presentation did.
+- `M6: virtio-mmio blk discovered`: remove, with the default address that made it always true. `storaged` says what it found.
+- `M6: persistent store and upgrade foundation ready`: thirteen profiles, `boot-loop` and the recovery guide name it, and it is false in its second half. It marks how far the boot got, so let it say that: `M6: reached; the store was read and boot control was handed over`. If `bootctl` did not accept, it must not say that it did.
+- `M8: boot evidence imported` follows one measurement. Say that the image-set measurement was recorded.
+- Spawn labels stay: *started* is what `init` knows.
+
+**3. A test that judges an old kernel (criterion 29).** `qemu-negative` boots whatever was built last. You met it this time, and four tiers passed while proving nothing. Build before the boot, as `qemu-test` does. `test-all` builds once and then runs many tiers, so keep that as it is, by an argument
+and not by a guess about file times.
+
+**4. The ready count.** `READY_ACCEPTED_THRESHOLD` was wrong once because nobody counted `fleetd`. A host test counts the images that send `SERVICE_READY` and compares.
+
+Run every tier whose profile names a line you changed. For item 2 that is most of the store and boot-control tiers. Re-record the baseline in the same commit as the images. **Run `cargo xtask abi-snapshot --verify` and `cargo xtask consistency-check --all` at your tip**: both pass now, and both must pass when you hand over.
+
+This is the last work in this RFC. After it comes RFC-0.57-001.

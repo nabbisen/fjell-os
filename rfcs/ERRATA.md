@@ -12243,7 +12243,9 @@ which is history removes the disagreement instead of detecting it, and needs no 
   crate page, and row 42. **Still to do, in RFC-0.57-002:** every other page that says it, among them
   `internals/design-philosophy.md`, `internals/negative-tests.md`, `identity/v1-direction.md`, ADR-0009, ADR-v0.4-004 and
   the compliance rows CRA-I-2c and CRA-II-7. Building an update path is not part of closing this. That is in the forward plan.
-- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+- **Closed 2026-12-31.** Every page named above says what a node does: the three pages were read and stamped, ADR-0009, ADR-0010 and ADR-v0.4-004 carry a note, and CRA-I-2c and CRA-II-7 read `not-met`. **A node still cannot be updated**:
+  row 42 of the limitations says so, and the forward plan's step 4 is where it changes.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
 ## E-179 — the operator recovery guide tells an operator to run commands that do not exist
 
@@ -12262,7 +12264,9 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Corrected with this entry:** a warning at the top of the guide, the crate page, and row 43. **Still to do, in
   RFC-0.57-002:** the guide keeps only what works today, the drill record says what was drilled, and a check compares every
   `cargo xtask` command a page shows with the commands that exist.
-- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+- **Closed 2026-12-31.** The guide keeps the one failure it can help with, the drill record says what was exercised, and the `xtask-commands` subcheck refuses a page that shows a command which does not exist (207 commands on 51 pages today).
+  **There is still no procedure for any other failure**: row 43.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
 ## E-180 — the node's display tells its operator that things were verified, and nothing verified them
 
@@ -12539,7 +12543,24 @@ which is history removes the disagreement instead of detecting it, and needs no 
   whose node id and events are invented, and that it *would persist* them. `devmgr` prints `profiles verified` after comparing a digest with one computed from the same constant.
 - **Consequence:** a person who reads the log of a node reads that a signature separator was verified, and it was not. No tier requires these lines.
 - **Same family as:** E-180, which corrected `init`, `upgraded` and the display, and did not ask the question of every service.
-- **To close:** RFC-0.57-002 Amendment 7, criterion 24.
+- **Corrected 2026-12-31** (`c55d608a`, `baf7b7c1`): the lines above are gone, and so are the checks behind them that belonged to host tests. A service that does nothing says so. `attestd` no longer reports a record that it failed to make.
+  **What keeps this open:** `init` prints four results that nothing checks, the kernel prints three more (E-198), and one line says that an upgrade foundation is ready on a node that cannot be updated.
+- **To close:** RFC-0.57-002 Amendment 7, criterion 24, and Amendment 8.
+- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+
+## E-198 — the main smoke test passes without the services it is about
+
+- **RFC:** RFC-0.31-001, which made the kernel the source of the milestone markers.
+- **Filed:** 2026-12-31, by the architect, at the review of RFC-0.57-002 Amendment 7.
+- **Claim:** `cargo xtask qemu-test m8` passes when the boot reaches M8: measurement, attestation and recovery. The quick start calls its marker the goal.
+- **Tree:** two programs print `TEST:M8:PASS`. `init` prints it at the end of M8. **The kernel prints it when `upgraded` exits**, which is before `measuredd`, `attestd` or `recoveryd` is started. The tier accepts either.
+- **Shown:** with `init` stopped just before it starts those three, the tier reports `PASS` and none of them has printed a line. *(Stopped earlier, right after M7, the tier fails correctly: `upgraded` waits for `secure-transportd`, which is not started yet.)*
+- **The same for three more tiers.** `v0.4-net`, `v0.5-platform` and `v0.7-sync` pass when `netd`, `devmgr` and `syncd` exit cleanly. Two of the three do nothing. Every boot prints `TEST:V0.7-SYNC:PASS`, and nothing on a node synchronises.
+- **What was not lost:** the `measurement` and `remote-diag` tiers require the evidence services' own lines, and both are release-gated. No release rested on `m8` alone.
+- **Perhaps also:** `uart-rx-unbound` sends its byte when `TEST:M8:PASS` appears, meaning just before `driver-uart` starts. Its own comment says that a byte sent too early swamps the boot. The kernel's early marker sends it early. This job fails now and then on CI, and nobody has found why. Not proved.
+- **Why no gate caught it:** a test checks that each marker is printed by the kernel. None asks what has happened by then.
+- **Same family as:** E-197. A marker is a printed statement too.
+- **To close:** RFC-0.57-002 Amendment 8.
 - **Status:** **OPEN**, tracked **RFC-0.57-002**.
 
 ## Summary
@@ -12761,8 +12782,8 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-175 **two interrupted boot-control writes in a row can destroy both copies** — `bootctl` writes mirror A first even when A is the only good copy, so a torn B followed by a torn A leaves nothing usable and `init` creates a new block. The node still boots; its try count and confirmation are lost | RFC-0.57-005 | CLOSED |
 | E-176 **a boot-control copy written by a newer version is overwritten when the other copy is good** — RFC-0.55-001 forbids it and `init` obeys; the handover does not say what the other copy was, so `bootctl` writes both, and the `boot-control-only-a` tier expects it. No newer version exists yet | RFC-0.57-005 | CLOSED |
 | E-177 **a rollback that could not be recorded still resets the machine, and the node repeats it for ever** — `bootctl` resets on every rollback without asking whether its write-back reached the disk, so the next boot starts the same failed candidate. No node reaches it, because nothing stages a second slot | RFC-0.57-005 | CLOSED |
-| E-178 **the published design says a node can be updated, and nothing on a node can update it** — `boot-upgrade.md` called the upgrade transaction as-built; `upgraded` asks for an update index that never comes and exits, the disk has no region for an image, and nothing starts the kernel from a slot | RFC-0.57-002 | OPEN |
-| E-179 **the operator recovery guide tells an operator to run commands that do not exist** — there is no `cargo xtask fleet` and no `key revoke`, no node prints the lines the guide describes, and two playbooks it names are not in the tree. A drill record attests it as walked | RFC-0.57-002 | OPEN |
+| E-178 **the published design says a node can be updated, and nothing on a node can update it** — `boot-upgrade.md` called the upgrade transaction as-built; `upgraded` asks for an update index that never comes and exits, the disk has no region for an image, and nothing starts the kernel from a slot | RFC-0.57-002 | CLOSED |
+| E-179 **the operator recovery guide tells an operator to run commands that do not exist** — there is no `cargo xtask fleet` and no `key revoke`, no node prints the lines the guide describes, and two playbooks it names are not in the tree. A drill record attests it as walked | RFC-0.57-002 | CLOSED |
 | E-180 **the node's display tells its operator that things were verified, and nothing verified them** — on every boot `init` publishes made-up results to the text and braille presentations: manifests verified, slot B confirmed, a stale bundle rejected, a recovery action available | RFC-0.57-007 | CLOSED |
 | E-181 **the trust report shipped with each release says the semantic catalog is empty and frozen** — §4 publishes `Total entries : 0` and version `unknown` because its reader does not match how the catalog is written | RFC-0.57-007 | CLOSED |
 | E-182 **two developer commands print made-up results and succeed** — `dev run --measure` prints a measurement written in its source, and `fleet-demo build-bundle` says PASS and builds no bundle | RFC-0.57-007 | CLOSED |
@@ -12781,3 +12802,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-195 **`cargo xtask bench --check` compares nothing and reports no regression** — its reader looks for a word the baseline file does not contain | RFC-0.57-002 | CLOSED |
 | E-196 **several commands ignore an argument they do not know, and one of them then overwrites a release record** — `trust-report --help` writes the trust report | RFC-0.57-002 | CLOSED |
 | E-197 **services print results of checks that they do not make** — `syncd` says on every boot that property tests passed and that a signature separator was verified | RFC-0.57-002 | OPEN |
+| E-198 **the main smoke test passes without the services it is about** — the kernel prints `TEST:M8:PASS` before measurement, attestation and recovery start, and three more tiers pass when a service exits | RFC-0.57-002 | OPEN |

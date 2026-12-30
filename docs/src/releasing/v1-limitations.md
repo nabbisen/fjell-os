@@ -1,5 +1,7 @@
 # v1.0 Limitations — Gate 9 Reference
 
+**Read against the tree at:** 0.57
+
 *The single authoritative list for release-rehearsal Gate 9 ("confirm the
 v1.0 limitations section"). Each item links to its governing record. Changes
 require updating the governing record first, then this page.*
@@ -30,7 +32,7 @@ require updating the governing record first, then this page.*
 | 22 | **A machine-checked proof is attributable to both a recorded prover and a recorded solver** — *E-112 closed in 0.43 by RFC-0.43-001 and its Amendment 1; this row records what is now true.* `verification/verus/TOOLCHAIN.lock` records the Verus release **and** the bundled **z3** version under the rule that it may be updated *"only with a recorded proof-review re-run"*. Until 0.43 the gate honoured half of it: `verus-check` compared the prover and **never detected or compared z3**, despite its own comment saying it did, so the 0.42 upgrade moved z3 from **4.12.5 to 4.16.0** with nothing noticing. Now **both pins block in every mode** — the solver is read from the binary the prover will actually run, and a version that cannot be *established* is refused rather than treated as unknown. **What a reader should still expect:** the lock pins what Verus *bundles*, not an independently installed solver; Verus's own hard-coded solver check is a separate mechanism that does not read `--version` and is not this pin. **And a deliberate way through exists, which is the thing to understand:** `verus-check --candidate` runs the proofs with either pin mismatched for the express purpose of a recorded re-run, emits `CANDIDATE-ONLY`/`CANDIDATE-FAIL` and **never** the machine-checked pass marker, and is refused under `--release-required` — so the procedure the pin governs is performable without editing the lock first, which it was not before | Errata **E-112** (CLOSED, 0.43) |
 | 23 | **Neither the measurement log nor the attestation record can be exported** — *E-087 and E-120 closed in 0.44 by RFC-0.44-001; this row records what is now true.* Both services once declared a chunked export (`EXPORT_LOG`/`EXPORT_CHUNK`/`EXPORT_DONE` on `measuredd`, `EXPORT`/`EXPORT_CHUNK`/`EXPORT_DONE` on `attestd`) whose handlers **replied success having transferred nothing** — `measuredd` one chunk carrying a sequence number, `attestd` no chunk at all. **They are deleted, not implemented**, the way `AUDIT_QUERY` went in RFC-0.35-002, and `0x307`–`0x309` and `0x316`–`0x318` are **retired, not reassigned** (the lesson of syscall 120). **The reason is the consumer, not the absence of one:** the only thing that wants either value is the diagnostic bundle, and it wants **32 bytes** — one `Digest32`, which a single `sys_ipc_reply` carries in four words. **What a reader should expect:** there is no way to obtain the measurement log's contents or the attestation record's body, only digests of them. A consumer that genuinely needs either would need a chunked transfer designed for it, on `fjell-storaged`'s `WRITE_BEGIN`/`WRITE_CHUNK`/`WRITE_COMMIT` pattern — which is why removing the stubs loses nothing: they transferred no bytes | Errata **E-087**, **E-120** (both CLOSED, 0.44) |
 | 24 | **The attestation can be asked for, and "available" is not "attested"** — *E-121 closed in 0.44 by RFC-0.44-001; this row records what is now true, and **corrects what the row said before**.* The earlier version claimed the service *"cannot be asked for anything"*. **That was false:** the kernel installs a `CALL` capability to `attestd`'s endpoint into `init`'s CSpace, and `init` has sent `GENERATE` and `VERIFY_LATEST` on every boot since — the architect had enumerated `spawn.rs` and called it the whole system, while `init` is spawned from `main.rs`. **What was true is narrower:** no *diagnostic bundle* could ask. Now `diagnosticsd` holds a `CALL`-only capability at a named slot and queries the last record's digest (`LATEST_DIGEST`, with a **distinct** `NO_RECORD` reply so "none yet" is not confused with "bad request"), and `last_attestation_available` reads `true` **only when a digest was obtained** — digest and flag are one `Option`, so E-076's zero-that-looks-like-data cannot be expressed. **What a reader must not conclude:** `available` means *a digest was fetched*, nothing more. The record says only what was read (since 0.57, E-193) and so says very little — a real boot reports `measurement=1` with every other availability bit `0` (row 14) — and it is signed by the development trust provider with a constant key that is written in the source, **which authenticates nothing**. A bundle can therefore carry `last_attestation_available == true` beside a digest of a record that is largely empty, and that is meant to be visible | Errata **E-121** (CLOSED, 0.44) |
-| 25 | **There is no working network** — a test environment presents a network device since 0.45.0, and nothing above discovery works — all three v0.4 images are non-functional (**E-122**): `driver-virtio-net` finds the device and moves no packet (E-118), `netd` prints `session table initialised` and exits before its event loop, and `secure-transportd` reaches **`handshake failed`** on every boot — ***corrected 2026-11-15: this row said "because its session capability is never delivered", and that was the wrong cause.*** In a release build `perform_tls_handshake` (`crates/services/fjell-secure-transportd/src/main.rs`) **returns `Err(SxtError::HandshakeFailed)` unconditionally**, commented *"Full implementation in v0.7.3 (RFC-v0.7.3-001); for now fails closed"* — so it fails **by construction, whatever capabilities the service holds**. The undelivered `CAP_SESSION` (**E-123**) is a **second, independent** gap that would not fix it, and the stub's own step 1 reads a **`sys_net_recv` that exists nowhere** — not in `fjell-abi`, not in the kernel's dispatch, not in `fjell-syscall`. The simulated handshake is `#[cfg(feature = "simulated-transport")]` and **absent from release builds** by RFC-0.37-002. **The foundation was the part to understand, and 0.45.0 changed it.** Until 2026-11-18 the QEMU harness attached only `virtio-blk-device` — no `-netdev`, no `virtio-net-device`, every profile's `extra_args` `[]` — so **no Fjell boot had ever faced a network device**, which is why `driver-virtio-net`'s deleted console lines were doubly false and why the other two images' states were consistent rather than independent defects. **RFC-0.45-001 did step one:** the `net` profile attaches `-netdev user,id=n0,restrict=on -device virtio-net-device,netdev=n0` and `net-absent` attaches none, each profile's committed `qemu-command.txt` being the evidence; and `driver-virtio-net` is no longer a 44-line stub but a scanner over the eight virtio-mmio transports that prints *found* (slot 6 under QEMU 11.1.3), *no device after all eight were read*, or *cannot scan* — never claiming an absence it did not verify (**E-118** from the other side). **The rest is unchanged:** no packet is sent or received, `sys_net_recv` exists nowhere, and `src/core/`'s 1,293 lines of virtqueue logic have still never executed — 0.45 links one module from that crate, the scan predicate, and nothing else; the authority E-118 lists beyond the MMIO mapping is still not taken. **What a reader should expect:** nothing networked works, and nothing published now says otherwise — `services.md` carried `secure-transportd` as a working channel until this row was written. **No instrument reaches it:** nothing compares a capability row against what its image does, and nothing checks that a declared driver has a device. **The owner has ruled the plane in view** (2026-11-15), so this row is a statement of the present, not a non-goal; the milestone's first step is a NIC in the test environment, not the driver *Narrowed 2026-11-18 at the 0.45.0 cut, by exit criterion 8: this row asserted that no test environment had ever presented a NIC and that every profile's `extra_args` was `[]`. RFC-0.45-001 had made both false, and the row would otherwise have shipped saying so. The heading keeps **there is no working network**, which remains true.* | Errata **E-122** (ACCEPTED, unscheduled); **E-118**, **E-121** |
+| 25 | **There is no working network** — a test environment presents a network device since 0.45.0, and nothing above discovery works — all three v0.4 images are non-functional (**E-122**): `driver-virtio-net` finds the device and moves no packet (E-118), `netd` prints that it does nothing yet and exits, and `secure-transportd` reaches **`handshake failed`** on every boot — ***corrected 2026-11-15: this row said "because its session capability is never delivered", and that was the wrong cause.*** `perform_tls_handshake` (`crates/services/fjell-secure-transportd/src/main.rs`) **returns `Err(SxtError::HandshakeFailed)` unconditionally**, because the handshake is not written — so it fails **by construction, whatever capabilities the service holds**. The undelivered `CAP_SESSION` (**E-123**) is a **second, independent** gap that would not fix it, and the stub's own step 1 reads a **`sys_net_recv` that exists nowhere** — not in `fjell-abi`, not in the kernel's dispatch, not in `fjell-syscall`. There is no simulated handshake: the feature that held one could not be built, and 0.57 removed it. **The foundation was the part to understand, and 0.45.0 changed it.** Until 2026-11-18 the QEMU harness attached only `virtio-blk-device` — no `-netdev`, no `virtio-net-device`, every profile's `extra_args` `[]` — so **no Fjell boot had ever faced a network device**, which is why `driver-virtio-net`'s deleted console lines were doubly false and why the other two images' states were consistent rather than independent defects. **RFC-0.45-001 did step one:** the `net` profile attaches `-netdev user,id=n0,restrict=on -device virtio-net-device,netdev=n0` and `net-absent` attaches none, each profile's committed `qemu-command.txt` being the evidence; and `driver-virtio-net` is no longer a 44-line stub but a scanner over the eight virtio-mmio transports that prints *found* (slot 6 under QEMU 11.1.3), *no device after all eight were read*, or *cannot scan* — never claiming an absence it did not verify (**E-118** from the other side). **The rest is unchanged:** no packet is sent or received, `sys_net_recv` exists nowhere, and `src/core/`'s 1,293 lines of virtqueue logic have still never executed — 0.45 links one module from that crate, the scan predicate, and nothing else; the authority E-118 lists beyond the MMIO mapping is still not taken. **What a reader should expect:** nothing networked works, and nothing published now says otherwise — `services.md` carried `secure-transportd` as a working channel until this row was written. **No instrument reaches it:** nothing compares a capability row against what its image does, and nothing checks that a declared driver has a device. **The owner has ruled the plane in view** (2026-11-15), so this row is a statement of the present, not a non-goal; the milestone's first step is a NIC in the test environment, not the driver *Narrowed 2026-11-18 at the 0.45.0 cut, by exit criterion 8: this row asserted that no test environment had ever presented a NIC and that every profile's `extra_args` was `[]`. RFC-0.45-001 had made both false, and the row would otherwise have shipped saying so. The heading keeps **there is no working network**, which remains true.* | Errata **E-122** (ACCEPTED, unscheduled); **E-118**, **E-121** |
 | 26 | **The broker now holds the authority it delegates, which is the point and also the price** — `sys_cap_install` derives the capability it installs from one the installer **holds** (RFC-0.46-002): the call names a source capability, and `kind` and `object` are read from it rather than passed as arguments, so the signature went from five arguments to four and a forged object is **unrepresentable** rather than rejected. Rights may only narrow, never widen, against the source. **The price, stated because the next author must read it:** *holding is authority.* To confer `SEND` on `neg-test`'s endpoint the broker must hold `SEND` there, so it can now send to it. A rule that ever conferred `RECV`, `MINT` or `COPY` on a service endpoint would require the broker to hold that right — i.e. to be able to take messages out of another service's endpoint — and the broker's host tests (`every_rule_that_names_an_object_names_one_the_broker_holds_with_at_least_those_rights`) refuse any such rule until the reviewed `BROKERED_ENDPOINTS` table says so, which is the only way a rule acquires a source. **What a reader should expect:** cap-broker is no longer a policy oracle that fabricates capabilities from integers; it is a holder of the authority it hands out, and the set it holds is a hand-reviewed table in `fjell-abi`. The kernel cannot express *hold for delegation only* — a `DELEGATE_ONLY` right would be the clean form and is **not** taken, because enforcing a negative right needs a single funnel for capability checks. There was none when this was written; since 0.47 there is one (`authority-funnel` holds it), and RFC-0.51-003 D6 then declined the right for its own reasons. *Rewritten 2026-11-21: this row said the kernel "does not bound which allocated endpoint it may name". It does now, and its residual-coverage sentence about `is_allocated` over-acceptance moved with the decision, which is taken on the source's object and host-tested.* | Errata **E-123** (CLOSED), **E-011** (CLOSED), **E-118**, **E-121** |
 | 27 | **The MMIO site figures in release records before 0.45.0 are wrong and cannot be corrected** — `fjell-mmio-audit` printed `total MMIO sites` as a repository count while walking scratch checkouts under `.git-exclude/`, so records carried **448** at 0.44.0 and **449** during 0.45 where the project had **41**. **No safety claim was ever affected** (`missing annotation` read `0` in every tree, because those copies are copies of an annotated tree); it is the count that was noise. **This project does not rewrite released records**, by the same rule that forbids moving a tag, so those figures stay as published and this row is what makes them findable. **The mechanism is fixed and the family is gated:** scope comes from `tools/fjell-repo-scope` (one function, no name in it) and the `repo-scope` subcheck derives its own population, fails on an unclassified walker or a stale classification, and keeps its own list true — it retired its own entry when `callsite_audit` was migrated. **E-125** is **CLOSED**. **What a reader should expect:** MMIO and unsafe figures from 0.45.0 onward are properties of the repository; earlier ones are not. *Narrowed 2026-11-21: this row was opened for a live instrument defect and an ungated family; both are resolved, and what remains is the uncorrectable history.* | Errata **E-125** (**CLOSED**), **E-025** (CLOSED), **E-015**, **E-014** |
 | 28 | **There is no designed bulk transport** — `docs/src/external-design/ipc.md` specified bulk transfer as a capability-granted shared region, and the syscall that named it (`DmaShare`, 111) was declared, never dispatched, and **retired at 0.49** as mis-specified. What exists instead is `fjell-service-api::chunked`, a 32-byte-per-round-trip protocol modelled on `storaged`'s `WRITE_BEGIN`/`WRITE_CHUNK`/`WRITE_COMMIT`, which this project's own documentation calls **"a demonstration-scale workaround, not a designed transport"**. **The measured cost, pinned by a test so it cannot drift again** (`crates/fjell-service-api/tests/bulk_transfer_cost.rs`): the widest envelope the semantic model can hold is `MAX_WIRE_BYTES` = **4624** bytes, giving **147 round trips** (BEGIN + 145 CHUNK + COMMIT) and **294** for one emission plus one forward hop — **upper bounds for the widest envelope**; a smaller payload costs `ceil(bytes/32) + 2`. *(Those figures were published wrong twice, in both directions: `ipc.md` carried 157/314, computed from the 4936-byte struct rather than the wire size, and `chunked`'s own doc-comment said "dozens of round trips".)* **What a reader should expect:** large payloads move, slowly, by a path nobody designed for the purpose. **This is an open requirement, not a closed one**, and deliberately not called a stated limit with nothing pending: the named successor is a capability-granted, revocable, single-holder transfer region bounded by the reclamation discipline 0.48 and 0.49 built, and it has no number and no milestone. | **RFC-0.49-002** D6 (the owner's ruling); `docs/src/external-design/ipc.md` §7 |
@@ -53,7 +55,7 @@ require updating the governing record first, then this page.*
 | 45 | **Several privileged operations leave no audit record when they succeed** — mapping and unmapping a device, allocating and revoking a DMA region, binding an interrupt, and rebooting the machine. Some print a `kernel:` line on the console, which is not a record. Row 11 covers refusals; this row covers what was allowed. **What a reader should expect:** the trail shows capability, lease, message and task events, and not every use of authority | Row **11**; invariant I4 of the v1.0 direction |
 | 46 | **The page mapper does not refuse a page that is both writable and executable** — no kernel or task page is mapped that way today, and that holds because each caller asks for the right permissions. The mapper checks nothing, so one wrong call would be carried out | Invariant I7 of the v1.0 direction |
 | 47 | **The SDK has no persistent store, no way to emit an audit record, and no API for configuration, for receiving a capability, or for tests** — RFC-v0.14-003 promised a cookbook recipe for each (its R4 and R5). The recipes that were published called functions that never existed, and were removed in 0.57. **What a service author should expect:** a service reaches the store through `storaged`'s own protocol, and only if `storaged`'s policy names it; the kernel writes the audit trail, and a service cannot add to it | FR-DEV-001; [Cookbook](../sdk/cookbook.md); [Developer surface](../external-design/developer-surface.md) |
-| 48 | **Several services start and do no work** — `rootfsd` and `snapshotd` exit at once, as `driver-virtio-blk` does; `powerd`, `netd` and `syncd` print a line and exit; `recoveryd` answers every request with an error; `devmgr` prints a board profile and discovers nothing; `configd` checks a manifest compiled into it, and loads, applies and records no configuration. So there is no device manager, no configuration management, no read-only system file service and no power management on a node. **Every boot starts all of them:** the design asks for a defined minimal set, and nothing selects a smaller one. **What a reader should expect:** a service's name says what it is for, not what it does. The [service table](../external-design/services.md) says what each one does | FR-BOOT-002, FR-SVC-002, FR-SVC-003, FR-SVC-005, FR-AUD-004, FR-KRN-006 |
+| 48 | **Several services start and do no work** — `rootfsd`, `snapshotd`, `driver-virtio-blk`, `powerd`, `netd` and `syncd` each print that they do nothing yet, and exit; `recoveryd` answers every request with an error; `devmgr` lists the board profile built into it, and reads, checks and discovers nothing; `configd` checks a manifest compiled into it, and loads, applies and records no configuration. So there is no device manager, no configuration management, no read-only system file service and no power management on a node. **Every boot starts all of them:** the design asks for a defined minimal set, and nothing selects a smaller one. **What a reader should expect:** a service's name says what it is for, not what it does. The [service table](../external-design/services.md) says what each one does | FR-BOOT-002, FR-SVC-002, FR-SVC-003, FR-SVC-005, FR-AUD-004, FR-KRN-006 |
 | 49 | **The stream to a presentation is protected by capabilities and by nothing else** — it is an IPC endpoint inside one node. No message is signed, the sequence number that an envelope carries is checked by nobody, and no replay is refused. What a presentation may *do* is decided from the kernel's word on who it is. A channel to anything outside the node does not exist (row 25). `fjell-sxt-crypto`, the transport cryptography in this repository, is development code that no service links, and its AES may leak a key through timing | FR-SEM-004; [Security & Trust](../external-design/security-trust.md) |
 | 50 | **A node detects damage to its stored state, and not tampering** — each record in the state store carries a CRC32, which anyone who can write the disk can recompute. The kernel image and the configuration are not measured, the service images are measured and compared with nothing (row 14), and no audit record is stored (row 37) | NFR-SEC-003, FR-BOOT-001 |
 | 51 | **State cannot be exported from a node in a readable form** — the design asks for TOML, JSON Lines, CSV or Markdown. What exists is the text on the console, for one boot. `diagnosticsd` builds a binary bundle in memory, and its one way out fails (row 25) | FR-AUD-002 |
@@ -215,7 +217,11 @@ It does not date any of the above: a second presentation modality **ships in
 the adaptive Personal Proxy is unscheduled, and the readiness matrix carries two
 of the three inclusion rows as work in progress.
 
-Additional operational notes (not Gate 9 items, listed for completeness):
+## Records of closed defects, and operational notes
+
+These are not Gate 9 items. **Most of them are dated records:** each says what was found and what was true when its erratum closed, and its
+present tense belongs to that date. **For what a node does now, read the table above**, and the errata register for a status. Read whole against
+the tree on 2026-12-31; sentences that could mislead a reader about today were corrected where they stand.
 
 - **`test-all` tier 1 used to never run the tests of any package without a
   library target — including the verification tooling's own** (Errata
@@ -253,6 +259,8 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   this erratum's core claim ("this is not 'kernel unit tests do not run'
   but 'the verification tooling's own tests do not run'") — tracked
   separately as a distinct, still-open architectural question.
+  *(Since then: 0.50 and 0.51 moved the user-pointer check, the lease table, the scheduler and the milestone logic to crates whose tests
+  run on the host. Row 29 says what remains.)*
 
   **The CI half is fixed too**, not just `test-all`'s: a new `ci-host-bins`
   job runs the identical derived command (`cargo xtask host-bin-tests`), so
@@ -282,12 +290,10 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   longer counts as disclosure. `fjell-unsafe-audit`'s category extractor
   used to split on whitespace and commas only, so `category=csr-asm;
   <explanation>` silently read as `Unknown` — fixed by adding `;` to the
-  delimiter set. **The shared TOML array parser survives, unfixed**: it
-  still closes an array at the first line *containing* `]`, not the first
-  unquoted one, so a marker string with a literal `]` (e.g. an
-  `"[INTENT] ..."`-style marker) still truncates the array early —
-  confirmed still live, not this line's scope (five specific instruments
-  were named; this was not one of them).
+  delimiter set. The profile reader's array parser, which closed an array at the
+  first `]` even inside a quoted marker, was the survivor when this was
+  written; RFC-0.33-004 fixed it (**E-057**, below). The erratum stays
+  accepted for two smaller matchers that it records.
 
 - **Instrument scopes were hand-enumerated and had drifted from reality**
   (Errata **E-015**, **CLOSED** by **RFC-0.29-002**). Three of four
@@ -1005,8 +1011,8 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   and none on a live boundary" until the 0.32.0 cut review, then "seven"
   when RFC-0.32-002 added the wire decoder; **it is six again** since
   RFC-0.33-005 deleted `fjell-dtb-derive` and its target — the same number as
-  the original, and **not** the same six. The changed `dtb_validate` target has not
-  yet run on CI: a dispatched `fuzz-run` is owed after the push.)* Every push builds the targets and replays every
+  the original, and **not** the same six. The changed `dtb_validate` target ran on
+  CI on 2026-09-25, run `36064695680`.)* Every push builds the targets and replays every
   committed seed. What this does not cover, stated plainly:
   - **Most fuzzed decoders are not on live untrusted paths.** Only the audit
     decoder and the semantic envelope decoder have runtime callers. *(Updated
@@ -1024,9 +1030,6 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   - **The fuzzing nightly floats**, so a nightly regression can turn the job
     red with no change to the tree; it fails at the build step, which is how
     it is told apart from a crash.
-  - One format, `fjell-verify-format`, still has no tests at all.
-    *(`fjell-store-format` gained its first three on 2026-09-16 with
-    RFC-0.32-002's checksum change.)*
 
 - **One device-tree parser never worked on a real device tree, and was deleted**
   (Errata **E-048**, **CLOSED** 2026-09-25 by RFC-0.33-005, with survivors).
@@ -1056,18 +1059,14 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   That is why the failure path is reachable today only through a deliberate
   console trigger in the test profile, and by nothing a production boot can
   encounter on its own. The reset *mechanism* is demonstrated separately.
-  **Also surviving:** three syscalls remain undispatched (`TaskKill`,
-  `MmioUnmap`, `DmaShare`). *(Corrected 2026-11-17: this read "four … (`CapInstall`,
-  `TaskKill`, `MmioUnmap`, `DmaShare`)"; `CapInstall` is dispatched since
-  RFC-0.45-002 and `syscall-surface` now prints 36 declared / 33 dispatched /
-  3 undispatched.)* *(A fifth survivor — that no tier booted
+  Every declared syscall is dispatched since 0.49 (row 7). *(Another survivor — that no tier booted
   the machine a second time, because the harness passes `-no-reboot` when it
   judges a reset — is retired: the `reboot-again` tier runs without it, injects the
   trigger once and counts the boots exactly. It exists because running the reset
   that way by hand found the machine did **not** come back — QEMU leaves `satp`
   as the previous boot set it — which the kernel now clears at entry.)*
 
-- **Four test affordances are present in the shipped image**: a console byte,
+- **Test affordances are present in the shipped image: eight console bytes and one hardware switch.** Four are described first: a console byte,
   `F`, that makes `init` spawn the fault service (RFC-0.33-001 D10); a console
   byte, `R`, that makes `init` send `neg-test` one message so that it runs its
   reboot scenario, with the `Reboot` capability it holds for the purpose
@@ -1077,13 +1076,16 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   third, dormant presentation row for it, which queues and reports nothing unless
   it starts; and a switch that makes `init` **not start `proxy-text`** when the
   machine carries a virtio balloon device, saying so on the console
-  (RFC-0.34-001 D8, D10). The three bytes are injected once by an external agent and
+  (RFC-0.34-001 D8, D10). The bytes are injected once by an external agent and
   are absent on the next boot, which is what makes a *reset* trigger safe: **a
   trigger for a reset must not survive the reset** (D17 — the first version was a
   virtio entropy device, which does, and a machine that has one would reset, boot
   and reset again). The balloon switch is a hardware-presence trigger, accepted
   because its worst case is a presentation that does not start and a console line
-  saying why. Each exists so that a decision, a reset or an absence can be
+  saying why. **Four more bytes were added later:** `D` asks `fleetd` for one
+  diagnostic bundle; `L` starts a test-only presentation that claims rights it
+  does not hold; `V`, `K` and `M` ask `neg-test` to run its revoked-DMA,
+  task-lifecycle and unmapped-device scenarios. Each exists so that a decision, a reset or an absence can be
   observed rather than asserted. `svc-fault` and `svc-timeout` are already in the
   image for the same reason.
 
@@ -1116,9 +1118,9 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   so uninitialised padding reached the disk image. Each now serialises its named
   fields and nothing else, `fjell-init` zero-fills the rest of the sector
   explicitly, and a test runs the serialiser into a `0x00`-filled and an
-  `0xFF`-filled buffer and requires identical output. Nothing reads any of them
-  back yet (E-044), so this was not a migration — **and that stops being true at
-  the first read-back**. The 0.32.0 CHANGELOG and release record state that no
+  `0xFF`-filled buffer and requires identical output. Nothing read any of them
+  back at the time, so this was not a migration. *(The boot reads the store since
+  0.54 and the boot-control block since 0.55.)* The 0.32.0 CHANGELOG and release record state that no
   such sites remained outside the kernel; that measurement was taken with a `grep`
   that silently skips files containing NUL bytes, and `fjell-init` was the only
   such file.
@@ -1138,9 +1140,8 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   files (the register's earlier counts, eleven and 23 + 1, were at other dates and
   by other definitions). The two subchecks that forced that spelling now accept an
   absolute repository URL, all 34 are converted, and `doc-links` refuses a new one.
-  **Owed:** the served site has not been checked, because it is published only on a
-  push; the check is to follow a converted citation from the live
-  `compliance/standards-mapping` page.
+  **Owed:** a converted citation has not been followed from the live
+  `compliance/standards-mapping` page. No record says that it was.
 
 - **The security advisory process is built, and has never been rehearsed**
   (Errata **E-051**, CLOSED by RFC-0.32-004, with that survivor named).
@@ -1184,7 +1185,7 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   - **Nothing watches the published site between deploys.** The deploy job
     checks its own artifact contains the ADRs; that is a control on the build,
     not a monitor on the site.
-  - **Five mdBook 0.5 warnings remain**, all placeholder angle brackets in
+  - **Four mdBook 0.5 warnings remain**, all placeholder angle brackets in
     page content read as unclosed HTML tags. They are recorded in
     `docs/MDBOOK.lock` as an expected baseline rather than fixed, because that
     line moved documents and did not edit them.
@@ -1193,7 +1194,7 @@ Additional operational notes (not Gate 9 items, listed for completeness):
     them reads it.
 
 - **Fourteen crates' unit tests did not run in CI** (Errata **E-049**, **CLOSED**
-  2026-09-25 by RFC-0.33-004, with a CI run owed). CI named test packages in
+  2026-09-25 by RFC-0.33-004). CI named test packages in
   hand-written `-p` lists (101 entries when re-measured), and fourteen lib crates
   appeared in none of them — the ten the entry first named, plus two the previous
   line had added; **190 tests in 17 crates** ran in no CI job. CI's lib tests are now
@@ -1202,19 +1203,16 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   added; a consistency subcheck (`ci-test-jobs`) refuses a hand-written package
   list on a `cargo test` command, and `fjell-ci-coverage` is deleted. **Survivors:**
   the `cargo check` lists are still hand-written; `fjell-sxt-crypto`'s guard failure
-  path is exercised by nothing; and **the new job has not yet run on CI** — nothing
-  is pushed.
+  path is exercised by nothing. The job runs on every push.
 
 - **A/B boot confirmation and rollback** (Errata **E-044**, **CLOSED** by
   RFC-0.33-001). ADR-0009's state machine now has a runtime: `bootctl` owns the
   boot-control block, `service-manager` reports health, and a reboot syscall is
   dispatched with a capability check. What it does **not** do — no reset from a
-  health decision, three syscalls undispatched — is the *A health failure cannot
+  health decision — is the *A health failure cannot
   reach a reset* item above. *(Updated at 0.56: this list also said "nothing
   durable, a second boot no tier observes". The block is written back since
   RFC-0.55-003, and the `boot-control` tier has observed a second boot since 0.55.)*
-  *(Count corrected 2026-11-17 with that item: `CapInstall` is dispatched since
-  RFC-0.45-002.)*
 
 - **The frozen wire-format schemas were neither frozen nor accurate** (Errata
   **E-045**, **CLOSED** 2026-09-24 by RFC-0.33-003, with survivors). The eleven
@@ -1265,8 +1263,8 @@ Additional operational notes (not Gate 9 items, listed for completeness):
     framing refusals and the decoder's refusals are host tests.
   - **The kernel's four raw-reinterpretation sites are unchanged** — a
     deliberate non-goal of that line, and a separate boundary (E-044).
-  - **The old checksum bytes are not readable.** Nothing has ever read either
-    block from disk (E-044), so the version constants moved to 2 rather than
+  - **The old checksum bytes are not readable.** Nothing had ever read either
+    block from disk when this changed, so the version constants moved to 2 rather than
     the encoder preserving a format with no reader. A disk written by an
     earlier build would now read as invalid.
 
@@ -1482,11 +1480,8 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   (`cargo xtask build` / `cargo xtask lint-allow-report`,
   `crates/fjell-tools/src/lint_allow_report.rs`): **1 crate-level allow survives
   tree-wide** today.
-- Several services in the QEMU image are **smoke-test stubs** that signal
-  ready and exit by design (`fjell-netd`,
-  `fjell-driver-virtio-blk`, `fjell-powerd`, among others). Their full
-  implementations are tracked on the post-v1.0 roadmap; their early-exit
-  pattern is intentional. **`fjell-secure-transportd` is not one of these**
+- Several services in the QEMU image are **stubs** that say they do nothing
+  yet and exit (row 48 names them). **`fjell-secure-transportd` is not one of these**
   (removed from this list by RFC-0.35-001): it never exited early, and since
   that line installed the capability the kernel never had for its
   `upgraded` channel (E-072), it now genuinely exchanges messages rather
@@ -1671,8 +1666,8 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   (no simulated trust — v0.7.3's real certificate verification is still a stub) —
   `fetch_update_index` still returns `None`, now for that honest, already-documented
   reason, not a silent IPC failure. The `upgrade` QEMU tier is release-gated as of
-  this line, with a real emitting scenario; `store`'s is a separate, still-open
-  candidate, because `fjell-storaged` has no CRC, superblock, mirror or recovery
+  this line, with a real emitting scenario; `store`'s was a separate candidate
+  (closed at 0.54), because `fjell-storaged` has no CRC, superblock, mirror or recovery
   code to exercise and that tier's four markers need a store that can reject, not a
   test.
 - **Five services address peers through CSpace slots the kernel never installs, and

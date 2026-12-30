@@ -83,12 +83,10 @@ fn send_tag(ep: CapHandle, tag: u16, w0: usize) {
 // There is one path, and it fails: nothing simulates trust.
 
 fn perform_tls_handshake(_channel_id: u32, _server_name: &[u8; 64]) -> Result<u32, SxtError> {
-    // Release path: real peer certificate verification.
-    // The keyring's ReleaseVerification anchor is used to verify the server cert.
-    // Full implementation in v0.7.3 (RFC-v0.7.3-001); for now fails closed.
+    // Not implemented: it always refuses (RFC-v0.7.3-001 describes what belongs here).
     //
     // Steps when implemented:
-    //   1. Receive ServerHello over sys_net_recv (netd session).
+    //   1. Receive ServerHello from netd's session (no syscall or protocol for this exists yet).
     //   2. Receive Certificate chain.
     //   3. Verify cert against keyring::find_anchor(KeyPurpose::ReleaseVerification).
     //   4. Complete Finished exchange.

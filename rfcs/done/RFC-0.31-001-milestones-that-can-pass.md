@@ -1,6 +1,6 @@
 # RFC-0.31-001: Six milestones the smoke runner accepts and nothing can pass
 
-**Status:** Implemented (0.31.0) — accepted 2026-09-12
+**Status:** Implemented-with-Errata (0.31.0) — accepted 2026-09-12; see ERRATA E-198
 **Milestone:** 0.31
 **Tracks.** **E-040** — six of the eleven milestones `cargo xtask qemu-test`
 accepts expect a marker no code emits; they boot QEMU, wait out the full

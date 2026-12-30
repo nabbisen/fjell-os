@@ -1,5 +1,7 @@
 # Fjell OS — v1.0 Readiness Matrix
 
+**Read against the tree at:** 0.57
+
 *Governed by RFC-v0.10-007. Every cell must be DONE or DEFERRED
 (with rationale) before the v1.0.0 tag. OPEN cells block the release.*
 
@@ -62,7 +64,7 @@ runs, the row says so.*
 | Reproducible build gate (SHA-256 baseline, two-build mode) | RFC-v0.16-005 H-04 | **DONE** (v0.18.2) |
 | Every byte decoder a host fuzz crate can reach is fuzzed | RFC v0.6-003, RFC-0.32-001 | **DONE** (0.32; corrected and re-run 2026-09-25) — six decoders, **all six fuzzed on CI for 301 s each in dispatch run `36064695680`** (2026-09-25, at the tip that deleted `fjell-dtb-derive`): `semantic_record_parse` 149,369,918 runs, `revocation_record_parse` 202,879,453, `audit_record_parse` 293,020,079, `cap_manifest_parse` 9,968,854, `dtb_validate` 17,537,434, `semantic_envelope_wire_decode` 98,808,034 — each read from its own job log, not from the run's conclusion. Decoders a host fuzz crate cannot reach are named in E-043's closure, not counted. *(This row said "six … run `34976532420`", and was wrong: that run fuzzed a different six, and there were seven decoders from RFC-0.32-002 until RFC-0.33-005 deleted `fjell-dtb-derive`; the run cited before this one, `35089305545`, was the 0.32.0 cut's, when `dtb_validate` had not yet been changed by RFC-0.33-005.)* *(This row read "Fuzz targets (≥ 4)" until 2026-09-15. Eight target files satisfied it while five had never compiled and one fuzzed anything; a count of targets was the defect.)* |
 | Unsafe-audit gate, zero gaps | RFC v0.6-004, RFC 060 | **DONE** (v0.8.24) |
-| QEMU smoke tier (≥ 4 profiles) | — | **DONE** (v0.8.0) |
+| QEMU smoke tier (≥ 4 profiles) | — | **DONE** (v0.8.0) — **the count is met and says little** (E-198): `m8` can pass before the evidence services start, and the other three pass when a service that does nothing exits. 0.57 corrects this, and the number of profiles falls to one |
 | QEMU negative tier (≥ 9 categories, fail-closed) | RFC-v0.7.1-002 | **DONE** (v0.20.0 — real from v0.19.0; fail-closed gate v0.20.0) |
 | Reproducible-build gate | RFC-v0.10-003 | **DONE** (v0.9.4) |
 | ABI snapshot gate | RFC-v0.10-002 | **DONE** (v0.9.4) |
@@ -86,7 +88,7 @@ runs, the row says so.*
 | Item | RFC | Status |
 |------|-----|--------|
 | QEMU `virt` profile supported | — | **DONE** (v0.1.0) |
-| DTB and boot handoff validation | RFC-v0.12-003 | **DONE** (v0.12.0) |
+| DTB and boot handoff validation | RFC-v0.12-003 | **DONE** (v0.12.0) — at boot the kernel checks the tree's *header* only. The full validator is host library code: Gate 1 runs it on QEMU's tree, and no node does |
 | First real RISC-V board profile | RFC-v0.12-002 | **DONE** (v0.12.0) — provisional: it was never booted on the board (E-004) |
 | Field operations deployment guide | RFC-v0.12-005 | **DONE** (v0.12.0) |
 | ARM64 second-platform | RFC 061 §P1 | **DEFERRED** — post-v1.0 (RFC 061 §5 P1) |
@@ -130,7 +132,7 @@ runs, the row says so.*
 | OPEN | 0 |
 
 *Zero OPEN cells. Two IN PROGRESS rows — RFC-0.33-002 D9's remaining inclusion rows,
-an input path decided and this limitations section kept true — both `→ v1.x`.*
+an input path decided and the limitations section kept true — both `→ v1.x`.*
 
 > **Changed 2026-12-29 and 2026-12-30, between releases.** Four rows moved from DONE to DEFERRED: the fleet demo (E-184), the
 > dev-harness, the registry, and bulk re-attestation. This table counts **DONE 52 / IN PROGRESS 2 / DEFERRED 7 / OPEN 0**. The 0.56.0 record says 56 and 3, and is not changed.
@@ -482,4 +484,4 @@ review, having predated that line.*
 
 *CI gate: `cargo xtask readiness-check` counts OPEN cells and fails
 if any are present. Maintained by [`tools/fjell-readiness-check/`](https://github.com/nabbisen/fjell-os/blob/main/tools/fjell-readiness-check)
-(RFC-v0.10-007 §4 — tool lands in v0.10 cycle).*
+(RFC-v0.10-007 §4).*
