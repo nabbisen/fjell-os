@@ -4,8 +4,8 @@
 //!   fjell-unsafe-audit [--root <path>] [--json] [--check]
 //!   fjell-unsafe-audit --help | -h
 //!
-//! Exits 0 if every unsafe site has a `// SAFETY: category=raw-pointer-deref` comment within 4 lines.
-//! Exits 1 if any unsafe site is missing a SAFETY comment.
+//! Exits 0 if every unsafe site has its own `// SAFETY: category=<tag>` comment within 12 lines (`WINDOW`), and the other rules hold.
+//! Exits 1 if any unsafe site fails the check; exits 2 for a bad argument or a scan that cannot run.
 //! With `--json`, prints a JSON-lines inventory to stdout.
 //!
 //! RFC-0.35-003 (E-071's sweep, R4): an unrecognised argument used to be
