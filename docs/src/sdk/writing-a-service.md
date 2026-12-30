@@ -42,12 +42,13 @@ fjell-service-api = { path = "../../fjell-service-api" }
 ```
 
 Add `"crates/services/fjell-mysvc"` to the workspace `members` list in the root
-`Cargo.toml` (the services are in `default-members` too).
+`Cargo.toml`, and not to `default-members`: those are what a plain `cargo build`
+builds for the host, and a service cannot be.
 
 ## 2. The entry point
 
 A service exports `service_main`, which `rt.rs`'s `_start` jumps to (see
-`crates/services/fjell-recoveryd`, 51 lines, for a small complete one). `rt.rs` has
+`crates/services/fjell-recoveryd` for a small complete one). `rt.rs` has
 no panic handler in `fjell-storaged`; its `main.rs` does:
 
 ```rust
@@ -112,8 +113,8 @@ Rules learned from real page-fault debugging and from the IPC ABI:
 
 ## 3. Register the service with the kernel and with `init`
 
-A new service with a private endpoint is named in these places. `fleetd`, the
-most recent addition, is in every one of them:
+A new service with a private endpoint is named in these places. `fleetd` is an
+example of the first six:
 
 1. `crates/fjell-abi/src/service.rs` — an `ImageId` constant
    (`FLEETD: ImageId = ImageId(0x22)`) and, for an endpoint, an `*_EP_OBJECT`
@@ -130,8 +131,11 @@ most recent addition, is in every one of them:
 5. `crates/fjell-tools/src/qemu.rs` — the `SERVICES` list that
    `cargo xtask build-services` builds.
 6. `crates/services/fjell-init/src/main.rs` — `ctx.spawn(ImageId::MYSVC, "...")`.
-   `service-manager` relays the readiness a service sends to `init`, which waits
-   for the one it needs with `wait_relay_exact`.
+7. Only if `init` must wait for it: `relay_tag_for` in
+   `crates/services/fjell-service-manager/src/main.rs`. `service-manager` hears
+   every service's readiness and passes on to `init` only those named there
+   (`storaged`, `measuredd`, `attestd` and `recoveryd` today). A wait in `init` for
+   a service that is not named there **never ends**, and the boot stops at it.
 
 Limits that a new service can hit, each with the line that says so: the task
 table holds `MAX_TASKS` (40, `crates/fjell-task/src/tcb.rs`) live tasks, and

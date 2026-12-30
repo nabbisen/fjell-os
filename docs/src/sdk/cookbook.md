@@ -104,7 +104,7 @@ caps   = ["Endpoint", "AuditDrain", "PersistentStore"]
 rights = ["SEND", "RECV", "AUDIT_DRAIN", "READ", "WRITE"]
 
 # IPC tags you will send or receive
-ipc_tags = ["v0_7::SYNC_ENVELOPE", "tags::READY"]
+ipc_tags = ["v0_7::IPC_SYNC_IMPORT", "tags::SERVICE_READY"]
 
 # Semantic catalog tags you will emit (must exist in catalog v1)
 intents = [0x0101, 0x0102]
@@ -112,7 +112,7 @@ intents = [0x0101, 0x0102]
 
 A comment goes on a line of its own: the parser reads `sdk_api_rev = 1   # note` as a value that is not an integer. A manifest is a **declaration**:
 nothing reads it on a node, and the cap-broker's own policy decides what is granted whatever the manifest says (`fjell-cap-manifest`'s module
-documentation). It makes what a service asks for visible and signed, which is all it does.
+documentation). It makes what a service asks for visible, and that is all it does today: nothing signs it either (R7).
 
 Validate before bundling:
 
@@ -126,8 +126,8 @@ cargo xtask dev lint cap-manifest.toml   # examples/cap-manifest.toml is one tha
 ## R7 — Lint a manifest
 
 ```bash
-# Build the service binary
-cargo build --release -p my-service
+# Build every service for RISC-V. A plain `cargo build -p` builds for the host, and a service cannot be.
+cargo xtask build-services
 
 # Lint the service's cap-manifest
 cargo xtask dev lint cap-manifest.toml   # examples/cap-manifest.toml is one that passes

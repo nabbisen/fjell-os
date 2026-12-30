@@ -78,17 +78,16 @@ export PATH="$(brew --prefix llvm)/bin:$PATH"
 ### Host crates (services and tools)
 
 ```sh
-cargo check            # fast feedback
-cargo build            # host-side binaries
+cargo xtask host-check # every crate the host can check, the services included
+cargo check            # the host libraries: `default-members` in the root Cargo.toml
+cargo build            # the same set, built
 cargo test --package fjell-cap
 cargo test --package fjell-ipc
 cargo test --package fjell-audit-format
 ```
 
-`fjell-kernel` is not in `default-members`, so `cargo build` without flags
-targets host crates only. The services are not host builds either: they build for
-RISC-V only, and `cargo xtask host-check` is the one command that checks the crates the host
-can build.
+The kernel and the services are not in `default-members`, because they build for
+RISC-V only. `cargo xtask host-check` can still type-check the services on the host.
 
 ### Kernel (RISC-V cross-compile)
 

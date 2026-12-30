@@ -194,3 +194,21 @@ later one would never be counted as old.
 
 11. Every page verdicted `record` carries the status line. Removing it from one makes `page-stamps` RED, naming the page.
 12. A stamp with a patch number, or one later than the milestone after the newest release, is RED, each with its own message.
+
+## Amendment 3 — 2026-12-30, by the architect, at the review of round 2b, second part
+
+**What reading left open.** Four of the cookbook's seven recipes could not compile, and one manifest was refused by the tool that the page names. All had been published as *verified*.
+They are corrected, and nothing stops the next one: an example typed into a page is checked by nobody. The same review found that `cargo check` and `cargo build`, the first
+commands of a development page, failed in a clean clone (**E-189**, corrected here).
+
+**A1 — an example in `sdk/` is a file that the build compiles.** The page includes the file and holds no copy. The service of the guide is compiled for RISC-V, the recipes for the
+host, and the manifests are linted.
+
+**A2 — the SDK offers what its own guide uses.** `fjell-sdk` calls itself the surface for service authors and lacks the receive, the reply and the console line that every service needs.
+It re-exports them as *Provisional*, and the examples are written against `fjell-sdk` alone.
+
+**Acceptance criteria added:**
+
+13. A Rust or manifest block in `docs/src/sdk/` that is not an include is RED, naming the page and the line. An included file that does not compile, or a manifest that the lint
+    refuses, turns a tier RED.
+14. The guide's service compiles for RISC-V with `fjell-sdk` as its only Fjell dependency.

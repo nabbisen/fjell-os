@@ -9,7 +9,7 @@ service     = "my-service"
 sdk_api_rev = 1
 caps        = ["Endpoint", "AuditDrain"]
 rights      = ["SEND", "RECV", "AUDIT_DRAIN"]
-ipc_tags    = ["tags::READY"]
+ipc_tags    = ["tags::SERVICE_READY"]
 intents     = [0x0101]
 ```
 

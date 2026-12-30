@@ -389,11 +389,9 @@ jobs:
           sudo apt-get install -y qemu-system-misc qemu-utils llvm lld
       - name: Install toolchain
         uses: ./.github/actions/toolchain
-      # RFC-0.29-001 D5: store/upgrade are derived into this matrix like
-      # any other category (they have real profiles) but are not
-      # release-gated — continue-on-error reports their real result
-      # without turning the whole workflow red over a disclosed,
-      # already-tracked gap (v1-limitations.md).
+      # RFC-0.29-001 D5: a profile may say `release_gated = false`, and its
+      # job then reports its real result without turning the workflow red.
+      # No profile says so today.
       - name: cargo xtask qemu-negative ${{ matrix.category }}
         continue-on-error: ${{ matrix.release_gated == false }}
         run: cargo xtask qemu-negative ${{ matrix.category }}

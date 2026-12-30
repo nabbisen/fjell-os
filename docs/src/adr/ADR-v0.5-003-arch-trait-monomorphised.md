@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.5.0, RFC v0.5-003)
 
+**As built (0.57):** the decision stands and has not been carried out. The kernel's architecture code is in
+`crates/fjell-kernel/src/arch/riscv64/`; the three crates under `crates/arch/` are stubs, and nothing outside them imports
+`fjell-arch`.
+
 ## Context
 
 All RISC-V-specific code was scattered through `fjell-kernel`, `fjell-arch`, and

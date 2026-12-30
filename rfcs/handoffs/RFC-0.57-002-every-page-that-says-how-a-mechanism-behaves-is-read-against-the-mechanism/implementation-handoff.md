@@ -226,3 +226,34 @@ have their own errata, E-183 (your F3) and E-184 (your F1). **Do not fix them in
 
 **`sdk/` is part of round 2b, and I had not said so.** `sdk/cookbook.md` says that each recipe is *"verified"*. Recipe 1 passes `sys_ipc_recv` a buffer that it does not take, and I do not find `sys_cap_derive` or `fjell_sdk::store`.
 Reading prose will not find such faults, so **compile every Rust block on the five pages**. A recipe that cannot be made to compile is removed. Then tell me what it would take for a check to compile them on every run.
+
+## §14 Round 2b, second part: accepted, with corrections made
+
+Twelve pages, and the memory and trap pages now describe the kernel that exists. Compiling the examples with a control for each was the right way to read `sdk/`.
+
+**What I changed, and the lesson.** I ran the commands your evidence did not list, and followed one instruction to its end.
+
+- **`cargo check` and `cargo build` both failed** on `local-development.md`, which you had stamped. Your row says *every command* and names the ones you ran; these two were not among them. The cause was `default-members`,
+  which I corrected with a test: **E-189**, closed. The cookbook's `cargo build --release -p my-service` failed too. **The lesson: a command that was not run is listed as not run, or the page is not stamped.**
+- **The guide would have hung a boot.** It said that `service-manager` relays the readiness of a service to `init`. It relays four services, by name (`relay_tag_for`). A wait in `init` for any other never ends. `external-design/services.md` said the same.
+- `sys_debug_write` is not the only call without a capability: `PlatformInfoGet` is the other (§12).
+- `tags::READY` and `v0_7::SYNC_ENVELOPE` do not exist. Both pages and `examples/cap-manifest.toml` name real tags now. A manifest is not *signed* either.
+- Your F7 and F9, and the comment behind your F8, which was in the tree: `trap/syscall.rs` and one limitation said that no task slot is reused.
+
+**Rulings**
+
+- **F1:** the SDK gets them (Amendment 3, A2), as *Provisional*: `Listener`, `Message`, `answer`, `sys_ipc_reply4`, `sys_debug_write`, `sys_debug_writeln`, and the `ready` slot. Snapshot in the same commit. No semver promise is made, because there is no gate for one.
+- **F2:** recorded as row 47 of the known limitations. Not built in 0.57.
+- **F3:** the pages are right to say *not checked*. Keep the ids. Read the pages in `assurance/` that cite them the same way when you reach them. Building the checks is a candidate for 0.58, which the owner decides.
+- **F4:** removing the dead code is also a candidate for 0.58; do not remove it here. The ADR now says that it was not carried out.
+- **F5:** the page states the tree, and that is enough here.
+- **F6:** that the lint accepts a tag that does not exist is a real fault, and the project's own example had one. Candidate for 0.58; the page says what the lint does not check.
+- **Your three searches:** I repeated them and they hold. Keep the sentences.
+
+**Next, in this order**
+
+1. **Amendment 3**, by your own plan, points 1, 2, 3 and 5. The example service is built and not embedded in the kernel, so it costs no image and no baseline line. Mutations: an inline block, a broken recipe, a broken service, a manifest with an unknown right; each RED by name.
+2. **`architecture/` alone**, as you suggest.
+3. `security/` and `releasing/`, then what is left. **Then round 3**, which stamps, puts `page-stamps` into `--all` and closes E-178 and E-179.
+
+1 and 2 can be two requests.

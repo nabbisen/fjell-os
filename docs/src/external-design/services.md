@@ -73,8 +73,8 @@ read the Responsibility or Requirement columns, and nothing does.*
 
 ## 4. Service bootstrap contract (external)
 
-A service is named in an image id, the endpoint's allocation, the image, the spawn, the build list and `init`'s spawn, and tells
-`init` it is ready by sending `SERVICE_READY`, which `service-manager` relays: [Writing a service](../sdk/writing-a-service.md) §3 lists each place.
+A service is named in an image id, the endpoint's allocation, the image, the spawn, the build list and `init`'s spawn, and says that it is
+ready by sending `SERVICE_READY` to `service-manager`, which passes it on to `init` for four services only: [Writing a service](../sdk/writing-a-service.md) §3 lists each place.
 `static mut` is forbidden in services: an image is mapped read-and-execute only, so a write to a static faults — services use loop-local stack
 variables.
 

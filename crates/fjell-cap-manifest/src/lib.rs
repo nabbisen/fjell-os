@@ -43,7 +43,7 @@ use std::fmt;
 /// sdk_api_rev = 1
 /// caps        = ["Endpoint", "AuditDrain"]
 /// rights      = ["SEND", "RECV", "AUDIT_DRAIN"]
-/// ipc_tags    = ["v0_7::SYNC_*", "tags::READY"]
+/// ipc_tags    = ["v0_7::IPC_SYNC_IMPORT", "tags::SERVICE_READY"]
 /// intents     = [0x0101, 0x0102]
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]

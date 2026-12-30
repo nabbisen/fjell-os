@@ -646,6 +646,32 @@ mod tests {
         }
     }
 
+    /// E-189: `default-members` is what a plain `cargo check` or `cargo build` builds, for the host. A bare-metal crate cannot be, and
+    /// `fjell-sxt-crypto` refuses to compile without a feature that a plain build does not pass. No gate runs the plain command.
+    #[test]
+    fn a_plain_cargo_build_builds_for_the_host() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let toml = std::fs::read_to_string(root.join("Cargo.toml")).unwrap();
+        let list = toml
+            .split_once("\ndefault-members = [")
+            .and_then(|(_, rest)| rest.split_once("\n]"))
+            .expect("the default-members list")
+            .0;
+        let names: Vec<&str> = list
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix('"')?.split('"').next())
+            .filter_map(|path| path.rsplit('/').next())
+            .collect();
+        assert!(names.contains(&"fjell-cap"), "read nothing: {names:?}");
+        let bare = bare_metal_crate_names_from(&root).unwrap();
+        for n in names {
+            assert!(
+                n != "fjell-sxt-crypto" && !bare.iter().any(|b| b == n),
+                "{n} is in default-members, and a plain `cargo build` cannot build it for the host"
+            );
+        }
+    }
+
     /// Two consumers, one definition: `test-all`'s tier calls the function rather than spelling the command, and CI's `ci-check` job runs the
     /// subcommand that calls it -- with no `-p` of its own, which is what it had.
     #[test]

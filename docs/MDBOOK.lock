@@ -20,13 +20,12 @@ platform = "linux_x86_64"
 pinned   = "2026-09-16"
 
 # Known warnings under 0.5.4, recorded so a future build's output can be
-# compared against a stated baseline rather than a memory. All five are
+# compared against a stated baseline rather than a memory. All four are
 # placeholder angle brackets in page content that 0.5 reads as unclosed HTML
 # tags; none affects the rendered page, and this line does not edit content.
 #
 #   assurance/proofs/templates/proof-review-record-template.md   <target>
 #   assurance/proofs/templates/rfc-supplement-template.md        <rfc>
 #   assurance/proofs/templates/verus-target-proposal-template.md <target>, <describe>
-#   security/threat-model-v1.md                                  <n>
 [warnings]
-expected = 5
+expected = 4

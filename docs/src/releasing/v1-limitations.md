@@ -52,6 +52,7 @@ require updating the governing record first, then this page.*
 | 44 | **The status display says only what the boot established, and nothing that happens after it** — since 0.57 the text and braille presentations hold one state about the boot, *Boot status*: the store's condition, the slot in use, and **this boot's health check** as `bootctl` decided it (*not decided yet*, *passed* or *failed*; a failure is final for the boot). A boot that stops after the presentations have started says so there, a refused store included. **What it does not show:** a failure after startup has finished. The last event of every completed boot, *Boot report complete*, says this; the serial console has the later lines, and showing them on the display is planned for 0.58. It also says on every boot that the node does not verify the software it runs. **Do not rely on the display of a node older than 0.57**: it reported verified manifests, a confirmed slot B, snapshots and a recovery action on every boot, and none of them was real | Errata **E-180** (CLOSED); **RFC-0.57-007** |
 | 45 | **Several privileged operations leave no audit record when they succeed** — mapping and unmapping a device, allocating and revoking a DMA region, binding an interrupt, and rebooting the machine. Some print a `kernel:` line on the console, which is not a record. Row 11 covers refusals; this row covers what was allowed. **What a reader should expect:** the trail shows capability, lease, message and task events, and not every use of authority | Row **11**; invariant I4 of the v1.0 direction |
 | 46 | **The page mapper does not refuse a page that is both writable and executable** — no kernel or task page is mapped that way today, and that holds because each caller asks for the right permissions. The mapper checks nothing, so one wrong call would be carried out | Invariant I7 of the v1.0 direction |
+| 47 | **The SDK has no persistent store and no way to emit an audit record** — RFC-v0.14-003 promised a cookbook recipe for each (its R4 and R5). The recipes that were published called functions that never existed, and were removed in 0.57. **What a service author should expect:** a service reaches the store through `storaged`'s own protocol, and only if `storaged`'s policy names it; the kernel writes the audit trail, and a service cannot add to it | [Cookbook](../sdk/cookbook.md) |
 
 ## Accessibility and inclusion — what does not exist yet
 
@@ -1520,7 +1521,7 @@ Additional operational notes (not Gate 9 items, listed for completeness):
     naming `AlreadyMapped` distinctly from `NoMemory` where the kernel's own mapping
     step is what failed. **What E-062's eight non-printing bytes actually were:** measured
     on an instrumented kernel, the line buffer was empty at all 277 task departures across
-    24 tier logs, and no slot is ever reused (`TaskTable::remove` has no caller) — *a dead
+    24 tier logs, and no slot was reused then (`TaskTable::remove` had no caller until 0.49) — *a dead
     task's bytes in front of the next task's line*, the mechanism this entry first named,
     **has never happened**. The bytes were **`storaged`'s own diagnostic probe writes**
     (`0x90 + device id`, one per virtio slot scanned; two more probes per disk write) —

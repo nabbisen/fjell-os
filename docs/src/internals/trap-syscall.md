@@ -39,7 +39,7 @@ All scheduling happens inside `trap_dispatch`: there is no run loop in Rust that
 | `a7` | Syscall number |
 | `a0`–`a5` | Arguments |
 | `a0` (return) | Status (`0` = OK, negative = `SysError`) |
-| `a1`.. (return) | Values on success: how many is each syscall's own. `sys_ipc_recv` returns the tag in `a1`, four words in `a2`–`a5` and the sender identity in `a6` |
+| `a1`.. (return) | Values on success: how many is each syscall's own. `IpcRecv` returns the tag in `a1`, four words in `a2`–`a5` and the sender identity in `a6` (its wrappers hand on the label, not the tag) |
 
 After `ecall` dispatch, `sepc` is advanced by 4 before `sret`.
 

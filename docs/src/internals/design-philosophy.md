@@ -17,8 +17,9 @@ that must be formally reasoned about.
 There is almost no ambient authority.  A service cannot read a file, send an IPC
 message, or access a device register unless it holds a capability that
 explicitly grants that right.  The kernel records capability operations in the
-audit ring. The exception is `sys_debug_write`, which checks no capability: any
-task may write a byte to the console ([Syscall ABI](../reference/syscall-abi.md)).
+audit ring. Two calls check no capability and reach beyond the caller: any task may
+write a byte to the console, and any task may read the address of the virtio device
+region ([v1.0 direction](../identity/v1-direction.md), invariant I1).
 
 ## No ambient authority
 

@@ -12408,6 +12408,17 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Corrected by RFC-0.57-008 (F1):** a serving loop receives through `fjell_service_api::receive::Listener`. A failure is `None`, with no label, words or sender; it is said once with its error, and the loop yields. A client waiting for one answer uses `receive::answer`, which says that there was none. Both were shown on the running kernel with the endpoint taken away.
 - **Status:** **CLOSED 2026-12-30**, tracked **RFC-0.57-008**.
 
+## E-189 — `cargo check` and `cargo build` failed in a clean clone
+
+- **RFC:** none
+- **Filed:** 2026-12-30, by the architect, at the review of RFC-0.57-002 round 2b, second part.
+- **Claim:** `internals/local-development.md` gives `cargo check` and `cargo build` as the first two commands of a host build.
+- **Tree:** both exited with an error. `default-members` held `fjell-sxt-crypto`, which refuses to compile without a feature that a plain build does not pass, and `fjell-fleetd`, a service that builds for RISC-V only.
+- **Why nothing saw it:** every gate names `--workspace` or a package, so none runs the plain command. The page was read against the tree and these two commands were not run.
+- **Consequence:** the first thing a new contributor types fails, with a message about cryptography.
+- **Corrected by RFC-0.57-002:** both crates left `default-members`, and `a_plain_cargo_build_builds_for_the_host` in `fjell-tools` refuses either kind.
+- **Status:** **CLOSED 2026-12-30**, tracked **RFC-0.57-002**.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12638,3 +12649,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-186 **an RFC says a CI gate keeps the reference service inside the SDK, and there is no such gate** — `ci-sdk-purity` was never written, and two comments said it was there | RFC-0.57-010 | CLOSED |
 | E-187 **`init` said the capability broker was enforcing without reading its answer** — the line was printed after any call, and no profile required it | RFC-0.57-008 | CLOSED |
 | E-188 **a receive that failed was read as a message, or was not said** — eight services made up a message with label `0`, one a sender that is `init`; others were deaf in silence | RFC-0.57-008 | CLOSED |
+| E-189 **`cargo check` and `cargo build` failed in a clean clone** — two crates in `default-members` that a plain host build cannot build | RFC-0.57-002 | CLOSED |

@@ -199,9 +199,9 @@ fn sys_exit(tf: &mut TrapFrame) {
 //   says so (`docs/src/releasing/v1-limitations.md`).
 // * A task's partial line is **flushed when it leaves** (exit or fault), ending
 //   `[cut]`, so a dying task's last words are shown, and its slot is never left
-//   holding bytes for whoever occupies it next. (Today no slot is reused —
-//   `TaskTable::remove` has no caller — so what the flush prevents is the words
-//   being lost silently; it also removes the hazard the day slots are reused.)
+//   holding bytes for whoever occupies it next. (A destroyed
+//   task's slot is reused, `task/destroy.rs`: without the flush its words would be
+//   lost silently, or shown as the next occupant's.)
 // * An index outside the table **fails** the write; it is never folded onto
 //   another task's buffer with `%`.
 //
