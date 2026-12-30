@@ -295,7 +295,10 @@ pub extern "C" fn service_main() -> ! {
     registry.enter_enforcing();
     let keyring = init_keyring();
 
-    sys_debug_writeln("attestd: trust-provider + keyring wired; v2 signing active");
+    // ADR-0.57-002: the key is published in this project's source, so a record signed with it shows that it was not damaged, not who made it.
+    sys_debug_writeln(
+        "attestd: signs with a development key that is public (a record's signature shows it was not damaged, not who made it)",
+    );
     send_ready();
     sys_debug_writeln("attestd ready");
 
@@ -342,8 +345,19 @@ pub extern "C" fn service_main() -> ! {
                     generation,
                     read_measurement(),
                 );
+                // E-197: `GENERATED` and the line below were said whether or not a record was made; they follow from `latest`, which is `Some` only for a
+                // record that was built, signed and checked.
+                if latest.is_none() {
+                    reply(proto::ERR);
+                    sys_debug_writeln(
+                        "attestd: no record generated (it could not be built, signed or checked)",
+                    );
+                    continue;
+                }
                 reply(proto::GENERATED);
-                sys_debug_writeln("attestd: record generated (v2)");
+                sys_debug_writeln(
+                    "attestd: record generated (v2) and checked with the public development key",
+                );
                 // The digest itself, so a tier can compare it with what a consumer
                 // (`diagnosticsd`) reports it received -- two services' lines that must
                 // be equal. Only for a record that verified.

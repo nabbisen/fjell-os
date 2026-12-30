@@ -1,7 +1,8 @@
 //! recoveryd — Recovery plane service for Fjell OS M8.
 //!
-//! Provides snapshot listing, slot inspection, and capability-controlled
-//! rollback.  Manual rollback always requires confirmed_by_operator = true.
+//! **It lists nothing and rolls nothing back yet:** every request is answered with an error that names what is not available
+//! (`fjell_recoveryd::answer`). The snapshot listing, slot inspection and capability-controlled rollback it is meant to provide (manual rollback always
+//! requires confirmed_by_operator = true) are not implemented.
 #![no_std]
 #![no_main]
 mod rt;
@@ -34,7 +35,11 @@ fn reply(tag: u16, w0: usize) {
 #[unsafe(no_mangle)]
 pub extern "C" fn service_main() -> ! {
     send_ready();
-    sys_debug_writeln("M8: recoveryd started");
+    // E-197: it printed the same words `init` prints for it. What it does is said here: it answers, and every answer is an error (nothing is listed or
+    // rolled back yet).
+    sys_debug_writeln(
+        "recoveryd: ready; every request is answered with an error (nothing is recovered yet)",
+    );
     // RFC-0.57-008 F1: a receive that failed is `None` -- not label 0, words 0, sender 0.
     let mut rx = fjell_service_api::receive::Listener::new("recoveryd");
     loop {

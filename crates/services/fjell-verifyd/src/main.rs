@@ -127,7 +127,10 @@ pub extern "C" fn service_main() -> ! {
     registry.enter_enforcing();
     // Held, and read by nothing: the anchors a later verification will check against.
     let _keyring = init_keyring();
-    sys_debug_writeln("verifyd: keyring wired (dev, ReleaseVerification + AttestationSigning)");
+    // ADR-0.57-002: the anchor is a development key, published in this project's source. Nothing reads the keyring, so nothing is checked with it.
+    sys_debug_writeln(
+        "verifyd: holds development trust anchors (public keys, in this project's source); nothing reads them",
+    );
 
     send_ready();
     if !DEV_ANCHOR_PROVISIONED {

@@ -1157,9 +1157,6 @@ name = "fjell-summaryd"
 version = "0.56.0"
 dependencies = [
  "fjell-abi",
- "fjell-identity-format",
- "fjell-measure-format",
- "fjell-summary-format",
  "fjell-syscall",
 ]
 
@@ -1207,8 +1204,6 @@ name = "fjell-syncd"
 version = "0.56.0"
 dependencies = [
  "fjell-abi",
- "fjell-measure-format",
- "fjell-snapshot-format",
  "fjell-syscall",
 ]
 

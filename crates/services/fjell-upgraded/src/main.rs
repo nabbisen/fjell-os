@@ -1,6 +1,6 @@
 //! upgraded — the update service of Fjell OS.
 //!
-//! **What it does on a boot:** it asks `secure-transportd` for the update index and says whether it got one. That is all. It holds no rollback record and
+//! **What it does on a boot:** it asks `secure-transportd` to open a channel for the update index and says what came back. That is all. It never reads an index: `fetch_update_index` returns a channel id, and `secure-transportd` has no handler for the fetch (E-197: the line after a successful open said *update index fetched*). It holds no rollback record and
 //! decides nothing about a release; the anti-rollback rule is `fjell_upgrade_format::check_rollback`, held by that crate's host tests (RFC-0.57-007
 //! Amendment 2 A5).
 #![no_std]
@@ -35,7 +35,8 @@ pub extern "C" fn service_main() -> ! {
     sys_debug_writeln("upgraded: fetching update index");
     match fetch_update_index() {
         Some(_channel_id) => {
-            sys_debug_writeln("upgraded: update index fetched");
+            // Not reached today (the channel never opens). If it is, the update source answered a fetch and **no index was read from it**.
+            sys_debug_writeln("upgraded: the update source answered; no index is read from it");
         }
         None => {
             // Expected today: `perform_tls_handshake`'s release path has no

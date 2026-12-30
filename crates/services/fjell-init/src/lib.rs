@@ -4,6 +4,7 @@
 #[cfg(test)]
 extern crate std;
 
+pub mod attestation;
 pub mod boot_control;
 pub mod boot_status;
 pub mod broker;

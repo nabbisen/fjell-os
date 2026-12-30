@@ -325,11 +325,12 @@ fn emit_measurement_status(seq: u64, dropped: u64) {
 
 fn emit_attestation_status() {
     // What `attestd` answered, and nothing it did not: `GENERATED`, then `VERIFY_OK`. The reply carries no profile and no signature scheme, so
-    // none is stated here (they were literals written in this file, E-180).
+    // none is stated here (they were literals written in this file, E-180). The words are `fjell_init::attestation`'s: the check is real, and shows that
+    // the record was not damaged -- not who made it (the key is public; ADR-0.57-002, RFC-0.57-002 criterion 25).
     let n = StateNode {
         kind: StateKind::AttestationStatus,
         title: TextToken::new("Attestation status"),
-        summary: TextToken::new("attestd generated a local record and verified it"),
+        summary: TextToken::new(fjell_init::attestation::DISPLAY_SUMMARY),
         status: Status::Ok,
         facts: FixedVec::new(),
     };
@@ -800,7 +801,9 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
             [0; 4],
         );
         if r == Some(attestd_proto::GENERATED) {
-            sys_debug_writeln("M8: attestation record generated");
+            sys_debug_writeln(
+                "M8: attestation record generated and signed with the development key",
+            );
         } else {
             sys_debug_writeln("M8: attestation FAILED");
             // Non-fatal: attestd might not have measurement data yet.
@@ -808,7 +811,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
         // Verify latest.
         let vr = ipc_call(attestd_ep, attestd_proto::VERIFY_LATEST, [0; 4]);
         if vr == Some(attestd_proto::VERIFY_OK) {
-            sys_debug_writeln("M8: attestation verified");
+            sys_debug_writeln(fjell_init::attestation::CONSOLE_CHECKED);
             emit_attestation_status();
         }
     }

@@ -1,14 +1,12 @@
 //! netd — Packet and session routing service for Fjell OS.
 //!
-//! v0.4.0-alpha.1: Receives a `NetDevice` capability from cap-broker,
-//! initialises the session table, and enters an event loop handling
-//! `NET_LINK_UP` / `NET_PACKET_RX` from the driver (RFC v0.4-002).
-//!
-//! The session table and cap-broker integration land fully in v0.4.0-alpha.2.
+//! **It does nothing yet.** It says that it started and exits; it makes no session table, signals no readiness (it is not ready: it answers nothing)
+//! and receives nothing. What the event loop below was written for (a `NetDevice` capability from cap-broker, `NET_LINK_UP` / `NET_PACKET_RX` from the
+//! driver, RFC v0.4-002) is not wired.
 // SMOKE-TEST STUB (v1.0 limitation; see docs/src/releasing/v1-limitations.md):
-// this service signals readiness and exits before its main loop by design,
-// so the kernel can emit the milestone marker. The full implementation is
-// post-v1.0 roadmap work.
+// this service exits before its main loop by design, so the kernel can emit
+// the milestone marker (`TEST:V0.4-NET:PASS` is its clean exit, and says no
+// more). The full implementation is post-v1.0 roadmap work.
 //
 // RFC-0.37-002 (closes E-084): the event loop below used to live inside
 // `service_main`, after its own `sys_exit(0)` -- statically unreachable,
@@ -66,16 +64,6 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 // discloses), so even that function never runs.
 #[allow(dead_code)] // RFC-0.37-002 (closes E-082): re-derived, still true
 const CAP_OWN_EP: CapHandle = CapHandle(0);
-
-// ── IPC helpers ───────────────────────────────────────────────────────────────
-
-fn send_ready() {
-    // RFC-0.28-002: was a hand-rolled asm block; now the audited wrapper.
-    let _ = fjell_syscall::sys_ipc_send(
-        fjell_service_api::ready::SERVICE_READY_SEND_SLOT,
-        fjell_service_api::tags::SERVICE_READY,
-    );
-}
 
 // ── Session table ─────────────────────────────────────────────────────────────
 
@@ -142,11 +130,9 @@ impl SessionTable {
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
 #[unsafe(no_mangle)]
 pub extern "C" fn service_main() -> ! {
-    sys_debug_writeln("netd: starting");
-    sys_debug_writeln("netd: session table initialised");
-    send_ready();
-    sys_debug_writeln("netd ready");
-    // Smoke test: exit cleanly so kernel can emit TEST:V0.4-NET:PASS.
+    // E-197: this used to print `session table initialised` (no table is made here) and `netd ready` (it exits next, and answers nothing). It says
+    // that it started and that it does nothing yet; the kernel's `TEST:V0.4-NET:PASS` is its clean exit and says no more.
+    sys_debug_writeln("netd: started; it does nothing yet (no network service is implemented)");
     sys_exit(0);
 }
 

@@ -98,6 +98,10 @@ const REGISTER_POLL_BUDGET: u32 = 2_000;
 // after the fix would have been a stale claim about "every image... that
 // currently sends `tags::SERVICE_READY`" the moment two more started
 // doing so.
+//
+// E-197 (RFC-0.57-002 Amendment 7): **`netd` no longer sends `SERVICE_READY`** -- it exits next, so it is not ready (*ready* means it will answer a
+// request) -- and `fleetd`, which does, had not been counted. The images that send it are now ten: sample-service, verifyd, neg-test, storaged, measuredd,
+// attestd, recoveryd, diagnosticsd, secure-transportd, fleetd. The number is the same, and it is every one of them again, not ten of eleven.
 const READY_ACCEPTED_THRESHOLD: u32 = 10;
 
 /// RFC-0.28-001: relay a required service's own readiness tag to `init`
