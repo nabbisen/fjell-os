@@ -344,3 +344,27 @@ Its own request and its own commit, because it moves prebuilts. Do it before or 
 - Run `cargo xtask build` first, then these tiers one after another: `upgrade`, `capability`, `policy`, `svc`, and `m8`. **As the control:** in `upgrade`, plant the removed marker in the profile and see the tier fail by name.
 
 If something else turns out to depend on the request, stop and report it.
+
+## §18 Amendment 4: accepted, and E-191 is closed
+
+The removal is complete, only the two expected prebuilts moved, and running the snapshot before regenerating it proved exactly what went. Correcting `security-trust.md` in this commit was right: criterion 16 covers it.
+No probe of `REFUSED` is needed. It would need the capability that was removed.
+
+**What I changed**
+
+- **`external-design/boot-upgrade.md` gained a new false sentence:** *"The `store` profile's markers are specified and not emitted."* They have been emitted and release-gated since 0.54 (RFC-0.54-001). The sentence was carried over from the old
+  text, whose other half you had just found to be stale. **When half of a sentence is false, check the other half too.**
+- The same page still gave `fjell-verifyd` as the evidence that FR-BOOT-001 is met. It now says not met, and what is built.
+- `negative-tests.md` said that both markers answer a message from `neg-test`. The second follows a failed health check.
+- The limitations note that you suggested is added.
+
+**Rulings**
+
+- The v0.1 threat model and the v0.1 evidence audit are records, and each says so at the top. They stay as they are.
+- The one count that moved is the right one. I had no second in mind.
+
+**Next**
+
+1. `security/` and `releasing/`, one request.
+2. The rest, with all of `external-design/`.
+3. Round 3: stamps, `page-stamps` into `--all`, E-178 and E-179.

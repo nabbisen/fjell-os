@@ -52,7 +52,7 @@ tests and by no service. It writes nothing. This section called the intended beh
 
 | Requirement | Design response | As-built evidence |
 |---|---|---|
-| FR-BOOT-001 Verifiable boot | Kernel + initial services + config integrity checked | `fjell-verifyd`, measurement chain |
+| FR-BOOT-001 Verifiable boot | Kernel + initial services + config integrity checked | **Not met.** Built: the kernel measures the service images it starts (the measurement chain). Nothing on a node checks a signature or refuses an image (E-191), and the kernel and the configuration are not measured |
 | FR-BOOT-002 Minimal initial services | Explicit ordered bring-up of the minimal set | boot spawn order, `fjell-init` |
 | FR-BOOT-003 Atomic upgrade | A/B slots; stage → verify → switch; rollback | **Not met** (E-178). Built: the boot-control block and its rules (`fjell-bootctl`), and the anti-rollback rule |
 | NFR-REL-003 Update resilience | Power loss / verify failure cannot brick: unconfirmed slot is not booted | **Not met**, there being no update. Built: a boot-control write survives a power cut |
@@ -78,15 +78,14 @@ refused. The measurement chain (`fjell-measuredd`) and attestation
 - **No real-hardware boot.** The validated profile is QEMU `virt`; the
   VisionFive 2 profile is provisional (requirements limitation item 1, errata
   E-004).
-- **Secure-boot CA design is out of MVP scope** (requirements §7.3). v1.0 has
-  signed-bundle verification but not a commercial-grade certificate authority
-  lifecycle.
+- **Secure-boot CA design is out of MVP scope** (requirements §7.3). The host tools
+  sign and check a release archive, a node checks no signature, and there is no
+  certificate authority.
 - **The upgrade path's negative tests are two, and none is about a signature.**
   `NEG:UPGRADE:ACTIVE_SLOT_WRITE_REJECTED` and `NEG:UPGRADE:HEALTH_FAILURE_NOT_CONFIRMED`
   are emitted at run time and release-gated (`bootctl` refuses; it does not verify
   anything). The two that rested on `verifyd`'s `VERIFY` were removed in 0.57
-  (E-191): no service verifies a signature, so no tier can show one refused. The
-  `store` profile's markers are specified and not emitted.
+  (E-191): no service verifies a signature, so no tier can show one refused.
 
 ## 6. Related subsystems
 

@@ -131,8 +131,8 @@ for and the slot answered about is the running candidate.
 
 **Enforcement status:** the two markers below are emitted and asserted by the `upgrade` profile
 (`tests/qemu/profiles/upgrade.toml`). **They do not exercise an update.** No node can be updated: nothing writes a second system image and
-no slot has an image (row 42 of [v1.0 Known Limitations](../releasing/v1-limitations.md)). Each marker is a refusal by `bootctl` of one
-message that `neg-test` sends it, and the description says which.
+no slot has an image (row 42 of [v1.0 Known Limitations](../releasing/v1-limitations.md)). Each marker is a refusal by `bootctl`:
+the first of a request that `neg-test` sends it, the second to confirm a slot whose health check the profile makes fail.
 
 **There is no marker for a signature, and none for a release with none.** `NEG:UPGRADE:UNSIGNED_RELEASE_REJECTED` and
 `NEG:UPGRADE:INVALID_SIGNATURE_REJECTED` rested on `verifyd`'s `VERIFY`, which compared 8 bytes of a 32-byte signature with zeros in

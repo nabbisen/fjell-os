@@ -1339,6 +1339,11 @@ Additional operational notes (not Gate 9 items, listed for completeness):
   > rejects what the paragraph above says nothing could. No tier is outside
   > release gating.
 
+  > **Amended at 0.57 (E-191):** `upgrade` has two markers, both `bootctl`'s. The two
+  > that rested on `verifyd`'s `VERIFY` are removed with it, because it refused every
+  > signature, genuine ones included. No tier shows that a bad signature is recognised
+  > on a node.
+
 - **The measurement chain is fed placeholder literals on every boot, because
   nothing measures anything** (Erratum **E-086**, ~~ACCEPTED 2026-10-19,
   unscheduled~~ **CLOSED 2026-10-24** by **RFC-0.38-001**, with survivors in

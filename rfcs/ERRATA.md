@@ -12446,8 +12446,9 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Corrected so far:** `internals/negative-tests.md` and the keyring page say it.
 - **Decided by the project owner, 2026-12-30:** the request and its two markers are removed in 0.57. They come back when the node verifies what it runs
   (step 3 of the forward plan), with a genuine signature that is accepted as their control.
-- **To close:** RFC-0.57-002 criterion 16.
-- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+- **Closed by:** RFC-0.57-002 criterion 16 (`7a34473`): the request, its tags, the two markers and `neg-test`'s capability to `verifyd` are gone, and `verifyd`
+  says on every boot that it verifies nothing. Pages that are records of v0.1 still say what was said then, under their status lines.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
 ## E-192 — a keyring snapshot taken after an eviction could not be applied
 
@@ -12693,5 +12694,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-188 **a receive that failed was read as a message, or was not said** — eight services made up a message with label `0`, one a sender that is `init`; others were deaf in silence | RFC-0.57-008 | CLOSED |
 | E-189 **`cargo check` and `cargo build` failed in a clean clone** — two crates in `default-members` that a plain host build cannot build | RFC-0.57-002 | CLOSED |
 | E-190 **the ABI snapshot does not see what a crate re-exports, and the SDK is made of re-exports** — one removed from `fjell-sdk` is refused by nothing | RFC-0.57-002 | CLOSED |
-| E-191 **`verifyd` refuses every signature, and two release-gated tests pass because of it** — a genuine signature is cut to 8 bytes before the compare, so a refusal shows nothing about the signature | RFC-0.57-002 | OPEN |
+| E-191 **`verifyd` refuses every signature, and two release-gated tests pass because of it** — a genuine signature is cut to 8 bytes before the compare, so a refusal shows nothing about the signature | RFC-0.57-002 | CLOSED |
 | E-192 **a keyring snapshot taken after an eviction could not be applied** — listed in slot order, refused as an epoch that goes back | RFC-0.57-002 | CLOSED |

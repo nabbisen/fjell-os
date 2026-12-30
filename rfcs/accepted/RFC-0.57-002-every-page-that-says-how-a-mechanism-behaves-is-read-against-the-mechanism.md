@@ -218,7 +218,7 @@ It re-exports them as *Provisional*, and the examples are written against `fjell
 15. Removing or renaming a re-export of `fjell-sdk` makes `abi-snapshot --verify` RED, naming the module and the item.
 
 **Added at the review of `architecture/`, 2026-12-30:** two defects found by reading. A keyring snapshot could not be applied after an eviction (**E-192**, corrected).
-`verifyd` refuses every signature, so two of the `upgrade` tier's markers prove less than they say (**E-191**, open).
+`verifyd` refuses every signature, so two of the `upgrade` tier's markers prove less than they say (**E-191**, closed by Amendment 4).
 
 ## Amendment 4 — 2026-12-30, by the architect, on the project owner's decision
 
