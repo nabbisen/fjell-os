@@ -11,12 +11,9 @@
 
 use fjell_abi::service::ImageId;
 
-// ── Service image base VA (must match service linker scripts) ─────────────────
-pub const SERVICE_BASE_VA: usize = 0x0004_0000;
-/// Stack top — FIXED in the service linker script at `0x80000 + 64K = 0x90000`.
-/// The stack start address is pinned regardless of binary size so the kernel
-/// always knows where to map the stack page.
-pub const SERVICE_STACK_TOP: usize = 0x0009_0000;
+// ── Service image base VA and stack top ───────────────────────────────────────
+// Defined in `fjell_abi::service`, where a host test holds them equal to every service's `link.ld` (E-197); re-exported so this crate's paths are unchanged.
+pub use fjell_abi::service::{SERVICE_BASE_VA, SERVICE_STACK_TOP};
 
 // ── Embedded flat binaries ────────────────────────────────────────────────────
 // Flat binaries are pre-built from the service crates and committed to

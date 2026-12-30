@@ -108,8 +108,10 @@ fn lease_from_reply(label: u16, words: [usize; 4]) -> Option<fjell_abi::lease::L
     }
 }
 
-// ── RAM_BASE (must match kernel platform constant) ────────────────────────────
-const RAM_BASE: usize = 0x8000_0000;
+// ── RAM_BASE ───────────────────────────────────────────────────────────────────
+// The first address that is not a user's: taken from the crate that owns it, not written again here. The kernel asserts at compile time that
+// `fjell_user_ptr::USER_ADDR_MAX` equals its `RAM_BASE` (E-197: this was a second copy, "must match" in a comment).
+const RAM_BASE: usize = fjell_user_ptr::USER_ADDR_MAX;
 
 // ── Helper: test that a condition is true and emit a marker ───────────────────
 

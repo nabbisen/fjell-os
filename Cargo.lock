@@ -825,6 +825,7 @@ dependencies = [
  "fjell-cap-broker",
  "fjell-service-api",
  "fjell-syscall",
+ "fjell-user-ptr",
 ]
 
 [[package]]

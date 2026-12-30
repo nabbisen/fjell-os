@@ -17,9 +17,3 @@ fjell-syscall      = { path = "../../fjell-syscall" }
 fjell-cap          = { path = "../../fjell-cap" }
 fjell-net-format   = { path = "../../formats/fjell-net-format" }
 fjell-service-api  = { path = "../../fjell-service-api" }
-
-[features]
-default = []
-# WARNING: enables simulated TLS handshake for development use ONLY.
-# Release builds MUST NOT enable this feature (RFC-v0.7.3-001).
-simulated-transport = []

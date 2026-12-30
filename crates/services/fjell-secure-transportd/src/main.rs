@@ -1,13 +1,11 @@
-//! secure-transportd — Authenticated control-plane channel service.
+//! secure-transportd -- the channel service for `upgraded` (RFC v0.4-003). **No channel opens: the handshake is not implemented and answers
+//! `HandshakeFailed` to every request** ("fails closed").
 //!
-//! v0.4.0-alpha.1: Receives a `Session` cap from `netd` via cap-broker,
-//! initialises the channel table, and enters an IPC loop handling
-//! `SXT_OPEN_CHANNEL` / `SXT_CLOSE` requests from `upgraded` — its one
-//! served peer (RFC v0.4-003 §5.2).
-//!
-//! TLS 1.3 handshake using `fjell-sxt-crypto` primitives is wired in this
-//! iteration; full certificate verification against the pinned trust anchor
-//! lands in v0.4.0-alpha.2.
+//! It receives `SXT_OPEN_CHANNEL` / `SXT_CLOSE` from `upgraded` -- its one served peer (RFC v0.4-003 §5.2) -- makes a channel-table entry for an open, asks
+//! `perform_tls_handshake`, and on its failure closes the entry again and answers `Faulted`. There is no TLS in it: the crate does not depend on
+//! `fjell-sxt-crypto`, and the certificate check against a pinned anchor (RFC-v0.7.3-001) is not written. (E-197: this header said the handshake with
+//! `fjell-sxt-crypto` was wired. A simulated handshake behind a `simulated-transport` feature was removed with it: the feature named a crate that is not a
+//! dependency, so it could not be built, and no gate ever built it.)
 // RFC-0.35-001 (closes E-072, E-070): this service does **not** exit early —
 // it signals readiness and enters its IPC loop, same as every other
 // service, and (since this line installed the capability the kernel never
@@ -31,15 +29,6 @@ mod rt;
 
 use fjell_cap::CapHandle;
 use fjell_net_format::ChannelKind;
-// RFC-0.37-002 (closes E-082): only the `simulated-transport` dev build's
-// `perform_tls_handshake` uses this; moved behind the same `cfg` that gates
-// that function instead of a crate-level `#[allow(unused_imports)]`, so the
-// release build needs no allow for this import at all. Found in passing:
-// `SxtError as TlsSxtError` and `TlsState` were unused even with the
-// feature on (`perform_tls_handshake`'s own errors map to this crate's own
-// `SxtError`, not the crypto crate's); dropped rather than allowed.
-#[cfg(feature = "simulated-transport")]
-use fjell_sxt_crypto::tls_state::TlsHandshakeState;
 use fjell_syscall::{sys_debug_writeln, sys_exit};
 
 use channel::{ChannelState, ChannelTable, SxtError, SxtTag};
@@ -91,28 +80,8 @@ fn send_tag(ep: CapHandle, tag: u16, w0: usize) {
 
 // ── TLS handshake (RFC-v0.7.3-001) ───────────────────────────────────────────
 //
-// In release builds (default features): the simulated path is ABSENT.
-// Real certificate verification against a keyring anchor is the only path.
-//
-// In development builds (feature = "simulated-transport"): the old simulated
-// state-machine path is still available for off-device testing.
+// There is one path, and it fails: nothing simulates trust.
 
-#[cfg(feature = "simulated-transport")]
-fn perform_tls_handshake(_channel_id: u32, _server_name: &[u8; 64]) -> Result<u32, SxtError> {
-    // DEVELOPMENT PATH ONLY — do not enable in release builds.
-    let mut hs = TlsHandshakeState::new();
-    hs.start().map_err(|_| SxtError::HandshakeFailed)?;
-    hs.on_server_hello()
-        .map_err(|_| SxtError::HandshakeFailed)?;
-    hs.on_certificate().map_err(|_| SxtError::HandshakeFailed)?;
-    hs.on_cert_verify_pass(0)
-        .map_err(|_| SxtError::CertVerifyFailed)?;
-    hs.on_finished().map_err(|_| SxtError::HandshakeFailed)?;
-    hs.enter_app_data().map_err(|_| SxtError::HandshakeFailed)?;
-    Ok(hs.anchor_epoch)
-}
-
-#[cfg(not(feature = "simulated-transport"))]
 fn perform_tls_handshake(_channel_id: u32, _server_name: &[u8; 64]) -> Result<u32, SxtError> {
     // Release path: real peer certificate verification.
     // The keyring's ReleaseVerification anchor is used to verify the server cert.

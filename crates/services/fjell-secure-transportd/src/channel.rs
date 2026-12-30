@@ -61,8 +61,7 @@ impl SxtTag {
 /// RFC v0.4-003 §7.3 error codes.
 ///
 /// RFC-0.37-002 (closes E-082): of these eleven, only `Internal` and
-/// `HandshakeFailed` are returned in the default build today
-/// (`CertVerifyFailed` only from the `simulated-transport`-gated dev path).
+/// `HandshakeFailed` are returned today.
 /// The rest are the full §7.3 code set, declared ahead of the paths that
 /// will return them. One enum-level allow rather than nine per-variant
 /// ones; re-derived, not inherited from the crate-level blanket this line

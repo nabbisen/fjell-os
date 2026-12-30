@@ -1,5 +1,15 @@
 //! Service-layer ABI types shared between kernel and user space.
 
+/// Where a service image is loaded, and linked: the `BASE_ADDRESS` of every service's and driver's `link.ld`. **Held equal to them by a host test**
+/// (`tests/service_linker_scripts.rs`, E-197): the kernel maps the flat binary at this address and starts it there, and a script that disagreed would link
+/// every absolute address in the image to a place the kernel does not put it. It was a constant in the kernel's `task/image.rs`, "must match" in a comment,
+/// where no host test can reach it (the kernel crate does not build as a test).
+pub const SERVICE_BASE_VA: usize = 0x0004_0000;
+
+/// Top of a service's stack: `__stack_top` of every `link.ld` (`0x80000` + 64K). The stack's position is fixed whatever the size of the binary, so the
+/// kernel can map it without reading the image. Held equal to the scripts by the same host test.
+pub const SERVICE_STACK_TOP: usize = 0x0009_0000;
+
 /// Packed image identifier used with `TaskSpawn`.
 ///
 /// The kernel maintains a static table of embedded service images; this ID

@@ -54,7 +54,7 @@ channels, and per-proxy authority scope.
 
 *As built:* none of the signing, sequence numbers or replay prevention exists. `secure-transportd`
 serves one peer, `upgraded`; its release handshake always answers `HandshakeFailed` ("fails closed"), so
-no channel opens. A simulated handshake sits behind a feature (`simulated-transport`) that nothing enables, and the service does not list `fjell-sxt-crypto` as a dependency. The
+no channel opens. There is no simulated handshake either: one used to sit behind a feature (`simulated-transport`) that could not be built, and it was removed (E-197); the service does not list `fjell-sxt-crypto` as a dependency. The
 semantic stream between `semantic-stream` and a presentation is an IPC endpoint gated by capabilities,
 and the one authority check it makes is on a dispatched action: the rights come from a table keyed by
 the kernel-attested sender, and a sender not in the table gets none.

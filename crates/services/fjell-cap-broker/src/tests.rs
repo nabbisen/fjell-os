@@ -48,14 +48,7 @@ fn any_resource_denied_for_all_requesters() {
     for id in 0u16..=40 {
         assert_eq!(
             evaluate(ImageId(id), ResourceClass::Any, ALL),
-            if id == ImageId::CAP_BROKER.0 {
-                PolicyResult::Granted {
-                    rights: ALL,
-                    object: None,
-                }
-            } else {
-                PolicyResult::Denied
-            },
+            PolicyResult::Denied,
             "requester {id}"
         );
     }
@@ -140,11 +133,28 @@ fn partial_rights_request_is_not_widened() {
 }
 
 #[test]
-fn cap_broker_self_query() {
-    assert!(matches!(
-        evaluate(ImageId::CAP_BROKER, ResourceClass::Any, ALL),
-        PolicyResult::Granted { .. }
-    ));
+fn the_broker_is_refused_like_any_image_with_no_rule() {
+    // E-197: the evaluator used to grant the broker whatever it asked for before it read a rule. No rule names it, so on every class there is it gets what
+    // an image with no rule gets: nothing.
+    assert!(
+        POLICY
+            .iter()
+            .all(|r| !r.requester.matches(ImageId::CAP_BROKER) || r.kind == PolicyKind::Deny),
+        "a rule would grant the broker something, and this test would not be about the shortcut"
+    );
+    for class in 0u32..=10 {
+        let class = ResourceClass::from_u32(class);
+        assert_eq!(
+            evaluate(ImageId::CAP_BROKER, class, ALL),
+            PolicyResult::Denied,
+            "{class:?}"
+        );
+        assert_eq!(
+            decide(ImageId::CAP_BROKER, class, ALL),
+            Decision::Refuse(Refusal::Policy),
+            "{class:?}"
+        );
+    }
 }
 
 #[test]
@@ -234,7 +244,7 @@ fn diagnosticsd_may_be_granted_diagbundle_and_no_other_image_may() {
         PolicyResult::Granted { object: None, .. }
     ));
     for id in 0u16..=40 {
-        if id == ImageId::DIAGNOSTICSD.0 || id == ImageId::CAP_BROKER.0 {
+        if id == ImageId::DIAGNOSTICSD.0 {
             continue;
         }
         assert_eq!(

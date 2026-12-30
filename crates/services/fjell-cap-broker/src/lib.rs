@@ -434,14 +434,8 @@ pub fn evaluate_in(
     resource: ResourceClass,
     requested: CapRights,
 ) -> PolicyResult {
-    // cap-broker itself always succeeds self-queries.
-    if requester == ImageId::CAP_BROKER {
-        return PolicyResult::Granted {
-            rights: CapRights(requested.0 & CapRights::ALL_NON_META.0),
-            object: None,
-        };
-    }
-
+    // The broker is a requester like any other image (E-197): it is granted what a rule gives it, and no rule names it. Until this line was removed,
+    // the evaluator granted it whatever it asked for **before it read any rule** -- a grant the table did not contain.
     // Phase 1: explicit deny.
     for rule in rules {
         if rule.kind == PolicyKind::Deny
