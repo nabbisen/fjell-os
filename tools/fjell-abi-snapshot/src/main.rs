@@ -23,6 +23,20 @@
 //! This catches 95% of stability-relevant changes with zero nightly
 //! dependency.
 //!
+//! ## A `pub use` is an item (RFC-0.57-002 criterion 15, E-190)
+//!
+//! Each name a `pub use` makes visible is one item of kind `use`: its **name** is what a
+//! consumer writes (the `as` name where there is one), its **module** is where the statement
+//! is, and its hash covers the **path it comes from**. So removing a name from a braced list,
+//! renaming one with `as`, or pointing it elsewhere is a removed or changed item, named by
+//! `--verify`; the order and layout of a list are not part of it. A glob is recorded as a
+//! glob (`a::b::*`), `as _` as `a::b as _`. `pub(crate) use` and a `use` under
+//! `#[cfg(test)]` are not surface. **A form this tool cannot read is not skipped: `--generate`
+//! and `--verify` refuse and name it.** What a re-export *points at* is held where that item
+//! is defined, if that crate is one of the eight: an item of `fjell-ipc` or
+//! `fjell-semantic-format`, which `fjell-sdk` also re-exports, is held by its name and path
+//! here and by no signature anywhere.
+//!
 //! ## What an item's hash covers (RFC-0.33-004 D5, RFC-0.34-003 D3 / §C)
 //!
 //! A `fn`, `const` or `type` is hashed by its whole declaration. An `enum`, a braced
@@ -83,7 +97,7 @@ struct AbiItem {
     // named `module` holding a type name would be exactly the "name that
     // lies" pattern this whole line exists to correct.
     impl_type: String,
-    kind: String, // fn | struct | enum | trait | const | type
+    kind: String, // fn | struct | enum | trait | const | type | use (a `pub use`: `name` is what a consumer writes)
     name: String,
     sig_hash: String, // SHA-256 (64 hex chars) of the normalised signature, with its members and ABI attributes
     /// RFC-0.33-004 D5 / RFC-0.34-003 D3: for a braced `enum`, `struct` or `trait`, its
@@ -124,7 +138,11 @@ fn main() -> ExitCode {
 /// exists so that when a hash changes, *what* changed can be named by diffing two dumps
 /// (the snapshot itself stores only the hash). (`--dump-enums` is the earlier name.)
 fn dump_members() -> ExitCode {
-    for it in scan_all().iter().filter(|i| !i.members.is_empty()) {
+    let scan = scan_all();
+    for p in &scan.problems {
+        eprintln!("fjell-abi-snapshot: cannot read: {p}");
+    }
+    for it in scan.items.iter().filter(|i| !i.members.is_empty()) {
         let module = if it.module.is_empty() {
             String::new()
         } else {
@@ -141,7 +159,11 @@ fn dump_members() -> ExitCode {
 // ── Generate ─────────────────────────────────────────────────────────────────
 
 fn generate(out_path: &str) -> ExitCode {
-    let items = scan_all();
+    let scan = scan_all();
+    if refuse_unread(&scan) {
+        return ExitCode::FAILURE;
+    }
+    let items = scan.items;
     match write_snapshot(&items, out_path) {
         Ok(n) => {
             println!("fjell-abi-snapshot: wrote {} items to {}", n, out_path);
@@ -152,6 +174,22 @@ fn generate(out_path: &str) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// A surface that is partly unread must not be recorded or compared: it would read as a
+/// surface that shrank. True (and printed) when the scan could not read something.
+fn refuse_unread(scan: &Scan) -> bool {
+    if scan.problems.is_empty() {
+        return false;
+    }
+    eprintln!(
+        "fjell-abi-snapshot: {} form(s) this tool cannot read, so the surface is not known:",
+        scan.problems.len()
+    );
+    for p in &scan.problems {
+        eprintln!("  ! {p}");
+    }
+    true
 }
 
 fn write_snapshot(items: &[AbiItem], path: &str) -> io::Result<usize> {
@@ -221,7 +259,12 @@ fn verify(snapshot_path: &str) -> ExitCode {
     }
     let baseline = loaded.items;
 
-    let current = scan_all();
+    let scan = scan_all();
+    if refuse_unread(&scan) {
+        println!("Result: FAIL");
+        return ExitCode::from(1);
+    }
+    let current = scan.items;
 
     // RFC-0.24-003 R1: `module` joins the identity key, and either map
     // containing a duplicate key fails the gate outright — the important
@@ -504,8 +547,17 @@ fn extract_json_usize(json: &str, key: &str) -> Option<usize> {
 // scanned; a file reached only through an inline `mod name { … }` block is
 // scanned with that block's name correctly qualifying its items' `module`.
 
-fn scan_all() -> Vec<AbiItem> {
+/// What a scan found: the items, and what it could not read. A form it cannot read is a
+/// **problem**, and `--generate` and `--verify` refuse on one (RFC-0.57-002 criterion 15):
+/// a surface that is partly unread would read as a surface that shrank, or never grew.
+struct Scan {
+    items: Vec<AbiItem>,
+    problems: Vec<String>,
+}
+
+fn scan_all() -> Scan {
     let mut items = Vec::new();
+    let mut problems = Vec::new();
     for (crate_name, src_dir) in STABLE_CRATES {
         // RFC-0.34-003 D8: read from the crate's own manifest, so it cannot rot the way a
         // hand-kept list of "crates that matter" would.
@@ -513,19 +565,33 @@ fn scan_all() -> Vec<AbiItem> {
         let published = fs::read_to_string(&manifest)
             .map(|t| crate_is_published(&t))
             .unwrap_or(false);
-        scan_crate(Path::new(src_dir), crate_name, published, &mut items);
+        scan_crate(
+            Path::new(src_dir),
+            crate_name,
+            published,
+            &mut items,
+            &mut problems,
+        );
     }
     items.sort();
-    items
+    Scan { items, problems }
 }
 
 /// Scan one stable crate starting at `src_dir/lib.rs`.
-fn scan_crate(src_dir: &Path, crate_name: &str, published: bool, items: &mut Vec<AbiItem>) {
+fn scan_crate(
+    src_dir: &Path,
+    crate_name: &str,
+    published: bool,
+    items: &mut Vec<AbiItem>,
+    problems: &mut Vec<String>,
+) {
     let lib_path = src_dir.join("lib.rs");
     let Ok(content) = fs::read_to_string(&lib_path) else {
         return;
     };
-    scan_module_tree(&content, src_dir, crate_name, published, "", items);
+    scan_module_tree(
+        &content, src_dir, crate_name, published, "", items, problems,
+    );
 }
 
 /// Scan one file's content (`scan_content_into`), then follow every
@@ -540,6 +606,7 @@ fn scan_module_tree(
     published: bool,
     prefix: &str,
     items: &mut Vec<AbiItem>,
+    problems: &mut Vec<String>,
 ) {
     let mut file_mods = Vec::new();
     scan_content_into(
@@ -549,6 +616,7 @@ fn scan_module_tree(
         prefix,
         "",
         items,
+        problems,
         &mut file_mods,
     );
     for (mod_prefix, name) in file_mods {
@@ -573,6 +641,7 @@ fn scan_module_tree(
                     published,
                     &child_prefix,
                     items,
+                    problems,
                 );
             }
         }
@@ -595,6 +664,7 @@ fn scan_content_into(
     module: &str,
     impl_type: &str,
     items: &mut Vec<AbiItem>,
+    problems: &mut Vec<String>,
     file_mods: &mut Vec<(String, String)>,
 ) {
     let stripped = strip_for_module_tracking(content);
@@ -627,6 +697,7 @@ fn scan_content_into(
                     &child_prefix,
                     "",
                     items,
+                    problems,
                     file_mods,
                 );
             }
@@ -642,7 +713,7 @@ fn scan_content_into(
             let (body, end_line) = extract_braced_body(&lines, &stripped_lines, i);
             if !prev_line_was_cfg_test {
                 scan_content_into(
-                    &body, crate_name, published, module, &self_type, items, file_mods,
+                    &body, crate_name, published, module, &self_type, items, problems, file_mods,
                 );
             }
             prev_line_was_cfg_test = false;
@@ -661,7 +732,48 @@ fn scan_content_into(
             continue;
         }
 
+        let gated_out = prev_line_was_cfg_test;
         prev_line_was_cfg_test = false;
+
+        // RFC-0.57-002 criterion 15 (E-190): `pub use` is part of a crate's surface, and in
+        // `fjell-sdk` it is nearly all of it. Read from the comment-stripped text, so a `pub use`
+        // inside a block comment is not one.
+        let use_rest = clean
+            .strip_prefix("pub")
+            .filter(|r| r.starts_with(char::is_whitespace))
+            .map(str::trim_start)
+            .and_then(|r| r.strip_prefix("use"))
+            .filter(|r| r.starts_with(char::is_whitespace))
+            .map(str::trim_start);
+        if let Some(rest) = use_rest {
+            let (text, last) = join_use_statement(&stripped_lines, i, rest);
+            i = last + 1;
+            if gated_out {
+                continue;
+            }
+            match text.map(|t| parse_use(&t)) {
+                Some(Ok(leaves)) => {
+                    for leaf in leaves {
+                        items.push(AbiItem {
+                            crate_name: crate_name.to_string(),
+                            module: module.to_string(),
+                            impl_type: impl_type.to_string(),
+                            kind: "use".to_string(),
+                            sig_hash: simple_hash(&format!("use {}", leaf.path)),
+                            name: leaf.name,
+                            members: Vec::new(),
+                        });
+                    }
+                }
+                Some(Err(why)) => problems.push(format!(
+                    "{crate_name}::{module}: a `pub use` that this tool cannot read ({why}): `pub use {rest}`"
+                )),
+                None => problems.push(format!(
+                    "{crate_name}::{module}: a `pub use` with no `;` before the end of the file: `pub use {rest}`"
+                )),
+            }
+            continue;
+        }
 
         let Some(after_pub) = trimmed.strip_prefix("pub ") else {
             i += 1;
@@ -789,9 +901,209 @@ fn scan_content_as(content: &str, crate_name: &str, module: &str, published: boo
         module,
         "",
         &mut items,
+        &mut Vec::new(),
         &mut file_mods,
     );
     items
+}
+
+/// Test-only: the problems a scan of `content` reports (what it could not read).
+#[cfg(test)]
+fn scan_problems(content: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    scan_content_into(
+        content,
+        "c",
+        false,
+        "m",
+        "",
+        &mut Vec::new(),
+        &mut problems,
+        &mut Vec::new(),
+    );
+    problems
+}
+
+/// One name a `pub use` makes visible: `name` is what a consumer writes, `path` is where it
+/// comes from.
+#[derive(Debug, PartialEq, Eq)]
+struct UseLeaf {
+    path: String,
+    name: String,
+}
+
+/// The text of a `pub use` statement, from the first line (`first_rest` is what follows
+/// `pub use ` on it) to the `;`, on the comment-stripped lines. Returns `None` for the text
+/// when no `;` closes it, and the index of the last line read.
+fn join_use_statement(
+    stripped: &[&str],
+    start: usize,
+    first_rest: &str,
+) -> (Option<String>, usize) {
+    let mut text = String::new();
+    let mut line = first_rest.to_string();
+    let mut i = start;
+    loop {
+        if let Some(end) = line.find(';') {
+            text.push_str(&line[..end]);
+            return (Some(text), i);
+        }
+        text.push_str(&line);
+        text.push(' ');
+        i += 1;
+        match stripped.get(i) {
+            Some(next) => line = next.trim().to_string(),
+            None => return (None, stripped.len().saturating_sub(1)),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum UseTok {
+    Ident(String),
+    PathSep,
+    Open,
+    Close,
+    Comma,
+    Star,
+}
+
+fn tokenize_use(text: &str) -> Result<Vec<UseTok>, String> {
+    let mut toks = Vec::new();
+    let cs: Vec<char> = text.chars().collect();
+    let mut i = 0;
+    while i < cs.len() {
+        let c = cs[i];
+        if c.is_whitespace() {
+            i += 1;
+        } else if c == ':' && cs.get(i + 1) == Some(&':') {
+            toks.push(UseTok::PathSep);
+            i += 2;
+        } else if c == '{' {
+            toks.push(UseTok::Open);
+            i += 1;
+        } else if c == '}' {
+            toks.push(UseTok::Close);
+            i += 1;
+        } else if c == ',' {
+            toks.push(UseTok::Comma);
+            i += 1;
+        } else if c == '*' {
+            toks.push(UseTok::Star);
+            i += 1;
+        } else if c.is_alphanumeric() || c == '_' {
+            let mut id = String::new();
+            while i < cs.len() && (cs[i].is_alphanumeric() || cs[i] == '_') {
+                id.push(cs[i]);
+                i += 1;
+            }
+            toks.push(UseTok::Ident(id));
+        } else {
+            return Err(format!("unexpected `{c}`"));
+        }
+    }
+    Ok(toks)
+}
+
+/// Read a `use` tree (the text between `pub use ` and `;`) into the names it makes visible.
+/// Reads a path, `as` (including `as _`), a braced list (nested, trailing comma, `self`), a
+/// glob, and a leading `::`. **Anything else is an `Err`, not skipped.**
+fn parse_use(text: &str) -> Result<Vec<UseLeaf>, String> {
+    let toks = tokenize_use(text)?;
+    let mut pos = 0;
+    if toks.get(pos) == Some(&UseTok::PathSep) {
+        pos += 1;
+    }
+    let leaves = parse_use_tree(&toks, &mut pos, &[])?;
+    if pos != toks.len() {
+        return Err("text after the end of the path".to_string());
+    }
+    Ok(leaves)
+}
+
+fn parse_use_tree(
+    toks: &[UseTok],
+    pos: &mut usize,
+    prefix: &[String],
+) -> Result<Vec<UseLeaf>, String> {
+    let mut path: Vec<String> = prefix.to_vec();
+    loop {
+        match toks.get(*pos) {
+            Some(UseTok::Star) => {
+                *pos += 1;
+                if path.is_empty() {
+                    return Err("a glob with no path".to_string());
+                }
+                let full = format!("{}::*", path.join("::"));
+                return Ok(vec![UseLeaf {
+                    path: full.clone(),
+                    name: full,
+                }]);
+            }
+            Some(UseTok::Open) => {
+                *pos += 1;
+                let mut leaves = Vec::new();
+                loop {
+                    match toks.get(*pos) {
+                        Some(UseTok::Close) => {
+                            *pos += 1;
+                            return Ok(leaves);
+                        }
+                        Some(_) => {
+                            leaves.extend(parse_use_tree(toks, pos, &path)?);
+                            match toks.get(*pos) {
+                                Some(UseTok::Comma) => *pos += 1,
+                                Some(UseTok::Close) => {}
+                                _ => return Err("a list that is not closed".to_string()),
+                            }
+                        }
+                        None => return Err("a list that is not closed".to_string()),
+                    }
+                }
+            }
+            Some(UseTok::Ident(id)) => {
+                *pos += 1;
+                if id == "as" {
+                    return Err("`as` where a name was expected".to_string());
+                }
+                let last = id.clone();
+                // `{self, ..}`: the prefix itself, under its own last segment.
+                let only_self = last == "self" && path.len() == prefix.len() && !prefix.is_empty();
+                if !only_self {
+                    path.push(last.clone());
+                }
+                match toks.get(*pos) {
+                    Some(UseTok::PathSep) => {
+                        if only_self {
+                            return Err("`self` followed by a path".to_string());
+                        }
+                        *pos += 1;
+                    }
+                    Some(UseTok::Ident(kw)) if kw == "as" => {
+                        *pos += 1;
+                        let Some(UseTok::Ident(new)) = toks.get(*pos) else {
+                            return Err("`as` with no name after it".to_string());
+                        };
+                        *pos += 1;
+                        let full = path.join("::");
+                        let name = if new == "_" {
+                            format!("{full} as _")
+                        } else {
+                            new.clone()
+                        };
+                        return Ok(vec![UseLeaf { path: full, name }]);
+                    }
+                    Some(UseTok::Comma) | Some(UseTok::Close) | None => {
+                        let full = path.join("::");
+                        let name = path.last().cloned().unwrap_or_default();
+                        return Ok(vec![UseLeaf { path: full, name }]);
+                    }
+                    Some(_) => return Err("an unexpected token after a name".to_string()),
+                }
+            }
+            _ => return Err("a path that does not continue".to_string()),
+        }
+    }
 }
 
 /// Strip `fn`-declaration modifier keywords (`const`, `async`, `unsafe`,
@@ -1567,7 +1879,7 @@ mod tests {
         // scan_all uses relative paths; if run from within target/ (as the
         // test binary is), the crates/ tree is not visible. Accept either
         // a non-trivial count (workspace root) or zero (test-binary CWD).
-        let items = scan_all();
+        let items = scan_all().items;
         // If items are found, assert we got a reasonable surface count.
         if !items.is_empty() {
             assert!(
@@ -2256,5 +2568,177 @@ mod tests {
             ["fjell-abi"],
             "the scanned crates that are on crates.io"
         );
+    }
+
+    // ── RFC-0.57-002 criterion 15 (E-190): a `pub use` is part of the surface ──────────────
+
+    fn uses(src: &str) -> Vec<(String, String, String)> {
+        let mut v: Vec<_> = scan_content(src, "c", "m")
+            .into_iter()
+            .filter(|i| i.kind == "use")
+            .map(|i| (i.module, i.name, i.sig_hash))
+            .collect();
+        v.sort();
+        v
+    }
+
+    fn names(src: &str) -> Vec<String> {
+        uses(src).into_iter().map(|(_, n, _)| n).collect()
+    }
+
+    fn leaf(path: &str, name: &str) -> UseLeaf {
+        UseLeaf {
+            path: path.to_string(),
+            name: name.to_string(),
+        }
+    }
+
+    #[test]
+    fn every_form_of_a_use_tree_is_read_into_the_names_it_makes_visible() {
+        assert_eq!(parse_use("a::b::c"), Ok(vec![leaf("a::b::c", "c")]));
+        assert_eq!(parse_use("::a::b"), Ok(vec![leaf("a::b", "b")]));
+        assert_eq!(parse_use("a::b as d"), Ok(vec![leaf("a::b", "d")]));
+        assert_eq!(parse_use("a::b as _"), Ok(vec![leaf("a::b", "a::b as _")]));
+        assert_eq!(
+            parse_use("a::{b, c as d, e::f,}"),
+            Ok(vec![
+                leaf("a::b", "b"),
+                leaf("a::c", "d"),
+                leaf("a::e::f", "f")
+            ])
+        );
+        assert_eq!(
+            parse_use("a::{b::{c, d}, e}"),
+            Ok(vec![
+                leaf("a::b::c", "c"),
+                leaf("a::b::d", "d"),
+                leaf("a::e", "e")
+            ])
+        );
+        assert_eq!(
+            parse_use("a::b::{self, c}"),
+            Ok(vec![leaf("a::b", "b"), leaf("a::b::c", "c")])
+        );
+        assert_eq!(parse_use("a::b::*"), Ok(vec![leaf("a::b::*", "a::b::*")]));
+        assert_eq!(
+            parse_use("a::{*, b}"),
+            Ok(vec![leaf("a::*", "a::*"), leaf("a::b", "b")])
+        );
+        assert_eq!(parse_use("self::x::y"), Ok(vec![leaf("self::x::y", "y")]));
+        assert_eq!(parse_use("a::{}"), Ok(vec![]));
+    }
+
+    #[test]
+    fn a_form_the_reader_cannot_read_is_an_error_and_not_skipped() {
+        for bad in [
+            "$path",
+            "a::{b",
+            "a::b as",
+            "a::b c",
+            "a::*::b",
+            "*",
+            "a::b::{self::c}",
+            "",
+            "as::b",
+        ] {
+            assert!(
+                parse_use(bad).is_err(),
+                "`{bad}` must be refused, got {:?}",
+                parse_use(bad)
+            );
+        }
+    }
+
+    #[test]
+    fn a_statement_that_is_unreadable_or_never_closed_is_reported_as_a_problem() {
+        let p = scan_problems("pub use $path;\n");
+        assert_eq!(p.len(), 1, "{p:?}");
+        assert!(
+            p[0].contains("cannot read") && p[0].contains("$path"),
+            "{p:?}"
+        );
+        let p = scan_problems("pub use a::b\npub fn f() {}\n");
+        assert_eq!(p.len(), 1, "{p:?}");
+        assert!(p[0].contains("no `;`"), "{p:?}");
+        assert!(scan_problems("pub use a::b;\npub use c::{d, e};\n").is_empty());
+    }
+
+    #[test]
+    fn a_statement_wrapped_over_lines_with_comments_is_read_whole() {
+        let src = "pub use a::{\n    // the first\n    b,\n    c as d, /* why */\n};\n";
+        assert_eq!(names(src), ["b", "d"]);
+    }
+
+    /// Criterion 15, mutation 1: one name removed from a braced list is a removed item, named.
+    #[test]
+    fn removing_one_name_from_a_braced_list_removes_that_item() {
+        let before = names("pub use a::{b, c, d};\n");
+        let after = names("pub use a::{b, d};\n");
+        assert_eq!(before, ["b", "c", "d"]);
+        assert_eq!(after, ["b", "d"]);
+    }
+
+    /// Criterion 15, mutation 2: `as` renames what a consumer writes, so the old name is gone.
+    #[test]
+    fn renaming_with_as_removes_the_old_name_and_adds_the_new() {
+        assert_eq!(names("pub use a::{b, c};\n"), ["b", "c"]);
+        assert_eq!(names("pub use a::{b, c as c2};\n"), ["b", "c2"]);
+    }
+
+    /// Criterion 15, control: the order of a list, its layout and a trailing comma change nothing.
+    #[test]
+    fn the_order_and_layout_of_a_list_change_nothing() {
+        let a = uses("pub use a::{b, c, d};\n");
+        assert_eq!(a, uses("pub use a::{d, b, c};\n"));
+        assert_eq!(a, uses("pub use a::{\n    b,\n    c,\n    d,\n};\n"));
+        assert_eq!(a, uses("pub use a::b;\npub use a::c;\npub use a::d;\n"));
+    }
+
+    /// The same name from another path is a changed item, not an unchanged one.
+    #[test]
+    fn the_same_name_from_another_path_changes_the_signature() {
+        let a = uses("pub use a::X;\n");
+        let b = uses("pub use b::X;\n");
+        assert_eq!(a[0].1, b[0].1);
+        assert_ne!(a[0].2, b[0].2);
+    }
+
+    #[test]
+    fn a_use_is_recorded_under_the_module_it_is_written_in() {
+        let items = scan_content(
+            "pub mod service {\n    pub use x::{A, B};\n}\npub use y::C;\n",
+            "c",
+            "",
+        );
+        let got: Vec<(String, String)> = items
+            .into_iter()
+            .filter(|i| i.kind == "use")
+            .map(|i| (i.module, i.name))
+            .collect();
+        assert!(got.contains(&("service".into(), "A".into())), "{got:?}");
+        assert!(got.contains(&("service".into(), "B".into())), "{got:?}");
+        assert!(got.contains(&(String::new(), "C".into())), "{got:?}");
+    }
+
+    #[test]
+    fn what_is_not_a_public_re_export_is_not_recorded() {
+        assert!(names("use a::B;\n").is_empty());
+        assert!(names("pub(crate) use a::B;\n").is_empty());
+        assert!(names("// pub use a::B;\n").is_empty());
+        assert!(names("/*\npub use a::B;\n*/\n").is_empty());
+        assert!(names("#[cfg(test)]\npub use a::B;\n").is_empty());
+        assert!(names("#[cfg(test)]\nmod t {\n    pub use a::B;\n}\n").is_empty());
+        assert!(scan_problems("#[cfg(test)]\npub use a::B;\n").is_empty());
+    }
+
+    #[test]
+    fn a_use_has_its_own_kind_and_cannot_collide_with_an_item_of_the_same_name() {
+        let items = scan_content("pub use a::B;\npub struct B;\n", "c", "m");
+        let kinds: Vec<&str> = items.iter().map(|i| i.kind.as_str()).collect();
+        assert!(
+            kinds.contains(&"use") && kinds.contains(&"struct"),
+            "{kinds:?}"
+        );
+        assert!(build_identity_map(&items).is_ok());
     }
 }

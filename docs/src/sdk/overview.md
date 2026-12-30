@@ -4,7 +4,7 @@
 
 `fjell-sdk` is the curated surface for service authors. It re-exports capability, IPC, syscall, and semantic intent APIs, and marks each re-export with a stability tier (`fjell_sdk::tier`). The markers are documentation, and nothing reads them.
 
-**A re-export that is removed from the SDK is not refused by any gate today**, unless the example service or a recipe uses it. `cargo xtask abi-snapshot --verify` holds the items that a crate defines, and does not see which of them the SDK offers (E-190).
+**A re-export that is removed from the SDK is refused:** `cargo xtask abi-snapshot --verify` holds each name that a `pub use` of `fjell-sdk` makes visible, with the module it is in and the path it comes from, and a name removed, renamed with `as` or pointed at another path is named in its output (`fjell-sdk::service use sys_exit`). The order and layout of a list are not part of it. What it holds of the *item* a name points at is its signature where that item is defined in one of the eight crates it covers; `fjell-ipc` and `fjell-semantic-format`, which the SDK also re-exports from, are not among them, so for those the name and the path are held and the signature is not (E-190).
 
 A service depends on it as its one Fjell crate. This is the example service's `Cargo.toml`; the path is the one for a crate in `crates/services/<name>`:
 

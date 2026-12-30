@@ -29,10 +29,12 @@
 /// Stability-tier markers used to annotate the SDK surface.
 ///
 /// These are zero-sized types whose only purpose is documentation. Nothing
-/// reads them. The ABI snapshot holds the items this crate defines, and most
-/// of the crates it re-exports from (not `fjell-ipc` or `fjell-semantic-format`);
-/// it does not see which of their items this crate re-exports, so a re-export
-/// removed from here is not refused by it.
+/// reads them. The ABI snapshot holds each name that a `pub use` here makes
+/// visible, with the path it comes from (`cargo xtask abi-snapshot --verify`
+/// refuses one that is removed, renamed or pointed elsewhere, naming the module
+/// and the name). It holds the signature of what a name points at only where
+/// that is defined in one of the eight crates it covers, which `fjell-ipc` and
+/// `fjell-semantic-format` are not.
 pub mod tier {
     /// Stable: covered by semver. Removal or signature change requires
     /// a major-version bump and a deprecation cycle.
@@ -102,7 +104,8 @@ pub mod syscall {
 /// capability slot every image has for telling `service-manager` that it is ready.
 ///
 /// Provisional because the surface was added to the SDK after the services that use it, and no gate holds a semver promise for it
-/// (the ABI snapshot does not see a re-export). Written against by the example service and by the guide.
+/// (the ABI snapshot holds each name below, and refuses one removed, renamed or pointed elsewhere). Written against by the example
+/// service and by the guide.
 pub mod service {
     pub use fjell_service_api::ready::SERVICE_READY_SEND_SLOT;
     pub use fjell_service_api::receive::{Listener, Message, answer};
