@@ -37,8 +37,7 @@ A frozen, versioned catalog of `IntentSchema` entries — e.g.
 `ATTEST_RECORD_SIGNED`, `SECURITY_PROVIDER_FAULTED`, `NET_LINK_UP`. Each schema
 defines typed fields. **No service emits any of these five today.** The catalog is held by
 `crates/fjell-semantic-v1/schema/intent-v1.frozen`, which `cargo xtask schema check` compares with the encoder;
-[Intent Catalog v1](../api/semantic-catalog.md) is a page kept by hand, and nothing generates it or compares it
-with the catalog.
+[Intent Catalog v1](../api/semantic-catalog.md) is a page kept by hand, which a test compares with the catalog.
 
 ### Presentation Proxy boundary (FR-SEM-002, as-built `fjell-proxy-text`)
 
@@ -54,7 +53,7 @@ presentation — the OS prescribes no display method.
 | FR-SEM-001 Intent Stream | Typed semantic nodes carrying meaning/options/danger | `fjell-semantic-format`, `semantic-stream` |
 | FR-SEM-002 Presentation Proxy boundary | Stream consumed by a proxy that owns presentation | `fjell-proxy-text` (reference) |
 | FR-SEM-003 Personal Proxy support | Structured state suffices for per-user adaptation on the proxy side | schema is presentation-agnostic |
-| FR-SEM-004 Stream auth & integrity | See [Security & Trust](./security-trust.md) — signed, sequenced, per-proxy scope | **Partly met.** Per-presentation action rights are decided from the stream's own table keyed by the kernel-attested sender. A `SemanticEnvelope` carries a `sequence` that nothing checks and no signature; `secure-transportd` fails every handshake |
+| FR-SEM-004 Stream auth & integrity | See [Security & Trust](./security-trust.md) — signed, sequenced, per-proxy scope | **Not met.** Built: per-presentation action rights, decided from the stream's own table keyed by the kernel-attested sender. A `SemanticEnvelope` carries a `sequence` that nothing checks and no signature; `secure-transportd` fails every handshake |
 | FR-SEM-005 UI-independent operation | Same operation via console, API, audit tooling, proxy | **Output only**: text via `proxy-text`. No input path is built (ADR-v0.5-005; [what does not exist yet](../releasing/v1-limitations.md#accessibility-and-inclusion--what-does-not-exist-yet)), so the same *operation* cannot yet be performed through a console or a proxy |
 | NFR-ACC-001 No loss of meaning | Nodes carry severity/importance/operability, not just strings | `Severity`/`Importance`/`Status` |
 | NFR-ACC-002 Display-independence | No visual GUI dependency anywhere in core operation | proxy-side rendering only |

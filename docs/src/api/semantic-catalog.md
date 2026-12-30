@@ -1,12 +1,12 @@
 # Fjell Intent Catalog v1
 
-*Kept by hand, from `crates/fjell-semantic-v1/src/catalog.rs`. Nothing generates this page or compares it with the
-catalog; `cargo xtask toolkit regenerate` only builds `fjell-semantic-toolkit` and writes no page. The catalog itself is
+*Kept by hand, from `crates/fjell-semantic-v1/src/catalog.rs`. A test (`cargo test -p fjell-semantic-toolkit`) fails if a tag,
+symbol, emitter or domain range here differs from the catalog; the *When* column is not checked. The catalog itself is
 held by `crates/fjell-semantic-v1/schema/intent-v1.frozen`, which `cargo xtask schema check` compares with the encoder.*
 
 ---
 
-## UPDATE domain (tags 0x0100–0x01FF)
+## UPDATE domain (tags 0x0100–0x011F)
 
 **No service emits any of these today.** The typed emitters are called by tests, and `proxy-text` knows three of the tags as critical; no node stages a bundle, so none of the *When* cells below happens on a node (E-178). The column says what a tag means, not that it occurs.
 
@@ -79,20 +79,19 @@ held by `crates/fjell-semantic-v1/schema/intent-v1.frozen`, which `cargo xtask s
 
 ## Usage
 
-All typed emitters live in `fjell_semantic_toolkit::generated`:
+All typed emitters live in `fjell_semantic_toolkit::emitters`. They are for host tools and tests: the crate uses `std`, so a service cannot link it.
 
 ```rust
-use fjell_semantic_toolkit::generated::{
+use fjell_semantic_toolkit::emitters::{
     UpdateStagingAdvancedArgs,
     emit_update_staging_advanced,
 };
 ```
 
-Or via the SDK re-export:
+The SDK does not re-export them. It has lookups only:
 
 ```rust
-use fjell_sdk::sdk_emit; // contains entry_for and is_known_tag: lookups only
-// the typed emitters are `fjell-semantic-toolkit`'s, which is host-only and is not re-exported by the SDK
+use fjell_sdk::sdk_emit; // entry_for, is_known_tag
 ```
 
 ---

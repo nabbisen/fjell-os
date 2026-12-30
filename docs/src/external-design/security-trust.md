@@ -62,7 +62,7 @@ the kernel-attested sender, and a sender not in the table gets none.
 |---|---|---|
 | FR-SEC-004 Secure failure | Verify/config/boot/update failure → no grant, no start, no apply, revert, audit | bootctl, default-deny (`verifyd` verifies nothing, E-191) |
 | FR-SEM-004 Stream auth & integrity | Session cap + signing + sequence + replay-prevent + per-proxy scope | **Not met.** Built: capability-gated endpoints, and dispatch rights per presentation keyed by the kernel-attested sender (`semantic-stream`). No signing, sequence number or replay check; `secure-transportd`'s release handshake fails closed |
-| NFR-SEC-001 Default deny | Undelegated/unvalidated → rejected | universal cap-gating |
+| NFR-SEC-001 Default deny | Undelegated/unvalidated → rejected | every syscall that reaches a resource is capability-gated ([Kernel](./kernel.md) §2) |
 | NFR-SEC-002 Minimal attack surface | No complex FS/net/GUI/plugins in kernel; small dependency set | kernel module list |
 | NFR-SEC-003 Tamper detection | Boot image, config, audit, state store tamper-evident | **Not met.** Built: the state store checks a CRC32 per record, which detects damage and not tampering; the service images are measured (not checked); no signature is checked on a node |
 | NFR-SEC-004 Auditability | Security events traceable | audit subsystem |
@@ -84,8 +84,8 @@ contract to act on.
 ## 5. Verification-scope statement (important)
 
 Fjell's formal verification is **selective and honest**. Verus machine-checks
-three narrow pure-logic predicates (capability non-amplification, lease epoch
-revocation, boot-control mirror selection). It does **not** cover the full
+three narrow pieces of pure logic (capability non-amplification, lease epoch
+revocation, and which boot-control copy a boot uses and in what order a write replaces them). It does **not** cover the full
 kernel, the IPC implementation, the service-manager, or crypto. The correct
 claim:
 

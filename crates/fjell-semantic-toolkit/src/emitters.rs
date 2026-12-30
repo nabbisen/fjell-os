@@ -1,5 +1,5 @@
-//! Typed emitters for catalog v1, written by hand (RFC-v0.14-003). Nothing generates this file:
-//! `cargo xtask toolkit regenerate` only builds this crate. Keep it equal to `fjell-semantic-v1`'s catalog by hand.
+//! Typed emitters for catalog v1, written by hand (RFC-v0.14-003). `tests/catalog_page.rs` fails if an entry of `fjell-semantic-v1`'s
+//! catalog has no emitter here, and `encode` refuses fields that do not match the entry's schema.
 
 use fjell_semantic_v1::{FieldValue, SemanticError, encode};
 

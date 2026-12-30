@@ -32,7 +32,7 @@ built by `cargo xtask sdk-examples` and is not embedded in any image. The author
 The Intent/State/Event schemas are published, human-readable, machine-verifiable,
 and versioned. The v1 catalog is frozen (ADR-v0.5-004): `crates/fjell-semantic-v1/schema/intent-v1.frozen` is compared with
 the encoder by `cargo xtask schema check` and the `fjell-schema` tests. [Intent Catalog v1](../api/semantic-catalog.md)
-is a page kept by hand: nothing generates it or compares it with the catalog.
+is a page kept by hand, which a test compares with the catalog.
 
 ### Verifiable interface definitions (FR-DEV-003, as-built)
 
@@ -68,7 +68,7 @@ CHANGELOG. The IPC register layout ([IPC Register Layout](../abi/ipc-register-la
 - Rust 2024 (the workspace edition). Kernel and service crates are `no_std`; the host tools and some
   library crates use `std`.
 - Most modules are `foo.rs` with a `foo/` directory; the kernel's `arch/`, `audit/`, `cap/`, `lease/`, `mm/`,
-  `platform/`, `task/`, `trap/` and the toolkit's `generated/` use `mod.rs`.
+  `platform/`, `task/` and `trap/` use `mod.rs`.
 - Some crates keep their tests in `src/x/tests.rs`, others in an inline `mod tests`. No gate holds either.
 - Every significant change is governed by an RFC (`rfcs/`, lifecycle policy in
   `rfcs/done/000-rfc-lifecycle-policy.md`); `rfcs/ERRATA.md` is the drift register.

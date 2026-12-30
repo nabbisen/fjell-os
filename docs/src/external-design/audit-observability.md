@@ -7,8 +7,8 @@
 
 The audit subsystem lets an operator or external tool read current system state
 safely (FR-AUD-001) and preserves a tamper-evident, ordered record of security-
-relevant events (FR-AUD-003…005, NFR-SEC-003/004). It also supports human-
-readable state export (FR-AUD-002). Auditability is a first-class requirement,
+relevant events (FR-AUD-003…005, NFR-SEC-003/004). It is also meant to
+support human-readable state export (FR-AUD-002). Auditability is a first-class requirement,
 not a bolt-on.
 
 **What is built, stated here because §2 claimed more from `0.21.2` (tagged
@@ -102,7 +102,7 @@ audit section is always unavailable, and its push path goes to `secure-transport
 | FR-AUD-005 Fault-event audit | Crash/restart/IPC-error/denial/device-anomaly standardized | **Partly met.** `TaskFault`, `IpcDenied` and `UnknownSyscall` are emitted; there is no restart kind and no device-anomaly kind |
 | NFR-SEC-003 Tamper detection | Append-only store with header integrity | **Not built.** `AuditLogHeader` and `AuditPersistRecord` are defined and nothing writes them (**E-156**) |
 | NFR-SEC-004 Auditability | Security events traceable after the fact | **Within one boot only** — the console trail. Nothing survives a power cycle (**E-156**) |
-| NFR-ACC-004 Human readability | Export formats readable without special tools | plain-text export |
+| NFR-ACC-004 Human readability | Export formats readable without special tools | The console trail is text (JSON Lines). There is no export |
 
 ## 4. Design contract: drop-visibility
 

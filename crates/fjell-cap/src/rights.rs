@@ -238,12 +238,12 @@ pub enum CapKind {
     AuditDrain,
 
     // ── M8 (evidence) ──────────────────────────────────────────────────────
-    /// Authority to call `boot_evidence_get` (read-only).
+    /// Reserved: no syscall takes it and nothing is granted it.
     BootEvidence,
     /// Authority to call `reboot`.
     Reboot,
     /// RFC 056: authority to install caps into other tasks' CSpaces.
-    /// Granted only to cap-broker and init during bootstrap.
+    /// Held with `CAP_INSTALL` by cap-broker alone (RFC-0.45-002).
     CapInstall,
     /// Authority over the persistent state store namespace.
     PersistentStore,

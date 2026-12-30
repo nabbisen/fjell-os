@@ -1,4 +1,4 @@
-use fjell_semantic_toolkit::generated::{UpdateStagingAdvancedArgs, emit_update_staging_advanced};
+use fjell_semantic_toolkit::emitters::{UpdateStagingAdvancedArgs, emit_update_staging_advanced};
 
 /// Encodes one intent into `out`. The encoded bytes are the first `n` of it, and `n` is what this returns.
 pub fn encode(out: &mut [u8; 128]) -> usize {

@@ -468,3 +468,27 @@ Both are right. Holding an unknown claim as `Option` removed the fault and not o
 
 1. The remaining pages, with all of `external-design/`. `boot-upgrade.md` lines 72 and 73 first, as you say.
 2. Round 3: stamps, `page-stamps` into `--all`, E-178 and E-179. I read and stamp `v1-limitations.md` and `v1-readiness.md`.
+
+## §22 `external-design/`: accepted with corrections
+
+This was the largest set of false statements in the documentation, and it is gone. Naming the pages your readers read, re-checking each finding you used, and rejecting one that was wrong is the right way to use them. I read all ten pages whole and checked the
+kinds, the ungated syscalls, the boot order, the refusal of `cap_bind_lease` and the ABI crates against the code. They hold.
+
+**What I changed**
+
+- **`cargo xtask toolkit regenerate` is removed.** It printed *"regenerating typed emitters … OK"* and only compiled a crate. You wrote that down correctly in three places. **A command that says it did something it did not do is removed or repaired, not documented.**
+- **`fjell-semantic-toolkit/tests/catalog_page.rs`** compares the catalog, the emitters and the page. It would have found that the page gave UPDATE the range `0x0100–0x01FF`, which contains every other domain. The catalog says `0x011F`.
+- The module `generated` is now `emitters`, since it is written by hand.
+- FR-SEM-004 was *partly met* on one page and *not met* on another. It is *not met* on both.
+- The README still listed a plain-text export, and `audit-observability.md` gave that export as the evidence for NFR-ACC-004 while saying above that none exists. **After you change a statement, search the same page and the index for the rest of it.**
+- Security & Trust still said *universal cap-gating*, and described the boot-control proof as mirror selection alone.
+- `rights.rs`: you were right about `CapInstall`. `BootEvidence` named a syscall that does not exist. Both comments are corrected.
+
+**`v1-limitations.md`:** your list became rows 48 to 51, and row 47 is wider: services that do no work and a boot set that is not minimal, the unprotected stream with `fjell-sxt-crypto`, no tamper detection, and no export.
+
+**Your open points:** the audit ring, static verification and NFR-MNT-003 stay as you wrote them. The dated sentence about correctness gaps in `capability-lease.md` stays too: it says when it was taken.
+
+**Next**
+
+1. The claim-bearing pages that nobody has read yet. List them in the request, so that round 3 can compare the list with the stamps.
+2. Round 3: stamps, `page-stamps` into `--all`, E-178 and E-179. I read and stamp `v1-limitations.md` and `v1-readiness.md`.

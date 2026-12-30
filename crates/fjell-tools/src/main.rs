@@ -137,22 +137,6 @@ fn main() -> ExitCode {
         Some("key") => {
             sign_bundle::cmd_key(args.get(1).map(String::as_str), &args[2.min(args.len())..])
         }
-        Some("toolkit") => {
-            if args.get(1).map(String::as_str) == Some("regenerate") {
-                println!("[toolkit] regenerating typed emitters from catalog v1 …");
-                let status = std::process::Command::new("python3")
-                    .args(["-c", "import subprocess; subprocess.run(['cargo', 'build', '-p', 'fjell-semantic-toolkit'], check=True); print('[toolkit] regenerate: OK')"]) 
-                    .status().map(|s| s.code().unwrap_or(1)).unwrap_or(1);
-                if status == 0 {
-                    ExitCode::SUCCESS
-                } else {
-                    ExitCode::FAILURE
-                }
-            } else {
-                eprintln!("Usage: cargo xtask toolkit regenerate");
-                ExitCode::FAILURE
-            }
-        }
         Some("bench") => bench::cmd_bench(&args[1..]),
         Some("repro-check") => {
             // Forward any extra flags (e.g. --record-baseline, --baseline
@@ -322,7 +306,6 @@ Keys and signatures:
   sign-bundle --bundle <f> --key <k> --out <sig>   sign the SHA-256 of a file (RFC-0.57-010)
   verify-bundle-sig --bundle <f> --sig <s> --pubkey <hex>   prints the SHA-256 and the key id it checked
   key <gen|show> [options]
-  toolkit regenerate
 
 Release:
   rfc promote <version> [--dry-run]  (RFC-0.43-004: step 7 of the cut -- move the milestone's RFCs accepted/ -> done/; never touches the git index)
