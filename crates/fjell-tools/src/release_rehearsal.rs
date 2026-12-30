@@ -91,7 +91,23 @@ fn verus_marker_counts(log: &str) -> (usize, usize, usize) {
     )
 }
 
-pub fn cmd_release_rehearsal(_args: &[String]) -> ExitCode {
+pub fn cmd_release_rehearsal(args: &[String]) -> ExitCode {
+    // It takes minutes and rewrites `releases/trust-report.txt`, so a person who only asked what it does must not start it.
+    if let Some(first) = args.first() {
+        let asked = matches!(first.as_str(), "--help" | "-h");
+        if !asked {
+            eprintln!("release-rehearsal: unknown argument `{first}`; nothing was run");
+        }
+        println!("usage: cargo xtask release-rehearsal");
+        println!(
+            "Runs the release gates and prints a table. Takes no arguments, applies no tag, and rewrites releases/trust-report.txt."
+        );
+        return if asked {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
     println!("=== Fjell OS release rehearsal (RFC-v0.16-008) ===");
     println!("Running v1.0 tag gates. No tag will be applied.\n");
 

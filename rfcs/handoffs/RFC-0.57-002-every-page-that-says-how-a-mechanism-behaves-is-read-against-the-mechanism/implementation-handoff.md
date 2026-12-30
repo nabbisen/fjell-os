@@ -368,3 +368,32 @@ No probe of `REFUSED` is needed. It would need the capability that was removed.
 1. `security/` and `releasing/`, one request.
 2. The rest, with all of `external-design/`.
 3. Round 3: stamps, `page-stamps` into `--all`, E-178 and E-179.
+
+## §19 The red CI run, `security/` and `releasing/`: accepted with corrections
+
+You found and fixed a red CI run that I had pushed and not read. Showing the failure with a late `init`, and showing the retry run out, was the right proof. Saying which findings were relayed and which verified saved a second reading.
+
+**The retry stays.** The test waits for the system, and a boot must not wait for a test program, so starting `neg-test` later is not better. One part is not finished: item 1 below.
+
+**What I changed**
+
+- Two entries in the runner's list of forbidden lines named calls that Amendment 4 removed. They are gone. We both missed them.
+- `release-rehearsal` now refuses an argument, and answers `--help` without running (your D1).
+- The rehearsal table in a release record: *every row it prints* (your D2). No count to go stale.
+- `v1-non-goals.md` N16 said that a node signs with the `DevDigest32` provider. By your own keyring page it does not: that is the label in the record, and the trust provider signs. N20 names the restart plainly.
+- `threat-model-v1.md` T11 kept a residual bounded by a cache that your *as built* note says no node has. **When a defence is found missing, read its residual again too.**
+- The comment in `development.rs` is corrected. It moved no prebuilt, because no line moved.
+
+**`v1-limitations.md` and `v1-readiness.md`:** I checked your findings and corrected them. Bulk re-attestation is DEFERRED now, since only a record type exists. I will read both pages whole and stamp them in round 3. **Row 13 is E-193**, a real defect: the signed record says slot 0 and
+boot id 1 on every boot, and nobody read either. The owner decides what 0.57 does. **Do nothing on it until the decision is written here.**
+
+**Cross-directory reproducibility** is not a promise of this project. Your sentence is right.
+
+**Next**
+
+1. **`bootctl` says *not yet* and *no* with different answers.** Today it answers `REFUSED` both before `init` has told it what the boot found and when there is no usable block. So the probe retries 64 times in `boot-control-unusable` and prints a harness failure in a tier that passes. Give
+   *not told yet* its own reply. `neg-test` retries on that alone. With no usable block it says that the scenario does not apply. `init`'s own query keeps its behaviour, unless you find that it needs the difference. Then `…STAYED_REFUSING` joins the forbidden list. Its own request and commit, because prebuilts move.
+2. The remaining pages, with all of `external-design/`.
+3. Round 3.
+
+1 and 2 in either order. If the owner decides to correct E-193, it can go with 1.

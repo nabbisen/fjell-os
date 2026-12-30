@@ -84,7 +84,7 @@ into the repository; the site renders the same pages.
 
 - [Full documentation](docs/src/SUMMARY.md)
 - [v1.0 Identity and Direction](docs/src/identity/v1-direction.md)
-- [v1.0 Readiness Matrix](docs/src/releasing/v1-readiness.md) — 53 DONE, 2 IN PROGRESS, 6 DEFERRED, 0 OPEN
+- [v1.0 Readiness Matrix](docs/src/releasing/v1-readiness.md) — 52 DONE, 2 IN PROGRESS, 7 DEFERRED, 0 OPEN
 - [v1.0 Non-Goals](docs/src/releasing/v1-non-goals.md) — 23 explicitly scoped items
 - [Threat Model](docs/src/security/threat-model-v1.md) — 23 in-scope threats
 - [Trust Report](releases/trust-report.txt)

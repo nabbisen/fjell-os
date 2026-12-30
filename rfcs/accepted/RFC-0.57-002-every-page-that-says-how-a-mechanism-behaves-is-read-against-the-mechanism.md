@@ -229,3 +229,5 @@ caller that does not exist, on a development stand-in that step 3 of the forward
 
 16. No service offers `VERIFY`, and no tier or page claims that a signature is refused on a node. What only that request used is gone with it: its tags, its two markers, and `neg-test`'s capability to
     `verifyd`. What `verifyd` prints and what the pages say agree that it verifies nothing.
+
+**Added at the review of `security/` and `releasing/`, 2026-12-30:** the signed attestation record asserts a boot slot and a boot id that nobody read (**E-193**, open, for the owner to decide).

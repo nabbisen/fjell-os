@@ -128,7 +128,7 @@ this residual named only the toolchain.)*
 
 **Adversary:** C-SIGN-COMPR  
 **Defence:** RFC-v0.11-004 (key rotation + revocation records), RFC-v0.13-003 (compromise playbook). **As built:** `fjell-keyring` defines a revocation table and record; no service uses either, and no command or node can revoke or replace a trust anchor (row 43 of [v1.0 Known Limitations](../releasing/v1-limitations.md)).  
-**Residual:** Time window between compromise and revocation distribution. Bounded by replay cache window (24h).
+**Residual:** Time window between compromise and revocation distribution. The RFC bounds it by a 24-hour replay cache; on a node nothing bounds it, since no revocation reaches one.
 
 ---
 

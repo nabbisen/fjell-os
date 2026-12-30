@@ -147,7 +147,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Fjell does not provide:** Runtime algorithm negotiation or in-flight cipher suite migration.
 
-**Why rejected:** The release-signing algorithm (Ed25519) is fixed at v1.0; a node today signs with the development `DevDigest32` provider, and no service on a node checks an Ed25519 signature. A post-quantum hybrid mode requires a new RFC and a coordinated fleet migration.
+**Why rejected:** The release-signing algorithm (Ed25519) is fixed at v1.0; a node signs its attestation with a development stand-in (a keyed digest whose key is in the source, not a public-key signature), and no service on a node checks an Ed25519 signature. A post-quantum hybrid mode requires a new RFC and a coordinated fleet migration.
 
 ---
 
@@ -181,7 +181,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Why rejected:** Every authority change must be explainable and attributed. Automatic authority changes, however bounded, undermine that claim.
 
-**What Fjell does provide:** Automatic retry of bounded, non-authority-changing operations (e.g. `service-manager` restarting a service after a retryable refusal).
+**What Fjell does provide:** Automatic retry of bounded, non-authority-changing operations (e.g. `service-manager` restarting a required service, within a fixed budget).
 
 ---
 

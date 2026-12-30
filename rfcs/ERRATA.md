@@ -12462,6 +12462,20 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Corrected with this entry:** `from_keyring` lists the lowest epoch first. `a_snapshot_taken_after_an_eviction_can_be_applied` fails without it.
 - **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
+## E-193 — the signed attestation record says which slot booted and which boot it is, and nobody read either
+
+- **RFC:** none
+- **Filed:** 2026-12-30, by the architect, from the dev team's finding while reading `releasing/`.
+- **Claim:** limitations row 13: *"every claim the record cannot compute now says so"*, and that the boot slot and boot id *"are true of this deployment"*.
+- **Tree:** `AttestationRecordV2::local` sets `selected_slot: 0` and `boot_id: 1` for every record. No availability byte stands beside them, so the encoder writes both and `attestd`
+  signs them as facts. `bootctl` knows the slot and is not asked. No boot id exists on a node.
+- **Consequence:** a node that ran slot B would sign that it ran slot A, and every boot signs the same boot id. No boot runs slot B today, because nothing stages one.
+- **Same family as:** E-094 and E-101. E-101 closed five such claims and missed these two.
+- **Why no gate caught it:** both closures worked from a list of fields. Nothing asks of every field whether it is read or disclosed.
+- **Corrected so far:** row 13 says it.
+- **To close:** the project owner decides whether 0.57 corrects the record, or records the limitation and leaves it.
+- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12696,3 +12710,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-190 **the ABI snapshot does not see what a crate re-exports, and the SDK is made of re-exports** — one removed from `fjell-sdk` is refused by nothing | RFC-0.57-002 | CLOSED |
 | E-191 **`verifyd` refuses every signature, and two release-gated tests pass because of it** — a genuine signature is cut to 8 bytes before the compare, so a refusal shows nothing about the signature | RFC-0.57-002 | CLOSED |
 | E-192 **a keyring snapshot taken after an eviction could not be applied** — listed in slot order, refused as an epoch that goes back | RFC-0.57-002 | CLOSED |
+| E-193 **the signed attestation record says which slot booted and which boot it is, and nobody read either** — two constants with no availability byte, signed as facts | RFC-0.57-002 | OPEN |

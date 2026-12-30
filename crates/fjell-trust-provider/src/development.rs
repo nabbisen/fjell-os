@@ -65,7 +65,7 @@ impl DevelopmentTrustProvider {
         }
     }
 
-    /// Construct a development provider with the canonical zero-key.  Useful
+    /// Construct a development provider with a constant key, `0xA5` × 32.  Useful
     /// in tests that need deterministic signatures across runs.
     pub fn with_default_key(id: TrustProviderId, generation: u16) -> Self {
         Self::new(id, generation, [0xA5; 32])

@@ -425,7 +425,7 @@ The release record at `releases/<version>.md` carries:
 1. The **entry-criteria** check.
 2. The **exit-criteria table**, with real command output for each row — not
    "PASS", the output.
-3. The **full `release-rehearsal` gate table**, all 12 rows.
+3. The **full `release-rehearsal` gate table**, every row it prints.
 4. **`test-all`**, with the tier count and run id.
 5. **What shipped** — one section per RFC in the milestone.
 6. **Known limitations at this release.**
