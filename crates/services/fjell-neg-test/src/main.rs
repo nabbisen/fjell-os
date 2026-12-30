@@ -2643,7 +2643,7 @@ fn test_upgrade_active_slot_write_rejected() {
             }
             Ok(reply_tag) if reply_tag == tags::REFUSED => {
                 sys_debug_writeln(
-                    "NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE (bootctl holds no usable boot-control block)",
+                    "NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE (bootctl holds no usable block)",
                 );
                 return;
             }
