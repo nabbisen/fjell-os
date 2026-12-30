@@ -2612,17 +2612,43 @@ fn test_reboot() {
 // `neg-test` is its first real caller, over the CALL-only capability `spawn.rs` installs at `SLOT_BOOTCTL_EP`. (`verifyd`'s `VERIFY` was
 // the other, and is removed: RFC-0.57-002 Amendment 4, E-191.)
 
+/// How many times the probe below is put to `bootctl` before the scenario gives up, and how many yields separate two tries.
+const PROBE_ATTEMPTS: u32 = 64;
+const PROBE_YIELDS_BETWEEN: u32 = 1000;
+
 /// `bootctl`'s `BOOT_PROBE_ACTIVE_SLOT_WRITE`: a candidate-set into the
 /// active slot must be refused (ADR-0009) — the receiver decides this from
 /// its own `active()`, never from anything this call sends.
+///
+/// **The probe means something only once `init` has told `bootctl` what the boot found.** Until then `bootctl` has no block, and it refuses
+/// *for that reason* (`bootctl: no boot-control block (not yet told …)`, reply `REFUSED`): a refusal, but not the one this scenario is about,
+/// so reading it as the active-slot refusal would be wrong and reading it as a failure would make the scenario depend on which of two tasks
+/// runs first. It did: with the two `verifyd` scenarios in front of it (removed by RFC-0.57-002 Amendment 4) it was late enough on every host
+/// that had been tried; without them, a slower host (the CI runner) sent the probe first and the tier failed. So the probe is put again, a bounded
+/// number of times, **while `bootctl` answers `REFUSED`**, and the first answer that is anything else is the one read. If it never stops
+/// refusing, the scenario says so and prints no marker.
 fn test_upgrade_active_slot_write_rejected() {
-    match sys_ipc_call_words(SLOT_BOOTCTL_EP, tags::BOOT_PROBE_ACTIVE_SLOT_WRITE, 0, 0, 0) {
-        Ok(reply_tag) => check(
-            reply_tag == tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED,
-            M::UPGRADE_ACTIVE_SLOT_WRITE_REJECTED,
-        ),
-        Err(_) => sys_debug_writeln("NEG:HARNESS:UPGRADE_ACTIVE_SLOT_CALL_FAILED"),
+    for _ in 0..PROBE_ATTEMPTS {
+        match sys_ipc_call_words(SLOT_BOOTCTL_EP, tags::BOOT_PROBE_ACTIVE_SLOT_WRITE, 0, 0, 0) {
+            Ok(reply_tag) if reply_tag == tags::REFUSED => {
+                for _ in 0..PROBE_YIELDS_BETWEEN {
+                    sys_yield();
+                }
+            }
+            Ok(reply_tag) => {
+                check(
+                    reply_tag == tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED,
+                    M::UPGRADE_ACTIVE_SLOT_WRITE_REJECTED,
+                );
+                return;
+            }
+            Err(_) => {
+                sys_debug_writeln("NEG:HARNESS:UPGRADE_ACTIVE_SLOT_CALL_FAILED");
+                return;
+            }
+        }
     }
+    sys_debug_writeln("NEG:HARNESS:UPGRADE_ACTIVE_SLOT_BOOTCTL_STAYED_REFUSING");
 }
 
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
