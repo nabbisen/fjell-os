@@ -822,6 +822,7 @@ version = "0.56.0"
 dependencies = [
  "fjell-abi",
  "fjell-cap",
+ "fjell-cap-broker",
  "fjell-service-api",
  "fjell-syscall",
 ]

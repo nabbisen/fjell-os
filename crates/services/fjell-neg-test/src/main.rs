@@ -1196,11 +1196,12 @@ fn test_policy_identity_spoofing() {
 // shown on the host against `fjell_cap::install::check_install`, and the broker -- the one
 // holder -- is shown here, end to end, through its real policy.
 
-/// `CapRights::SEND` (bit 3): the one right `NEG_TEST`'s policy rule confers.
-const RIGHT_SEND_BIT: usize = 1 << 3;
-/// Broker resource classes (`fjell-cap-broker`'s `ResourceClass`).
-const CLASS_ENDPOINT: usize = 1;
-const CLASS_SEMANTIC: usize = 7;
+/// `CapRights::SEND`: the one right `NEG_TEST`'s policy rule confers. **Not a copy of its bit**: the constant is the kernel's.
+const RIGHT_SEND_BIT: usize = fjell_cap::CapRights::SEND.0 as usize;
+/// Broker resource classes, as the broker's own `ResourceClass` numbers them on the wire (RFC-0.57-002 Amendment 6: they were written here
+/// as `1` and `7`, under a comment that said what they were meant to equal).
+const CLASS_ENDPOINT: usize = fjell_cap_broker::ResourceClass::Endpoint as usize;
+const CLASS_SEMANTIC: usize = fjell_cap_broker::ResourceClass::Semantic as usize;
 
 /// What the broker's reply to an `Endpoint` request carries (RFC-0.46-001: four words, not a packed label).
 struct Grant {

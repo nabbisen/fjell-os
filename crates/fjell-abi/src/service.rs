@@ -389,7 +389,7 @@ pub const NEG_TEST_OWN_EP_OBJECT: u32 = 23;
 /// **Holding is authority.** The broker can *use* what it holds -- for object 23 and `SEND`, send to
 /// `neg-test`'s scratch endpoint, which it could not before. A rule conferring `RECV` on a real service's
 /// endpoint would require the broker to hold `RECV` on it, i.e. to take messages out of that service;
-/// that growth is deliberately visible in a diff of this table, and `endpoint-envelope` checks that no rule
+/// that growth is deliberately visible in a diff of this table, and a host test in `fjell-cap-broker` fails on a rule that
 /// confers more than its entry holds.
 #[derive(Clone, Copy, Debug)]
 pub struct BrokeredEndpoint {

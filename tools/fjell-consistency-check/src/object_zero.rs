@@ -554,10 +554,11 @@ pub fn judge(
             }
             if objects.len() == 1 && objects[0] == "e.object" {
                 // The cap-broker's sources, installed in a loop over `BROKERED_ENDPOINTS`
-                // (RFC-0.46-002). Judged by `endpoint-envelope`, which refuses an entry for object 0
+                // (RFC-0.46-002). Judged by the cap-broker library's host tests
+                // (`crates/services/fjell-cap-broker/src/tests.rs`), which refuse an entry for object 0
                 // (and an entry wider than the envelope): the objects live in that one table, not here.
-                // Unlike the `ep_obj` case this is not judged above, so the sibling check is what keeps
-                // the skip honest -- a test there plants an entry for object 0 and expects red.
+                // Unlike the `ep_obj` case this is not judged above, so those tests are what keep the
+                // skip honest -- `a_planted_entry_for_object_zero_is_refused` plants one and expects it named.
                 continue;
             }
             let mut to_zero = false;

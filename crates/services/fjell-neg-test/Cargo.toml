@@ -13,6 +13,8 @@ path = "src/main.rs"
 [dependencies]
 fjell-abi         = { path = "../../fjell-abi" }
 fjell-cap         = { path = "../../fjell-cap" }
+# RFC-0.57-002 Amendment 6: the classes `neg-test` asks the broker for are the broker's own `ResourceClass`, not numbers copied under a comment.
+fjell-cap-broker  = { path = "../fjell-cap-broker" }
 fjell-syscall     = { path = "../../fjell-syscall" }
 fjell-service-api = { path = "../../fjell-service-api" }
 # RFC-0.40-002: the decoder `auditd` uses, so a revocation can be asserted by name.

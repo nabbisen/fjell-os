@@ -61,7 +61,6 @@ mod key_crypto; // RFC-v0.16-006 encrypted key storage
 mod lint_allow_report; // RFC-0.37-002 R5: crate-level #![allow(...)] census
 mod negative;
 mod package_release;
-mod policy_eval; // RFC 040 cap-broker policy unit tests
 mod provision;
 mod qemu;
 mod qemu_log_check;

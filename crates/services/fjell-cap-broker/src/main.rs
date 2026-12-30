@@ -61,7 +61,9 @@
 mod rt;
 
 use fjell_abi::lease::LeaseId;
-use fjell_cap::CapHandle;
+use fjell_abi::service::ImageId;
+use fjell_cap::{CapHandle, CapRights};
+use fjell_cap_broker::{Decision, ResourceClass, decide};
 use fjell_service_api::receive::{Listener, Message};
 use fjell_service_api::tags;
 use fjell_syscall::{
@@ -79,471 +81,6 @@ use fjell_syscall::{
 const CAP_INSTALL_CAP: CapHandle = CapHandle(10);
 /// `LeaseAdmin` capability: `LEASE_CREATE | LEASE_REVOKE` (not `LEASE_BIND`).
 const LEASE_ADMIN_CAP: CapHandle = CapHandle(11);
-
-// ── CapRights constants (v0.2 u64 bit layout) ───────────────────────────────
-//
-// Must match fjell_cap::CapRights bit layout.
-// See crates/fjell-cap/src/rights.rs.
-
-const RIGHT_SEND: u64 = 1 << 3;
-const RIGHT_RECV: u64 = 1 << 4;
-const RIGHT_CALL: u64 = 1 << 5;
-const RIGHT_REPLY: u64 = 1 << 6;
-const RIGHT_COPY: u64 = 1 << 7;
-const RIGHT_MINT: u64 = 1 << 8;
-const RIGHT_INSPECT: u64 = 1 << 10;
-#[allow(dead_code)] // defined for completeness; used when service extraction lands
-const RIGHT_DROP: u64 = 1 << 11;
-const RIGHT_TASK_CREATE: u64 = 1 << 12;
-const RIGHT_TASK_START: u64 = 1 << 13;
-const RIGHT_TASK_STATUS: u64 = 1 << 14;
-const RIGHT_TASK_KILL: u64 = 1 << 15;
-const RIGHT_LEASE_CREATE: u64 = 1 << 16;
-const RIGHT_LEASE_REVOKE: u64 = 1 << 17;
-const RIGHT_MMIO_MAP: u64 = 1 << 19;
-const RIGHT_DMA_ALLOC: u64 = 1 << 20;
-const RIGHT_DMA_USE: u64 = 1 << 21;
-const RIGHT_DMA_REVOKE: u64 = 1 << 22;
-const RIGHT_AUDIT_DRAIN: u64 = 1 << 23;
-
-/// All defined rights (26 bits).
-const ALL_RIGHTS: u64 = (1u64 << 26) - 1;
-
-/// Endpoint send + call + recv set (for most IPC services).
-const EP_RW: u64 = RIGHT_SEND | RIGHT_RECV | RIGHT_CALL | RIGHT_REPLY | RIGHT_COPY;
-
-/// Task management rights bundle.
-const TASK_MGMT: u64 = RIGHT_TASK_CREATE | RIGHT_TASK_START | RIGHT_TASK_STATUS | RIGHT_TASK_KILL;
-
-// ── Resource classes ─────────────────────────────────────────────────────────
-
-/// The kind of kernel object / authority being requested.
-#[derive(Clone, Copy, PartialEq, Eq)]
-#[repr(u16)]
-pub enum ResourceClass {
-    Any = 0,
-    Endpoint = 1,
-    TaskControl = 2,
-    AuditDrain = 3,
-    MmioRegion = 4,
-    DmaRegion = 5,
-    Config = 6,
-    Semantic = 7,
-    // ── v0.4 additions ──────────────────────────────────────────────────────
-    /// virtio-net device capability (RFC v0.4-001).
-    NetDevice = 8,
-    /// `secure-transportd` session slot (RFC v0.4-003).
-    SxtSession = 9,
-    /// `diagnosticsd` bundle construction authority (RFC v0.4-005).
-    DiagBundle = 10,
-}
-
-impl ResourceClass {
-    fn from_u32(v: u32) -> Self {
-        match v {
-            1 => Self::Endpoint,
-            2 => Self::TaskControl,
-            3 => Self::AuditDrain,
-            4 => Self::MmioRegion,
-            5 => Self::DmaRegion,
-            6 => Self::Config,
-            7 => Self::Semantic,
-            8 => Self::NetDevice,
-            9 => Self::SxtSession,
-            10 => Self::DiagBundle,
-            _ => Self::Any,
-        }
-    }
-}
-
-// ── Policy types ─────────────────────────────────────────────────────────────
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum PolicyKind {
-    Allow,
-    Deny,
-}
-
-/// `0xFFFF` in `requester` or `resource` means "match any".
-pub struct PolicyRule {
-    pub requester: u16, // ImageId or WILDCARD
-    pub resource: u16,  // ResourceClass or WILDCARD
-    pub kind: PolicyKind,
-    /// Rights mask (v0.2 u64 layout). Meaningful only for Allow.
-    pub rights: u64,
-    /// The kernel object an `Allow` rule confers (RFC-0.45-002 R6): the `Endpoint` object id
-    /// the broker installs a capability to. **`None` means the rule confers nothing the broker
-    /// can install** -- the request is refused (`CAP_DENIED`) and says so. Only `Endpoint` is
-    /// installable today (`fjell_cap::install::INSTALLABLE_KINDS`), and a rule gets an object
-    /// only together with a consumer that needs it; every rule below but one is `None`.
-    pub object: Option<u32>,
-}
-
-const WILDCARD: u16 = 0xFFFF;
-
-// ── ImageId constants ─────────────────────────────────────────────────────────
-// Must match fjell_abi::service::ImageId values.
-const INIT: u16 = 0;
-const CONFIGD: u16 = 1;
-const CAP_BROKER: u16 = 2;
-const AUDITD: u16 = 3;
-const SVC_MANAGER: u16 = 4;
-const DEVMGR: u16 = 8;
-const VIRTIO_DRIVER: u16 = 9;
-const STORAGED: u16 = 10;
-#[allow(dead_code)] // defined for completeness; used when service extraction lands
-const BOOTCTL: u16 = 11;
-#[allow(dead_code)] // defined for completeness; used when service extraction lands
-const UPGRADED: u16 = 12;
-#[allow(dead_code)] // defined for completeness; used when service extraction lands
-const VERIFYD: u16 = 14;
-const SEMANTIC_STREAM: u16 = 6;
-const PROXY_TEXT: u16 = 7;
-/// RFC 042: dedicated negative-test service (ImageId 20).
-const NEG_TEST: u16 = 20;
-// ── v0.4 services (RFC v0.4-001 through v0.4-005) ───────────────────────────
-const NETD: u16 = 21; // RFC v0.4-002 packet/session router
-const VIRTIO_NET: u16 = 22; // RFC v0.4-001 virtio-net driver
-const SECURE_TRANSPORTD: u16 = 23; // RFC v0.4-003 TLS channel service
-const ATTESTD: u16 = 13; // RFC v0.3-004; extended by v0.4-005
-const DIAGNOSTICSD: u16 = 24; // RFC v0.4-005 diagnostic bundle builder
-
-// ── Policy table ─────────────────────────────────────────────────────────────
-//
-// Evaluation order: first Deny wins → then first Allow wins → default Deny.
-// BROKER-001: default deny.  BROKER-002: deny > allow.
-
-const POLICY: &[PolicyRule] = &[
-    // ── Explicit denies ───────────────────────────────────────────────────────
-    // No service may request "Any" resource class (bootstrap authority).
-    PolicyRule {
-        requester: WILDCARD,
-        resource: ResourceClass::Any as u16,
-        kind: PolicyKind::Deny,
-        rights: 0,
-        object: None,
-    },
-    // ── Explicit allows ───────────────────────────────────────────────────────
-    // init: task management + endpoint routing during boot.
-    PolicyRule {
-        requester: INIT,
-        resource: ResourceClass::TaskControl as u16,
-        kind: PolicyKind::Allow,
-        rights: TASK_MGMT | RIGHT_LEASE_CREATE | RIGHT_LEASE_REVOKE,
-        object: None,
-    },
-    PolicyRule {
-        requester: INIT,
-        resource: ResourceClass::Endpoint as u16,
-        kind: PolicyKind::Allow,
-        rights: EP_RW | RIGHT_MINT,
-        object: None,
-    },
-    // ── RFC 042: neg-test policy rules (demonstrate DENY_PRIORITY) ────────────
-    // NEG_TEST is denied from Config — explicit deny takes precedence even when
-    // an allow rule for the same requester+resource exists (BROKER-002).
-    PolicyRule {
-        requester: NEG_TEST,
-        resource: ResourceClass::Config as u16,
-        kind: PolicyKind::Deny,
-        rights: 0,
-        object: None,
-    },
-    // This allow would grant Config access to NEG_TEST, but the deny above
-    // is evaluated first (phase 1 > phase 2), so it never fires.
-    PolicyRule {
-        requester: NEG_TEST,
-        resource: ResourceClass::Config as u16,
-        kind: PolicyKind::Allow,
-        rights: EP_RW,
-        object: None,
-    },
-    // ── RFC-0.45-002: the grant path's demonstration (the only installable rule) ─
-    // NEG_TEST may be handed a `SEND`-only capability to **its own scratch endpoint**
-    // (`NEG_TEST_OWN_EP_OBJECT`). This is not a convenience kept for a test: the capability
-    // is a strict subset of the one `neg-test` already holds on that object (slot 0, with
-    // more rights), so the grant confers **no authority it does not have** -- it exists so the
-    // first runtime install is exercised on a requester and an object that really exist.
-    // Nothing else in the tree can serve as a requester (`SECURE_TRANSPORTD`'s `SxtSession`
-    // names no object yet). The `policy` tier asserts this grant, its use and its revocation.
-    PolicyRule {
-        requester: NEG_TEST,
-        resource: ResourceClass::Endpoint as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_SEND,
-        object: Some(fjell_abi::service::NEG_TEST_OWN_EP_OBJECT),
-    },
-    // An *allowed* class with no installable mapping, to show the broker refuses it rather
-    // than falling through to an `Endpoint` install (the `_ =>` arm RFC-0.45-002 R6 removed).
-    // It exists only so that refusal is reachable from a requester the harness controls.
-    //
-    // **Which refusal fires: the class->kind `match`, not the object.** `Semantic` (7) has no arm,
-    // so the grant path replies `CAP_DENIED` with "resource class has no installable mapping"
-    // *before* `object` is read. `object: None` on this rule is therefore unreachable
-    // belt-and-braces, not the cause -- and this rule can never confer anything, so the `Allow`
-    // and the `rights` below are inert. *Corrected 2026-11-17 at the architect's review: this
-    // comment said the rule "confers nothing -- `object: None` -- and is refused by design",
-    // naming the wrong mechanism for a correct outcome. The marker it makes reachable
-    // (`UNMAPPED_CLASS_REFUSED`) tests the class arm, which is what it should test.*
-    PolicyRule {
-        requester: NEG_TEST,
-        resource: ResourceClass::Semantic as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_SEND,
-        object: None,
-    },
-    // service-manager: task lifecycle + endpoint management.
-    PolicyRule {
-        requester: SVC_MANAGER,
-        resource: ResourceClass::TaskControl as u16,
-        kind: PolicyKind::Allow,
-        rights: TASK_MGMT,
-        object: None,
-    },
-    PolicyRule {
-        requester: SVC_MANAGER,
-        resource: ResourceClass::Endpoint as u16,
-        kind: PolicyKind::Allow,
-        rights: EP_RW,
-        object: None,
-    },
-    PolicyRule {
-        requester: SVC_MANAGER,
-        resource: ResourceClass::Config as u16,
-        kind: PolicyKind::Allow,
-        rights: EP_RW,
-        object: None,
-    },
-    // auditd: kernel audit ring drain.
-    PolicyRule {
-        requester: AUDITD,
-        resource: ResourceClass::AuditDrain as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_AUDIT_DRAIN | RIGHT_INSPECT,
-        object: None,
-    },
-    // storaged + virtio-blk driver: hardware access.
-    PolicyRule {
-        requester: STORAGED,
-        resource: ResourceClass::MmioRegion as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_MMIO_MAP | RIGHT_INSPECT,
-        object: None,
-    },
-    PolicyRule {
-        requester: STORAGED,
-        resource: ResourceClass::DmaRegion as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_DMA_ALLOC | RIGHT_DMA_USE | RIGHT_DMA_REVOKE,
-        object: None,
-    },
-    PolicyRule {
-        requester: VIRTIO_DRIVER,
-        resource: ResourceClass::MmioRegion as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_MMIO_MAP | RIGHT_INSPECT,
-        object: None,
-    },
-    PolicyRule {
-        requester: VIRTIO_DRIVER,
-        resource: ResourceClass::DmaRegion as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_DMA_ALLOC | RIGHT_DMA_USE | RIGHT_DMA_REVOKE,
-        object: None,
-    },
-    // configd: config read.
-    PolicyRule {
-        requester: CONFIGD,
-        resource: ResourceClass::Config as u16,
-        kind: PolicyKind::Allow,
-        rights: EP_RW,
-        object: None,
-    },
-    // devmgr: MMIO enumeration.
-    PolicyRule {
-        requester: DEVMGR,
-        resource: ResourceClass::MmioRegion as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_MMIO_MAP | RIGHT_INSPECT,
-        object: None,
-    },
-    // semantic-stream / proxy-text.
-    PolicyRule {
-        requester: SEMANTIC_STREAM,
-        resource: ResourceClass::Semantic as u16,
-        kind: PolicyKind::Allow,
-        rights: EP_RW,
-        object: None,
-    },
-    PolicyRule {
-        requester: PROXY_TEXT,
-        resource: ResourceClass::Semantic as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_SEND | RIGHT_RECV | RIGHT_COPY,
-        object: None,
-    },
-    // ── RFC v0.4-001: virtio-net driver ──────────────────────────────────────
-    // The virtio-net driver may map MMIO and DMA regions, and bind/ack IRQs.
-    PolicyRule {
-        requester: VIRTIO_NET,
-        resource: ResourceClass::MmioRegion as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_MMIO_MAP | RIGHT_INSPECT,
-        object: None,
-    },
-    PolicyRule {
-        requester: VIRTIO_NET,
-        resource: ResourceClass::DmaRegion as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_DMA_ALLOC | RIGHT_DMA_USE | RIGHT_DMA_REVOKE,
-        object: None,
-    },
-    // The driver may send/recv packets on its NetDevice capability.
-    PolicyRule {
-        requester: VIRTIO_NET,
-        resource: ResourceClass::NetDevice as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_SEND | RIGHT_RECV | RIGHT_INSPECT,
-        object: None,
-    },
-    // ── RFC v0.4-002: netd ────────────────────────────────────────────────────
-    // netd receives the NetDevice capability and allocates Session caps.
-    PolicyRule {
-        requester: NETD,
-        resource: ResourceClass::NetDevice as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_RECV | RIGHT_INSPECT | RIGHT_MINT,
-        object: None,
-    },
-    PolicyRule {
-        requester: NETD,
-        resource: ResourceClass::Endpoint as u16,
-        kind: PolicyKind::Allow,
-        rights: EP_RW | RIGHT_MINT,
-        object: None,
-    },
-    // ── RFC v0.4-003: secure-transportd ──────────────────────────────────────
-    // secure-transportd may acquire SxtSession caps and open Endpoint channels.
-    PolicyRule {
-        requester: SECURE_TRANSPORTD,
-        resource: ResourceClass::SxtSession as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_SEND | RIGHT_RECV | RIGHT_MINT,
-        object: None,
-    },
-    PolicyRule {
-        requester: SECURE_TRANSPORTD,
-        resource: ResourceClass::Endpoint as u16,
-        kind: PolicyKind::Allow,
-        rights: EP_RW,
-        object: None,
-    },
-    // upgraded may open an SxtSession to request update metadata.
-    PolicyRule {
-        requester: UPGRADED,
-        resource: ResourceClass::SxtSession as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_SEND | RIGHT_RECV,
-        object: None,
-    },
-    // ── RFC v0.4-005: diagnosticsd ────────────────────────────────────────────
-    // diagnosticsd is the only service permitted to construct DiagBundle.
-    PolicyRule {
-        requester: DIAGNOSTICSD,
-        resource: ResourceClass::DiagBundle as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_MINT | RIGHT_INSPECT,
-        object: None,
-    },
-    PolicyRule {
-        requester: DIAGNOSTICSD,
-        resource: ResourceClass::SxtSession as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_SEND | RIGHT_RECV,
-        object: None,
-    },
-    // All other services are denied DiagBundle authority.
-    PolicyRule {
-        requester: WILDCARD,
-        resource: ResourceClass::DiagBundle as u16,
-        kind: PolicyKind::Deny,
-        rights: 0,
-        object: None,
-    },
-    // attestd: may request an SxtSession for attestation push (v0.4-005 §5.3).
-    PolicyRule {
-        requester: ATTESTD,
-        resource: ResourceClass::SxtSession as u16,
-        kind: PolicyKind::Allow,
-        rights: RIGHT_SEND | RIGHT_RECV,
-        object: None,
-    },
-];
-
-// ── Policy evaluator ─────────────────────────────────────────────────────────
-
-pub enum PolicyResult {
-    /// `rights`: the intersected rights mask; `object`: what the matching rule confers
-    /// (`None` = nothing installable, RFC-0.45-002 R6).
-    Granted {
-        rights: u64,
-        object: Option<u32>,
-    },
-    Denied,
-}
-
-/// Three-phase policy evaluation (BROKER-001 / BROKER-002).
-///
-/// 1. Scan for explicit `Deny` matching (requester, resource) — reject immediately.
-/// 2. Scan for explicit `Allow` — return intersection of requested and granted rights.
-/// 3. Default deny — BROKER-001.
-pub fn evaluate(requester: u16, resource: u16, requested_rights: u64) -> PolicyResult {
-    // cap-broker itself always succeeds self-queries.
-    if requester == CAP_BROKER {
-        return PolicyResult::Granted {
-            rights: requested_rights & ALL_RIGHTS,
-            object: None,
-        };
-    }
-
-    // Phase 1: explicit deny.
-    for rule in POLICY {
-        if rule.kind != PolicyKind::Deny {
-            continue;
-        }
-        let req_m = rule.requester == WILDCARD || rule.requester == requester;
-        let res_m = rule.resource == WILDCARD || rule.resource == resource;
-        // Skip wildcard-resource deny for known (non-Any) resources —
-        // they should fall through to explicit allows.
-        if res_m && resource == ResourceClass::Any as u16 {
-            continue;
-        }
-        if req_m && res_m {
-            return PolicyResult::Denied;
-        }
-    }
-
-    // Phase 2: explicit allow.
-    for rule in POLICY {
-        if rule.kind != PolicyKind::Allow {
-            continue;
-        }
-        let req_m = rule.requester == WILDCARD || rule.requester == requester;
-        let res_m = rule.resource == WILDCARD || rule.resource == resource;
-        if req_m && res_m {
-            let granted = rule.rights & requested_rights;
-            if granted != 0 {
-                return PolicyResult::Granted {
-                    rights: granted,
-                    object: rule.object,
-                };
-            }
-        }
-    }
-
-    // Phase 3: default deny (BROKER-001).
-    PolicyResult::Denied
-}
 
 // ── Delegation record ─────────────────────────────────────────────────────────
 
@@ -704,8 +241,7 @@ pub extern "C" fn service_main() -> ! {
                     if state == BrokerState::Bootstrap {
                         // RFC 055: verify sender is init (ImageId 0) via attested identity.
                         let sender_image_id = fjell_syscall::ipc_sender_image_id(sender_identity);
-                        if sender_image_id != 0 {
-                            // init has ImageId(0)
+                        if sender_image_id != ImageId::INIT.0 {
                             let _ = sys_ipc_reply(tags::REFUSED);
                             continue;
                         }
@@ -729,61 +265,33 @@ pub extern "C" fn service_main() -> ! {
                     }
 
                     // RFC 055: use kernel-attested sender image_id (not payload w0).
-                    let requester_id = fjell_syscall::ipc_sender_image_id(sender_identity);
-                    let resource_class = ResourceClass::from_u32(w0 as u32) as u16; // w0 is now resource (was requester)
-                    let requested_rights = w2 as u64; // v0.2: u64 rights
+                    let requester = ImageId(fjell_syscall::ipc_sender_image_id(sender_identity));
+                    let resource_class = ResourceClass::from_u32(w0 as u32); // w0 is now resource (was requester)
+                    let requested_rights = CapRights(w2 as u64); // v0.2: u64 rights
 
-                    match evaluate(requester_id, resource_class, requested_rights) {
-                        PolicyResult::Granted {
-                            rights: granted_rights,
-                            object,
-                        } => {
-                            // R6: class -> kind is an explicit table with **no wildcard
-                            // arm**. It used to end `_ => Endpoint`, so a class with no
-                            // mapping silently became an Endpoint install. Class 2
-                            // (`TaskControl`) stays refused: it would be `ObjectScope::Any`
-                            // control over every task, and there is no scoped design for it.
-                            // (The kind itself now comes from the source capability the kernel resolves;
-                            // this match only decides which classes are installable at all.)
-                            match resource_class {
-                                1 => {}
-                                _ => {
-                                    sys_debug_writeln(
-                                        "cap-broker: refused: resource class has no installable mapping",
-                                    );
-                                    let _ = sys_ipc_reply(tags::CAP_DENIED);
-                                    continue;
-                                }
+                    // RFC-0.57-002 Amendment 6: the policy, the installable class, the rule's object and the capability the broker holds to
+                    // derive it from are decided by the library's `decide` -- the code the host tests run. This service acts on the answer.
+                    match decide(requester, resource_class, requested_rights) {
+                        Decision::Refuse(why) => {
+                            if let Some(line) = why.line() {
+                                sys_debug_writeln(line);
                             }
-                            let Some(object_id) = object else {
-                                sys_debug_writeln(
-                                    "cap-broker: refused: the matching rule confers no installable object",
-                                );
-                                let _ = sys_ipc_reply(tags::CAP_DENIED);
-                                continue;
-                            };
-                            // RFC-0.46-002: the broker installs only what it HOLDS. The rule names an
-                            // object; `BROKERED_ENDPOINTS` -- the one table `spawn.rs` also reads to give
-                            // the broker its sources -- says which slot holds a capability to it, and with
-                            // what rights. A rule naming an object the broker holds nothing on is refused
-                            // here (and the kernel would refuse the install regardless).
-                            let Some(source) = fjell_abi::service::BROKERED_ENDPOINTS
-                                .iter()
-                                .find(|e| e.object == object_id)
-                            else {
-                                sys_debug_writeln(
-                                    "cap-broker: refused: the broker holds no capability to the object the rule names",
-                                );
-                                let _ = sys_ipc_reply(tags::CAP_DENIED);
-                                continue;
-                            };
-                            let src_cap = CapHandle::new(source.broker_slot as u16, 0);
+                            let _ = sys_ipc_reply(tags::CAP_DENIED);
+                        }
+                        Decision::Grant {
+                            rights: granted_rights,
+                            broker_slot,
+                            ..
+                        } => {
+                            // RFC-0.46-002: the broker installs only what it HOLDS (`BROKERED_ENDPOINTS` says which slot holds a
+                            // capability to the rule's object, and with what rights).
+                            let src_cap = CapHandle::new(broker_slot as u16, 0);
                             if !tree.has_room() {
                                 sys_debug_writeln("cap-broker: refused: delegation table full");
                                 let _ = sys_ipc_reply(tags::CAP_DENIED);
                                 continue;
                             }
-                            if tree.outstanding_for(requester_id) >= MAX_GRANTS_PER_REQUESTER {
+                            if tree.outstanding_for(requester.0) >= MAX_GRANTS_PER_REQUESTER {
                                 sys_debug_writeln(
                                     "cap-broker: refused: requester is at its outstanding-grant limit",
                                 );
@@ -819,13 +327,14 @@ pub extern "C" fn service_main() -> ! {
                             // RFC-0.45-002: the capability is installed into the task being
                             // served -- the caller of this very call. There is no target to
                             // name, so none can be wrong.
-                            match sys_cap_install(CAP_INSTALL_CAP, src_cap, granted_rights, lease) {
+                            match sys_cap_install(CAP_INSTALL_CAP, src_cap, granted_rights.0, lease)
+                            {
                                 Ok(new_handle) => {
                                     tree.insert(DelegationRecord {
                                         parent_idx: 0,
-                                        requester: requester_id,
-                                        resource: resource_class,
-                                        rights: granted_rights,
+                                        requester: requester.0,
+                                        resource: resource_class as u16,
+                                        rights: granted_rights.0,
                                         lease_id: lease.0,
                                         active: true,
                                     });
@@ -846,9 +355,6 @@ pub extern "C" fn service_main() -> ! {
                                 }
                             }
                         }
-                        PolicyResult::Denied => {
-                            let _ = sys_ipc_reply(tags::CAP_DENIED);
-                        }
                     }
                     continue;
                 }
@@ -867,7 +373,7 @@ pub extern "C" fn service_main() -> ! {
                     let authorised = fjell_service_api::cap_broker::revoke_authorised(
                         tree.grantee_of(lid),
                         sender_image_id,
-                        INIT,
+                        ImageId::INIT.0,
                     );
                     if !authorised {
                         sys_debug_writeln(

@@ -43,8 +43,6 @@
 //!   - `rfc-evidence` — an RFC from 0.45 on that says `Implemented` cites machine-checkable
 //!     evidence and every citation resolves; older RFCs are counted, not covered; three known-false
 //!     statuses are reported by name (RFC-0.45-003)
-//!   - `endpoint-envelope` — `ENDPOINT_ENVELOPE` equals the union of the broker's `Endpoint`-class
-//!     `Allow` rights, evaluated rather than text-matched (0.46 small item C)
 //!   - `syscall-doc` — the Syscall Reference's table and `kernel.md`'s group table agree with `SyscallNumber`: a row naming no variant,
 //!     a variant no row names, a wrong number, an alias that is not a wrapper or reaches another syscall (RFC-0.50-002)
 //!   - `ci-census` — every `ci.yml` job is classified in the cycle document's census (a gate, a tier, by hand, can-be-local, or read at
@@ -88,7 +86,6 @@ mod closed_erratum_prose; // RFC-0.41-005: prose that still asserts a closed err
 mod dead_tests_gate; // RFC-0.50-001 D6 (E-134): the subcheck's file-reading half (logic is in the lib)
 mod doc_counts;
 mod doc_links;
-mod endpoint_envelope; // 0.46 small item C: the install envelope is the union of the broker's Endpoint grants
 mod errata_limitations;
 mod errata_tracking;
 mod evidence;
@@ -189,7 +186,6 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     // what it does NOT cover.
     ("rfc-evidence", rfc_evidence_gate::check),
     // 0.46 small item C: the install envelope equals the union of the broker's Endpoint grants.
-    ("endpoint-envelope", endpoint_envelope::check),
     // 0.46 small item B (E-125): the scope of a scan is `fjell-repo-scope`'s, or classified.
     ("repo-scope", repo_scope::check),
     // RFC-0.47-002: the drift/errata rule is written down, the vocabulary is the policy's, and a marked RFC is in the register.

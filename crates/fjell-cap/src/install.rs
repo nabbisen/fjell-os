@@ -533,7 +533,8 @@ mod tests {
 
     #[test]
     fn the_envelope_is_exactly_the_endpoint_policy_union() {
-        // `fjell-cap-broker`'s `EP_RW | RIGHT_MINT`; if the broker's table moves, so must this.
+        // `fjell-cap-broker`'s `EP_RW | MINT`. The broker's own host test, `the_install_envelope_is_the_union_of_the_endpoint_grants`,
+        // fails if its table moves and this does not.
         assert_eq!(
             ENDPOINT_ENVELOPE.0,
             (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8)
