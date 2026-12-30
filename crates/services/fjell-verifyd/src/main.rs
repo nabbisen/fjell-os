@@ -1,8 +1,13 @@
-//! verifyd — Signature verification service for Fjell OS.
+//! verifyd — the service a signature check will live in. **It verifies nothing today.**
 //!
-//! v0.3.0-alpha.1: registers a `DevelopmentTrustProvider`, initialises a dev
-//! `Keyring` with a `DevDigest32` anchor, and verifies signatures via
-//! `DevSignatureProvider` (RFC v0.3-002 §5.3).
+//! On a boot it registers a `DevelopmentTrustProvider`, builds a development
+//! `Keyring` with `DevDigest32` anchors, says so, says that it is ready, and **answers every
+//! request `REFUSED`**. Nothing asks it to verify anything, and it has no request that does:
+//! its one, `VERIFY`, compared the low 8 bytes of a digest and of a signature, zero-padded,
+//! against a provider that signs 32, so it refused a genuine signature as well and two tests
+//! passed on it (E-191; RFC-0.57-002 Amendment 4 removed it, on the owner's decision of
+//! 2026-12-30). The next one is built with its caller, with real cryptography, and with a
+//! genuine signature that is accepted as its control.
 #![no_std]
 #![no_main]
 mod rt;
@@ -12,10 +17,8 @@ use fjell_syscall::{sys_debug_writeln, sys_exit};
 use fjell_keyring::KeyPurpose;
 use fjell_keyring::algorithm::SignatureAlgorithm;
 use fjell_keyring::anchor::{AuthorityClass, TrustAnchor};
-use fjell_keyring::dev_provider::DevSignatureProvider;
 use fjell_keyring::epoch::KeyEpoch;
 use fjell_keyring::keyring::Keyring;
-use fjell_keyring::provider::SignatureProvider;
 
 use fjell_trust_provider::descriptor::TrustProviderDescriptor;
 use fjell_trust_provider::development::DevelopmentTrustProvider;
@@ -38,11 +41,8 @@ mod proto {
     // equal `tags::SERVICE_READY`) is gone — `send_ready` below now sends
     // the shared `tags::SERVICE_READY` constant directly.
     //
-    // RFC-0.35-001 R7: VERIFY/VERIFY_OK/VERIFY_FAIL moved to
-    // `fjell_service_api::tags` — `neg-test` is the first real caller, and
-    // it reads the same declaration this dispatch matches on, not a second
-    // hand-kept copy of the same three numbers.
-    pub use fjell_service_api::tags::{VERIFY, VERIFY_FAIL, VERIFY_OK};
+    // RFC-0.57-002 Amendment 4: there is no request left to dispatch on, so
+    // there is nothing here but the answer to all of them.
     pub const ERR: u16 = fjell_service_api::tags::REFUSED;
 }
 
@@ -116,29 +116,6 @@ fn init_keyring() -> Keyring {
     keyring
 }
 
-// ── Verification ─────────────────────────────────────────────────────────────
-
-/// Verify a dev `DevDigest32` signature.
-///
-/// `digest_lo` and `sig_lo` are the low-8-byte encodings of the full 32-byte
-/// values; the upper bytes are zero-padded.  Full shared-memory transfer of
-/// 32-byte digests lands in v0.3.0.
-fn verify_dev(keyring: &Keyring, digest_lo: u64, sig_lo: u64) -> bool {
-    let mut digest_b = [0u8; 32];
-    let mut sig_b = [0u8; 32];
-    digest_b[0..8].copy_from_slice(&digest_lo.to_le_bytes());
-    sig_b[0..8].copy_from_slice(&sig_lo.to_le_bytes());
-
-    let anchor = match keyring.anchors_for(KeyPurpose::ReleaseVerification).next() {
-        Some(a) => a,
-        None => return false,
-    };
-
-    DevSignatureProvider
-        .verify(&anchor, &digest_b, &sig_b)
-        .is_ok()
-}
-
 // ── Entry point ──────────────────────────────────────────────────────────────
 
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
@@ -148,7 +125,8 @@ pub extern "C" fn service_main() -> ! {
     let mut registry = ProviderRegistry::new();
     let _ = registry.register(dev_descriptor());
     registry.enter_enforcing();
-    let keyring = init_keyring();
+    // Held, and read by nothing: the anchors a later verification will check against.
+    let _keyring = init_keyring();
     sys_debug_writeln("verifyd: keyring wired (dev, ReleaseVerification + AttestationSigning)");
 
     send_ready();
@@ -159,26 +137,15 @@ pub extern "C" fn service_main() -> ! {
         );
     }
     sys_debug_writeln("verifyd ready");
+    sys_debug_writeln("verifyd: verifies nothing; every request is answered REFUSED");
 
     // RFC-0.57-008 F1: a receive that failed is `None` -- not label 0, words 0, sender 0.
     let mut rx = fjell_service_api::receive::Listener::new("verifyd");
     loop {
-        let Some(msg) = rx.recv(EP_SLOT) else {
+        if rx.recv(EP_SLOT).is_none() {
             continue;
-        };
-        let (tag, w0, w1) = (msg.label, msg.words[0], msg.words[1]);
-        match tag {
-            proto::VERIFY => {
-                if verify_dev(&keyring, w0 as u64, w1 as u64) {
-                    reply(proto::VERIFY_OK);
-                } else {
-                    // RFC-0.35-001 R7: the deciding service's own output —
-                    // `neg-test`'s read of the reply tag is the other half.
-                    sys_debug_writeln("verifyd: signature verification failed, rejecting");
-                    reply(proto::VERIFY_FAIL);
-                }
-            }
-            _ => reply(proto::ERR),
         }
+        // No request is served (RFC-0.57-002 Amendment 4): not a malformed one, not an unknown one, not the one that used to be.
+        reply(proto::ERR);
     }
 }

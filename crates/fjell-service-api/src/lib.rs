@@ -290,17 +290,8 @@ pub mod tags {
     /// The report was **not** recorded. See [`BOOT_RESTART_RECORDED`].
     pub const BOOT_RESTART_REFUSED: u16 = 0x084;
 
-    // ── RFC v0.3-002 / RFC-0.35-001 R7: verifyd protocol ──────────────────────
-    //
-    // Moved here from a local `mod proto` in `fjell-verifyd` so `neg-test` —
-    // the first real caller — reads the same declaration `verifyd`
-    // dispatches on, rather than a second, independently hand-kept copy of
-    // the same three numbers.
-    /// Verify a dev `DevDigest32` signature. `w0` = `digest_lo`, `w1` =
-    /// `sig_lo` (both the low 8 bytes of the full 32-byte value).
-    pub const VERIFY: u16 = 0x0010;
-    pub const VERIFY_OK: u16 = 0x0011;
-    pub const VERIFY_FAIL: u16 = 0x0012;
+    // `verifyd` has no request (RFC-0.57-002 Amendment 4, E-191): it answers every one `REFUSED`. Its `VERIFY`, `VERIFY_OK` and `VERIFY_FAIL`
+    // (0x0010..0x0012) are removed; the next verification is built with its caller and a signature it accepts.
 
     /// `driver-uart` posts one received console byte to `init`: **word 0 is the byte**. (It was the label: the byte value was the whole
     /// tag, so any byte was also a label a receiver might read as a protocol, RFC-0.57-008 A3.)
@@ -1049,15 +1040,6 @@ pub mod recoveryd {
     pub const ERR: u16 = 0x32F;
 }
 
-// ── M8: verifyd freshness extension ──────────────────────────────────────────
-pub mod verifyd {
-    pub const READY: u16 = 0x330;
-    pub const CHECK_FRESHNESS: u16 = 0x331;
-    pub const FRESHNESS_OK: u16 = 0x332;
-    pub const FRESHNESS_REJECTED: u16 = 0x333;
-    pub const ERR: u16 = 0x33F;
-}
-
 // ── RFC 038 (v0.2.0): Service Plane Separation Foundation ────────────────────
 
 /// Service READY protocol (RFC 038 §"Service-ready protocol").
@@ -1562,17 +1544,8 @@ pub mod negative_markers {
     pub const V02_RELEASE_GATE: &str = "TEST:V02:PASS";
 
     // ── the update path (RFC-0.35-001 R7; E-072/E-070's sibling line) ─────────
-    /// `verifyd`'s `VERIFY` rejects a release with no signature at all
-    /// (`sig_lo = 0`) — the same `VERIFY_FAIL` arm `INVALID_SIGNATURE`
-    /// below exercises with a different, deliberately wrong input; the
-    /// model has no separate "absent" representation, so the distinction
-    /// is in what the caller sends, not in a different code path.
-    pub const UPGRADE_UNSIGNED_RELEASE_REJECTED: &str =
-        "NEG:UPGRADE:UNSIGNED_RELEASE_REJECTED:PASS";
-    /// `verifyd`'s `VERIFY` rejects a release whose signature does not
-    /// verify (a non-zero, wrong `sig_lo`).
-    pub const UPGRADE_INVALID_SIGNATURE_REJECTED: &str =
-        "NEG:UPGRADE:INVALID_SIGNATURE_REJECTED:PASS";
+    // `NEG:UPGRADE:UNSIGNED_RELEASE_REJECTED` and `NEG:UPGRADE:INVALID_SIGNATURE_REJECTED` are removed (RFC-0.57-002 Amendment 4, E-191):
+    // they rested on `verifyd`'s `VERIFY`, which refused every signature and so could not tell a verifier from a service that always says no.
     /// `bootctl` refuses `BootControlBlock::set_candidate` into the slot
     /// the system is currently running (ADR-0009).
     pub const UPGRADE_ACTIVE_SLOT_WRITE_REJECTED: &str =
@@ -1696,7 +1669,7 @@ pub mod neg_test {
 // five values, and `fjell-diagnosticsd` separately hand-copied the same
 // five numbers under its own `SXT_*` names — two independently-kept copies
 // of one protocol, the shape RFC-0.36-001 already moved `verifyd`'s
-// `VERIFY`/`VERIFY_OK`/`VERIFY_FAIL` out of. Moved here, the single
+// request tags (since removed, RFC-0.57-002 Amendment 4) out of. Moved here, the single
 // declaration both sides now read: `SxtTag`'s five matching discriminants
 // reference these constants directly rather than repeating the literals,
 // and `diagnosticsd` reads the same declaration instead of a second,

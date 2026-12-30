@@ -355,10 +355,9 @@ fn spawn_with_lease(
                 // extra receivers RFC-0.28-001's own comment already named.
                 fjell_abi::service::ImageId::BOOTCTL => Some(fjell_abi::service::BOOTCTL_EP_OBJECT),
                 // RFC-0.35-001 R7: verifyd's own dedicated endpoint —
-                // previously fell to the same shared default (0); `neg-test`
-                // is its first real caller and a shared object would have
-                // risked the exact ambiguity RFC-0.28-001 removed for
-                // service-manager, auditd and bootctl.
+                // previously fell to the same shared default (0), the exact
+                // ambiguity RFC-0.28-001 removed for service-manager, auditd
+                // and bootctl. Nothing calls it now (RFC-0.57-002 Amendment 4).
                 fjell_abi::service::ImageId::VERIFYD => Some(fjell_abi::service::VERIFYD_EP_OBJECT),
                 // RFC-0.41-002 R2/R3: the three images that actually receive on their
                 // slot 0 -- `netd`'s (dead) event loop, `configd`'s serving loop and
@@ -770,31 +769,26 @@ fn spawn_with_lease(
                     },
                 );
             }
-            // Slots 18-19 (RFC-0.35-001 R7): CALL-only capabilities for
-            // NEG_TEST to drive bootctl's `BOOT_PROBE_ACTIVE_SLOT_WRITE` and
-            // verifyd's `VERIFY` — the first real callers of either.
+            // Slot 18 (RFC-0.35-001 R7): a CALL-only capability for NEG_TEST to
+            // drive bootctl's `BOOT_PROBE_ACTIVE_SLOT_WRITE`. (Slot 19, to
+            // `verifyd`, is gone with its `VERIFY`: RFC-0.57-002 Amendment 4.)
             // CALL and nothing else: `sys_ipc_call`/`sys_ipc_call_words`
             // check `CapRights::CALL` alone, and this task has no other
-            // business with either endpoint.
+            // business with the endpoint.
             if image_id == fjell_abi::service::ImageId::NEG_TEST {
-                for (slot, object_id) in [
-                    (18, fjell_abi::service::BOOTCTL_EP_OBJECT),
-                    (19, fjell_abi::service::VERIFYD_EP_OBJECT),
-                ] {
-                    cs.grant(
-                        slot,
-                        Capability {
-                            kind: CapKind::Endpoint,
-                            object_id,
-                            rights: CapRights::CALL,
-                            badge: 0,
-                            scope: ObjectScope::Any,
-                            state: CapState::Active,
-                            parent: None,
-                            lease: None,
-                        },
-                    );
-                }
+                cs.grant(
+                    18,
+                    Capability {
+                        kind: CapKind::Endpoint,
+                        object_id: fjell_abi::service::BOOTCTL_EP_OBJECT,
+                        rights: CapRights::CALL,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        parent: None,
+                        lease: None,
+                    },
+                );
             }
             // RFC-0.28-001: SAMPLE_SERVICE's old slot-2 patch ("shared-endpoint
             // cap so its SERVICE_READY signal still reaches service-manager")

@@ -1123,9 +1123,9 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
         fjell_abi::service::UPDATE_CHANNEL_EP_OBJECT,
         "UPDATE_CHANNEL_EP_OBJECT does not name the object just allocated"
     );
-    // RFC-0.35-001 R7: `verifyd`'s own dedicated endpoint — `neg-test` is
-    // its first real caller, and a shared default object would have risked
-    // a collision neither service chose.
+    // RFC-0.35-001 R7: `verifyd`'s own dedicated endpoint. It receives on it and
+    // nothing calls it (RFC-0.57-002 Amendment 4); a shared object is not allowed
+    // as a service's own (RFC-0.41-002).
     let verifyd_ep_id = et.alloc().expect("alloc verifyd endpoint");
     assert_eq!(
         verifyd_ep_id,

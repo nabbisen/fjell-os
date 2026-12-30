@@ -39,7 +39,7 @@ read the Responsibility or Requirement columns, and nothing does.*
 | `storaged` | virtio-blk I/O / storage service | FR-SVC-003 |
 | `bootctl` | Boot-control (A/B slot management) | FR-BOOT-003 |
 | `upgraded` | **Stages nothing**: asks `secure-transportd` for the update index, says whether it got one, and exits; it runs no anti-rollback rule and holds no record (**E-178**) | FR-BOOT-003, not met |
-| `verifyd` | Signature verification | FR-BOOT-001 |
+| `verifyd` | **Verifies nothing**: builds a development keyring that nothing reads, says so, and answers every request `REFUSED`; its one request, `VERIFY`, refused every signature and was removed in 0.57 (**E-191**) | FR-BOOT-001, not met |
 | `rootfsd` | Immutable rootfs namespace | FR-SVC-003 |
 | `snapshotd` | State snapshots — **a nine-line image that calls `sys_exit(0)`** and takes none (**E-156**) | FR-SVC-004 |
 | `measuredd` | Measurement chain | FR-BOOT-001 |

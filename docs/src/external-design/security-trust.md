@@ -16,16 +16,18 @@ primitives, not custom crypto.
 
 ### Signed bundles (as-built, `fjell-bundle-format` + `fjell-verifyd`)
 
-Deployed binaries and upgrade images are content-addressed and signed. `verifyd`
-verifies Ed25519 (RFC 8032) signatures before execution. Key formats are `FJK2`
-/ `FJKY`. Verification failure means the artifact is not executed.
+The formats and the host tools exist: `fjell-bundle-format` defines the bundle, and `cargo xtask`'s signing and
+key commands use `fjell-sig-ed25519` (Ed25519, RFC 8032). Key formats are `FJK2` / `FJKY`. **No service verifies a
+signature, and nothing is refused on a node for lack of one.** `verifyd` holds a development keyring that nothing reads
+and answers every request `REFUSED`; it does not do Ed25519, and nothing asks it anything before a service starts
+(RFC-0.57-002 Amendment 4, E-191). No service links `fjell-sig-ed25519` or `fjell-bundle-format`.
 
 ### Trust anchor & provisioning (as-built)
 
 The trust anchor is provisioned explicitly. `cargo xtask provision-dev
 --allow-tofu-provision` writes a dev trust-anchor key and provenance file; there
 is **no silent default TOFU** (RFC-v0.17-001). `verifyd` embeds the provisioned
-key when present and warns loudly when unprovisioned.
+key in a keyring that nothing reads, and warns loudly when unprovisioned; the key changes no check on a node today.
 
 ### Crypto stack (as-built)
 
@@ -46,7 +48,7 @@ channels, and per-proxy authority scope.
 
 | Requirement | Design response | As-built evidence |
 |---|---|---|
-| FR-SEC-004 Secure failure | Verify/config/boot/update failure → no grant, no start, no apply, revert, audit | `verifyd`, bootctl, default-deny |
+| FR-SEC-004 Secure failure | Verify/config/boot/update failure → no grant, no start, no apply, revert, audit | bootctl, default-deny (`verifyd` verifies nothing, E-191) |
 | FR-SEM-004 Stream auth & integrity | Session cap + signing + sequence + replay-prevent + per-proxy scope | `secure-transportd`, capability scope |
 | NFR-SEC-001 Default deny | Undelegated/unvalidated → rejected | universal cap-gating |
 | NFR-SEC-002 Minimal attack surface | No complex FS/net/GUI/plugins in kernel; small dependency set | kernel module list |

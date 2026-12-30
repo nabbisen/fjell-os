@@ -81,9 +81,12 @@ refused. The measurement chain (`fjell-measuredd`) and attestation
 - **Secure-boot CA design is out of MVP scope** (requirements §7.3). v1.0 has
   signed-bundle verification but not a commercial-grade certificate authority
   lifecycle.
-- **Store/upgrade negative emitters absent.** The upgrade path's
-  negative-test markers (`NEG:UPGRADE:*`) are specified but not runtime-emitting
-  at v1.0; documented as non-gated, required for v1.1.
+- **The upgrade path's negative tests are two, and none is about a signature.**
+  `NEG:UPGRADE:ACTIVE_SLOT_WRITE_REJECTED` and `NEG:UPGRADE:HEALTH_FAILURE_NOT_CONFIRMED`
+  are emitted at run time and release-gated (`bootctl` refuses; it does not verify
+  anything). The two that rested on `verifyd`'s `VERIFY` were removed in 0.57
+  (E-191): no service verifies a signature, so no tier can show one refused. The
+  `store` profile's markers are specified and not emitted.
 
 ## 6. Related subsystems
 

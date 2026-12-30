@@ -17,7 +17,9 @@
 //!      the explicit-flag acknowledgement, and the date.
 //!   3. The next build embeds the key into fjell-verifyd via its build.rs;
 //!      unprovisioned builds keep the legacy all-zero dev key and log a
-//!      loud startup warning.
+//!      loud startup warning. **`verifyd` verifies nothing** (RFC-0.57-002
+//!      Amendment 4, E-191): it holds the key in a keyring that nothing reads,
+//!      so the key changes no check on a node today.
 //!
 //! Without the flag, the command refuses and prints the policy.
 
@@ -117,8 +119,10 @@ pub fn cmd_provision_dev(args: &[String]) -> ExitCode {
     println!("  key:        provision/dev-trust-anchor.key");
     println!("  provenance: provision/PROVENANCE.toml");
     println!("  effect:     the next `cargo xtask build` embeds this anchor into");
-    println!("              fjell-verifyd (replacing the legacy all-zero dev key).");
-    println!("  reminder:   sign bundles with the matching authority; this anchor");
-    println!("              is for the development/QEMU profile only.");
+    println!("              fjell-verifyd's keyring (replacing the legacy all-zero dev key).");
+    println!("  note:       fjell-verifyd verifies nothing today and nothing reads that");
+    println!("              keyring, so the anchor changes no check on a node. It is for");
+    println!("              the development/QEMU profile only, and for a verification that");
+    println!("              is built later.");
     ExitCode::SUCCESS
 }

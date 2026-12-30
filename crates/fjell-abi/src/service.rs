@@ -335,10 +335,10 @@ pub const UPDATE_CHANNEL_EP_OBJECT: u32 = 17;
 /// `verifyd`'s own dedicated endpoint object (RFC-0.35-001 R7). Before this
 /// line `verifyd` was never in `spawn.rs`'s `ep_obj` match, so its slot-0
 /// capability defaulted to the shared object every untouched image falls
-/// back to — harmless only because nothing had ever called it
-/// (`VERIFY`'s dispatch arm was dead code). `neg-test` is the first real
-/// caller; a shared object would have risked it, or `verifyd`, receiving a
-/// message meant for whichever other default-path service got there first.
+/// back to. It still receives on this object; nothing calls it now
+/// (RFC-0.57-002 Amendment 4 removed its one request, `VERIFY`, and
+/// `neg-test`'s capability to it). It stays dedicated: RFC-0.41-002 allows no
+/// service to receive on a shared object.
 pub const VERIFYD_EP_OBJECT: u32 = 18;
 
 // ── RFC-0.41-002: no service receives on a shared endpoint object ────────────
