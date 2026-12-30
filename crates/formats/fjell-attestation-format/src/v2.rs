@@ -7,8 +7,6 @@
 
 use fjell_canon::{BufSink, Canon};
 use fjell_measure_format::Digest32;
-// KeyEpoch imported only when key-epoch validation tests are added (v0.8).
-// use fjell_keyring::KeyEpoch;
 use fjell_trust_provider::ids::TrustProviderId;
 use fjell_trust_provider::material::{AttestationDigest, Signature};
 use fjell_trust_provider::profile::{TrustProfile, TrustProviderKind};
@@ -102,7 +100,7 @@ pub struct FreshnessNonce {
 /// Structured freshness claims for v2.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct FreshnessClaimsV2 {
-    /// How many records `attestd` has signed in this boot: **counted** here, and it means nothing across boots.
+    /// How many records `attestd` has built in this boot: **counted** here, and it means nothing across boots.
     pub generation: u32,
     /// Active `AttestationSigning` epoch at signing time. **Absent**: a literal until something reads it.
     pub key_epoch: Option<u32>,
@@ -472,8 +470,8 @@ impl AttestationRecordV2 {
     /// Build the local (development-grade) v2 record **from what was read, and nothing else**.
     ///
     /// The three arguments after the identity are the only things this service reads: the provider's own answer, how many records it has
-    /// signed this boot, and the chain as `measuredd` reports it. **Every other claim is `None`**: a literal here would be signed as a fact
-    /// by whoever verifies the record, and a flag beside it is a promise somebody has to keep (E-094, E-101 and E-193 are three times that
+    /// built this boot, and the chain as `measuredd` reports it. **Every other claim is `None`**: a literal here would be signed, and read
+    /// as a fact by whoever verifies the record, and a flag beside it is a promise somebody has to keep (E-094, E-101 and E-193 are three times that
     /// promise was not kept). A claim gets a value when the work that has a reader for it lands, and not before.
     ///
     /// * the *provider* is fixed by construction: the development provider, and its profile;

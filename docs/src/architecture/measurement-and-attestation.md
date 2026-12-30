@@ -88,7 +88,7 @@ policy bundle had been verified, and then that this boot ran slot A and was boot
 claim the record cannot always back is an `Option` in the record, held as `None`: **the encoder
 derives the claim's availability byte from it and writes the claim as zero**, so there is no value
 left beside a flag that says to ignore it. `attestd` reads three things: the provider's own
-answer to a counter read, its own count of records signed this boot, and the chain from `measuredd`.
+answer to a counter read, its own count of records built this boot, and the chain from `measuredd`.
 Nothing else is read. Of the record's fields, each is read, fixed by construction (the version, the
 profile, the provider), or absent behind an availability byte; a test holds that classification and
 is red, by name, for a field the encoder writes that it does not list.

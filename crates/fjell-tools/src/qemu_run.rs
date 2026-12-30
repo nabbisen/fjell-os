@@ -673,6 +673,60 @@ pub fn cmd_qemu_run(profile_name: Option<&str>) -> ExitCode {
     run_profile(&profile)
 }
 
+/// Console text no profile may contain, whatever else it matched (see `run_profile`).
+const FORBIDDEN: &[&str] = &[
+    "NEG:HARNESS:WRONG_ERROR",
+    "NEG:HARNESS:UNEXPECTED_OK",
+    // RFC-0.28-003: test_ipc_blocked_recv's own D3-required exhaustion
+    // markers. This list is a closed, hand-maintained set (E-014's own
+    // "instruments deciding by fixed-string match" family) — a new
+    // NEG:HARNESS:* marker has no effect on this gate until it is added
+    // here explicitly, which is why these two are, rather than a
+    // rename or a generic prefix match (the latter would also catch
+    // NEG:HARNESS:CSpace_LAYOUT_VALID:PASS, a real passing marker).
+    "NEG:HARNESS:BLOCKED_RECV_IDENTITY_EXCHANGE_FAILED",
+    "NEG:HARNESS:BLOCKED_RECV_POLL_EXHAUSTED",
+    // RFC-0.42-001's review, 2026-11-10: the seven below were emitted by
+    // `fjell-neg-test` and absent from this list, so the gate read a harness
+    // failure and passed. `fjell-neg-test` emits eleven `NEG:HARNESS:*`
+    // markers; four were listed. Found because an `audit`-profile boot printed
+    // `SETUP_FAILED` and the profile still reported PASS. `REBOOT_RETURNED` is
+    // the sharpest: `tests/qemu/profiles/reboot.toml:36` states it is "a
+    // forbidden harness marker" and that "the run fails closed", which was not
+    // true of this list. Each is a failure or a failed-setup signal, checked at
+    // its emitting site; none appears in any retained serial log, so adding
+    // them turns no tier red today.
+    "NEG:HARNESS:SETUP_FAILED",
+    "NEG:HARNESS:REBOOT_NARROW_MINT_FAILED",
+    "NEG:HARNESS:REBOOT_RETURNED",
+    "NEG:HARNESS:TRY_RECV_REPLY_REFUSED",
+    "NEG:HARNESS:UPGRADE_ACTIVE_SLOT_CALL_FAILED",
+    // `bootctl` was never told what the boot found, within the bound the probe waits for it (not the same as "no usable block", which is
+    // `NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE` and is not a failure).
+    "NEG:HARNESS:UPGRADE_ACTIVE_SLOT_BOOTCTL_NEVER_TOLD",
+    "NEG:HARNESS:UPGRADE_ACTIVE_SLOT_UNEXPECTED_REPLY",
+    // There is a block and it did not refuse a write into the active slot.
+    "NEG:HARNESS:UPGRADE_ACTIVE_SLOT_WRITE_NOT_REJECTED",
+    // A read of an unmapped page that did not fault. Printed since the scenario was written, and absent here until 0.57's review compared the
+    // two sets; the test `every_harness_failure_neg_test_prints_is_forbidden` compares them now.
+    "NEG:HARNESS:UNMAPPED_READ_DID_NOT_FAULT",
+    // RFC-0.39-004: the kernel's own refusals when it will not zero, free or
+    // unmap a DMA frame it cannot verify. They are printed and the frame is
+    // left alone, which is safe -- and invisible to a gate unless named here.
+    // In a normal run none ever appears; if one does, the v0.8.x question
+    // ("was the unmap called with a wrong VA?") has an answer.
+    "kernel: DMA frame",
+    "kernel: DMA region",
+    "kernel: free of DMA frame",
+    "kernel: sys_dma_alloc for task",
+    // RFC-0.51-001 D6: a task's page tables grow at runtime on two paths (`sys_mmio_map`, `sys_dma_alloc`); after each the kernel
+    // walks the caller's tree and says this **only if** a table in it is not tagged to the caller -- i.e. a path was given the wrong
+    // owner. Silent when right, so its absence in a boot where the path ran is the evidence, and **no task has to be destroyed**.
+    " are not tagged to it (",
+    "kernel panic",
+    "panicked at",
+];
+
 /// The core run loop, shared by smoke / negative / explicit run.
 ///
 /// 1. Build the kernel if missing.
@@ -1307,53 +1361,6 @@ pub fn run_profile(p: &Profile) -> ExitCode {
     // log contains any harness-failure or panic marker, even when every
     // expected marker matched. A wrong-error or unexpected-success result must
     // never produce a green profile.
-    const FORBIDDEN: &[&str] = &[
-        "NEG:HARNESS:WRONG_ERROR",
-        "NEG:HARNESS:UNEXPECTED_OK",
-        // RFC-0.28-003: test_ipc_blocked_recv's own D3-required exhaustion
-        // markers. This list is a closed, hand-maintained set (E-014's own
-        // "instruments deciding by fixed-string match" family) — a new
-        // NEG:HARNESS:* marker has no effect on this gate until it is added
-        // here explicitly, which is why these two are, rather than a
-        // rename or a generic prefix match (the latter would also catch
-        // NEG:HARNESS:CSpace_LAYOUT_VALID:PASS, a real passing marker).
-        "NEG:HARNESS:BLOCKED_RECV_IDENTITY_EXCHANGE_FAILED",
-        "NEG:HARNESS:BLOCKED_RECV_POLL_EXHAUSTED",
-        // RFC-0.42-001's review, 2026-11-10: the seven below were emitted by
-        // `fjell-neg-test` and absent from this list, so the gate read a harness
-        // failure and passed. `fjell-neg-test` emits eleven `NEG:HARNESS:*`
-        // markers; four were listed. Found because an `audit`-profile boot printed
-        // `SETUP_FAILED` and the profile still reported PASS. `REBOOT_RETURNED` is
-        // the sharpest: `tests/qemu/profiles/reboot.toml:36` states it is "a
-        // forbidden harness marker" and that "the run fails closed", which was not
-        // true of this list. Each is a failure or a failed-setup signal, checked at
-        // its emitting site; none appears in any retained serial log, so adding
-        // them turns no tier red today.
-        "NEG:HARNESS:SETUP_FAILED",
-        "NEG:HARNESS:REBOOT_NARROW_MINT_FAILED",
-        "NEG:HARNESS:REBOOT_RETURNED",
-        "NEG:HARNESS:TRY_RECV_REPLY_REFUSED",
-        "NEG:HARNESS:UPGRADE_ACTIVE_SLOT_CALL_FAILED",
-        // `bootctl` was never told what the boot found, within the bound the probe waits for it (not the same as "no usable block", which is
-        // `NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE` and is not a failure).
-        "NEG:HARNESS:UPGRADE_ACTIVE_SLOT_BOOTCTL_NEVER_TOLD",
-        "NEG:HARNESS:UPGRADE_ACTIVE_SLOT_UNEXPECTED_REPLY",
-        // RFC-0.39-004: the kernel's own refusals when it will not zero, free or
-        // unmap a DMA frame it cannot verify. They are printed and the frame is
-        // left alone, which is safe -- and invisible to a gate unless named here.
-        // In a normal run none ever appears; if one does, the v0.8.x question
-        // ("was the unmap called with a wrong VA?") has an answer.
-        "kernel: DMA frame",
-        "kernel: DMA region",
-        "kernel: free of DMA frame",
-        "kernel: sys_dma_alloc for task",
-        // RFC-0.51-001 D6: a task's page tables grow at runtime on two paths (`sys_mmio_map`, `sys_dma_alloc`); after each the kernel
-        // walks the caller's tree and says this **only if** a table in it is not tagged to the caller -- i.e. a path was given the wrong
-        // owner. Silent when right, so its absence in a boot where the path ran is the evidence, and **no task has to be destroyed**.
-        " are not tagged to it (",
-        "kernel panic",
-        "panicked at",
-    ];
     for bad in FORBIDDEN {
         let found = combined.windows(bad.len()).any(|w| w == bad.as_bytes());
         if found {
@@ -3353,5 +3360,79 @@ mod expect_shutdown_tests {
             "name = \"hostsig\"\nexpect_shutdown = \"host-signal\"\nexpected_markers = [\n  \"a\",\n]\n",
         );
         assert!(load_profile(&root, "hostsig").is_err());
+    }
+}
+
+/// `FORBIDDEN` names each `NEG:HARNESS:*` line by hand, and it has drifted from what `fjell-neg-test` prints in both directions.
+#[cfg(test)]
+mod forbidden_lines {
+    use super::FORBIDDEN;
+
+    const PREFIX: &str = "NEG:HARNESS:";
+
+    /// The `NEG:HARNESS:*` names in the string literals of `source`, comments left out.
+    fn printed(source: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        for line in source.lines().filter(|l| !l.trim_start().starts_with("//")) {
+            for part in line.split(&format!("\"{PREFIX}")).skip(1) {
+                let name: String = part
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | ':'))
+                    .collect();
+                out.push(format!("{PREFIX}{}", name.trim_end_matches(':')));
+            }
+        }
+        out
+    }
+
+    /// Lines printed and not forbidden, and lines forbidden and printed by nothing. `:PASS` lines are what a passing run prints.
+    fn disagreements(printed: &[String], forbidden: &[&str]) -> Vec<String> {
+        let mut out = Vec::new();
+        for p in printed.iter().filter(|p| !p.ends_with(":PASS")) {
+            if !forbidden.iter().any(|f| p.starts_with(f)) {
+                out.push(format!("printed and not forbidden: {p}"));
+            }
+        }
+        for f in forbidden.iter().filter(|f| f.starts_with(PREFIX)) {
+            if !printed.iter().any(|p| p.starts_with(f)) {
+                out.push(format!("forbidden and printed by nothing: {f}"));
+            }
+        }
+        out
+    }
+
+    fn sources() -> Vec<String> {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        [
+            "services/fjell-neg-test/src/main.rs",
+            "fjell-service-api/src/lib.rs",
+        ]
+        .iter()
+        .flat_map(|p| printed(&std::fs::read_to_string(root.join(p)).expect(p)))
+        .collect()
+    }
+
+    #[test]
+    fn every_harness_failure_neg_test_prints_is_forbidden() {
+        let printed = sources();
+        assert!(
+            printed.len() > 8,
+            "the reader found too little: {printed:?}"
+        );
+        assert_eq!(disagreements(&printed, FORBIDDEN), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_line_missing_on_either_side_is_named() {
+        let printed = printed(
+            "w(\"NEG:HARNESS:NEW_FAILURE\");\n// w(\"NEG:HARNESS:IN_A_COMMENT\");\nw(\"NEG:HARNESS:X:PASS\");",
+        );
+        assert_eq!(
+            disagreements(&printed, &["NEG:HARNESS:STALE", "kernel panic"]),
+            [
+                "printed and not forbidden: NEG:HARNESS:NEW_FAILURE",
+                "forbidden and printed by nothing: NEG:HARNESS:STALE",
+            ]
+        );
     }
 }

@@ -31,50 +31,6 @@ use fjell_measure_format::Digest32;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct AttestationRecordId(pub [u8; 8]);
 
-impl AttestationRecordId {
-    pub fn new(seq: u32) -> Self {
-        let mut id = *b"AT000000";
-        let s = seq.to_string_radix(10);
-        let bytes = s.as_bytes();
-        let n = bytes.len().min(6);
-        id[2..2 + n].copy_from_slice(&bytes[..n]);
-        Self(id)
-    }
-}
-
-// Minimal no_std u32→decimal helper.
-trait ToStringRadix {
-    fn to_string_radix(&self, _: u32) -> U32Str;
-}
-struct U32Str {
-    buf: [u8; 10],
-    len: usize,
-}
-impl U32Str {
-    fn as_bytes(&self) -> &[u8] {
-        &self.buf[..self.len]
-    }
-}
-impl ToStringRadix for u32 {
-    fn to_string_radix(&self, _: u32) -> U32Str {
-        let mut buf = [0u8; 10];
-        let mut n = *self;
-        let mut len = 0;
-        if n == 0 {
-            buf[0] = b'0';
-            return U32Str { buf, len: 1 };
-        }
-        while n > 0 {
-            buf[9 - len] = b'0' + (n % 10) as u8;
-            n /= 10;
-            len += 1;
-        }
-        let mut out = [0u8; 10];
-        out[..len].copy_from_slice(&buf[10 - len..]);
-        U32Str { buf: out, len }
-    }
-}
-
 // ── Profile ───────────────────────────────────────────────────────────────────
 
 /// Attestation profile — normative binary or export projection.
@@ -95,8 +51,6 @@ pub enum AttestationProfile {
     /// NEW v0.3.0: JSON projection of v2 (unsigned, advisory).
     FjellLocalV2Json = 0x22,
 }
-
-// ── Claims structs ────────────────────────────────────────────────────────────
 
 // ── Claims ───────────────────────────────────────────────────────────────────
 //
@@ -177,23 +131,6 @@ pub struct ProvenanceClaims {
     pub sidecar_digest: Digest32,
     /// 0=verified, 1=advisory, 2=rejected, 3=absent.
     pub result: u8,
-}
-
-// ── IPC request / response ────────────────────────────────────────────────────
-
-/// Errors from attestd.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[repr(u8)]
-pub enum AttestationError {
-    MeasurementUnavailable = 0x01,
-    SnapshotUnavailable = 0x02,
-    VerificationUnavailable = 0x03,
-    SigningFailed = 0x04,
-    UnsupportedProfile = 0x05,
-    InvalidRecord = 0x06,
-    InvalidSignature = 0x07,
-    PermissionDenied = 0x08,
-    Internal = 0x09,
 }
 
 #[cfg(test)]

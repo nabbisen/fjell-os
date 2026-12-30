@@ -2628,7 +2628,8 @@ const PROBE_YIELDS_BETWEEN: u32 = 1000;
 /// * `BOOT_ACTIVE_SLOT_WRITE_REJECTED` -- the refusal this scenario exists to show: the marker is printed;
 /// * `BOOT_NOT_TOLD_YET` -- ask again; if it is still not told after the bound, `NEG:HARNESS:UPGRADE_ACTIVE_SLOT_BOOTCTL_NEVER_TOLD` (forbidden);
 /// * `REFUSED` -- final: `bootctl` holds no usable block on this boot (`boot-control-unusable` builds exactly that), so there is no active slot to
-///   probe and **the scenario does not apply**. It says so, and prints no marker: a tier that expects the marker fails by name.
+///   probe and **the scenario does not apply**. It says so, and prints no marker: a tier that expects the marker fails by name;
+/// * `BOOT_ACTIVE_SLOT_WRITE_NOT_REJECTED` -- there is a block and it did not refuse: `NEG:HARNESS:UPGRADE_ACTIVE_SLOT_WRITE_NOT_REJECTED` (forbidden).
 fn test_upgrade_active_slot_write_rejected() {
     for _ in 0..PROBE_ATTEMPTS {
         match sys_ipc_call_words(SLOT_BOOTCTL_EP, tags::BOOT_PROBE_ACTIVE_SLOT_WRITE, 0, 0, 0) {
@@ -2645,6 +2646,11 @@ fn test_upgrade_active_slot_write_rejected() {
                 sys_debug_writeln(
                     "NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE (bootctl holds no usable block)",
                 );
+                return;
+            }
+            // There is a block and it did not refuse the write: the protection failed.
+            Ok(reply_tag) if reply_tag == tags::BOOT_ACTIVE_SLOT_WRITE_NOT_REJECTED => {
+                sys_debug_writeln("NEG:HARNESS:UPGRADE_ACTIVE_SLOT_WRITE_NOT_REJECTED");
                 return;
             }
             // Any other label is not an answer to this probe.

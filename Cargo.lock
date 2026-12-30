@@ -469,7 +469,6 @@ version = "0.56.0"
 dependencies = [
  "fjell-abi",
  "fjell-canon",
- "fjell-keyring",
  "fjell-measure-format",
  "fjell-trust-provider",
 ]

@@ -442,3 +442,29 @@ against the code before you build on it.** If you disagree with a line, stop and
 version 1 record or fallback. `v1-limitations.md`, `v1-readiness.md` and the erratum are mine: I update them at the review.
 
 **Order now:** §19 item 1 and this section, then the remaining pages, then round 3.
+
+## §21 §19 item 1 and Amendment 5: accepted with corrections, and E-193 is closed
+
+Both are right. Holding an unknown claim as `Option` removed the fault and not only its instances, finding the new bytes by their names in the encoder is better than my offsets, and the late-`init` runs show all three outcomes of the probe.
+`77d1ba5` left a gate red, you found it, said so, and fixed it forward. That is how it should go.
+
+**Rulings**
+
+- **`…BOOTCTL_NEVER_TOLD` stays.** Your name says what happened, and mine did not.
+- **`provenance.result` stays `3`.** The format defines it as *absent*. Criterion 17 now says so.
+- The two classes you added to the table stay.
+
+**What I changed**
+
+- **The probe reported its own failure as *not applicable*.** With a usable block that did *not* refuse the write, `bootctl` answered `REFUSED`, and `neg-test` then printed that the boot has no usable block. In every tier but `upgrade` that passes. It has its own reply
+  now, `BOOT_ACTIVE_SLOT_WRITE_NOT_REJECTED` (0x087), and its own forbidden line. **When one answer is split into two, ask what else was using the old one.**
+- **The list of forbidden lines is compared with what `neg-test` prints**, both ways, by a test in `qemu_run.rs`. `NEG:HARNESS:UNMAPPED_READ_DID_NOT_FAULT` was printed and had never been on the list.
+- `attestd` named key epoch `1` in the envelope if its keyring held no attestation key, and returned a zero digest beside `false` when signing failed. It returns a digest or nothing now, and signs nothing without a key.
+- `AttestationRecordId::new` and `AttestationError` are removed. Nothing used them, and the first gave records 1 and 10 the same id. So is the format crate's unused dependency on `fjell-keyring`.
+- `generation` counts records *built* in this boot, not signed. Comments and the page say so.
+- Three images moved: `fjell-attestd.bin`, `fjell-bootctl.bin`, `fjell-neg-test.bin`. The ABI snapshot has one more item.
+
+**Next**
+
+1. The remaining pages, with all of `external-design/`. `boot-upgrade.md` lines 72 and 73 first, as you say.
+2. Round 3: stamps, `page-stamps` into `--all`, E-178 and E-179. I read and stamp `v1-limitations.md` and `v1-readiness.md`.

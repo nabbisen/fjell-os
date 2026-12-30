@@ -1,8 +1,8 @@
 # algo: sha256 (64 hex chars per entry)
 # toolchain: 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-linux-gnu / LLVM 23.1.5
-6524db50de643fb5cfd4fc6aa4fab48c15b2f6b77310716e3d6a522a14b9e223 crates/fjell-kernel/prebuilt/fjell-attestd.bin
+6b0ac2b94d54c51e3acb060ac02272494f324b392a4bbe8f9c154a5117cd8da2 crates/fjell-kernel/prebuilt/fjell-attestd.bin
 ef01277433f2fe581339ba139374373e0f5f06cf650cfabe68c49949ae68c53d crates/fjell-kernel/prebuilt/fjell-auditd.bin
-2044b26c35f54010bdadc0df9809ac8068a763cd4147c60b49c518e244065a09 crates/fjell-kernel/prebuilt/fjell-bootctl.bin
+0b5f2f86a1964c0e2eace0378ba50d091209c435fa6d8980ecda42b24ea1ac0a crates/fjell-kernel/prebuilt/fjell-bootctl.bin
 3e8e7898fdb47f068da271bd156b697c419051f78b7445b44f1430047b895f5e crates/fjell-kernel/prebuilt/fjell-cap-broker.bin
 44b58002c42766a8d8622962aef10a2c62f0f072e53d918068d9889a62395b70 crates/fjell-kernel/prebuilt/fjell-configd.bin
 f1f3e8bb92a395d4c9f8a5430ac7673bbd3732b6046eb3796dcb343bcedc858c crates/fjell-kernel/prebuilt/fjell-devmgr.bin
@@ -13,7 +13,7 @@ fa332f1cf368b8373ae586e6905b9d7f62e128464b8dcbc21398cda13fb4b217 crates/fjell-ke
 be2fbfd5703897268c82d84e9d74f52197dea734f62416dbd3d9dbbd8ed3165f crates/fjell-kernel/prebuilt/fjell-fleetd.bin
 d7c061d0223e8791d0c019e8c0080a0d954aefd4060afeac3e441629c5f1f39e crates/fjell-kernel/prebuilt/fjell-init.bin
 4734571a76b69d71a8832b8156648f9aecdc2c4ff677859763c51b3170c9bc0d crates/fjell-kernel/prebuilt/fjell-measuredd.bin
-ffb5b65d493c12ee7ff58c9ecb84a852d674c83e11d4310a48b14a64b6ad4d37 crates/fjell-kernel/prebuilt/fjell-neg-test.bin
+5dc6e6bea4535cae806eddd9872c4d5005bb827fb41be3ff0e7106392b7baa51 crates/fjell-kernel/prebuilt/fjell-neg-test.bin
 795ecfabf621aff1b0406f18687d9c0eab53da76dcfa39fdb903034952cb4373 crates/fjell-kernel/prebuilt/fjell-netd.bin
 7a3933943fbfc66aa5a307e507ed1f735f4a12bdaaf95ea970cecb7c3d00780e crates/fjell-kernel/prebuilt/fjell-powerd.bin
 024e44f1efbd279563f29710ab1a5980e518182a6d1306db2c4506c82c4cd91e crates/fjell-kernel/prebuilt/fjell-proxy-braille.bin

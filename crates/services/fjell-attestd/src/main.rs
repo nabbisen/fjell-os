@@ -4,7 +4,7 @@
 //! answers `ERR` and there is no latest record**: there is no fallback that signs a record of literals (RFC-0.57-002 Amendment 5, E-193;
 //! the version 1 path that did is removed).
 //!
-//! **The record says what this service read, and nothing else:** the provider's own answer, how many records it has signed this boot, and
+//! **The record says what this service read, and nothing else:** the provider's own answer, how many records it has built this boot, and
 //! the chain as `measuredd` reports it. Every other claim is absent, and the summary printed for each record says so (`print_record_summary`).
 //!
 //! RFC-0.44-001: serves three requests and nothing else -- `GENERATE`, `VERIFY_LATEST`
@@ -15,11 +15,6 @@
 #![no_main]
 mod rt;
 
-// RFC-0.37-002 (closes E-082): narrowed from a crate-level
-// `#![allow(unused_assignments, unused_imports, dead_code)]` -- re-derived,
-// only `unused_imports` still fires, and only for these five names.
-// `unused_assignments` and `dead_code` suppress nothing today (confirmed by
-// deleting the blanket and building clean).
 use fjell_attestation_format::v2::{
     AttestationRecordV2, SignedAttestationRecordV2, SignedByDescriptor,
 };
@@ -122,7 +117,7 @@ fn init_keyring() -> Keyring {
 
 // ── Record generation ─────────────────────────────────────────────────────────
 
-/// Build the common v1-era record id from `seq`.
+/// The record id: `AT` and the record's number in this boot.
 fn make_record_id(seq: u32) -> AttestationRecordId {
     let mut id = [b'0'; 8];
     id[0] = b'A';
@@ -249,13 +244,21 @@ fn read_measurement() -> Option<MeasurementClaims> {
 /// measurement chain header" and never read. It takes the chain reading instead --
 /// the real head, or `None` for "could not be read" -- because a sequence number a
 /// caller passes in is a claim, and this service now reads the chain itself.
+///
+/// The digest of a record that was signed and verified, **or nothing**: with no attestation key in the keyring there is no epoch to name, and no
+/// record is signed.
 fn sign_v2(
     provider: &DevelopmentTrustProvider,
     keyring: &Keyring,
     seq: u32,
     generation: u32,
     measurement: Option<MeasurementClaims>,
-) -> (Digest32, bool) {
+) -> Option<Digest32> {
+    let epoch = keyring
+        .anchors_for(KeyPurpose::AttestationSigning)
+        .next()?
+        .epoch
+        .raw();
     // F1 (fix-forward 0.40): the record's `trust_provider_counter_*` pair says whether
     // THIS call succeeded and what it returned, so it is made here, once per record
     // -- never cached, because the counter advances. `Err` is not `0` with the flag
@@ -270,13 +273,6 @@ fn sign_v2(
     );
     print_record_summary(&record);
 
-    // Build signed_by from the keyring.
-    let epoch = keyring
-        .anchors_for(KeyPurpose::AttestationSigning)
-        .next()
-        .map(|a| a.epoch.raw())
-        .unwrap_or(1);
-
     let signed_by = SignedByDescriptor {
         provider_id: ATTESTD_PROVIDER_ID,
         provider_generation: 1,
@@ -284,10 +280,8 @@ fn sign_v2(
         algorithm: SignatureAlgorithm::DevDigest32 as u8,
     };
 
-    match SignedAttestationRecordV2::sign(record, provider, signed_by) {
-        Ok(s) => (s.record_digest, s.verify(provider)),
-        Err(_) => (Digest32::ZERO, false),
-    }
+    let signed = SignedAttestationRecordV2::sign(record, provider, signed_by).ok()?;
+    signed.verify(provider).then_some(signed.record_digest)
 }
 
 // ── Entry point ──────────────────────────────────────────────────────────────
@@ -341,14 +335,13 @@ pub extern "C" fn service_main() -> ! {
                 record_seq = record_seq.wrapping_add(1);
                 generation = generation.wrapping_add(1);
 
-                let (digest, ok) = sign_v2(
+                latest = sign_v2(
                     &provider,
                     &keyring,
                     record_seq,
                     generation,
                     read_measurement(),
                 );
-                latest = ok.then_some(digest);
                 reply(proto::GENERATED);
                 sys_debug_writeln("attestd: record generated (v2)");
                 // The digest itself, so a tier can compare it with what a consumer

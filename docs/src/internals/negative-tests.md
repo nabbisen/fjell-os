@@ -100,7 +100,8 @@ generation, and the tries left after this boot's — and `boot-control-unusable`
 that it refuses the health report and the candidate-set probe. The probe's answer says *not yet*
 (`BOOT_NOT_TOLD_YET`: `init` has not yet told `bootctl` what the boot found, so ask again) apart from *never*
 (`REFUSED`: no usable block): `neg-test` asks again, a bounded number of times, on *not yet* alone, and on *never* prints
-`NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE`, which `boot-control-unusable` expects.
+`NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE`, which `boot-control-unusable` expects. If there is a
+block and it does not refuse the write, `bootctl` answers `BOOT_ACTIVE_SLOT_WRITE_NOT_REJECTED`, and every tier that runs the probe fails.
 
 Since 0.56 `bootctl` writes what it decides back (a try consumed at the
 handover, a confirmation, a rollback), both mirrors at the generation raised by

@@ -309,11 +309,11 @@ impl Owner {
     /// The answer to `BOOT_PROBE_ACTIVE_SLOT_WRITE`: try to set the **active** slot as its own candidate, which the block must refuse (ADR-0009).
     /// The slot probed is the block's own `active()`, never a word a caller sent.
     ///
-    /// The reply label says which of three things happened, so a caller can tell *not yet* from *never* from *the thing probed*:
+    /// The reply label says which of four things happened, so a caller can tell *not yet* from *never* from *the thing probed* from *its failure*:
     /// * [`tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED`] -- the block refused with `ActiveSlot`, which is what the probe exists to show;
     /// * [`tags::BOOT_NOT_TOLD_YET`] -- `init` has not yet said what the boot found: ask again;
-    /// * [`tags::REFUSED`] -- final: there is no usable block, or the block handed over is not one the probe can mean anything on, or it did not
-    ///   refuse with `ActiveSlot`.
+    /// * [`tags::REFUSED`] -- final: there is no usable block, or the block handed over cannot be booted;
+    /// * [`tags::BOOT_ACTIVE_SLOT_WRITE_NOT_REJECTED`] -- there is a block and it did **not** refuse with `ActiveSlot`: the protection failed.
     pub fn probe_active_slot_write(&mut self, out: &mut dyn Write) -> u16 {
         const REQUEST: &str = "candidate-set probe";
         let bcb = match self.block() {
@@ -326,22 +326,10 @@ impl Owner {
                 };
             }
         };
-        match bcb.active().and_then(|active| bcb.set_candidate(active, 2)) {
-            // The deciding service's own output is this distinct line, not the NEG marker itself -- `neg-test` (the instigator) prints the canonical
-            // marker, from its own independent read of the reply (RFC-0.34-004's `semantic-liar` pattern).
-            Err(BootError::ActiveSlot) => {
-                let _ = writeln!(out, "bootctl: candidate-set into the active slot REFUSED");
-                tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED
-            }
-            // Not the refusal this probe exists to demonstrate: named rather than silently treated as a pass.
-            _ => {
-                let _ = writeln!(
-                    out,
-                    "bootctl: active-slot-write probe did not get ActiveSlot"
-                );
-                tags::REFUSED
-            }
-        }
+        active_slot_probe_answer(
+            bcb.active().and_then(|active| bcb.set_candidate(active, 2)),
+            out,
+        )
     }
 
     /// **What the boot is running, what `bootctl` decided about this boot's health, and whether the slot is on trial** -- the answer to
@@ -493,3 +481,23 @@ mod tests_interruptions;
 mod tests_rollback;
 #[cfg(test)]
 mod tests_write_back;
+
+/// What the active-slot probe answers for what the block said. Apart from [`Owner::probe_active_slot_write`] so that a host test can give it the
+/// outcomes a correct block never produces.
+fn active_slot_probe_answer(outcome: Result<(), BootError>, out: &mut dyn Write) -> u16 {
+    match outcome {
+        // The deciding service's own output is this distinct line, not the NEG marker itself -- `neg-test` (the instigator) prints the canonical
+        // marker, from its own independent read of the reply (RFC-0.34-004's `semantic-liar` pattern).
+        Err(BootError::ActiveSlot) => {
+            let _ = writeln!(out, "bootctl: candidate-set into the active slot REFUSED");
+            tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED
+        }
+        _ => {
+            let _ = writeln!(
+                out,
+                "bootctl: active-slot-write probe did not get ActiveSlot"
+            );
+            tags::BOOT_ACTIVE_SLOT_WRITE_NOT_REJECTED
+        }
+    }
+}

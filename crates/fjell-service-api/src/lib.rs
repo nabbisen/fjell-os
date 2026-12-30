@@ -254,6 +254,10 @@ pub mod tags {
     /// booted) are final and are answered [`REFUSED`], so a caller can tell *not yet* from *never*. Before this tag both were `REFUSED`, and a caller that
     /// waited for the first could not stop waiting for the second.
     pub const BOOT_NOT_TOLD_YET: u16 = 0x086;
+    /// Reply to [`BOOT_PROBE_ACTIVE_SLOT_WRITE`]: **there is a usable block and it did not refuse with `ActiveSlot`** -- the write was accepted, or
+    /// refused for another reason. The protection the probe exists to show was not shown, so it is not [`REFUSED`], which a caller reads as "this
+    /// boot has no block to probe" and passes over.
+    pub const BOOT_ACTIVE_SLOT_WRITE_NOT_REJECTED: u16 = 0x087;
     /// RFC-0.51-001 D9/D11: `service-manager` tells `bootctl` that it **restarted** a required service. Sent **beside** the health verdict, never
     /// in place of it: a restart that succeeds must not preempt `BOOT_HEALTH_FAILED` (a service that restarts cleanly and is still broken would
     /// silently disable A/B rollback, which is the last recoverable step the system has). Word 0: the image id. Word 1: the restart number

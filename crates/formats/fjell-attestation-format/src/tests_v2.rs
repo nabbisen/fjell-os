@@ -646,7 +646,7 @@ const TABLE: &[(&str, Class)] = &[
     ),
     (
         "freshness.generation",
-        Read("counted by attestd: records signed in this boot"),
+        Read("counted by attestd: records built in this boot"),
     ),
     ("freshness.key_epoch_available", Byte),
     (

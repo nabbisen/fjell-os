@@ -476,13 +476,31 @@ fn the_probe_with_a_block_gets_the_active_slot_refusal() {
     );
 }
 
-/// *Not yet* and *never* are different labels, and neither is the refusal the probe shows.
+/// A block that **accepts** the write into its active slot, or refuses it for another reason, is the failure the probe looks for. It is not answered
+/// `REFUSED`, which `neg-test` reads as "no block on this boot" and passes over.
 #[test]
-fn the_three_probe_answers_are_distinct() {
+fn a_write_the_block_did_not_refuse_is_not_answered_as_no_block() {
+    for outcome in [Ok(()), Err(BootError::LastConfirmedSlot)] {
+        let mut said = String::new();
+        assert_eq!(
+            active_slot_probe_answer(outcome, &mut said),
+            tags::BOOT_ACTIVE_SLOT_WRITE_NOT_REJECTED
+        );
+        assert_eq!(
+            said,
+            "bootctl: active-slot-write probe did not get ActiveSlot\n"
+        );
+    }
+}
+
+/// *Not yet* and *never* are different labels, and neither is the refusal the probe shows, nor its failure.
+#[test]
+fn the_four_probe_answers_are_distinct() {
     let all = [
         tags::BOOT_NOT_TOLD_YET,
         tags::REFUSED,
         tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED,
+        tags::BOOT_ACTIVE_SLOT_WRITE_NOT_REJECTED,
     ];
     for (i, a) in all.iter().enumerate() {
         for b in &all[i + 1..] {
