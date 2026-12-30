@@ -1,7 +1,6 @@
 # External Design — Kernel
 
-*Subsystem 1 of 9. Anchored to FR-KRN-001…007 and the `fjell-kernel` crate at
-v0.21.2.*
+*Subsystem 1 of 9. Anchored to FR-KRN-001…007 and the `fjell-kernel` crate.*
 
 ## 1. Responsibility
 
@@ -37,9 +36,11 @@ Dispatched groups (every declared syscall, by wrapper name; kept equal to `Sysca
 | Hardware | `mmio_map`, `mmio_unmap`, `dma_alloc`, `dma_revoke`, `irq_bind`, `irq_ack`, `irq_wait` |
 | Platform | `platform_info_get`, `platform_reboot`, `clock_now` |
 | Audit | `audit_drain`, `audit_wait` |
-| Debug (dev only) | `debug_write` |
+| Debug (no capability; in every build, and the console path of every service) | `debug_write` |
 
-Every syscall except the debug helper is capability-gated. The result is
+Every syscall that reaches a resource is gated by a capability, or, for `ipc_reply`, by the pending reply edge.
+Not capability-gated: `yield`, `exit`, `platform_info_get`, `debug_write`, and `cap_delete` and `cap_drop`
+(releasing a capability you hold can only reduce authority). The result is
 returned in `a0` as a typed `SysError` (or `Ok`).
 
 ### Declared, not dispatched (none)
@@ -83,13 +84,13 @@ all, so it never reaches the kernel.
 | `mm/` | Boot allocator, frame allocator, Sv39 page tables, user-copy |
 | `trap/` | Trap entry, syscall dispatch, fault handling |
 | `task/` | TCB table, scheduler, task lifecycle |
-| `cap/` | In-kernel capability space (CSpace) management |
-| `lease/` | Lease table, epoch revocation, reply-edge cancellation |
+| `cap/` | `CapTable` (one `CSpace` per task, the type from `fjell-cap`), `EndpointTable`, and the capability and IPC syscall handlers |
+| `lease/` | The wake that follows every revocation (blocked senders, receivers and reply edges), around `fjell-lease`'s table and epoch logic |
 | `audit/` | Kernel audit ring buffer |
-| `arch/` | RISC-V CSR access, `sfence`, trap vectors (delegated to `fjell-arch-riscv64`) |
+| `arch/` | RISC-V CSR access, `sfence`, trap vectors: the kernel's own `arch/riscv64/`; no `fjell-arch-*` crate is linked into it |
 | `platform/` | QEMU `virt` platform parameters, MMIO map |
-| `boot.rs` | Boot info, capability bootstrap slots |
-| `console.rs`, `uart.rs` | Kernel console (single-hart spinlock) |
+| `boot.rs`, `boot_info.rs` | The M-mode entry shim (hart selection, BSS, trap delegation, `mret`); the `BootInfo` handed to `init`. The capability bootstrap grants are in `main.rs` and `task/spawn.rs` |
+| `console.rs`, `uart.rs` | Kernel console: a static, sound because the kernel is single-hart; a spinlock is deferred to the multi-hart milestone |
 
 ## 4. Requirements coverage
 
@@ -100,8 +101,8 @@ all, so it never reaches the kernel.
 | FR-KRN-003 Capability management | Unforgeable typed capabilities; see [Capability & Lease](./capability-lease.md) | `cap/`, `fjell-cap` |
 | FR-KRN-004 IPC | Synchronous rendezvous, capability-checked; see [IPC](./ipc.md) | `trap/syscall.rs`, `fjell-ipc` |
 | FR-KRN-005 Scheduling | Cooperative single-hart scheduler with task state | `task/` scheduler |
-| FR-KRN-006 Power-state coupling | Power telemetry surfaced via `powerd`; kernel idle path | `platform/`, `fjell-powerd` (skeleton) |
-| FR-KRN-007 Hardware protection | Sv39 memory protection; PMP/IOMMU integration point | `arch/`, `mm/` |
+| FR-KRN-006 Power-state coupling | Power telemetry surfaced via `powerd`; kernel idle path | **Partly met.** The kernel idles on `wfi`. `fjell-powerd` is a skeleton: it prints one line and exits, so no power telemetry exists |
+| FR-KRN-007 Hardware protection | Sv39 memory protection; PMP/IOMMU integration point | Sv39 only. PMP is one entry over all memory, read-write-execute and unlocked, so S-mode can run; there is no PMP isolation and no IOMMU (`main.rs`, `mm/`) |
 | NFR-VER-003 Simple state transitions | Capability/lease/IPC/boot transitions kept explicit and verifiable | Verus targets (capability, lease; boot-control for the boot decision) |
 | NFR-PERF-003 Lightweight boot | Minimal components loaded at boot | `boot.rs`, minimal init set |
 
@@ -109,21 +110,23 @@ all, so it never reaches the kernel.
 
 All syscalls return a typed `SysError` in `a0`. Capability errors are mapped
 through the canonical `to_sys_error()` in `fjell-cap/src/rights.rs`
-(`WrongKind → WrongType` unified at v0.20.1). Default-deny is universal: a task
-lacking the relevant capability receives `PermissionDenied` and cannot observe
-that the resource exists (NFR-SEC-001).
+(`WrongKind → WrongType` unified at v0.20.1). A refusal names what fell short: an empty slot answers
+`SlotEmpty`, a wrong kind `WrongType`, a stale or unknown handle `InvalidCap` or `GenerationMismatch`, a
+missing right or scope `PermissionDenied`, a revoked lease `LeaseRevoked`. Default-deny holds (no capability,
+no access: NFR-SEC-001), but a refusal does not hide that the slot or the object exists; only the
+authority-by-possession path, `cap_bind_lease`, answers `PermissionDenied` whatever fell short.
 
 ## 6. As-built scope limits (v1.0 QEMU profile)
 
 - **Single-hart only.** SMP scheduling, per-hart locking, and IPIs are deferred
-  (requirements limitation item 2). The console spinlock's single-hart invariant
-  is noted in `console.rs`.
+  (requirements limitation item 2). The console is a static with no lock; `console.rs`
+  states that the single-hart invariant is what makes that sound.
 - **Scheduling is cooperative**, not the full power-state-coupled scheduler of
-  FR-KRN-005/FR-KRN-006; `powerd` provides telemetry but not active power-state
-  scheduling yet.
+  FR-KRN-005/FR-KRN-006; `powerd` is a skeleton (it prints one line and exits) and
+  produces no telemetry.
 - **Interrupt syscalls are dispatched and in use.** `irq_bind`/`irq_ack`/`irq_wait` have dispatch arms in
   `trap/syscall.rs`, and `driver-uart` binds, waits and acks in a live loop (its console RX path); the
-  `uart-rx` and `uart-rx-unbound` negative categories exercise exactly that path. `driver-virtio-net`
+  `uart-rx` and `uart-rx-unbound` QEMU profiles (`tests/qemu/profiles/`) exercise exactly that path. `driver-virtio-net`
   calls none of them: it is a one-shot transport scan that maps the virtio-mmio region, reports, and exits
   (`docs/src/releasing/v1-limitations.md`). *(Corrected at 0.50: this bullet read "Interrupt syscalls are
   not dispatched", cited §2 as its authority, and named `driver-virtio-net` as the caller of `sys_irq_bind`.
@@ -134,6 +137,6 @@ that the resource exists (NFR-SEC-001).
 
 | Gap | Impact | Follow-up |
 |---|---|---|
-| Power-state coupled scheduling (FR-KRN-006) is telemetry-only | No active suspend/resume scheduling | post-v1.0 |
+| Power-state coupled scheduling (FR-KRN-006) is not built: `powerd` is a skeleton and produces no telemetry | No power telemetry and no active suspend/resume scheduling | post-v1.0 |
 | ~~DMA user-VA unmap bypassed in `revoke_by_pa`~~ **closed 2026-10-28 (RFC-0.39-004, E-099)**: the unmap is performed and verified before the frame is zeroed or freed. *This row said "Stale PTE, mitigated by zeroize-before-reuse" — zeroing did not mitigate it: a task kept `R\|W\|U` access to a frame the allocator then gave to another task, from v0.8.x through 0.38.0.* | none — see `docs/src/internals/memory-model.md` MM-PHY-008 | — |
 | Multi-hart | No SMP | post-v1.0 milestone |

@@ -1,7 +1,8 @@
 # Fjell Intent Catalog v1
 
-*Auto-generated from `crates/fjell-semantic-v1/src/catalog.rs`.
-Regenerate with `cargo xtask toolkit regenerate`.*
+*Kept by hand, from `crates/fjell-semantic-v1/src/catalog.rs`. Nothing generates this page or compares it with the
+catalog; `cargo xtask toolkit regenerate` only builds `fjell-semantic-toolkit` and writes no page. The catalog itself is
+held by `crates/fjell-semantic-v1/schema/intent-v1.frozen`, which `cargo xtask schema check` compares with the encoder.*
 
 ---
 
@@ -90,8 +91,8 @@ use fjell_semantic_toolkit::generated::{
 Or via the SDK re-export:
 
 ```rust
-use fjell_sdk::sdk_emit; // contains is_known_tag
-// typed emitters re-exported in v0.14+
+use fjell_sdk::sdk_emit; // contains entry_for and is_known_tag: lookups only
+// the typed emitters are `fjell-semantic-toolkit`'s, which is host-only and is not re-exported by the SDK
 ```
 
 ---

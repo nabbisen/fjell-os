@@ -1,7 +1,7 @@
 # External Design — Capability & Lease
 
 *Subsystem 2 of 9. Anchored to FR-KRN-003, FR-SEC-001…004, NFR-SEC-001 and the
-`fjell-cap` crate + `fjell-kernel/src/lease/` at v0.21.2.*
+`fjell-cap` crate + `fjell-kernel/src/lease/`.*
 
 ## 1. Responsibility
 
@@ -9,7 +9,9 @@ This subsystem is the authority model. It replaces the traditional `root`
 premise (FR-KRN-003, "will not do" 4.4) with unforgeable capabilities: a task
 may act on memory, devices, IPC endpoints, files, state, and audit APIs only
 within the scope of capabilities explicitly held or delegated. Leases add a
-time/lifecycle dimension so authority can be bounded and revoked atomically.
+lifecycle dimension so authority can be revoked atomically: a lease is revoked explicitly (by its owner, or
+when its subject exits or faults), and revocation advances an epoch that kills every capability bound to it.
+**A lease does not expire with time.**
 
 ## 2. External surface
 
@@ -17,21 +19,24 @@ time/lifecycle dimension so authority can be bounded and revoked atomically.
 
 `Endpoint`, `Reply`, `TaskControl`, `TaskCreate`, `TaskInspect`, `LeaseAdmin`,
 `MmioRegion`, `DmaRegion`, `AuditDrain`, `BootEvidence`, `Reboot`, `CapInstall`,
-`PersistentStore`, `BootControl`, `UpgradeTransaction`, `Verification`, plus the
-rootfs/immutable-namespace kinds. Each names an object and carries a rights
+`PersistentStore`, `BootControl`, `UpgradeTransaction`, `Verification`, `RootfsRead`,
+`SnapshotCreate`, `SnapshotRead`, `Interrupt`, `NetDevice`, `Clock`, and four older kinds
+(`DmaAlloc`, `AddressSpace`, `Frame`, `Task`). Each names an object and carries a rights
 mask.
 
 ### Rights (as-built)
 
-A 25+-bit rights lattice: `READ`, `WRITE`, `EXECUTE`, `SEND`, `RECV`, `CALL`,
+A 33-bit rights lattice (bits 0 to 32): `READ`, `WRITE`, `EXECUTE`, `SEND`, `RECV`, `CALL`,
 `REPLY`, `COPY`, `MINT`, `REVOKE`, `INSPECT`, `DROP`, `TASK_CREATE`,
 `TASK_START`, `TASK_STATUS`, `TASK_KILL`, `LEASE_CREATE`, `LEASE_REVOKE`,
 `LEASE_INSPECT`, `MMIO_MAP`, `DMA_ALLOC`, `DMA_USE`, `DMA_REVOKE`,
-`AUDIT_DRAIN`, `BOOT_READ`, …
+`AUDIT_DRAIN`, `BOOT_READ`, …. **Eight rights are defined and checked by no funnel call:** `READ`, `WRITE`,
+`EXECUTE`, `REPLY`, `DROP`, `DMA_USE`, `BOOT_READ` and `IRQ_UNBIND` (the `capability-topology` subcheck
+lists them). Holding one grants nothing, and withholding one refuses nothing.
 
 ### Capability operations (syscalls)
 
-`cap_copy` (equal-rights copy), `cap_mint` (strict subset), `cap_delete`,
+`cap_copy` (equal-rights copy), `cap_mint` (a subset of the source's rights, equality allowed), `cap_delete`,
 `cap_revoke`, `cap_drop`, `cap_inspect`, `cap_bind_lease`, `cap_install`.
 
 `cap_install` installs a capability into another task's CSpace. It is dispatched since 0.45 and installs `Endpoint` capabilities only (RFC-0.45-002); `cap-broker` is its one holder (see below).
@@ -39,13 +44,14 @@ A 25+-bit rights lattice: `READ`, `WRITE`, `EXECUTE`, `SEND`, `RECV`, `CALL`,
 `cap_bind_lease` binds a capability the caller owns to a lease. **Authority is by
 possession, and the call names no authorising handle** (RFC-0.47-001 R4): the caller must
 hold an `Active` `LeaseAdmin` capability carrying **both `LEASE_CREATE` and `LEASE_BIND`**,
-whose own lease is live (otherwise `PermissionDenied`), and the lease being bound must be
+whose own lease is live (otherwise `PermissionDenied`), the lease being bound must be one
+the caller created (otherwise `PermissionDenied`; an unknown lease answers `InvalidCap`), and it must be
 `Active` (otherwise `LeaseRevoked`) — RFC-0.38-002. Since 0.47 this is `require_held`, one
 entry of the single authority funnel, where it used to be a hand-rolled scan of the CSpace
 repeating four of the funnel's steps by hand.
 
 **A binding is set once, and `cap_bind_lease` refuses a capability that already carries one**
-— even to the same lease (RFC-0.38-004, `crates/fjell-cap/src/cspace.rs:181`). *Corrected
+— even to the same lease (RFC-0.38-004, answered `BadState` at `crates/fjell-kernel/src/cap/syscall.rs:603`). *Corrected
 2026-11-23 at the 0.47.0 cut, by exit criterion 8: this paragraph said it "replaces any
 earlier binding of that capability", which is **the opposite** of what the kernel does and
 had been since 0.38 — nine milestones in a published page, stating that an authority could be
@@ -67,8 +73,8 @@ owns**, and
 audits every install (`cap.installed`, `0x0601`) and every refusal
 (`cap.install_rejected`, `0x0602`). The one holder is `cap-broker`, whose grant
 is therefore lease-bound (`BROKER-004`): revoking the lease kills the
-capability. Bootstrap installation at spawn still goes through the in-kernel
-`CSpace::install_raw` path, called directly from `main.rs`.
+capability. Bootstrap installation at spawn goes through `CSpace::grant` (which wraps `install_raw`),
+called from `task/spawn.rs` and `main.rs`; a grant that is refused fails the spawn.
 
 
 ## 6. As-built scope limits & gaps
@@ -85,7 +91,7 @@ capability. Bootstrap installation at spawn still goes through the in-kernel
   unrepresentable rather than rejected — at the price that the broker now *holds* what it
   delegates, bounded by the reviewed `BROKERED_ENDPOINTS` table.
   Lease slots are recycled (RFC-0.46-001): a revoked slot is reclaimed on allocation
-  pressure and its generation bumped, a task owns at most 16 `Active` leases, and the
+  pressure and its generation bumped, `lease_create` refuses a task that already owns 16 `Active` leases (a boot lease is created outside this quota, deliberately), and the
   broker grants a requester at most 4 at a time.
 - **Every task's boot capabilities are bound to a boot lease its spawner owns** (RFC-0.48-001).
   `spawn()` creates the lease before any frame is allocated, and one pass binds every capability

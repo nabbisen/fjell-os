@@ -1,7 +1,7 @@
 # External Design — Audit & Observability
 
 *Subsystem 6 of 9. Anchored to FR-AUD-001…005, NFR-SEC-003/004 and
-`fjell-kernel/src/audit/`, `fjell-audit-format`, `fjell-auditd` at v0.21.2.*
+`fjell-kernel/src/audit/`, `fjell-audit-format`, `fjell-auditd`.*
 
 ## 1. Responsibility
 
@@ -55,10 +55,14 @@ statement that `N` records, which would have followed the record numbered `S`, w
 
 ### Audit event kinds (as-built, `fjell-audit-format`)
 
-`AuditKind` covers boot, VM map/fault, task create/switch/exit/fault, syscall,
-unknown-syscall, capability copy/mint/delete/revoke/drop, lease-revoked, and IPC
-send/recv/call/reply/denied — i.e. every security-relevant kernel transition.
-User-space services add their own domain events.
+`AuditKind` declares boot, VM map/fault, task create/switch/exit/fault, syscall,
+unknown-syscall, capability copy/mint/delete/revoke/drop, lease-revoked, lease bind and revoke refused,
+capability installed and install refused, and IPC send/recv/call/reply/denied. **The kernel appends most
+of them, not all.** `VmMap`, `VmFault` and `Syscall` are declared and nothing appends them; `TaskSwitch` is
+declared and not recorded (`RECORD_TASK_SWITCH` is `false`); `TaskCreate` is appended once, for `init`, not
+for each spawn; `TaskQuantumExceeded` is dormant while the timer is off. `IpcDenied` is appended for an IPC
+operation that fails, whatever the reason. **No user-space service can append a record**: the syscall table
+holds `audit_drain` and `audit_wait` and no append.
 
 ### Append-only persistence (FR-SVC-004) — designed, not built
 
@@ -70,31 +74,32 @@ drop count, so a gap would be accounted for rather than hidden.
 **Nothing writes or reads either type.** `auditd` renders the trail to the
 kernel UART and does nothing else with it: it holds no `storaged` capability,
 *receives on no endpoint*, and has no write path of any kind.
-`AUDIT_LOG_MAGIC` (`FJLAUDIT`) appears nowhere in the repository outside the
-format crate that defines it. **No audit record survives a power cycle**, and
+No code outside the format crate uses `AUDIT_LOG_MAGIC` (`FJLAUDIT`), `AuditPersistRecord` or
+`AuditLogHeader`; comments, docs and the ABI snapshot name them. **No audit record survives a power cycle**, and
 the tamper-evidence and ordering above are properties the format would have if
 something wrote it — not properties this system has.
 
 *This section said `auditd` "persists them" and called the store tamper-evident,
 under the heading **as-built**, until 2026-12-05. It was false at `0.21.2`, the
-version this document anchors to: `AuditPersistRecord` had no user outside its
+version this document then anchored to: `AuditPersistRecord` had no user outside its
 own crate there either. Erratum **E-156**.*
 
 ### Plain-text export (FR-AUD-002)
 
-State export targets human-readable forms (TOML / JSON Lines / CSV / Markdown
-summary per the requirement). `diagnosticsd` builds diagnostic bundles for this
-purpose.
+*Intended:* state export in human-readable forms (TOML / JSON Lines / CSV / Markdown
+summary per the requirement). *As built:* no such export exists. The console trail is JSON Lines, printed by
+`auditd`. `diagnosticsd` builds a binary diagnostic bundle in memory and prints its availability flags; its
+audit section is always unavailable, and its push path goes to `secure-transportd`, which fails.
 
 ## 3. Requirements coverage
 
 | Requirement | Design response | As-built evidence |
 |---|---|---|
 | FR-AUD-001 Continuous audit API | Read-only `sys_audit_drain`; cap-gated | `trap/syscall.rs` `sys_audit_drain` |
-| FR-AUD-002 Plain-text export | Human-readable export; diagnostic bundles | `diagnosticsd` |
-| FR-AUD-003 Delegation audit | Cap create/mint/restrict/revoke emit events | `AuditKind::Cap*`, `LeaseRevoked` |
-| FR-AUD-004 Config-change audit | Config change/validate/apply/fail/rollback traceable | `configd` + audit events |
-| FR-AUD-005 Fault-event audit | Crash/restart/IPC-error/denial/device-anomaly standardized | `AuditKind::TaskFault`, `IpcDenied`, … |
+| FR-AUD-002 Plain-text export | Human-readable export; diagnostic bundles | **Not met** (above). The console trail is JSON Lines |
+| FR-AUD-003 Delegation audit | Cap create/mint/restrict/revoke emit events | **Partly met.** Copy, mint, delete, revoke and drop, lease revocation, and a refused lease bind, lease revoke or install emit events (`AuditKind::Cap*`, `Lease*`); there is no create or restrict kind |
+| FR-AUD-004 Config-change audit | Config change/validate/apply/fail/rollback traceable | **Not built.** `configd` changes and applies nothing, and no audit kind concerns configuration |
+| FR-AUD-005 Fault-event audit | Crash/restart/IPC-error/denial/device-anomaly standardized | **Partly met.** `TaskFault`, `IpcDenied` and `UnknownSyscall` are emitted; there is no restart kind and no device-anomaly kind |
 | NFR-SEC-003 Tamper detection | Append-only store with header integrity | **Not built.** `AuditLogHeader` and `AuditPersistRecord` are defined and nothing writes them (**E-156**) |
 | NFR-SEC-004 Auditability | Security events traceable after the fact | **Within one boot only** — the console trail. Nothing survives a power cycle (**E-156**) |
 | NFR-ACC-004 Human readability | Export formats readable without special tools | plain-text export |
@@ -123,14 +128,13 @@ and the trail is for events an operator must be able to account for afterwards.
   unknown syscall and some refused messages do.
 - The kernel ring is a fixed-capacity buffer (no kernel heap); sustained
   high-rate auditing beyond drain speed will report drops rather than block.
-- Full state-export coverage of every FR-AUD-001 field (power state, all device
-  state) is present in skeleton form; the exhaustive live inventory is a
+- State coverage of FR-AUD-001 is narrow: `init` publishes boot, measurement, attestation and service status
+  nodes; **no power state and no device state is published**. The exhaustive live inventory is a
   post-v1.0 completeness item.
 
 ## 6. Related subsystems
 
 Audit events originate in the [Kernel](./kernel.md) and
 [Capability & Lease](./capability-lease.md) subsystems, are rendered — not
-persisted (**E-156**) — by the [Services](./services.md) plane, and their
-integrity depends on
-[Security & Trust](./security-trust.md).
+persisted (**E-156**) — by the [Services](./services.md) plane. Nothing protects their integrity: no
+signature covers a record, and [Security & Trust](./security-trust.md) describes none that a node checks.

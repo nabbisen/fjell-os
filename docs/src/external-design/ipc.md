@@ -1,7 +1,7 @@
 # External Design — IPC
 
 *Subsystem 3 of 9. Anchored to FR-KRN-004, NFR-PERF-001 and `fjell-ipc` +
-`fjell-kernel/src/trap/syscall.rs` at v0.21.2.*
+`fjell-kernel/src/trap/syscall.rs`.*
 
 ## 1. Responsibility
 
@@ -44,11 +44,11 @@ authority uses a6, not any self-reported payload word.
 
 | Requirement | Design response | As-built evidence |
 |---|---|---|
-| FR-KRN-004 Capability-checked send/receive | Endpoint cap with `SEND`/`RECV`/`CALL`/`REPLY` right required | `require_cap_on_ct` on IPC syscalls |
+| FR-KRN-004 Capability-checked send/receive | Endpoint cap with `SEND`/`RECV`/`CALL`/`REPLY` right required | `require_cap_on_ct` on send (`SEND`), recv and try_recv (`RECV`) and call (`CALL`). `ipc_reply` is authorised by the pending reply edge, not a capability; the `REPLY` right is checked by nothing |
 | FR-KRN-004 Clear message boundaries | Fixed 4-word payload + packed tag; no streaming ambiguity | register ABI |
 | FR-KRN-004 Typed messages | Tag `label` carries the message type; services define catalogs | per-service protocol constants |
-| FR-KRN-004 Low-copy communication | Register-passed words for small messages; shared regions via caps for bulk | ABI + `MmioRegion`/`DmaRegion` caps |
-| FR-KRN-004 Verifiable structure | Rendezvous + reply-edge model; lease-cancellation proven bounded | `lease/mod.rs`, Verus lease target |
+| FR-KRN-004 Low-copy communication | Register-passed words for small messages; shared regions via caps for bulk | **Partly met.** Register-passed words (4). No bulk or shared-region transport exists: larger payloads go in 32-byte chunked round trips (§7) |
+| FR-KRN-004 Verifiable structure | Rendezvous + reply-edge model; lease-cancellation proven bounded | The Verus lease target proves epoch revocation, bounded epoch advance and slot reuse; the cancellation of blocked waiters and reply edges (`lease/mod.rs`) is exercised by tests and not proved |
 | NFR-PERF-001 Low-overhead IPC | Register-passing for the common small-message path | `sys_ipc_call_words` |
 
 ## 4. Kernel-attested identity (external contract)
@@ -60,10 +60,10 @@ FR-SEC-002 (explicit delegation) at the IPC layer.
 
 ## 5. Lease-bound IPC
 
-When a capability is lease-bound (`sys_cap_bind_lease`), the kernel records the
-binding in the outgoing tag and the server-side reply edge. Revoking the lease
-cancels blocked senders and pending reply edges (see
-[Capability & Lease](./capability-lease.md) §5). This is the mechanism that
+When a capability is lease-bound (`sys_cap_bind_lease`), the kernel carries the
+binding in the pending message (not in the tag) and, when a server receives a call, in the
+server-side reply edge. Revoking the lease cancels blocked senders, blocked receivers and pending reply
+edges (see [Capability & Lease](./capability-lease.md) §2, `cap_bind_lease`, and §6). This is the mechanism that
 makes authority revocation propagate into in-flight communication.
 
 ## 6. Historical note
