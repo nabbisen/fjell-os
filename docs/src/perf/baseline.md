@@ -2,38 +2,38 @@
 
 **Read against the tree at:** 0.57
 
-*Governed by RFC-v0.10-004. Numbers are criterion medians on the host
-build machine (x86-64). Not RISC-V silicon numbers; see §Caveats.*
+*Governed by RFC-v0.10-004. Numbers are criterion medians on one host machine, not RISC-V silicon numbers; see §Caveats.*
 
-## v0.9.4 baseline
+## The baseline
 
-| Benchmark | Median | Tolerance |
-|-----------|--------|-----------|
-| `audit/from_bytes` | 7.7 ns | ±20% |
-| `bundle/build_bundle/4kib` | 20.3 µs | ±15% |
-| `bundle/build_bundle/1mib` | 5.0 ms | ±15% |
-| `cap/require_cap/ok` | 9.0 ns | ±20% |
-| `cap/require_cap/wrong_handle` | 6.8 ns | ±20% |
-| `manifest/parse` | 1.2 µs | ±20% |
-| `manifest/lint` | 184 ns | ±20% |
-| `manifest/parse_and_lint` | 1.5 µs | ±20% |
-| `semantic/encode` | 34 ns | ±20% |
-| `semantic/decode` | 235 ns | ±20% |
+This is `benches/baseline.json`, included from the file and not copied from it. It says which machine it was recorded on (processor model and
+`rustc` version, and nothing else about the machine or the person) and at which workspace version:
+
+```json
+{{#include ../../../benches/baseline.json}}
+```
+
+Re-record it with `cargo xtask bench --baseline`, on the machine and compiler you mean to check against. It records the short criterion profile
+(`--sample-size 10`), the same one `--check` runs, so a check is compared like with like.
 
 ## Caveats
 
-- All numbers are x86-64 host benchmarks, not RISC-V targets.
+- All numbers are host benchmarks of one machine, not RISC-V targets, and not another machine's: a baseline from another machine is refused (below).
 - There is no QEMU cycle-count instrumentation and no `fjell-bench` service; the figures are host nanoseconds only.
 - No hardware baseline exists: no board has booted.
-- The tolerance bands are wide, and are those of the v0.9.4 baseline.
+- The tolerance is one figure for every metric (`tol_pct`), and the short profile is noisy; treat a failure near the band as a prompt to run it again.
 
 ## Regression policy
 
-**Nothing compares against `benches/baseline.json` today.** `cargo xtask bench --check` is meant to: a metric exceeding its
-`tol_pct` band is to fail, an improvement to log a notice. Its baseline reader looks for lines containing `median_ns`, and the
-committed file names its figures `median`, so every metric prints "NEW metric" and the run ends "0 regression(s)" with exit 0. No
-`test-all` tier, workflow or gate runs it. The table above is the file's content at v0.9.4 on one x86-64 host, not a measurement of
-this tree.
+`cargo xtask bench --check` is **a command, not a gate**: no `test-all` tier, workflow or release gate runs it, because times from a shared
+machine would fail for reasons that are not the project's. When you run it:
+
+- A metric above its `tol_pct` band **fails**, naming the metric. A metric below the band is noticed and does not fail.
+- It **fails if it compared nothing**, if a metric it measured has no baseline, and if a baseline metric was not measured. (Until 0.57 it did
+  none of these: the reader looked for a key the file did not use and for names the run did not produce, so every metric printed "NEW metric"
+  and the run ended `0 regression(s)`, exit 0. E-195.)
+- It **refuses a baseline recorded on another machine** or a baseline of another form, before it runs anything.
+- Updating the baseline is a deliberate commit of the file `--baseline` writes.
 
 See `benches/` for the criterion harness and
 [RFC-v0.10-004](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.10-004-benchmark-baseline-and-regression-tracking.md)

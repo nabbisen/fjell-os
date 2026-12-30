@@ -1,18 +1,50 @@
 {
-  "schema": 1,
-  "version": "0.9.4",
-  "host": "x86-64 / criterion 0.5",
-  "note": "QEMU cycle counts not yet available; host x86 ns only. Re-baseline at v0.12 on real RISC-V silicon.",
+  "schema": 2,
+  "version": "0.56.0",
+  "machine": {
+    "processor": "AMD Ryzen 9 9950X 16-Core Processor",
+    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)"
+  },
   "metrics": {
-    "audit_from_bytes_ns":          { "median": 7.7,    "unit": "ns",  "tol_pct": 20 },
-    "bundle_build_4kib_us":         { "median": 20.3,   "unit": "µs",  "tol_pct": 15 },
-    "bundle_build_1mib_ms":         { "median": 5.0,    "unit": "ms",  "tol_pct": 15 },
-    "cap_require_ok_ns":            { "median": 9.0,    "unit": "ns",  "tol_pct": 20 },
-    "cap_require_wrong_handle_ns":  { "median": 6.8,    "unit": "ns",  "tol_pct": 20 },
-    "manifest_parse_us":            { "median": 1.2,    "unit": "µs",  "tol_pct": 20 },
-    "manifest_lint_ns":             { "median": 184.0,  "unit": "ns",  "tol_pct": 20 },
-    "manifest_parse_and_lint_us":   { "median": 1.5,    "unit": "µs",  "tol_pct": 20 },
-    "semantic_encode_ns":           { "median": 34.3,   "unit": "ns",  "tol_pct": 20 },
-    "semantic_decode_ns":           { "median": 235.0,  "unit": "ns",  "tol_pct": 20 }
+    "audit_from_bytes": {
+      "median_ns": 3.688,
+      "tol_pct": 20.0
+    },
+    "bundle_build_bundle_1mib": {
+      "median_ns": 2467300.0,
+      "tol_pct": 20.0
+    },
+    "bundle_build_bundle_4kib": {
+      "median_ns": 10184.0,
+      "tol_pct": 20.0
+    },
+    "cap_require_cap_ok": {
+      "median_ns": 3.5022,
+      "tol_pct": 20.0
+    },
+    "cap_require_cap_wrong_handle": {
+      "median_ns": 3.3362,
+      "tol_pct": 20.0
+    },
+    "manifest_lint": {
+      "median_ns": 74.03,
+      "tol_pct": 20.0
+    },
+    "manifest_parse": {
+      "median_ns": 438.52,
+      "tol_pct": 20.0
+    },
+    "manifest_parse_and_lint": {
+      "median_ns": 499.63,
+      "tol_pct": 20.0
+    },
+    "semantic_decode": {
+      "median_ns": 19.627,
+      "tol_pct": 20.0
+    },
+    "semantic_encode": {
+      "median_ns": 29.064,
+      "tol_pct": 20.0
+    }
   }
 }
