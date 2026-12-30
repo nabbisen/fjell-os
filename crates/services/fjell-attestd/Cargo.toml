@@ -17,4 +17,3 @@ fjell-service-api        = { path = "../../fjell-service-api" }
 fjell-abi                = { path = "../../fjell-abi" }
 fjell-trust-provider = { path = "../../fjell-trust-provider" }
 fjell-keyring        = { path = "../../fjell-keyring" }
-fjell-upgrade-format = { path = "../../formats/fjell-upgrade-format" }

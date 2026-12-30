@@ -65,10 +65,146 @@ fn attestation_v2() {
     // `attestation_v4_is_v3_plus_five_flags`, which removes the five bytes, rewinds the
     // version word to 3 and recovers the v3 golden `241d4c91...b9` (the constant this
     // replaced). The new constant below was taken only after that proof passed.
+    //
+    // RFC-0.57-002 Amendment 5 (closes E-193), SCHEMA_VERSION 4 -> 5: seven more availability bytes (`created_tick_available`,
+    // `keyring.snapshot_digest_available`, `boot.selected_slot_available`, `boot.boot_id_available`, `rollback.floor_available`,
+    // `freshness.status_available`, `freshness.nonce_available`), each immediately before the first claim it governs. The sample holds
+    // every claim present with the version 4 sample's values, so again nothing is zeroed and the stream is the v4 one plus seven bytes and
+    // the version word -- **proved, not assumed**, by `attestation_v5_is_v4_plus_seven_flags`, which removes the seven bytes by their
+    // names in the encoder, rewinds the version word to 4 and recovers the v4 golden `adefb58c...ab69` (the constant this replaced). The new
+    // constant below was taken only after that proof passed.
     check(
         "attestation_v2",
         &s::attestation_v2().canonical_digest().0,
+        "39370afe785660eb3ded4cc620c7be5320155aae2cd8b3b3472325293f5289b2",
+    );
+}
+
+/// The names, in the encoder, of the **seven** availability bytes the 4 -> 5 bump added. The offsets are found by name from the encoder (an
+/// `OffsetSink` below), so the proof does not depend on a hand count that could be wrong in the same direction as the change.
+const V5_NEW_FLAGS: [&str; 7] = [
+    "created_tick_available",
+    "keyring.snapshot_digest_available",
+    "boot.selected_slot_available",
+    "boot.boot_id_available",
+    "rollback.floor_available",
+    "freshness.status_available",
+    "freshness.nonce_available",
+];
+
+/// A `Canon` sink that writes the bytes and remembers where each named field starts.
+struct OffsetSink {
+    bytes: Vec<u8>,
+    at: Vec<(&'static str, usize)>,
+}
+
+impl fjell_canon::Canon for OffsetSink {
+    fn domain(&mut self, tag: &[u8]) {
+        self.bytes.extend_from_slice(tag);
+    }
+    fn magic(&mut self, tag: &[u8]) {
+        self.bytes.extend_from_slice(tag);
+    }
+    fn u8(&mut self, name: &'static str, v: u8) {
+        self.at.push((name, self.bytes.len()));
+        self.bytes.push(v);
+    }
+    fn u16(&mut self, name: &'static str, v: u16) {
+        self.at.push((name, self.bytes.len()));
+        self.bytes.extend_from_slice(&v.to_le_bytes());
+    }
+    fn u32(&mut self, name: &'static str, v: u32) {
+        self.at.push((name, self.bytes.len()));
+        self.bytes.extend_from_slice(&v.to_le_bytes());
+    }
+    fn u64(&mut self, name: &'static str, v: u64) {
+        self.at.push((name, self.bytes.len()));
+        self.bytes.extend_from_slice(&v.to_le_bytes());
+    }
+    fn bytes(&mut self, name: &'static str, v: &[u8]) {
+        self.at.push((name, self.bytes.len()));
+        self.bytes.extend_from_slice(v);
+    }
+    fn var_bytes(&mut self, name: &'static str, v: &[u8], _len: &'static str) {
+        self.bytes(name, v);
+    }
+    fn zeros(&mut self, name: &'static str, n: usize) {
+        self.at.push((name, self.bytes.len()));
+        self.bytes.extend(core::iter::repeat_n(0u8, n));
+    }
+    fn each(
+        &mut self,
+        _name: &'static str,
+        _count: usize,
+        _max: Option<usize>,
+        _f: &mut dyn FnMut(&mut dyn fjell_canon::Canon, usize),
+    ) {
+    }
+    fn note(&mut self, _key: &'static str, _value: &str) {}
+}
+
+/// The v5 canonical stream of the sample and where each field of it starts.
+fn sample_v5_stream() -> (Vec<u8>, Vec<(&'static str, usize)>) {
+    let mut sink = OffsetSink {
+        bytes: Vec::new(),
+        at: Vec::new(),
+    };
+    s::attestation_v2().write_canonical(&mut sink);
+    (sink.bytes, sink.at)
+}
+
+fn offset_of(at: &[(&'static str, usize)], name: &str) -> usize {
+    at.iter()
+        .find(|(n, _)| *n == name)
+        .unwrap_or_else(|| panic!("the encoder writes no field `{name}`"))
+        .1
+}
+
+/// What the 4 -> 5 bump did, shown rather than asserted: from the v5 canonical stream of the sample, delete the seven new availability bytes
+/// (each found **by name** in the encoder and checked to hold `1`, available), set the version word back to 4, and the digest is the
+/// **v4 golden** again. Nothing else moved: not a field, not an offset, not a width.
+#[test]
+fn attestation_v5_is_v4_plus_seven_flags() {
+    use fjell_measure_format::Digest32;
+    let (mut v, at) = sample_v5_stream();
+    assert_eq!(&v[..15], b"FJELL-ATTEST-V2", "the domain tag is first");
+    assert_eq!(&v[15..17], &5u16.to_le_bytes(), "the version word is 5");
+    let mut offsets: Vec<usize> = V5_NEW_FLAGS.iter().map(|n| offset_of(&at, n)).collect();
+    for (&o, n) in offsets.iter().zip(V5_NEW_FLAGS) {
+        assert_eq!(v[o], 1, "`{n}` (offset {o}) does not hold 1 (= present)");
+    }
+    offsets.sort_unstable();
+    for &o in offsets.iter().rev() {
+        v.remove(o);
+    }
+    v[15..17].copy_from_slice(&4u16.to_le_bytes());
+    check(
+        "attestation_v2 (v5 stream rewound to v4)",
+        &Digest32::of(&v).0,
         "adefb58c3334f85cab273c1de05602f0185f9587a5c05d1df46838efcda5ab69",
+    );
+}
+
+/// The control for the proof above: **one new byte moved by one field breaks it.** Delete the byte *after* `boot.boot_id_available` (the first
+/// byte of the boot id) in place of the flag, and the rewound stream is not the v4 stream. A proof that cannot fail proves nothing.
+#[test]
+fn the_rewind_to_v4_fails_if_one_flag_is_moved_by_one_field() {
+    use fjell_measure_format::Digest32;
+    let (mut v, at) = sample_v5_stream();
+    let mut offsets: Vec<usize> = V5_NEW_FLAGS.iter().map(|n| offset_of(&at, n)).collect();
+    // The boot-id flag taken from where the boot id begins: the flag one field later.
+    let moved = offset_of(&at, "boot.boot_id_available");
+    let i = offsets.iter().position(|&o| o == moved).unwrap();
+    offsets[i] = offset_of(&at, "boot.boot_id");
+    offsets.sort_unstable();
+    for &o in offsets.iter().rev() {
+        v.remove(o);
+    }
+    v[15..17].copy_from_slice(&4u16.to_le_bytes());
+    assert_ne!(
+        hex(&Digest32::of(&v).0),
+        "adefb58c3334f85cab273c1de05602f0185f9587a5c05d1df46838efcda5ab69",
+        "moving one flag by one field must break the proof"
     );
 }
 
@@ -79,11 +215,16 @@ fn attestation_v2() {
 /// anything is removed.
 const V4_NEW_FLAGS: [usize; 5] = [42, 286, 337, 355, 370];
 
+/// The v4 stream of the sample: the v5 stream with the seven 4 -> 5 flags removed and the version word put back to 4.
 fn sample_v4_stream() -> Vec<u8> {
-    use fjell_canon::BufSink;
-    let mut sink = BufSink::<512>::new();
-    s::attestation_v2().write_canonical(&mut sink);
-    sink.bytes().to_vec()
+    let (mut v, at) = sample_v5_stream();
+    let mut offsets: Vec<usize> = V5_NEW_FLAGS.iter().map(|n| offset_of(&at, n)).collect();
+    offsets.sort_unstable();
+    for &o in offsets.iter().rev() {
+        v.remove(o);
+    }
+    v[15..17].copy_from_slice(&4u16.to_le_bytes());
+    v
 }
 
 /// What the 3 -> 4 bump did, shown rather than asserted: from the v4 canonical stream of

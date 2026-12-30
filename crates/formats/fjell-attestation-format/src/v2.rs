@@ -13,7 +13,6 @@ use fjell_trust_provider::ids::TrustProviderId;
 use fjell_trust_provider::material::{AttestationDigest, Signature};
 use fjell_trust_provider::profile::{TrustProfile, TrustProviderKind};
 use fjell_trust_provider::provider::HardwareTrustProvider;
-use fjell_upgrade_format::rollback_record::AdvanceSource;
 
 use crate::{
     AttestationProfile, AttestationRecordId, BootClaims, HealthClaims, MeasurementClaims,
@@ -30,7 +29,7 @@ pub(crate) const ATTEST_V2_STREAM_MAX: usize = 512;
 
 // ── New claim structs ────────────────────────────────────────────────────────
 
-/// Trust-provider claims bound into every v2 record.
+/// Trust-provider claims bound into every v2 record. Fixed by construction: the provider is the one `attestd` is built with.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct ProviderClaims {
     pub provider_id: TrustProviderId,
@@ -41,31 +40,43 @@ pub struct ProviderClaims {
     pub provider_generation: u16,
 }
 
-/// Keyring epoch claims bound into every v2 record.
+/// The three anchor epochs in force at signing. One claim (RFC-0.41-003 R1, E-101): nothing reads them from the keyring `attestd` holds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct KeyringClaims {
-    /// Active anchor epoch for `AttestationSigning` at signing time.
-    pub active_epoch_attestation: u32,
-    /// Active anchor epoch for `ReleaseVerification` at signing time.
-    pub active_epoch_release: u32,
-    /// Active anchor epoch for `PolicyVerification` at signing time.
-    pub active_epoch_policy: u32,
-    /// SHA-256 of the canonical keyring snapshot encoding (RFC v0.3-002).
-    pub keyring_snapshot_digest: Digest32,
+pub struct KeyringEpochs {
+    /// Active anchor epoch for `AttestationSigning`.
+    pub attestation: u32,
+    /// Active anchor epoch for `ReleaseVerification`.
+    pub release: u32,
+    /// Active anchor epoch for `PolicyVerification`.
+    pub policy: u32,
 }
 
-/// Anti-rollback state claims.
+/// Keyring claims. Each is **absent** unless read from the keyring.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct RollbackClaims {
+pub struct KeyringClaims {
+    pub epochs: Option<KeyringEpochs>,
+    /// SHA-256 of the canonical keyring snapshot encoding (RFC v0.3-002). **Absent**: nothing computes it.
+    pub snapshot_digest: Option<Digest32>,
+}
+
+/// The rollback floor and the channel it is the floor of. One claim: a floor for no channel is not a floor.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RollbackFloor {
     /// Primary channel for which the floor is reported.
     pub channel_id: [u8; 8],
     pub min_counter: u64,
-    /// Raw `AdvanceSource` tag of the last advance.
-    pub last_advance_source: u8,
-    /// Whether `trust_provider.read_anti_rollback_counter()` succeeded. When it
-    /// did not, this is `false` and `trust_provider_counter_value` is 0.
-    pub trust_provider_counter_supported: bool,
-    pub trust_provider_counter_value: u64,
+}
+
+/// Anti-rollback state claims. Each is **absent** unless read.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct RollbackClaims {
+    /// **Absent**: no service on a node runs the anti-rollback rule, so there is no floor to report.
+    pub floor: Option<RollbackFloor>,
+    /// Raw `AdvanceSource` tag of the last advance of the counter.
+    pub last_advance_source: Option<u8>,
+    /// What `trust_provider.read_anti_rollback_counter()` returned, or `None` when it did not succeed. Written as the byte
+    /// `rollback.trust_provider_counter_supported` and the value, zero when absent.
+    pub trust_provider_counter: Option<u64>,
 }
 
 /// Nonce classification — how the freshness nonce was obtained.
@@ -80,151 +91,110 @@ pub enum NonceClass {
     RemoteChallenge = 0x03,
 }
 
-/// Structured freshness claims for v2 (replaces the unstructured v1 nonce).
+/// A freshness nonce that **exists**: its class and its bytes. One claim.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct FreshnessClaimsV2 {
-    pub generation: u32,
-    /// Active `AttestationSigning` epoch at signing time.
-    pub key_epoch: u32,
-    pub status: u8,
-    pub nonce_class: u8,
+pub struct FreshnessNonce {
+    pub class: NonceClass,
     /// 16-byte nonce (zero-padded if caller-supplied is shorter).
-    pub nonce_bytes: [u8; 16],
+    pub bytes: [u8; 16],
 }
 
-/// Which claims in a record are **real values** rather than "nothing computed this"
-/// (RFC-0.40-001 R3, closes E-094).
-///
-/// The record used to carry a literal in each of these places (`0x11`, `0x22`,
-/// `0x33`, `0x44`, `0x55`, `0x66`) and, beside three of them, `verified: true`.
-/// A consumer who checks the signature gets `VERIFY_OK` over assertions with nothing
-/// behind them, which is the strongest available form of permitting the
-/// misunderstanding. The honest value for a claim nothing computes is **zero with
-/// an availability flag beside it**: the pattern `fjell-diag-format` implements and
-/// `bundle-v1.frozen` states -- *a field that may be unavailable carries its own
-/// flag, adjacent to it, zeroed by the encoder.* This is that pattern, not a second
-/// one. A zero digest beside `available = 0` cannot be read as a measurement; `0x22`
-/// beside `verified = true` could.
-///
-/// **Zeroed by the encoder, not trusted from the caller:** `write_canonical` writes
-/// the digest as zero whenever its flag is `false`, whatever the field holds, so a
-/// caller cannot put a value there and have it count. And a `*_verified` bit is only
-/// ever written when its digest is available too -- a verification of nothing is not
-/// a verification.
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct ClaimAvailability {
-    /// `boot.kernel_digest` is a measurement of the kernel that booted. Nothing
-    /// computes one (0.39 measures the *service* images, which is not this).
-    pub kernel_digest: bool,
-    /// `verification.release_digest` is the release manifest that was verified.
-    pub release_digest: bool,
-    /// `verification.rootfs_digest` is the rootfs that was verified.
-    pub rootfs_digest: bool,
-    /// `verification.policy_digest` is the policy bundle that was verified.
-    pub policy_digest: bool,
-    /// `snapshot.snapshot_digest` is the snapshot attested.
-    pub snapshot_digest: bool,
-    /// The whole `measurement` section is a real reading of the chain
-    /// (`head_seq`, `chain_digest` and the included range).
-    pub measurement: bool,
-    /// RFC-0.41-003 R1 (closes E-101), one claim for the three `keyring.active_epoch_*`
-    /// values: they are the anchor epochs in force at signing. Nothing reads them from
-    /// the keyring `attestd` holds; they are literals.
-    pub keyring_epochs: bool,
-    /// `snapshot.snapshot_id` **and** `snapshot.reason` name a snapshot that was taken.
-    /// One claim: a reason for a snapshot nothing identifies is not a reason. The id is a
-    /// literal (`"SN000001"`) and the reason is `0`, which is also a valid reason. Named
-    /// for both because it governs both (written as `snapshot.id_and_reason_available`).
-    pub snapshot_id_and_reason: bool,
-    /// `health.status` is a status someone observed. It is `0` today, which is also a
-    /// valid status -- exactly why it needs a flag.
-    pub health_status: bool,
-    /// `rollback.last_advance_source` is the source of the last advance of the counter.
-    /// It is a literal; nothing reads the rollback record's own field.
-    pub last_advance_source: bool,
-    /// `freshness.key_epoch` is the `AttestationSigning` epoch at signing. A literal.
-    pub freshness_key_epoch: bool,
+/// Structured freshness claims for v2.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FreshnessClaimsV2 {
+    /// How many records `attestd` has signed in this boot: **counted** here, and it means nothing across boots.
+    pub generation: u32,
+    /// Active `AttestationSigning` epoch at signing time. **Absent**: a literal until something reads it.
+    pub key_epoch: Option<u32>,
+    /// The freshness check's result (`0` = valid). **Absent**: nothing checked freshness, and `0` would say *valid*.
+    pub status: Option<u8>,
+    /// **Absent**: nothing generates or receives a nonce.
+    pub nonce: Option<FreshnessNonce>,
 }
 
 // ── AttestationRecordV2 ──────────────────────────────────────────────────────
 
 /// v2 attestation record — binds provider, keyring, rollback, measurement,
 /// and freshness into one signed unit (RFC v0.3-004 §6.2).
+///
+/// **Every claim that is not always known is an `Option`** (RFC-0.57-002 Amendment 5): the encoder writes its availability byte from it, and
+/// writes the claim as zero when it is `None`. There is no separate availability struct to set out of step with the values.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct AttestationRecordV2 {
-    pub schema_version: u16, // = 2
+    pub schema_version: u16, // = SCHEMA_VERSION
     pub record_id: AttestationRecordId,
-    pub created_tick: u64,
+    /// **Absent**: no clock is read here.
+    pub created_tick: Option<u64>,
     pub profile: AttestationProfile, // = FjellLocalV2Binary
     pub provider: ProviderClaims,
     pub keyring: KeyringClaims,
     pub boot: BootClaims,
     pub verification: VerificationClaims,
-    pub measurement: MeasurementClaims,
+    /// The reading of the measurement chain, or `None` when `measuredd` could not be asked.
+    pub measurement: Option<MeasurementClaims>,
     pub snapshot: SnapshotClaims,
-    pub health: HealthClaims,
+    /// **Absent**: no health check is made on behalf of this record.
+    pub health: Option<HealthClaims>,
     pub rollback: RollbackClaims,
     pub freshness: FreshnessClaimsV2,
     pub provenance: Option<ProvenanceClaims>,
-    /// Which of the claims above are real (RFC-0.40-001 R3). Written into the
-    /// canonical stream beside the claims it qualifies.
-    pub availability: ClaimAvailability,
 }
 
 impl AttestationRecordV2 {
-    /// RFC-0.41-003 R1 (closes E-101): bumped 3 -> 4. Five more availability bytes --
-    /// `keyring.epochs_available`, `snapshot.id_and_reason_available`, `health.status_available`,
-    /// `rollback.last_advance_source_available`, `freshness.key_epoch_available` -- each
-    /// written immediately before the claim it qualifies, and the claim written as zero
-    /// when its flag is 0, by the encoder. Same mechanism and same proof as 2 -> 3: remove
-    /// the five bytes, rewind the version word, and the v3 golden digest comes back
-    /// (`tests/golden.rs::attestation_v4_is_v3_plus_five_flags`).
+    /// RFC-0.57-002 Amendment 5 (closes E-193): bumped 4 -> 5. **Seven** availability bytes, each written immediately before the first
+    /// claim it governs -- `created_tick_available`, `keyring.snapshot_digest_available`, `boot.selected_slot_available`,
+    /// `boot.boot_id_available`, `rollback.floor_available`, `freshness.status_available`, `freshness.nonce_available` -- and the
+    /// claim written as zero when its byte is 0. The existing `health.status_available` is renamed `health.target_and_status_available`
+    /// and now governs the health target as well; it keeps its place after the target, as `snapshot.reason` keeps its place after the
+    /// snapshot digest. Same mechanism and the same proof as 3 -> 4: remove the seven bytes, rewind the version word, and the version 4
+    /// golden digest comes back (`fjell-schema`'s `tests/golden.rs::attestation_v5_is_v4_plus_seven_flags`).
     ///
-    /// RFC-0.40-001 (closes E-094): bumped 2 -> 3. Six availability bytes are
-    /// written beside the claims they qualify, and a claim whose flag is `false`
-    /// is written as zero -- so every digest and signature over a version-2 record
-    /// stops verifying against a version-3 one, by design (the stream already
-    /// carries `schema_version`, which is what a reader checks; no new domain
-    /// separator, as for `fjell-diag-format`'s bundle). The attestation format is
-    /// not in the ABI snapshot, so what notices a bump is `tests/golden.rs` (whose
-    /// stored digest may only change with a version bump and a note), the frozen
-    /// schema `v2.frozen` (regenerated from the encoder) and this crate's own tests.
-    pub const SCHEMA_VERSION: u16 = 4;
+    /// RFC-0.41-003 R1 (closes E-101): bumped 3 -> 4. Five more availability bytes -- `keyring.epochs_available`,
+    /// `snapshot.id_and_reason_available`, `health.status_available`, `rollback.last_advance_source_available`,
+    /// `freshness.key_epoch_available` -- each written immediately before the claim it qualifies, and the claim written as zero
+    /// when its flag is 0, by the encoder. Same mechanism and same proof as 2 -> 3.
+    ///
+    /// RFC-0.40-001 (closes E-094): bumped 2 -> 3. Six availability bytes are written beside the claims they qualify, and a claim
+    /// whose flag is `false` is written as zero -- so every digest and signature over a version-2 record stops verifying against a
+    /// version-3 one, by design (the stream already carries `schema_version`, which is what a reader checks; no new domain separator,
+    /// as for `fjell-diag-format`'s bundle). The attestation format is not in the ABI snapshot, so what notices a bump is
+    /// `fjell-schema`'s `tests/golden.rs` (whose stored digest may only change with a version bump and a note), the frozen schema
+    /// `v2.frozen` (regenerated from the encoder) and this crate's own tests.
+    pub const SCHEMA_VERSION: u16 = 5;
 
-    /// The measurement section as it is **written**: the real reading when
-    /// `availability.measurement`, otherwise all zero. The encoder and any reader
-    /// of the record call this one function, so what is printed is what is signed.
+    /// The measurement section as it is **written**: the real reading, or all zero when there is none. The encoder and any reader of the
+    /// record call this one function, so what is printed is what is signed.
     pub fn measurement_written(&self) -> MeasurementClaims {
-        if self.availability.measurement {
-            self.measurement
-        } else {
-            MeasurementClaims {
-                head_seq: 0,
-                chain_digest: Digest32([0u8; 32]),
-                included_from_seq: 0,
-                included_to_seq: 0,
-            }
-        }
+        self.measurement.unwrap_or(MeasurementClaims {
+            head_seq: 0,
+            chain_digest: Digest32([0u8; 32]),
+            included_from_seq: 0,
+            included_to_seq: 0,
+        })
     }
 
-    /// The `verified_flags` byte as it is **written**: a bit is set only when the
-    /// verification is claimed *and* the digest it concerns is available. The
-    /// encoder and any reader of the record call this one function.
+    /// The `verified_flags` byte as it is **written**: a bit is set only for a verification that exists (it has a digest) and passed.
+    /// The encoder and any reader of the record call this one function.
     pub fn verified_flags(&self) -> u8 {
-        let a = &self.availability;
-        let v = &self.verification;
-        ((v.release_verified && a.release_digest) as u8)
-            | (((v.rootfs_verified && a.rootfs_digest) as u8) << 1)
-            | (((v.policy_verified && a.policy_digest) as u8) << 2)
+        let bit = |v: &Option<crate::Verified>| v.map(|v| v.verified).unwrap_or(false) as u8;
+        bit(&self.verification.release)
+            | (bit(&self.verification.rootfs) << 1)
+            | (bit(&self.verification.policy) << 2)
     }
 
     /// The canonical v2 byte stream (RFC v0.3-004 §6.3) — **the function the
     /// digest is computed from and the frozen schema is generated from**.
     pub fn write_canonical(&self, c: &mut dyn Canon) {
+        // A claim that may be absent: its availability byte, then the claim -- fixed width, zero when the byte is 0. The byte is derived from
+        // the `Option`, so there is no value to leave beside a byte that says to ignore it.
+        let flag = |c: &mut dyn Canon, name: &'static str, present: bool| c.u8(name, present as u8);
+        let zero32 = [0u8; 32];
+
         c.domain(ATTEST_V2_DOMAIN);
         c.u16("schema_version", self.schema_version);
         c.bytes("record_id", &self.record_id.0);
-        c.u64("created_tick", self.created_tick);
+        flag(c, "created_tick_available", self.created_tick.is_some());
+        c.u64("created_tick", self.created_tick.unwrap_or(0));
         c.u8("profile", self.profile as u8);
         // provider
         c.u32("provider.provider_id", self.provider.provider_id.0);
@@ -235,97 +205,104 @@ impl AttestationRecordV2 {
             self.provider.provider_generation,
         );
         // keyring
-        let a = &self.availability;
-        // RFC-0.41-003 R1: a flag-and-value pair for each claim below that nothing computes.
-        // The flag is written immediately before the claim; the claim is fixed width and
-        // zero when the flag is 0, whatever the field holds (the encoder's rule, as for
-        // every digest and the counter value).
-        let epoch = |avail: bool, e: u32| if avail { e } else { 0 };
         c.note(
             "placeholder_zeroed_when_unavailable",
-            "keyring.epochs_available qualifies the three keyring.active_epoch_* values; \
-             snapshot.id_and_reason_available qualifies snapshot.snapshot_id and snapshot.reason, \
-             which is written after snapshot_digest rather than beside its flag -- moving it \
-             would reorder the stream, and removing a version's flags must recover the previous \
-             version's stream exactly; \
-             health.status_available, rollback.last_advance_source_available and \
-             freshness.key_epoch_available each qualify the one value after them. Every claim \
-             is fixed width and written as zero when its flag is 0, not the caller's raw \
-             value; zero beside flag 0 is not a reading, and a valid 0 (a reason, a status) \
-             beside flag 1 is",
+            "an availability byte is written immediately before the first claim it governs, and every claim is fixed width and written as \
+             zero when its byte is 0. keyring.epochs_available qualifies the three keyring.active_epoch_* values; \
+             snapshot.id_and_reason_available qualifies snapshot.snapshot_id and snapshot.reason, which is written after snapshot_digest \
+             rather than beside its flag -- moving it would reorder the stream, and removing a version's flags must recover the previous \
+             version's stream exactly; health.target_and_status_available qualifies health.target and health.status for the same reason: \
+             it stays where health.status_available was, after the target; rollback.floor_available qualifies rollback.channel_id and \
+             rollback.min_counter; freshness.nonce_available qualifies freshness.nonce_class and freshness.nonce_bytes; the remaining \
+             bytes each qualify the one value after them. Zero beside a byte of 0 is not a reading, and a valid 0 (a reason, a status) \
+             beside a byte of 1 is",
         );
-        c.u8("keyring.epochs_available", a.keyring_epochs as u8);
+        let e = self.keyring.epochs;
+        flag(c, "keyring.epochs_available", e.is_some());
         c.u32(
             "keyring.active_epoch_attestation",
-            epoch(a.keyring_epochs, self.keyring.active_epoch_attestation),
+            e.map(|e| e.attestation).unwrap_or(0),
         );
         c.u32(
             "keyring.active_epoch_release",
-            epoch(a.keyring_epochs, self.keyring.active_epoch_release),
+            e.map(|e| e.release).unwrap_or(0),
         );
         c.u32(
             "keyring.active_epoch_policy",
-            epoch(a.keyring_epochs, self.keyring.active_epoch_policy),
+            e.map(|e| e.policy).unwrap_or(0),
+        );
+        flag(
+            c,
+            "keyring.snapshot_digest_available",
+            self.keyring.snapshot_digest.is_some(),
         );
         c.bytes(
             "keyring.keyring_snapshot_digest",
-            &self.keyring.keyring_snapshot_digest.0,
+            &self.keyring.snapshot_digest.map(|d| d.0).unwrap_or(zero32),
         );
         // boot
-        c.u8("boot.selected_slot", self.boot.selected_slot);
-        c.u64("boot.boot_id", self.boot.boot_id);
-        // Each digest below is written as 32 bytes WHETHER OR NOT it is available, and
-        // as zero when it is not -- not omitted, and not the caller's raw value.
-        let zeroed = |avail: bool, d: &Digest32| if avail { d.0 } else { [0u8; 32] };
-        c.u8("boot.kernel_digest_available", a.kernel_digest as u8);
+        flag(
+            c,
+            "boot.selected_slot_available",
+            self.boot.selected_slot.is_some(),
+        );
+        c.u8("boot.selected_slot", self.boot.selected_slot.unwrap_or(0));
+        flag(c, "boot.boot_id_available", self.boot.boot_id.is_some());
+        c.u64("boot.boot_id", self.boot.boot_id.unwrap_or(0));
+        // Each digest below is written as 32 bytes WHETHER OR NOT it is available, and as zero when it is not -- not omitted.
+        flag(
+            c,
+            "boot.kernel_digest_available",
+            self.boot.kernel_digest.is_some(),
+        );
         c.note(
             "digest_zeroed_when_unavailable",
-            "every *_digest below is fixed width: 32 bytes written whether or not its \
-             availability flag is 1; zero when it is not, not omitted and not the caller's \
-             raw value",
+            "every *_digest below is fixed width: 32 bytes written whether or not its availability flag is 1; zero when it is not, not omitted",
         );
         c.bytes(
             "boot.kernel_digest",
-            &zeroed(a.kernel_digest, &self.boot.kernel_digest),
+            &self.boot.kernel_digest.map(|d| d.0).unwrap_or(zero32),
         );
         // verification
-        c.u8(
+        let v = &self.verification;
+        flag(
+            c,
             "verification.release_digest_available",
-            a.release_digest as u8,
+            v.release.is_some(),
         );
         c.bytes(
             "verification.release_digest",
-            &zeroed(a.release_digest, &self.verification.release_digest),
+            &v.release.map(|v| v.digest.0).unwrap_or(zero32),
         );
-        c.u8(
+        flag(
+            c,
             "verification.rootfs_digest_available",
-            a.rootfs_digest as u8,
+            v.rootfs.is_some(),
         );
         c.bytes(
             "verification.rootfs_digest",
-            &zeroed(a.rootfs_digest, &self.verification.rootfs_digest),
+            &v.rootfs.map(|v| v.digest.0).unwrap_or(zero32),
         );
-        c.u8(
+        flag(
+            c,
             "verification.policy_digest_available",
-            a.policy_digest as u8,
+            v.policy.is_some(),
         );
         c.bytes(
             "verification.policy_digest",
-            &zeroed(a.policy_digest, &self.verification.policy_digest),
+            &v.policy.map(|v| v.digest.0).unwrap_or(zero32),
         );
         c.note(
             "verified_flags_gated_by_availability",
-            "bit 0 release_verified, bit 1 rootfs_verified, bit 2 policy_verified; a bit is \
-             written 1 only when that verification is claimed AND its digest is available -- \
-             a verification of nothing is not a verification",
+            "bit 0 release_verified, bit 1 rootfs_verified, bit 2 policy_verified; a bit is written 1 only when that verification exists \
+             (it has a digest) AND passed -- a verification of nothing is not a verification, and the record cannot hold one",
         );
         c.u8("verification.verified_flags", self.verified_flags());
         // measurement: the whole section is one reading of the chain or none.
-        c.u8("measurement.available", a.measurement as u8);
+        flag(c, "measurement.available", self.measurement.is_some());
         c.note(
             "measurement_zeroed_when_unavailable",
-            "head_seq, chain_digest and the included range are fixed width and written \
-             whether or not measurement.available is 1; zero when it is not",
+            "head_seq, chain_digest and the included range are fixed width and written whether or not measurement.available is 1; zero when it is not",
         );
         let m = self.measurement_written();
         c.u64("measurement.head_seq", m.head_seq);
@@ -333,93 +310,83 @@ impl AttestationRecordV2 {
         c.u64("measurement.included_from_seq", m.included_from_seq);
         c.u64("measurement.included_to_seq", m.included_to_seq);
         // snapshot
-        c.u8(
-            "snapshot.id_and_reason_available",
-            a.snapshot_id_and_reason as u8,
-        );
+        let id = self.snapshot.identity;
+        flag(c, "snapshot.id_and_reason_available", id.is_some());
         c.bytes(
             "snapshot.snapshot_id",
-            &if a.snapshot_id_and_reason {
-                self.snapshot.snapshot_id
-            } else {
-                [0u8; 8]
-            },
+            &id.map(|i| i.id).unwrap_or([0u8; 8]),
         );
-        c.u8(
+        flag(
+            c,
             "snapshot.snapshot_digest_available",
-            a.snapshot_digest as u8,
+            self.snapshot.digest.is_some(),
         );
         c.bytes(
             "snapshot.snapshot_digest",
-            &zeroed(a.snapshot_digest, &self.snapshot.snapshot_digest),
+            &self.snapshot.digest.map(|d| d.0).unwrap_or(zero32),
         );
-        c.u8(
-            "snapshot.reason",
-            if a.snapshot_id_and_reason {
-                self.snapshot.reason
-            } else {
-                0
-            },
-        );
+        c.u8("snapshot.reason", id.map(|i| i.reason).unwrap_or(0));
         // health
-        c.bytes("health.target", &self.health.target);
-        c.u8("health.status_available", a.health_status as u8);
-        c.u8(
-            "health.status",
-            if a.health_status {
-                self.health.status
-            } else {
-                0
-            },
+        c.bytes(
+            "health.target",
+            &self.health.map(|h| h.target).unwrap_or([0u8; 8]),
         );
+        flag(
+            c,
+            "health.target_and_status_available",
+            self.health.is_some(),
+        );
+        c.u8("health.status", self.health.map(|h| h.status).unwrap_or(0));
         // rollback
-        c.bytes("rollback.channel_id", &self.rollback.channel_id);
-        c.u64("rollback.min_counter", self.rollback.min_counter);
-        c.u8(
+        let f = self.rollback.floor;
+        flag(c, "rollback.floor_available", f.is_some());
+        c.bytes(
+            "rollback.channel_id",
+            &f.map(|f| f.channel_id).unwrap_or([0u8; 8]),
+        );
+        c.u64(
+            "rollback.min_counter",
+            f.map(|f| f.min_counter).unwrap_or(0),
+        );
+        flag(
+            c,
             "rollback.last_advance_source_available",
-            a.last_advance_source as u8,
+            self.rollback.last_advance_source.is_some(),
         );
         c.u8(
             "rollback.last_advance_source",
-            if a.last_advance_source {
-                self.rollback.last_advance_source
-            } else {
-                0
-            },
+            self.rollback.last_advance_source.unwrap_or(0),
         );
-        c.u8(
+        flag(
+            c,
             "rollback.trust_provider_counter_supported",
-            self.rollback.trust_provider_counter_supported as u8,
+            self.rollback.trust_provider_counter.is_some(),
         );
         c.note(
             "counter_value_zeroed_when_unsupported",
-            "trust_provider_counter_value is fixed width and written whether or not \
-             trust_provider_counter_supported is 1; zero when it is not, not the caller's \
-             raw value -- the encoder's rule, as for every *_digest and the measurement \
-             section, not a property of whichever factory built the record",
+            "trust_provider_counter_value is fixed width and written whether or not trust_provider_counter_supported is 1; zero when it is \
+             not -- the encoder's rule, as for every *_digest and the measurement section, not a property of whichever factory built the record",
         );
-        // RFC-0.41-003 R2: the encoder zeroes it. `RollbackClaims` is `pub` with `pub`
-        // fields, so `local()` mapping a failed read to 0 is the only *honest* path, not
-        // the only path; a struct built by assignment with `supported == false` beside a
-        // non-zero value must not be able to put that value in the stream.
         c.u64(
             "rollback.trust_provider_counter_value",
-            if self.rollback.trust_provider_counter_supported {
-                self.rollback.trust_provider_counter_value
-            } else {
-                0
-            },
+            self.rollback.trust_provider_counter.unwrap_or(0),
         );
         // freshness
-        c.u32("freshness.generation", self.freshness.generation);
-        c.u8("freshness.key_epoch_available", a.freshness_key_epoch as u8);
-        c.u32(
-            "freshness.key_epoch",
-            epoch(a.freshness_key_epoch, self.freshness.key_epoch),
+        let fr = &self.freshness;
+        c.u32("freshness.generation", fr.generation);
+        flag(c, "freshness.key_epoch_available", fr.key_epoch.is_some());
+        c.u32("freshness.key_epoch", fr.key_epoch.unwrap_or(0));
+        flag(c, "freshness.status_available", fr.status.is_some());
+        c.u8("freshness.status", fr.status.unwrap_or(0));
+        flag(c, "freshness.nonce_available", fr.nonce.is_some());
+        c.u8(
+            "freshness.nonce_class",
+            fr.nonce.map(|n| n.class as u8).unwrap_or(0),
         );
-        c.u8("freshness.status", self.freshness.status);
-        c.u8("freshness.nonce_class", self.freshness.nonce_class);
-        c.bytes("freshness.nonce_bytes", &self.freshness.nonce_bytes);
+        c.bytes(
+            "freshness.nonce_bytes",
+            &fr.nonce.map(|n| n.bytes).unwrap_or([0u8; 16]),
+        );
         // provenance: a present byte, then the fields (or zeros / result 3 when absent)
         c.u8("provenance.present", self.provenance.is_some() as u8);
         c.bytes(
@@ -502,44 +469,22 @@ impl SignedAttestationRecordV2 {
 // ── Local factory ────────────────────────────────────────────────────────────
 
 impl AttestationRecordV2 {
-    /// Build the local (development-grade) v2 record **that says only what is
-    /// true** (RFC-0.40-001, closes E-094).
+    /// Build the local (development-grade) v2 record **from what was read, and nothing else**.
     ///
-    /// This used to be `dev`, which filled the record with literals -- `0x11` for a
-    /// kernel digest, `0x22`/`0x33`/`0x44` for three manifests it had verified,
-    /// `release_verified`/`rootfs_verified`/`policy_verified` all `true`, a chain
-    /// head of `head_seq: 1` / `0x55`, a snapshot of `0x66` -- and signed it. Nothing
-    /// in the tree verifies a release, a rootfs or a policy bundle, nothing measures
-    /// the kernel image, and the record read none of the chain. Now:
+    /// The three arguments after the identity are the only things this service reads: the provider's own answer, how many records it has
+    /// signed this boot, and the chain as `measuredd` reports it. **Every other claim is `None`**: a literal here would be signed as a fact
+    /// by whoever verifies the record, and a flag beside it is a promise somebody has to keep (E-094, E-101 and E-193 are three times that
+    /// promise was not kept). A claim gets a value when the work that has a reader for it lands, and not before.
     ///
-    /// * the three `*_verified` flags are **`false`** (not omitted: omitting would
-    ///   change the shape and lose the disclosure; `true` would be a signed lie);
-    /// * the five digests nothing computes are **zero, behind an availability flag
-    ///   that is `false`** ([`ClaimAvailability`]);
-    /// * the measurement section is **the reading the caller took** of the chain, or
-    ///   unavailable if it took none -- `measurement` is `None` when `measuredd`
-    ///   could not be asked, and a record never reports a stale or literal head in
-    ///   its place;
-    /// * the **rollback counter pair** is whether the caller's own
-    ///   `read_anti_rollback_counter()` **succeeded** and what it **returned** --
-    ///   `false` and `0` when it did not, and never `rollback_min`, which is the
-    ///   rollback record's floor and a different quantity.
+    /// * the *provider* is fixed by construction: the development provider, and its profile;
+    /// * `provider_counter` is whether the provider's own `read_anti_rollback_counter()` **succeeded** and what it **returned** -- `None`
+    ///   when it did not, and never a rollback floor, which is a different quantity;
+    /// * `measurement` is `None` when `measuredd` could not be asked; a record never reports a stale or literal head in its place.
     ///
-    /// This makes the record *truthful*, not *complete*: the kernel image is still
-    /// unmeasured (0.39 measures the *service* images, which is not that) and
-    /// release/rootfs/policy verification is E-095. The record's placeholders -- keyring
-    /// epochs, snapshot id and reason, health status, `last_advance_source`, freshness key
-    /// epoch -- are each written **behind a disclosure flag that is `false`** and as zero
-    /// (RFC-0.41-003 R1, closes E-101); the literals below are what the structs hold, and
-    /// the encoder does not write them. The service-image digest is
-    /// deliberately **not** put in `kernel_digest`; it would be the same entry with
-    /// a better-looking value.
+    /// This makes the record *truthful*, not *complete*.
     pub fn local(
         record_id: AttestationRecordId,
         provider_id: TrustProviderId,
-        channel_id: [u8; 8],
-        nonce_bytes: [u8; 16],
-        rollback_min: u64,
         provider_counter: Option<u64>,
         generation: u32,
         measurement: Option<MeasurementClaims>,
@@ -547,7 +492,7 @@ impl AttestationRecordV2 {
         Self {
             schema_version: Self::SCHEMA_VERSION,
             record_id,
-            created_tick: 0,
+            created_tick: None,
             profile: AttestationProfile::FjellLocalV2Binary,
             provider: ProviderClaims {
                 provider_id,
@@ -556,75 +501,37 @@ impl AttestationRecordV2 {
                 provider_generation: 1,
             },
             keyring: KeyringClaims {
-                active_epoch_attestation: 1,
-                active_epoch_release: 1,
-                active_epoch_policy: 0,
-                keyring_snapshot_digest: Digest32([0; 32]),
+                epochs: None,
+                snapshot_digest: None,
             },
             boot: BootClaims {
-                selected_slot: 0,
-                boot_id: 1,
-                kernel_digest: Digest32([0u8; 32]),
+                selected_slot: None,
+                boot_id: None,
+                kernel_digest: None,
             },
             verification: VerificationClaims {
-                release_digest: Digest32([0u8; 32]),
-                rootfs_digest: Digest32([0u8; 32]),
-                policy_digest: Digest32([0u8; 32]),
-                release_verified: false,
-                rootfs_verified: false,
-                policy_verified: false,
+                release: None,
+                rootfs: None,
+                policy: None,
             },
-            measurement: measurement.unwrap_or(MeasurementClaims {
-                head_seq: 0,
-                chain_digest: Digest32([0u8; 32]),
-                included_from_seq: 0,
-                included_to_seq: 0,
-            }),
+            measurement,
             snapshot: SnapshotClaims {
-                snapshot_id: *b"SN000001",
-                snapshot_digest: Digest32([0u8; 32]),
-                reason: 0,
+                identity: None,
+                digest: None,
             },
-            health: HealthClaims {
-                target: *b"attestd\0",
-                status: 0,
-            },
+            health: None,
             rollback: RollbackClaims {
-                channel_id,
-                min_counter: rollback_min,
-                last_advance_source: AdvanceSource::UpgradedConfirmation as u8,
-                // The flag IS the availability disclosure (its doc says so): it
-                // is whether the provider's read SUCCEEDED, and the value is what
-                // it returned. `rollback_min` is a different quantity -- the
-                // rollback record's floor -- and is not a stand-in for it.
-                trust_provider_counter_supported: provider_counter.is_some(),
-                trust_provider_counter_value: match provider_counter {
-                    Some(v) => v,
-                    None => 0,
-                },
+                floor: None,
+                last_advance_source: None,
+                trust_provider_counter: provider_counter,
             },
             freshness: FreshnessClaimsV2 {
                 generation,
-                key_epoch: 1,
-                status: 0,
-                nonce_class: NonceClass::LocalOnly as u8,
-                nonce_bytes,
+                key_epoch: None,
+                status: None,
+                nonce: None,
             },
             provenance: None,
-            availability: ClaimAvailability {
-                kernel_digest: false,
-                release_digest: false,
-                rootfs_digest: false,
-                policy_digest: false,
-                snapshot_digest: false,
-                measurement: measurement.is_some(),
-                // RFC-0.41-003 R1: nothing derives any of these; each is a literal above.
-                keyring_epochs: false,
-                snapshot_id_and_reason: false,
-                health_status: false,
-                last_advance_source: false,
-                freshness_key_epoch: false,
-            },
         }
     }
 }

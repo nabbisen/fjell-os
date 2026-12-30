@@ -93,12 +93,12 @@ pub struct DiagnosticBundle {
     /// **"Available" is not "attested", and a reader who treats it as such has read far
     /// more into it than it says** (RFC-0.44-001 R7). It means *a 32-byte digest of the
     /// last `AttestationRecordV2` was obtained*. It says **nothing about how much of that
-    /// record is filled in**. The record says only what is true (RFC-0.40-001) and so,
+    /// record is filled in**. The record says only what was read (RFC-0.40-001) and so,
     /// today, says very little: its claims are nearly all unavailable placeholders
     /// (E-095) -- a real boot reports `measurement=1` and every other availability bit
     /// `0` (`kernel_digest`, `release_digest`, `rootfs_digest`, `policy_digest`,
-    /// `snapshot_digest`, `keyring_epochs`, `health_status` and the rest) -- and it is
-    /// signed by the development trust provider with a zero dev key (`DevDigest32`),
+    /// `snapshot_digest`, `keyring_epochs`, `health` and the rest) -- and it is
+    /// signed by the development trust provider with a fixed development key (`DevDigest32`),
     /// which authenticates nothing. So a bundle can carry
     /// `last_attestation_available == true` beside a digest of a record that is largely
     /// empty. That is the truth and it is meant to be visible. Read the record's own

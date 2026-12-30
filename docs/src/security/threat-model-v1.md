@@ -56,7 +56,7 @@ Every threat is keyed to an adversary capability, not a named actor.
 ### T3 — Lease-expired authority replay
 
 **Adversary:** C-NET-ACTIVE, C-NODE-EXEC  
-**Defence:** I3 (lease epoch bound) + RFC-v0.11-005 (replay cache + nonce challenge). **As built:** a lease does not expire with time. Revoking it advances its epoch, no capability is changed, and each later use of a capability bound to it fails (see [Leases](../architecture/leases.md)). The replay cache (`fjell-replay-cache`) is a library that no service links, and `attestd` answers with a nonce of zeros, so nothing on a node issues or consumes a nonce.  
+**Defence:** I3 (lease epoch bound) + RFC-v0.11-005 (replay cache + nonce challenge). **As built:** a lease does not expire with time. Revoking it advances its epoch, no capability is changed, and each later use of a capability bound to it fails (see [Leases](../architecture/leases.md)). The replay cache (`fjell-replay-cache`) is a library that no service links, and `attestd` signs a record whose nonce is absent (written as zeros behind an availability byte of `0`), so nothing on a node issues or consumes a nonce.  
 **Residual:** Nothing on a node reads a clock tolerance: the "24h" window is the RFC's design, and no code configures it.
 
 ---
@@ -135,7 +135,7 @@ this residual named only the toolchain.)*
 ### T12 — Attestation replay
 
 **Adversary:** C-NET-ACTIVE  
-**Defence:** RFC-v0.11-005 (replay cache, nonce challenge). One nonce, one response; sliding window cache for async reports. **As built:** the cache and the nonce table exist as a library (`fjell-replay-cache`) that no service links; `attestd` signs a record whose nonce is zeros. Nothing on a node answers a challenge, and `verifier_boot_count` appears in no code.  
+**Defence:** RFC-v0.11-005 (replay cache, nonce challenge). One nonce, one response; sliding window cache for async reports. **As built:** the cache and the nonce table exist as a library (`fjell-replay-cache`) that no service links; `attestd` signs a record whose nonce is absent (written as zeros behind an availability byte of `0`). Nothing on a node answers a challenge, and `verifier_boot_count` appears in no code.  
 **Residual:** Post-reboot cache emptiness, as the RFC designs it. There is no cache on a node to be empty.
 
 ---

@@ -1,8 +1,11 @@
 //! attestd — Local attestation service for Fjell OS.
 //!
-//! v0.3.0: produces `AttestationRecordV2` when the trust-provider registry
-//! is in Enforcing phase (RFC v0.3-004).  Falls back to the v1 dev path
-//! when still in Bootstrap (development / early boot).
+//! Produces `AttestationRecordV2` when the trust-provider registry is in Enforcing phase (RFC v0.3-004). **When it is not, `GENERATE`
+//! answers `ERR` and there is no latest record**: there is no fallback that signs a record of literals (RFC-0.57-002 Amendment 5, E-193;
+//! the version 1 path that did is removed).
+//!
+//! **The record says what this service read, and nothing else:** the provider's own answer, how many records it has signed this boot, and
+//! the chain as `measuredd` reports it. Every other claim is absent, and the summary printed for each record says so (`print_record_summary`).
 //!
 //! RFC-0.44-001: serves three requests and nothing else -- `GENERATE`, `VERIFY_LATEST`
 //! and `LATEST_DIGEST` (the 32-byte digest of the last verified record, or `NO_RECORD`).
@@ -17,16 +20,10 @@ mod rt;
 // only `unused_imports` still fires, and only for these five names.
 // `unused_assignments` and `dead_code` suppress nothing today (confirmed by
 // deleting the blanket and building clean).
-#[allow(unused_imports)]
-// M7 stub: v2 claim types this service will construct once Enforcing-phase signing lands
 use fjell_attestation_format::v2::{
-    AttestationRecordV2, FreshnessClaimsV2, KeyringClaims, NonceClass, ProviderClaims,
-    RollbackClaims, SignedAttestationRecordV2, SignedByDescriptor,
+    AttestationRecordV2, SignedAttestationRecordV2, SignedByDescriptor,
 };
-use fjell_attestation_format::{
-    AttestationProfile, AttestationRecord, AttestationRecordId, BootClaims, FreshnessClaims,
-    HealthClaims, MeasurementClaims, SignedAttestationRecord, SnapshotClaims, VerificationClaims,
-};
+use fjell_attestation_format::{AttestationRecordId, MeasurementClaims};
 use fjell_cap::CapHandle;
 use fjell_measure_format::Digest32;
 use fjell_service_api::attestd as proto;
@@ -48,9 +45,6 @@ use fjell_keyring::algorithm::SignatureAlgorithm;
 use fjell_keyring::anchor::{AuthorityClass, TrustAnchor};
 use fjell_keyring::epoch::KeyEpoch;
 use fjell_keyring::keyring::Keyring;
-
-#[allow(unused_imports)] // v0.7: AdvanceSource used in full rollback tracking
-use fjell_upgrade_format::rollback_record::{AdvanceSource, RollbackRecord};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -99,7 +93,6 @@ fn reply_digest(tag: u16, d: &Digest32) {
 
 const ATTESTD_PROVIDER_ID: TrustProviderId = TrustProviderId::new(0x01);
 const DEV_ANCHOR_KEY: [u8; 32] = [0u8; 32];
-const DEV_CHANNEL: [u8; 8] = *b"dev\0\0\0\0\0";
 
 fn dev_descriptor() -> TrustProviderDescriptor {
     TrustProviderDescriptor::new(
@@ -169,36 +162,51 @@ fn print_dec(mut n: u64) {
 /// itself with the same accessors the encoder uses, so a tier can compare it with
 /// what is true. (Nothing outside this service could read the record before:
 /// `GENERATE` returns only a digest and `EXPORT` is a stub.)
+///
+/// **Every availability byte the record carries is printed**, derived from the same `Option` the encoder derives it from (RFC-0.57-002
+/// Amendment 5): a `0` is a value the record does not claim, and a line that left one out would be a claim nobody could read.
 fn print_record_summary(record: &AttestationRecordV2) {
-    let a = &record.availability;
+    let kv = |name: &str, present: bool| {
+        fjell_syscall::sys_debug_write(" ");
+        fjell_syscall::sys_debug_write(name);
+        fjell_syscall::sys_debug_write("=");
+        print_dec(present as u64);
+    };
     fjell_syscall::sys_debug_write("attestd: record verified_flags=");
     print_dec(record.verified_flags() as u64);
     sys_debug_writeln("");
-    fjell_syscall::sys_debug_write("attestd: record availability kernel_digest=");
-    print_dec(a.kernel_digest as u64);
-    fjell_syscall::sys_debug_write(" release_digest=");
-    print_dec(a.release_digest as u64);
-    fjell_syscall::sys_debug_write(" rootfs_digest=");
-    print_dec(a.rootfs_digest as u64);
-    fjell_syscall::sys_debug_write(" policy_digest=");
-    print_dec(a.policy_digest as u64);
-    fjell_syscall::sys_debug_write(" snapshot_digest=");
-    print_dec(a.snapshot_digest as u64);
-    fjell_syscall::sys_debug_write(" measurement=");
-    print_dec(a.measurement as u64);
+    fjell_syscall::sys_debug_write("attestd: record availability");
+    kv("kernel_digest", record.boot.kernel_digest.is_some());
+    kv("release_digest", record.verification.release.is_some());
+    kv("rootfs_digest", record.verification.rootfs.is_some());
+    kv("policy_digest", record.verification.policy.is_some());
+    kv("snapshot_digest", record.snapshot.digest.is_some());
+    kv("measurement", record.measurement.is_some());
     sys_debug_writeln("");
-    // RFC-0.41-003 R1 (E-101): the placeholders, each behind its own disclosure. A `0`
-    // here means the value in the record is NOT a reading -- it is written as zero.
-    fjell_syscall::sys_debug_write("attestd: record availability keyring_epochs=");
-    print_dec(a.keyring_epochs as u64);
-    fjell_syscall::sys_debug_write(" snapshot_id_and_reason=");
-    print_dec(a.snapshot_id_and_reason as u64);
-    fjell_syscall::sys_debug_write(" health_status=");
-    print_dec(a.health_status as u64);
-    fjell_syscall::sys_debug_write(" last_advance_source=");
-    print_dec(a.last_advance_source as u64);
-    fjell_syscall::sys_debug_write(" freshness_key_epoch=");
-    print_dec(a.freshness_key_epoch as u64);
+    // RFC-0.41-003 R1 (E-101): the placeholders, each behind its own disclosure. A `0` here means the value in the record is NOT a reading --
+    // it is written as zero.
+    fjell_syscall::sys_debug_write("attestd: record availability");
+    kv("keyring_epochs", record.keyring.epochs.is_some());
+    kv("snapshot_id_and_reason", record.snapshot.identity.is_some());
+    kv("health", record.health.is_some());
+    kv(
+        "last_advance_source",
+        record.rollback.last_advance_source.is_some(),
+    );
+    kv("freshness_key_epoch", record.freshness.key_epoch.is_some());
+    sys_debug_writeln("");
+    // RFC-0.57-002 Amendment 5 (E-193): the seven that were signed as facts with no byte beside them.
+    fjell_syscall::sys_debug_write("attestd: record availability");
+    kv("created_tick", record.created_tick.is_some());
+    kv(
+        "keyring_snapshot_digest",
+        record.keyring.snapshot_digest.is_some(),
+    );
+    kv("boot_slot", record.boot.selected_slot.is_some());
+    kv("boot_id", record.boot.boot_id.is_some());
+    kv("rollback_floor", record.rollback.floor.is_some());
+    kv("freshness_status", record.freshness.status.is_some());
+    kv("freshness_nonce", record.freshness.nonce.is_some());
     sys_debug_writeln("");
     let m = record.measurement_written();
     fjell_syscall::sys_debug_write("attestd: record measurement head_seq=");
@@ -212,9 +220,9 @@ fn print_record_summary(record: &AttestationRecordV2) {
     fjell_syscall::sys_debug_write("attestd: record measurement chain_digest sha256:");
     sys_debug_writeln(m.chain_digest.to_hex(&mut hex));
     fjell_syscall::sys_debug_write("attestd: record rollback counter_supported=");
-    print_dec(record.rollback.trust_provider_counter_supported as u64);
+    print_dec(record.rollback.trust_provider_counter.is_some() as u64);
     fjell_syscall::sys_debug_write(" counter_value=");
-    print_dec(record.rollback.trust_provider_counter_value);
+    print_dec(record.rollback.trust_provider_counter.unwrap_or(0));
     sys_debug_writeln("");
 }
 
@@ -244,7 +252,6 @@ fn read_measurement() -> Option<MeasurementClaims> {
 fn sign_v2(
     provider: &DevelopmentTrustProvider,
     keyring: &Keyring,
-    rollback: &RollbackRecord,
     seq: u32,
     generation: u32,
     measurement: Option<MeasurementClaims>,
@@ -257,9 +264,6 @@ fn sign_v2(
     let record = AttestationRecordV2::local(
         make_record_id(seq),
         ATTESTD_PROVIDER_ID,
-        DEV_CHANNEL,
-        [0u8; 16], // dev nonce
-        rollback.min_counter,
         provider_counter,
         generation,
         measurement,
@@ -286,57 +290,6 @@ fn sign_v2(
     }
 }
 
-/// Sign a v1 record (fallback path — Bootstrap phase or no Enforcing anchor).
-fn sign_v1(seq: u32, meas_seq: u64) -> (Digest32, bool) {
-    let record = AttestationRecord {
-        schema_version: AttestationRecord::SCHEMA_VERSION,
-        record_id: make_record_id(seq),
-        created_tick: 0,
-        profile: AttestationProfile::FjellLocalV1Binary,
-        nonce: None,
-        boot: BootClaims {
-            selected_slot: 0,
-            boot_id: 1,
-            kernel_digest: Digest32([0x11; 32]),
-        },
-        verification: VerificationClaims {
-            release_digest: Digest32([0x22; 32]),
-            rootfs_digest: Digest32([0x33; 32]),
-            policy_digest: Digest32([0x44; 32]),
-            // RFC-0.40-001: nothing verifies a release, a rootfs or a policy bundle,
-            // so no path of this service signs that one was. (The rest of this v1
-            // record is untouched and unreachable: `enter_enforcing()` is
-            // unconditional, so only `sign_v2` runs.)
-            release_verified: false,
-            rootfs_verified: false,
-            policy_verified: false,
-        },
-        measurement: MeasurementClaims {
-            head_seq: meas_seq,
-            chain_digest: Digest32([0x55; 32]),
-            included_from_seq: 1,
-            included_to_seq: meas_seq,
-        },
-        snapshot: SnapshotClaims {
-            snapshot_id: *b"SN000001",
-            snapshot_digest: Digest32([0x66; 32]),
-            reason: 0,
-        },
-        health: HealthClaims {
-            target: *b"attestd\0",
-            status: 0,
-        },
-        freshness: FreshnessClaims {
-            generation: 1,
-            key_epoch: 1,
-            status: 0,
-        },
-        provenance: None,
-    };
-    let signed = SignedAttestationRecord::sign(record);
-    (signed.record_digest, signed.verify())
-}
-
 // ── Entry point ──────────────────────────────────────────────────────────────
 
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
@@ -347,9 +300,6 @@ pub extern "C" fn service_main() -> ! {
     let _ = registry.register(dev_descriptor());
     registry.enter_enforcing();
     let keyring = init_keyring();
-
-    // In-process rollback record for the dev channel.
-    let rollback = RollbackRecord::genesis(DEV_CHANNEL);
 
     sys_debug_writeln("attestd: trust-provider + keyring wired; v2 signing active");
     send_ready();
@@ -382,22 +332,22 @@ pub extern "C" fn service_main() -> ! {
                     reply(proto::ERR);
                     continue;
                 }
+                // Not Enforcing: no record, and no latest one. Nothing signs a record of literals instead (E-193).
+                if registry.phase() != RegistryPhase::Enforcing {
+                    latest = None;
+                    reply(proto::ERR);
+                    continue;
+                }
                 record_seq = record_seq.wrapping_add(1);
                 generation = generation.wrapping_add(1);
 
-                // v0.3.0: produce v2 when Enforcing, v1 otherwise.
-                let (digest, ok) = if registry.phase() == RegistryPhase::Enforcing {
-                    sign_v2(
-                        &provider,
-                        &keyring,
-                        &rollback,
-                        record_seq,
-                        generation,
-                        read_measurement(),
-                    )
-                } else {
-                    sign_v1(record_seq, 0)
-                };
+                let (digest, ok) = sign_v2(
+                    &provider,
+                    &keyring,
+                    record_seq,
+                    generation,
+                    read_measurement(),
+                );
                 latest = ok.then_some(digest);
                 reply(proto::GENERATED);
                 sys_debug_writeln("attestd: record generated (v2)");

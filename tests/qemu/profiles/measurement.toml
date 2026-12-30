@@ -37,7 +37,8 @@ expected_markers = [
   "measuredd: event seq=1 kind=1 source=1 subject=1",
   "attestd: record verified_flags=0",
   "attestd: record availability kernel_digest=0 release_digest=0 rootfs_digest=0 policy_digest=0 snapshot_digest=0 measurement=1",
-  "attestd: record availability keyring_epochs=0 snapshot_id_and_reason=0 health_status=0 last_advance_source=0 freshness_key_epoch=0",
+  "attestd: record availability keyring_epochs=0 snapshot_id_and_reason=0 health=0 last_advance_source=0 freshness_key_epoch=0",
+  "attestd: record availability created_tick=0 keyring_snapshot_digest=0 boot_slot=0 boot_id=0 rollback_floor=0 freshness_status=0 freshness_nonce=0",
   "attestd: record measurement head_seq=1 included=1..1",
   "attestd: record rollback counter_supported=1 counter_value=1",
 ]

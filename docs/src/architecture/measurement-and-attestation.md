@@ -81,10 +81,17 @@ last record's digest, and the flag reads `true` only when it receives one.
 
 ## Attestation
 
-`attestd` signs an `AttestationRecordV2` (schema version 4) that **says only what is
-true** (RFC-0.40-001, closes E-094). It used to be built from literals and asserted,
-under a signature, that a release, a rootfs and a policy bundle had been verified.
-Now:
+`attestd` signs an `AttestationRecordV2` (schema version 5) that **says what `attestd` read, and
+leaves every other claim absent** (RFC-0.40-001, closes E-094; RFC-0.57-002 Amendment 5, closes E-193).
+It used to be built from literals and asserted, under a signature, that a release, a rootfs and a
+policy bundle had been verified, and then that this boot ran slot A and was boot number 1. Now every
+claim the record cannot always back is an `Option` in the record, held as `None`: **the encoder
+derives the claim's availability byte from it and writes the claim as zero**, so there is no value
+left beside a flag that says to ignore it. `attestd` reads three things: the provider's own
+answer to a counter read, its own count of records signed this boot, and the chain from `measuredd`.
+Nothing else is read. Of the record's fields, each is read, fixed by construction (the version, the
+profile, the provider), or absent behind an availability byte; a test holds that classification and
+is red, by name, for a field the encoder writes that it does not list.
 
 * the three `*_verified` flags are **`false`** — nothing in the tree verifies any of
   them, and a verified bit is only ever written beside a digest that is available;
@@ -103,13 +110,31 @@ Now:
   was once reported in its place.
 
 * the **placeholders** — the three keyring anchor epochs, the snapshot id with its
-  reason, the health status, the last-advance source and the freshness key epoch —
-  each carry their own availability flag, written immediately before the claim and
-  **`false`** for every record `attestd` builds, and the claim is written as zero by the
-  encoder (RFC-0.41-003, closes E-101; schema version 3 → 4). Nothing computes any of
-  them, so none is claimed; a `0` beside flag `0` is not a reading, and a valid `0` (a
-  reason, a status) beside flag `1` is. `attestd` prints the five flags beside the
-  others (`attestd: record availability keyring_epochs=0 …`).
+  reason, the health target with its status, the last-advance source and the freshness key
+  epoch — each carry their own availability byte, written immediately before the claim (the
+  health byte and the snapshot reason's byte keep their place after the value they share a
+  byte with) and **`0`** for every record `attestd` builds (RFC-0.41-003, closes E-101;
+  schema version 3 → 4). Nothing computes any of them, so none is claimed; a `0` beside a byte
+  of `0` is not a reading, and a valid `0` (a reason, a status) beside a byte of `1` is;
+* **seven more claims were signed as facts with no byte at all**, until schema version 5
+  (RFC-0.57-002 Amendment 5, closes E-193), and are absent now: the **boot slot** (`0`, which
+  means slot A; `bootctl` knows the slot and `attestd` does not ask it), the **boot id** (`1` in
+  every record; **no boot id exists on a node**), the **creation tick** (`0`; no clock is read),
+  the **keyring snapshot digest** (zeros; nothing computes it), the **rollback channel and
+  floor** (a record `attestd` made in memory on each boot; no service runs the anti-rollback rule),
+  the **freshness status** (`0`, which means *valid*; nothing checked freshness) and the
+  **nonce** (class *generated locally*, bytes zero; nothing generates one). The health target
+  (`attestd`) named a check nobody made and is absent with the health status. `attestd` prints
+  every availability byte beside the others (`attestd: record availability keyring_epochs=0 …`,
+  and a line for these seven).
+
+  **With no boot id, two records from two boots cannot be told apart by the record itself:** its
+  only counters are the record's number and its freshness generation, both counted from zero in
+  each boot. A real value comes with the work that has a reader for it, not before.
+
+If the trust-provider registry is not in its Enforcing phase, `GENERATE` answers `ERR` and there is
+no latest record; there is no path that signs a record of literals (the version 1 record, which was one, is
+removed).
 
 **The record can be asked for** (RFC-0.44-001). `attestd` serves `GENERATE`,
 `VERIFY_LATEST` and `LATEST_DIGEST`: the last, from a `CALL` capability `diagnosticsd`

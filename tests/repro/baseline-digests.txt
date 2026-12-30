@@ -1,6 +1,6 @@
 # algo: sha256 (64 hex chars per entry)
 # toolchain: 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-linux-gnu / LLVM 23.1.5
-aefeaf54970dc75b924183e0fa2087c42a1173afcf89f11c7e57638a2d09e68b crates/fjell-kernel/prebuilt/fjell-attestd.bin
+6524db50de643fb5cfd4fc6aa4fab48c15b2f6b77310716e3d6a522a14b9e223 crates/fjell-kernel/prebuilt/fjell-attestd.bin
 ef01277433f2fe581339ba139374373e0f5f06cf650cfabe68c49949ae68c53d crates/fjell-kernel/prebuilt/fjell-auditd.bin
 2044b26c35f54010bdadc0df9809ac8068a763cd4147c60b49c518e244065a09 crates/fjell-kernel/prebuilt/fjell-bootctl.bin
 3e8e7898fdb47f068da271bd156b697c419051f78b7445b44f1430047b895f5e crates/fjell-kernel/prebuilt/fjell-cap-broker.bin

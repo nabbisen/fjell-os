@@ -5,9 +5,14 @@
 //! fields hide. They are used two ways — the recorder runs an encoder over them to
 //! learn a layout, and the golden tests pin the bytes each encoder produces.
 
-use fjell_attestation_format::AttestationRecordId;
-use fjell_attestation_format::MeasurementClaims;
-use fjell_attestation_format::v2::{AttestationRecordV2, ClaimAvailability};
+use fjell_attestation_format::v2::{
+    AttestationRecordV2, FreshnessClaimsV2, FreshnessNonce, KeyringClaims, KeyringEpochs,
+    NonceClass, RollbackClaims, RollbackFloor,
+};
+use fjell_attestation_format::{
+    AttestationRecordId, BootClaims, HealthClaims, MeasurementClaims, SnapshotClaims,
+    SnapshotIdentity, VerificationClaims, Verified,
+};
 use fjell_keyring::{
     AuthorityClass, KeyEpoch, Keyring, KeyringSnapshot, SignatureAlgorithm, TrustAnchor,
 };
@@ -52,69 +57,82 @@ pub fn release_metadata() -> ReleaseMetadata {
 }
 
 pub fn attestation_v2() -> AttestationRecordV2 {
-    // RFC-0.40-001: the factory produces a record that claims nothing it cannot
-    // back (`local`); the sample sets EVERY claim available and distinct, below, so
-    // that the golden and the frozen schema cover each field.
+    // RFC-0.40-001: the factory produces a record that claims nothing it cannot back (`local`); the sample sets EVERY claim present and
+    // distinct, below, so that the golden and the frozen schema cover each field. Since RFC-0.57-002 Amendment 5 a claim is an `Option`:
+    // `Some` here is what the old sample's availability flags said, and the values are the ones the version 4 sample held, so that the
+    // stream is the version 4 one plus seven availability bytes (`tests/golden.rs::attestation_v5_is_v4_plus_seven_flags`).
     let mut r = AttestationRecordV2::local(
         AttestationRecordId(*b"AT7654 1"),
         TrustProviderId::new(0x0A0B_0C0D),
-        *b"chan-x\0\0",
-        [
-            0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE,
-            0xCF, 0xD0,
-        ],
-        0x7071_7273_7475_7677,
         Some(0x5A5B_5C5D_5E5F_6061),
         0x0E0F_1011,
         Some(MeasurementClaims {
-            head_seq: 0,
-            chain_digest: Digest32([0u8; 32]),
-            included_from_seq: 0,
-            included_to_seq: 0,
+            head_seq: 0x1A1B_1C1D_1E1F_2021,
+            chain_digest: digest(0x60),
+            included_from_seq: 0x2A2B_2C2D_2E2F_3031,
+            included_to_seq: 0x3A3B_3C3D_3E3F_4041,
         }),
     );
-    r.availability = ClaimAvailability {
-        kernel_digest: true,
-        release_digest: true,
-        rootfs_digest: true,
-        policy_digest: true,
-        snapshot_digest: true,
-        measurement: true,
-        keyring_epochs: true,
-        snapshot_id_and_reason: true,
-        health_status: true,
-        last_advance_source: true,
-        freshness_key_epoch: true,
-    };
-    r.created_tick = 0x8081_8283_8485_8687;
+    r.created_tick = Some(0x8081_8283_8485_8687);
     r.provider.provider_generation = 0x9091;
-    r.keyring.active_epoch_attestation = 0xA1A2_A3A4;
-    r.keyring.active_epoch_release = 0xB1B2_B3B4;
-    r.keyring.active_epoch_policy = 0xC1C2_C3C4;
-    r.keyring.keyring_snapshot_digest = digest(0x10);
-    r.boot.selected_slot = 1;
-    r.boot.boot_id = 0xD1D2_D3D4_D5D6_D7D8;
-    r.boot.kernel_digest = digest(0x20);
-    r.verification.release_digest = digest(0x30);
-    r.verification.rootfs_digest = digest(0x40);
-    r.verification.policy_digest = digest(0x50);
-    r.verification.release_verified = true;
-    r.verification.rootfs_verified = false;
-    r.verification.policy_verified = true;
-    r.measurement.head_seq = 0x1A1B_1C1D_1E1F_2021;
-    r.measurement.chain_digest = digest(0x60);
-    r.measurement.included_from_seq = 0x2A2B_2C2D_2E2F_3031;
-    r.measurement.included_to_seq = 0x3A3B_3C3D_3E3F_4041;
-    r.snapshot.snapshot_id = *b"SNAPSH01";
-    r.snapshot.snapshot_digest = digest(0x70);
-    r.snapshot.reason = 3;
-    r.health.target = *b"healthd\0";
-    r.health.status = 2;
-    r.rollback.last_advance_source = 2;
-    r.freshness.generation = 0xE1E2_E3E4;
-    r.freshness.key_epoch = 0xF1F2_F3F4;
-    r.freshness.status = 4;
-    r.freshness.nonce_class = 2;
+    r.keyring = KeyringClaims {
+        epochs: Some(KeyringEpochs {
+            attestation: 0xA1A2_A3A4,
+            release: 0xB1B2_B3B4,
+            policy: 0xC1C2_C3C4,
+        }),
+        snapshot_digest: Some(digest(0x10)),
+    };
+    r.boot = BootClaims {
+        selected_slot: Some(1),
+        boot_id: Some(0xD1D2_D3D4_D5D6_D7D8),
+        kernel_digest: Some(digest(0x20)),
+    };
+    r.verification = VerificationClaims {
+        release: Some(Verified {
+            digest: digest(0x30),
+            verified: true,
+        }),
+        rootfs: Some(Verified {
+            digest: digest(0x40),
+            verified: false,
+        }),
+        policy: Some(Verified {
+            digest: digest(0x50),
+            verified: true,
+        }),
+    };
+    r.snapshot = SnapshotClaims {
+        identity: Some(SnapshotIdentity {
+            id: *b"SNAPSH01",
+            reason: 3,
+        }),
+        digest: Some(digest(0x70)),
+    };
+    r.health = Some(HealthClaims {
+        target: *b"healthd\0",
+        status: 2,
+    });
+    r.rollback = RollbackClaims {
+        floor: Some(RollbackFloor {
+            channel_id: *b"chan-x\0\0",
+            min_counter: 0x7071_7273_7475_7677,
+        }),
+        last_advance_source: Some(2),
+        trust_provider_counter: Some(0x5A5B_5C5D_5E5F_6061),
+    };
+    r.freshness = FreshnessClaimsV2 {
+        generation: 0xE1E2_E3E4,
+        key_epoch: Some(0xF1F2_F3F4),
+        status: Some(4),
+        nonce: Some(FreshnessNonce {
+            class: NonceClass::OperatorTyped,
+            bytes: [
+                0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE,
+                0xCF, 0xD0,
+            ],
+        }),
+    };
     r
 }
 

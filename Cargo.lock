@@ -472,7 +472,6 @@ dependencies = [
  "fjell-keyring",
  "fjell-measure-format",
  "fjell-trust-provider",
- "fjell-upgrade-format",
 ]
 
 [[package]]
@@ -487,7 +486,6 @@ dependencies = [
  "fjell-service-api",
  "fjell-syscall",
  "fjell-trust-provider",
- "fjell-upgrade-format",
 ]
 
 [[package]]
