@@ -1,5 +1,7 @@
 # Verus PR Checklist
 
+**Read against the tree at:** 0.57
+
 Use this checklist when a PR touches Verus-related files or proof-modeled Rust modules.
 
 ## General
@@ -31,7 +33,7 @@ Use this checklist when a PR touches Verus-related files or proof-modeled Rust m
 ## Documentation
 
 ```text
-- [ ] docs/verification updated.
+- [ ] The proof file's header comment (verification/verus/<target>/) and docs/src/assurance/proofs/review-records/ are updated.
 - [ ] RFC supplement updated if behavior changed.
 - [ ] Proof review record added or updated.
 ```

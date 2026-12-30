@@ -1,5 +1,7 @@
 # Verus Reviewer Guide
 
+**Read against the tree at:** 0.57
+
 ## 1. Review mindset
 
 Review Verus proofs as security design artifacts, not as decoration.
@@ -11,7 +13,7 @@ A proof should make a security boundary easier to trust.
 ```text
 - Is the target approved for Verus use?
 - Does the proof correspond to a real Fjell invariant?
-- Is the invariant documented in docs/verification?
+- Is the invariant stated in the proof file's header comment (verification/verus/<target>/) and in docs/src/assurance/proofs/review-records/?
 - Is there Rust conformance coverage?
 - Are assumptions explicit?
 - Is the proof small enough to maintain?

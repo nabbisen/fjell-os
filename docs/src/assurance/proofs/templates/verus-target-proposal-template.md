@@ -8,7 +8,7 @@
 
 ```text
 Tier 1: model only
-Tier 2: Verus-aligned Rust implementation
+Tier 2: pilot-required (a touched-module gate)
 Tier 3: proof-gated release-critical target
 ```
 

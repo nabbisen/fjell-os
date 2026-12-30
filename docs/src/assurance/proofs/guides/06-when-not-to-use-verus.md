@@ -1,5 +1,7 @@
 # When Not to Use Verus
 
+**Read against the tree at:** 0.57
+
 ## 1. Principle
 
 Verus is powerful, but using it in the wrong place harms productivity.

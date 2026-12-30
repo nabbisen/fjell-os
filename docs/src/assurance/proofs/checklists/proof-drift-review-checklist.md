@@ -1,5 +1,7 @@
 # Proof Drift Review Checklist
 
+**Read against the tree at:** 0.57
+
 Run this when Rust implementation changes without corresponding proof changes.
 
 ```text

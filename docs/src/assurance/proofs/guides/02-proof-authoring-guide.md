@@ -1,5 +1,7 @@
 # Verus Proof Authoring Guide
 
+**Read against the tree at:** 0.57
+
 ## 1. Goal
 
 The goal is to write proofs that clarify Fjell's critical invariants without turning development into proof maintenance.
@@ -66,9 +68,9 @@ Use names that map directly to Rust concepts.
 
 ```text
 Good:
-  cap_mint_does_not_amplify_rights
-  revoked_lease_rejects_use
-  mirror_selection_is_deterministic
+  mint_never_amplifies (verification/verus/capability/rights_lattice.rs)
+  revoked_binding_not_usable (verification/verus/lease/lease_epoch.rs)
+  a_wins_a_tie (verification/verus/boot-control/boot_decision.rs)
 
 Bad:
   theorem_1
@@ -82,15 +84,15 @@ A proof is accepted only if:
 
 ```text
 - it compiles under the pinned Verus toolchain
-- it has an associated Rust conformance test or explicit reason why not
-- it is listed in the proof target catalog
+- it has an associated Rust conformance test (the registry refuses a target without one)
+- it is listed in verification/verus/verus-targets.toml
 - it has a reviewer sign-off
 - it is small enough to maintain
 ```
 
 ## 7. Documentation requirement
 
-Every proof target must include a short Markdown note:
+Every proof target states, in its proof file's header comment or its review record:
 
 ```text
 - What invariant is proved?

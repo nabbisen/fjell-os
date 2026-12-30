@@ -1,5 +1,7 @@
 # Verus Developer Handoff
 
+**Read against the tree at:** 0.57
+
 ## 1. Purpose
 
 This document explains how developers should work with Verus in Fjell OS after the selective adoption decision.
@@ -65,13 +67,12 @@ A proof is valuable only if it is:
 
 ## 4. First pilot targets
 
-The first targets are:
+The registered targets (`verification/verus/verus-targets.toml`) are three:
 
 ```text
-1. capability rights lattice
-2. cap_mint non-amplification
-3. lease epoch revocation
-4. boot-control mirror selection
+1. capability: the rights lattice and cap_mint non-amplification
+2. lease: epoch revocation and slot reuse
+3. boot-control: the decision over the two boot-control copies, and its write-back
 ```
 
 These were chosen because they are small, stable, and central to Fjell's security identity.

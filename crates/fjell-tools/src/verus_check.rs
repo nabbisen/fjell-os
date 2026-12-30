@@ -841,9 +841,7 @@ pub fn cmd_verus_count(_args: &[String]) -> ExitCode {
     println!(
         "  named id             = a distinct `<UPPER>-VERUS-<nnn>` token in the proof source. It counts what the"
     );
-    println!(
-        "                         project chose to label; boot-control's are included only in the `all targets` row."
-    );
+    println!("                         project chose to label.");
     println!(
         "  release-required     = `release_required = true` in verification/verus/verus-targets.toml."
     );

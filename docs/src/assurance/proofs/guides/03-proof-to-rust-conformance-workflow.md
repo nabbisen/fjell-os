@@ -1,5 +1,7 @@
 # Proof-to-Rust Conformance Workflow
 
+**Read against the tree at:** 0.57
+
 ## 1. Purpose
 
 Verus proves a model. Fjell ships Rust. The bridge between them is conformance.
@@ -28,14 +30,18 @@ Each target should produce or maintain one of:
 - corpus files for fuzz/property tests
 ```
 
-## 4. Example: boot-control mirror selection
+## 4. Example: boot-control, the decision over two copies
 
-Verus proves:
+Verus proves (`verification/verus/boot-control/boot_decision.rs`, the `decide_bcb` decision and the write-back that follows):
 
 ```text
-- valid mirror beats invalid mirror
+- a usable copy beats an unusable one
 - higher generation wins
-- same generation tie-break is deterministic
+- same generation: A wins
+- a new block is created only when both copies are damaged
+- no write over a copy this version does not understand or could not read
+- the generation is refused at the top of its range
+- a write-back stopped or torn at any point leaves a usable copy
 ```
 
 Rust conformance tests must include:
@@ -46,7 +52,8 @@ Rust conformance tests must include:
 - both valid, A newer -> A
 - both valid, B newer -> B
 - both valid, same generation -> deterministic tie-break
-- both invalid -> NoneValid
+- both damaged -> NoneValid (a new block may be created)
+- any other pair with no usable block, foreign or unreadable -> Unusable (write nothing)
 ```
 
 ## 5. Drift detection
@@ -67,7 +74,8 @@ For proof-gated targets:
 
 ```text
 cargo xtask verus-check <target>
-cargo test -p <target-crate> <conformance-tests>
+the target's `conformance_cmd` (verification/verus/verus-targets.toml),
+  e.g. cargo test -p fjell-cap --test verus_conformance
 ```
 
 Both must pass.

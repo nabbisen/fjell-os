@@ -1,5 +1,7 @@
 # Migration Guide for Existing Rust Modules
 
+**Read against the tree at:** 0.57
+
 ## 1. Purpose
 
 This guide describes how to introduce Verus around an existing Rust module without destabilizing the codebase.
@@ -21,7 +23,7 @@ cap_mint must never create a child capability with rights outside the parent rig
 If possible, isolate pure logic into a small Rust helper.
 
 ```rust
-pub fn rights_subset(child: CapRights, parent: CapRights) -> bool { ... }
+pub fn is_subset_of(self, parent: CapRights) -> bool { ... }
 ```
 
 ### Stage 3: Model in Verus
@@ -32,9 +34,9 @@ Model the same logic in Verus.
 
 Rust tests should compare behavior against fixed cases or generated vectors.
 
-### Stage 5: Add optional CI target
+### Stage 5: Register the target
 
-Run Verus in non-blocking mode first.
+Register it in `verification/verus/verus-targets.toml` with `release_required = false`: release rehearsal Gate 10 does not block on it. `ci-verus` still requires a pass for every registered target.
 
 ### Stage 6: Promote to proof gate only if stable
 
@@ -54,7 +56,7 @@ Every Verus pilot target should have a rollback plan:
 
 ```text
 - keep Rust implementation unchanged
-- remove CI proof gate if toolchain becomes unstable
+- demote the target (`release_required = false`; for a release-required target, with architect approval)
 - retain conformance tests
 - keep proof as documentation if useful
 ```

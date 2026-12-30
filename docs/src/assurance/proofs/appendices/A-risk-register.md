@@ -1,13 +1,15 @@
 # Verus Adoption Risk Register
 
+**Read against the tree at:** 0.57
+
 ## R1: Proof maintenance slows development
 
 Mitigation:
 
 ```text
 - keep proof targets small
-- use tiers
-- do not gate ordinary PRs
+- use tiers (verification/verus/verus-targets.toml)
+- the proofs run in their own CI job, `ci-verus`, on every push and pull request to main; it fails unless every registered target is MACHINE-CHECKED-PASS
 ```
 
 ## R2: Proofs drift from Rust implementation
@@ -25,9 +27,9 @@ Mitigation:
 Mitigation:
 
 ```text
-- pin Verus toolchain
-- start with optional CI
-- isolate experimental targets
+- pin Verus toolchain (verification/verus/TOOLCHAIN.lock)
+- the Verus job is its own CI job (`ci-verus`), separate from the build
+- a new target may be registered with `release_required = false`, which release rehearsal Gate 10 does not block on
 ```
 
 ## R4: Proof theater
@@ -55,6 +57,6 @@ Mitigation:
 
 ```text
 - retain Rust implementation as source of truth
-- allow temporary proof gate suspension with architect approval
-- never make Verus a kernel build dependency initially
+- allow demotion of a target with architect approval (proof-gate-policy.md, Demotion criteria)
+- Verus is not a kernel build dependency
 ```

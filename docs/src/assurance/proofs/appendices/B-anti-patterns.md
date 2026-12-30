@@ -1,5 +1,7 @@
 # Verus Adoption Anti-Patterns
 
+**Read against the tree at:** 0.57
+
 ## 1. Proving the wrong thing
 
 A proof that does not match the real Rust behavior is worse than no proof.
