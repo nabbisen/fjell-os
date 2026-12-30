@@ -944,9 +944,9 @@ pub fn sys_cap_copy(src: CapHandle, dst_slot: u32) -> Result<CapHandle, SysError
 
 /// `sys_cap_mint(src, dst_slot, rights) → Ok(new_handle)` (SyscallNumber::CapMint = 11)
 ///
-/// Mints a derived capability into `dst_slot` with rights narrowed to
-/// `src.rights & rights`.  Used to create caps with fewer rights for
-/// rights-denied testing.
+/// Mints a derived capability into `dst_slot` with exactly `rights`, which must be
+/// a subset of `src`'s (else `RightsExceed`; `CSpace::mint`).  Used to create caps
+/// with fewer rights for rights-denied testing.
 pub fn sys_cap_mint(src: CapHandle, dst_slot: u32, rights: u64) -> Result<CapHandle, SysError> {
     let (r0, r1) = ecall2(
         SyscallNumber::CapMint as usize,

@@ -73,11 +73,10 @@ read the Responsibility or Requirement columns, and nothing does.*
 
 ## 4. Service bootstrap contract (external)
 
-Every private-endpoint service follows a four-point coordination pattern:
-`et.alloc()` in `main.rs`, a match arm in `spawn.rs`, a `cs.install_raw`
-capability in the init CSpace, and a `wait_service_ready` call before first IPC.
-`static mut` is forbidden in services (it causes BSS-write page faults in
-`no_std` RISC-V) — services use loop-local stack variables.
+A service is named in an image id, the endpoint's allocation, the image, the spawn, the build list and `init`'s spawn, and tells
+`init` it is ready by sending `SERVICE_READY`, which `service-manager` relays: [Writing a service](../sdk/writing-a-service.md) §3 lists each place.
+`static mut` is forbidden in services: an image is mapped read-and-execute only, so a write to a static faults — services use loop-local stack
+variables.
 
 ## 5. As-built scope limits & gaps
 

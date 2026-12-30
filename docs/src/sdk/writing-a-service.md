@@ -1,32 +1,74 @@
 # Writing a Service
 
+**Read against the tree at:** 0.57
+
 A Fjell service is a standalone `no_std` Rust binary for
 `riscv64gc-unknown-none-elf`, embedded into the kernel image at build time
 and spawned into its own address space with an explicitly granted CSpace.
 
 ## 1. Create the crate from the canonical template
 
-`fjell-storaged` is the canonical service template. Create your crate under
-`crates/` and copy its three build files verbatim:
+`fjell-storaged` is the canonical service template. A service lives under
+`crates/services/`: that is where the tools look for the crates that only build for
+the bare-metal target (`cargo xtask host-bin-tests` leaves them out by their path).
+Copy the three files that make an image verbatim:
 
 ```bash
-cargo new --bin crates/fjell-mysvc
-cp crates/services/fjell-storaged/link.ld          crates/fjell-mysvc/
-cp crates/services/fjell-storaged/build.rs         crates/fjell-mysvc/
-cp -r crates/services/fjell-storaged/.cargo        crates/fjell-mysvc/
+mkdir -p crates/services/fjell-mysvc/src
+cp crates/services/fjell-storaged/link.ld          crates/services/fjell-mysvc/
+cp crates/services/fjell-storaged/build.rs         crates/services/fjell-mysvc/
+cp crates/services/fjell-storaged/src/rt.rs        crates/services/fjell-mysvc/src/
 ```
 
-Add the crate to the workspace `members` list in the root `Cargo.toml`.
+and write its `Cargo.toml`, with the dependency paths relative to
+`crates/services/fjell-mysvc`:
+
+```toml
+[package]
+name = "fjell-mysvc"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "fjell-mysvc"
+path = "src/main.rs"
+
+[dependencies]
+fjell-syscall     = { path = "../../fjell-syscall" }
+fjell-service-api = { path = "../../fjell-service-api" }
+```
+
+Add `"crates/services/fjell-mysvc"` to the workspace `members` list in the root
+`Cargo.toml` (the services are in `default-members` too).
 
 ## 2. The entry point
 
-A service exports `service_main` (see `crates/services/fjell-sample-service` for the
-smallest complete example):
+A service exports `service_main`, which `rt.rs`'s `_start` jumps to (see
+`crates/services/fjell-recoveryd`, 51 lines, for a small complete one). `rt.rs` has
+no panic handler in `fjell-storaged`; its `main.rs` does:
 
 ```rust
 #![no_std]
 #![no_main]
 
+mod rt;
+
+use fjell_service_api::receive::Listener;
+use fjell_service_api::{ready, tags};
+use fjell_syscall::{sys_debug_writeln, sys_exit, sys_ipc_reply, sys_ipc_send};
+
+#[panic_handler]
+fn panic(_: &core::panic::PanicInfo) -> ! {
+    sys_exit(1)
+}
+
+/// Slot 0 is the endpoint the kernel installs for an image that has one (step 3).
+const EP_SLOT: u32 = 0;
+
+// SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
 #[unsafe(no_mangle)]
 pub extern "C" fn service_main() -> ! {
     sys_debug_writeln("mysvc: starting");
@@ -50,8 +92,9 @@ pub extern "C" fn service_main() -> ! {
 
 Rules learned from real page-fault debugging and from the IPC ABI:
 
-- **No `static mut` state.** Service state must be stack-resident
-  (loop-local variables); BSS writes fault in the current memory layout.
+- **No `static mut` state.** A service image is mapped read-and-execute only
+  (`crates/fjell-kernel/src/task/spawn.rs`), so a write to any static faults. State
+  is stack-resident (loop-local variables).
 - **A receive that failed is not a message.** `Listener::recv` returns `None`: no
   label, no words, no sender. It has said so on the console, once, with the
   error, and yielded; answer nobody and ask again. A client waiting for one
@@ -67,17 +110,35 @@ Rules learned from real page-fault debugging and from the IPC ABI:
   service's own state (E-183). Read the full contract in
   [IPC register layout](../abi/ipc-register-layout.md).
 
-## 3. Register the service with the kernel
+## 3. Register the service with the kernel and with `init`
 
-A new private-endpoint service touches four places:
+A new service with a private endpoint is named in these places. `fleetd`, the
+most recent addition, is in every one of them:
 
-1. `crates/fjell-kernel/src/main.rs` — allocate its endpoint (`et.alloc()`).
-2. `crates/fjell-kernel/src/task/spawn.rs` — add the spawn `match` arm for
-   the new image.
-3. init's CSpace setup — `cs.install_raw` the endpoint capability so init
-   (or the intended client) can reach it.
-4. The client side — call `wait_service_ready` before the first IPC, so the
-   service has signalled readiness.
+1. `crates/fjell-abi/src/service.rs` — an `ImageId` constant
+   (`FLEETD: ImageId = ImageId(0x22)`) and, for an endpoint, an `*_EP_OBJECT`
+   constant. `ENDPOINT_OBJECT_COUNT` there is held by a host test.
+2. `crates/fjell-kernel/src/main.rs` — allocate the endpoint with `et.alloc()`
+   and `assert_eq!` it against the constant.
+3. `crates/fjell-kernel/src/task/image.rs` — a
+   `static MYSVC_BIN: &[u8] = include_bytes!("../../prebuilt/fjell-mysvc.bin")` and
+   the image's arm in the match beside it.
+4. `crates/fjell-kernel/src/task/spawn.rs` — the image's arm in the `ep_obj`
+   match (its slot-0 endpoint) and any other capability it is installed with.
+   Every image gets the readiness-send slot without an entry
+   (`SERVICE_READY_SEND_SLOT`), which is what step 2's `sys_ipc_send` uses.
+5. `crates/fjell-tools/src/qemu.rs` — the `SERVICES` list that
+   `cargo xtask build-services` builds.
+6. `crates/services/fjell-init/src/main.rs` — `ctx.spawn(ImageId::MYSVC, "...")`.
+   `service-manager` relays the readiness a service sends to `init`, which waits
+   for the one it needs with `wait_relay_exact`.
+
+Limits that a new service can hit, each with the line that says so: the task
+table holds `MAX_TASKS` (40, `crates/fjell-task/src/tcb.rs`) live tasks, and
+`init` says which image it could not spawn and why
+(`init: cannot spawn image N: <reason> (error E)`, the reason from
+`fjell_abi::spawn::spawn_refusal_reason`); a service's stack is 16 pages
+(`STACK_PAGES_DEFAULT` in `spawn.rs`; `semantic-stream` has 32).
 
 ## 4. Build and test
 
@@ -101,5 +162,6 @@ cargo run -p fjell-repro-check -- --skip-build --record-baseline
 ## 5. Authority comes last, and explicitly
 
 A service has no authority it was not granted. Decide which endpoints and
-rights it needs, grant the minimum, and remember the proved invariant works
-for you: nothing the service mints can exceed what it was given.
+rights it needs, grant the minimum, and remember the kernel holds one rule
+for you: nothing the service mints can exceed what it was given (`cap_mint`
+refuses it with `RightsExceed`).

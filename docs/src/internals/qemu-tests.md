@@ -1,5 +1,7 @@
 # QEMU Tests
 
+**Read against the tree at:** 0.57
+
 Fjell OS uses two test harnesses under QEMU: milestone smoke tests
 and category-based negative tests.
 
@@ -12,38 +14,34 @@ cargo xtask qemu
 
 ## Milestone smoke tests
 
-Each milestone gate has a unique `TEST:Mn:PASS` token emitted to UART.
+Each milestone gate has a unique `TEST:<name>:PASS` token emitted to UART. The milestones are the one list `MILESTONES` in `crates/fjell-tools/src/smoke.rs`: `m7`, `m8`, `v0.4-net`, `v0.5-platform`, `v0.7-sync`.
 
 ```sh
-cargo xtask qemu-test        # current milestone (M8)
+cargo xtask qemu-test        # the default milestone, m8
 cargo xtask qemu-test m8     # explicit — checks for TEST:M8:PASS
-cargo xtask qemu-test m4     # earlier milestone
+cargo xtask qemu-test v0.7-sync
 ```
 
-The tool builds `fjell-kernel` in release mode, runs it under
-`qemu-system-riscv64 -machine virt -bios none -nographic` with a configurable
-timeout, and scans UART output for the expected token.
+A name that is not on the list is refused with the list (`[xtask] known: …`); `m4` is not on it.
+
+The tool rebuilds the services and the kernel (`cargo xtask build`), runs the kernel under
+`qemu-system-riscv64 -machine virt -bios none -nographic` with a time limit, and scans UART output for the expected token.
 
 ## Negative tests
 
 Negative tests verify that the kernel rejects bad operations with the correct
 error codes.  Each test category has a TOML profile in `tests/qemu/profiles/`
-listing the expected `NEG:*:PASS` markers.
+listing the expected `NEG:*:PASS` markers — **the directory is the list of categories**, and the same list feeds `test-all` and CI (`cargo xtask list-negative-categories`).
 
 ```sh
-cargo xtask qemu-negative capability   # 8 markers — cap enforcement (RFC 031/049)
-cargo xtask qemu-negative mmio         # 3 markers — MMIO boundary (RFC 035)
-cargo xtask qemu-negative dma          # 3 markers — DMA boundary (RFC 036)
-cargo xtask qemu-negative user-copy    # 2 markers — UserPtr rejection (RFC 039)
-cargo xtask qemu-negative policy       # 4 markers — cap-broker policy (RFC 040/055)
-cargo xtask qemu-negative audit        # 1 marker  — audit ring evidence gap (RFC 041)
-cargo xtask qemu-negative ipc          # 3 markers — IPC lease revocation (RFC 034)
-cargo xtask qemu-negative svc          # 4 markers — service lifecycle (RFC 038/058)
-cargo xtask qemu-negative harness      # 1 marker  — CSpace layout self-check (RFC 050)
+cargo xtask qemu-negative capability   # cap enforcement
+cargo xtask qemu-negative ipc          # IPC, lease revocation
+cargo xtask qemu-negative dma          # DMA boundary
+cargo xtask qemu-negative user-copy    # UserPtr rejection
+cargo xtask qemu-negative bogus        # refused, with every category it does know
 ```
 
-A test run for a single category fails if any expected marker is absent or if
-the build produces any warning or error.
+A run for a single category fails if any expected marker is absent. It runs the kernel already built: `qemu-negative` builds only when there is no kernel at all, so run `cargo xtask build` after changing a service or the kernel. Which markers a profile expects is in its file, and this page does not count them.
 
 ### A machine that is meant to stop
 
@@ -84,13 +82,10 @@ reset and the hang, because `BOOT` appeared. That is the gap this closes.
 
 ## CI integration
 
-All jobs run automatically in `.github/workflows/ci.yml` on every push to
-`main` and on pull requests.  Jobs:
+The jobs run in `.github/workflows/ci.yml` on every push to `main` and on pull requests; the job names are the `ci-*` keys there, and [the release cycle page](../releasing/v0-release-cycle.md) says which `test-all` tier each one is. The ones that run QEMU:
 
-- `ci-format` — `cargo fmt --check`
-- `ci-check` — every crate the host can type-check, workspace-derived (`cargo xtask host-check`; `test-all`'s tier `01c-host-check` runs the same)
-- `ci-cross-check` — RISC-V cross-build check (kernel + service binaries)
-- `ci-test-lib` — every crate's lib tests, workspace-derived (`cargo xtask host-lib-tests`)
-- `ci-docs` — `mdbook build`
-- `ci-qemu-smoke` — all 8 milestone smoke tests in parallel
-- `ci-qemu-negative` — all 9 negative-test categories in parallel
+- `ci-qemu-smoke` — the milestone smoke tests `m7` and `m8`, one job each
+- `ci-negative-matrix` — derives the category list from `tests/qemu/profiles/` and hands it to
+- `ci-qemu-negative` — one job per category (a profile can say `release_gated = false`, and its job then reports without failing the workflow; none does today)
+
+The others that bear on this page: `ci-check` (every crate the host can type-check, `cargo xtask host-check`; `test-all`'s tier `01c-host-check` runs the same), `ci-cross-check` and `ci-cross-check-services` (the RISC-V builds), `ci-test-lib` (`cargo xtask host-lib-tests`) and `ci-docs` (`mdbook build`).

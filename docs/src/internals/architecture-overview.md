@@ -1,65 +1,59 @@
 # Architecture Overview
 
+**Read against the tree at:** 0.57
+
 ```
 ┌──────────────────────────────────────────────────┐
-│  Presentation Proxy Layer                        │
-│  fjell-proxy-text  (M7)                          │
-│  future: voice, braille, web-like, machine API   │
+│  Presentation proxies  (crates/services)         │
+│  fjell-proxy-text · fjell-proxy-braille          │
 ├──────────────────────────────────────────────────┤
-│  Semantic / Operations Interface Layer           │
-│  Intent Stream · State Stream · Event Stream     │
-│  fjell-semantic-format  (M7)                     │
+│  Semantic interface                              │
+│  fjell-semantic-stream  (service)                │
+│  fjell-semantic-format · fjell-semantic-v1       │
 ├──────────────────────────────────────────────────┤
-│  User-Space System Services                      │
-│  fjell-init           (M4)                       │
-│  fjell-service-manager (M4)                      │
-│  fjell-auditd          (M5)                      │
-│  fjell-configd         (M6)                      │
-│  fjell-sample-service  (M7)                      │
+│  User-space services  (crates/services)          │
+│  init · service-manager · cap-broker · auditd    │
+│  configd · storaged · devmgr · the rest          │
 ├──────────────────────────────────────────────────┤
-│  Fjell ABI / Syscall layer                       │
-│  fjell-abi · fjell-syscall · fjell-cap           │
-│  fjell-ipc · fjell-audit-format                  │
+│  The ABI                                         │
+│  fjell-abi · fjell-syscall · fjell-service-api   │
 ├──────────────────────────────────────────────────┤
-│  Core Microkernel  (fjell-kernel)                │
-│  boot · mm · task · scheduler                   │
-│  trap · syscall · ipc · capability · audit ring  │
+│  Core microkernel  (fjell-kernel)                │
+│  boot · mm · task · scheduler · trap · syscall   │
+│  ipc · capability · lease · audit ring · irq     │
+│  arch/riscv64 inside the kernel crate:           │
+│  CSR · Sv39 page tables · timer · satp           │
 ├──────────────────────────────────────────────────┤
-│  Architecture layer  (fjell-arch)                │
-│  CSR · Sv39 page tables · trap entry             │
-│  CLINT timer · PLIC                              │
-├──────────────────────────────────────────────────┤
-│  QEMU virt  /  RISC-V 64 hardware               │
+│  QEMU virt  /  RISC-V 64                         │
 └──────────────────────────────────────────────────┘
 ```
 
+The kernel's architecture-specific code is `crates/fjell-kernel/src/arch/riscv64/`. The crates under `crates/arch/` (`fjell-arch`, `fjell-arch-riscv64`, `fjell-arch-arm64`) are stubs: no other crate depends on `fjell-arch`.
+
 ## Crate map
 
-| Crate | Kind | Purpose |
-|---|---|---|
-| `fjell-kernel` | `bin` (no_std) | Kernel binary |
-| `fjell-arch` | `lib` (no_std) | RISC-V 64 primitives |
-| `fjell-abi` | `lib` (no_std) | Stable kernel/user ABI |
-| `fjell-syscall` | `lib` (no_std) | User-space syscall wrappers |
-| `fjell-cap` | `lib` (no_std) | Capability model (pure logic) |
-| `fjell-ipc` | `lib` (no_std) | IPC state machine (pure logic) |
-| `fjell-lease` | `lib` (no_std) | Lease table (pure logic; extracted from the kernel, RFC-0.50-001) |
-| `fjell-task` | `lib` (no_std) | Task table, ready queue, milestone queries (pure logic; extracted from the kernel) |
-| `fjell-user-ptr` | `lib` (no_std) | User-pointer validation (pure logic; extracted from the kernel) |
-| `fjell-audit-format` | `lib` (no_std) | Audit event schema |
-| `fjell-config-format` | `lib` (no_std) | TOML config schema |
-| `fjell-semantic-format` | `lib` (no_std) | Intent/State/Event stream schema |
-| `fjell-service-api` | `lib` | User-space service SDK |
-| `fjell-init` | `bin` | First user-space process |
-| `fjell-service-manager` | `bin` | Service lifecycle manager |
-| `fjell-auditd` | `bin` | Audit collection service |
-| `fjell-configd` | `bin` | TOML config service |
-| `fjell-proxy-text` | `bin` | Text Presentation Proxy |
-| `fjell-sample-service` | `bin` | Demo service |
-| `fjell-tools` | `bin` | Host `cargo xtask` runner |
+The exact set is the `members` list in the root `Cargo.toml`. By where a crate lives:
+
+| Directory | What is there |
+|---|---|
+| `crates/fjell-kernel` | The kernel binary (`no_std`) |
+| `crates/services/` | One binary per user-space service, plus the test services (`fjell-neg-test`, `fjell-svc-*`) and `fjell-sample-service`. Built for riscv64 only |
+| `crates/drivers/` | The UART and virtio drivers |
+| `crates/formats/` | The wire and storage formats, libraries the host can test (`fjell-audit-format`, `fjell-config-format`, `fjell-semantic-format`, `fjell-store-format`, …) |
+| `crates/arch/` | The stubs named above |
+| `tools/` | The host-side checks (`fjell-unsafe-audit`, `fjell-abi-snapshot`, `fjell-consistency-check`, `fjell-repro-check`, …) |
+| `crates/fjell-*` | The rest, in three kinds, below |
+
+The `crates/fjell-*` libraries:
+
+| Kind | Crates |
+|---|---|
+| The ABI and what a service links | `fjell-abi` (numbers, kinds, rights, image ids), `fjell-syscall` (the user-space wrappers), `fjell-service-api` (tags, the receive loop's `Listener`), `fjell-sdk` (the stable facade), `fjell-cap-manifest`, `fjell-semantic-toolkit` (host-only) |
+| Kernel logic, kept free of the kernel so the host can test it | `fjell-cap`, `fjell-ipc`, `fjell-lease`, `fjell-task`, `fjell-user-ptr`, `fjell-frame-alloc`, `fjell-fdt-header`, `fjell-dtb-validate` |
+| Libraries the services and tools share | `fjell-keyring`, `fjell-trust-provider`, `fjell-sig-ed25519`, `fjell-sxt-crypto`, `fjell-replay-cache`, `fjell-fleet-sync`, `fjell-config-sync`, `fjell-semantic-v1`, `fjell-semantic-fanout`, `fjell-braille`, `fjell-canon` |
+| Harnesses and checks | `fjell-proptest`, `fjell-bootctl-model`, `fjell-store-model`, `fjell-schema` |
+| The project's own commands | `fjell-tools` (`cargo xtask`), `fjell-os` (the entry-point crate) |
 
 ## Trust boundary
 
-Only `fjell-kernel` and its immediate boot path are in the Trusted Computing
-Base (TCB).  All drivers, filesystems, and presentation logic run in user
-space with explicitly-granted capabilities and cannot crash the kernel.
+The kernel is the only code that runs in supervisor mode. Drivers, filesystems and presentation run in user space with the capabilities they are granted, and a fault in one is contained to its address space: a user fault marks that task `Faulted` and the kernel carries on ([Trap and syscall](trap-syscall.md)). That is containment, not a smaller set of things to trust: the service images are embedded in the kernel image and are what a boot starts, and a compromised service is the adversary the [v1 threat model](../security/threat-model-v1.md) is written about.

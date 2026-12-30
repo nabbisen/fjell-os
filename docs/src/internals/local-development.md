@@ -1,12 +1,14 @@
 # Local Development
 
+**Read against the tree at:** 0.57
+
 ## Prerequisites
 
 | Tool | Version | Purpose |
 |---|---|---|
 | Rust | 1.100.0 (pinned exactly) | Kernel and all service crates |
 | `riscv64gc-unknown-none-elf` target | — | Bare-metal kernel cross-build |
-| `qemu-system-riscv64` | ≥ 7.0 | Boot, smoke, and negative tests |
+| `qemu-system-riscv64` | any version that runs (no floor is known: see the [Quick Start](../tutorials/quick-start.md)) | Boot, smoke, and negative tests |
 | `ld.lld` (LLVM linker) | any | Cross-linker for the kernel |
 | `verus` | pinned exactly — see [`verification/verus/TOOLCHAIN.lock`](https://github.com/nabbisen/fjell-os/blob/main/verification/verus/TOOLCHAIN.lock) | **Required to cut a release** (Gate 10); not needed to build or test |
 
@@ -16,9 +18,8 @@ back to conformance-only mode when `verus` is absent, and nothing in the test
 suite requires it. It **is required to cut a release**: Gate 10 of
 `release-rehearsal` is release-required, **conformance-only is explicitly not
 accepted as proof**, and the rehearsal exits non-zero without a real prover
-PASS. So "optional" is true for a contributor and false for a release machine,
-and this page used to say only the first half. See [Verus Setup](#verus-gate-10)
-below.
+PASS. So "optional" is true for a contributor and false for a release machine.
+See [Verus](#verus-gate-10) below.
 
 ---
 
@@ -44,13 +45,11 @@ The kernel build requires `ld.lld` **and an `objcopy`**; the test harness
 requires `qemu-system-riscv64`. The disk image is created in pure Rust — no
 external `qemu-img` is needed.
 
-**`objcopy` is why `llvm` is in the list below**, and it was missing until
-2026-11-30: `cargo xtask build` flattens each service ELF with the first of
-`$FJELL_OBJCOPY`, `llvm-objcopy`, `riscv64-unknown-elf-objcopy`,
-`llvm-objcopy-{18,17,16,15}` that it finds (`crates/fjell-tools/src/qemu.rs`), and
-on a clean Ubuntu 24.04 with only `lld` installed **none of those exists**, so the
-build fails at the first service. The [Quick Start](../tutorials/quick-start.md)
-has always named `llvm`; this page did not, and the two setup lists disagreed.
+**`objcopy` is why `llvm` is in the list below**: `cargo xtask build` flattens
+each service ELF with the first of `$FJELL_OBJCOPY`, `llvm-objcopy`,
+`riscv64-unknown-elf-objcopy`, `llvm-objcopy-{18,17,16,15}` that it finds
+(`crates/fjell-tools/src/qemu.rs`), and on a clean Ubuntu 24.04 with only `lld`
+installed **none of those exists**, so the build fails at the first service.
 
 ### Ubuntu / Debian
 
@@ -61,7 +60,7 @@ sudo apt-get install qemu-system-misc lld llvm
 ### Arch Linux
 
 ```sh
-sudo pacman -S qemu-system-riscv lld
+sudo pacman -S qemu-system-riscv lld llvm
 ```
 
 ### macOS (Homebrew)
@@ -87,7 +86,9 @@ cargo test --package fjell-audit-format
 ```
 
 `fjell-kernel` is not in `default-members`, so `cargo build` without flags
-targets host crates only.
+targets host crates only. The services are not host builds either: they build for
+RISC-V only, and `cargo xtask host-check` is the one command that checks the crates the host
+can build.
 
 ### Kernel (RISC-V cross-compile)
 
@@ -100,10 +101,10 @@ cargo build --package fjell-kernel --target riscv64gc-unknown-none-elf --release
 > together for the kernel.
 >
 > ```sh
-> # Wrong — builds all default-members for RISC-V, fails on std crates
+> # Wrong — builds every default member for RISC-V, and fails on the ones that use std
 > cargo build --target riscv64gc-unknown-none-elf
 >
-> # Wrong — builds for host, fails on bare-metal asm
+> # Wrong — builds the kernel for the host, and fails on the RISC-V arch module
 > cargo build --package fjell-kernel
 >
 > # Correct
@@ -163,7 +164,8 @@ cargo xtask release-rehearsal
 ## Documentation
 
 ```sh
-cargo install mdbook          # one-time
+# one-time: the mdBook version pinned in docs/MDBOOK.lock (see `[mdbook] version`)
+cargo install mdbook --version 0.5.4 --locked
 cd docs && mdbook serve --open
 ```
 
@@ -180,13 +182,8 @@ count.
 
 **The pinned version and the install recipe live in
 [`verification/verus/TOOLCHAIN.md`](https://github.com/nabbisen/fjell-os/blob/main/verification/verus/TOOLCHAIN.md),
-and this page deliberately does not repeat them.** It used to carry a "quick
-reference" copy, which drifted: it pinned `release/0.2026.05.24.ecee80a` and
-rustup `1.95.0` — both **retired on 2026-07-30** — and described Fjell's own
-Rust channel as 1.91 when it is the version in the table above. Following it
-installed a prover that Gate 10 then **rejected on a version mismatch**, which
-is the gate working correctly against a document that was not. One pinned
-recipe, in one place, cited from here.
+and this page deliberately does not repeat them:** a copy drifts, and Gate 10
+rejects a prover whose version does not match the pin.
 
 ---
 
@@ -197,13 +194,11 @@ fjell-os/
 ├── Cargo.toml                  workspace root
 ├── .cargo/config.toml          xtask alias + RISC-V linker settings
 ├── crates/
-│   ├── arch/                   architecture trait + platform impls (3 crates)
-│   │   ├── fjell-arch/         architecture-neutral trait boundary
-│   │   ├── fjell-arch-riscv64/ RISC-V 64 implementation
-│   │   └── fjell-arch-arm64/   ARM64 stub (future)
-│   ├── drivers/                hardware device drivers (2 crates)
-│   ├── formats/                data schema crates — *-format (22 crates)
-│   ├── services/               RISC-V runtime programs — *d + helpers (29 crates)
+│   ├── arch/                   three stub crates (fjell-arch, -riscv64, -arm64); the
+│   │                           kernel's own arch code is crates/fjell-kernel/src/arch/riscv64/
+│   ├── drivers/                hardware device drivers (UART, virtio-blk, virtio-net)
+│   ├── formats/                data schema crates — *-format
+│   ├── services/               RISC-V runtime programs — *d, the test services and helpers
 │   ├── fjell-kernel/           the kernel
 │   │   ├── .cargo/config.toml  QEMU runner
 │   │   ├── link.ld
@@ -215,12 +210,13 @@ fjell-os/
 │   ├── fjell-task/             task table, ready queue, milestone queries (host-testable)
 │   ├── fjell-user-ptr/         user-pointer validation (host-testable)
 │   ├── fjell-syscall/          userspace syscall wrappers
+│   ├── fjell-service-api/ …    and the other crates/fjell-* libraries
 │   └── fjell-tools/            the xtask build and test driver
+├── tools/                      host-side checks (unsafe audit, ABI snapshot, consistency check, …)
 ├── docs/
 │   ├── src/                    mdBook source (rendered docs)
-│   ├── release/                operational release management docs
-│   ├── security/               security and threat model docs
-│   └── verification/           Verus proof infrastructure
+│   ├── book.toml, MDBOOK.lock  the book's configuration and its pinned mdBook
+│   └── theme/
 ├── rfcs/                       RFC documents
 ├── tests/
 │   ├── qemu/                   QEMU profile definitions and artifacts

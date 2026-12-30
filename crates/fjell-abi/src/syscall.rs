@@ -4,7 +4,7 @@
 //!   a7 = syscall number
 //!   a0–a5 = arguments
 //!   a0 (return) = SysError code (0 = Ok, negative = error)
-//!   a1–a3 (return) = optional return values on success
+//!   a1.. (return) = values on success (`IpcRecv`: tag a1, words a2–a5, sender a6)
 //!
 //! After `ecall`, `sepc` is advanced by 4 before `sret`.
 
@@ -16,7 +16,7 @@ pub enum SyscallNumber {
     // ── M2 syscalls ────────────────────────────────────────────────────────
     Yield = 0,
     Exit = 1,
-    /// Write bytes to UART — smoke-test only, removed in production ABI.
+    /// Append one byte (`a0`) to the task's console line, no capability; smoke-test only, removed in production ABI.
     DebugWrite = 2,
 
     // ── M3 capability syscalls ─────────────────────────────────────────────

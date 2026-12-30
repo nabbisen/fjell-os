@@ -1,41 +1,50 @@
 # Design Philosophy
 
+**Read against the tree at:** 0.57
+
 Fjell OS is guided by six principles that apply at every layer of the system.
 
 ## Small core
 
-The kernel does exactly five things: address-space isolation, task management,
-IPC, capability enforcement, and interrupt handling.  Nothing else belongs
-inside the trust boundary.  Every kilobyte added to the kernel is a kilobyte
+The kernel does five things: address-space isolation, task management, IPC,
+capability enforcement, and interrupt handling — and the mechanism each of those
+needs (leases, the audit ring, device mapping and DMA, the clock). Nothing else
+belongs inside the trust boundary.  Every kilobyte added to the kernel is a kilobyte
 that must be formally reasoned about.
 
 ## Explicit boundary
 
-There is no ambient authority.  A service cannot read a file, send an IPC
+There is almost no ambient authority.  A service cannot read a file, send an IPC
 message, or access a device register unless it holds a capability that
-explicitly grants that right.  The source and chain of every capability is
-auditable.
+explicitly grants that right.  The kernel records capability operations in the
+audit ring. The exception is `sys_debug_write`, which checks no capability: any
+task may write a byte to the console ([Syscall ABI](../reference/syscall-abi.md)).
 
 ## No ambient authority
 
 Root does not exist.  Privilege escalation through a SUID binary, a kernel
 module, or an LD_PRELOAD is structurally impossible — there is no privilege
-level to escalate to.  Authority flows only downward through the capability
-derivation tree.
+level to escalate to.  Authority is held as capabilities derived from one
+another, and a holder can pass on no more than it has (`cap_mint` refuses rights
+beyond the source's, with `RightsExceed`); the kernel issues the first ones at boot.
 
 ## Readable state
 
-Every significant kernel transition — VM mapping, task switch, syscall,
-capability delegation — is recorded in an append-only audit ring.  The ring
-can be flushed to JSON Lines and read by any tool without specialist knowledge.
+The kernel records its transitions in an append-only audit ring: boot, task
+creation, switch, exit and fault, capability copy, mint, drop, delete, revoke and
+install, IPC send, receive, call, reply and denial, lease revocation, an unknown
+syscall. **Not every kind the format names is recorded**: nothing appends `VmMap`
+or the general `Syscall` kind. `auditd` drains the ring and writes each record as a
+JSON Lines entry to the console; **nothing persists the log**
+([row 37 of the known limitations](../releasing/v1-limitations.md), E-156).
 
 ## Semantic interface (ABDD)
 
 Applications emit structured *intent* — a description of what they want the
 user to understand or decide — rather than pixel coordinates.  A Presentation
-Proxy translates that intent into whatever modality the user needs: terminal
-text, synthesized speech, braille, or machine-readable JSON.  The OS never
-hard-codes presentation logic.
+Proxy translates that intent into the modality the user needs.  Two proxies
+are built, `fjell-proxy-text` and `fjell-proxy-braille`; speech and a machine-readable
+form are not.  The OS never hard-codes presentation logic in a service.
 
 ## Recoverable system
 
