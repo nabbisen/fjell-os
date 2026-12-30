@@ -12232,8 +12232,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Claim:** `external-design/boot-upgrade.md`, under *"Upgrade transaction (as-built, `fjell-upgraded`)"*: *"the new image is
   written to the inactive slot, its signature and health are verified before the slot is confirmed, and the switch is atomic
   on reboot."* `intro/why-fjell.md` promised an operator that an update *"either verifies … or the node falls back"*.
-- **Tree:** `fjell-upgraded` runs three `ReleaseMetadata::dev` records through `check_rollback` in memory, asks for an update
-  index that never comes, and exits. `fjell-store-format` gives the disk two boot-control areas, two superblocks and a log, and no
+- **Tree:** `fjell-upgraded` asks for an update index that never comes, says so, and exits. (When this was filed it also ran three
+  made-up release records through `check_rollback` in memory; RFC-0.57-007 Amendment 2 A5 removed that, and no service runs the rule.) `fjell-store-format` gives the disk two boot-control areas, two superblocks and a log, and no
   region for an image. The emulator is handed one kernel with `-kernel`, and nothing chooses between two.
 - **Known in part:** row 41 of the limitations says that nothing stages a second slot, and the crate page says so too. No row
   said that a node cannot be updated.
@@ -12428,7 +12428,37 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Consequence:** the one crate that exists to be a stable surface for service authors is the one whose surface nothing holds.
 - **Corrected so far:** both texts say what the gate does. The example service holds the few re-exports that it uses.
 - **To close:** the snapshot records each re-export of a crate it covers, and removing or renaming one is refused by name.
+- **Closed by:** RFC-0.57-002 criterion 15 (`240af50`, 95 re-exports recorded) and its review: legal spellings that the scan passed over in
+  silence (a second statement on a line, an attribute on the same line, a one-line module) are now refused by name too.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
+
+## E-191 — `verifyd` refuses every signature, and two release-gated tests pass because of it
+
+- **RFC:** RFC-0.35-001
+- **Filed:** 2026-12-30, by the architect, from the dev team's finding (F2) while reading `architecture/`.
+- **Claim:** the markers `NEG:UPGRADE:UNSIGNED_RELEASE_REJECTED:PASS` and `NEG:UPGRADE:INVALID_SIGNATURE_REJECTED:PASS`, whose comments say that
+  `verifyd` rejects a release with no signature, and one whose signature does not verify.
+- **Tree:** the `VERIFY` handler receives the low 8 bytes of the digest and of the signature, fills the rest with zeros, and compares all 32. A
+  genuine signature is 32 bytes of digest, so it is refused as well. `VERIFY_OK` is out of reach.
+- **Consequence:** nothing unsafe is accepted, and nothing on a node asks `verifyd` to verify. But the two tests cannot tell a verifier from a
+  service that always says no, so they are not evidence that a bad signature is recognised.
+- **Why no gate caught it:** a refusal was tested without its control, a genuine signature that is accepted.
+- **Corrected so far:** `internals/negative-tests.md` and the keyring page say it.
+- **To close:** the project owner decides whether the request and its two markers are removed until the node verifies what it runs (step 3 of the
+  forward plan), or kept and recorded as a limitation.
 - **Status:** **OPEN**, tracked **RFC-0.57-002**.
+
+## E-192 — a keyring snapshot taken after an eviction could not be applied
+
+- **RFC:** none
+- **Filed:** 2026-12-30, by the architect, from the dev team's finding (F2) while reading `architecture/`.
+- **Claim:** `KeyringSnapshot`'s own comment: *"Re-apply this snapshot onto an empty `Keyring`."*
+- **Tree:** `from_keyring` listed a purpose's anchors in slot order. An eviction puts the newest anchor into the oldest one's slot, so five anchors in four slots
+  were listed as epochs 5, 2, 3, 4, and `apply_to` answered `EpochRegression` on the 2.
+- **Consequence:** none today: nothing in the tree takes or applies a snapshot outside samples and tests. It would have appeared at the fifth key rotation.
+- **Why no gate caught it:** the round-trip test never filled a purpose.
+- **Corrected with this entry:** `from_keyring` lists the lowest epoch first. `a_snapshot_taken_after_an_eviction_can_be_applied` fails without it.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
 ## Summary
 
@@ -12649,7 +12679,7 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-175 **two interrupted boot-control writes in a row can destroy both copies** — `bootctl` writes mirror A first even when A is the only good copy, so a torn B followed by a torn A leaves nothing usable and `init` creates a new block. The node still boots; its try count and confirmation are lost | RFC-0.57-005 | CLOSED |
 | E-176 **a boot-control copy written by a newer version is overwritten when the other copy is good** — RFC-0.55-001 forbids it and `init` obeys; the handover does not say what the other copy was, so `bootctl` writes both, and the `boot-control-only-a` tier expects it. No newer version exists yet | RFC-0.57-005 | CLOSED |
 | E-177 **a rollback that could not be recorded still resets the machine, and the node repeats it for ever** — `bootctl` resets on every rollback without asking whether its write-back reached the disk, so the next boot starts the same failed candidate. No node reaches it, because nothing stages a second slot | RFC-0.57-005 | CLOSED |
-| E-178 **the published design says a node can be updated, and nothing on a node can update it** — `boot-upgrade.md` called the upgrade transaction as-built; `upgraded` checks three made-up release records in memory and exits, the disk has no region for an image, and nothing starts the kernel from a slot | RFC-0.57-002 | OPEN |
+| E-178 **the published design says a node can be updated, and nothing on a node can update it** — `boot-upgrade.md` called the upgrade transaction as-built; `upgraded` asks for an update index that never comes and exits, the disk has no region for an image, and nothing starts the kernel from a slot | RFC-0.57-002 | OPEN |
 | E-179 **the operator recovery guide tells an operator to run commands that do not exist** — there is no `cargo xtask fleet` and no `key revoke`, no node prints the lines the guide describes, and two playbooks it names are not in the tree. A drill record attests it as walked | RFC-0.57-002 | OPEN |
 | E-180 **the node's display tells its operator that things were verified, and nothing verified them** — on every boot `init` publishes made-up results to the text and braille presentations: manifests verified, slot B confirmed, a stale bundle rejected, a recovery action available | RFC-0.57-007 | CLOSED |
 | E-181 **the trust report shipped with each release says the semantic catalog is empty and frozen** — §4 publishes `Total entries : 0` and version `unknown` because its reader does not match how the catalog is written | RFC-0.57-007 | CLOSED |
@@ -12661,4 +12691,6 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-187 **`init` said the capability broker was enforcing without reading its answer** — the line was printed after any call, and no profile required it | RFC-0.57-008 | CLOSED |
 | E-188 **a receive that failed was read as a message, or was not said** — eight services made up a message with label `0`, one a sender that is `init`; others were deaf in silence | RFC-0.57-008 | CLOSED |
 | E-189 **`cargo check` and `cargo build` failed in a clean clone** — two crates in `default-members` that a plain host build cannot build | RFC-0.57-002 | CLOSED |
-| E-190 **the ABI snapshot does not see what a crate re-exports, and the SDK is made of re-exports** — one removed from `fjell-sdk` is refused by nothing | RFC-0.57-002 | OPEN |
+| E-190 **the ABI snapshot does not see what a crate re-exports, and the SDK is made of re-exports** — one removed from `fjell-sdk` is refused by nothing | RFC-0.57-002 | CLOSED |
+| E-191 **`verifyd` refuses every signature, and two release-gated tests pass because of it** — a genuine signature is cut to 8 bytes before the compare, so a refusal shows nothing about the signature | RFC-0.57-002 | OPEN |
+| E-192 **a keyring snapshot taken after an eviction could not be applied** — listed in slot order, refused as an epoch that goes back | RFC-0.57-002 | CLOSED |

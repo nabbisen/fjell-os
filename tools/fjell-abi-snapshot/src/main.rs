@@ -677,6 +677,14 @@ fn scan_content_into(
         let trimmed = lines[i].trim();
         let clean = stripped_lines.get(i).copied().unwrap_or("").trim();
 
+        // The scan reads one item a line. A re-export written where it does not look must be
+        // said, not passed over: rustfmt undoes these spellings, `#[rustfmt::skip]` keeps them.
+        if !prev_line_was_cfg_test {
+            if let Some(why) = re_export_out_of_reach(clean) {
+                problems.push(format!("{crate_name}::{module}: {why}: `{trimmed}`"));
+            }
+        }
+
         if clean.starts_with("#[cfg(test)]") {
             prev_line_was_cfg_test = true;
             i += 1;
@@ -747,6 +755,17 @@ fn scan_content_into(
             .map(str::trim_start);
         if let Some(rest) = use_rest {
             let (text, last) = join_use_statement(&stripped_lines, i, rest);
+            let closing = stripped_lines.get(last).copied().unwrap_or("");
+            if last > i
+                && closing
+                    .split_once(';')
+                    .is_some_and(|(_, t)| !t.trim().is_empty())
+            {
+                problems.push(format!(
+                    "{crate_name}::{module}: code after the end of a `pub use`, on its last line: `{}`",
+                    closing.trim()
+                ));
+            }
             i = last + 1;
             if gated_out {
                 continue;
@@ -930,6 +949,28 @@ fn scan_problems(content: &str) -> Vec<String> {
 struct UseLeaf {
     path: String,
     name: String,
+}
+
+/// Why this (comment-stripped) line may make a name visible that the scan would not record, or
+/// `None`. The scan reads a `pub use` only where it begins a line and ends one.
+fn re_export_out_of_reach(clean: &str) -> Option<&'static str> {
+    let spaced = clean.replace(['{', '}', ';', ']', ')'], " ; ");
+    let words: Vec<&str> = spaced.split_whitespace().collect();
+    if clean.starts_with("#[cfg(test)]") && clean != "#[cfg(test)]" {
+        return Some("an item on the same line as its `#[cfg(test)]`");
+    }
+    if words.last() == Some(&"pub") {
+        return Some("a `pub` whose item is on the next line");
+    }
+    for (i, w) in words.windows(2).enumerate() {
+        if w == ["pub", "use"] && i > 0 {
+            return Some("a `pub use` that does not begin its line");
+        }
+        if w == ["pub", "extern"] && words.get(i + 2) == Some(&"crate") {
+            return Some("a `pub extern crate`, which this tool does not record");
+        }
+    }
+    None
 }
 
 /// The text of a `pub use` statement, from the first line (`first_rest` is what follows
@@ -2661,6 +2702,42 @@ mod tests {
         assert_eq!(p.len(), 1, "{p:?}");
         assert!(p[0].contains("no `;`"), "{p:?}");
         assert!(scan_problems("pub use a::b;\npub use c::{d, e};\n").is_empty());
+    }
+
+    /// Legal Rust that the line-by-line scan would pass over: each is a problem, not silence.
+    #[test]
+    fn a_re_export_written_where_the_scan_does_not_look_is_a_problem() {
+        for src in [
+            "pub use a::b; pub use c::d;\n",
+            "#[doc(inline)] pub use a::b;\n",
+            "pub\nuse a::b;\n",
+            "pub mod x { pub use a::b; }\n",
+            "mod y; pub use a::b;\n",
+            "#[cfg(test)] use z::q;\npub use a::b;\n",
+            "pub extern crate alloc;\n",
+            "pub use a::{\n    b,\n}; pub use c::d;\n",
+        ] {
+            assert_eq!(
+                scan_problems(src).len(),
+                1,
+                "{src:?}: {:?}",
+                scan_problems(src)
+            );
+        }
+        for src in [
+            "pub use a::b; // pub use c::d;\n",
+            "#[doc(inline)]\npub use a::b;\n",
+            "#[cfg(test)]\npub mod x { pub use a::b; }\n",
+            "#[cfg(test)]\nmod t;\npub use a::b;\n",
+            "pub extern \"C\" fn f() {}\n",
+            "pub mod x {\n    pub use a::b;\n}\n",
+        ] {
+            assert!(
+                scan_problems(src).is_empty(),
+                "{src:?}: {:?}",
+                scan_problems(src)
+            );
+        }
     }
 
     #[test]

@@ -134,6 +134,9 @@ for and the slot answered about is the running candidate.
 no slot has an image (row 42 of [v1.0 Known Limitations](../releasing/v1-limitations.md)). Each marker is a refusal by one service of one
 message that `neg-test` sends it, and the description says which.
 
+**The first two do not show that a bad signature is recognised (E-191).** `verifyd` compares 8 bytes of a 32-byte signature with zeros in place of the
+rest, so it refuses a genuine signature as well. The markers show that it answers `VERIFY_FAIL`, and it has no other answer to give.
+
 | Marker | What is refused |
 |---|---|
 | `NEG:UPGRADE:UNSIGNED_RELEASE_REJECTED:PASS` | `verifyd` answers `VERIFY_FAIL` to a verify request whose signature word is `0` |

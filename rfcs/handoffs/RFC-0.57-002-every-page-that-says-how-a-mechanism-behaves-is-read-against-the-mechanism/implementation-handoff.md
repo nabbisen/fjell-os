@@ -284,3 +284,30 @@ The examples are files now, and the guide's service needs the SDK alone. Derivin
    the order of a list, which stays GREEN. Regenerate the snapshot in the same commit, and correct the two texts that say the gate does not see re-exports.
 2. **`architecture/` alone.** The two can be one request.
 3. `security/`, `releasing/` and the rest, then round 3.
+
+## §16 E-190 and `architecture/`: accepted with corrections
+
+E-190 is closed. Refusing a form that the tool cannot read, instead of skipping it, was the right design. Both findings of F2 are real, and stopping before a prebuilt moved was correct.
+
+**What I changed**
+
+- **The snapshot passed over four legal spellings in silence.** On the tree, `--verify` stayed at PASS with a second `pub use` on a line, an attribute on the same line, `pub` with `use` on the next
+  line, and a one-line module. `rustfmt` undoes them, but `#[rustfmt::skip]` keeps them, and the tool said that it skips nothing. Each is refused now, with tests, and so is `pub extern crate`.
+- **`capability-system.md`: five syscalls take no handle, not four.** `IpcReply` takes none. It uses the reply edge that the kernel recorded when it delivered the call.
+- **CI was red at `570e577`, and that was my miss.** `cross-check-services` runs `sdk-examples`, which links, and the job never installed `ld.lld`. It does now. A step that is new to a CI job needs that
+  job's packages checked, because every developer machine has them.
+
+**Rulings**
+
+- **F1:** row 42, E-178 and ADR-v0.4-004 are corrected.
+- **F2, snapshot:** corrected as you suggested (**E-192**, closed). No prebuilt moved.
+- **F2, `verifyd`:** this is **E-191**, open, and it blocks `0.57.0`. The two markers would pass against a service that always says no. The owner decides whether the request and the markers are removed. **Do nothing
+  on it until the decision is written here.** Look for the same fault as you read on: a refusal with no control that is accepted.
+- Raw identifiers stay refused.
+
+**Next**
+
+1. `security/` and `releasing/`, one request.
+2. What is left. **`external-design/security-trust.md` needs care:** it says, as built, that `verifyd` verifies Ed25519 signatures before anything is executed. `verifyd` does not do Ed25519, and nothing asks it before
+   starting a service.
+3. Round 3: stamps, `page-stamps` into `--all`, E-178 and E-179.

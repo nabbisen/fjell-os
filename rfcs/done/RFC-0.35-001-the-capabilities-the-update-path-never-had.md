@@ -1,6 +1,6 @@
 # RFC-0.35-001: The capabilities the update path never had
 
-**Status:** Implemented (0.35.0) — accepted 2026-10-14
+**Status:** Implemented-with-Errata (0.35.0) — accepted 2026-10-14; re-marked 2026-12-30: R7's two signature refusals are answered by a service that refuses every signature (**E-191**)
 **Milestone:** 0.35
 **Tracks.** **E-072** — five services address their peers through eleven CSpace
 slots the kernel never installs, and two of them busy-spin on the absence for the

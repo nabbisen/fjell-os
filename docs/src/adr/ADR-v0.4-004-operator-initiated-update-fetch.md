@@ -43,5 +43,5 @@ cap-broker grants `upgraded` only `RIGHT_SEND | RIGHT_RECV` on
 > close the channel (it sends `SXT_CLOSE` only when the second reply is wrong). `secure-transportd`'s handler for the fetch is a stub that
 > replies with the channel id and no payload, so no index is read. In a boot the channel's TLS handshake does not complete (`secure-transportd: handshake failed` in the serial log; the release
 > path has no real certificate verification and fails closed), so `upgraded` prints `update index fetch returned no index` and exits. The fetch is not gated by the
-> anti-rollback check: that runs earlier, on three made-up records, and does not read what the fetch returns. `cap-broker` does grant
+> anti-rollback check: no service runs it (RFC-0.57-007 Amendment 2 A5). `cap-broker` does grant
 > `upgraded` only `RIGHT_SEND | RIGHT_RECV` on `SxtSession`. The text above says what was decided; nothing on a node is updated by it.

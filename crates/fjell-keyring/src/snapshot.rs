@@ -36,12 +36,16 @@ impl KeyringSnapshot {
         let mut anchors: [Option<TrustAnchor>; MAX_SNAPSHOT_ANCHORS] = [None; MAX_SNAPSHOT_ANCHORS];
         let mut count: u8 = 0;
         for purpose in KeyPurpose::all().iter().copied() {
+            let first = count as usize;
             for a in keyring.anchors_for(purpose) {
                 if (count as usize) < MAX_SNAPSHOT_ANCHORS {
                     anchors[count as usize] = Some(a);
                     count += 1;
                 }
             }
+            // Lowest epoch first, because `apply_to` installs in this order and `install` refuses an epoch that does not rise. The
+            // rows are in slot order, and an eviction puts the newest anchor into the oldest one's slot (E-192).
+            anchors[first..count as usize].sort_unstable_by_key(|a| a.map(|a| a.epoch.raw()));
         }
         let mut s = Self {
             schema_version: SCHEMA_VERSION,

@@ -144,6 +144,11 @@ jobs:
     needs: [ci-check]
     steps:
       - uses: actions/checkout@v7
+      # `cargo xtask sdk-examples` below builds and so links; `cargo check` never did.
+      - name: Install LLVM binutils and ld.lld
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y llvm lld
       - name: Install toolchain
         uses: ./.github/actions/toolchain
       - name: Cross-check service binaries (RISC-V)

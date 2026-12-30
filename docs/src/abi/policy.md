@@ -20,7 +20,7 @@ complete Rust semantic-compatibility checker:
 
 - It catches removed or renamed public items and changed signature text. An item's hash covers its whole declaration, and an enum's variants, a struct's
   fields and a trait's items; comments and whitespace are out, `#[repr]` and `#[non_exhaustive]` are in.
-- It records each name that a `pub use` makes visible (RFC-0.57-002 criterion 15): its module, the name a consumer writes, and the path it comes from. A name removed from a list, renamed with `as` or pointed at another path is a removed or changed item; the order of a list is not. A `pub use` whose form the tool cannot read makes `--generate` and `--verify` refuse, and is not skipped.
+- It records each name that a `pub use` makes visible (RFC-0.57-002 criterion 15): its module, the name a consumer writes, and the path it comes from. A name removed from a list, renamed with `as` or pointed at another path is a removed or changed item; the order of a list is not. A `pub use` whose form the tool cannot read, or that does not begin its own line, makes `--generate` and `--verify` refuse, and is not skipped.
 - It covers the `pub` items of eight crates (`fjell-sdk`, `fjell-syscall`, `fjell-cap`, `fjell-abi`, `fjell-service-api`, `fjell-semantic-v1`,
   `fjell-audit-format`, `fjell-bundle-format`), read from `src/lib.rs` and its immediate child modules.
 - It does **not** catch semantic-only breakage with unchanged signature

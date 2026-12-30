@@ -395,6 +395,38 @@ fn snapshot_round_trip_preserves_anchors() {
     );
 }
 
+/// E-192: five anchors in four slots leave the newest in the oldest one's slot.
+#[test]
+fn a_snapshot_taken_after_an_eviction_can_be_applied() {
+    let mut k1 = Keyring::new();
+    for epoch in 1..=6 {
+        k1.install(anchor_dev(
+            KeyPurpose::ReleaseVerification,
+            epoch,
+            epoch as u8,
+        ))
+        .unwrap();
+    }
+    k1.install(anchor_ed(KeyPurpose::AttestationSigning, 1, 0xAA))
+        .unwrap();
+    let snap = KeyringSnapshot::from_keyring(&k1);
+    let mut k2 = Keyring::new();
+    assert_eq!(snap.apply_to(&mut k2), Ok(5));
+    let mut epochs: [u32; 4] = [0; 4];
+    for (e, a) in epochs
+        .iter_mut()
+        .zip(k2.anchors_for(KeyPurpose::ReleaseVerification))
+    {
+        *e = a.epoch.raw();
+    }
+    assert_eq!(epochs, [3, 4, 5, 6]);
+    // The same anchors give the same digest, whichever slots they were in.
+    assert_eq!(
+        KeyringSnapshot::from_keyring(&k2).snapshot_digest,
+        snap.snapshot_digest
+    );
+}
+
 #[test]
 fn snapshot_apply_rejects_tampered_digest() {
     let mut k = Keyring::new();
