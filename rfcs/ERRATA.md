@@ -12497,7 +12497,9 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Consequence later:** the first of these rules to be given an object hands that authority to another service.
 - **Why no gate caught it:** the comment asks a person to keep the numbers equal. `endpoint-envelope` compares rights and objects, and says in its own header that it does not compare requesters.
 - **To close:** RFC-0.57-002 Amendment 6, criterion 20.
-- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+- **Closed 2026-12-30** by RFC-0.57-002 Amendment 6 (`af7ab8c8` and its review). The table and the evaluator are a library that the service and the host tests both use. A requester is an `ImageId` or *any*, a right is a `CapRights`, and no
+  number is copied. `policy_eval.rs` and `endpoint-envelope` are gone, and tests on the real table hold what they held. The deny that defeated `diagnosticsd`'s rule is removed.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
 ## E-195 — `cargo xtask bench --check` compares nothing and reports no regression
 
@@ -12510,7 +12512,9 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Why no gate caught it:** the tests cover the arguments and the units, and none gives the check a baseline.
 - **Same family as:** E-077, in the same command.
 - **To close:** RFC-0.57-002 Amendment 6, criterion 21.
-- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+- **Closed 2026-12-30** by RFC-0.57-002 Amendment 6 (`51d5b0d3` and its review). One type defines the file. The check fails if it compared nothing or if the two lists of metrics differ, and refuses a baseline from another machine. At the review: a
+  failed bench run is no longer taken for a result, picoseconds are no longer read as nanoseconds, and `--baseline` with `--check` is refused, where it would have replaced the baseline and compared nothing.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
 ## E-196 — several commands ignore an argument they do not know, and one of them then overwrites a release record
 
@@ -12522,6 +12526,20 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Consequence:** asking a command what it does runs it. A person who types `--dryrun` for `--dry-run` overwrites the record.
 - **Why no gate caught it:** E-077 and the release rehearsal each repaired one command. Nothing asks the question of every command.
 - **To close:** RFC-0.57-002 Amendment 6, criterion 22.
+- **Closed 2026-12-30** by RFC-0.57-002 Amendment 6 (`bf2126a3` and its review). One place decides, before the dispatch, and a command that has not said what it accepts cannot be reached. At the review two more ways to overwrite the
+  release record were closed: `trust-report --out` with no value wrote the default path, and `--require-published` or `--report` without `--verify` wrote where the person had meant to check.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
+
+## E-197 — services print results of checks that they do not make
+
+- **RFC:** none
+- **Filed:** 2026-12-30, by the architect, from the dev team's finding while reading the ADRs.
+- **Claim:** on every boot `syncd` prints `merge_rule_property_tests=6/6`, `signature_profile_separator_verified`, `replay_cache=ready capacity=256` and `import endpoint ready`. `netd` prints `session table initialised`.
+- **Tree:** `syncd` runs no property test, has no signature profile, no replay cache and no import endpoint: the four lines are literals, and it exits after them. `netd` makes no session table and exits. `summaryd` prints that it *emitted* two summaries,
+  whose node id and events are invented, and that it *would persist* them. `devmgr` prints `profiles verified` after comparing a digest with one computed from the same constant.
+- **Consequence:** a person who reads the log of a node reads that a signature separator was verified, and it was not. No tier requires these lines.
+- **Same family as:** E-180, which corrected `init`, `upgraded` and the display, and did not ask the question of every service.
+- **To close:** RFC-0.57-002 Amendment 7, criterion 24.
 - **Status:** **OPEN**, tracked **RFC-0.57-002**.
 
 ## Summary
@@ -12759,6 +12777,7 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-191 **`verifyd` refuses every signature, and two release-gated tests pass because of it** — a genuine signature is cut to 8 bytes before the compare, so a refusal shows nothing about the signature | RFC-0.57-002 | CLOSED |
 | E-192 **a keyring snapshot taken after an eviction could not be applied** — listed in slot order, refused as an epoch that goes back | RFC-0.57-002 | CLOSED |
 | E-193 **the signed attestation record says which slot booted and which boot it is, and nobody read either** — two constants with no availability byte, signed as facts; five more groups of the same kind found when every field was read | RFC-0.57-002 | CLOSED |
-| E-194 **the capability broker's policy names five services by the wrong number, and its tests read a copy** — no authority is misgiven today, because none of those rules installs anything | RFC-0.57-002 | OPEN |
-| E-195 **`cargo xtask bench --check` compares nothing and reports no regression** — its reader looks for a word the baseline file does not contain | RFC-0.57-002 | OPEN |
-| E-196 **several commands ignore an argument they do not know, and one of them then overwrites a release record** — `trust-report --help` writes the trust report | RFC-0.57-002 | OPEN |
+| E-194 **the capability broker's policy names five services by the wrong number, and its tests read a copy** — no authority is misgiven today, because none of those rules installs anything | RFC-0.57-002 | CLOSED |
+| E-195 **`cargo xtask bench --check` compares nothing and reports no regression** — its reader looks for a word the baseline file does not contain | RFC-0.57-002 | CLOSED |
+| E-196 **several commands ignore an argument they do not know, and one of them then overwrites a release record** — `trust-report --help` writes the trust report | RFC-0.57-002 | CLOSED |
+| E-197 **services print results of checks that they do not make** — `syncd` says on every boot that property tests passed and that a signature separator was verified | RFC-0.57-002 | OPEN |

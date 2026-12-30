@@ -514,12 +514,20 @@ fn every_brokered_endpoint_is_named_by_a_rule() {
 
 const SPAWN_RS: &str = include_str!("../../../fjell-kernel/src/task/spawn.rs");
 
+/// The source without its `//` comments: `spawn.rs` names both constants in prose beside the code, and prose hands nobody anything.
+fn code_of(src: &str) -> std::string::String {
+    src.lines()
+        .map(|l| l.split("//").next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 fn spawn_hands_the_broker_the_constant(src: &str) -> bool {
-    src.contains("install::ENDPOINT_ENVELOPE")
+    code_of(src).contains("install::ENDPOINT_ENVELOPE")
 }
 
 fn spawn_reads_the_one_table(src: &str) -> bool {
-    src.contains("BROKERED_ENDPOINTS")
+    code_of(src).contains("in fjell_abi::service::BROKERED_ENDPOINTS")
 }
 
 #[test]
@@ -537,7 +545,12 @@ fn a_literal_copy_in_spawn_rs_is_seen() {
 
 #[test]
 fn spawn_rs_spelling_the_sources_by_hand_is_seen() {
-    let mutated = SPAWN_RS.replace("BROKERED_ENDPOINTS", "SOMETHING_ELSE");
+    // The loop only. The comment above it still names the table, and must not be enough.
+    let mutated = SPAWN_RS.replace(
+        "in fjell_abi::service::BROKERED_ENDPOINTS",
+        "in SOMETHING_ELSE",
+    );
+    assert!(mutated.contains("BROKERED_ENDPOINTS"));
     assert_ne!(mutated, SPAWN_RS);
     assert!(!spawn_reads_the_one_table(&mutated));
 }

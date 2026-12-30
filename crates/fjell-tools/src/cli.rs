@@ -262,7 +262,20 @@ pub fn admit(args: &[String], usage: &str) -> Admission {
             match spec.flags.iter().find(|f| f.name == a) {
                 Some(f) => {
                     if f.value {
-                        i += 1; // its value, whatever it looks like
+                        // A flag whose value is missing is refused, and so is one followed by another of the command's flags:
+                        // `trust-report --out` used to fall back to the default path, which is the release record.
+                        i += 1;
+                        let missing = match rest.get(i).map(String::as_str) {
+                            None | Some("--help") | Some("-h") => true,
+                            Some(v) => spec.flags.iter().any(|g| g.name == v),
+                        };
+                        if missing {
+                            return Admission::Refuse(format!(
+                                "{}: `{a}` needs a value; nothing was run\n{}",
+                                spec.name,
+                                usage_of(spec.name, usage)
+                            ));
+                        }
                     }
                 }
                 None => {
@@ -421,9 +434,9 @@ mod tests {
             admit(&a(&["trust-report", "--dry-run", "--out", "x.txt"]), u),
             Admission::Run
         );
-        // A value is a value even when it looks like a flag.
+        // A value may start with a dash, if it is not one of the command's own flags.
         assert_eq!(
-            admit(&a(&["trust-report", "--out", "--dry-run"]), u),
+            admit(&a(&["boot-loop", "--drive-extra", "-x"]), u),
             Admission::Run
         );
         assert_eq!(admit(&a(&["test-all", "--no-qemu"]), u), Admission::Run);
@@ -432,6 +445,35 @@ mod tests {
             admit(&a(&["qemu-log-check", "log", "MARK"]), u),
             Admission::Run
         );
+    }
+
+    /// Every flag that takes a value, of every command: with none it is refused, and so it is when the next word is a flag of the command.
+    /// `trust-report --out` read as "no `--out`" and wrote the default path, `releases/trust-report.txt`.
+    #[test]
+    fn a_flag_with_its_value_missing_is_refused() {
+        let u = crate::USAGE;
+        let mut asked = 0;
+        for s in SPECS {
+            for f in s.flags.iter().filter(|f| f.value) {
+                asked += 1;
+                for line in [
+                    a(&[s.name, f.name]),
+                    a(&[s.name, f.name, f.name]),
+                    a(&[s.name, f.name, "--help"]),
+                ] {
+                    let got = admit(&line, u);
+                    assert!(
+                        matches!(&got, Admission::Refuse(m) if m.contains("needs a value")),
+                        "{line:?} was {got:?}"
+                    );
+                }
+            }
+        }
+        assert!(asked > 0);
+        assert!(matches!(
+            admit(&a(&["trust-report", "--out", "--dry-run"]), u),
+            Admission::Refuse(_)
+        ));
     }
 
     #[test]

@@ -267,3 +267,12 @@ compares nothing, and commands that run when asked for help.
     test writes a baseline, reads it back, and sees a planted regression fail.
 22. Every `cargo xtask` command refuses an argument it does not know with exit 2, before it does any work, and answers `--help` with its usage and exit 0. The test takes the list of commands from the dispatch, so that a new command is included.
 23. Every accepted ADR carries the *As built* note and the stamp. The text of the decision is not edited.
+
+## Amendment 7 — 2026-12-30, by the architect, at the review of Amendment 6
+
+**What a service prints is a statement about the node.** Writing the ADR notes showed that `syncd` reports, on every boot, four results that it does not compute (**E-197**). RFC-0.57-007 corrected this fault in `init`, `upgraded` and the
+display, and worked from a list. This asks the question of every service.
+
+**Acceptance criterion added:**
+
+24. Every line that a service can print has been read against the code that prints it. A line that states a result follows from a check, made on that boot, that could have failed. A line for something that does not exist is gone. The record names every service.

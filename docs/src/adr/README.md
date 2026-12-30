@@ -66,3 +66,4 @@ reversed is usually more useful than the decision itself.
 | [ADR-v0.7-003 — Measurement and Release Summary Sync](./ADR-v0.7-003-summary-format.md) | Accepted |
 | [ADR-v0.7-004 — Conflict Domain Metadata and Snapshot v2](./ADR-v0.7-004-conflict-domain-snapshot-v2.md) | Accepted |
 | [ADR-0.55-001 — No In-Image Authority to Destroy the State Store](./ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md) | Accepted |
+| [ADR-0.57-001 — How Authority Is Given, Named and Ended](./ADR-0.57-001-how-authority-is-given-named-and-ended.md) | Accepted |

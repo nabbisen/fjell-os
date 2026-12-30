@@ -69,6 +69,13 @@ pub fn cmd_bench(args: &[String]) -> ExitCode {
 
     let write_baseline = args.iter().any(|a| a == "--baseline");
     let check = args.iter().any(|a| a == "--check");
+    if write_baseline && check {
+        eprintln!(
+            "[bench] --baseline writes the file that --check reads: give one of them; nothing was run"
+        );
+        eprintln!("{USAGE}");
+        return ExitCode::from(2);
+    }
     // `--baseline` and `--check` use the same short profile: a baseline recorded under one profile and checked under another would fail
     // for the difference between the profiles.
     let fast = args.iter().any(|a| a == "--fast") || check || write_baseline;
@@ -126,6 +133,15 @@ fn run_benches(fast: bool) -> BTreeMap<String, f64> {
     let output = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).output();
 
     let combined = match output {
+        // A run that failed part of the way has measured part of the benches. It is no result, and least of all a baseline.
+        Ok(o) if !o.status.success() => {
+            eprintln!(
+                "[bench] `cargo bench` failed ({}):\n{}",
+                o.status,
+                String::from_utf8_lossy(&o.stderr)
+            );
+            return BTreeMap::new();
+        }
         Ok(o) => format!(
             "{}{}",
             String::from_utf8_lossy(&o.stdout),
@@ -174,24 +190,27 @@ fn extract_median_ns(line: &str) -> Option<f64> {
     if parts.len() >= 4 {
         let mid_val: f64 = parts[2].parse().ok()?;
         let unit = parts[3];
-        return Some(to_ns(mid_val, unit));
+        return to_ns(mid_val, unit);
     }
     if parts.len() >= 2 {
         let mid_val: f64 = parts[0].parse().ok()?;
         let unit = parts[1];
-        return Some(to_ns(mid_val, unit));
+        return to_ns(mid_val, unit);
     }
     None
 }
 
-fn to_ns(val: f64, unit: &str) -> f64 {
-    match unit.trim_end_matches(',') {
+/// `None` for a unit this does not know: the metric is then *not measured*, which `--check` says. It used to be read as nanoseconds, and
+/// criterion prints picoseconds for the fastest benches.
+fn to_ns(val: f64, unit: &str) -> Option<f64> {
+    Some(match unit.trim_end_matches(',') {
+        "ps" => val / 1_000.0,
         "ns" | "ns/iter" => val,
         "µs" | "us" => val * 1_000.0,
         "ms" => val * 1_000_000.0,
         "s" => val * 1_000_000_000.0,
-        _ => val,
-    }
+        _ => return None,
+    })
 }
 
 // ── The baseline file: its one definition ────────────────────────────────────
@@ -499,11 +518,27 @@ mod tests {
         );
     }
 
+    /// Criterion prints picoseconds for the fastest benches; read as nanoseconds they are a regression of a thousand times.
+    #[test]
+    fn picoseconds_are_read_and_an_unknown_unit_is_not_a_number() {
+        assert!((to_ns(500.0, "ps").unwrap() - 0.5).abs() < 0.001);
+        assert_eq!(to_ns(1.0, "fortnights"), None);
+    }
+
+    /// Together they would have measured, overwritten the baseline and compared nothing.
+    #[test]
+    fn baseline_with_check_is_refused() {
+        assert_eq!(
+            cmd_bench(&strs(&["--check", "--baseline"])),
+            ExitCode::from(2)
+        );
+    }
+
     #[test]
     fn to_ns_conversions() {
-        assert!((to_ns(1.0, "ns") - 1.0).abs() < 0.001);
-        assert!((to_ns(1.0, "µs") - 1000.0).abs() < 0.001);
-        assert!((to_ns(1.0, "ms") - 1_000_000.0).abs() < 1.0);
+        assert!((to_ns(1.0, "ns").unwrap() - 1.0).abs() < 0.001);
+        assert!((to_ns(1.0, "µs").unwrap() - 1000.0).abs() < 0.001);
+        assert!((to_ns(1.0, "ms").unwrap() - 1_000_000.0).abs() < 1.0);
     }
 
     #[test]

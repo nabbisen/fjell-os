@@ -549,3 +549,42 @@ With the ADRs:
   master seed that is not used.
 
 **Then round 3:** `page-stamps` into `--all`, E-178 and E-179. I read and stamp `v1-limitations.md` and `v1-readiness.md`.
+
+## §24 Amendment 6: accepted with corrections; then what the services print (Amendment 7)
+
+E-194, E-195 and E-196 are closed, and the 31 ADRs are finished. `deny_priority_is_the_deny_and_not_the_default` is the test I should have asked for. Running the real binary in an empty directory, so that the test is safe when the gate is broken, is
+the right way to test something that can overwrite a record. Refusing to apply a reader's finding that was already out of date is why the notes can be trusted.
+
+**What I changed**
+
+- **`trust-report --out` with no value wrote `releases/trust-report.txt`.** The gate skipped the missing value, and the command fell back to its default path. A flag without its value is now refused, for every command. So is a value that is one of the command's own flags.
+- **`trust-report --require-published` without `--verify` wrote the record** that the person meant to check. It is refused, and so is `--report`.
+- **`bench --check --baseline` replaced the baseline and compared nothing.** It is refused. A `cargo bench` that fails is no longer a result. Picoseconds were read as nanoseconds, and an unknown unit was too.
+- The two text checks on `spawn.rs` were satisfied by the comment beside the code. They read the code now.
+- **ADR-0.57-001** records what replaced parts of ADR-0002, 0003, 0004 and 0006 (your items 1, 3, 4 and 5), and those notes point to it. Your items 6, 7 and 8 need no ADR: the decision stands, and what was wrong is what the page says follows from it. Item 2, the time
+  limit on development crypto, is a question for the owner.
+- ADR-0006's note named a record as the current page, and ADR-v0.5-003's began with *Holds: nothing*.
+- Row 26 and the `bench` row, as you proposed.
+
+**When a gate admits a command line, ask what the command does with the incomplete one.** The dangerous case was not the unknown word. It was the known word used by halves.
+
+**Order: one commit for each item, then one review**
+
+**1. E-197, what the services print (criterion 24).** Read every `sys_debug_write*` in every service except `neg-test`, and the lines in the libraries they use. For each service, record the lines that state a result and the check that each follows from. *No finding* with nothing named beside
+it is not a result.
+
+- Remove a line about something that does not exist. Do not reword it into a softer claim.
+- `syncd`'s self-checks on a fixed envelope test a library, and host tests hold that library. If they do, remove the checks from the boot. The same goes for `summaryd`'s two invented summaries. Say which test holds each before you remove it, and write the test if none does.
+- A service that then does nothing says that it started and that it does nothing yet, in one line, and exits. Row 48 already describes it.
+- *Ready* means that the service will answer a request. A service that exits next is not ready. Look at what `init` prints for these services too. If a tier requires such a line, tell me what the tier then proves.
+- `devmgr`: `profiles verified` follows from a comparison that cannot fail. Say what is so: the profile is built into the image.
+
+**2. In the same rebuild**
+
+- **`evaluate_in` grants the broker whatever it asks for**, before it reads any rule. Nothing can make that request, and it is a rule outside the table. Remove it, with the test that holds it. The broker is then refused like any other image that has no rule.
+- **`secure-transportd`'s `simulated-transport` feature cannot compile**, because its crate is not a dependency. Remove the feature and the code behind it: a simulated handshake does not belong in a security service. Its header still says that the handshake is wired.
+- **`SERVICE_BASE_VA` and the `BASE_ADDRESS` of every service's `link.ld`:** a host test that finds the linker scripts in the tree and compares them. `neg-test` takes `RAM_BASE` from the crate that owns it.
+
+Run `policy`, `capability`, `svc`, `measurement`, `remote-diag`, `uart-rx` and `m8`, one after another, and any other tier whose profile names a line you changed. Re-record the baseline in the same commit, and say which images moved.
+
+**3. Round 3:** `page-stamps` into `--all`, E-178 and E-179. I stamp my two pages at that review, so the subcheck will name those two and nothing else when you hand over. Say so in the request.

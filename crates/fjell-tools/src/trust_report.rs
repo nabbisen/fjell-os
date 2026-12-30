@@ -33,6 +33,12 @@ pub fn cmd_trust_report(args: &[String]) -> ExitCode {
     if args.iter().any(|a| a == "--verify") {
         return cmd_verify(args);
     }
+    if let Some(f) = only_with_verify(args) {
+        eprintln!(
+            "[trust-report] `{f}` belongs to `--verify`, and `--verify` was not given; nothing was written"
+        );
+        return ExitCode::from(2);
+    }
     let dry_run = args.iter().any(|a| a == "--dry-run");
     let out_path = args
         .windows(2)
@@ -67,6 +73,14 @@ pub fn cmd_trust_report(args: &[String]) -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// The flag that only a `--verify` reads, if one was given. Asked only when `--verify` was not: a person who forgot that word meant to
+/// check the committed record, and writing it instead is the one thing they did not ask for (E-196).
+fn only_with_verify(args: &[String]) -> Option<&str> {
+    args.iter()
+        .map(String::as_str)
+        .find(|a| matches!(*a, "--report" | "--require-published"))
 }
 
 /// `cargo xtask trust-report --verify [--report <file>] [--require-published]` (RFC-0.56-002 acceptance 5): read the committed report against
@@ -1019,6 +1033,20 @@ fn report_timestamp() -> String {
         "{:04}-{:02}-{:02} {:02}:{:02}:{:02} UTC",
         year, month, day, hh, mm, ss
     )
+}
+
+#[cfg(test)]
+mod verify_flags_tests {
+    use super::*;
+
+    #[test]
+    fn a_verify_flag_without_verify_is_refused_and_writes_nothing() {
+        let v = |w: &[&str]| w.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        for line in [v(&["--require-published"]), v(&["--report", "x"])] {
+            assert!(only_with_verify(&line).is_some(), "{line:?}");
+        }
+        assert_eq!(only_with_verify(&v(&["--dry-run", "--out", "x"])), None);
+    }
 }
 
 #[cfg(test)]
