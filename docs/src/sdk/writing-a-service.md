@@ -46,7 +46,7 @@ Rules learned from real page-fault debugging and from the IPC ABI:
 - **A receive that failed is not a message.** `Listener::recv` returns `None`: no
   label, no words, no sender. It has said so on the console, once, with the
   error, and yielded; answer nobody and ask again. A client waiting for one
-  answer uses `receive::answer`, where `None` means there was no answer.
+  answer uses `fjell_sdk::service::answer`, where `None` means there was no answer.
 - **A message carries what was sent and nothing else.** A label is a `u16` and
   a *name*: `sys_ipc_reply(label)`, `sys_ipc_send(ep, label)`, `sys_ipc_call(ep, label)`
   and the rest take and return one, and add the word count themselves. A value

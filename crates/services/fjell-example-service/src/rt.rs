@@ -1,4 +1,4 @@
-//! Bare-metal runtime for fjell-example-service (the same as every service's: `_start` sets the stack and jumps to `service_main`).
+//! Bare-metal runtime (the same as every service's: `_start` sets the stack and jumps to `service_main`).
 use core::arch::global_asm;
 global_asm!(
     ".section .text.init",

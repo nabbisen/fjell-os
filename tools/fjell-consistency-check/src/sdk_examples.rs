@@ -3,18 +3,18 @@
 //! Four of the cookbook's seven recipes could not compile, and one manifest was refused by the tool the page named; all had been published as
 //! *verified*. A block of Rust typed into a page is checked by nobody. The rule that closes it is about where the example lives:
 //!
-//! * a ```` ```rust ```` or ```` ```toml ```` block in a page of `docs/src/sdk/` **holds nothing but one `{{#include <file>}}` line** (an anchor,
+//! * a fenced block in a page of `docs/src/sdk/`, unless its fence says `bash`, `sh` or `text`, **holds nothing but one `{{#include <file>}}` line** (an anchor,
 //!   `{{#include <file>:<name>}}`, is allowed, and the file must carry that anchor). A block with anything else in it is code typed into the
 //!   page, and it is RED, naming the page and the line;
 //! * the file it includes **exists**, and is one of three kinds, each of which a gate already runs:
-//!   - a Rust file or `Cargo.toml` of a crate under `crates/services/<crate>/` -- built for RISC-V by `cargo xtask sdk-examples`
+//!   - the `src/main.rs` or `Cargo.toml` of a crate under `crates/services/<crate>/` -- built for RISC-V by `cargo xtask sdk-examples`
 //!     ([`service_crates`] is the list it builds: the crates the pages include, so there is no second list to fall out of step);
 //!   - a Rust file under `examples/` that **a test under `crates/*/tests/` names** (`#[path = "..."]`), so the host test build compiles it;
 //!   - a TOML file under `examples/`, which a host test in `fjell-tools` lints, every one of them, with the command the pages tell a reader to run.
 //!
 //! **What it does not do, and its PASS line says so:** it does not compile anything, and it does not judge that an included example says what
-//! the page around it says. It closes the way an unchecked example got onto a page: by being typed there. A fence of another language
-//! (`bash`, `text`, none) is not read: a shell line is checked by `xtask-commands`, and prose is the reader's.
+//! the page around it says. It closes the way an unchecked example got onto a page: by being typed there. A `bash` or `text` fence is not read (a
+//! shell line is checked by `xtask-commands`), so code that a page calls text, and code indented without a fence, are the reader's to see.
 
 /// The pages this reads: every `.md` under this directory.
 pub const PAGES_DIR: &str = "docs/src/sdk";
@@ -22,13 +22,13 @@ pub const PAGES_DIR: &str = "docs/src/sdk";
 /// The name `consistency-check` runs it by.
 pub const NAME: &str = "sdk-examples";
 
-/// A fenced block of a language this check reads.
+/// A fenced block that is not one of [`TYPED`].
 #[derive(Debug, PartialEq, Eq)]
 pub struct Block {
     pub page: String,
     /// The line of the opening fence, from 1.
     pub line: usize,
-    /// `rust` or `toml`.
+    /// `rust`, `toml`, ...; empty when the fence names none.
     pub lang: String,
     /// The block's body with blank lines removed, each line trimmed.
     pub body: Vec<String>,
@@ -52,30 +52,59 @@ fn lang_of(info: &str) -> String {
         .to_ascii_lowercase()
 }
 
+/// The languages a page may type out: commands, which `xtask-commands` reads, and plain text. **Every other block is watched, one with no language
+/// included**: a list of the languages to watch lets through whatever it does not name, and a reader copies a bare block as readily as a tagged one.
+const TYPED: &[&str] = &["bash", "sh", "text"];
+
 /// Is `lang` one this check reads.
 fn watched(lang: &str) -> bool {
-    matches!(lang, "rust" | "rs" | "toml")
+    !TYPED.contains(&lang)
+}
+
+/// `raw` without the quote and list markers that may stand before a fence (`> `, `- `).
+fn unquoted(raw: &str) -> &str {
+    let mut t = raw.trim_start();
+    while let Some(r) = t.strip_prefix('>').or_else(|| t.strip_prefix("- ")) {
+        t = r.trim_start();
+    }
+    t
+}
+
+/// How many of `c` start `t`, if they are enough for a fence (three or more).
+fn fence_of(t: &str, c: char) -> usize {
+    let n = t.chars().take_while(|&x| x == c).count();
+    if n >= 3 { n } else { 0 }
+}
+
+/// Does `text` have a line that is the marker `word: name`, whole (`serv` is not `serve`).
+fn has_marker(text: &str, word: &str, name: &str) -> bool {
+    let want = format!("{word}: {name}");
+    text.lines().any(|l| {
+        l.trim()
+            .trim_start_matches(|c: char| c == '/' || c == '#' || c.is_whitespace())
+            == want
+    })
 }
 
 /// Every fenced block of a watched language in `text`.
 pub fn blocks(page: &str, text: &str) -> Vec<Block> {
     let mut out = Vec::new();
-    let mut open: Option<(usize, String, Vec<String>, String)> = None;
+    let mut open: Option<(usize, String, Vec<String>, (char, usize))> = None;
     for (i, raw) in text.lines().enumerate() {
-        let t = raw.trim_start();
-        // A fence is three or more backticks (or tildes); the closing one is at least as long and has no info string.
-        let fence_len = t.chars().take_while(|&c| c == '`').count();
-        let fence_len = if fence_len >= 3 { fence_len } else { 0 };
+        let t = unquoted(raw);
+        // A fence is three or more backticks or tildes; the closing one is of the same character, at least as long, and has no info string.
         match &mut open {
             None => {
-                if fence_len >= 3 {
-                    let marker = "`".repeat(fence_len);
-                    let lang = lang_of(&t[fence_len..]);
-                    open = Some((i + 1, lang, Vec::new(), marker));
+                let c = if t.starts_with('~') { '~' } else { '`' };
+                let n = fence_of(t, c);
+                // An info string with a backtick in it is inline code, not a fence.
+                if n > 0 && (c == '~' || !t[n..].contains('`')) {
+                    open = Some((i + 1, lang_of(&t[n..]), Vec::new(), (c, n)));
                 }
             }
-            Some((_, _, body, marker)) => {
-                if fence_len >= marker.len() && t[fence_len..].trim().is_empty() {
+            Some((_, _, body, (c, len))) => {
+                let n = fence_of(t, *c);
+                if n >= *len && t[n..].trim().is_empty() {
                     let (line, lang, body, _) = open.take().expect("open");
                     if watched(&lang) {
                         out.push(Block {
@@ -215,8 +244,11 @@ pub fn judge(pages: &[(String, String)], tree: &dyn Tree) -> Verdict {
     for b in &loose {
         failures.push(format!(
             "{}:{}: a ```{} block holds code typed into the page. An example here is a file the build compiles, included with one \
-             `{{{{#include <file>}}}}` line (RFC-0.57-002 Amendment 3 A1)",
-            b.page, b.line, b.lang
+             `{{{{#include <file>}}}}` line (RFC-0.57-002 Amendment 3 A1); a command or plain text says so in its fence ({})",
+            b.page,
+            b.line,
+            b.lang,
+            TYPED.join(", ")
         ));
     }
     let tests = tree.test_sources();
@@ -227,7 +259,7 @@ pub fn judge(pages: &[(String, String)], tree: &dyn Tree) -> Verdict {
             continue;
         };
         if let Some(a) = &inc.anchor {
-            if !text.contains(&format!("ANCHOR: {a}")) {
+            if !has_marker(&text, "ANCHOR", a) || !has_marker(&text, "ANCHOR_END", a) {
                 failures.push(format!(
                     "{at}: includes {} at anchor `{a}`, which the file does not have",
                     inc.path
@@ -236,16 +268,25 @@ pub fn judge(pages: &[(String, String)], tree: &dyn Tree) -> Verdict {
         }
         let is_rs = inc.path.ends_with(".rs");
         let is_toml = inc.path.ends_with(".toml");
-        let in_service = inc.path.starts_with("crates/services/")
-            && inc.path.splitn(4, '/').count() >= 4
-            && (is_rs || inc.path.ends_with("/Cargo.toml"));
+        // `src/main.rs` and no other source: a file that `main.rs` does not name is in the directory and is compiled by nothing.
+        let in_service = inc
+            .path
+            .strip_prefix("crates/services/")
+            .and_then(|r| r.split_once('/'))
+            .is_some_and(|(_, file)| matches!(file, "src/main.rs" | "Cargo.toml"));
         let in_examples_rs = inc.path.starts_with("examples/") && is_rs;
         let in_examples_toml = inc.path.starts_with("examples/") && is_toml;
         if in_service || in_examples_toml {
             continue;
         }
         if in_examples_rs {
-            if !tests.iter().any(|(_, t)| t.contains(inc.path.as_str())) {
+            // The attribute, and not a mention: a comment that names the file compiles nothing.
+            let compiled = |t: &str| {
+                t.lines().any(|l| {
+                    l.trim_start().starts_with("#[path") && l.contains(&format!("/{}\"]", inc.path))
+                })
+            };
+            if !tests.iter().any(|(_, t)| compiled(t)) {
                 failures.push(format!(
                     "{at}: includes {}, which no test under crates/*/tests/ names, so no host build compiles it",
                     inc.path
@@ -254,7 +295,7 @@ pub fn judge(pages: &[(String, String)], tree: &dyn Tree) -> Verdict {
             continue;
         }
         failures.push(format!(
-            "{at}: includes {}, which is not a file any gate compiles or lints: it must be a Rust file or Cargo.toml under \
+            "{at}: includes {}, which is not a file any gate compiles or lints: it must be the src/main.rs or Cargo.toml of \
              crates/services/<crate>/, a Rust file under examples/ that a test names, or a TOML file under examples/",
             inc.path
         ));
@@ -420,10 +461,57 @@ mod tests {
     }
 
     #[test]
-    fn a_fence_of_another_language_is_not_read() {
-        let text = "```bash\ncargo xtask build\n```\n\n```\nplain\n```\n\n```text\nx\n```\n\n```rust\n{{#include ../../../examples/sdk/recipes.rs}}\n```\n";
+    fn a_command_and_plain_text_are_not_read() {
+        let text = "```bash\ncargo xtask build\n```\n\n```text\nx\n```\n\n```rust\n{{#include ../../../examples/sdk/recipes.rs}}\n```\n";
         let v = judge(&page(text), &tree());
         assert_eq!(v.failures, Vec::<String>::new());
+    }
+
+    /// Each of these passed on the tree at the review of Amendment 3.
+    #[test]
+    fn no_other_fence_hides_a_typed_block() {
+        for text in [
+            "~~~rust\nlet x = 1;\n~~~\n",
+            "```\nlet x = 1;\n```\n",
+            "```c\nint x;\n```\n",
+            "> ```rust\n> let x = 1;\n> ```\n",
+            "- ```rust\n  let x = 1;\n  ```\n",
+        ] {
+            let v = judge(&page(text), &tree());
+            assert!(
+                v.failures.iter().any(|f| f.contains("typed into the page")),
+                "{text}: {:?}",
+                v.failures
+            );
+        }
+        // Control: inline code with three backticks opens nothing.
+        assert!(blocks("p.md", "```x``` is inline\nprose\n").is_empty());
+    }
+
+    #[test]
+    fn a_comment_that_names_an_example_does_not_compile_it() {
+        let mut t = tree();
+        t.tests.push((
+            "crates/a/tests/b.rs".into(),
+            "// ../../../examples/sdk/orphan.rs\n".into(),
+        ));
+        let v = judge(
+            &page("```rust\n{{#include ../../../examples/sdk/orphan.rs}}\n```\n"),
+            &t,
+        );
+        assert_eq!(v.failures.len(), 1, "{:?}", v.failures);
+    }
+
+    #[test]
+    fn a_service_file_that_is_not_main_is_refused() {
+        let mut t = tree();
+        let path = "crates/services/fjell-example-service/src/orphan.rs";
+        t.files.insert(path.into(), "fn broken( {".into());
+        let v = judge(
+            &page(&format!("```rust\n{{{{#include ../../../{path}}}}}\n```\n")),
+            &t,
+        );
+        assert_eq!(v.failures.len(), 1, "{:?}", v.failures);
     }
 
     #[test]
@@ -439,9 +527,18 @@ mod tests {
 
     #[test]
     fn a_missing_anchor_is_refused() {
-        let text = "```rust\n{{#include ../../../crates/services/fjell-example-service/src/main.rs:nope}}\n```\n";
-        let v = judge(&page(text), &tree());
-        assert!(v.failures[0].contains("anchor `nope`"), "{:?}", v.failures);
+        // `serv` is the beginning of an anchor that exists.
+        for a in ["nope", "serv"] {
+            let text = format!(
+                "```rust\n{{{{#include ../../../crates/services/fjell-example-service/src/main.rs:{a}}}}}\n```\n"
+            );
+            let v = judge(&page(&text), &tree());
+            assert!(
+                v.failures[0].contains(&format!("anchor `{a}`")),
+                "{:?}",
+                v.failures
+            );
+        }
     }
 
     #[test]

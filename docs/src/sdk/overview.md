@@ -2,9 +2,11 @@
 
 **Read against the tree at:** 0.57
 
-`fjell-sdk` is the curated surface for service authors. It re-exports capability, IPC, syscall, and semantic intent APIs, and marks each re-export with a stability tier (`fjell_sdk::tier`; the markers are documentation, and nothing reads them). `cargo xtask abi-snapshot --verify` holds the items this crate *defines*, and the public items of `fjell-syscall`, `fjell-cap`, `fjell-abi`, `fjell-service-api`, `fjell-semantic-v1` and `fjell-audit-format` each in its own crate (not those of `fjell-ipc` or `fjell-semantic-format`, which the SDK also re-exports); **it does not see which of them `fjell-sdk` re-exports**, so a re-export removed from the SDK is not refused by it).
+`fjell-sdk` is the curated surface for service authors. It re-exports capability, IPC, syscall, and semantic intent APIs, and marks each re-export with a stability tier (`fjell_sdk::tier`). The markers are documentation, and nothing reads them.
 
-A service depends on it as its one Fjell crate; this is the dependency table of the example service's `Cargo.toml`, with the path for a crate in `crates/services/<name>`:
+**A re-export that is removed from the SDK is not refused by any gate today**, unless the example service or a recipe uses it. `cargo xtask abi-snapshot --verify` holds the items that a crate defines, and does not see which of them the SDK offers (E-190).
+
+A service depends on it as its one Fjell crate. This is the example service's `Cargo.toml`; the path is the one for a crate in `crates/services/<name>`:
 
 ```toml
 {{#include ../../../crates/services/fjell-example-service/Cargo.toml}}

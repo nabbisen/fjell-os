@@ -12419,6 +12419,17 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Corrected by RFC-0.57-002:** both crates left `default-members`, and `a_plain_cargo_build_builds_for_the_host` in `fjell-tools` refuses either kind.
 - **Status:** **CLOSED 2026-12-30**, tracked **RFC-0.57-002**.
 
+## E-190 — the ABI snapshot does not see what a crate re-exports, and the SDK is made of re-exports
+
+- **RFC:** none
+- **Filed:** 2026-12-30, by the architect, from the dev team's finding (F2) in RFC-0.57-002 Amendment 3.
+- **Claim:** `fjell-sdk`'s documentation and `sdk/overview.md` said that the ABI snapshot gate refuses a removed or changed export of the SDK, whatever its tier.
+- **Tree:** `fjell-abi-snapshot` records the items a crate defines. It reads no `pub use`. A re-export removed from `fjell-sdk` leaves the gate at PASS, with no item removed.
+- **Consequence:** the one crate that exists to be a stable surface for service authors is the one whose surface nothing holds.
+- **Corrected so far:** both texts say what the gate does. The example service holds the few re-exports that it uses.
+- **To close:** the snapshot records each re-export of a crate it covers, and removing or renaming one is refused by name.
+- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12650,3 +12661,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-187 **`init` said the capability broker was enforcing without reading its answer** — the line was printed after any call, and no profile required it | RFC-0.57-008 | CLOSED |
 | E-188 **a receive that failed was read as a message, or was not said** — eight services made up a message with label `0`, one a sender that is `init`; others were deaf in silence | RFC-0.57-008 | CLOSED |
 | E-189 **`cargo check` and `cargo build` failed in a clean clone** — two crates in `default-members` that a plain host build cannot build | RFC-0.57-002 | CLOSED |
+| E-190 **the ABI snapshot does not see what a crate re-exports, and the SDK is made of re-exports** — one removed from `fjell-sdk` is refused by nothing | RFC-0.57-002 | OPEN |

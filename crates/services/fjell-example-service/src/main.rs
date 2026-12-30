@@ -21,11 +21,12 @@ const EP_SLOT: u32 = 0;
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
 #[unsafe(no_mangle)]
 pub extern "C" fn service_main() -> ! {
-    sys_debug_writeln("example: starting");
+    sys_debug_writeln(concat!(env!("CARGO_PKG_NAME"), ": starting"));
     // Tell service-manager that this service is ready.
     let _ = sys_ipc_send(SERVICE_READY_SEND_SLOT, tags::SERVICE_READY);
     // ANCHOR: serve
-    let mut rx = Listener::new("example");
+    // The name its console lines carry: the crate's own, so a copy never speaks as the original.
+    let mut rx = Listener::new(env!("CARGO_PKG_NAME"));
     loop {
         // `None`: the receive failed. There is no message and nobody to answer;
         // the listener has said so on the console, once, and yielded.

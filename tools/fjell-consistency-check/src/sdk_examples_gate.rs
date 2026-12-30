@@ -17,9 +17,9 @@ pub fn check() -> ExitCode {
     let v = judge(&pages, &FsTree(root));
     if v.failures.is_empty() {
         println!(
-            "{NAME}: PASS ({} pages under {PAGES_DIR}, {} Rust or TOML blocks, each one `{{{{#include}}}}` of a file that exists and that a gate \
-             compiles or lints. NOT covered: that the file says what the page around it says, and any example written in a fence of another \
-             language; the compile or lint itself is `cargo xtask sdk-examples`, the host test build and `fjell-tools`' manifest test)",
+            "{NAME}: PASS ({} pages under {PAGES_DIR}, {} example blocks, each one `{{{{#include}}}}` of a file that exists and that a gate \
+             compiles or lints. NOT covered: that the file says what the page around it says, and any example a page calls `bash` or `text`, or indents without a \
+             fence; the compile or lint itself is `cargo xtask sdk-examples`, the host test build and `fjell-tools`' manifest test)",
             pages.len(),
             v.blocks
         );

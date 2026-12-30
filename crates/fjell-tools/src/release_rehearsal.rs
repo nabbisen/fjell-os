@@ -33,7 +33,7 @@ pub(crate) const COVERS: &[Cover] = &[
     },
     Cover {
         criterion: 4,
-        // Gate 15 runs `cargo xtask test-all --no-qemu` itself -- all six host tiers (`test_all::FIXED_TIER_IDS`). Until 0.51 the runner ran
+        // Gate 15 runs `cargo xtask test-all --no-qemu` itself -- every host tier (`test_all::FIXED_TIER_IDS`). Until 0.51 the runner ran
         // three of them through Gates 1-3 and the cycle text said "in full": counting the tiers against the gates showed it did not, and the
         // architect ruled the gap closed rather than stated. Gates 1-3 stay (they are the v1 tag gates and cost a double run of three tiers).
         partly: None,
@@ -377,7 +377,7 @@ pub fn cmd_release_rehearsal(_args: &[String]) -> ExitCode {
         (ok, format!("`cd docs && mdbook build` ({})", version.trim()))
     }));
 
-    // Gate 15 — exit criterion 4 in full: the six host tiers, exactly as the cycle document names the command. The exit status is the verdict.
+    // Gate 15 — exit criterion 4 in full: every host tier, exactly as the cycle document names the command. The exit status is the verdict.
     // (A double run of the host-lib, unsafe-audit and mmio-audit tiers that Gates 1-3 also run: accepted, because the alternative was a
     // criterion the runner printed as covered while it ran three of six tiers.)
     gates.push(run_gate("15", "Host tiers (test-all --no-qemu)", || {

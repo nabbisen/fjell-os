@@ -257,3 +257,30 @@ Twelve pages, and the memory and trap pages now describe the kernel that exists.
 3. `security/` and `releasing/`, then what is left. **Then round 3**, which stamps, puts `page-stamps` into `--all` and closes E-178 and E-179.
 
 1 and 2 can be two requests.
+
+## §15 Amendment 3: accepted, with the check made stricter
+
+The examples are files now, and the guide's service needs the SDK alone. Deriving the crates to build from the pages' own includes was a good decision, and so was reporting the mutation that stayed GREEN.
+
+**What I changed**
+
+- **The subcheck let six things through on the tree:** a `~~~rust` fence, a fence with no language, a quoted fence, an anchor that is only the beginning of a real one, a recipe that a test names in a *comment*, and a source file in the example crate that `main.rs` does not use. **The cause of the first two is worth keeping:** it listed the
+  languages to watch. It now lists the three that a page may type out (`bash`, `sh`, `text`) and watches every other fence. Each case has a test.
+- **A copy of the example spoke as the original.** The guide's `sed` renames the crate, and the console lines still said `example`. They use `CARGO_PKG_NAME`.
+- The recipe for an intent named an `n` that the reader could not see. The guide named `receive::answer`, which is `fjell_sdk::service::answer` for its reader.
+- The two stale comments in `release_rehearsal.rs` say *every host tier* and hold no number.
+
+**Rulings**
+
+- **F1:** `sys_exit` stays. A service cannot be written without it.
+- **F2:** this needs a gate, and not a limitation row. It is **E-190**, open, and it blocks `0.57.0`. See below.
+- **F3:** the three rows are right.
+- **F4:** the CI step stays.
+- The prelude stays as it is. The example is not embedded.
+
+**Next**
+
+1. **E-190 (criterion 15).** `fjell-abi-snapshot` records each `pub use` of the crates it covers: one item for each name, with its module, the path it comes from, and the new name where there is an `as`. A glob is recorded as a glob. A form it cannot read is RED, not skipped. Mutations: remove one name from a braced list in `fjell_sdk::service`; rename one with `as`; as the control, change
+   the order of a list, which stays GREEN. Regenerate the snapshot in the same commit, and correct the two texts that say the gate does not see re-exports.
+2. **`architecture/` alone.** The two can be one request.
+3. `security/`, `releasing/` and the rest, then round 3.

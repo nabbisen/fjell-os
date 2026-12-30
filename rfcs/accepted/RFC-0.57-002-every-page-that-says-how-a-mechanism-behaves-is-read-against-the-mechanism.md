@@ -212,3 +212,7 @@ It re-exports them as *Provisional*, and the examples are written against `fjell
 13. A Rust or manifest block in `docs/src/sdk/` that is not an include is RED, naming the page and the line. An included file that does not compile, or a manifest that the lint
     refuses, turns a tier RED.
 14. The guide's service compiles for RISC-V with `fjell-sdk` as its only Fjell dependency.
+
+**Added at the review, 2026-12-30:** the snapshot gate does not see a re-export, so nothing held the SDK's surface (**E-190**).
+
+15. Removing or renaming a re-export of `fjell-sdk` makes `abi-snapshot --verify` RED, naming the module and the item.
