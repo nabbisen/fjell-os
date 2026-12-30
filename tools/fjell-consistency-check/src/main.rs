@@ -92,7 +92,7 @@ mod evidence;
 mod handoff_status;
 mod landing_page_gate; // 0.48 small item A (E-130): the subcheck's file-reading half (logic is in the lib)
 mod object_zero; // RFC-0.41-002 R5: nothing may receive on endpoint object 0
-mod page_stamps_gate; // RFC-0.57-002 D5: not registered until the pages have been read
+mod page_stamps_gate; // RFC-0.57-002 D5: every page has a verdict, every claim-bearing page a stamp
 mod procedure_exercised; // RFC-0.56-004: the checklist's table of what each step has been exercised at, and what each row cites resolves
 mod process_by_name_gate; // RFC-0.57-009 D5/A5: the subcheck's file-reading half (logic is in the lib)
 mod qemu_records_gate; // E-135: the subcheck's file-reading half (logic is in the lib)
@@ -130,10 +130,6 @@ fn main() -> ExitCode {
     // noticing. `ALL_SUBCHECKS` is now the single list all three derive from.
     if let Some((name, check)) = ALL_SUBCHECKS.iter().find(|(n, _)| *n == sub) {
         return run_named(name, *check);
-    }
-    // RFC-0.57-002 D5: runnable by name, **not in `--all`** (see `page_stamps_gate`'s doc). Round 3 moves it into `ALL_SUBCHECKS`.
-    if sub == page_stamps_gate::NAME {
-        return run_named(sub, page_stamps_gate::check);
     }
     let names: Vec<&str> = ALL_SUBCHECKS.iter().map(|(n, _)| *n).collect();
     eprintln!("Usage: fjell-consistency-check <{}|--all>", names.join("|"));
@@ -221,6 +217,8 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     ("process-by-name", process_by_name_gate::check),
     // RFC-0.57-002 Amendment 3 A1: a Rust or TOML block in docs/src/sdk/ is one include of a file that a gate compiles or lints.
     ("sdk-examples", sdk_examples_gate::check),
+    // RFC-0.57-002 D5 (round 3): every page has a verdict, and every claim-bearing page the stamp that says it was read against the tree.
+    ("page-stamps", page_stamps_gate::check),
 ];
 
 #[cfg(test)]

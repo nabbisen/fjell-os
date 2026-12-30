@@ -1,10 +1,10 @@
 //! RFC-0.57-002 D5: the `page-stamps` subcheck's file-reading and printing half. The judgement is
 //! `fjell_consistency_check::page_stamps::evaluate`, in the library, where its tests are.
 //!
-//! **Not in `ALL_SUBCHECKS` yet, and why.** At the end of round 1 of RFC-0.57-002 no page has been read, so no claim-bearing page carries a
-//! stamp and the check is red for every one of them -- correctly. Registering it would put `--all` (and Gate 12) red; stamping the pages to
-//! make it green would be the failure it exists to expose. It is runnable by name and moves into `ALL_SUBCHECKS` with round 3, when the
-//! pages have been read.
+//! **In `ALL_SUBCHECKS` since round 3** (it was runnable by name only until the pages had been read: registered earlier it would have put `--all` and Gate 12
+//! red for every page, correctly, and stamping them to make it green would have been the failure it exists to expose). The pages were read in rounds 1 and 2
+//! and stamped as each was; the two the architect reads whole himself (`releasing/v1-limitations.md`, `releasing/v1-readiness.md`) are stamped at his review,
+//! and until then this subcheck names those two and nothing else.
 
 use fjell_consistency_check::page_stamps::{VERDICT_LIST, evaluate};
 use fjell_consistency_check::release_records::{is_bare_tag, version_key};
