@@ -52,6 +52,7 @@ mod callsite_audit;
 mod cargo_metadata; // RFC-0.29-001: derived bare-metal crate set for test-all/CI
 mod chain_head;
 mod changelog_retire; // RFC-0.57-004 (A3): `changelog retire`, the one way a CHANGELOG section leaves the file
+mod cli; // RFC-0.57-002 Amendment 6, E-196: the one place that decides which arguments a command may be given
 mod dev; // RFC v0.9-005 developer workflow
 mod dev_modes;
 mod disk_explain; // RFC-0.55-002 item B: a node's image, read and not touched
@@ -84,6 +85,18 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // RFC-0.57-002 Amendment 6 (E-196): which arguments a command may be given is decided here, once, before the dispatch does any work.
+    match cli::admit(&args, USAGE) {
+        cli::Admission::Run => {}
+        cli::Admission::Help(text) => {
+            println!("{text}");
+            return ExitCode::SUCCESS;
+        }
+        cli::Admission::Refuse(message) => {
+            eprintln!("fjell-tools: {message}");
+            return ExitCode::from(2);
+        }
+    }
     match args.first().map(String::as_str) {
         Some("build-services") => {
             if qemu::build_services() {
@@ -262,12 +275,16 @@ fn usage() {
     // Quick Start told the reader to run was missing, so the tool denied having the command its
     // documentation had just recommended. That is the same family as E-025/E-125 -- an explicit
     // enumeration drifting from reality -- in the operator-facing surface rather than in a gate.
-    eprintln!(
-        "Usage: cargo xtask <subcommand>
+    eprintln!("{USAGE}");
+}
+
+/// The text of `cargo xtask`'s usage: what `usage()` prints, and what `--help` of a single command is cut from (`cli::admit`).
+const USAGE: &str = "Usage: cargo xtask <subcommand>
 
 Every subcommand this tool dispatches is listed below, and `cargo xtask consistency-check xtask-help`
-holds the list equal to the dispatch: a command that runs is a command you can find here. Most
-subcommands print their own usage, or name the flags they require, when run with no arguments.
+holds the list equal to the dispatch: a command that runs is a command you can find here. Every
+subcommand answers `--help` with its own lines from this list and exits 0, and refuses an argument it does not know with exit 2
+before it does any work (`cargo xtask <subcommand> --help` is always safe to ask).
 
 Build and boot:
   build-services
@@ -315,6 +332,5 @@ Release:
   package-release
   trust-report [--dry-run]       RFC 061 §6 six-section trust report; `--verify [--require-published]` reads the committed report against the run summary it cites (RFC-0.56-002)
   evidence promote ...           promote a QEMU log, or with `--summary` a test-all run's summary.json, into tests/evidence/ (RFC-0.27-004, RFC-0.56-002)
-  provision-dev"
-    );
-}
+  provision-dev
+";
