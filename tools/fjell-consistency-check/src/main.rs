@@ -105,6 +105,7 @@ mod repo_scope; // 0.46 small item B (E-125): no tool answers 'what counts as th
 mod rfc_evidence_gate; // RFC-0.45-003: the subcheck's printing half (logic is in the lib)
 mod rfc_policy_gate; // RFC-0.47-002: the subcheck's file-reading half (logic is in the lib)
 mod rfc_status_folder;
+mod sdk_examples_gate; // RFC-0.57-002 Amendment 3 A1: the subcheck's file-reading half (logic is in the lib)
 mod security_advisories;
 mod service_table_gate; // RFC-0.50-002 D5: the subcheck's file-reading half (logic is in the lib)
 mod ships_in_gate; // RFC-0.55-004 (E-163): the subcheck's file-reading half (logic is in the lib)
@@ -222,6 +223,8 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     ("xtask-commands", xtask_commands_gate::check),
     // RFC-0.57-009 D5/A5: nothing under crates/, tools/, scripts/, xtask/ or .github/ finds a process by name or stops one it did not start.
     ("process-by-name", process_by_name_gate::check),
+    // RFC-0.57-002 Amendment 3 A1: a Rust or TOML block in docs/src/sdk/ is one include of a file that a gate compiles or lints.
+    ("sdk-examples", sdk_examples_gate::check),
 ];
 
 #[cfg(test)]

@@ -1,0 +1,16 @@
+# Required fields
+service     = "my-service"
+# Must not exceed SDK_API_REV; the lint refuses a larger one.
+sdk_api_rev = 1
+
+# Capability kinds you will hold
+caps   = ["Endpoint", "AuditDrain", "PersistentStore"]
+
+# Rights, the union over all the caps
+rights = ["SEND", "RECV", "AUDIT_DRAIN", "READ", "WRITE"]
+
+# IPC tags you will send or receive
+ipc_tags = ["v0_7::IPC_SYNC_IMPORT", "tags::SERVICE_READY"]
+
+# Semantic catalog tags you will emit (must exist in catalog v1)
+intents = [0x0101, 0x0102]

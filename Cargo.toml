@@ -19,6 +19,7 @@ members = [
     "crates/fjell-service-api",
     "crates/services/fjell-init",
     "crates/services/fjell-recoveryd",
+    "crates/services/fjell-example-service",
     "crates/services/fjell-syncd",
     "crates/services/fjell-summaryd",
     "crates/services/fjell-attestd",

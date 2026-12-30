@@ -19,5 +19,9 @@ fjell-semantic-format = { path = "../formats/fjell-semantic-format" }
 fjell-semantic-v1     = { path = "../fjell-semantic-v1" }
 fjell-audit-format    = { path = "../formats/fjell-audit-format" }
 
+[dev-dependencies]
+# The cookbook's host-side recipe (`tests/cookbook.rs`): the toolkit is host code, and nothing in this crate's own surface uses it.
+fjell-semantic-toolkit = { path = "../fjell-semantic-toolkit" }
+
 [features]
 default = []

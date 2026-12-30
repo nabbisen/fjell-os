@@ -164,6 +164,10 @@ jobs:
             -p fjell-svc-presentation-liar \
             --target riscv64gc-unknown-none-elf \
             -Z build-std=core,compiler_builtins
+      # RFC-0.57-002 Amendment 3 A1: the service the SDK's guide shows is a file the pages include, built here for RISC-V (not embedded).
+      # The list is the pages', derived; `cargo xtask test-all` runs the same command as tier `01d-sdk-examples`.
+      - name: cargo xtask sdk-examples
+        run: cargo xtask sdk-examples
 
   ci-docs:
     name: docs

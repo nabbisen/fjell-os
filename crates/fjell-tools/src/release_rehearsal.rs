@@ -741,7 +741,7 @@ mod coverage_tests {
 
     /// **Criterion 4 is the whole host tier set, and Gate 15 runs exactly the command the cycle document names for it.** The document's
     /// evidence cell and the gate's argv are two statements of one command, held equal here; and `--no-qemu` skips only the QEMU tiers, so
-    /// what remains is `test_all::FIXED_TIER_IDS` -- the six the 0.50 text over-claimed three of, and `01c-host-check`, the seventh (RFC-0.57-008 F2). Only the runner's *code* is searched (as in
+    /// what remains is `test_all::FIXED_TIER_IDS` -- the six the 0.50 text over-claimed three of, `01c-host-check`, the seventh (RFC-0.57-008 F2), and `01d-sdk-examples`, the eighth (RFC-0.57-002 Amendment 3). Only the runner's *code* is searched (as in
     /// `every_gate_a_cover_names_is_run_by_the_runner`): this module's assertions contain the strings they look for.
     #[test]
     fn criterion_4_is_the_whole_host_tier_set_and_gate_15_runs_the_command_the_document_names() {
@@ -776,8 +776,8 @@ mod coverage_tests {
         );
         assert_eq!(
             crate::test_all::FIXED_TIER_IDS.len(),
-            7,
-            "the seven host tiers: an eighth must be named in the cycle document too"
+            8,
+            "the eight host tiers: a ninth must be named in the cycle document too"
         );
     }
 }

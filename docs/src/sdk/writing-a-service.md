@@ -6,39 +6,23 @@ A Fjell service is a standalone `no_std` Rust binary for
 `riscv64gc-unknown-none-elf`, embedded into the kernel image at build time
 and spawned into its own address space with an explicitly granted CSpace.
 
-## 1. Create the crate from the canonical template
+## 1. Create the crate by copying the example
 
-`fjell-storaged` is the canonical service template. A service lives under
-`crates/services/`: that is where the tools look for the crates that only build for
-the bare-metal target (`cargo xtask host-bin-tests` leaves them out by their path).
-Copy the three files that make an image verbatim:
+`crates/services/fjell-example-service` is a complete service: this page holds no copy of it, it includes the files, and the build
+compiles them (`cargo xtask sdk-examples` builds it for RISC-V, and is a tier of `cargo xtask test-all`). A service lives under
+`crates/services/`: that is where the tools look for the crates that only build for the bare-metal target (`cargo xtask host-bin-tests`
+leaves them out by their path). The example is built and **not embedded**: no image of it is in the kernel, which step 3 does for yours. Copy the crate, and name the copy:
 
 ```bash
-mkdir -p crates/services/fjell-mysvc/src
-cp crates/services/fjell-storaged/link.ld          crates/services/fjell-mysvc/
-cp crates/services/fjell-storaged/build.rs         crates/services/fjell-mysvc/
-cp crates/services/fjell-storaged/src/rt.rs        crates/services/fjell-mysvc/src/
+cp -r crates/services/fjell-example-service crates/services/fjell-mysvc
+sed -i 's/fjell-example-service/fjell-mysvc/' crates/services/fjell-mysvc/Cargo.toml
 ```
 
-and write its `Cargo.toml`, with the dependency paths relative to
-`crates/services/fjell-mysvc`:
+`link.ld`, `build.rs` and `src/rt.rs` make an image and are copied as they are. Its `Cargo.toml`, with the dependency path relative to
+`crates/services/fjell-mysvc`, **names `fjell-sdk` and no other Fjell crate**:
 
 ```toml
-[package]
-name = "fjell-mysvc"
-version.workspace = true
-edition.workspace = true
-authors.workspace = true
-license.workspace = true
-publish = false
-
-[[bin]]
-name = "fjell-mysvc"
-path = "src/main.rs"
-
-[dependencies]
-fjell-syscall     = { path = "../../fjell-syscall" }
-fjell-service-api = { path = "../../fjell-service-api" }
+{{#include ../../../crates/services/fjell-example-service/Cargo.toml}}
 ```
 
 Add `"crates/services/fjell-mysvc"` to the workspace `members` list in the root
@@ -47,48 +31,11 @@ builds for the host, and a service cannot be.
 
 ## 2. The entry point
 
-A service exports `service_main`, which `rt.rs`'s `_start` jumps to (see
-`crates/services/fjell-recoveryd` for a small complete one). `rt.rs` has
-no panic handler in `fjell-storaged`; its `main.rs` does:
+A service exports `service_main`, which `rt.rs`'s `_start` jumps to. This is the example's whole `src/main.rs`; a service takes the receive, the reply
+and the console line from `fjell_sdk::service`:
 
 ```rust
-#![no_std]
-#![no_main]
-
-mod rt;
-
-use fjell_service_api::receive::Listener;
-use fjell_service_api::{ready, tags};
-use fjell_syscall::{sys_debug_writeln, sys_exit, sys_ipc_reply, sys_ipc_send};
-
-#[panic_handler]
-fn panic(_: &core::panic::PanicInfo) -> ! {
-    sys_exit(1)
-}
-
-/// Slot 0 is the endpoint the kernel installs for an image that has one (step 3).
-const EP_SLOT: u32 = 0;
-
-// SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.
-#[unsafe(no_mangle)]
-pub extern "C" fn service_main() -> ! {
-    sys_debug_writeln("mysvc: starting");
-    // ... initialise ...
-    // Signal readiness to service-manager.
-    let _ = sys_ipc_send(ready::SERVICE_READY_SEND_SLOT, tags::SERVICE_READY);
-    let mut rx = Listener::new("mysvc"); // fjell_service_api::receive
-    loop {
-        let Some(msg) = rx.recv(EP_SLOT) else {
-            continue; // the receive failed: there is no message, and nobody to answer
-        };
-        match msg.label {
-            // your labels; `msg.words` are the four words, `msg.sender` the kernel-attested sender
-            _ => {
-                let _ = sys_ipc_reply(tags::REFUSED); // a request this service does not know
-            }
-        }
-    }
-}
+{{#include ../../../crates/services/fjell-example-service/src/main.rs:all}}
 ```
 
 Rules learned from real page-fault debugging and from the IPC ABI:

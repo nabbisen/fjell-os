@@ -689,6 +689,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fjell-example-service"
+version = "0.56.0"
+dependencies = [
+ "fjell-sdk",
+]
+
+[[package]]
 name = "fjell-fdt-header"
 version = "0.56.0"
 
@@ -1005,6 +1012,7 @@ dependencies = [
  "fjell-cap",
  "fjell-ipc",
  "fjell-semantic-format",
+ "fjell-semantic-toolkit",
  "fjell-semantic-v1",
  "fjell-service-api",
  "fjell-syscall",

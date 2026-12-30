@@ -113,6 +113,43 @@ mod lint_tests {
         assert!(lint_text(&nameless).is_err());
         assert!(lint_text("not a manifest").is_err());
     }
+
+    /// RFC-0.57-002 Amendment 3 A1: the pages of `docs/src/sdk/` include their manifests from `examples/`, and **every** TOML file under `examples/`
+    /// is one: each is linted by the command a reader is told to run, so a manifest on a page cannot be one the tool refuses (the cookbook's was).
+    /// The `sdk-examples` subcheck holds the other half: a page may include a TOML file only from there.
+    #[test]
+    fn every_toml_under_examples_passes_the_lint_a_reader_is_told_to_run() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let files =
+            fjell_repo_scope::files_with_extension(&root, fjell_repo_scope::Scope::Working, "toml")
+                .expect("the repository's files");
+        let manifests: Vec<_> = files
+            .iter()
+            .filter(|p| {
+                p.strip_prefix(&root)
+                    .is_ok_and(|r| r.starts_with("examples"))
+            })
+            .collect();
+        assert!(
+            manifests.len() >= 2,
+            "the example manifests were not found: {manifests:?}"
+        );
+        for path in manifests {
+            let text = std::fs::read_to_string(path).expect("readable");
+            if let Err(e) = lint_text(&text) {
+                panic!("{} is refused by the lint: {e}", path.display());
+            }
+        }
+    }
+
+    /// The control for the test above: a manifest naming a right that does not exist is refused by the same function, by name.
+    #[test]
+    fn the_lint_refuses_a_right_that_does_not_exist() {
+        let text = example_text().replace("\"SEND\"", "\"BOGUS\"");
+        assert_ne!(text, example_text(), "the mutation must change the file");
+        let err = lint_text(&text).unwrap_err();
+        assert!(err.contains("BOGUS"), "{err}");
+    }
 }
 
 // ── dev log-check (bonus helper) ─────────────────────────────────────────────

@@ -28,6 +28,8 @@
 //!                                        the one definition test-all, CI and Gate 1 share
 //!   host-check                         — `cargo check` over every crate the host can type-check,
 //!                                        workspace-derived; the one definition test-all and CI share
+//!   sdk-examples                       — build, for RISC-V, the services the SDK's pages include
+//!                                        (the guide's service is a file, and this compiles it)
 //!   test-all [--no-qemu]              — run every test tier; write
 //!                                        dated log bundle to tests/runs/
 //!   evidence promote ...               — promote a QEMU serial log (or, with
@@ -71,6 +73,7 @@ mod rfc_promote; // RFC-0.43-004 rfc promote (step 7 of the cut)
 mod run_info; // RFC-0.56-002 D4: one definition of run-info.txt, written by qemu_run and test_all
 mod run_summary; // RFC-0.56-001: one definition of a test-all run's summary.json
 mod schema; // RFC-0.33-003: generated .frozen files
+mod sdk_examples; // RFC-0.57-002 Amendment 3 A1: the services the SDK's pages include, built for RISC-V
 mod sign_bundle;
 mod smoke;
 mod staged_disk; // RFC-0.54-001 D9: the store tiers' disks, staged and proved before QEMU
@@ -101,6 +104,7 @@ fn main() -> ExitCode {
         Some("list-negative-categories") => negative::cmd_list_negative_categories(),
         Some("host-lib-tests") => cargo_metadata::cmd_host_lib_tests(),
         Some("host-check") => cargo_metadata::cmd_host_check(),
+        Some("sdk-examples") => sdk_examples::cmd_sdk_examples(),
         Some("host-bin-tests") => cargo_metadata::cmd_host_bin_tests(),
         Some("qemu-log-check") => qemu_log_check::cmd_qemu_log_check(
             args.get(1).map(String::as_str),
@@ -301,6 +305,7 @@ Tests, audits and proofs:
   host-lib-tests                 the entry point CI's `ci-test-lib` job runs
   host-bin-tests
   host-check                     the entry point CI's `ci-check` job runs: `cargo check` over every crate the host can check
+  sdk-examples                   build for RISC-V the services the SDK's pages include (the guide's service is a file, not a copy)
   bench
   repro-check                    the reproducibility gate (two builds, compared)
   two-build-check

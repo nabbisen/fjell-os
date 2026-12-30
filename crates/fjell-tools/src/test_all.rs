@@ -8,6 +8,7 @@
 //!
 //! 1. **host-lib**   — `cargo_metadata::host_lib_test_argv` (the workspace's lib tests)
 //! 1c. **host-check** — `cargo_metadata::host_check_argv` (`cargo check` over every crate the host can type-check; CI's `ci-check` runs the same)
+//! 1d. **sdk-examples** — `cargo xtask sdk-examples` (the services the SDK's pages include, built for RISC-V; not embedded)
 //! 1b. **host-bins** — `cargo test --workspace --bins --tests --exclude
 //!     fjell-proptest --exclude <bare-metal crates>` (RFC-0.29-001 R1:
 //!     `--lib` alone leaves every crate with no lib target — the gate
@@ -69,10 +70,11 @@ pub(crate) const SMOKE_PROFILES: &[&str] = &["m8", "v0.4-net", "v0.5-platform", 
 /// `readme_figures` fails the host-bins tier when the README disagrees. The ids below are **checked
 /// against this file's own source** by a test, so a tier added to `cmd_test_all` without being added
 /// here is a failure, not a silent undercount.
-pub const FIXED_TIER_IDS: [&str; 7] = [
+pub const FIXED_TIER_IDS: [&str; 8] = [
     "01-host-lib",
     "01b-host-bins",
     "01c-host-check",
+    "01d-sdk-examples",
     "02-proptest",
     "03-unsafe-audit",
     "03c-mmio-audit",
@@ -207,6 +209,16 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
         "01c-host-check",
         "Host type-check (CI's ci-check)",
         &cargo_metadata::host_check_argv(),
+    ));
+
+    // ── Tier 1d: the services the SDK's pages include, for RISC-V (RFC-0.57-002 Amendment 3 A1) ──────────────────────────────────────────────
+    // The guide's service is a file, not a copy typed into a page; the host cannot build it, and this is the tier that does. The recipes and the
+    // manifests are host files, and tiers 1/1b already compile and lint them.
+    results.push(run_tier(
+        &run_dir,
+        "01d-sdk-examples",
+        "SDK examples (the guide's service, for RISC-V)",
+        &["cargo", "xtask", "sdk-examples"],
     ));
 
     // ── Tier 2: proptest ─────────────────────────────────────────────────────

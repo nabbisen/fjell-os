@@ -56,6 +56,7 @@ read the Responsibility or Requirement columns, and nothing does.*
 | `fleetd` | Fleet operations manager | (fleet, Could-tier) |
 | `summaryd` | Measurement and release summary exporter (no prebuilt image: the kernel does not embed it) | RFC v0.7-003 |
 | `sample-service` | SDK reference service | FR-DEV-001 |
+| `example-service` | The service the SDK's guide shows: the guide includes its files, and `cargo xtask sdk-examples` builds it for RISC-V (no prebuilt image: the kernel does not embed it) | FR-DEV-001 |
 | `svc-fault`, `svc-timeout`, `svc-presentation-fault`, `svc-presentation-liar`, `neg-test` | Negative-test helpers (the two `svc-presentation-*` are test-only presentations: one that faults mid-run, one that claims rights it does not hold) | (testing) |
 
 ## 3. Requirements coverage

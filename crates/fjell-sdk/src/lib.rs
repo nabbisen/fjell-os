@@ -29,8 +29,10 @@
 /// Stability-tier markers used to annotate the SDK surface.
 ///
 /// These are zero-sized types whose only purpose is documentation. Nothing
-/// reads them: the ABI snapshot gate refuses a removed or changed export
-/// whatever its tier.
+/// reads them. The ABI snapshot holds the items this crate defines, and most
+/// of the crates it re-exports from (not `fjell-ipc` or `fjell-semantic-format`);
+/// it does not see which of their items this crate re-exports, so a re-export
+/// removed from here is not refused by it.
 pub mod tier {
     /// Stable: covered by semver. Removal or signature change requires
     /// a major-version bump and a deprecation cycle.
@@ -90,6 +92,21 @@ pub mod syscall {
         sys_cap_copy, sys_cap_drop, sys_cap_mint, sys_ipc_call, sys_ipc_recv, sys_ipc_recv_msg,
         sys_ipc_reply, sys_ipc_send, sys_ipc_try_recv, sys_yield,
     };
+}
+
+/// **Provisional.** What a service's own loop uses: the receive, the reply and the console line.
+///
+/// The receive is [`Listener::recv`], which says `None` for a receive that failed (RFC-0.57-008 F1); [`answer`] is its
+/// one-answer form for a client. [`sys_ipc_reply4`] replies with a label and four words, [`sys_debug_write`] and
+/// [`sys_debug_writeln`] put a line on the console, [`sys_exit`] ends the task, and [`SERVICE_READY_SEND_SLOT`] is the
+/// capability slot every image has for telling `service-manager` that it is ready.
+///
+/// Provisional because the surface was added to the SDK after the services that use it, and no gate holds a semver promise for it
+/// (the ABI snapshot does not see a re-export). Written against by the example service and by the guide.
+pub mod service {
+    pub use fjell_service_api::ready::SERVICE_READY_SEND_SLOT;
+    pub use fjell_service_api::receive::{Listener, Message, answer};
+    pub use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_exit, sys_ipc_reply4};
 }
 
 /// **Stable.** Service-IPC protocol tag namespaces.

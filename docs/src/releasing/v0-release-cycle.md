@@ -51,9 +51,9 @@ column says the runner runs and the code does not, or the reverse, fails). **Thi
 one it used to carry (*"three of twelve"*) was a figure a person typed, and it was already wrong about criterion 4.
 
 **Criterion 4 was covered only partly until 0.51, and is now covered in full.** Its evidence is `cargo xtask test-all
---no-qemu`, which runs **seven** tiers (the seventh, `01c-host-check`, joined at 0.57 with RFC-0.57-008 F2); the runner's Gates 1, 2 and 3 run three of them (host-lib, unsafe-audit,
+--no-qemu`, which runs **eight** tiers (the seventh, `01c-host-check`, joined at 0.57 with RFC-0.57-008 F2, and the eighth, `01d-sdk-examples`, with RFC-0.57-002 Amendment 3); the runner's Gates 1, 2 and 3 run three of them (host-lib, unsafe-audit,
 mmio-audit), so the 0.50 text -- *"in full"* -- over-claimed the row above the one that bit. **Gate 15 now runs the
-command itself** (all seven tiers), at the price of running three of them twice; a test holds the document's evidence
+command itself** (all eight tiers), at the price of running three of them twice; a test holds the document's evidence
 cell and the gate's argv to the same command. *The block the runner prints still lists what it does not cover: that is
 the thing that would have stopped E-139, and it stays whatever the gates are.*
 
@@ -95,7 +95,7 @@ the table does not make for you.
 | `ci-cross-check` | by hand, local | `cargo xtask build` (exit criterion 2) builds the same kernel and services for `riscv64gc-unknown-none-elf` |
 | `ci-test-lib` | tier | `01-host-lib` (also `Gate 1`) |
 | `ci-gates` | gate | `Gate 12` (`consistency-check --all`) and `Gate 4` (`abi-snapshot --verify`), on every push since 0.57 |
-| `ci-cross-check-services` | by hand, local | `cargo xtask build` (exit criterion 2) |
+| `ci-cross-check-services` | tier | `01d-sdk-examples` (`cargo xtask sdk-examples`): the service the SDK's guide shows is a file of `crates/services/`, which the pages include, built for RISC-V and not embedded. The job's own hand-written `-p` list of services is the by-hand part: `cargo xtask build` (exit criterion 2) builds the same services locally |
 | `ci-docs` | gate | `Gate 14` (`cd docs && mdbook build`) |
 | `ci-dependency-advisories` | criterion 9 | reads the network and a database no more than 7 days old; exit criterion 11 |
 | `ci-pages` | criterion 9 | **publishes** (`pages: write`); the one *publishing* job, recorded rather than blocking (above) |
