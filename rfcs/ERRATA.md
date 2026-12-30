@@ -12473,7 +12473,11 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Same family as:** E-094 and E-101. E-101 closed five such claims and missed these two.
 - **Why no gate caught it:** both closures worked from a list of fields. Nothing asks of every field whether it is read or disclosed.
 - **Corrected so far:** row 13 says it.
-- **To close:** the project owner decides whether 0.57 corrects the record, or records the limitation and leaves it.
+- **Wider than filed, found 2026-12-30 by the architect** when every field was read against its source: `created_tick` (`0`), `keyring.keyring_snapshot_digest` (zeros), `rollback.channel_id` with
+  `rollback.min_counter` (a record made in memory on each boot), `freshness.status` (`0`, which means *valid*, and nothing checked), and the nonce (class *generated locally*, bytes all zero) are signed with no
+  availability byte either. `health.target` names a check that nobody made. E-101 had excluded the slot, the boot id and the health target as *"true of this deployment"*.
+- **Decision:** the project owner, 2026-12-30: 0.57 corrects the record.
+- **To close:** RFC-0.57-002 Amendment 5, criteria 17 to 19.
 - **Status:** **OPEN**, tracked **RFC-0.57-002**.
 
 ## Summary
@@ -12710,4 +12714,4 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-190 **the ABI snapshot does not see what a crate re-exports, and the SDK is made of re-exports** — one removed from `fjell-sdk` is refused by nothing | RFC-0.57-002 | CLOSED |
 | E-191 **`verifyd` refuses every signature, and two release-gated tests pass because of it** — a genuine signature is cut to 8 bytes before the compare, so a refusal shows nothing about the signature | RFC-0.57-002 | CLOSED |
 | E-192 **a keyring snapshot taken after an eviction could not be applied** — listed in slot order, refused as an epoch that goes back | RFC-0.57-002 | CLOSED |
-| E-193 **the signed attestation record says which slot booted and which boot it is, and nobody read either** — two constants with no availability byte, signed as facts | RFC-0.57-002 | OPEN |
+| E-193 **the signed attestation record says which slot booted and which boot it is, and nobody read either** — two constants with no availability byte, signed as facts; five more groups of the same kind found when every field was read | RFC-0.57-002 | OPEN |

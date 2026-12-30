@@ -230,4 +230,20 @@ caller that does not exist, on a development stand-in that step 3 of the forward
 16. No service offers `VERIFY`, and no tier or page claims that a signature is refused on a node. What only that request used is gone with it: its tags, its two markers, and `neg-test`'s capability to
     `verifyd`. What `verifyd` prints and what the pages say agree that it verifies nothing.
 
-**Added at the review of `security/` and `releasing/`, 2026-12-30:** the signed attestation record asserts a boot slot and a boot id that nobody read (**E-193**, open, for the owner to decide).
+**Added at the review of `security/` and `releasing/`, 2026-12-30:** the signed attestation record asserts a boot slot and a boot id that nobody read (**E-193**, closed by Amendment 5 when it is built).
+
+## Amendment 5 — 2026-12-30, by the architect, on the project owner's decision
+
+**The signed attestation record stops asserting what nobody read.** The owner decided that 0.57 corrects the record: the boot slot and the boot id are marked *not available*.
+
+Before ordering it I asked the same question of **every** field, because two earlier corrections (E-094, E-101) each worked from a list and each missed some. Five more groups are signed as facts and read by nobody:
+the creation tick, the keyring snapshot digest, the rollback floor with its channel, the freshness status (written `0`, which means *valid*), and the nonce (called locally generated, and all zeros). The health target
+names a check that nobody made. They are corrected in the same version step, so the format changes once.
+
+**A claim that is not known is held as absent, not as a literal beside a flag.** The bytes keep the pattern the format already has: an availability byte, and a zero.
+
+**Acceptance criteria added:**
+
+17. Every field of the signed record is either read, fixed by construction, or written as zero behind an availability byte that is `0`. `SCHEMA_VERSION` is 5, and removing the new bytes recovers the version 4 golden digest.
+18. A test holds a classification of every field the encoder writes. A field that is not in it is RED, by name.
+19. No path of `attestd` signs a record of literals. The version 1 path and what only it used are gone.

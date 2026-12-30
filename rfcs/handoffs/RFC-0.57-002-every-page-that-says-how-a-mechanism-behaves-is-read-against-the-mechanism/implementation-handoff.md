@@ -385,7 +385,7 @@ You found and fixed a red CI run that I had pushed and not read. Showing the fai
 - The comment in `development.rs` is corrected. It moved no prebuilt, because no line moved.
 
 **`v1-limitations.md` and `v1-readiness.md`:** I checked your findings and corrected them. Bulk re-attestation is DEFERRED now, since only a record type exists. I will read both pages whole and stamp them in round 3. **Row 13 is E-193**, a real defect: the signed record says slot 0 and
-boot id 1 on every boot, and nobody read either. The owner decides what 0.57 does. **Do nothing on it until the decision is written here.**
+boot id 1 on every boot, and nobody read either. The owner decides what 0.57 does. **Decided: §20.**
 
 **Cross-directory reproducibility** is not a promise of this project. Your sentence is right.
 
@@ -397,3 +397,48 @@ boot id 1 on every boot, and nobody read either. The owner decides what 0.57 doe
 3. Round 3.
 
 1 and 2 in either order. If the owner decides to correct E-193, it can go with 1.
+
+## §20 E-193: the owner decided to correct the record (Amendment 5)
+
+It is one request of its own, after or together with §19 item 1. Both move prebuilts.
+
+**The finding is wider than the erratum said.** I read every field of `AttestationRecordV2::local` against what supplies it:
+
+| Field | Written today | Who read it | Now |
+|---|---|---|---|
+| `boot.selected_slot` | `0` | nobody (`bootctl` is not asked) | own availability byte |
+| `boot.boot_id` | `1` | nobody; none exists | own availability byte |
+| `created_tick` | `0` | nobody | own availability byte |
+| `keyring.keyring_snapshot_digest` | zeros | nobody computes it | own availability byte |
+| `rollback.channel_id`, `rollback.min_counter` | `dev`, `0` | a `genesis` record that `attestd` makes in memory on each boot | one byte for both |
+| `freshness.status` | `0`, which means **valid** | nobody checked | own availability byte |
+| `freshness.nonce_class`, `freshness.nonce_bytes` | *generated locally*, zeros | nobody generated one | one byte for both |
+| `health.target` | `attestd` | no check was made | the existing health byte governs it too, and is renamed for both |
+
+Seven new bytes. The rest are read (the measurement section, the provider's counter), counted (`record_id`, `freshness.generation`: records in this boot), fixed by construction (version, profile, provider), or already disclosed. **Check this table
+against the code before you build on it.** If you disagree with a line, stop and report it.
+
+**Build**
+
+1. **Hold an unknown claim as `Option`, and remove `ClaimAvailability`.** Today a literal sits in the struct and a separate flag says to ignore it. That is how constants stayed in this file through two corrections. With `None` there is no literal to
+   forget. Claims that share one byte are one `Option` of a small struct. A `verified` bit lives with the digest it concerns. The encoder derives each byte from the `Option`.
+2. **Each new byte goes immediately before the first claim it governs.** `health` keeps its byte where it is, as `snapshot.reason` does, and the `note` line says so. `SCHEMA_VERSION` 4 → 5. Regenerate `v2.frozen` with its dated note.
+3. `attestd` passes what it read and nothing else. The `genesis` rollback record goes if nothing else uses it.
+4. `attestd` prints every availability byte. `measurement.toml` requires the new line.
+5. **Remove `sign_v1`.** It would sign `0x11`, `0x22` and the rest, and it cannot be reached. If the registry is not `Enforcing`, `GENERATE` answers `ERR` and there is no latest record. Then remove the version 1 record, its wrapper and
+   `DevAttestation` from the format crate, if nothing but their own tests uses them. Keep the profile tag values reserved.
+6. **The test of criterion 18.** It takes the field names from the encoder, as the schema dump does, and compares them with a table: *read*, *fixed*, or *disclosed by* a named byte. For a record from `local` given nothing, every disclosed field is zero and its byte is `0`.
+
+**Do not** ask `bootctl` for the slot, generate a nonce, or read the clock here. A real value comes with the work that has a reader for it.
+
+**Prove**
+
+- `attestation_v5_is_v4_plus_seven_flags`: remove the seven bytes, rewind the version word, recover `adefb58c…ab69`. The two older proofs still reach their goldens. Take the new golden only after that.
+- Controls: a field added to the encoder and not to the table is RED by name; one new byte moved by one field breaks the version 4 proof.
+- `measurement`, `svc`, `remote-diag` and `m8`, one after another, after `cargo xtask build-services` and `cargo xtask build`. As the control, plant a `1` in the new expected line and see the tier fail by name.
+- Which prebuilts moved, and the baseline re-recorded in the same commit.
+
+**Pages:** `architecture/measurement-and-attestation.md` in the same commit. It says *"says only what is true"*, which was not so. Add one sentence: with no boot id, records from two boots cannot be told apart by the record itself. Search for other pages that describe the
+version 1 record or fallback. `v1-limitations.md`, `v1-readiness.md` and the erratum are mine: I update them at the review.
+
+**Order now:** §19 item 1 and this section, then the remaining pages, then round 3.
