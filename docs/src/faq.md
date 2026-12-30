@@ -33,7 +33,7 @@ thing that cannot go stale quietly.
 
 ## Why no kernel heap?
 
-A general `malloc` inside the kernel makes memory ownership harder to reason about and complicates formal verification. All kernel data structures use fixed-capacity tables allocated from the `BootAllocator` during init.
+A general `malloc` inside the kernel makes memory ownership harder to reason about and complicates formal verification. All kernel data structures are fixed-capacity tables held in statics (the task table, the frame allocator's bitmap and owner array, the audit ring): see [Memory model](internals/memory-model.md).
 
 ## Why does Fjell use capabilities instead of UNIX permissions?
 
