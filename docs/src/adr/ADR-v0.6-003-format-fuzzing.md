@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.6.0, RFC v0.6-003)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: the schema registry and frozen files are checked (`cargo xtask schema check`), `fuzz-build` replays every committed seed on every push, and `fuzz-run` runs weekly and on demand; the Corrections and the Resolved block below are the present. Never built: the BREAKING-SCHEMA rule enforced by CI (the Correction says so). Changed since: the Decision's *8 critical formats* and *8 targets* are old: six targets exist, and the counts in the 2026-09-24 Correction are corrected in place below. Current: [unsafe gate](../assurance/unsafe-gate.md), [instrument audit](../assurance/instrument-audit.md).
+
 ## Context
 
 Binary format parsers are historically the richest source of exploitable bugs.
@@ -88,8 +92,8 @@ Fuzzing runs nightly with the seeded corpora as starting points.
 > a second description — and a test in Gate 1 fails, naming the field, when a
 > committed file differs from what its encoder writes; `ci-schema-gate` was
 > retired in its favour. So an accidental field reorder, re-widthing or rename is
-> caught per-PR **for the eighteen formats that have a file** (seventeen when this was written; RFC-0.34-003 added the semantic wire codec's). It does not enforce
+> caught per-PR **for the twenty-one formats that have a file** (`cargo xtask schema check` prints the number; seventeen when this was written; RFC-0.34-003 added the semantic wire codec's). It does not enforce
 > the BREAKING-SCHEMA commit, the version bump or the ADR: the regenerated file's
 > diff makes the change visible to the reviewer, and the process consequence stays
-> a review obligation. Four format crates that produce bytes have no generated
-> description yet (Errata E-065).
+> a review obligation. Two format crates that produce bytes have no generated
+> description yet (Errata E-073; E-065 counted four).

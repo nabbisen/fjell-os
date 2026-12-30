@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.5.0, RFC v0.5-005)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: `proxy-text` reads no input, and the Correction below, that no `fjell-tools` command reaches a running node, is accurate. Never built: the rate limit and pinned entries in the running service (`ProxyState` is a tested library type that `main.rs` does not use), and the audited operator tool route. Changed since: *the serial terminal cannot be used as an attack vector* is true of `proxy-text` only: a byte on the console reaches `init` and `fleetd` and starts scenarios (the `uart-rx` tier). Current: [v1 limitations](../releasing/v1-limitations.md).
+
 ## Context
 
 `proxy-text` renders semantic state to a serial terminal.  A tempting feature

@@ -4,6 +4,10 @@
 **Date:** 2026-05-04 (v0.1.0) / updated 2026-05-17 (v0.1.4, RFC 045)  
 **Supersedes:** ADR-0001 Target Architecture, ADR-0002 Microkernel Boundary
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: the boundary (no filesystem, network stack, parser or service resolution in the kernel), synchronous rendezvous IPC, services in user space, and a `.text` under 64 KiB. Never built: formal verification of the kernel (three Verus *models* exist, not a proof of any kernel function) and a physical target (nothing has booted on silicon). Changed since: the list of what the kernel implements is not complete: it also holds a lease table, the audit ring, the MMIO and DMA tables and their syscalls, a platform reset, the SHA-256 digest of the image set, and a UART and a PLIC driver (`crates/fjell-kernel/src/uart.rs`, `plic.rs`). The timer interrupt is not enabled (`arch/riscv64/csr.rs`: *"This kernel has never enabled the timer interrupt"*), so nothing preempts. Current: [kernel](../external-design/kernel.md), [capability system](../architecture/capability-system.md), [v1 limitations](../releasing/v1-limitations.md).
+
 ---
 
 ## Context

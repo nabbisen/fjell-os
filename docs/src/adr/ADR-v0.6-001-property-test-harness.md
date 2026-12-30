@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.6.0, RFC v0.6-001)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: ten properties over `ModelState`, 1000 cases each, run in under a second; the model validates the design, not the kernel code. Changed since: the committed seeds were read by nothing and are gone (0.57): the four sequences are ordinary tests in `crates/fjell-proptest/tests/regressions.rs`, and a failing run is saved by proptest's default to `proptest-regressions/`. The master seed `0x46656C6C` was never wired and its comment is removed. Current: [property tests](../assurance/property-tests.md).
+
 ## Context
 
 v0.2 defined the capability/IPC/lease invariants but did not prove them automatically.

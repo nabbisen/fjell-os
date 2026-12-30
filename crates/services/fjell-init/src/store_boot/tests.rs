@@ -182,6 +182,28 @@ fn a_format_permit_exists_only_when_the_verdict_permits_it() {
     assert!(FormatPermit::from_recovery(&recover(&mut ReadOnly(&mut unreadable))).is_none());
 }
 
+/// **The permit has one way in** (ADR-0.55-001: "`FormatPermit`'s only constructor remains `from_recovery`"). The test above shows that the permit is made
+/// only for a verdict that permits formatting; what it cannot see is a *second* constructor beside it, so this reads the module's source, as
+/// `boot_control`'s test does for `CreatePermit`: the field is private, and the value is made in `from_recovery` and nowhere else.
+#[test]
+fn the_format_permit_is_made_in_one_place() {
+    let source = include_str!("../store_boot.rs");
+    let code: String = source
+        .lines()
+        .map(|l| l.split("//").next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert_eq!(code.matches("pub struct FormatPermit(());").count(), 1);
+    // The declaration, and the one construction.
+    assert_eq!(code.matches("FormatPermit(").count(), 2, "{code}");
+    assert_eq!(code.matches("then_some(FormatPermit(()))").count(), 1);
+    assert!(!code.contains("Self("), "a constructor spelled `Self(..)`");
+    // `from_recovery` is the only function that returns one, and it asks the verdict.
+    assert_eq!(code.matches("-> Option<Self>").count(), 1);
+    assert!(!code.contains("-> Self") && !code.contains("-> FormatPermit"));
+    assert!(code.contains("r.verdict().may_format().then_some(FormatPermit(()))"));
+}
+
 #[test]
 fn a_write_that_fails_while_formatting_is_reported_at_every_step() {
     for n in 0..5 {

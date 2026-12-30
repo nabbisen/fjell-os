@@ -6,6 +6,10 @@
 **not** built, and why, so that the next person to meet the gap declines it once instead of closing it
 with a flag in good faith.
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: the decision: the one path to `format` needs a `FormatPermit` whose only constructor is `from_recovery`, which exists only for a verdict that permits it; on `Unrecoverable` the node refuses and halts. **The reachability claim is held by a test for both permits now**: `the_format_permit_is_made_in_one_place` (`store_boot/tests.rs`) beside `the_create_permit_is_made_in_one_place` (`boot_control/tests.rs`). Never built: prerequisites 2 to 4. Changed since: *"nothing withholds the capability"* is true of the endpoint and no longer of the sectors: since 0.56 `storaged`'s `WRITE_POLICY` lets `init` write five sectors and `bootctl` two, and refuses every other (the first Amendment's *"reaches any LBA"* is the 0.55 state). The mutation that the page names is RFC-0.55-001's, about `CreatePermit`; for `FormatPermit` the single-constructor test above is the standing guard. Current: [recovery guide](../operations/recovery-guide.md), [v1 limitations](../releasing/v1-limitations.md).
+
 ## Context
 
 A format of the state store destroys its superblock mirrors and the head of its append-only log. Since
@@ -16,23 +20,23 @@ reader does not use. On `Unrecoverable` the node **refuses**: nothing is written
 That refusal is the owner's ruling, made 2026-12-03, and its operational cost was accepted and named.
 
 **The authority to write those sectors already exists inside the image.** `fjell-init` holds a
-`storaged` endpoint (`main.rs:701`, slot 2) and a `storaged_write(ep, lba, data)` helper
-(`main.rs:86`) that reaches any LBA. Nothing withholds the *capability*; what withholds the *outcome*
+`storaged` endpoint (slot 2 in `main.rs`) and a `storaged_write(ep, lba, data)` helper
+(in `main.rs`) that reaches any LBA. Nothing withholds the *capability*; what withholds the *outcome*
 is that there is exactly one path to `format`, and it cannot be entered without a `FormatPermit`,
 whose only constructor is `FormatPermit::from_recovery` and which exists only when the verdict permits
-(`store_boot.rs:87-91`). **So the absence this ADR records is a property of control flow, not of
+(`store_boot.rs`). **So the absence this ADR records is a property of control flow, not of
 capability** — which is precisely why it must be written down and tested rather than assumed.
 
 Three facts set the stakes:
 
-* **The deployment model is a remotely managed fleet.** The tree carries a coordinator, node
-  quarantine, attestation with key epochs, a trust-anchor root, signed bundles, A/B upgrade slots and
+* **The deployment model is a remotely managed fleet.** The tree carries a coordinator,
+  attestation with key epochs, a trust-anchor root, signed bundles, A/B upgrade slots and
   a disaster-recovery playbook set. No validated hardware deployment exists yet (**E-004**, tracked
   for v1.1), so designing around that absence would be designing for the scaffolding.
 * **A refused store is the one failure whose *return to service* requires an act at the hardware.**
   `operations/recovery-guide.md` §3.8 says it plainly: *"Nothing in Fjell repairs a store. A node
   returns to service only on a disk it may format, which loses the old store: a blank disk is one."*
-  §3.1's cases are physical too, but they are pre-service-plane — no serial output, a bad DTB, the
+  The pre-service-plane cases are physical too — no serial output, a bad DTB, the
   wrong firmware. §3.8 is the case where a node **boots, runs its service plane and can be reached**,
   and still cannot be returned to service remotely.
 * **The system cannot currently account for such an act.** `auditd` renders to the console and

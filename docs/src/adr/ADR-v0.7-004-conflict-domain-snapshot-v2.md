@@ -4,6 +4,10 @@
 **Date:** 2026-05-19 (v0.7.0, RFC v0.7-004)  
 **BREAKING-SCHEMA:** fjell-snapshot-format::SnapshotEnvelope
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: the `domain` byte, its four values, its place in the digest from schema v2, and the `ForeignAuthoritative` default for a v1 record, in `fjell-snapshot-format` (the frozen file carries the BREAKING-SCHEMA marker). Never built: a reader that applies the default (the crate has no decoder of either version), the marking of records by `syncd`, and the enforcement of the BREAKING-SCHEMA rule by anything. Changed since: *v1 readers on older nodes safely receive v2 snapshots* is not so: a v1 reader digests without the domain byte and cannot match a v2 digest, so it would refuse. The defaulting rule is for a v2 reader of a v1 envelope. Current: [fleet](../architecture/fleet.md).
+
 ## Context
 
 When two nodes exchange snapshots, some records may be authoritative on one

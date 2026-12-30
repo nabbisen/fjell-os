@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.4.0, RFC v0.4-002)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: the four channel kinds and the limits exist as formats (`fjell-net-format`). Never built: `netd` as a broker: it prints three lines and exits, its event loop is dead code, no session is created, a `NetSession` is a plain struct and not a capability, and nothing is minted or revoked. The 19 tests in `fjell-net-format` check constants, `repr`, round-trips and packet validity, not state transitions. Current: [v1 limitations](../releasing/v1-limitations.md) (row 25).
+
 ---
 
 ## Context
@@ -21,7 +25,7 @@ Attestation, FleetEnroll).
 Constants: `MAX_SESSIONS=8`, `MAX_CHANNELS=4`, `MAX_SXT_CHANNELS=4`,
 `NET_RING_DESCRIPTORS=16`, `NET_DESCRIPTOR_PAYLOAD=240` bytes.
 
-cap-broker enforces: only `netd` (ImageId 21) may acquire a brokered
+cap-broker enforces: only `netd` (ImageId 24) may acquire a brokered
 `NetDevice` capability with `RIGHT_RECV | RIGHT_INSPECT | RIGHT_MINT`.
 netd may then mint `Session` endpoint caps for `secure-transportd`.
 

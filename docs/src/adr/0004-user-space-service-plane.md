@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-17 (v0.1.4, RFC 045) — captures decisions made in M3–M5
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: every service is a separate task that reaches the others only through IPC (the console is the one side channel), none has authority beyond what it was granted but the console, a crashing service does not crash the kernel, and a restartable one is restarted without a reboot. Changed since: a service's identity is its kernel-attested `ImageId`; `ServiceId` (the 16-byte tag) is defined in `fjell-abi` and used by nothing. The list is not the boot: `init` also spawns sample-service, neg-test, proxy-braille, syncd, driver-virtio-net, netd, secure-transportd, diagnosticsd, fleetd and driver-uart. And several of those it names do not do what their line says: `rootfsd`, `snapshotd` and `driver-virtio-blk` exit at once; `verifyd` and `recoveryd` answer every request with a refusal or an error; `configd`, `devmgr`, `upgraded` and `powerd` do no configuration, device, update or power work. Current: [v1 limitations](../releasing/v1-limitations.md) (row 48), [services](../external-design/services.md).
+
 ---
 
 ## Context
@@ -32,9 +36,9 @@ The **service plane** consists of:
 - Trust services: `fjell-verifyd`, `fjell-rootfsd`, `fjell-snapshotd`.
 - Evidence services: `fjell-measuredd`, `fjell-attestd`, `fjell-recoveryd`.
 
-At v0.1.x all these are embedded in the kernel image as prebuilt ELFs and
-spawned by `fjell-init` using the inline-init workaround (ADR-0010 /
-RFC 038).
+At v0.1.x all these are embedded in the kernel image as prebuilt flat binaries and
+spawned by `fjell-init` using the inline-init workaround (the superseded
+ADR-0010 Inline Init Workaround / RFC 038).
 
 ---
 
@@ -45,7 +49,7 @@ RFC 038).
 - Fault isolation: a crashing service cannot crash the kernel or other
   services.
 - Service restart is possible without a reboot (policy-dependent).
-- The inline-init workaround at v0.1.x means all 20 services are in the
+- The inline-init workaround at v0.1.x means all of the services (20 when this was written) are in the
   TCB. v0.2 service-plane separation (RFC 038) begins shrinking this.
 
 ---

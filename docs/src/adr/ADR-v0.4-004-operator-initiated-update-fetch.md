@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.4.0, RFC v0.4-004)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: `upgraded` has `fetch_update_index()` and calls it once, at start; nothing polls. Never built: the gate on the anti-rollback policy (no service runs it), a policy engine that decides when to fetch (it is called unconditionally at start), HTTP parsing (the handler is a stub), and any connection, so *server-side push is structurally impossible* is vacuous. The broker's table has a row for `upgraded`; `upgraded` never asks the broker. Current: [v1 limitations](../releasing/v1-limitations.md) (rows 25, 42).
+
 ---
 
 ## Context
@@ -43,5 +47,5 @@ cap-broker grants `upgraded` only `RIGHT_SEND | RIGHT_RECV` on
 > close the channel (it sends `SXT_CLOSE` only when the second reply is wrong). `secure-transportd`'s handler for the fetch is a stub that
 > replies with the channel id and no payload, so no index is read. In a boot the channel's TLS handshake does not complete (`secure-transportd: handshake failed` in the serial log; the release
 > path has no real certificate verification and fails closed), so `upgraded` prints `update index fetch returned no index` and exits. The fetch is not gated by the
-> anti-rollback check: no service runs it (RFC-0.57-007 Amendment 2 A5). `cap-broker` does grant
-> `upgraded` only `RIGHT_SEND | RIGHT_RECV` on `SxtSession`. The text above says what was decided; nothing on a node is updated by it.
+> anti-rollback check: no service runs it (RFC-0.57-007 Amendment 2 A5). `cap-broker`'s policy table has a row that grants
+> `upgraded` only `RIGHT_SEND | RIGHT_RECV` on `SxtSession`; `upgraded` never asks the broker for it, and the broker installs nothing but an Endpoint. The text above says what was decided; nothing on a node is updated by it.

@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.4.0, RFC v0.4-001)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: the driver is a user-space service image, with a host-testable `Ring` core. Never built: the capability path: `NetDevice` is installed nowhere, so the broker's rows for it confer nothing; no packet flows (the driver finds the device and exits, `netd` exits), no interrupt is bound, and no DMA grant is made to the driver. Changed since: the driver holds an `MmioRegion` that covers all eight virtio transports, as does `storaged` and the test image, so *no other service may access the device registers* is not true. The capability values and image ids are corrected in place below. Current: [v1 limitations](../releasing/v1-limitations.md) (row 25), [services](../external-design/services.md).
+
 ---
 
 ## Context
@@ -19,11 +23,11 @@ it constrained?
 
 The virtio-net driver runs entirely in user-space as a service process,
 not in the kernel.  Access to the network device is mediated by two new
-capability kinds: `CapKind::Interrupt` (0x0014) for IRQ binding and
-`CapKind::NetDevice` (0x0015) for packet send/receive authority.
+capability kinds: `CapKind::Interrupt` (0x0018) for IRQ binding and
+`CapKind::NetDevice` (0x0019) for packet send/receive authority.
 
-cap-broker enforces the policy: only `VIRTIO_NET` (ImageId 22) may
-receive `CapKind::NetDevice`, and only `netd` (ImageId 21) may acquire a
+cap-broker enforces the policy: only `VIRTIO_NET` (ImageId 23) may
+receive `CapKind::NetDevice`, and only `netd` (ImageId 24) may acquire a
 `NetDevice` capability via cap-broker brokerage.  No other service may
 access the device registers or DMA buffers directly.
 

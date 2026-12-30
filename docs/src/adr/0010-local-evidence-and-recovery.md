@@ -4,6 +4,10 @@
 **Date:** 2026-05-17 (v0.1.4, RFC 045) — captures decisions made in M7/M8  
 **Supersedes:** ADR-0010 Inline Init Workaround (superseded by RFC 038)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: this is not a production attestation scheme; a compromised kernel can forge any record; the evidence formats exist. Never built: a snapshot (`snapshotd` exits at once), recovery decisions (`recoveryd` answers every request with an error), hardware-rooted trust, remote attestation, and persisted evidence. Changed since: the record is not signed by a key held in the kernel: `attestd` produces a development digest (SHA-256 keyed by a constant in `fjell-trust-provider`), and the kernel holds no key and signs nothing. The attestation type is `AttestationRecordV2`. *Re-verify*, which the 0.57 note says was not examined, does not work: `verifyd` refuses every request. Current: [measurement and attestation](../architecture/measurement-and-attestation.md), [recovery guide](../operations/recovery-guide.md), [v1 limitations](../releasing/v1-limitations.md).
+
 ---
 
 ## Context
@@ -44,7 +48,7 @@ production scheme would use, verified locally.
 - Local recovery (rollback, re-verify) works correctly within the trust
   model of a single, uncompromised boot.
 - The evidence data shapes (`AuditRecord`, `SnapshotRecord`,
-  `MeasurementEvent`, `AttestationRecord`) are ABI-stable enough to be
+  `MeasurementEvent`, `AttestationRecordV2`) are ABI-stable enough to be
   repurposed when hardware-rooted trust arrives (v0.3).
 
 ---

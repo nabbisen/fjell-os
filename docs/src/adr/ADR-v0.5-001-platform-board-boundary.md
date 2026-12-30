@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.5.0, RFC v0.5-001)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: the two profile formats are content-addressed, `KeyPurpose::BoardProfile` exists, and `devmgr` compares `board.platform_ref` with the platform digest. Never built: signed profiles (the formats carry no signature), the measurement of either profile into the chain (nothing appends the kinds), a board added without a kernel change (`devmgr` builds `qemu_virt_default` in code, and the kernel holds the MMIO table per image), and substitution detection (the digests are computed from the constant, so the comparison cannot fail). Current: [v1 limitations](../releasing/v1-limitations.md) (row 48), [services](../external-design/services.md).
+
 ## Context
 
 `devmgr` previously contained hard-coded device tables for the QEMU `virt` machine.

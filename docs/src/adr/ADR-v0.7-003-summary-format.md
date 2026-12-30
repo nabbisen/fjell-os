@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.7.0, RFC v0.7-003)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: `MeasurementSummary` and `ReleaseSummary`, their domains and digests exist in `fjell-summary-format`. Never built: signing through `attestd`, propagation through snapshot sync, verification by a peer, and a periodic export: `summaryd` builds one summary of invented values (node id `[1; 16]`, a zero chain head, two kind counts), prints it, and exits. `AdvanceSource::SnapshotSync` is set by nothing. Current: [fleet](../architecture/fleet.md).
+
 ## Context
 
 Other nodes need visibility into a peer's measurement chain and upgrade

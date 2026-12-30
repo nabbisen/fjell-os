@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.4.0, RFC v0.4-005)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: the allow-lists (14 audit kinds, 9 intents), the fields, the digest and the capacities are in `fjell-diag-format` and held by its 27 host tests; `attestd` is the one producer of `SignedAttestationRecordV2`. Never built: `fjell-tools diag push` (no such command; the triggers are IPC tags from `fleetd` on a console byte), `AttestationPush`, and the claim that changing the policy needs a signed firmware update (nothing verifies a signature, and the policy is a table in the broker image). Changed since: `diagnosticsd` held no `DiagBundle` authority at 0.56 (a wildcard deny shadowed its allow, and the broker installs no capability but an Endpoint); the shadowing is repaired in 0.57 (RFC-0.57-002 Amendment 6, E-194), and the broker still has no installable mapping for the class. A node's bundles carry no audit event or intent (`audit_available=false`). Current: [v1 limitations](../releasing/v1-limitations.md).
+
 ---
 
 ## Context
@@ -38,7 +42,7 @@ Push is operator-initiated via `fjell-tools diag push`; no autonomous push.
 
 ## Consequences
 
-- Redaction is testable: the 15 host unit tests in `fjell-diag-format` verify
+- Redaction is testable: the 27 host unit tests in `fjell-diag-format` verify
   allow-list enforcement, capacity limits, and digest determinism.
 - The `DiagBundle` resource class in cap-broker is an explicit, mandatory
   control point; `diagnosticsd` cannot be replaced by a rogue service without

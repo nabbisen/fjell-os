@@ -1,7 +1,8 @@
 //! Property-test harness (RFC v0.6-001) — 10 properties × 1000 cases.
 //!
 //! Run with: cargo test -p fjell-proptest
-//! Regressions in: crates/fjell-proptest/regressions/
+//! A failing run is saved by proptest's default into `proptest-regressions/harness.txt` beside this crate and replayed from there; a sequence
+//! that must keep failing is written as an ordinary test in `tests/regressions.rs`.
 
 use fjell_proptest::{
     generators::arb_op_sequence,
@@ -11,16 +12,11 @@ use fjell_proptest::{
 };
 use proptest::prelude::*;
 
-/// Master seed documented in RFC v0.6-001 §7.4; passed via PROPTEST_SEED env in CI.
-// const MASTER_SEED: u64 = 0x46656C6C;  // suppress until xtask wires it up
 const CASES: u32 = 1_000;
 
 proptest! {
     #![proptest_config(ProptestConfig {
         cases: CASES,
-        failure_persistence: Some(Box::new(
-            proptest::test_runner::FileFailurePersistence::WithSource("regressions")
-        )),
         ..ProptestConfig::default()
     })]
 

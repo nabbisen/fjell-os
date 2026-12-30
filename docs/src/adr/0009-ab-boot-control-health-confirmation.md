@@ -4,6 +4,10 @@
 **Date:** 2026-05-12  
 **Milestone:** M6/M7
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: the block, its two mirrors and the rule that selects one; `bootctl` owns the block and decides, `service-manager` reports health, a healthy boot confirms the active slot, a failed health check on the last confirmed slot has no fallback and does not reset; the block is written back, the not-newest mirror first. Never built: an upgrade state machine: `UpgradeState` is an enum with other states, driven by nothing (the 0.57 Note says so); the transitions that exist are the block's own (`boot_state.rs`). No candidate is ever set on a node (nothing delivers a second image), so `MustRollBack` is held by host tests and by no tier, and no reset has followed a `bootctl` rollback decision. Changed since: the Decision's slot and state names were replaced by the dated Corrections below it, which are the present. Current: [boot and upgrade](../external-design/boot-upgrade.md), [v1 limitations](../releasing/v1-limitations.md) (row 42).
+
 ---
 
 ## Context

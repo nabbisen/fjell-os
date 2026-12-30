@@ -4,6 +4,10 @@
 **Date:** 2026-05-12  
 **Milestone:** M7
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: `fjell-verify-format`, `fjell-rootfs-format` and `fjell-snapshot-format` exist as formats with host tests, and the development signature is, as the page says, a constant compared with a constant (the digest is not read). Never built: everything that makes the rootfs verified or immutable at run time: no image's signature is checked before it is loaded, no service verifies anything (`verifyd` answers every request `REFUSED`), no rootfs namespace exists on a node, and no upgrade sequence aborts on a bad signature. Changed since: the key is not in the kernel (the kernel has no keyring or trust dependency); the development key is a constant in the services' provider crate. The types differ from the text: `DevSignature` is 32 bytes, `SignedObject` is not generic and holds no payload, `verify_dev` returns `bool`, and `RootfsNamespace::add` takes `&mut self`. Current: [v1 limitations](../releasing/v1-limitations.md) (rows 42, 48), [security and trust](../external-design/security-trust.md).
+
 ---
 
 ## Context

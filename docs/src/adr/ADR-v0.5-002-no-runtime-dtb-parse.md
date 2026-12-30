@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.5.0, RFC v0.5-002)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: no service sees raw DTB bytes; the kernel checks the 8-byte header on every boot (`fjell-fdt-header`); `fjell-dtb-validate` is exercised in Gate 1 and called by nothing at boot. Never built: `fjell-dtb-derive` and the parse at `devmgr`'s boot: the crate was deleted (E-047, E-048), which the Correction and Update below say. Current: [kernel](../external-design/kernel.md).
+
 ## Context
 
 DTB parsing is error-prone, requires a heap or large stack allocation, and is a

@@ -3,6 +3,10 @@
 **Status:** Accepted  
 **Date:** 2026-05-19 (v0.6.0, RFC v0.6-002)
 
+**Read against the tree at:** 0.57
+
+> **As built, 0.57.** Holds: both model crates and their twelve properties exist and run on every host-lib test; `fjell-bootctl-model` is tied to the real `BootControlBlock` by `tests/refines.rs`. Never built: *store recovery changes are validated against `fjell-store-model` first*: nothing depends on the store model, and no test relates it to `recovery.rs`, which has its own tests. Current: [property tests](../assurance/property-tests.md).
+
 ## Context
 
 The append-only store (storaged) and boot-control (bootctl) have subtle state
