@@ -17,7 +17,8 @@ primitives, not custom crypto.
 **As built, a node verifies no signed bundle and opens no authenticated channel** (§2), and the
 crypto boundary holds on the host only: the host tools use audited crates (`ed25519-dalek`,
 `argon2`, `aes-gcm`); the node's own signing is a development digest, and its transport crypto is a
-development-profile implementation that no service links (§2).
+development-profile implementation that no service links (§2). **So a node does not prove that it is authentic**, and this stays so until
+hardware-backed trust is delivered ([ADR-0.57-002](../adr/ADR-0.57-002-development-crypto-ends-by-a-condition.md)).
 
 ## 2. External surface
 

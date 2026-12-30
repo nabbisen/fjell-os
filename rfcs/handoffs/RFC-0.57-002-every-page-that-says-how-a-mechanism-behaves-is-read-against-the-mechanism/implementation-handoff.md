@@ -588,3 +588,16 @@ it is not a result.
 Run `policy`, `capability`, `svc`, `measurement`, `remote-diag`, `uart-rx` and `m8`, one after another, and any other tier whose profile names a line you changed. Re-record the baseline in the same commit, and say which images moved.
 
 **3. Round 3:** `page-stamps` into `--all`, E-178 and E-179. I stamp my two pages at that review, so the subcheck will name those two and nothing else when you hand over. Say so in the request.
+
+## §25 One addition to §24, in the same rebuild: the development key is named (criterion 25)
+
+The owner decided the question that §24 left open. **ADR-0.57-002**: development crypto ends when hardware-backed trust is delivered, not at a version. Until then nothing may say that a node proves it is authentic.
+
+Two lines on every boot do not keep that rule. Do them as part of §24 item 1:
+
+- `M8: attestation verified` (console, `init`). `attestd` signed a digest with a key that is in the public source, and checked it with the same key. The check is real: it shows that the record was not damaged between the two. It shows nothing about who made it.
+- `attestd generated a local record and verified it` (display, `init`'s `emit_attestation_status`), shown with status `Ok`. This is the one that a person at the node reads.
+
+`attestd: ... v2 signing active` and `verifyd: keyring wired (dev, ...)` are two more to hold against the rule. Look for others: the four are the ones I know, not a list to work from.
+
+Say what was checked and with what key, in words that a person who does not know the project can read. Move the tiers, tests and pages that quote a changed line in the same commit. If a line must stay as it is because something outside the tree reads it, stop and tell me.

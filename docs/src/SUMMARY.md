@@ -117,6 +117,7 @@
   - [ADR-v0.7-004 — Conflict Domain Metadata and Snapshot v2](./adr/ADR-v0.7-004-conflict-domain-snapshot-v2.md)
   - [ADR-0.55-001 — No In-Image Authority to Destroy the State Store](./adr/ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md)
   - [ADR-0.57-001 — How Authority Is Given, Named and Ended](./adr/ADR-0.57-001-how-authority-is-given-named-and-ended.md)
+  - [ADR-0.57-002 — Development Crypto Ends by a Condition, Not a Version](./adr/ADR-0.57-002-development-crypto-ends-by-a-condition.md)
   - [Superseded ADRs](./adr/superseded/README.md)
     - [ADR-0001 — Target Architecture: RISC-V 64 + QEMU](./adr/superseded/0001-target-architecture.md)
     - [ADR-0002 — Microkernel Boundary](./adr/superseded/0002-microkernel-boundary.md)

@@ -67,3 +67,4 @@ reversed is usually more useful than the decision itself.
 | [ADR-v0.7-004 — Conflict Domain Metadata and Snapshot v2](./ADR-v0.7-004-conflict-domain-snapshot-v2.md) | Accepted |
 | [ADR-0.55-001 — No In-Image Authority to Destroy the State Store](./ADR-0.55-001-no-in-image-authority-to-destroy-the-state-store.md) | Accepted |
 | [ADR-0.57-001 — How Authority Is Given, Named and Ended](./ADR-0.57-001-how-authority-is-given-named-and-ended.md) | Accepted |
+| [ADR-0.57-002 — Development Crypto Ends by a Condition, Not a Version](./ADR-0.57-002-development-crypto-ends-by-a-condition.md) | Accepted |

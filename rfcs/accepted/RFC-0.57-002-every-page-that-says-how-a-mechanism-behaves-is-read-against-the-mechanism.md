@@ -276,3 +276,7 @@ display, and worked from a list. This asks the question of every service.
 **Acceptance criterion added:**
 
 24. Every line that a service can print has been read against the code that prints it. A line that states a result follows from a check, made on that boot, that could have failed. A line for something that does not exist is gone. The record names every service.
+
+**Added 2026-12-31, with ADR-0.57-002 (the owner's decision on development crypto).**
+
+25. Every console and display line about signing, verifying or attesting that rests on the development key says that it is a development key, and none can be read as proof that the node is authentic.
