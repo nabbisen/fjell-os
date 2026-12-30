@@ -1,5 +1,7 @@
 # What is Fjell?
 
+**Read against the tree at:** 0.57
+
 > **Fjell OS is a verifiable, capability-based operating system for
 > high-assurance edge and fleet nodes where every authority, update,
 > recovery action, and runtime state must be explainable.**
@@ -10,7 +12,8 @@ true today.
 **Authority is a handle, never an identity.** A service can only do what a
 [capability](../reference/capability-model.md) in its capability space allows —
 and if that word is new, that link is the place to start: it is the one idea the
-rest of this project is built on. There is no ambient authority: no
+rest of this project is built on. There is no ambient authority beyond two calls
+(writing a console byte, and reading the virtio region address): no
 root user, no implicit file access, no default network. Every grant is
 explicit and typed.
 
@@ -29,7 +32,7 @@ describes a release, not what a node did.
 **The security core is small and checked three ways.** The kernel runs on
 RISC-V (Sv39, single-hart at v1.0) with services isolated in user mode.
 Beyond the conventional test tiers (host tests, property tests, QEMU smoke
-and negative tests, and CI fuzzing of every reachable byte decoder), the release-critical invariants — capability
+and negative tests, and CI fuzzing of six byte decoders — the store, boot-control and handover decoders are not among them), the release-critical invariants — capability
 rights can never be amplified, and a revoked lease can never be reused — are
 formally proved in Verus and machine-checked as a release gate.
 

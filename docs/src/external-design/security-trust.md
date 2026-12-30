@@ -1,5 +1,7 @@
 # External Design — Security & Trust
 
+**Read against the tree at:** 0.57
+
 *Subsystem 8 of 9. Anchored to FR-SEC-004, FR-SEM-004, NFR-SEC-001…004 and
 `fjell-sig-ed25519`, `fjell-keyring`, `fjell-trust-provider`, `fjell-sxt-crypto`,
 `fjell-bundle-format`, `fjell-verifyd`.*

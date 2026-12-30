@@ -1,5 +1,7 @@
 # Fjell OS — v1.0 Direction and Identity
 
+**Read against the tree at:** 0.57
+
 *Source of truth: [RFC 061](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/061-v1-direction-and-identity.md).
 This page is the operator-readable distillation of that decision.*
 
@@ -112,16 +114,20 @@ whether it does, as read against the code on 2026-12-28.
 
 Fjell is **not** networkless. What is rejected before v1.0 is
 unconstrained default-on networking for arbitrary services. What is
-supported: networking via explicit capability grant with declared flows,
+intended: networking via explicit capability grant with declared flows,
 service manifests naming expected destinations, and authenticated
-control-plane traffic.
+control-plane traffic. Today no node has a working network: no packet
+moves ([v1.0 Known Limitations](../releasing/v1-limitations.md), row 25).
 
-The v1.0 invariant: *no service routes packets without holding a
+The invariant intended for v1.0: *no service routes packets without holding a
 capability that names a specific network device and a specific lease.*
 
 ---
 
-## Roadmap to v1.0
+## Roadmap to v1.0 (the plan as written at v0.10; historical)
+
+The table is the plan made at v0.10 (RFC 061 §10), which the releases did not follow. The forward plan is
+[`ROADMAP.md`](https://github.com/nabbisen/fjell-os/blob/main/ROADMAP.md).
 
 | Version | Focus |
 |---------|-------|
@@ -154,10 +160,10 @@ See [`cargo xtask trust-report`](../dev/trust-report.md) for usage.
 ## Research track
 
 Speculative work (formal methods, AI-agent authority, energy scheduling,
-post-quantum hybrid mode) lives under `research/` and is not mainline.
+post-quantum hybrid mode) would live under `research/` (no such directory exists today) and is not mainline.
 Promotion to `crates/` requires:
 
-- An RFC in `proposed/`.
+- An RFC in `rfcs/proposed/`.
 - Demonstration against at least one of A1, A2, A3, A4.
 - Passing the unsafe-audit, reproducible-build, and test-all gates.
 - No relaxation of I1–I8.

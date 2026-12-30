@@ -1,5 +1,7 @@
 # Why Fjell?
 
+**Read against the tree at:** 0.57
+
 Fjell exists for operators who must answer the question *"prove what this
 device did, and prove who authorised it"* — and cannot, on a conventional
 OS, because authority there is ambient (root, file permissions, network by

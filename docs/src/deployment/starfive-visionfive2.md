@@ -1,20 +1,26 @@
 # Fjell OS — StarFive VisionFive 2 Deployment Guide
 
-*Implements RFC-v0.12-005. This is the first hardware deployment
-target beyond QEMU `virt`. Follow these steps exactly.*
+**Read against the tree at:** 0.57
+
+*Implements RFC-v0.12-005. This is the planned first hardware deployment
+target beyond QEMU `virt`.*
+
+> **No board has ever booted Fjell (E-004; [v1.0 Known Limitations](../releasing/v1-limitations.md), row 1).** Steps 1 and 2 run on a
+> host. Steps 3 to 5 and the failure table describe the bring-up that is intended: the kernel has one platform, `qemu_virt`, and
+> nothing reads `board-profile.toml`. Do not follow them as instructions that work.
 
 ---
 
 ## Prerequisites
 
-| Requirement | Minimum | Confirmed |
+| Requirement | Minimum | Confirmed by the project |
 |-------------|---------|-----------|
-| Board | VisionFive 2 (any RAM variant) | ✓ |
-| Firmware | OpenSBI ≥ 1.5, U-Boot ≥ 2023.10 | TODO v0.12.1 |
-| MicroSD | Class 10 / A1, ≥ 4 GB | ✓ |
-| Serial cable | USB-UART 3.3V (e.g. CH340) | ✓ |
-| Host OS | Linux (amd64) | ✓ |
-| Rust toolchain | Pinned in `rust-toolchain.toml` | ✓ |
+| Board | VisionFive 2 (any RAM variant) | no |
+| Firmware | OpenSBI ≥ 1.5, U-Boot ≥ 2023.10 | no (TODO) |
+| MicroSD | Class 10 / A1, ≥ 4 GB | no |
+| Serial cable | USB-UART 3.3V (e.g. CH340) | no |
+| Host OS | Linux (amd64) | yes (steps 1 and 2 run) |
+| Rust toolchain | Pinned in `rust-toolchain.toml` | yes |
 
 ---
 
@@ -27,11 +33,14 @@ cargo xtask build
 
 ---
 
-## Step 2 — Validate the Trust Report
+## Step 2 — Print the Trust Report
 
 ```bash
 cargo xtask trust-report --dry-run | head -20
 ```
+
+`--dry-run` only prints the report. To check a committed report against the run summary it cites, use
+`cargo xtask trust-report --verify`.
 
 ---
 
@@ -61,7 +70,7 @@ Connect the USB-UART adapter to the VisionFive 2 40-pin GPIO header:
 screen /dev/ttyUSB0 115200
 ```
 
-Expected boot output:
+Intended boot output (no board has produced it; the kernel has no VisionFive 2 platform):
 ```
 OpenSBI v1.x ...
 U-Boot ...
@@ -81,26 +90,26 @@ TEST:M8:PASS        ← success marker
 > this guide is for (E-004); until then, treat its absence as expected rather
 > than as a passing DTB check.
 
-The DTB validation (RFC-v0.12-003) fires at early boot. On mismatch:
+The DTB validation (RFC-v0.12-003) is intended to fire at early boot. On mismatch it would print:
 
 ```
 FJELL-BOOT-FAIL: DTB R4 <mmio_address>
 ```
 
-If this appears, the firmware DTB device tree does not match the
+If it appeared, the firmware DTB device tree does not match the
 `platform/starfive-visionfive2/board-profile.toml`. Update the profile
 or the firmware to match.
 
 ---
 
-## Failure modes
+## Failure modes (intended; none of these strings or commands exists in the tree)
 
 | Symptom | Cause | Resolution |
 |---------|-------|------------|
 | No UART output after firmware | Kernel not loaded | Re-flash SD card |
 | `FJELL-BOOT-FAIL: DTB` | DTB mismatch | Update board-profile.toml |
-| Boots to prompt then hangs | Service spawn failure | Capture serial log; check init image table |
-| Reboots in a loop | Boot control recovery active | Run `bootctl status` via JTAG |
+| Console output stops after the boot lines | A service did not start | Capture the serial log; read which `init` spawn line is the last |
+| Reboots in a loop | Boot control recovery active | Copy the disk image to a file and run `cargo xtask disk explain <file>` |
 
 ---
 
@@ -121,8 +130,7 @@ It prints `PASS`, the SHA-256 of the file and the id of the key it checked with.
 published (the key id is also what `cargo xtask key show` prints for a key).
 
 *TODO: Attestation over hardware trust anchor (TPM/secure-element)
-is deferred to v0.13 once the VisionFive 2 secure-element story is
-confirmed (RFC-v0.12-001 §4).*
+is not built, and has no milestone (RFC-v0.12-001 §4).*
 
 ---
 

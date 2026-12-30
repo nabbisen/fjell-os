@@ -1,5 +1,7 @@
 # External Design — Capability & Lease
 
+**Read against the tree at:** 0.57
+
 *Subsystem 2 of 9. Anchored to FR-KRN-003, FR-SEC-001…004, NFR-SEC-001 and the
 `fjell-cap` crate + `fjell-kernel/src/lease/`.*
 

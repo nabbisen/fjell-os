@@ -1,8 +1,16 @@
 # Fjell OS — Requirements Definition
 
+**Read against the tree at:** 0.57
+
 This is the authoritative requirements
 baseline; functional and non-functional requirements retain their original
-identifiers (FR-*, NFR-*) so they can be cross-referenced from RFCs and code.*
+identifiers (FR-*, NFR-*) so they can be cross-referenced from RFCs and code.
+
+**What this page states is what is required, not what is built.** It carries no status per requirement, and several requirements are
+written in the present tense ("supports", "can verify", "are integrated") that the tree does not yet meet: the as-built is in
+[External design](../external-design/README.md) and, requirement by requirement, in the readiness matrix
+([v1.0 Readiness](../releasing/v1-readiness.md)) and [v1.0 Known Limitations](../releasing/v1-limitations.md). Where this page and the
+tree disagree, the tree is what runs.
 
 ## 1. Project overview
 
@@ -69,8 +77,8 @@ as user-space services.
 
 Fjell OS does not place a traditional `root`-centered authority model at its
 core. Each process may access memory, devices, ports, files, and state APIs
-only within the scope of capabilities explicitly passed to it at startup or via
-IPC.
+only within the scope of capabilities explicitly passed to it at startup or by `sys_cap_install` (an IPC message carries none). The
+console write and the device-region address call take no capability.
 
 ### 2.5 Minimalist Unix Reinterpretation
 

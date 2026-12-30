@@ -1,5 +1,7 @@
 # Reading a node's image
 
+**Read against the tree at:** 0.57
+
 ```
 cargo xtask disk explain <image>
 ```
@@ -40,8 +42,8 @@ store: log: 1 record(s) recovered (seq 1..1, 24 bytes); nothing follows them
 store: verdict: HEALTHY
 boot-control: mirror A: decodes
 boot-control: mirror B: decodes
-boot-control: selection: mirror A: generation 1, active slot A, last confirmed slot A, candidate slot none
-boot-control: slot A as read: Bootable, confirmed yes, tries left 3 of 3, image generation 1
+boot-control: selection: mirror A: generation 3, active slot A, last confirmed slot A, candidate slot none
+boot-control: slot A as read: Confirmed, confirmed yes, tries left 3 of 3, image generation 1
 boot-control: slot B as read: Empty, confirmed no, tries left 3 of 3, image generation 0
 ```
 
@@ -54,7 +56,8 @@ tries. So:
 - **Tries left at the maximum, and confirmed:** the last boot reached its health target. It does not say how many boots there have been.
 - **Tries left below the maximum:** the last boot spent a try and its confirmation did not reach the disk. It was cut short, it was not
   healthy, or that write failed. The serial log says which.
-- **Tries left at 0 does not stop the node from booting.** The count stops there, and a healthy boot restores it.
+- **Tries left at 0 does not stop the node from booting.** The count stops there, and a healthy boot restores it. (On a node with a
+  candidate slot, the next reboot after the count reaches 0 is the one that rolls back.)
 - **The two mirrors at different generations, or one of them damaged:** a write-back was interrupted. The next boot selects the right one
   and overwrites both; there is nothing to repair by hand. **Since 0.57 it writes the other mirror first, so a second interruption, on that
   next boot, cannot damage the good copy** (E-175; **in 0.56.0 it could**). If both are damaged the boot creates a new block and goes on; the

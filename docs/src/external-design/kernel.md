@@ -1,5 +1,7 @@
 # External Design — Kernel
 
+**Read against the tree at:** 0.57
+
 *Subsystem 1 of 9. Anchored to FR-KRN-001…007 and the `fjell-kernel` crate.*
 
 ## 1. Responsibility

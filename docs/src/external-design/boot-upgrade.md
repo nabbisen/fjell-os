@@ -1,5 +1,7 @@
 # External Design — Boot & Upgrade
 
+**Read against the tree at:** 0.57
+
 *Subsystem 4 of 9. Anchored to FR-BOOT-001…003, NFR-REL-003 and
 `fjell-bootctl` / `fjell-bootctl-model` / `fjell-upgraded`.*
 

@@ -1,5 +1,7 @@
 # External Design
 
+**Read against the tree at:** 0.57
+
 *The external design (basic design) tier of Fjell OS. It sits between the
 [Requirements Definition](../requirements/requirements-definition.md) and the
 internal (detailed) design. It describes each subsystem from the

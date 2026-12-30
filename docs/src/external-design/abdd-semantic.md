@@ -1,5 +1,7 @@
 # External Design — ABDD / Semantic Streams
 
+**Read against the tree at:** 0.57
+
 *Subsystem 7 of 9. Anchored to FR-SEM-001…005, NFR-ACC-001…004 and
 `fjell-semantic-format`, `fjell-semantic-v1`, `fjell-semantic-stream`,
 `fjell-proxy-text`.*

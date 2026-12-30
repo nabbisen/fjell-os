@@ -1,5 +1,7 @@
 # External Design — Audit & Observability
 
+**Read against the tree at:** 0.57
+
 *Subsystem 6 of 9. Anchored to FR-AUD-001…005, NFR-SEC-003/004 and
 `fjell-kernel/src/audit/`, `fjell-audit-format`, `fjell-auditd`.*
 

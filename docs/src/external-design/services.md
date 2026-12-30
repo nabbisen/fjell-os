@@ -1,5 +1,7 @@
 # External Design — User-Space Services
 
+**Read against the tree at:** 0.57
+
 *Subsystem 5 of 9. Anchored to FR-SVC-001…006, NFR-REL-001/002 and
 `crates/services/`.*
 

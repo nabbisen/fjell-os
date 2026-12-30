@@ -1,5 +1,7 @@
 # Architecture Decisions
 
+**Read against the tree at:** 0.57
+
 Every architectural decision this project has taken, with the reasoning that
 led to it. An ADR is a record, and the rule has two halves that were previously
 stated as one:
@@ -14,7 +16,7 @@ stated as one:
 *Corrected 2026-12-05 (ADR-0.55-001).* This paragraph previously read *"it is
 not edited once accepted"* without that distinction — a rule the tree already
 broke four times in one file: ADR-0007 carries dated amendments from 0.53 and
-0.54 recording what the store's boot path became, none of which changed the
+0.54 (and since, to 0.57) recording what the store's boot path became, none of which changed the
 decision. The practice was right and the sentence was wrong.
 
 The ones that were replaced are kept — see

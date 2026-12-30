@@ -1,5 +1,7 @@
 # External Design — Developer Surface
 
+**Read against the tree at:** 0.57
+
 *Subsystem 9 of 9. Anchored to FR-DEV-001…003, NFR-MNT-* and `fjell-sdk`,
 `fjell-semantic-v1`, `fjell-service-api` and the ABI snapshot.*
 

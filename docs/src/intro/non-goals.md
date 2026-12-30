@@ -1,5 +1,7 @@
 # Non-Goals
 
+**Read against the tree at:** 0.57
+
 Fjell explicitly does **not** target the following before v1.0:
 
 - POSIX compatibility
