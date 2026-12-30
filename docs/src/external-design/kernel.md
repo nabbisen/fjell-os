@@ -104,7 +104,7 @@ all, so it never reaches the kernel.
 | FR-KRN-006 Power-state coupling | Power telemetry surfaced via `powerd`; kernel idle path | **Partly met.** The kernel idles on `wfi`. `fjell-powerd` is a skeleton: it prints one line and exits, so no power telemetry exists |
 | FR-KRN-007 Hardware protection | Sv39 memory protection; PMP/IOMMU integration point | Sv39 only. PMP is one entry over all memory, read-write-execute and unlocked, so S-mode can run; there is no PMP isolation and no IOMMU (`main.rs`, `mm/`) |
 | NFR-VER-003 Simple state transitions | Capability/lease/IPC/boot transitions kept explicit and verifiable | Verus targets (capability, lease; boot-control for the boot decision) |
-| NFR-PERF-003 Lightweight boot | Minimal components loaded at boot | `boot.rs`, minimal init set |
+| NFR-PERF-003 Lightweight boot | Minimal components loaded at boot | **Not shown.** The boot starts every service of the image (about thirty; [Boot & Upgrade](./boot-upgrade.md) §2) |
 
 ## 5. Error model
 
