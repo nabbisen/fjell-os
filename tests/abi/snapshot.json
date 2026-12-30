@@ -1,5 +1,5 @@
 [
-  {"count":807},
+  {"count":808},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"enum","name":"BootInfoError","sig":"4a2c8347a4d30690256f53a33222467680d6baa96a0b316cd21a11b48ed3a05f"},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"struct","name":"BootInfo","sig":"14db41142a409131c68ee61d28b99dc7e174afe59c31568757fb899c60b9b582"},
   {"crate":"fjell-abi","module":"boot","impl_type":"BootInfo","kind":"const","name":"ABSENT","sig":"7f37638f5da4358ffd48ed9ec33844d7aa67042e450ad6e58371b49fd19596b6"},
@@ -700,6 +700,7 @@
   {"crate":"fjell-service-api","module":"tags","impl_type":"","kind":"const","name":"BOOT_HEALTH_HELD","sig":"3205e89b64a3c3afd3c617684d3c1ea455b2dd2ff2c38d0125e20ec3c4defda9"},
   {"crate":"fjell-service-api","module":"tags","impl_type":"","kind":"const","name":"BOOT_HEALTH_OK","sig":"96a719c4e204655c366ee3a72f0b8a0176611214f12ad1e8fa7d60e70ab69675"},
   {"crate":"fjell-service-api","module":"tags","impl_type":"","kind":"const","name":"BOOT_HEALTH_REFUSED","sig":"2e804c5adc7649de65c912638e1b8f526ffd8cc2ef363059f4451299538a10fa"},
+  {"crate":"fjell-service-api","module":"tags","impl_type":"","kind":"const","name":"BOOT_NOT_TOLD_YET","sig":"f61ebd3be7c45e56fe153e5a80d065642be8fa5839b71e113b42c9aff00b8f6c"},
   {"crate":"fjell-service-api","module":"tags","impl_type":"","kind":"const","name":"BOOT_PENDING_QUERY","sig":"7693c26e29cc6c203f4804ba769116d0fbd980b853a1a3b237ef523f6c550f73"},
   {"crate":"fjell-service-api","module":"tags","impl_type":"","kind":"const","name":"BOOT_PROBE_ACTIVE_SLOT_WRITE","sig":"4b39a7ce7cc134049844e8cffb71b301942f4d1e1271c48642276af36a73c067"},
   {"crate":"fjell-service-api","module":"tags","impl_type":"","kind":"const","name":"BOOT_RESTART_RECORDED","sig":"3c6ec171ef3093b54f9cbbd0efb0e4eda675045f328668f34511e49abef84280"},

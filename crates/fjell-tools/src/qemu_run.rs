@@ -1334,6 +1334,10 @@ pub fn run_profile(p: &Profile) -> ExitCode {
         "NEG:HARNESS:REBOOT_RETURNED",
         "NEG:HARNESS:TRY_RECV_REPLY_REFUSED",
         "NEG:HARNESS:UPGRADE_ACTIVE_SLOT_CALL_FAILED",
+        // `bootctl` was never told what the boot found, within the bound the probe waits for it (not the same as "no usable block", which is
+        // `NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE` and is not a failure).
+        "NEG:HARNESS:UPGRADE_ACTIVE_SLOT_BOOTCTL_NEVER_TOLD",
+        "NEG:HARNESS:UPGRADE_ACTIVE_SLOT_UNEXPECTED_REPLY",
         // RFC-0.39-004: the kernel's own refusals when it will not zero, free or
         // unmap a DMA frame it cannot verify. They are printed and the frame is
         // left alone, which is safe -- and invisible to a gate unless named here.

@@ -411,3 +411,82 @@ fn a_refused_block_says_nothing() {
         Err(NoBlock::BootRefused(BootError::SlotEmpty))
     );
 }
+
+// ── The probe says *not yet* apart from *never* (RFC-0.57-002 §19 item 1) ──────────────────────────────────────────────────────
+
+/// Before `init` has said anything, the probe is answered *not yet*: the one answer that means ask again.
+#[test]
+fn the_probe_before_init_has_told_it_anything_says_not_yet() {
+    let mut owner = Owner::new();
+    let mut out = String::new();
+    assert_eq!(
+        owner.probe_active_slot_write(&mut out),
+        tags::BOOT_NOT_TOLD_YET
+    );
+    assert_eq!(
+        out,
+        "bootctl: no boot-control block (not yet told what the boot found); candidate-set probe refused\n"
+    );
+}
+
+/// Told there is no usable mirror, the answer is final: `REFUSED`, which is *never*, not *not yet*. Asking again cannot change it.
+#[test]
+fn the_probe_with_no_usable_mirror_is_refused_for_good() {
+    let mut owner = Owner::new();
+    let (reply, out) = send(&mut owner, INIT, BootHandover::NoUsableMirror);
+    assert_eq!(reply, tags::BOOT_HANDOVER_ACCEPTED, "{out}");
+    for _ in 0..3 {
+        let mut said = String::new();
+        assert_eq!(owner.probe_active_slot_write(&mut said), tags::REFUSED);
+        assert_eq!(
+            said,
+            "bootctl: no boot-control block (init found no usable mirror); candidate-set probe refused\n"
+        );
+    }
+}
+
+/// A block whose active slot cannot be booted is final too.
+#[test]
+fn the_probe_on_a_block_the_boot_refused_is_refused_for_good() {
+    let mut empty = BootControlBlock::new(1);
+    empty.active_slot = SlotId::B as u8; // holds no image
+    empty.seal();
+    let mut owner = Owner::new();
+    let (reply, out) = send(&mut owner, INIT, BootHandover::Created(empty));
+    assert_eq!(reply, tags::BOOT_HANDOVER_ACCEPTED, "{out}");
+    let mut said = String::new();
+    assert_eq!(owner.probe_active_slot_write(&mut said), tags::REFUSED);
+    assert!(said.contains("the block refused the boot"), "{said}");
+}
+
+/// Told what the boot found, the probe is refused with the refusal it exists to show, and the line the tier reads is printed.
+#[test]
+fn the_probe_with_a_block_gets_the_active_slot_refusal() {
+    let mut owner = Owner::new();
+    let (reply, out) = send(&mut owner, INIT, BootHandover::Created(block(7)));
+    assert_eq!(reply, tags::BOOT_HANDOVER_ACCEPTED, "{out}");
+    let mut said = String::new();
+    assert_eq!(
+        owner.probe_active_slot_write(&mut said),
+        tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED
+    );
+    assert_eq!(
+        said,
+        "bootctl: candidate-set into the active slot REFUSED\n"
+    );
+}
+
+/// *Not yet* and *never* are different labels, and neither is the refusal the probe shows.
+#[test]
+fn the_three_probe_answers_are_distinct() {
+    let all = [
+        tags::BOOT_NOT_TOLD_YET,
+        tags::REFUSED,
+        tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED,
+    ];
+    for (i, a) in all.iter().enumerate() {
+        for b in &all[i + 1..] {
+            assert_ne!(a, b);
+        }
+    }
+}

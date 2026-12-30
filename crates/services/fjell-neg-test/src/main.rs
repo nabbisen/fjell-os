@@ -2620,26 +2620,36 @@ const PROBE_YIELDS_BETWEEN: u32 = 1000;
 /// active slot must be refused (ADR-0009) — the receiver decides this from
 /// its own `active()`, never from anything this call sends.
 ///
-/// **The probe means something only once `init` has told `bootctl` what the boot found.** Until then `bootctl` has no block, and it refuses
-/// *for that reason* (`bootctl: no boot-control block (not yet told …)`, reply `REFUSED`): a refusal, but not the one this scenario is about,
-/// so reading it as the active-slot refusal would be wrong and reading it as a failure would make the scenario depend on which of two tasks
-/// runs first. It did: with the two `verifyd` scenarios in front of it (removed by RFC-0.57-002 Amendment 4) it was late enough on every host
-/// that had been tried; without them, a slower host (the CI runner) sent the probe first and the tier failed. So the probe is put again, a bounded
-/// number of times, **while `bootctl` answers `REFUSED`**, and the first answer that is anything else is the one read. If it never stops
-/// refusing, the scenario says so and prints no marker.
+/// **The probe means something only once `init` has told `bootctl` what the boot found, and it says so.** Until then `bootctl` answers
+/// `BOOT_NOT_TOLD_YET`, which is the one answer that means *ask again* -- and this scenario asks again, a bounded number of times. It used to be
+/// answered `REFUSED`, the same as *no usable block, ever*, and the scenario could not tell a task that had not run yet from a boot that would never
+/// have a block: with the two `verifyd` scenarios in front of it (removed by RFC-0.57-002 Amendment 4) the probe was late enough on every host that
+/// had been tried, and without them a slower host (the CI runner) sent it first and the tier failed. The answers:
+/// * `BOOT_ACTIVE_SLOT_WRITE_REJECTED` -- the refusal this scenario exists to show: the marker is printed;
+/// * `BOOT_NOT_TOLD_YET` -- ask again; if it is still not told after the bound, `NEG:HARNESS:UPGRADE_ACTIVE_SLOT_BOOTCTL_NEVER_TOLD` (forbidden);
+/// * `REFUSED` -- final: `bootctl` holds no usable block on this boot (`boot-control-unusable` builds exactly that), so there is no active slot to
+///   probe and **the scenario does not apply**. It says so, and prints no marker: a tier that expects the marker fails by name.
 fn test_upgrade_active_slot_write_rejected() {
     for _ in 0..PROBE_ATTEMPTS {
         match sys_ipc_call_words(SLOT_BOOTCTL_EP, tags::BOOT_PROBE_ACTIVE_SLOT_WRITE, 0, 0, 0) {
-            Ok(reply_tag) if reply_tag == tags::REFUSED => {
+            Ok(reply_tag) if reply_tag == tags::BOOT_NOT_TOLD_YET => {
                 for _ in 0..PROBE_YIELDS_BETWEEN {
                     sys_yield();
                 }
             }
-            Ok(reply_tag) => {
-                check(
-                    reply_tag == tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED,
-                    M::UPGRADE_ACTIVE_SLOT_WRITE_REJECTED,
+            Ok(reply_tag) if reply_tag == tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED => {
+                check(true, M::UPGRADE_ACTIVE_SLOT_WRITE_REJECTED);
+                return;
+            }
+            Ok(reply_tag) if reply_tag == tags::REFUSED => {
+                sys_debug_writeln(
+                    "NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE (bootctl holds no usable boot-control block)",
                 );
+                return;
+            }
+            // Any other label is not an answer to this probe.
+            Ok(_) => {
+                sys_debug_writeln("NEG:HARNESS:UPGRADE_ACTIVE_SLOT_UNEXPECTED_REPLY");
                 return;
             }
             Err(_) => {
@@ -2648,7 +2658,7 @@ fn test_upgrade_active_slot_write_rejected() {
             }
         }
     }
-    sys_debug_writeln("NEG:HARNESS:UPGRADE_ACTIVE_SLOT_BOOTCTL_STAYED_REFUSING");
+    sys_debug_writeln("NEG:HARNESS:UPGRADE_ACTIVE_SLOT_BOOTCTL_NEVER_TOLD");
 }
 
 // SAFETY: category=symbol-export `service_main` is this service's entry symbol, tail-called by `_start` in rt.rs; no other item in the image exports the name.

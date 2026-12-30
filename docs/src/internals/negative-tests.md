@@ -97,7 +97,10 @@ one the next write-back must not write over first, and the tier shows mirror B
 written first). All but the first boot disks the runner stages and proves
 before power-on. Each asserts what `bootctl` says it is deciding with — the
 generation, and the tries left after this boot's — and `boot-control-unusable`
-that it refuses the health report and the candidate-set probe.
+that it refuses the health report and the candidate-set probe. The probe's answer says *not yet*
+(`BOOT_NOT_TOLD_YET`: `init` has not yet told `bootctl` what the boot found, so ask again) apart from *never*
+(`REFUSED`: no usable block): `neg-test` asks again, a bounded number of times, on *not yet* alone, and on *never* prints
+`NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE`, which `boot-control-unusable` expects.
 
 Since 0.56 `bootctl` writes what it decides back (a try consumed at the
 handover, a confirmation, a rollback), both mirrors at the generation raised by

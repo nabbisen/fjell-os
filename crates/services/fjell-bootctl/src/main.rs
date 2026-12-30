@@ -43,7 +43,6 @@ use fjell_syscall::{
     ipc_sender_image_id, sys_debug_write, sys_debug_writeln, sys_exit, sys_ipc_reply,
     sys_ipc_reply4, sys_reboot,
 };
-use fjell_upgrade_format::BootError;
 
 const SLOT_OWN_EP: u32 = 0;
 const SLOT_REBOOT: u32 = 1;
@@ -269,47 +268,9 @@ pub extern "C" fn service_main() -> ! {
             }
             continue;
         }
-        // Everything below is an A/B answer, and there is none without a block.
-        let bcb = match owner.block() {
-            Ok(bcb) => bcb,
-            Err(none) => {
-                none.refuse(request, &mut Console);
-                let _ = sys_ipc_reply(tags::REFUSED);
-                continue;
-            }
-        };
-        match label {
-            l if l == tags::BOOT_PROBE_ACTIVE_SLOT_WRITE => {
-                // RFC-0.35-001 R7: no payload read — the slot this probes is
-                // `bcb`'s own `active()`, never a word a caller could
-                // misreport (the whole point: a receiver never authorises,
-                // or in this case never *acts*, on a value the sender
-                // chose).
-                match bcb.active().and_then(|active| bcb.set_candidate(active, 2)) {
-                    Err(BootError::ActiveSlot) => {
-                        // The deciding service's own output is this distinct
-                        // line, not the NEG marker itself — `neg-test`
-                        // (the instigator) owns printing the canonical
-                        // marker, from its own independent read of the
-                        // reply, matching the other three markers in this
-                        // tier and RFC-0.34-004's `semantic-liar` pattern.
-                        sys_debug_writeln("bootctl: candidate-set into the active slot REFUSED");
-                        let _ = sys_ipc_reply(tags::BOOT_ACTIVE_SLOT_WRITE_REJECTED);
-                    }
-                    other => {
-                        // Not the refusal this probe exists to demonstrate —
-                        // named rather than silently treated as a pass.
-                        sys_debug_writeln(
-                            "bootctl: active-slot-write probe did not get ActiveSlot",
-                        );
-                        let _ = other; // observable only via the absent marker
-                        let _ = sys_ipc_reply(tags::REFUSED);
-                    }
-                }
-            }
-            _ => {
-                let _ = sys_ipc_reply(tags::REFUSED);
-            }
-        }
+        // The one A/B request left is the probe (anything else was refused above). Its answer says *not yet* (`BOOT_NOT_TOLD_YET`: ask again) apart
+        // from *never* (`REFUSED`) and from the refusal it exists to show (`BOOT_ACTIVE_SLOT_WRITE_REJECTED`); `Owner` decides which.
+        let reply = owner.probe_active_slot_write(&mut Console);
+        let _ = sys_ipc_reply(reply);
     }
 }
