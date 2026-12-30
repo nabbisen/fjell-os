@@ -1,5 +1,7 @@
 # Security Advisories
 
+**Read against the tree at:** 0.57
+
 Every published Fjell OS security advisory, one row per advisory, newest first.
 How a vulnerability is reported, triaged and disclosed is
 [the Security Advisory Process](../advisory-process.md).

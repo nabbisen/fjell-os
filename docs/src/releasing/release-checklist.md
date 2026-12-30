@@ -1,5 +1,7 @@
 # Fjell OS — v1.0 Release Checklist
 
+**Read against the tree at:** 0.57
+
 *Governed by RFC-v0.15-003. Scope: **`v1.0.0` specifically** — bundle
 signing, an offline release key, and attestation, which are deliberately
 heavier than any v0 release needs. Run this exactly to produce the v1.0.0
@@ -146,9 +148,8 @@ cargo xtask readiness-check
 
 *Corrected 2026-12-23. This step read `grep "OPEN" docs/src/releasing/v1-readiness.md`
 with "Expected: empty output", which **can never be satisfied**: the matrix states its
-own summary (`DONE 56 / IN PROGRESS 2 / DEFERRED 3 / OPEN 0`) and the words "Zero OPEN
-cells", so the grep matches **28** of the document's own lines while the instrument that
-owns the question reports **0 OPEN**. A step that cannot produce its documented output,
+own summary and the words "Zero OPEN cells", so the grep matches many of the document's own
+lines while the instrument that owns the question reports **0 OPEN**. A step that cannot produce its documented output,
 under a header that says a step which does not is FAIL, is the defect RFC-0.56-004 is
 named for.*
 
@@ -179,7 +180,7 @@ fixed inside Gate 7 itself, left live here.*
 All validation-closure drills must pass and emit their markers:
 
 ```bash
-cargo test -p fjell-sig-ed25519 from_seed_matches_tv1_public sign_tv1_produces_tv1_sig
+cargo test -p fjell-sig-ed25519 -- from_seed_matches_tv1_public sign_tv1_produces_tv1_sig
 cargo test -p fjell-fleet-sync --test partition_drill -- --nocapture | grep DRILL:
 cargo test -p fjell-config-sync --test runtime_trial -- --nocapture | grep DRILL:
 # Expected markers:
@@ -195,7 +196,7 @@ cargo test -p fjell-config-sync --test runtime_trial -- --nocapture | grep DRILL
 
 ```bash
 cargo xtask build
-# Expected: Finished release [optimized]
+# Expected: Finished `release` profile [optimized] target(s)
 ```
 
 ---

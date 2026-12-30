@@ -1,5 +1,7 @@
 # v0 Development Release Cycle
 
+**Read against the tree at:** 0.57
+
 *Governed by RFC-v0.21.3-002. This is the operative procedure — follow it,
 don't just read it once. For a v1.0 release, use
 [the v1.0 release checklist](./release-checklist.md)
@@ -518,7 +520,7 @@ second major ever appears.*
 released. It is **not the only place the version is written**:
 
 ```
-Cargo.toml:187                 [workspace.package] version
+Cargo.toml                     [workspace.package] version
 crates/fjell-os/Cargo.toml:15  fjell-abi = { path = "...", version = "<same>" }
 ```
 

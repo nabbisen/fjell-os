@@ -1,5 +1,7 @@
 # Release Handoff — the standing instruction for producing a release candidate
 
+**Read against the tree at:** 0.57
+
 **Audience:** dev team (implementation model) — the standing instruction for **producing a release candidate**
 **Governing document:** [`docs/src/releasing/v0-release-cycle.md`](./v0-release-cycle.md)
 **Status:** standing — this document is the handoff for **every** release candidate, not one of them.
@@ -33,7 +35,7 @@ the cut gets reviewed like everything else.**
 
 ## 0.1 The traps, each named by the release that found it
 
-Read all seven before starting. Every one of them produced a real, recorded
+Read all eight before starting. Every one of them produced a real, recorded
 failure, and five of them **look like success at the moment they happen**.
 
 1. **Two version strings, not one.** `[workspace.package] version` in the root
@@ -69,7 +71,7 @@ failure, and five of them **look like success at the moment they happen**.
 
 4. **Moving every RFC to `done/` empties `rfcs/accepted/`, and git drops empty
    directories from every fresh clone.** `consistency-check` then fails for
-   anyone who clones. Each lifecycle folder holds a keeper `README.md` for
+   anyone who clones. `accepted/` and `proposed/`, the folders a cut can empty, each hold a keeper `README.md` for
    exactly this reason — **do not move or delete them**, and if a folder would
    end the cut empty, confirm its keeper is still there. *(0.28.0; E-038.)*
 
@@ -170,9 +172,8 @@ one is, the field is wrong, and that is an escalation.
   - **What regenerates it, named — because "incidentally" is not an instruction.**
     **`cargo xtask release-rehearsal` writes this file for real, inside Gate 6**,
     as part of checking it has six sections — it shells out to the `trust-report`
-    subcommand (`release_rehearsal.rs:148`). **Nothing else does**, and in
-    particular **`cargo xtask test-all` does not**: it contains no reference to the
-    report at all. So the file turning up modified in your tree means a rehearsal
+    subcommand (`release_rehearsal.rs`, the gate named "Trust report (6 sections)"). **Nothing else does**, and in
+    particular **`cargo xtask test-all` does not**: `test_all.rs` names the report in a comment and never runs it. So the file turning up modified in your tree means a rehearsal
     ran, which is the one thing you need to know to reason about it.
     *(Added 2026-10-15, at the 0.35.0 cut's review: the implementer hit this and
     said it was named nowhere they had read. They were right — §0.2 said the file

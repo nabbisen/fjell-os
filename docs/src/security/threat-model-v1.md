@@ -1,5 +1,7 @@
 # Fjell OS — Threat Model v1.0
 
+**Read against the tree at:** 0.57
+
 *Governed by RFC-v0.15-002. Authoritative for v1.0.0.*
 
 ---
@@ -46,7 +48,7 @@ Every threat is keyed to an adversary capability, not a named actor.
 ### T2 — Cap-broker policy bypass
 
 **Adversary:** C-NODE-EXEC, C-OPER-MAL  
-**Defence:** RFC 031 (cap-broker), RFC 040 (intent ledger). The broker enforces manifests; operator approval required for all grants.  
+**Defence:** RFC 031 (cap-broker), RFC 040 (intent ledger). **As built:** the broker evaluates a policy compiled into its image (explicit deny, then explicit allow, then default deny) and binds every capability it installs to a lease it owns (`BROKER-004`). **No operator approves a grant, and the code has no intent ledger**: both are what the RFCs design.  
 **Residual:** Typo in a manifest. Mitigated by `cargo xtask dev lint` (RFC v0.9-002) and the ABI snapshot gate (RFC-v0.10-002).
 
 ---
@@ -54,15 +56,15 @@ Every threat is keyed to an adversary capability, not a named actor.
 ### T3 — Lease-expired authority replay
 
 **Adversary:** C-NET-ACTIVE, C-NODE-EXEC  
-**Defence:** I3 (lease epoch bound) + RFC-v0.11-005 (replay cache + nonce challenge). Expired leases are invalidated in the CSpace.  
-**Residual:** Clock skew within configured tolerance window (24h default).
+**Defence:** I3 (lease epoch bound) + RFC-v0.11-005 (replay cache + nonce challenge). **As built:** a lease does not expire with time. Revoking it advances its epoch, no capability is changed, and each later use of a capability bound to it fails (see [Leases](../architecture/leases.md)). The replay cache (`fjell-replay-cache`) is a library that no service links, and `attestd` answers with a nonce of zeros, so nothing on a node issues or consumes a nonce.  
+**Residual:** Nothing on a node reads a clock tolerance: the "24h" window is the RFC's design, and no code configures it.
 
 ---
 
 ### T4 — MMIO ownership confusion
 
 **Adversary:** C-NODE-EXEC  
-**Defence:** RFC 016 (MmioRegion), RFC 035, RFC 051. All MMIO access goes through the `MmioRegion` handle. RFC-v0.12-004 annotated all 23 MMIO sites.  
+**Defence:** RFC 016 (MmioRegion), RFC 035, RFC 051. All MMIO access goes through the `MmioRegion` handle. RFC-v0.12-004 annotated every MMIO site, and `fjell-mmio-audit` (a `release-rehearsal` gate) fails on one that is not annotated.  
 **Residual:** Unknown MMIO regions not yet imported into `devmgr`.
 
 ---
@@ -109,7 +111,7 @@ this residual named only the toolchain.)*
 ### T9 — Bundle tampering
 
 **Adversary:** C-NET-ACTIVE, C-SUPPLY  
-**Defence:** RFC v0.9-004 (content-addressed bundle), RFC-v0.11-003 (Ed25519 signature).  
+**Defence:** RFC v0.9-004 (content-addressed bundle), RFC-v0.11-003 (Ed25519 signature). **As built:** the bundle format and the signing and checking exist on the host (`cargo xtask sign-bundle`, `verify-bundle-sig`). **No service on a node verifies a signature** (E-191): `verifyd` holds a keyring that nothing reads and answers every request `REFUSED`, no service links `fjell-sig-ed25519` or `fjell-bundle-format`, and no bundle is installed on a node (row 42 of [v1.0 Known Limitations](../releasing/v1-limitations.md)).  
 **Residual:** A tampered bundle that also has a valid signature requires C-SIGN-COMPR.
 
 ---
@@ -117,7 +119,7 @@ this residual named only the toolchain.)*
 ### T10 — Signature forgery (algorithmic)
 
 **Adversary:** C-NET-ACTIVE  
-**Defence:** Ed25519 (RFC 8032) via `fjell-sig-ed25519` (RFC-v0.11-002). Ed25519 provides 128-bit security level.  
+**Defence:** Ed25519 (RFC 8032) via `fjell-sig-ed25519` (RFC-v0.11-002). Ed25519 provides 128-bit security level. **As built:** the crate is linked by the host tools only; no service on a node checks an Ed25519 signature (see T9).  
 **Residual:** Out-of-scope OS3 (CRQC); see below.
 
 ---
@@ -125,7 +127,7 @@ this residual named only the toolchain.)*
 ### T11 — Signing key compromise
 
 **Adversary:** C-SIGN-COMPR  
-**Defence:** RFC-v0.11-004 (key rotation + revocation records), RFC-v0.13-003 (compromise playbook).  
+**Defence:** RFC-v0.11-004 (key rotation + revocation records), RFC-v0.13-003 (compromise playbook). **As built:** `fjell-keyring` defines a revocation table and record; no service uses either, and no command or node can revoke or replace a trust anchor (row 43 of [v1.0 Known Limitations](../releasing/v1-limitations.md)).  
 **Residual:** Time window between compromise and revocation distribution. Bounded by replay cache window (24h).
 
 ---
@@ -133,15 +135,15 @@ this residual named only the toolchain.)*
 ### T12 — Attestation replay
 
 **Adversary:** C-NET-ACTIVE  
-**Defence:** RFC-v0.11-005 (replay cache, nonce challenge). One nonce, one response; sliding window cache for async reports.  
-**Residual:** Post-reboot cache emptiness. Mitigated by `verifier_boot_count` in challenge.
+**Defence:** RFC-v0.11-005 (replay cache, nonce challenge). One nonce, one response; sliding window cache for async reports. **As built:** the cache and the nonce table exist as a library (`fjell-replay-cache`) that no service links; `attestd` signs a record whose nonce is zeros. Nothing on a node answers a challenge, and `verifier_boot_count` appears in no code.  
+**Residual:** Post-reboot cache emptiness, as the RFC designs it. There is no cache on a node to be empty.
 
 ---
 
 ### T13 — Fleet partition exploitation
 
 **Adversary:** C-NET-ACTIVE  
-**Defence:** RFC-v0.13-002 (partition FSM). Partitioned nodes refuse authority-class operations; reconcile manifest required.  
+**Defence:** RFC-v0.13-002 (partition FSM). Partitioned nodes refuse authority-class operations; reconcile manifest required. **As built:** the rules are in `fjell-fleet-sync`'s host tests; no service runs them, and no node is partitioned or reconciled by anything in the tree (see [Fleet](../architecture/fleet.md)).  
 **Residual:** Coordinator itself being the partitioned node. Operator promotion required (RFC-v0.13-005).
 
 ---
@@ -149,7 +151,7 @@ this residual named only the toolchain.)*
 ### T14 — Stale trust anchors
 
 **Adversary:** C-NET-ACTIVE  
-**Defence:** RFC-v0.11-004 §6 (stale-anchor degraded posture). Nodes refuse bundle installs if trust anchor update window exceeded.  
+**Defence:** RFC-v0.11-004 §6 (stale-anchor degraded posture). Nodes refuse bundle installs if trust anchor update window exceeded. **As built:** no code implements an update window or a degraded posture, and no node installs a bundle at all (row 42).  
 **Residual:** Operator must configure update window appropriate to connectivity profile.
 
 ---
@@ -157,7 +159,7 @@ this residual named only the toolchain.)*
 ### T15 — Persistent-store corruption
 
 **Adversary:** C-NODE-EXEC, C-NODE-PHYS  
-**Defence:** RFC 053 (storaged integrity). Content-addressed storage with epoch binding.  
+**Defence:** RFC 053 (storaged integrity). **As built:** `storaged` carries block I/O and checks nothing of the store. The store's integrity is `fjell-store-format`'s, run by `init`: it reads both superblock mirrors and the log before it writes anything, prints a verdict, and a node that cannot read its store does not boot (row 34 of [v1.0 Known Limitations](../releasing/v1-limitations.md)). The store is not content-addressed.  
 **Residual:** Store corruption before first epoch write detected only on subsequent read.
 
 ---
@@ -165,8 +167,8 @@ this residual named only the toolchain.)*
 ### T16 — Audit-ring evidence gap
 
 **Adversary:** C-NODE-EXEC  
-**Defence:** RFC 053, 054 (audit drain). Audit ring is kernel-managed; services emit records through the drain capability.  
-**Residual:** A compromised kernel could suppress records. Mitigated by the measurement chain (T8 defences).
+**Defence:** RFC 053, 054 (audit drain). Audit ring is kernel-managed: the kernel appends, and `auditd` reads the ring through the `AuditDrain` capability and prints it to the console. **No service can append a record** (there is no such syscall), and no record survives a power cycle (row 37 of [v1.0 Known Limitations](../releasing/v1-limitations.md)).  
+**Residual:** A compromised kernel could suppress records, and nothing detects it: the measurement chain holds one event, the digest of the service images, and does not cover the audit ring (row 14).
 
 ---
 
@@ -200,7 +202,7 @@ the kernel attests, never from what a correctly identified sender sent.
 ### T19 — Operator mistake within authorised scope
 
 **Adversary:** C-OPER-MISTAKE  
-**Defence:** Bounded blast-radius operations (RFC-v0.13-001 §3); confirmations for fleet-wide actions.  
+**Defence:** Bounded blast-radius operations (RFC-v0.13-001 §3); confirmations for fleet-wide actions. **As built:** there is no fleet-wide action on a node to confirm (see T13).  
 **Residual:** Mistake in the TrustAnchorRoot ceremony (see OS7).
 
 ---
@@ -284,7 +286,7 @@ a presentation at all: each presentation **asks** for its next message and
 is answered by **reply** — the one IPC that never blocks its issuer — and is
 woken through an endpoint of its own when something new arrives. Demonstrated
 in two committed tiers: `semantic-absent` (a presentation that never starts;
-the node reaches its last phase, 270 lines, with the surviving presentation
+the node reaches its last phase, with the surviving presentation
 still rendering) and `semantic-crash` (a test-only presentation that
 registers, is woken, and faults on its first message; twelve subsequent
 publishes are all answered). **Not an instance of T17's adjacent class** —
@@ -306,8 +308,7 @@ not told something was skipped;
 (e) a rendered line over the kernel's 160-byte console-line bound is split
 — visibly, since E-062's close (`[cont]` marks each half) rather than
 silently — but the bound itself is unchanged, and nothing stops a longer
-title or description from being the first committed line to cross it (the
-longest measured so far is 153 bytes of text, 135 of braille).
+title or description from being the first committed line to cross it.
 
 ---
 

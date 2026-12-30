@@ -1,5 +1,7 @@
 # Security Advisory Process
 
+**Read against the tree at:** 0.57
+
 What happens between *a vulnerability is reported* and *a fixed release
 ships* — and what does not happen, stated as plainly as what does.
 
@@ -112,12 +114,13 @@ third party, and the difference is the entire point of the question.
 **State the answer in the advisory record with its date**, because it expires. The first genuine
 downstream dependant changes it, and an answer inherited from a previous advisory is not an answer.
 
-**As of 2026-10-30:** neither condition is met — the kernel has never been distributed as a
-runnable artefact and the product has not been placed on the market — and `fjell-abi`'s only
-reverse dependency is this project's own `fjell-os` 0.40.0, with `fjell-os` itself having none.
-*(Wording after the 0.40.0 CHANGELOG, which put it better than an earlier draft that reasoned from
-"there are no users": this names the condition the regulation turns on instead of inferring from
-an absence.)*
+**As of 2026-12-30:** neither condition is met. The kernel has never been distributed as a runnable
+artefact: a GitHub Release is created from the CHANGELOG section and attaches no file
+(`.github/workflows/release.yml`, `gh release create … --notes-file`), and the crates published are
+`fjell-os` and `fjell-abi`. The product has not been placed on the market. The command above, run that
+day: `fjell-abi`'s only reverse dependency is this project's own `fjell-os` 0.56.0, and `fjell-os` has
+none. The answer names the condition the regulation turns on, instead of inferring from an absence of
+users.
 
 ## 5. The record
 

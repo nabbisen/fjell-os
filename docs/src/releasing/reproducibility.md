@@ -1,7 +1,13 @@
 # Reproducible Builds
 
-All release artefacts are bit-for-bit reproducible given the same `rust-toolchain.toml`,
-`RUSTFLAGS=--remap-path-prefix=$PWD=.`, **and the committed `[profile.release]`**.
+**Read against the tree at:** 0.57
+
+All release artefacts are bit-for-bit reproducible given the same `rust-toolchain.toml` **and the committed
+`[profile.release]`**, built in the same directory on the same machine: that is what the gate compares, and nothing
+compares two machines or two directories (see T20 of the [threat model](../security/threat-model-v1.md)). The build sets no
+`RUSTFLAGS`, and the binaries carry no checkout path: the kernel names its sources relative to the workspace
+(`crates/fjell-kernel/src/…`), and none of the 33 service images nor the kernel ELF contains `/home/`, `/rustc/`,
+`/root/` or `/Users/`.
 
 **The profile is one of the inputs, not a detail.** In particular `codegen-units = 1` is
 load-bearing: at Cargo's default of 16 units, fat LTO leaves the order in which LLVM numbers its

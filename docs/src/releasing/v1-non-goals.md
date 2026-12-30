@@ -1,5 +1,7 @@
 # Fjell OS — v1.0 Non-Goals
 
+**Read against the tree at:** 0.57
+
 *Governed by RFC-v0.15-005. Authoritative for v1.0.0. Each item is
 individually justified below. Changes require an identity-level RFC.*
 
@@ -23,7 +25,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Fjell does not provide:** Any service can read/write the network without explicit capability grant.
 
-**What Fjell does provide:** Networking via explicit capability grant with declared flows (RFC v0.4).
+**What Fjell does provide:** nothing yet: no node has a working network (row 25 of [v1.0 Known Limitations](./v1-limitations.md)). When one does, access will be by explicit capability grant.
 
 **Why rejected:** Unconstrained network access violates I1.
 
@@ -53,7 +55,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Fjell does not provide:** SSH, rsh, or any shell-level remote access.
 
-**Why rejected:** A shell bypasses the capability system. Operator interaction is through signed bundles and fleet management commands.
+**Why rejected:** A shell bypasses the capability system. No operator interaction channel to a node exists yet: a node cannot be updated (row 42 of [v1.0 Known Limitations](./v1-limitations.md)) and has no network (row 25). The design intent is signed bundles and fleet management commands.
 
 ---
 
@@ -69,7 +71,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Fjell does not provide:** Deterministic response-time bounds, RTOS-class scheduling, or certified preemption latency.
 
-**Why rejected:** Requires a fundamentally different scheduler design. Fjell's cooperative+quantum scheduler is unsuitable for hard-RT without significant rearchitecture.
+**Why rejected:** Requires a fundamentally different scheduler design. Fjell's scheduler is cooperative (the timer-quantum path exists in the kernel and is never enabled) and is unsuitable for hard-RT without significant rearchitecture.
 
 ---
 
@@ -87,7 +89,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Fjell does not provide:** Automatic promotion of a surviving member to coordinator when the current coordinator is unavailable.
 
-**What Fjell does provide:** Operator-driven promotion via `TrustAnchorRoot` signature (RFC-v0.13-005 §4).
+**What Fjell has:** a `CoordinatorPromotion` record type in the host library `fjell-fleet-sync` (RFC-v0.13-005 §4). No command creates, signs or verifies one, and no node service links that crate (see [Fleet](../architecture/fleet.md)).
 
 **Why rejected:** Automatic leader election requires distributed consensus (Raft/Paxos). Deferred to v1.x research. The v1.0 invariant: a fleet without a reachable coordinator is visibly so and refuses to fabricate authority.
 
@@ -137,7 +139,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Fjell does not provide:** Hot-patching, dynamic reloading, or any mechanism to modify a running service's code without a full bundle lifecycle.
 
-**Why rejected:** Live patching undermines the measurement chain (T8 defences). All code changes must go through the bundle FSM.
+**Why rejected:** Live patching would bypass the measurement of the service images (row 14 of [v1.0 Known Limitations](./v1-limitations.md)) and the update-rollback defence (T8). No update path exists on a node today (row 42).
 
 ---
 
@@ -145,7 +147,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Fjell does not provide:** Runtime algorithm negotiation or in-flight cipher suite migration.
 
-**Why rejected:** The signing algorithm (Ed25519) is fixed at v1.0. A post-quantum hybrid mode requires a new RFC and a coordinated fleet migration.
+**Why rejected:** The release-signing algorithm (Ed25519) is fixed at v1.0; a node today signs with the development `DevDigest32` provider, and no service on a node checks an Ed25519 signature. A post-quantum hybrid mode requires a new RFC and a coordinated fleet migration.
 
 ---
 
@@ -161,7 +163,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Fjell does not provide:** An ARM64 build target, board profile, or deployment guide at v1.0.
 
-**Note:** The architecture trait (`fjell-arch`) already accommodates ARM64; a second platform is an explicit v1.x milestone. The `platform/` tree has a placeholder slot.
+**Note:** The architecture trait (`fjell-arch`) already accommodates ARM64; a second platform is an explicit v1.x milestone. `fjell-arch-arm64` exists and is compile-checked in CI; the `platform/` tree holds one board profile, for RISC-V (`starfive-visionfive2`), and none for ARM64.
 
 ---
 
@@ -179,7 +181,7 @@ individually justified below. Changes require an identity-level RFC.*
 
 **Why rejected:** Every authority change must be explainable and attributed. Automatic authority changes, however bounded, undermine that claim.
 
-**What Fjell does provide:** Automatic retry of bounded, non-authority-changing operations (e.g. retrying a failed measurement upload).
+**What Fjell does provide:** Automatic retry of bounded, non-authority-changing operations (e.g. `service-manager` restarting a service after a retryable refusal).
 
 ---
 
