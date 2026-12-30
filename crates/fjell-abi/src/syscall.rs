@@ -16,7 +16,7 @@ pub enum SyscallNumber {
     // ── M2 syscalls ────────────────────────────────────────────────────────
     Yield = 0,
     Exit = 1,
-    /// Append one byte (`a0`) to the task's console line, no capability; smoke-test only, removed in production ABI.
+    /// Append one byte (`a0`) to the task's console line, no capability; present in every build, and the console path of every service.
     DebugWrite = 2,
 
     // ── M3 capability syscalls ─────────────────────────────────────────────

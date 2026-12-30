@@ -1,5 +1,7 @@
 # Syscall Reference
 
+**Read against the tree at:** 0.57
+
 *A catalogue **kept equal to `SyscallNumber`** by the `syscall-doc` subcheck (`cargo run -p fjell-consistency-check -- syscall-doc`):
 every declared syscall has exactly one row below, with the number the enum gives it, and every wrapper a row names exists in
 `fjell-syscall`. See `cargo doc --no-deps -p fjell-syscall` for full wrapper signatures and doc-comments.*
@@ -13,14 +15,14 @@ wrong about its own contents for twenty milestones (RFC-0.50-002).
 |---|---|---|---|
 | 0 | `Yield` | `sys_yield` | Scheduler / lifecycle |
 | 1 | `Exit` | `sys_exit` | Scheduler / lifecycle |
-| 2 | `DebugWrite` | `sys_debug_write_byte` (also reached via `sys_debug_write`, `sys_debug_writeln`) | Debug (dev only) |
+| 2 | `DebugWrite` | `sys_debug_write_byte` (also reached via `sys_debug_write`, `sys_debug_writeln`) | Debug (no capability; in every build) |
 | 10 | `CapCopy` | `sys_cap_copy` | Capability |
 | 11 | `CapMint` | `sys_cap_mint` | Capability |
 | 12 | `CapDelete` | `sys_cap_delete` (a wrapper since 0.47) | Capability |
 | 13 | `CapRevoke` | `sys_cap_revoke` | Capability |
 | 14 | `CapInspect` | `sys_cap_inspect` | Capability |
 | 15 | `CapDrop` | `sys_cap_drop` | Capability |
-| 16 | `CapBindLease` | `sys_cap_bind_lease` (needs an `Active` `LeaseAdmin` cap with `LEASE_CREATE`, and an `Active` lease) | Capability |
+| 16 | `CapBindLease` | `sys_cap_bind_lease` (needs an `Active` `LeaseAdmin` cap with `LEASE_CREATE` and `LEASE_BIND`, a lease the caller created, and an `Active` lease) | Capability |
 | 17 | `CapInstall` | `sys_cap_install` (installs `Endpoint` capabilities only, RFC-0.45-002) | Capability |
 | 18 | `PlatformReboot` | `sys_reboot` (needs a `Reboot` capability carrying `REBOOT`) | Platform |
 | 20 | `IpcSend` | `sys_ipc_send` | IPC |
@@ -63,7 +65,7 @@ Notes:
   readings is meaningful. The resolution is the platform counter's tick (100 ns on QEMU `virt`).
   It is a clock to read -- there is no sleep or wait-until, since blocking on time needs the
   timer interrupt, which stays masked. `a1` is a plain word, meaningful only when `a0` is `Ok`.
-- Every syscall except `DebugWrite` is capability-gated; the result is
+- `Yield`, `Exit`, `PlatformInfoGet` and `DebugWrite` take no capability; `CapDelete` and `CapDrop` release a slot the caller holds; `IpcReply` is gated by the pending reply edge. Every other syscall names a capability. The result is
   returned in `a0` as a typed `SysError` (or `Ok`). See
   [IPC Register Layout](../abi/ipc-register-layout.md) for the full
   register-level ABI on the IPC syscalls specifically.

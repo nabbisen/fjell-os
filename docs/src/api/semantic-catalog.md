@@ -1,5 +1,7 @@
 # Fjell Intent Catalog v1
 
+**Read against the tree at:** 0.57
+
 *Kept by hand, from `crates/fjell-semantic-v1/src/catalog.rs`. A test (`cargo test -p fjell-semantic-toolkit`) fails if a tag,
 symbol, emitter or domain range here differs from the catalog; the *When* column is not checked. The catalog itself is
 held by `crates/fjell-semantic-v1/schema/intent-v1.frozen`, which `cargo xtask schema check` compares with the encoder.*
@@ -8,7 +10,7 @@ held by `crates/fjell-semantic-v1/schema/intent-v1.frozen`, which `cargo xtask s
 
 ## UPDATE domain (tags 0x0100–0x011F)
 
-**No service emits any of these today.** The typed emitters are called by tests, and `proxy-text` knows three of the tags as critical; no node stages a bundle, so none of the *When* cells below happens on a node (E-178). The column says what a tag means, not that it occurs.
+**No service emits any of these today.** The typed emitters are called by tests, and `proxy-text` knows three of the tags as critical; no service emits a tag in any domain, and no node stages a bundle, so none of the UPDATE *When* cells happens on a node (E-178). The column says what a tag means, not that it occurs.
 
 | Tag | Symbol | Typed emitter | When |
 |-----|--------|---------------|------|
@@ -79,7 +81,7 @@ held by `crates/fjell-semantic-v1/schema/intent-v1.frozen`, which `cargo xtask s
 
 ## Usage
 
-All typed emitters live in `fjell_semantic_toolkit::emitters`. They are for host tools and tests: the crate uses `std`, so a service cannot link it.
+The typed emitters are in `fjell_semantic_toolkit::emitters`; the crate root also keeps the first, hand-written one (`emit_update_staging_advanced`). They are for host tools and tests: the crate uses `std`, so a service cannot link it.
 
 ```rust
 use fjell_semantic_toolkit::emitters::{

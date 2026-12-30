@@ -196,7 +196,7 @@ separator lines are skipped; any other line that starts with `|` and is not a ro
 | `releasing/v1-readiness.md` | claim-bearing | the readiness matrix: a status per requirement, with a summary block `readiness-summary` checks |
 | `requirements/requirements-analysis.md` | record | a structured summary of the original discovery dialogue: the narrative of how the requirements arose |
 | `requirements/requirements-definition.md` | claim-bearing | the requirements baseline: states what is required and, per requirement, what is built |
-| `roadmap/v0.1.x-stabilization.md` | claim-bearing | says **Status: Active** of a v0.1.x roadmap; the statement can be false |
+| `roadmap/v0.1.x-stabilization.md` | record | the plan for v0.1.1 to v0.1.5, a record of what was planned then: its status line says Historical and names `ROADMAP.md` as the current plan |
 | `roadmap/v0.2-preparation-backlog.md` | record | frozen at the v0.1.5 tag, by its own header: a record |
 | `roadmap/v0.23-direction-options.md` | record | an options paper that says it "decides nothing" and whose numbers were measured at 0.22.0: a record of that planning moment |
 | `sdk/cap-manifest.md` | claim-bearing | describes the manifest and its validation command |

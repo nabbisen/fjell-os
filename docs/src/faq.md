@@ -1,5 +1,7 @@
 # Frequently Asked Questions
 
+**Read against the tree at:** 0.57
+
 ## Is Fjell a POSIX OS?
 
 No. Fjell does not implement `read(2)`, `write(2)`, `fork(2)`, or file descriptors. Authority is granted via capability handles, not ambient descriptors. See [Non-Goals](./intro/non-goals.md).
@@ -10,11 +12,11 @@ Not directly. Linux software expects POSIX semantics. Fjell services are authore
 
 ## What architectures are supported?
 
-v0.9: RISC-V RV64GC (QEMU `virt`). v0.12 adds the first real RISC-V board. ARM64 is deferred post-v1.0.
+RISC-V RV64GC, validated only on QEMU `virt`. The VisionFive 2 profile is provisional: no board has booted (limitations row 1). `fjell-arch-arm64` is compile-checked in CI; there is no ARM64 board profile.
 
 ## Where is the kernel source?
 
-`crates/fjell-kernel/` — all code in Rust with `#![forbid(unsafe_code)]` except audited boundaries under `docs/src/assurance/unsafe-charter.md`.
+`crates/fjell-kernel/` — `no_std` Rust. The kernel does not forbid `unsafe`: every `unsafe` site carries a `SAFETY:` comment and a category, checked by `cargo run -p fjell-unsafe-audit -- --root . --check` (see `docs/src/assurance/unsafe-charter.md`).
 
 ## Why RISC-V and not x86-64?
 
