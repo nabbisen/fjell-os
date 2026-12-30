@@ -71,8 +71,8 @@ impl DevelopmentTrustProvider {
         Self::new(id, generation, [0xA5; 32])
     }
 
-    /// Inject a measurement head (called by `measuredd` through the registry
-    /// in a real boot flow).
+    /// Inject a measurement head (`measuredd` calls this on the provider it
+    /// holds, after each append).
     pub fn set_measurement(&self, head: MeasurementHead) {
         self.measurement.set(head);
     }

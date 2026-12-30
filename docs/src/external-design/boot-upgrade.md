@@ -42,9 +42,10 @@ state store, device manager, semantic output).
 *Intended:* the new image is written to the inactive slot, its signature and health
 are verified before the slot is confirmed, and the switch is atomic on reboot.
 
-*As built:* `fjell-upgraded` runs three made-up release records through the
-anti-rollback rule, in memory, asks for an update index that never arrives, and exits.
-It writes nothing. This section called the intended behaviour as-built until
+*As built:* `fjell-upgraded` asks `secure-transportd` for an update index, says
+whether it got one (in the recorded boots it did not), and exits. It runs no
+anti-rollback rule and holds no record: the rule, `check_rollback`, is run by host
+tests and by no service. It writes nothing. This section called the intended behaviour as-built until
 2026-12-28 (**E-178**).
 
 ## 3. Requirements coverage

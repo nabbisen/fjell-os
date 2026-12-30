@@ -1,5 +1,7 @@
 # Architecture Overview
 
+**Read against the tree at:** 0.57
+
 Fjell is a capability-based microkernel system: a small RISC-V supervisor
 kernel plus user-mode services that communicate only over kernel-mediated
 IPC, with every grant of authority represented as a typed capability.
@@ -9,8 +11,8 @@ IPC, with every grant of authority represented as a typed capability.
 ```text
 ┌────────────────────────────────────────────────────────┐
 │ Services (user mode, no_std Rust, one binary each)     │
-│  init · configd · cap-broker · auditd · svc-manager    │
-│  devmgr · virtio-blk · storaged · bootctl · upgraded … │
+│  init · configd · cap-broker · auditd · service-manager│
+│  devmgr · driver-virtio-blk · storaged · bootctl …     │
 ├────────────────────────────────────────────────────────┤
 │ IPC + capability layer (endpoints, CSpaces, leases)    │
 ├────────────────────────────────────────────────────────┤
@@ -40,7 +42,7 @@ See `verification/verus/` and the
 Boot control is A/B: two boot-control blocks carry generation counters and
 validity, and the selection rule (highest valid generation, deterministic
 tiebreak) is the third Verus-proved module. `init` reads both mirrors at boot,
-selects between them, and writes a block only when neither is usable. `bootctl`
+selects between them, and writes a new block only when both were read and neither holds anything to keep; a mirror it could not read, or one in a format it does not implement, is never written over. `bootctl`
 decides health with the block `init` hands it, and with none gives no A/B
 answer. It writes the block back when a boot spends a try and when a slot is
 confirmed: the mirror that is not the newest first, then the newest, so a write is
@@ -48,8 +50,9 @@ never in flight over the only good copy; and neither, when the other copy is of 
 version it does not implement or could not be read.
 
 **No update path exists.** Bundles are signed and checked by host tools. On the
-node, `upgraded` runs three made-up release records through the anti-rollback
-rule, in memory, and exits. Nothing writes a second image, the disk has no region
+node, `upgraded` asks `secure-transportd` for the update index, says whether it
+got one, and exits: it runs no anti-rollback rule and holds no record (the rule is
+held by host tests). Nothing writes a second image, the disk has no region
 for one, and nothing starts the kernel from a slot
 ([limitations](../releasing/v1-limitations.md), row 42).
 

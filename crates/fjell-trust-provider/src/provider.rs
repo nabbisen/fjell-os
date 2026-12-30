@@ -44,9 +44,9 @@ pub trait HardwareTrustProvider {
 
     /// Read the anti-rollback counter exposed by the provider.
     ///
-    /// Counters are monotonic across boots.  Concrete providers persist the
-    /// counter externally (e.g. eFuse, TPM NVRAM); development providers
-    /// store it in `storaged` via the registry helper.
+    /// A hardware provider persists the counter externally (e.g. eFuse, TPM NVRAM)
+    /// so that it is monotonic across boots; `DevelopmentTrustProvider` holds it in
+    /// memory from 1, and nothing persists it.
     fn read_anti_rollback_counter(&self) -> Result<u64, TrustError> {
         Err(TrustError::NotSupported)
     }

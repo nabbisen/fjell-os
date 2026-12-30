@@ -36,9 +36,9 @@ impl Keyring {
         self.release_mode
     }
 
-    /// One-way enable of release-mode.  After this returns, attempts to
-    /// install or look up an anchor whose algorithm is
-    /// `SignatureAlgorithm::DevDigest32` will be rejected.
+    /// One-way enable of release-mode.  After this returns, `install` refuses
+    /// an anchor whose algorithm is `SignatureAlgorithm::DevDigest32`; lookup
+    /// does not look at the mode.
     pub fn enter_release_mode(&mut self) {
         self.release_mode = true;
     }

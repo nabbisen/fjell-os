@@ -1,5 +1,7 @@
 # Measurement and Attestation
 
+**Read against the tree at:** 0.57
+
 *References RFC v0.3-001..004; updated by RFC-0.38-001.*
 
 ## The measurement chain

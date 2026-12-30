@@ -101,7 +101,7 @@ this residual named only the toolchain.)*
 ### T8 — Update rollback
 
 **Adversary:** C-NODE-EXEC, C-NODE-PHYS  
-**Defence:** RFC v0.3-003 (anti-rollback counter), RFC 002 (boot control). **As built:** the anti-rollback rule exists, and `upgraded` runs it on three made-up release records in memory; no node can be updated (nothing writes a second image: row 42 of [v1.0 Known Limitations](../releasing/v1-limitations.md)), so the defence is the rule alone, with no path that applies it.  
+**Defence:** RFC v0.3-003 (anti-rollback counter), RFC 002 (boot control). **As built:** the anti-rollback rule exists (`check_rollback`, run by host tests and by no service on a node); no node can be updated (nothing writes a second image: row 42 of [v1.0 Known Limitations](../releasing/v1-limitations.md)), so the defence is the rule alone, with no path that applies it.  
 **Residual:** Anti-rollback counter is software; hardware OTP rollback counter not present on v0.12 target.
 
 ---
