@@ -1,13 +1,17 @@
 # The Unsafe Gate
 
+**Read against the tree at:** 0.57
+
 Every `unsafe` block in this workspace must say why it is sound, in a form a
 tool can check. `fjell-unsafe-audit` is that tool, and it runs as **Gate 2** of
 the release rehearsal and as a tier of `cargo xtask test-all`.
 
 ## What it checks
 
-An `unsafe` site passes when a `// SAFETY:` comment appears within a few lines
-above it **and** names a category:
+An `unsafe` site passes when a `// SAFETY:` comment appears within 12 lines
+above it (`WINDOW` in `tools/fjell-unsafe-audit/src/audit.rs`), **and** names a category, and the
+site's body supports that category; the rules in full are
+[`internals/unsafe-policy.md`](../internals/unsafe-policy.md):
 
 ```rust
 // SAFETY: category=mmio-access; the UART's base address comes from the
@@ -15,9 +19,9 @@ above it **and** names a category:
 unsafe { core::ptr::write_volatile(base, byte) }
 ```
 
-The categories are a closed set — `raw-pointer-deref`, `page-table-mutation`,
+The categories are a closed set of nine — `raw-pointer-deref`, `page-table-mutation`,
 `csr-asm`, `mmio-access`, `phys-id-map-assumption`, `kernel-global-mutable`,
-`user-copy`. A comment with no `category=` tag, or one naming a category that
+`user-copy`, `linker-symbol`, `symbol-export`. A comment with no `category=` tag, or one naming a category that
 does not exist, fails the same way a missing comment does.
 
 ## What it does not check
@@ -31,7 +35,7 @@ rather than annotating it.
 ## Running it
 
 ```bash
-cargo run -p fjell-unsafe-audit -- --root . --check   # exit 0 or 1
+cargo run -p fjell-unsafe-audit -- --root . --check   # exit 0 (pass), 1 (a site fails), 2 (a bad argument, or the scan cannot run)
 cargo run -p fjell-unsafe-audit -- --root . --json    # the inventory
 ```
 

@@ -1,5 +1,7 @@
 # Verus Setup
 
+**Read against the tree at:** 0.57
+
 The complete Verus installation recipe, pinned version, and background
 are documented in
 [`verification/verus/TOOLCHAIN.md`](https://github.com/nabbisen/fjell-os/blob/main/verification/verus/TOOLCHAIN.md)
@@ -7,9 +9,9 @@ at the repository root.
 
 ## Quick reference
 
-Verus is **optional** — the kernel and all crates build without it.
-It is only needed for Gate 10 (`release-rehearsal`) and explicit
-`cargo xtask verus-check` runs.
+The kernel and all crates build without Verus; it is **not optional for a release.** Gate 10 (`release-rehearsal`) runs
+`cargo xtask verus-check --release-required`, and a missing prover, or a target that is only `CONFORMANCE-ONLY`, blocks the release.
+CI's `ci-verus` job runs it on every push and pull request.
 
 ### Pinned version
 
@@ -17,7 +19,7 @@ It is only needed for Gate 10 (`release-rehearsal`) and explicit
 [`verification/verus/TOOLCHAIN.lock`](https://github.com/nabbisen/fjell-os/blob/main/verification/verus/TOOLCHAIN.lock),
 with the install route and the upgrade procedure in
 [`TOOLCHAIN.md`](https://github.com/nabbisen/fjell-os/blob/main/verification/verus/TOOLCHAIN.md)
-beside it — and `cargo xtask verus-check` refuses to run against anything else.
+beside it — and `cargo xtask verus-check` refuses to run against anything else (`--candidate`, below, is the one exception: an upgrade re-run that certifies nothing).
 
 CI's `verus` job reads them from the lock too: release, asset, sha256 and toolchain, with the archive's digest checked before it is unpacked
 (RFC-0.57-006 D4). Nothing here or in `ci.yml` types a version.
@@ -40,12 +42,6 @@ cargo xtask verus-check --release-required  # all three targets since 0.57 (Gate
 cargo xtask verus-check capability          # one target
 cargo xtask verus-check --candidate         # prover/solver upgrade re-run only: certifies nothing
 ```
-
-### Offline use (from the logs archive)
-
-If you have the `verus-install/verus-x86-linux/` directory from the
-verification logs archive, skip the download step and just add the
-directory to `PATH`.
 
 For full details including the rationale, two-toolchain design, and
 conformance-only fallback, see

@@ -1,5 +1,7 @@
 # Verus Proof Gate Policy
 
+**Read against the tree at:** 0.57
+
 Fjell stays Rust-first. Verus is used only for small, stable,
 security-critical logic where proof value exceeds maintenance cost.
 This policy governs how proofs enter CI without slowing ordinary work.
@@ -8,7 +10,7 @@ This policy governs how proofs enter CI without slowing ordinary work.
 
 | Level | Meaning |
 |-------|---------|
-| **Experimental** | Optional CI; failure never blocks a release or unrelated PR. |
+| **Experimental** | `release_required = false`: release rehearsal Gate 10 does not block on it. `ci-verus` still requires a pass for every registered target, whatever its level. No target is Experimental today. |
 | **Pilot-required** | Required for PRs that touch the target's module. |
 | **Release-required** | Failure blocks the release tag. |
 
@@ -88,7 +90,7 @@ releases/milestone tags" — is tracked here. Promotion to
 
 **Promotion executed at v0.18.0 (RFC-v0.18-001):** the tier-3 targets
 `capability` and `lease` are now `release_required = true`. `boot-control`
-(tier 2) remained Experimental until 0.57 (RFC-0.57-006), when its proof became one of the decision the boot makes and it was promoted by a
+remained pilot-required until 0.57 (RFC-0.57-006), when its proof became a proof of the decision the boot makes and it was promoted by a
 recorded exception (the table above). For a release-required target the gate is
 strict — `CONFORMANCE-ONLY` (prover absent) blocks `--release-required`, so a
 release cannot be cut for these targets without a passing Verus run
@@ -99,7 +101,7 @@ release cannot be cut for these targets without a passing Verus run
 `cargo xtask callsite-audit` is a **static heuristic guard**, not a complete
 call-site verification. It pattern-scans for the pre-C6 lease epoch wrap,
 the presence of `is_subset_of` in the mint path, and raw syscall `asm!` blocks.
-(Its fourth check, on duplicate BCB selection logic, is retired: the rule moved
+(Its check 3, on duplicate BCB selection logic, is retired: the rule moved
 into the type system, where `BcbGeneration` has no public ordering and
 `decide_bcb` holds the one comparison -- RFC-0.55-002 item C; the function was `select_bcb_mirror` until RFC-0.57-006 D1 replaced it with the decision the boot actually makes.) It complements the Verus proofs and the conformance tests; it does
 not replace either. Future strengthening (per architect review v0.19 M-02):

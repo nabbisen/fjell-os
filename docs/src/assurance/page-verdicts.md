@@ -1,5 +1,7 @@
 # Page verdicts
 
+**Read against the tree at:** 0.57
+
 One row for every Markdown page under `docs/src/`, with a verdict and the reason for it. This is the list the `page-stamps` subcheck
 reads, and [the documentation audit](./documentation-audit.md) says what it is for.
 
@@ -20,8 +22,8 @@ else, so a page in doubt is *claim-bearing*. A page that changes what it is move
 page with no row, a row with no page, a page with two rows, a record without its status line, and a stamp that does not belong.
 
 **Format, for the reader that is a program.** The table below has three columns. The first holds the page's path under `docs/src/` in
-backticks, the second is exactly `claim-bearing`, `record` or `index or template`, the third is the reason. A line that is not a row of
-that table is prose.
+backticks, the second is exactly `claim-bearing`, `record` or `index or template`, the third is the reason. A line that does not start with `|`, and anything inside a code fence, is prose; the table's header and
+separator lines are skipped; any other line that starts with `|` and is not a row of that table is an error.
 
 | Page | Verdict | Reason |
 |---|---|---|
@@ -88,7 +90,7 @@ that table is prose.
 | `assurance/instrument-audit-backlog.md` | record | a decision brief dated 2026-09-08 for the owner's choice of the next milestone's theme: a record of that decision |
 | `assurance/instrument-audit-closeout.md` | record | the disposition of that audit, dated 2026-08-03: a record |
 | `assurance/instrument-audit.md` | record | the row-level register of one dated audit (RFC-0.24-001), whose close-out disposed of it: a record of what was found then. **Exclusion to review: it is the longest page** |
-| `assurance/mmio-audit-v0.12.md` | claim-bearing | a generated report of MMIO ordering with figures; a figure about the tree can be stale |
+| `assurance/mmio-audit-v0.12.md` | record | the MMIO ordering audit made at v0.12, with its 23 sites: a record of that moment (its status line says so, and names the command that gives the current figure) |
 | `assurance/page-verdicts.md` | claim-bearing | the list the `page-stamps` subcheck reads; it states what each verdict means and no mechanism beyond that |
 | `assurance/proofs/appendices/A-risk-register.md` | claim-bearing | states rules in the present tense ("do not gate ordinary PRs", "start with optional CI") that CI now contradicts or confirms |
 | `assurance/proofs/appendices/B-anti-patterns.md` | claim-bearing | states rules about what a proof must be and when to wait; in doubt, claim-bearing |

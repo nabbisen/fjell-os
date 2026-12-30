@@ -1,5 +1,7 @@
 # Documentation audit
 
+**Read against the tree at:** 0.57
+
 How this project's documentation is kept organised, how it is kept true, and what no instrument can promise about either. It
 replaces the audit of 2026-09-16, which is kept as [a historical record](../history/documentation-structure-audit.md): that page
 measured the tree on one day, went stale in the directory it described, and was wrong about the corpus for months while four
@@ -74,5 +76,5 @@ tell when this was last true* and *this was read at that milestone*.
 - It does not make a page true, and a page can go stale the day after it is stamped; the stamp makes visible how long ago that was.
 - It does not read `rfcs/`, `CHANGELOG.md` or `releases/`, which are records.
 - It does not judge whether a page is well written.
-- Exit criterion 8 of [the release cycle](../releasing/v0-release-cycle.md) is not widened by it: the stamps give a cut a list of pages
-  last read before the current milestone, derived and not typed.
+- Exit criterion 8 of [the release cycle](../releasing/v0-release-cycle.md) is not widened by it: the stamps give a cut a count of the
+  claim-bearing pages last read before the newest release, and the oldest of them, derived and not typed.
