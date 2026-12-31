@@ -90,6 +90,7 @@
 
 use crate::read_file;
 use fjell_consistency_check::errata::{Tracking, classify_tracking, is_closed, parse_summary_rows};
+use fjell_consistency_check::release_records::record_version;
 use std::collections::BTreeSet;
 use std::fs;
 use std::process::ExitCode;
@@ -106,21 +107,8 @@ const RFC_DIRS: &[&str] = &[
     "rfcs/archive",
 ];
 
-/// What a record's `**Version:**` line must agree with, and the milestone it
-/// stands for: `0.54.0.md` is the record of `0.54.0`, milestone `0.54`. `None`
-/// if the name is not three numbers and `.md`.
-fn record_version(file_name: &str) -> Option<(&str, String)> {
-    let version = file_name.strip_suffix(".md")?;
-    let parts: Vec<&str> = version.split('.').collect();
-    let number = |p: &&str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
-    match parts[..] {
-        [major, minor, _] if parts.iter().all(number) => {
-            Some((version, format!("{major}.{minor}")))
-        }
-        _ => None,
-    }
-}
-
+// `record_version` -- what a record's file name says it is the record of -- is `release_records::record_version`, shared with `roadmap-currency`
+// (RFC-0.57-001): the one derivation of "which releases have a record", from the names of the files.
 /// The shipped milestones, from the release records as `(file name, content)`,
 /// or why they cannot be trusted. Only `.md` files are records.
 fn shipped_milestones(records: &[(String, String)]) -> Result<BTreeSet<String>, Vec<String>> {

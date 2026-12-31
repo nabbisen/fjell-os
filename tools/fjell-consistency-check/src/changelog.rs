@@ -30,6 +30,28 @@ pub fn version_of_heading(line: &str) -> Option<&str> {
     crate::release_records::is_bare_tag(v).then_some(v)
 }
 
+/// `(date, subject)` of a release heading `## [<version>] — <YYYY-MM-DD> — <subject>`: the date is exactly ten characters in that shape, and the subject is
+/// **everything after the second ` — `**, unchanged (a subject may contain ` — ` itself). `None` for a heading that is not one, or has no date or no
+/// subject (RFC-0.57-001: the one place the date and the subject are read apart; `roadmap-currency` reads them here and does not parse a heading again).
+pub fn date_and_subject(heading: &str) -> Option<(&str, &str)> {
+    let version = version_of_heading(heading)?;
+    let rest = heading
+        .strip_prefix("## [")?
+        .strip_prefix(version)?
+        .strip_prefix("] — ")?;
+    let (date, subject) = rest.split_once(" — ")?;
+    let b = date.as_bytes();
+    let shaped = b.len() == 10
+        && b.iter().enumerate().all(|(i, c)| {
+            if i == 4 || i == 7 {
+                *c == b'-'
+            } else {
+                c.is_ascii_digit()
+            }
+        });
+    (shaped && !subject.trim().is_empty()).then_some((date, subject))
+}
+
 /// Every second-level block of `text`, in file order. Headings inside a fenced code block are not headings. Text before the first
 /// heading belongs to no block.
 pub fn blocks(text: &str) -> Vec<Block> {

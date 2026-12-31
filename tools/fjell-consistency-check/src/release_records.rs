@@ -43,6 +43,21 @@ pub fn is_bare_tag(name: &str) -> bool {
             .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
 }
 
+/// **The one derivation of which releases have a record, from the names of the files** (RFC-0.55-001 D9; shared by `errata-tracking` and `roadmap-currency`,
+/// RFC-0.57-001). `0.54.0.md` is the record of `0.54.0`, milestone `0.54`: `Some((version, milestone))`. `None` if the name is not three numbers and `.md`.
+/// A file name, not a `**Version:**` line, because a file name cannot be left out.
+pub fn record_version(file_name: &str) -> Option<(&str, String)> {
+    let version = file_name.strip_suffix(".md")?;
+    let parts: Vec<&str> = version.split('.').collect();
+    let number = |p: &&str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
+    match parts[..] {
+        [major, minor, _] if parts.iter().all(number) => {
+            Some((version, format!("{major}.{minor}")))
+        }
+        _ => None,
+    }
+}
+
 /// `(0, 48, 0)` for ordering; `None` if not a bare tag.
 pub fn version_key(v: &str) -> Option<(u64, u64, u64)> {
     if !is_bare_tag(v) {
