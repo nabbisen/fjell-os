@@ -9,13 +9,13 @@ at the root of this repository and at
 
 ## Experimental Status
 
-Fjell OS v0.1.0 is experimental research software.  It is not intended for
+Fjell OS is experimental research software.  It is not intended for
 production use.  No warranty is provided; see the disclaimer in the Apache
 2.0 license.
 
 ## Third-Party Components
 
-This project currently has no third-party runtime dependencies beyond the
-Rust standard library and the crates listed in `Cargo.lock`.  Each
-dependency carries its own license; please review the individual crate
-licenses before redistribution.
+Nothing that runs on a node uses a crate from outside this repository, except
+the Rust core library.  The tools on the host use the crates listed in
+`Cargo.lock`.  Each of them carries its own license; please review them before
+redistribution.

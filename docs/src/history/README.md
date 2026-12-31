@@ -38,7 +38,7 @@
 
 | Record | |
 |---|---|
-| The changelog of [0.4x](./changelog-0.4x.md), [0.3x](./changelog-0.3x.md), [0.2x](./changelog-0.2x.md), [0.1x](./changelog-0.1x.md) | The newest releases are in [`CHANGELOG.md`](https://github.com/nabbisen/fjell-os/blob/main/CHANGELOG.md) |
+| The changelog of [0.4x](./changelog-0.4x.md), [0.3x](./changelog-0.3x.md), [0.2x](./changelog-0.2x.md), [0.1x](./changelog-0.1x.md), [0.0x](./changelog-0.0x.md) | The newest releases are in [`CHANGELOG.md`](https://github.com/nabbisen/fjell-os/blob/main/CHANGELOG.md) |
 | Release notes of [0.7.1](./v0.7-release-notes.md) and [0.16.0](../releasing/v0.16-release-notes.md) | |
 | [Release notes for 1.0.0](./v1.0-release-notes.md) | A draft. There was no such release |
 
@@ -48,6 +48,14 @@
 |---|---|
 | [Limitations, to 0.57](./limitations-record-to-0.57.md) | The long form of rows 1 to 51, and every defect that was closed. The current page is [Known Limitations](../releasing/v1-limitations.md) |
 | [Readiness, to 0.57](./readiness-record-to-0.57.md) | How each cut counted, and what it answered. The current page is [Readiness for 1.0](../releasing/v1-readiness.md) |
+
+## How versions were released
+
+| Record | |
+|---|---|
+| [Release cycle, to 0.57](./release-cycle-record-to-0.57.md) | Each rule with the mistake that led to it. The current page is [Releasing a Version](../releasing/v0-release-cycle.md) |
+| [Release handoff, to 0.57](./release-handoff-record-to-0.57.md) | The eight traps, each with the release that found it. The current page is [Preparing a Release Candidate](../releasing/release-handoff.md) |
+| [Release checklist for 1.0, to 0.57](./release-checklist-record-to-0.57.md) | The second procedure, which 1.0.0 would have followed instead of the normal one. The current page is [Releasing Version 1.0.0](../releasing/release-checklist.md) |
 
 ## Handoffs
 

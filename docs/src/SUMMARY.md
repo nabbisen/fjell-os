@@ -30,6 +30,7 @@
 
 - [Requirements](./requirements/requirements-definition.md)
   - [How Far They Are Met](./requirements/requirements-status.md)
+  - [Designs That Were Not Built](./requirements/designs-not-built.md)
 - [Direction and Identity](./identity/v1-direction.md)
 - [Non-Goals](./releasing/v1-non-goals.md)
 
@@ -60,6 +61,7 @@
 - [Design Rules](./design-rules/README.md)
   - [Kernel](./design-rules/kernel.md)
   - [Authority and Messages](./design-rules/authority.md)
+  - [Formats and Interfaces](./design-rules/formats.md)
   - [Services](./design-rules/services.md)
   - [Audit](./design-rules/audit.md)
   - [Semantic Streams](./design-rules/semantic.md)
@@ -124,6 +126,7 @@
 
 # How it is checked
 
+- [Rules for Tests and Checks](./contributing/tests-and-checks.md)
 - [Tests in the Emulator](./internals/qemu-tests.md)
 - [Property Tests and Fuzzing](./assurance/property-tests.md)
 - [Proof Policy](./assurance/proofs/proof-gate-policy.md)
@@ -156,9 +159,9 @@
 - [Local Development](./internals/local-development.md)
 - [Developer Modes](./dev/modes.md)
 - [RFC Process](./contributing/rfc-process.md)
-- [Release Cycle](./releasing/v0-release-cycle.md)
-  - [Release Checklist](./releasing/release-checklist.md)
-  - [Release Handoff](./releasing/release-handoff.md)
+- [Releasing a Version](./releasing/v0-release-cycle.md)
+  - [Preparing a Release Candidate](./releasing/release-handoff.md)
+  - [Releasing Version 1.0.0](./releasing/release-checklist.md)
 - [Reproducible Builds](./releasing/reproducibility.md)
 - [Trust Report](./dev/trust-report.md)
 
@@ -192,11 +195,15 @@
   - [Changelog, 0.3x](./history/changelog-0.3x.md)
   - [Changelog, 0.2x](./history/changelog-0.2x.md)
   - [Changelog, 0.1x](./history/changelog-0.1x.md)
+  - [Changelog, 0.0x](./history/changelog-0.0x.md)
   - [Release Notes, 0.7.1](./history/v0.7-release-notes.md)
   - [Release Notes, 0.16.0](./releasing/v0.16-release-notes.md)
   - [Release Notes, 1.0.0 (a draft, never released)](./history/v1.0-release-notes.md)
   - [Limitations: The Record to 0.57](./history/limitations-record-to-0.57.md)
   - [Readiness for 1.0: The Record to 0.57](./history/readiness-record-to-0.57.md)
+  - [Release Cycle: The Record to 0.57](./history/release-cycle-record-to-0.57.md)
+  - [Release Handoff: The Record to 0.57](./history/release-handoff-record-to-0.57.md)
+  - [Release Checklist for 1.0: The Record to 0.57](./history/release-checklist-record-to-0.57.md)
   - [Handoff, 0.9 to 0.15](./history/handoff-v0.9-v0.15.md)
   - [Handoff, 0.17 to 0.18](./history/handoff-v0.17-v0.18.md)
   - [Handoff, 0.19 to 0.20](./history/handoff-v0.19-v0.20.md)

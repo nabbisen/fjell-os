@@ -1,16 +1,19 @@
 # Fjell Verus Proofs
 
 Selective formal verification for small, stable, security-critical logic.
-Fjell stays Rust-first; see `docs/src/assurance/proofs/proof-gate-policy.md`.
+What a proof blocks is in the [Proof Policy](../../docs/src/assurance/proofs/proof-gate-policy.md). How to change, add and
+review one is in [Working with Proofs](../../docs/src/assurance/proofs/working-with-proofs.md).
 
 ## Layout
 
 ```
-verus-targets.toml                 target registry (read by xtask)
-TOOLCHAIN.md                       version pin + install
-capability/rights_lattice.rs       CAP-RIGHTS non-amplification
-lease/lease_epoch.rs               LEASE-VERUS epoch revocation
-boot-control/boot_decision.rs       BCB-VERUS the decision over two copies, and the write-back
+verus-targets.toml                 the targets: which code each proof is about (read by xtask)
+TOOLCHAIN.lock                     the pinned prover and solver (read by xtask and CI)
+TOOLCHAIN.md                       how to install and upgrade them
+capability/rights_lattice.rs       CAP-RIGHTS: deriving a capability never adds a right
+lease/lease_epoch.rs               LEASE-VERUS: a revoked lease stays revoked
+boot-control/boot_decision.rs      BCB-VERUS: the decision over two copies, and the write-back
+templates/                         a proof module and a conformance test to start from
 ```
 
 ## Each proof maps to shipped Rust

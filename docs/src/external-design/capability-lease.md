@@ -19,8 +19,8 @@ This is the authority model. There is no `root`: a task can act on something onl
 - A **lease** is what makes authority end. A capability that is bound to a revoked lease fails at its next use, wherever it was copied to. A lease has
   an owner, the task that created it. **It does not expire with time.**
 
-Every check goes through one function, `require_cap`, in this order: slot, generation, kind, rights, scope, lease. The first that fails is the
-answer. The lease comes last, so a task that has no right to an object is never told that its lease was revoked.
+Every check is made in one place, `crates/fjell-cap/src/enforcement.rs`, and in this order: is there such a slot, does the generation match, does the slot
+still hold something, the kind, the rights, the scope, the lease. The first that fails is the answer. The lease comes last, so a task that has no right to an object is never told that its lease was revoked.
 
 ## 2. Kinds and rights
 
@@ -56,7 +56,7 @@ lease that the broker owns. The kernel records every installation and every refu
 | Act | Effect |
 |---|---|
 | `cap_drop`, `cap_delete` | The holder gives the capability up |
-| `cap_revoke` | Everything that the holder derived from this capability, in its own table, is removed. The capability itself stays |
+| `cap_revoke` | **Do not use it** (E-214). It is meant to remove what the holder derived from this capability with `cap_mint`, in its own table. A part of that can stay usable, and a copy always stays. Drop each one, or revoke the lease if it is yours |
 | `lease_revoke` | Every capability bound to the lease stops working, in every task. Only the owner of the lease can do it. One right, `LEASE_REVOKE_ANY`, goes round that, and only a test service holds it |
 | A task ends | The kernel revokes its boot lease. **If the owner ends first, the lease stays**, so `init` can exit without taking authority from the services it started |
 

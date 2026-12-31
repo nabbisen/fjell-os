@@ -1,148 +1,50 @@
-# Fjell OS — StarFive VisionFive 2 Deployment Guide
+# StarFive VisionFive 2
 
 **Read against the tree at:** 0.57
 
-*Implements RFC-v0.12-005. This is the planned first hardware deployment
-target beyond QEMU `virt`.*
+**Fjell does not run on this board yet, and there is nothing to put on an SD card.** It is the board that was chosen to be the first real one (RFC-v0.12-002).
+This page says what stands in the way, for somebody who wants to change that. To try Fjell, use the emulator: [Quick Start](../tutorials/quick-start.md).
 
-> **No board has ever booted Fjell (E-004; [Known Limitations](../releasing/v1-limitations.md), row 1).** Steps 1 and 2 run on a
-> host. Steps 3 to 5 and the failure table describe the bring-up that is intended: the kernel has one platform, `qemu_virt`, and
-> nothing reads `board-profile.toml`. Do not follow them as instructions that work.
+## Why this board
 
----
+Its documents and its firmware are open, it can be bought from more than one place, its main processor cores have the instructions that Fjell needs (RV64GC), and its serial port works
+from the first moment. The Milk-V Mars has the same chip and is the second choice.
 
-## Prerequisites
+## What has to change
 
-| Requirement | Minimum | Confirmed by the project |
-|-------------|---------|-----------|
-| Board | VisionFive 2 (any RAM variant) | no |
-| Firmware | OpenSBI ≥ 1.5, U-Boot ≥ 2023.10 | no (TODO) |
-| MicroSD | Class 10 / A1, ≥ 4 GB | no |
-| Serial cable | USB-UART 3.3V (e.g. CH340) | no |
-| Host OS | Linux (amd64) | yes (steps 1 and 2 run) |
-| Rust toolchain | Pinned in `rust-toolchain.toml` | yes |
+The kernel knows one machine, QEMU's `virt`. Its addresses are constants in `crates/fjell-kernel/src/platform/qemu_virt.rs`.
 
----
+| | What the kernel expects | What the board has |
+|---|---|---|
+| **Being started** | To start in machine mode. Its first instruction reads the number of the processor, which only machine mode may do | Firmware that stays in machine mode and starts a system in supervisor mode. It hands over the number of the processor in `a0`, and the address of the device tree in `a1` |
+| **Processor** | To run on processor 0. All others wait for ever | Processor 0 is a small helper core without memory management. The four main ones come after it |
+| **Memory** | 128 MiB from `0x8000_0000` | 2 to 8 GB from `0x4000_0000`, of which the firmware keeps a part |
+| **Serial port** | Registers one byte apart, and a transmitter that is always ready | Registers four bytes apart, to be written as 32-bit words. A transmitter that is busy loses the character |
+| **Storage** | A virtio block device | An SD card or eMMC. **There is no driver for either** |
+| **Restart** | QEMU's own reset device | Another way, through the firmware |
+| **The board's description** | Looks at the header of the device tree, and reads nothing from it | A device tree that says all of the above |
 
-## Step 1 — Build the kernel
+`platform/starfive-visionfive2/board-profile.toml` is a first description of the board, written by hand. Nothing reads it.
 
-```bash
-cargo xtask build
-# Output: target/riscv64gc-unknown-none-elf/release/fjell-kernel
-```
+## What was decided for the first real board
 
----
+| Decision | Where |
+|---|---|
+| **The kernel compares the device tree with the profile of the board before it does anything else.** If something required is missing or in another place, it prints `FJELL-BOOT-FAIL: DTB <code> <detail>` and stops. A profile can ask for the recovery path instead | RFC-v0.12-003 |
+| Every access to a device says why it is made, and which order it needs. The processor may reorder more than QEMU does. This was checked by reading, and never tried on a real chip | RFC-v0.12-004 |
+| **The board starts a hundred times**, set up by somebody who did not build the system | RFC-v0.12-001 |
+| **This page then says how to build, write the card, start, find faults, and erase a board.** Every command on it has been run on the board, and somebody who did not write it has followed it to the end | RFC-v0.12-005 |
 
-## Step 2 — Print the Trust Report
+What exists of each is in [Designs That Were Not Built](../requirements/designs-not-built.md#boards-and-processors). Real hardware is in the [plan](https://github.com/nabbisen/fjell-os/blob/main/ROADMAP.md) as a later
+subject, without a date.
 
-```bash
-cargo xtask trust-report --dry-run | head -20
-```
+## If you have one
 
-`--dry-run` only prints the report. To check a committed report against the run summary it cites, use
-`cargo xtask trust-report --verify`.
-
----
-
-## Step 3 — Flash the SD card
-
-*TODO: v0.12.1 — document the exact partition layout and flashing procedure
-after first successful boot is confirmed. References RFC-v0.12-002 §5.*
-
-Placeholder command (update once validated):
-
-```bash
-# Partition SD card as expected by VisionFive 2 U-Boot
-# Then copy the kernel image
-# dd if=target/.../fjell-kernel of=/dev/sdX bs=512 seek=<offset>
-```
+You can help most with the first three rows of the table above: a second way into the kernel, and an answer on the serial port. Please open an issue before you start, because a new platform needs an
+[RFC](../contributing/rfc-process.md).
 
 ---
 
-## Step 4 — Serial console setup
-
-Connect the USB-UART adapter to the VisionFive 2 40-pin GPIO header:
-- Pin 8 (UART TX from board) → adapter RX
-- Pin 10 (UART RX to board) → adapter TX
-- Pin 6 (GND) → adapter GND
-
-```bash
-screen /dev/ttyUSB0 115200
-```
-
-Intended boot output (no board has produced it; the kernel has no VisionFive 2 platform):
-```
-OpenSBI v1.x ...
-U-Boot ...
-Fjell kernel boot ...
-TEST:M8:PASS        ← success marker
-```
-
----
-
-## Step 5 — Verify DTB handoff
-
-> **Correction, 2026-09-16 (E-048): this does not happen yet.** The kernel
-> forwards the firmware DTB pointer and parses nothing, no crate calls
-> `fjell-dtb-validate`, and the marker below is emitted nowhere in the tree.
-> Nothing reads `board-profile.toml` either. The step is kept because it
-> describes the intended bring-up check, which belongs with the hardware work
-> this guide is for (E-004); until then, treat its absence as expected rather
-> than as a passing DTB check.
-
-The DTB validation (RFC-v0.12-003) is intended to fire at early boot. On mismatch it would print:
-
-```
-FJELL-BOOT-FAIL: DTB R4 <mmio_address>
-```
-
-If it appeared, the firmware DTB device tree would not match the
-`platform/starfive-visionfive2/board-profile.toml`. Update the profile
-or the firmware to match.
-
----
-
-## Failure modes (intended; no board has shown any of them, and the tree prints no `FJELL-BOOT-FAIL`)
-
-| Symptom | Cause | Resolution |
-|---------|-------|------------|
-| No UART output after firmware | Kernel not loaded | Re-flash SD card |
-| `FJELL-BOOT-FAIL: DTB` | DTB mismatch | Update board-profile.toml |
-| Console output stops after the boot lines | A service did not start | Capture the serial log; read which `init` spawn line is the last |
-| Reboots in a loop | Boot control recovery active | Copy the disk image to a file and run `cargo xtask disk explain <file>` |
-
----
-
-## Trust spine
-
-**No release archive has been signed yet**, no release public key is published, and no service bundle is built or signed. Today
-there is nothing to verify a download with before flashing. The release checklist signs the archive from `1.0.0` on, with
-`cargo xtask sign-bundle` (an Ed25519 signature over the archive's SHA-256). A signed release is then checked like this:
-
-```bash
-cargo xtask verify-bundle-sig \
-  --bundle fjell-os-v<version>.tar.gz \
-  --sig fjell-os-v<version>.tar.gz.sig \
-  --pubkey <release-pubkey-hex>
-```
-
-It prints `PASS`, the SHA-256 of the file and the id of the key it checked with. Compare the last two with what the release
-published (the key id is also what `cargo xtask key show` prints for a key).
-
-*TODO: Attestation over hardware trust anchor (TPM/secure-element)
-is not built, and has no milestone (RFC-v0.12-001 §4).*
-
----
-
-## MMIO ordering note
-
-The MMIO ordering audit (RFC-v0.12-004) was conducted on QEMU.
-On real VisionFive 2 silicon, the JH7110 implements RVWMO without
-the TSO extension. All MMIO-ORDER annotations were conservatively
-applied for RVWMO. Any ordering regression discovered on hardware
-should be filed against RFC-v0.12-004 directly.
-
----
-
-*Full RFC specification: RFC-v0.12-005.*
-*Board profile: `platform/starfive-visionfive2/board-profile.toml`.*
+*About the board: [serial port](https://doc-en.rvspace.org/VisionFive2/DG_UART/JH7110_SDK/general_uart_controller.html) (StarFive),
+[processor 0](https://lkml.iu.edu/hypermail/linux/kernel/2303.3/00105.html) (Linux),
+[what firmware hands over](https://docs.kernel.org/next/arch/riscv/boot.html) (Linux).*

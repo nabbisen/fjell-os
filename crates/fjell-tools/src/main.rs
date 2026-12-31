@@ -326,6 +326,7 @@ Release:
   rfc promote <version> [--dry-run]  (RFC-0.43-004: step 7 of the cut -- move the milestone's RFCs accepted/ -> done/; never touches the git index)
   release-rehearsal              run v1.0 tag gates (RFC-v0.16-008)
   release-preflight <tag> [--dry-run] [--main <ref>]  judge a release tag before a GitHub Release is created from it (RFC-0.48-003)
+  release-preflight --resolve <sha> [--main <ref>]    find the release tag at a commit, as the workflow does
   release-notes <version>        the Release body: that version's CHANGELOG section + a link to its release record (RFC-0.48-003)
   changelog retire               move CHANGELOG.md's last version section, and its link, to its docs/src/history page (RFC-0.57-004)
   package-release

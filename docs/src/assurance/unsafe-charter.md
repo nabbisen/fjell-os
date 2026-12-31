@@ -2,7 +2,7 @@
 
 **Read against the tree at:** 0.57
 
-The rules for `unsafe`, and what a tool can and cannot check about them. Decided in RFC 060 and
+The rules for `unsafe`, and what a tool can and cannot check about them. Decided in RFC v0.6-004 and
 [ADR-v0.6-004](../adr/ADR-v0.6-004-unsafe-audit-automation.md).
 
 ## The rule

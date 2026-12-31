@@ -1,6 +1,6 @@
 # RFC-v0.7.2-001: Distributed Sync Service IPC Wiring
 
-**Status.** Implemented (v0.7.3)
+**Status.** Implemented-with-Errata (v0.7.3) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 
 ## Status
 

@@ -27,7 +27,7 @@ is asking.
 **It ends** by exiting or by a fault. A fault ends that task only. The kernel records it, revokes its lease and takes back its DMA memory, and the rest of
 the system goes on. Its ordinary memory, its place in the task table and its interrupt line come back only when somebody destroys what is left of it.
 
-**Nothing notices when a real service faults.** `service-manager` can watch a service, report its fault, remove what is left of it, and start it again within a
+**Nothing acts when a real service faults.** The kernel records it, and that is all. `service-manager` can watch a service, report its fault, remove what is left of it, and start it again within a
 limit. `init` asks it to do so for one test service and for no other (row 56 of [Known Limitations](../releasing/v1-limitations.md#row-56)).
 
 A service has no heap, and must not use a `static mut`: its image is mapped without the right to write.

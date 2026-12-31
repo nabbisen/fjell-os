@@ -75,7 +75,7 @@ never built, what has changed, and which page is current. The text below the not
 |---|---|---|
 | [ADR-0005 — Semantic Stream First](./0005-semantic-stream-first.md) | The system states what it means, and a presentation decides how to show it | Partly built: a part of the state is on the stream |
 | [ADR-v0.5-004 — Semantic Catalog v1 Is Frozen](./ADR-v0.5-004-semantic-catalog-v1-frozen.md) | Published intents never change their meaning | Built |
-| [ADR-v0.5-005 — proxy-text Is Output-Only; No Remote Input Path](./ADR-v0.5-005-proxy-text-no-input.md) | A presentation shows, and does not take commands | Holds |
+| [ADR-v0.5-005 — proxy-text Is Output-Only; No Remote Input Path](./ADR-v0.5-005-proxy-text-no-input.md) | A presentation shows, and does not take commands. A flood cannot hide a critical message | The first part holds. The second is not built (E-210) |
 
 ## How the system is checked
 

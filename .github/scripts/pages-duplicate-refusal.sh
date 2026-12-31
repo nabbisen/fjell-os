@@ -109,7 +109,7 @@ if [ "$count" -ge 2 ]; then
   echo "To remove them: Actions -> run ${run} -> Artifacts, or, once per id above:"
   echo "  gh api -X DELETE repos/${repo}/actions/artifacts/<id>"
   echo "Deleting is a deliberate act this workflow cannot do for you (it holds actions: read only, by design); record that you did it and which ids."
-  echo "Register entry: E-172 (rfcs/ERRATA.md); the row: docs/src/releasing/v1-limitations.md."
+  echo "Register entry: E-172 (rfcs/ERRATA.md); what to do: docs/src/releasing/v0-release-cycle.md, 'The documentation was not published'."
   exit 1
 fi
 

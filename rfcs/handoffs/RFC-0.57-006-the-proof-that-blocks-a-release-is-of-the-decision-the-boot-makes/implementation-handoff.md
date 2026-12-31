@@ -5,6 +5,8 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
+**Finished.** The work was accepted on 2026-12-28. What follows is the order as it was given, and no task any more.
+
 RFC-0.57-005 round 2 is accepted and pushed, and E-177 is closed. **Start from the current `main`.** This handoff directs
 execution and does not redefine the RFC. If you find a design conflict, stop and report it.
 

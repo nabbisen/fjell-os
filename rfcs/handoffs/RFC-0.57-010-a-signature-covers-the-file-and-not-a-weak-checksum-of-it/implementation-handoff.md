@@ -5,6 +5,8 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
+**Finished.** The work was accepted on 2026-12-29. What follows is the order as it was given, and no task any more.
+
 Accepted by the owner on 2026-12-29. Read Amendment 1. **Do it after RFC-0.57-009**, which removes `install` from the same file. It is independent of RFC-0.57-008.
 
 | | |

@@ -5,6 +5,8 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
+**Finished.** The work was accepted on 2026-12-30. What follows is the order as it was given, and no task any more.
+
 Accepted by the owner on 2026-12-29. **Read Amendment 1 first**: it changes D1 and adds most of the work.
 
 | | |

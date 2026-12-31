@@ -2,19 +2,11 @@
 
 **Read against the tree at:** 0.57
 
-Every published Fjell OS security advisory, one row per advisory, newest first.
-How a vulnerability is reported, triaged and disclosed is
-[the Security Advisory Process](../advisory-process.md).
+Every security advisory of Fjell OS, the newest first. How one comes about is in [Security Advisory Process](../advisory-process.md).
 
-**No advisories have been published.** No vulnerability has been reported to
-the project. An empty register is the true state, not a missing one: this page
-and its shape are checked on every run of `consistency-check`, so it is known
-to be empty rather than assumed to be.
+**No advisory has been published, and nobody has reported a vulnerability.** The check `security-advisories` reads this page on every push, so the table is empty because there is nothing, and not because somebody forgot.
 
 | ID | Severity | Disclosed | Affected | Fixed in |
 |---|---|---|---|---|
 
-Advisories against the project's **third-party dependencies** are not listed
-here; they are found by the dependency check described in
-[the process](../advisory-process.md#7-advisories-against-dependencies) and
-recorded as errata.
+Advisories about crates from other projects are not listed here. A check finds them ([how](../advisory-process.md#7-advisories-against-dependencies)), and each becomes an erratum.

@@ -1,6 +1,6 @@
 # RFC-v0.12-004 — Interrupt and MMIO Ordering Audit
 
-**Status:** Implemented (v0.12.0)
+**Status:** Implemented-with-Errata (v0.12.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 **Target version:** v0.12.0
 **Parent:** v0.12-001.
 **Cross-refs:** RFC 016 (MmioRegion), v0.5-001..003, v0.12-002.

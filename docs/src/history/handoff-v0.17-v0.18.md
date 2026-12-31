@@ -167,7 +167,7 @@ logic, no IPC path, no syscall numbers, and no cryptographic code was modified.
 | `docs/src/tutorials/quick-start.md` | Verified boot output; corrected apt packages (was TODO stub) |
 | `docs/src/architecture/overview.md` | Kernel/service layout; verification tiers (was TODO stub) |
 | `docs/src/sdk/writing-a-service.md` | Canonical template steps; `static mut` and IpcReply-a1 invariants (was TODO stub) |
-| `docs/src/releasing/v1-non-goals.md` | Pointer page to `docs/src/releasing/v1-non-goals.md` (was TODO stub) |
+| `docs/src/release/v1-non-goals.md` | Pointer page to `docs/release/v1-non-goals.md` (was TODO stub) |
 
 ### 1.6 Code-quality posture after this period
 

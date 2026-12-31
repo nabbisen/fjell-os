@@ -20,15 +20,15 @@ Current version: **0.56.0**. Version 1.0 is not in view (decided 2026-07-30). [`
 
 ## What it is
 
-Fjell OS is a capability-based microkernel, written in Rust for RISC-V. The kernel does little: it keeps programs apart, carries their messages, and
-checks that each has the authority for what it asks. Storage, drivers, policy and presentation are ordinary programs outside it.
+Fjell OS is a capability-based microkernel, written in Rust for RISC-V. **It is meant to be small, verifiable, memory-safe, and fit to run for years.** The
+kernel does little: it keeps programs apart, carries their messages, and checks that each has the authority for what it asks. Storage, drivers, policy and presentation are ordinary programs outside it.
 
 It is made for operators who have to answer three questions about a node. **The answers are the goal. None is complete today:**
 
 | Question | The idea | Today |
 |---|---|---|
 | **What is running?** | Everything is measured before it starts, and a signed record says what was measured | The kernel measures the programs that it starts. Nothing measures the kernel. The key that signs is a development key, which is public |
-| **Who allowed it?** | A program can do only what its capabilities allow. There is no root user and no default network. Authority can be taken back at once, and every change of it leaves a record | The kernel holds this, except for two calls. The records go to the console, and are gone when the power is |
+| **Who allowed it?** | A program can do only what its capabilities allow. There is no root user and no default network. Authority can be taken back at once, and every change of it leaves a record | The kernel holds this, except for two calls. What a program starts with leaves no record. The records go to the console, and are gone when the power is |
 | **How do I get it back?** | An update verifies, or does not happen. A system that fails goes back to the last good one | A node cannot be updated. It does refuse to overwrite a damaged store, and it survives a power cut while it writes its boot state |
 
 **How a person meets the system is not decided by the system.** A program says what its state *means*, and a separate program presents it. Inclusion is a main goal beside assurance: a screen, speech and braille are different
@@ -63,9 +63,9 @@ This needs Rust from `rustup`, LLVM and QEMU. [Quick Start](docs/src/tutorials/q
 | Write a service | [Writing a Service](docs/src/sdk/writing-a-service.md) |
 | Understand the design | [Architecture Overview](docs/src/architecture/overview.md) |
 | Know what it promises, and what holds today | [Requirements](docs/src/requirements/requirements-definition.md), and [how far they are met](docs/src/requirements/requirements-status.md) |
-| Judge its security | [Threat Model](docs/src/security/threat-model-v1.md) — 24 in-scope threats |
-| Know why something is as it is | [Decisions](docs/src/adr/README.md) — 44 architecture decision records (34 current, 10 superseded); [RFCs](rfcs/README.md) — 265 files in `done/` |
-| See how near 1.0 is | [Readiness for 1.0](docs/src/releasing/v1-readiness.md) — 38 DONE, 1 IN PROGRESS, 19 DEFERRED, 0 OPEN |
+| Judge its security | [Threat Model](docs/src/security/threat-model-v1.md) — 26 in-scope threats |
+| Know why something is as it is | [Decisions](docs/src/adr/README.md) — 44 architecture decision records (34 current, 10 superseded); [RFCs](rfcs/README.md) — 264 files in `done/` |
+| See how near 1.0 is | [Readiness for 1.0](docs/src/releasing/v1-readiness.md) — 36 DONE, 3 IN PROGRESS, 20 DEFERRED, 0 OPEN |
 | Contribute, or report a vulnerability | [Contributing](.github/CONTRIBUTING.md), [Security Policy](.github/SECURITY.md) |
 
 ## How it is checked

@@ -176,7 +176,7 @@ pub struct Profile {
     /// negation: the `net-absent` profile attaches no NIC, and the driver must then print no
     /// `driver-virtio-net: found` line -- a gate that passes only when a device *is* present would
     /// leave E-118's hole where it was. **Not** a profile-level `forbidden_markers`: E-111 refused
-    /// that because it would duplicate the global hard-coded list (`FORBIDDEN_MARKERS`) with prose
+    /// that because it would duplicate the global hard-coded list (`FORBIDDEN_EVERYWHERE`) with prose
     /// free to drift from it. This has no hard-coded twin. The loader rejects a profile whose
     /// `expect_absent` text is contained in one of its own required markers (it could never pass)
     /// and a profile that has `expect_absent` but no required marker at all (a run that never
@@ -1582,6 +1582,14 @@ fn run_with_stdin_injection(argv: &[String], marker: &[u8], inject_bytes: &[u8])
     .output
 }
 
+/// Does this profile end by the machine's own reset (`expect_shutdown`)? Such a
+/// tier finishes in well under a second while its neighbours wait out a
+/// 60-second timeout, which reads like a skipped run in a summary table; the
+/// summary says what it is instead (RFC-0.33-001's D15 review).
+pub(crate) fn profile_ends_by_machine_shutdown(root: &Path, name: &str) -> bool {
+    load_profile(root, name).is_ok_and(|p| p.expect_shutdown.is_some())
+}
+
 /// Minimal TOML reader for the v0.1.x profile schema.
 ///
 /// Supports:
@@ -1596,14 +1604,6 @@ fn run_with_stdin_injection(argv: &[String], marker: &[u8], inject_bytes: &[u8])
 ///   release_gated    = true|false   (RFC-0.29-001; requires not_gated_reason when false)
 ///   not_gated_reason = "string"     (RFC-0.29-001)
 ///   expect_shutdown  = "guest-reset" | "guest-shutdown"   (RFC-0.33-001)
-/// Does this profile end by the machine's own reset (`expect_shutdown`)? Such a
-/// tier finishes in well under a second while its neighbours wait out a
-/// 60-second timeout, which reads like a skipped run in a summary table; the
-/// summary says what it is instead (RFC-0.33-001's D15 review).
-pub(crate) fn profile_ends_by_machine_shutdown(root: &Path, name: &str) -> bool {
-    load_profile(root, name).is_ok_and(|p| p.expect_shutdown.is_some())
-}
-
 pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
     let path = root
         .join("tests/qemu/profiles")

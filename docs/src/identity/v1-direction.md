@@ -27,7 +27,9 @@ Every trade-off is judged against these four, and not against *edge* in general.
 
 A4 was added by RFC-0.33-002, from the founding requirements (§3.1). Today there are two presentations, text and braille, both on a serial console, and nobody can answer a node through either.
 
-What it is not for, and why, is in [Non-Goals](../releasing/v1-non-goals.md).
+**Not aimed at before version 1.0:** general-purpose servers and web hosting, desktops and laptops, phones and other devices for consumers, container platforms, and vehicles or anything else that needs a
+reaction within a guaranteed time. Each would be plausible by itself. Together they would make of Fjell OS a second-rate general-purpose system (RFC 061 §1, §3.4). This leaves out no *person*: A4 is on the
+list above. What Fjell OS does not have, and why, is in [Non-Goals](../releasing/v1-non-goals.md).
 
 ## Permanent invariants
 
@@ -35,11 +37,11 @@ What it is not for, and why, is in [Non-Goals](../releasing/v1-non-goals.md).
 
 | # | Invariant | Held today? |
 |---|-----------|-------------|
-| I1 | Authority is by capability handle, not ambient identity | **Mostly.** Two calls need no capability and reach beyond the caller: writing to the console, and reading the address of the virtio device region (row 54) |
-| I2 | Every grant is traceable to a signed authority | **No.** Grants come from tables compiled into the system image. The kernel records most changes of authority, and nothing about a grant is signed |
+| I1 | Authority is by capability handle, not by ambient identity | **Mostly.** Two calls need no capability and reach beyond the caller: writing to the console, and reading the address of the virtio device region (row 54) |
+| I2 | Every grant has a reason traceable to a signed authority | **No.** Grants come from tables compiled into the system image. No grant says what it is for, and nothing about one is signed. The kernel records most changes of authority |
 | I3 | Every grant is bounded by a lease with explicit revocation | **Yes**, with named exceptions: `init`, which creates the leases, and one capability in each of two test programs. The `bootstrap-leases` check holds this |
 | I4 | Every privileged action emits a typed semantic record | **No.** Capability, lease, message and task events are recorded. Mapping a device, DMA, binding an interrupt and restarting are not, and neither are most refusals (rows 11 and 45). No record survives a power cut (row 37) |
-| I5 | Updates are content-addressed, signed, anti-rollback-bound, and locally confirmed | **No.** A node cannot be updated (row 42) |
+| I5 | Updates are content-addressed, signed, anti-rollback-bound, and locally confirmed before commit | **No.** A node cannot be updated (row 42) |
 | I6 | Kernel code is `forbid(unsafe_code)` except behind classified, audited boundaries | **Partly.** Every unsafe site has a category and a written reason, and a release gate checks that. The kernel crate itself does not carry `forbid(unsafe_code)` |
 | I7 | No code path bypasses W^X for kernel memory | **Yes, by its callers.** No mapping is both writable and executable. The mapper would not refuse one (row 46) |
 | I8 | Recovery from a corrupted root of trust is bounded and auditable | **No.** No command or node can revoke or replace a trust anchor (row 43) |
@@ -76,7 +78,7 @@ Every release has to ship a report that shows what the system may do, and on wha
 
 ## Research
 
-Experimental work lives outside `crates/`, in a workspace of its own (`research/`, which does not exist today). It comes in only
+Experimental work, for example on formal methods, on the authority of AI agents or on saving energy, lives outside `crates/`, in a workspace of its own (`research/`, which does not exist today). It comes in only
 
 - with an RFC,
 - shown to work for at least one of A1 to A4,

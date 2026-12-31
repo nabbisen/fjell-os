@@ -2,7 +2,7 @@
 
 **RFC ID:** 039  
 **Also known as:** RFC-v0.2-009  
-**Status:** Implemented (v0.2.0)
+**Status:** Implemented-with-Errata (v0.2.0) — re-marked 2026-12-31: a wrong address is not refused in every case, and two of the tests below were never written (**E-213**)
 **Target version:** v0.2.0  
 **Phase:** Phase 6 — User Copy and Audit Drain  
 **Related epics:** E (Persistent Evidence Hardening)

@@ -318,3 +318,73 @@ differ, the code is wrong or the statement is, and a decision says which.
 33. `doc-links` refuses a link from a page of the book to a `README.md` or to `SUMMARY.md`, and a test shows it.
 
 *What this does not hold:* that a rule keeps its home, that its test still exists, and that nobody rewords a requirement again. RFC-0.57-011 proposes a check for that.
+
+## Amendment 10 — 2026-12-31, by the architect, at the second part of the audit of the documentation
+
+**The first part asked whether each page is true. This one asked what is missing:** what the project once required, designed or decided, and no page says any more. The measure was the concept and the goals of the project (the requirements, sections 1 to 4, and
+RFC 061), and not the code.
+
+**A1 — a design that was not built has a place.** RFCs v0.3 to v0.15 describe whole functions of which only a format was made, and they were marked *Implemented* (**E-205**). They are marked anew, and one page names each missing part, what exists of it, who asks for it today, and which RFC holds
+it with its threats. Nothing on that page is cancelled, and nothing is promised.
+
+**A2 — a rule that a later decision set has a place too.** Amendment 9 brought back the rules of 0.1.0. The RFCs 0.24 to 0.57 decided lasting rules as well, and these stood only in the RFCs. They are in the design rules now, with a page for formats and interfaces, a section for cryptography, and the
+table of RFC 041 that says where each important event must be visible. What was decided about tests, checks and evidence has a page of its own. A few older decisions came back in the same way: how a node gets its first trusted key (RFC-v0.17-001), and how a test value for cryptography is checked
+(RFC-v0.16-004).
+
+**A3 — there is one procedure for a release.** The checklist for 1.0.0 was a second procedure, and asked for less than the normal one. Now 1.0.0 goes through the normal procedure, and its page holds only what is added: the rehearsal, the key, the signed report and the signed archive. Two of these
+had been decided in RFC-v0.15-003 and were in no text. What must be true for 1.0 (RFC-v0.15-001) and what 1.0 must not claim (RFC-v0.16-005) stand on the readiness page. Neither was on any page.
+
+**A4 — what stops a whole node is not a small problem.** RFC-v0.15-003 gives the lowest severity to a report about denial of service. T24, one service that stops all others, is a threat that 1.0 has to defend against, and a gateway that must work for ten years is the first use that the project names. So
+such a report is *High*, and *Medium* if it stops one service only.
+
+**A5 — a page is short, and its past is a record.** The three release pages, the limitations and the readiness table had grown by their own history. Each is now a short page that says what holds, and the old text is a record, word for word. The index of the RFCs has one line for each, under the release that
+shipped it. What an RFC did stands in the RFC. The changelog of the first 66 versions, which release 0.15.1 had deleted without a decision, is back as a record.
+
+**A6 — a page tells nobody to do what cannot work.** The guide for the first real board had five steps, and three of them could not be done. The contributing guide gave commands that fail. Such a step goes, and the page says what has to exist first. The same holds for what a node says on its console: at
+every start it advises a command that has no effect (**E-212**).
+
+**A7 — a policy cannot narrow a requirement by itself.** The proof policy excluded page tables and the scheduler from version 1, and the requirement names memory permissions and the scheduler's rules among the *first* things to prove. The policy says now that it is where the work began, and the status of
+the requirements lists the missing proofs. Whether they are wanted for 1.0 is the owner's decision.
+
+**A8 — a rule that nothing keeps says so.** Seventeen design rules said *Held* only because nobody has written the opposite. They say *Unchecked* now. Under one of them lies the first promise of an operating system: no program reaches the kernel's memory. It is built, and **no test has ever tried it from a program**,
+while two pages said that isolation has tests. It is threat **T26** now, and the test is in the work order of RFC-0.57-012. The kernel's look at an address that a program gives it was tested only where it works. Where it was not tested, it answers *Ok* to a wrong one (**E-213**).
+
+**A9 — what is protected is listed again.** The first threat model (RFC 027) began with the things that it protects. The present one names only threats, and so nobody saw that the kernel's memory and the memory of a program had none. Its table now starts from what is protected. The first model also said
+openly that hostile firmware, a hostile boot loader and a hostile device are not defended against. The present one said nothing about them. They are out of scope for 1.0, as **OS9**: nothing on a node can notice them without hardware that vouches for the kernel.
+
+**A10 — two rules say what must have a test.** RFC 042 asks for a test that tries to cross each boundary, and RFC v0.6-003 for a fuzz target for each decoder. No page said so. The first sixty RFCs name 108 such tests, and each was looked up: four groups had been lost without a successor. The test for the kernel's memory was asked for even earlier, in the development instructions for 0.1.0: *verify that user tasks cannot directly access kernel memory*. The decoders of the store and of the boot-control block came in 0.53 and 0.55 without one, while the readiness page called the fuzzing
+of *every* decoder done. They are **CHECK-021** and **CHECK-022**, and that row says *IN PROGRESS*.
+
+**A11 — the last founding documents and the six release overviews were compared, too.** Of the development instructions for 0.1.0, the overview design of 0.2 and the roadmap from 0.1 to 0.9, every principle stands in the book. The overviews of 0.10 to 0.15 held four things that no page had: the measure for 1.0 (*somebody from outside finds out, without reading the source, what it promises, what it refuses to promise, how to check that, and how to recover*), and three rules for recovery (nothing is silent, an operation has a limit, a person decides). RFC-v0.15-004 also asks that somebody who did not write a guide follows it before it counts. **No record says that this ever happened,** although E-008 was closed for it. They are the first lines of *What 1.0 means*, **REC-009 to REC-011**, and **CHECK-023**.
+
+**A12 — so were the first designs of 0.3 to 0.9, and the reviews and reports up to 0.7.** The RFCs of that time were written out from shorter designs, and some sentences did not come along. Three things stood nowhere. **What another computer may do to a node:** eight rules, each in the RFC of one function only, or in the direction (**REMOTE-001 to REMOTE-008**). One of them is broken
+already: `upgraded` asks for updates by itself at every start. **What a release may say:** that the system does something only when a node does it. This was ruled for 0.7.0 and then forgotten, and E-205 is what came of it. It is a sentence of the step where the changelog is written. **And what `cap_revoke` does:** it leaves a part of what it takes back
+(**E-214**, RFC-0.57-012 D10).
+
+**A13 — the pages that state what must be true were compared with the RFCs that they come from,** sentence by sentence: RFC 061, and those of 0.10 to 0.23 (A2 did it for 0.24 to 0.57). **Two of the eight permanent invariants had lost a word:** every grant has a *reason*, and an update is confirmed
+*before it is committed*. Two decided non-goals had never been on their page. What a fleet may do while it is cut in two, what a node does with old or revoked keys, and what a real board must check at its start stood in single RFCs only (**FLEET-001 to FLEET-007**, **KEY-016 to KEY-018**, **ATTEST-010**,
+**DEV-009**, **KBOOT-007**). **Then the architect's own rewrites of Amendments 9 and 10 were compared with the versions before them** (`826a53fe`), about 1,160 sentences. Three things had been lost, and are back: the list of machines that Fjell OS is not aimed at, the examples of research, and two facts about
+`AuditWait`.
+
+**A14 — what the dev team had seen in the sources was used, too.** Its lists name 516 places in the code. Every title was read, and in full the entries that say that the code or a test may be wrong, about 80. One is a defect of a release: `package-release` packs whatever lies in the folder, also files that git ignores
+(**E-215**, RFC-0.57-012 D11, **REL-008**). Others are in libraries that no service uses. Those were then read, and eight things were tried with a small program: **their tests pass, and the libraries do something else than their RFCs say.** A bundle is *verified* without a look at the program in it, and a node that was removed from a fleet stays a member. Eleven such differences stand on the page of the designs that were not built. One sentence of the architect was wrong, too: the fleet page said that a denial wins, after the name of a test. The finished work orders of 0.57 now say that they are finished, and the changelog says at its head and at its foot where the older sections are.
+
+**Acceptance criteria added:**
+
+34. Every RFC that asks for a function, a document or a command that does not exist is marked `Implemented-with-Errata`, and `docs/src/requirements/designs-not-built.md` names what is missing.
+35. Every lasting rule that an RFC from 0.24 to 0.57 set for the system stands in `docs/src/design-rules/`, and every one about tests, checks and evidence in `docs/src/contributing/tests-and-checks.md`. Each says whether it holds.
+36. `docs/src/releasing/release-checklist.md` holds only what 1.0.0 adds to `v0-release-cycle.md`. The three old texts are in `docs/src/history/`.
+37. `docs/src/releasing/v1-readiness.md` says what must be true for 1.0, with whether it is, and what 1.0 must not claim.
+38. `docs/src/security/advisory-process.md` calls a defect *High* that lets one service, or somebody outside, stop a node.
+39. `rfcs/README.md` has one line for each RFC. `cargo xtask rfc promote` writes it whole and gives a new release a table of its own, and tests show both.
+40. `docs/src/deployment/starfive-visionfive2.md` gives no instruction for a board that Fjell cannot start on, and names what has to change first.
+41. `docs/src/assurance/proofs/proof-gate-policy.md` names the targets that the requirement asks for and that nobody has proved.
+42. Every design rule that says *Held* names what keeps it: a test, a check, the one place in the code through which everything goes, or another rule.
+43. The threat model names what is protected, and each of these has a threat. It says of hostile firmware, boot loaders and devices whether 1.0 defends against them.
+44. `contributing/tests-and-checks.md` says what must have a test, and which boundary and which decoder has none.
+45. `docs/src/releasing/v1-readiness.md` begins *What 1.0 means* with the measure of RFC-v0.15-001, and says for each part of it which page answers. The rule about guides stands in `docs/src/contributing/tests-and-checks.md`, and says that it is not held.
+46. `docs/src/design-rules/trust-and-recovery.md` says what may come from another computer and what may leave a node. `docs/src/releasing/release-handoff.md` says what a changelog may claim.
+47. The eight permanent invariants stand on `docs/src/identity/v1-direction.md` in the words of RFC 061, and every non-goal that RFC 061 and RFC-v0.15-005 decided is on `docs/src/releasing/v1-non-goals.md`, with what makes it tempting, why it is refused, and what to use instead.
+48. `docs/src/requirements/designs-not-built.md` says of the libraries that no service uses what they do otherwise than their RFCs say.
+
+*What this does not hold:* no program compares these pages with the RFCs. The search went by the names that an RFC introduces, and by reading. A design that never had a name of its own, and that I did not notice, is still missing.

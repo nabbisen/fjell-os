@@ -5,6 +5,8 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
+**Finished.** The work was accepted on 2026-12-28. What follows is the order as it was given, and no task any more.
+
 **Your four commits are accepted and pushed.** Start from the current `main`. The citation is moved, E-175 and E-176 are
 closed, and the four limitation rows are written. This round is **Amendment 2** of the RFC; read it first. As before, if
 you find a design conflict, stop and report it. `rfcs/ERRATA.md`, `v1-limitations.md`, `rfcs/done/` and `releases/` are

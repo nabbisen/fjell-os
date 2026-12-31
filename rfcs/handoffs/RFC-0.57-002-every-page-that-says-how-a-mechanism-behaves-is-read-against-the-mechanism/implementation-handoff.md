@@ -5,6 +5,8 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
+**Finished.** The work was accepted on 2026-12-31, up to Amendment 8. Amendments 9 and 10 are the architect's. What follows is the order as it was given, and no task any more.
+
 RFC-0.57-004 is accepted and pushed. **Start from the current `main`.** This handoff directs execution and does not redefine
 the RFC. If you find a design conflict, stop and report it.
 

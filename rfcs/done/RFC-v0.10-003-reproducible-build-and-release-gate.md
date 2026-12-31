@@ -1,6 +1,6 @@
 # RFC-v0.10-003 — Reproducible Build and Release Gate
 
-**Status:** Implemented (v0.10.0)
+**Status:** Implemented-with-Errata (v0.10.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 **Target version:** v0.10.0
 **Parent:** RFC 061 (release credibility).
 **Cross-refs:** RFC-v0.7.1-001 (release metadata), RFC-v0.9-004 (bundle digest).

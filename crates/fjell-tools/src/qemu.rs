@@ -146,12 +146,16 @@ pub fn cmd_qemu() -> ExitCode {
     let kernel = build_all();
     println!("[xtask] launching QEMU  (exit: Ctrl-A then X)");
     println!();
-    // Create a 16 MiB disk image if it does not exist.
+    // A blank 16 MiB disk, if there is none. Made here and not with `qemu-img`: that is a package of its own on
+    // several distributions, and a disk that could not be made only showed up as QEMU's error about the file.
     let disk = "fjell-disk.img";
-    if !std::path::Path::new(disk).exists() {
-        let _ = Command::new("qemu-img")
-            .args(["create", "-f", "raw", disk, "16M"])
-            .status();
+    if !std::path::Path::new(disk).exists()
+        && let Err(e) = std::fs::File::create(disk).and_then(|f| f.set_len(16 * 1024 * 1024))
+    {
+        // A file of the wrong size would pass for a disk the next time.
+        let _ = std::fs::remove_file(disk);
+        eprintln!("[xtask] could not create the disk image {disk}: {e}");
+        return ExitCode::FAILURE;
     }
     let status = Command::new("qemu-system-riscv64")
         .args([

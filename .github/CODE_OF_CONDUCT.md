@@ -1,10 +1,10 @@
 # Code of conduct
 
-fjell OS follows a short, plain-language code of conduct.
+Fjell OS follows a short, plain-language code of conduct.
 
 ## In one paragraph
 
-Treat people working on fjell OS, asking questions about it, or reporting
+Treat people working on Fjell OS, asking questions about it, or reporting
 problems with it the way you would want to be treated. Argue with ideas, not
 with the people who hold them. Assume the other person is acting in good
 faith until you have a clear reason to think otherwise. If a discussion

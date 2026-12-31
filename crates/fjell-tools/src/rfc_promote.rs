@@ -11,9 +11,10 @@
 //!      `**Status:** Implemented (<version>) — accepted <date>`, keeping its own date;
 //!   3. its handoff's **line 3** governing-RFC link, `../../accepted/` -> `../../done/`;
 //!   4. its handoff's **line 5**, `... (Accepted, <x>)`, becomes `... (Implemented, <version>)`;
-//!   5. `rfcs/README.md`: the row moves from the Accepted table to the last Implemented table
-//!      with `<version>` in its `Shipped` column, the Accepted heading becomes `— none` (with
-//!      its fixed one-line text) when the folder empties, and the counts move.
+//!   5. `rfcs/README.md`: the row moves from the Accepted table to the Implemented table of this
+//!      milestone, with `<version>` in its `Shipped` column. A milestone that has no table yet
+//!      gets one at the end, under a heading of its own. The Accepted heading becomes `— none`
+//!      (with its fixed one-line text) when the folder empties, and the counts move.
 //!
 //! **The design is the refusals.** This runs once per milestone, so it is cold every time and
 //! its author will not be the person running it.
@@ -28,10 +29,9 @@
 //!   inconsistent. Guessing intent is worse than a one-commit hand fix.
 //! * Applying keeps an undo log: if a write fails after a rename, everything is put back.
 //!
-//! **What it does not write: prose.** An Implemented row's hand-written summary is the
-//! architect's. The tool moves the row it finds and carries the Accepted row's `Tracks` cell
-//! forward as a plainly mechanical `— tracks …` stub, which the output flags for replacement.
-//! When the Accepted folder empties, the milestone narrative paragraph in that section is
+//! **A row is finished when it is moved:** the number, the title and the release. The index says
+//! where each RFC is; what it did stands in the RFC and in the release's own record (RFC-0.57-002,
+//! Amendment 10). When the Accepted folder empties, the narrative paragraph in that section is
 //! replaced with the fixed "nothing accepted" text — as the 0.42.0 cut did by hand — and the
 //! output says how many lines that removed.
 //!
@@ -264,7 +264,7 @@ fn edit_readme(
     }
 
     // ── find and take each moved row out of the Accepted table ──
-    let mut taken: Vec<(String, Vec<String>)> = Vec::new(); // (id, [title cell, tracks cell])
+    let mut taken: Vec<(String, String)> = Vec::new(); // (id, title cell)
     let mut drop_lines: BTreeSet<usize> = BTreeSet::new();
     for (id, file) in moved {
         let needle = format!("(./accepted/{file})");
@@ -281,7 +281,7 @@ fn edit_readme(
         };
         let Some(cells) = row_cells(split_eol(&lines[i]).0, 3) else {
             why.push(format!(
-                "the Accepted-table row for {id} is not `| id | title | tracks |` (three cells): {:?}",
+                "the Accepted-table row for {id} is not `| id | title | ships in |` (three cells): {:?}",
                 split_eol(&lines[i]).0
             ));
             continue;
@@ -294,7 +294,7 @@ fn edit_readme(
             continue;
         }
         drop_lines.insert(i);
-        taken.push((id.clone(), vec![cells[1].clone(), cells[2].clone()]));
+        taken.push((id.clone(), cells[1].clone()));
     }
 
     // ── already listed as implemented? (a half-moved tree) ──
@@ -356,24 +356,35 @@ fn edit_readme(
     // ── build the new rows ──
     let mut new_rows: Vec<String> = Vec::new();
     for (id, _file) in moved {
-        let (_, cells) = taken.iter().find(|(i, _)| i == id).unwrap();
-        let title = cells[0].replace("(./accepted/", "(./done/");
-        let tracks = &cells[1];
-        let body = if tracks.is_empty() {
-            title
-        } else {
-            format!("{title} — tracks {tracks}")
-        };
-        new_rows.push(format!("| {id} | {body} | {version} |\n"));
+        let (_, title) = taken.iter().find(|(i, _)| i == id).unwrap();
+        let title = title.replace("(./accepted/", "(./done/");
+        new_rows.push(format!("| {id} | {title} | {version} |\n"));
         report.push(format!(
             "  README: row {id} moved Accepted -> Implemented (Shipped = {version})"
         ));
     }
-    report.push(
-        "  NOTE: the moved Implemented rows are mechanical stubs (`— tracks <erratum>`); the \
-        hand-written summary — `closed **E-nnn**; …` — is the architect's to write"
-            .into(),
-    );
+    // The last table belongs to the release whose heading stands above it. If that is another one, this
+    // release gets a heading and a table of its own.
+    let milestone = milestone_of(version).map_err(|e| vec![e])?;
+    let under_its_own_heading = lines[impl_head..impl_table_end]
+        .iter()
+        .rev()
+        .find(|l| l.starts_with("### "))
+        .is_some_and(|l| l.split_whitespace().nth(1) == Some(milestone.as_str()));
+    if !under_its_own_heading {
+        let mut head = vec![
+            "\n".to_string(),
+            format!("### {milestone}\n"),
+            "\n".to_string(),
+            "| RFC | Title | Shipped |\n".to_string(),
+            "|-----|-------|---------|\n".to_string(),
+        ];
+        head.append(&mut new_rows);
+        new_rows = head;
+        report.push(format!(
+            "  README: a heading and a table for {milestone} added at the end of the Implemented section"
+        ));
+    }
 
     // ── apply to the line vector, bottom-up so indices stay valid ──
     // 1. the Accepted section (below the Implemented one, so edited first)
@@ -1076,9 +1087,10 @@ mod tests {
             "emptied section's body is replaced"
         );
         assert!(!r.after.contains("./accepted/RFC-0.43"));
-        assert!(r.after.contains(
-            "| 0.43-001 | [A thing](./done/RFC-0.43-001-thing.md) — tracks E-9 | 0.43.0 |"
-        ));
+        assert!(
+            r.after
+                .contains("| 0.43-001 | [A thing](./done/RFC-0.43-001-thing.md) | 0.43.0 |")
+        );
         // changed paths: old AND new, so the deletion can be staged
         assert!(
             p.changed_paths
@@ -1095,7 +1107,8 @@ mod tests {
     /// rules (the first version of this tool ended the section at the first one).
     #[test]
     fn rows_go_to_the_last_table_past_interior_rules() {
-        let t = tree(&["001"]);
+        let mut t = tree(&["001"]);
+        t.readme = t.readme.replace("### 0.42 — last", "### 0.43 — last");
         let p = plan_promotion(V, &t).unwrap();
         let after = &p
             .edits
@@ -1109,7 +1122,30 @@ mod tests {
         assert!(old_table < prev_row && prev_row < new_row);
         assert!(
             after[prev_row..new_row].lines().count() <= 3,
-            "right after the 0.42 table's last row"
+            "right after the last table's last row"
+        );
+        assert_eq!(after.matches("### 0.43").count(), 1, "no second heading");
+    }
+
+    /// A release that has no table yet gets a heading and a table of its own, after the last one. Before this
+    /// its rows went under the heading of the release before it.
+    #[test]
+    fn a_release_without_a_table_gets_a_heading_and_a_table() {
+        let t = tree(&["001", "002"]);
+        let p = plan_promotion(V, &t).unwrap();
+        let after = &p
+            .edits
+            .iter()
+            .find(|e| e.path == "rfcs/README.md")
+            .unwrap()
+            .after;
+        assert!(
+            after.contains(
+                "| 0.42.0 |\n\n### 0.43\n\n| RFC | Title | Shipped |\n|-----|-------|---------|\n\
+                | 0.43-001 | [A thing](./done/RFC-0.43-001-thing.md) | 0.43.0 |\n\
+                | 0.43-002 | [A thing](./done/RFC-0.43-002-thing.md) | 0.43.0 |\n"
+            ),
+            "{after}"
         );
     }
 
@@ -1243,9 +1279,10 @@ mod tests {
             .find(|e| e.path == README_PATH)
             .unwrap()
             .after;
-        assert!(readme_after.contains(
-            "| 0.43-003 | [A thing](./done/RFC-0.43-003-thing.md) — tracks E-9 | 0.44.0 |"
-        ));
+        assert!(
+            readme_after
+                .contains("| 0.43-003 | [A thing](./done/RFC-0.43-003-thing.md) | 0.44.0 |")
+        );
     }
 
     /// The other half of E-163, at the tool: a name that matches the release's milestone is not enough.

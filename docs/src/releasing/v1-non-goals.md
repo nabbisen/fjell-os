@@ -1,230 +1,201 @@
 # Non-Goals
 
-**Status:** Normative — governed by RFC-v0.15-005, and changed only by an identity-level RFC.
+**Status:** Normative — governed by RFC-v0.15-005. An RFC that names that one can add an entry. Only an RFC about the [identity](../identity/v1-direction.md) of Fjell OS can take one away.
 
 **Read against the tree at:** 0.57
 
-What Fjell will not do in version 1.0, and why. **A thing that is missing and is not on this page is missing by accident or by schedule**, and is found in
+What Fjell OS will not do in version 1.0, and why. **A thing that is missing and is not on this page is missing by accident or by schedule**, and is found in
 [Known Limitations](./v1-limitations.md) instead.
+
+An exception always looks reasonable by itself, and many of them together are the loss of what the system is for. So each entry says what is tempting about it, and what to use instead.
 
 ---
 
 ## N1 — POSIX compatibility surface
 
-**Fjell does not provide:** `read(2)`, `write(2)`, `open(2)`, `fork(2)`, file descriptors, signals, process groups, ttys, or any POSIX-compatible runtime.
-
-**Why rejected:** POSIX descriptors are ambient authority. Shipping a POSIX shim defeats invariant I1 (authority by capability handle, not ambient identity).
-
-**Why tempting:** Enormous existing software ecosystem; would broaden applicability immediately.
-
-**Operator alternative:** Run POSIX software on Linux or BSD on adjacent hardware. Fjell is for new services, not ported ones.
-
-**Reconsideration:** A research-track RFC could explore a "POSIX-shaped service" that translates descriptor operations into capability-bearing IPC while preserving I1. Not scheduled.
-
----
+- **Not provided:** `read(2)`, `write(2)`, `open(2)`, `fork(2)`, file descriptors, signals, process groups, ttys, or any library that needs them.
+- **Why not:** whoever holds a file descriptor may use it, and nobody can say who gave it. That is ambient authority, and it breaks invariant I1.
+- **Tempting, because** a huge amount of software exists.
+- **Instead:** run POSIX software on Linux or BSD beside the node. Services for Fjell are written with [`fjell-sdk`](../sdk/overview.md).
+- **What could reopen it:** research into a service that turns POSIX requests into messages with capabilities, and keeps I1. Not scheduled.
 
 ## N2 — Default-on networking for arbitrary services
 
-**Fjell does not provide:** Any service can read/write the network without explicit capability grant.
-
-**What Fjell does provide:** nothing yet: no node has a working network (row 25 of [Known Limitations](./v1-limitations.md#row-25)). When one does, access will be by explicit capability grant.
-
-**Why rejected:** Unconstrained network access violates I1.
-
----
+- **Not provided:** network access for a service that was not given a capability for it.
+- **Why not:** it breaks I1.
+- **Tempting, because** every other system does it, and a service that may talk to everybody needs no thought.
+- **Instead:** a capability for one session with one named peer ([REMOTE-002](../design-rules/trust-and-recovery.md#what-comes-from-outside-and-what-leaves)). **Today there is not even that:** no node has a working network
+  ([row 25](./v1-limitations.md#row-25)).
 
 ## N3 — Desktop GUI or web browser hosting
 
-**Fjell does not provide:** Any windowing system, GPU driver, or browser runtime.
-
-**Why rejected:** Fjell targets nodes whose interface is *meaning* rather than pixels — headless industrial and fleet nodes (A1/A2/A3) **and** nodes operated through an assistive presentation (A4). A GUI stack in the core would dwarf the kernel surface, and would make presentation the OS's job instead of a proxy's.
-
-**What N3 does not exclude:** a person. It rejects hosting a windowing system, a GPU driver or a browser runtime; it says nothing against operating a node through speech, braille or a simplified presentation, which is what keeping rendering out of the core is *for*. *(RFC-0.33-002 D4. This rationale used to read "Fjell targets headless edge/fleet nodes (A1/A2/A3)", which narrowed the target set below the founding requirements' §3.1 without saying so. What N3 rejects is unchanged.)*
-
----
+- **Not provided:** a windowing system, a GPU driver or a browser runtime.
+- **Why not:** the interface of a node is *meaning*, not pixels: for headless nodes (A1 to A3) **and** for nodes that a person operates through an assistive presentation (A4). A GUI in the core would be larger than the kernel, and would make
+  presentation the system's job and not a proxy's.
+- **Tempting, because** a screen is what most people expect.
+- **Instead:** a presentation of the [semantic stream](../external-design/abdd-semantic.md). Text and braille exist, on a serial console.
+- **It does not exclude a person.** Operating a node by speech, by braille or in simplified form is what keeping the rendering out of the core is *for* (RFC-0.33-002).
 
 ## N4 — Package manager with dependency resolution
 
-**Fjell does not provide:** Recursive dependency resolution, version constraint solving, or a dependency graph.
-
-**What Fjell does provide:** No registry of any kind. The file-based one (RFC-v0.14-004) copied a file into a folder and checked nothing, and was removed (RFC-0.57-010 D5); a registry comes back with the update path in the forward plan.
-
-**Why rejected:** Dependency resolution introduces ambient transitive authority. Each Fjell bundle is self-contained by design.
-
----
+- **Not provided:** dependencies that are found and installed by themselves, version constraints, a dependency graph.
+- **Why not:** whatever is pulled in by a dependency gets authority that nobody decided on. Each bundle is complete in itself.
+- **Tempting, because** sharing code between bundles saves space and work.
+- **Instead:** build what a service needs into it. There is no registry of any kind today: the one of RFC-v0.14-004 copied a file into a folder and checked nothing, and was removed (RFC-0.57-010). One comes back with the update path of the
+  [forward plan](https://github.com/nabbisen/fjell-os/blob/main/ROADMAP.md).
 
 ## N5 — General-purpose remote shell
 
-**Fjell does not provide:** SSH, rsh, or any shell-level remote access.
-
-**Why rejected:** A shell bypasses the capability system. No operator interaction channel to a node exists yet: a node cannot be updated (row 42 of [Known Limitations](./v1-limitations.md#row-42)) and has no network (row 25). The design intent is signed bundles and fleet management commands.
-
----
+- **Not provided:** SSH, rsh, or any other shell from afar.
+- **Why not:** a shell goes round the capability system. For a regulated device (A3) the absence of one is a requirement.
+- **Tempting, because** it is the fastest way to find out what is wrong with one node.
+- **Instead:** the serial console, and later a few named requests, each of them signed ([REMOTE-006](../design-rules/trust-and-recovery.md#what-comes-from-outside-and-what-leaves)). **Neither lets an operator act on a node today:** nobody can answer
+  the console, a node has no network ([row 25](./v1-limitations.md#row-25)), and it cannot be updated ([row 42](./v1-limitations.md#row-42)).
 
 ## N6 — Container orchestration substrate
 
-**Fjell does not provide:** Kubernetes-compatible APIs, pod scheduling, or container runtime.
-
-**Why rejected:** Container orchestration assumes ambient POSIX. Incompatible with I1.
-
----
+- **Not provided:** the interfaces of Kubernetes, the scheduling of pods, a container runtime.
+- **Why not:** containers assume POSIX and ambient authority (N1).
+- **Tempting, because** the tools for large numbers of machines are made for them.
+- **Instead:** services under `service-manager`. Containers run on Linux beside the node.
 
 ## N7 — Hard real-time scheduling guarantees
 
-**Fjell does not provide:** Deterministic response-time bounds, RTOS-class scheduling, or certified preemption latency.
-
-**Why rejected:** Requires a fundamentally different scheduler design. Fjell's scheduler is cooperative and is unsuitable for hard-RT without significant rearchitecture.
-
-**What N7 does not exclude:** a limit on how long one service can hold the processor. RFC 037 requires one, and today nothing enforces it: a service that never gives the processor back stops the node (row 52 of [Known Limitations](./v1-limitations.md#row-52)). That is a defect and not a non-goal.
-
----
+- **Not provided:** a limit on response times that is guaranteed or certified.
+- **Why not:** it needs another scheduler. Today's is cooperative.
+- **Tempting, because** the machines beside an industrial gateway need it.
+- **Instead:** a controller made for real time, with the Fjell node beside it.
+- **It does not exclude** a limit on how long one service can hold the processor. RFC 037 requires one, and today nothing enforces it: a service that never gives the processor back stops the node ([row 52](./v1-limitations.md#row-52)). That is a
+  defect, and not a non-goal.
 
 ## N8 — Multi-fleet federation
 
-**Fjell does not provide:** Cross-organisation trust anchor exchange, inter-fleet authority delegation, or federated update distribution.
-
-**Why rejected:** The v1.0 threat model is bounded to a single fleet. Federation introduces cross-org trust policy with no current operational consumer.
-
-**Reconsideration:** Requires an identity-level RFC analogous to RFC 061 but for federation, plus a new threat model.
-
----
+- **Not provided:** trust anchors that move between organisations, authority of one fleet over another, updates across fleets.
+- **Why not:** the threat model ends at one fleet. Trust between organisations is a policy of its own, and nobody has asked for it yet.
+- **Tempting, because** some operators run machines for many customers.
+- **Instead:** separate fleets, which exchange evidence outside the system when they need to.
+- **What could reopen it:** an RFC about the identity of Fjell, like RFC 061, and a threat model for it.
 
 ## N9 — Automatic leader election / coordinator failover
 
-**Fjell does not provide:** Automatic promotion of a surviving member to coordinator when the current coordinator is unavailable.
-
-**What Fjell has:** a `CoordinatorPromotion` record type in the host library `fjell-fleet-sync` (RFC-v0.13-005 §4). No command creates, signs or verifies one, and no node service links that crate (see [Fleet](../architecture/fleet.md)).
-
-**Why rejected:** Automatic leader election requires distributed consensus (Raft/Paxos). Deferred to v1.x research. The v1.0 invariant: a fleet without a reachable coordinator is visibly so and refuses to fabricate authority.
-
----
+- **Not provided:** a member of a fleet that becomes its coordinator by itself.
+- **Why not:** it needs distributed consensus (N17). Without that, two halves of a fleet could each have a coordinator, and both would give out authority. **A fleet that cannot reach its coordinator says so, and invents no authority.**
+- **Tempting, because** the person who could decide may not be there.
+- **Instead:** a person names another member, in a record that is signed with the root key ([FLEET-003](../design-rules/trust-and-recovery.md#several-nodes)). The form of the record is a type in a host library, `fjell-fleet-sync`. No command makes,
+  signs or checks one, and there is no [fleet](../architecture/fleet.md) yet.
 
 ## N10 — WASM workload hosting
 
-**Fjell does not provide:** A WebAssembly runtime or WASM-based sandbox.
-
-**Why rejected:** WASM hosting is a speculative feature without a current A1/A2/A3 use case. Adds substantial surface.
-
----
+- **Not provided:** a WebAssembly runtime, or a sandbox that is built on one.
+- **Why not:** none of the four kinds of node needs it, and it adds a large piece to what has to be trusted.
+- **Tempting, because** it would allow other languages, and programs that already exist.
+- **Instead:** a service in Rust. It is isolated by its address space and its capabilities already.
 
 ## N11 — Heterogeneous accelerator support (GPU/NPU/DSP)
 
-**Fjell does not provide:** GPU compute, ML accelerator, or DSP driver frameworks.
-
-**Why rejected:** Accelerators have complex, vendor-specific MMUs and driver models incompatible with the current MMIO ownership model.
-
----
+- **Not provided:** drivers or interfaces for GPUs, for machine-learning accelerators or for signal processors.
+- **Why not:** they bring their own memory management and closed driver models, which do not fit the rule that each region of a device has one owner.
+- **Tempting, because** more and more evaluation happens at the edge.
+- **Instead:** a separate computer for it, which hands its results to the node as data.
 
 ## N12 — Multi-language SDK bindings
 
-**Fjell does not provide:** C, C++, Python, or other language SDKs.
-
-**Why rejected:** Rust only for v1.0. Multi-language FFI complicates the capability safety guarantees.
-
----
+- **Not provided:** an SDK for C, C++, Python or any language but Rust.
+- **Why not:** a foreign interface gives up what the types of `fjell-sdk` guarantee about a capability.
+- **Tempting, because** most firmware is written in C.
+- **Instead:** Rust, or another computer beside the node.
 
 ## N13 — Public service marketplace
 
-**Fjell does not provide:** A hosted registry, discovery service, or monetisation platform for third-party bundles.
-
-**Why rejected:** A public marketplace changes trust boundaries. (There is no registry, hosted or local, in v1.)
-
----
+- **Not provided:** a hosted registry, a directory or a shop for services of third parties.
+- **Why not:** it changes whom a node has to trust.
+- **Tempting, because** it is how a platform finds its users.
+- **Instead:** exchange source code, read it, and build it into your own system image.
 
 ## N14 — AI agent autonomous authority
 
-**Fjell does not provide:** Any mechanism for an AI agent to acquire, delegate, or exercise capabilities autonomously outside the normal capability-grant path.
-
-**Why rejected:** Autonomous authority acquisition directly violates I1 and I2. AI agents may exist as Fjell services within the capability model; autonomous authority does not follow.
-
----
+- **Not provided:** any way for an AI agent to get, pass on or use a capability outside the normal path.
+- **Why not:** it breaks I1 and I2.
+- **Tempting, because** an agent that may do everything needs nobody to decide.
+- **Instead:** an agent is a service like any other. It holds few capabilities, each for a reason, and a person confirms what changes the authority of others.
 
 ## N15 — Live service code patching
 
-**Fjell does not provide:** Hot-patching, dynamic reloading, or any mechanism to modify a running service's code without a full bundle lifecycle.
-
-**Why rejected:** Live patching would bypass the measurement of the service images (row 14 of [Known Limitations](./v1-limitations.md#row-14)) and the update-rollback defence (T8). No update path exists on a node today (row 42).
-
----
+- **Not provided:** changing the code of a service while it runs.
+- **Why not:** what runs would no longer be what was measured, and what the rule against older versions (T8 of the [threat model](../security/threat-model-v1.md)) had let in.
+- **Tempting, because** a repair would need no restart.
+- **Instead:** a new system image. No node can be updated yet ([row 42](./v1-limitations.md#row-42)).
 
 ## N16 — Cryptographic algorithm hot-swap
 
-**Fjell does not provide:** Runtime algorithm negotiation or in-flight cipher suite migration.
-
-**Why rejected:** The release-signing algorithm (Ed25519) is fixed at v1.0; a node signs its attestation with a development stand-in (a keyed digest whose key is in the source, not a public-key signature), and no service on a node checks an Ed25519 signature. A post-quantum hybrid mode requires a new RFC and a coordinated fleet migration.
-
----
+- **Not provided:** algorithms that are negotiated or exchanged while the system runs.
+- **Why not:** whoever can choose the algorithm can choose the weakest. The one for signing a release, Ed25519, is fixed at version 1.0. (No service on a node checks such a signature today, and a node signs its own record with a development key.)
+- **Tempting, because** an algorithm can be broken overnight, and quantum computers may break this one.
+- **Instead:** a new release, with a new algorithm and new keys.
+- **What could reopen it:** an RFC on signing with an old and a post-quantum algorithm together.
 
 ## N17 — Distributed consensus across nodes
 
-**Fjell does not provide:** Raft, Paxos, or any replicated state machine.
-
-**Why rejected:** Distributed consensus requires a different failure model than Fjell's current single-coordinator topology. Deferred to post-v1.0 research.
-
----
+- **Not provided:** Raft, Paxos, or any other state that several nodes keep together.
+- **Why not:** it assumes other failures than a fleet with one coordinator does. Research, after 1.0.
+- **Tempting, because** no single machine would be needed any more.
+- **Instead:** one coordinator, and nodes that work without it ([FLEET-001](../design-rules/trust-and-recovery.md#several-nodes)).
 
 ## N18 — ARM64 as a supported platform
 
-**Fjell does not provide:** An ARM64 build target, board profile, or deployment guide at v1.0.
-
-**Note:** A second platform is an explicit v1.x milestone. The architecture trait (`fjell-arch`) is written with ARM64 in mind, `fjell-arch-arm64` is compile-checked in CI, and the kernel uses neither yet. The `platform/` tree holds one board profile, for RISC-V (`starfive-visionfive2`), and none for ARM64.
-
----
+- **Not provided:** a build for ARM64, a board profile or a guide, in version 1.0.
+- **Why not:** one architecture first, on a real board (P1 of the [direction](../identity/v1-direction.md#chosen-for-now)).
+- **Tempting, because** most boards for the edge are ARM64.
+- **Instead:** RISC-V.
+- **It is planned for after 1.0.** The trait `fjell-arch` is written with ARM64 in mind, and `fjell-arch-arm64` is compiled on every push. The kernel uses neither yet, and there is no board profile for ARM64.
 
 ## N19 — LTS branch and long-term support policy
 
-**Fjell does not provide:** An LTS branch, guaranteed backport policy, or EOL schedule.
-
-**Why rejected:** v1.0 is the first stable release. LTS policy requires operational experience with the release cadence. Deferred post-v1.0.
-
----
+- **Not provided:** a branch with long-term support, repairs for older versions, or an end-of-life date.
+- **Why not:** there is no user outside the project yet, and no experience with what such a promise costs (RFC 061 §12).
+- **Tempting, because** a gateway stands for ten years.
+- **Instead:** the next release. [Security repairs](../security/advisory-process.md) go into it.
+- **What reopens it:** the first user outside the project. A node that runs for years needs an answer here.
 
 ## N20 — Self-healing without operator approval
 
-**Fjell does not provide:** Automatic recovery that changes authority (key rotation, coordinator promotion, policy changes) without operator confirmation.
-
-**Why rejected:** Every authority change must be explainable and attributed. Automatic authority changes, however bounded, undermine that claim.
-
-**What Fjell does provide:** Automatic retry of bounded, non-authority-changing operations: `service-manager` can restart a required service, within a fixed budget. Today it watches one service, and that one exists only for the test (row 56 of [Known Limitations](./v1-limitations.md#row-56)).
-
----
-
-## N21 — Kernel-mediated IPC for the SDK reference service
-
-**Fjell does not provide (validated):** Proof that `fjell-config-sync`
-operates over live kernel-mediated IPC. The v0.16 runtime trial
-(RFC-v0.16-007) exercises the service's handler logic and state machine
-directly, not transport over the kernel switchboard.
-
-**Why:** transport-level validation in QEMU is v1.x work. The SDK
-*surface* is proven runtime-sufficient; the *delivery path* is not yet
-exercised.
+- **Not provided:** a recovery that changes authority by itself: a new key, a new coordinator, another policy.
+- **Why not:** every change of authority has to have a reason, and somebody who decided it.
+- **Tempting, because** the person has to be woken up.
+- **Instead:** the repair is prepared, and waits for a confirmation ([REC-011](../design-rules/trust-and-recovery.md#recovery)).
+- **It does not exclude** trying the same thing again, when that changes no authority: `service-manager` can restart a required service, a fixed number of times. Today it watches one service, which exists only for the test
+  ([row 56](./v1-limitations.md#row-56)).
 
 ---
 
-## N22 — Multi-VM / wire-level fleet validation
+## N21, N22, N23 — what nobody has shown
 
-**Fjell does not provide (validated):** Multi-VM fleet partition testing.
-The v0.16 partition drill (RFC-v0.16-002) is host-simulated and exercises
-the real reconcile runtime path end-to-end, but not wire-level heartbeat
-transport across separate VMs.
+These three are no decisions about what Fjell should be. They are things that nobody has shown, and that version 1.0 must not claim (RFC-v0.16-005).
 
-**Why:** the reconcile *logic* is validated; the *network substrate* is
-deferred to v1.x.
-
----
-
-## N23 — Byte-level key-erasure guarantee
-
-**Fjell does not provide (verified):** A byte-level `ZeroizeOnDrop`
-guarantee on in-memory signing-key material. Keys are now encrypted at
-rest (RFC-v0.16-006), but the in-memory erase-on-drop path is not
-independently verified.
-
-**Why:** verifying memory state after drop requires tooling beyond v1.0
-scope. Listed so no reader assumes it is done.
+| # | Not shown | Where it stands |
+|---|---|---|
+| <a id="n21"></a>**N21** | That the reference service of the SDK works over real messages | It is tested on the host, by calling its functions (row 4 of [Known Limitations](./v1-limitations.md#row-4)) |
+| <a id="n22"></a>**N22** | That nodes which lost contact with each other agree again afterwards, over a real network | The rules for it are a library that is tested on the host. There is no network (row 25) and no fleet ([Fleet](../architecture/fleet.md)) |
+| <a id="n23"></a>**N23** | That a signing key is erased from memory after its use | The tools on the host are written to do it, and nobody has looked (row 5) |
 
 ---
 
-*Adversarial review attested at `docs/src/security/adversarial-review-v0.16.md`
-(closes errata E-007, E-009).*
+## N24 — Self-service end-user provisioning workflows
+
+- **Not provided:** a way for the end user of a device to set up its first keys and its identity alone.
+- **Why not:** whoever sets up a node decides whom it trusts from then on. How a node gets its first key is decided ([KEY-011 to KEY-014](../design-rules/trust-and-recovery.md#keys)), and not even its operator can do it yet.
+- **Tempting, because** a device that sets itself up is easier to sell.
+- **Instead:** the operator sets the node up before it is handed over.
+
+## N25 — Hardware abstraction across multiple boards
+
+- **Not provided:** support for more than one kind of machine in version 1.0. That machine is QEMU `virt` ([What 1.0 means](./v1-readiness.md#what-10-means)).
+- **Why not:** every board brings its own firmware, its own devices and its own way to fail. One that somebody has really worked with says more than five that compile.
+- **Tempting, because** each new board brings new users.
+- **Instead:** the supported machine. The first board, the [VisionFive 2](../deployment/starfive-visionfive2.md), is chosen, and nobody has started one yet.
+
+*N24 and N25 were decided in 2026-05 with the others (N13 and N20 of RFC-v0.15-005), and had never been on this page. They came here on 2026-12-31.*
+
+---
+
+*This list was reviewed by people who looked for what it leaves out: [at 0.15](./v1-non-goals-review.md) and [at 0.16](../security/adversarial-review-v0.16.md).*

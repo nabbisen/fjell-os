@@ -8,6 +8,9 @@ body:
       value: |
         Thank you for taking the time to report a bug.
         Please fill out the fields below as completely as possible.
+
+        **Is it a security problem? Then do not use this form.** Report it privately:
+        https://github.com/nabbisen/fjell-os/security/advisories/new
   - type: textarea
     id: summary
     attributes:

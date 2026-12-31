@@ -16,6 +16,9 @@ How it works is explained in [Storage](../external-design/storage.md) and [Boot 
 | BLK-004 | The buffer of a request is DMA memory held by a capability | **Held** | `storaged` gets it by `DmaAlloc`, on its own capability |
 | BLK-005 | When a driver crashes, a waiting request fails or times out | **Partly held** | A device that does not answer is given up on. When `storaged` itself crashes, its caller waits for ever (row 55) |
 | BLK-006 | A caller that needs durability can ask for a flush | **Not held** | As BLK-003 |
+| BLK-007 | *Done* means that the write that was asked for was done. A read hands out only what was just read (RFC-0.42-003, RFC-0.54-001) | **Held** | `a_commit_without_a_begin_is_refused_even_after_a_good_write`, `no_chunk_is_handed_out_that_was_not_just_read` |
+| BLK-008 | `storaged` decides which sectors a service may write, by the image that the kernel names. What is not listed is refused (RFC-0.55-003) | **Held** | `an_unlisted_image_writes_nothing`, `bootctl_may_write_lba_1_and_33_and_no_other` |
+| BLK-009 | Two senders cannot mix their transfers (RFC-0.55-003) | **Held** | `a_sender_cannot_continue_or_commit_a_transfer_that_is_not_its_own` |
 
 ## The state store
 
@@ -28,6 +31,8 @@ How it works is explained in [Storage](../external-design/storage.md) and [Boot 
 | STORE-005 (STORE-INV-003) | A record is reported as stored only after a flush | **Not held** | There is no flush (row 60) |
 | STORE-006 | A checkpoint makes recovery faster. It does not replace the records | **Not built** | There are no checkpoints |
 | STORE-007 | Lost and damaged records are never hidden | **Held** | `every_rejection_in_the_report_says_what_and_where` |
+| STORE-008 | A disk that holds something that the node cannot read is never formatted. The boot says so and stops (RFC-0.54-001) | **Held** | `blank_mirrors_over_a_log_that_holds_anything_may_not_be_formatted`, `a_refused_read_is_never_taken_for_emptiness`; the `store-refused` test tier |
+| STORE-009 | Nothing that a running node can be sent makes it format its store, and no tool on the host writes to a node's store: there is no right, flag, argument, message or build option for it. Only a decision that replaces ADR-0.55-001 can change that | **Held** | `the_format_permit_is_made_in_one_place` |
 | STORE-M8-001 | A stored measurement is never changed | **Not built** | The chain is in memory (row 14) |
 | STORE-M8-002 | A stored attestation record is never changed | **Not built** | None is stored |
 | STORE-M8-003 | The record of a failed freshness check is never removed | **Not built** | No node checks freshness |
@@ -52,6 +57,12 @@ How it works is explained in [Storage](../external-design/storage.md) and [Boot 
 | BCB-VERUS-004 | *No valid copy* is the answer only when both are invalid | **Held** | Proved: `create_only_when_both_damaged` |
 | BCB-VERUS-005 | The choice depends on nothing but the two copies | **Held** | Proved: `the_decision_is_total` |
 | BOOTCTL-006 | Boot control is kept apart from the state store (design of M6) | **Held** | It has sectors of its own, and `WRITE_POLICY` names them apart |
+| BOOTCTL-007 | The copy that is being written is never the one that the node would need if the write were interrupted (RFC-0.57-005) | **Held** | `no_sequence_of_six_interrupted_write_backs_loses_the_copy_or_goes_back_a_generation` |
+| BOOTCTL-008 | Nothing is written over a copy that could not be read, or that another version wrote (RFC-0.55-001, RFC-0.57-005) | **Held** | `nothing_is_written_over_what_was_not_understood_or_not_read` |
+| BOOTCTL-009 | A health verdict is always answered. One that cannot be kept is refused, and not forgotten (RFC-0.55-003) | **Held** | `a_verdict_beyond_what_it_can_hold_is_refused_not_dropped` |
+| BOOTCTL-010 | The machine restarts for a rollback only when the rollback is on the disk (RFC-0.57-005) | **Held** | `a_rollback_that_cannot_be_recorded_does_not_reset_the_machine` |
+| BOOTCTL-011 | `bootctl` decides with the block that is on the disk, or with none (RFC-0.55-001) | **Held** | `bootctl_decides_with_the_block_on_the_disk_or_with_none` |
+| BOOTCTL-012 | Every write raises the generation. When it cannot rise any more, nothing is written (RFC-0.55-003) | **Held** | `every_write_back_raises_the_generation_and_never_leaves_it_equal`, `an_exhausted_generation_writes_nothing` |
 | POL-M6-002 | `storaged` never changes boot control on its own | **Held** | It writes what a caller sends, where `WRITE_POLICY` lets that caller write |
 | POL-M6-003 | `upgraded` changes boot control only through `bootctl` | **Held** | `WRITE_POLICY` does not name it |
 | POL-M6-004 | `bootctl` cannot write the whole device | **Held** | `WRITE_POLICY` gives it two sectors |

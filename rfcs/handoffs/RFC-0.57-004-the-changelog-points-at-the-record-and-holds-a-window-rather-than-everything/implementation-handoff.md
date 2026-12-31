@@ -5,6 +5,8 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
+**Finished.** The work was accepted on 2026-12-28. What follows is the order as it was given, and no task any more.
+
 RFC-0.57-006 is accepted and pushed, and no erratum is open. **Start from the current `main`.** This handoff directs
 execution and does not redefine the RFC. **Read Amendment 1 first: it overrides the text above it**, and it withdraws D2. If
 you find a design conflict, stop and report it.

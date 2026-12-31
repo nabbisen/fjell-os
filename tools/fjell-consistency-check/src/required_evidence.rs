@@ -406,9 +406,8 @@ mod tests {
     /// **Restated by D3 (criterion 5); the name is kept.** The reserved margin does not reach an indented continuation: a line that looks like an item
     /// (a list marker, a digit, a bold number, even `3)`) but is indented **to its open item's content column or beyond** is the item's own prose or
     /// nested list -- the renderer puts it inside the item, the parse reads it inside the item, and the two agree. Each item gets the lines at *its own*
-    /// column, which is its marker's width (3 for items 1-9, 4 for 10-13). Section 4 as it stands has **one** such line, `    12).** At the cut, by` (measured
-    /// by RFC-0.57-003 item 4; the "44" this comment used to give is the count of *all* indented lines, 5 + 39). What D3 narrowed is the other direction,
-    /// which `a_three_space_sub_bullet_is_inside_item_nine_and_outside_item_thirteen` carries.
+    /// column, which is its marker's width (3 for items 1-9, 4 for 10-13). Section 4 has such lines: the numbered list inside item 10, `    1. ` to `    4. `.
+    /// What D3 narrowed is the other direction, which `a_three_space_sub_bullet_is_inside_item_nine_and_outside_item_thirteen` carries.
     #[test]
     fn indented_continuations_that_look_like_items_are_left_alone() {
         let mut h = String::from("# h\n\n## 4. Required evidence\n\nThe record carries:\n\n");
@@ -525,8 +524,8 @@ mod tests {
     }
 
     /// **Criterion 8, D3a both ways.** `12) x` at the margin inside the region is RED (the margin refuses anything); `    12) x` indented to item 13's
-    /// content column is GREEN (the renderer nests it in the item); one column short of it is RED (D3). The line that motivated the removal is in the real
-    /// document -- `    12).** At the cut, by`, which the standalone `N) ` rule missed by one character -- and the real document still parses to thirteen.
+    /// content column is GREEN (the renderer nests it in the item); one column short of it is RED (D3). The real document has item-shaped lines like this: the
+    /// numbered list inside item 10, `    1. ` to `    4. `. It must still parse to thirteen, and a parse that trusted the shape would read four more.
     #[test]
     fn a_bracketed_number_is_judged_by_its_column_like_every_other_item_shaped_line() {
         assert!(
@@ -549,10 +548,12 @@ mod tests {
                 .join("../../docs/src/releasing/release-handoff.md"),
         )
         .unwrap();
-        assert!(
-            doc.contains("\n    12).** At the cut, by\n"),
-            "the regression case moved: if section 4 was reflowed, re-point this test at the item-shaped indented line that is there; do not delete it"
-        );
+        for n in 1..=4 {
+            assert!(
+                doc.contains(&format!("\n    {n}. ")),
+                "the regression case moved: item 10's own numbered list, line {n}. If section 4 was reflowed, re-point this test at the item-shaped indented lines that are there; do not delete it"
+            );
+        }
         assert_eq!(items_of_handoff(&doc).unwrap().len(), 13);
     }
 

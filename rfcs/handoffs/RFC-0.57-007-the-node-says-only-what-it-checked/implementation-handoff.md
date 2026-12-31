@@ -5,6 +5,8 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
+**Finished.** The work was accepted on 2026-12-29. What follows is the order as it was given, and no task any more.
+
 Accepted by the owner on 2026-12-28. Independent of RFC-0.57-002 round 2b: do either first, and keep their commits apart. Start from the current `main`.
 Read the RFC with its Amendment 1. **Both A1 and A2 are part of this work.** The owner approved A2 on 2026-12-28, after the first version of this handoff.
 

@@ -692,7 +692,8 @@ mod tests {
             "put back, green again: the redness was the population's"
         );
 
-        // a section 4 that cannot be read refuses
+        // a section 4 that cannot be read refuses. The gap is made inside section 4, by its number and not by its words: the page has other numbered lists
+        let (before, section) = original.split_once("## 4. Required evidence").unwrap();
         for (what, broken) in [
             (
                 "no section",
@@ -700,10 +701,13 @@ mod tests {
             ),
             (
                 "a gap",
-                original.replacen("\n3. The **full", "\n4. The **full", 1),
+                format!(
+                    "{before}## 4. Required evidence{}",
+                    section.replacen("\n3. ", "\n4. ", 1)
+                ),
             ),
         ] {
-            assert_ne!(broken, original, "{what}: the scratch edit applied");
+            assert!(broken != original, "{what}: the scratch edit applied");
             fs::write(&hp, broken).unwrap();
             assert_eq!(check_in(&root), ExitCode::FAILURE, "{what}");
         }

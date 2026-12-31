@@ -1,6 +1,6 @@
 # RFC-v0.7-003: Measurement Audit Policy and Release Summary Sync
 
-**Status.** Implemented (v0.7.0)
+**Status.** Implemented-with-Errata (v0.7.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 
 ## Status
 

@@ -5,6 +5,8 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
+**Finished.** The work was accepted on 2026-12-29. What follows is the order as it was given, and no task any more.
+
 Accepted by the owner on 2026-12-29. Read Amendment 1. **This is small, and it comes first**: until it lands, a command in this tree stops other people's virtual machines. **Do not run `fleet-demo down` or `fleet-demo deploy`**, not even to
 show the old behaviour. The owner has virtual machines on this computer.
 

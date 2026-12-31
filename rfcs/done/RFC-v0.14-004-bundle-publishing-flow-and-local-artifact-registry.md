@@ -1,6 +1,6 @@
 # RFC-v0.14-004 — Bundle Publishing Flow and Local Artifact Registry
 
-**Status:** Implemented (v0.14.0)
+**Status:** Implemented-with-Errata (v0.14.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 **Target version:** v0.14.0
 **Parent:** v0.14-001.
 **Cross-refs:** RFC v0.9-004 (bundle format), v0.11-003 (signing).

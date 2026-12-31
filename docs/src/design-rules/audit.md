@@ -15,11 +15,44 @@ for a record of something a service decided waits for that**, or for another way
 | AUD-001 | The numbers of the records rise, and never repeat | **Held** | The ring gives each record the next number. The `audit` test tier compares them with what was printed and what was reported lost |
 | AUD-002 | A record of the kernel and a record of a service can be told apart | **Not built** | Only the kernel writes records |
 | AUD-003 | When records were lost, the export says how many | **Held** | `auditd` prints the count at the place where they are missing; `printed_plus_lost_equals_issued_passes` |
-| AUD-004 | A failure of `auditd` never stops the kernel | **Held** | It is an ordinary task. When nobody reads the ring it fills, and then each new record is dropped and counted |
-| AUD-005 (AUD-INV-001, AUD-INV-002) | Every grant, refusal and revocation of a capability is recorded | **Partly held** | Grants and revocations while running are. The capabilities a task is created with are not (row 45). Most refusals are not (row 11) |
+| AUD-004 | A failure of `auditd` never stops the kernel | **Held** | It is an ordinary task (TRAP-003). When nobody reads the ring it fills, and then each new record is dropped and counted |
+| AUD-005 (AUD-INV-001, AUD-INV-002) | Every grant, refusal and revocation of a capability is recorded | **Partly held** | Grants and revocations while running are. The capabilities a task is created with are not (row 45). Most refusals are not (row 11). A refused message is, with `result: 0`, which means *it worked* everywhere else (E-206) |
 | AUD-006 (AUD-INV-003) | The end of start-up authority is recorded | **Held** | `init` gives it up by exiting, and the exit is recorded |
 | AUD-011 | Asking for records or for state is an interface of its own, and it can change nothing (founding architecture) | **Partly held** | `audit_drain` hands the records to one reader and takes them out of the ring. There is no other way to ask (row 51) |
 | AUD-012 | Each stored record holds the digest of the one before it, so that a change shows (founding architecture) | **Not built** | No record is stored (row 37). The format that waits for it has a checksum, which shows damage and not tampering (row 50) |
+| AUD-013 | A kind of record that can come without limit does not push out the others (RFC-0.41-001) | **Partly held** | Changes of the running task are left out for this reason. Messages are not: a program that sends many fills the ring, and what comes next is dropped, a revocation too (row 66) |
+| AUD-014 | `auditd` cannot sleep through a record (RFC-0.41-001) | **Held** | The `audit` test tier tries 120 moments at which it could |
+| AUD-015 | A reader can name every kind of record that the kernel writes (RFC-0.40-002) | **Unchecked** | The kernel and the format each have a list. They are equal, and nothing compares them |
+| AUD-019 | Only a program with the right to do so takes records out of the trail, or waits for them (RFC 054) | **Unchecked** | Both calls ask `require_cap` for it. No test tries them without the right, and RFC 039 and RFC 054 each ask for one |
+
+## What must be visible, and where
+
+From RFC 041. One table keeps the four places in step: without it, a change to one of them lets the others fall behind. **A decision that adds an important event adds its row here.**
+
+- *Trail*: the kernel's audit trail. *Store*: the trail, kept on the disk. *Snapshot*: the record of the node at one moment. *Stream*: the semantic stream, which the presentations show.
+- **Nothing is stored yet (row 37), and no snapshot is made (row 48). So no row is met in full today.**
+
+| Event | Trail | Store | Snapshot | Stream | Where it can be seen today |
+|---|---|---|---|---|---|
+| A capability is given | yes | yes | — | yes | Trail, when it is installed, copied or narrowed. Not when a task is created (row 45) |
+| A capability is refused | yes | yes | a count | yes | Trail, for three kinds of refusal (row 11) |
+| A capability or a lease is revoked | yes | yes | — | yes | Trail |
+| A message is refused | yes | yes | — | yes | Trail, where it cannot be told from a lease that was revoked (row 45) |
+| A device mapping is refused | yes | yes | — | yes | Nowhere. The caller gets an error |
+| DMA memory is taken back, or kept out of use | yes | yes | a count | yes | Nowhere |
+| The store is damaged; its recovery is complete | yes | yes | yes | yes | Stream, in *Boot status*, and the console |
+| A health check fails | yes | yes | yes | yes | Stream, during the boot, and the console |
+| A rollback is chosen | yes | yes | yes | yes | Console |
+| An attestation record is made | yes | yes | — | yes | Stream, in *Attestation status* |
+| A snapshot is made | yes | yes | — | yes | Not built |
+| A system image has another digest than it should | yes | yes | yes | yes | Not built |
+| A release, a policy or an old bundle is refused | yes | yes | — | yes | Not built |
+
+| Rule | What must be true | Today | Held by, or what is missing |
+|---|---|---|---|
+| AUD-016 | Each event of the table above reaches at least the places that the table names | **Not held** | As the last column says |
+| AUD-017 | The stream shows when audit records were lost, when many capabilities are refused, when DMA memory stays out of use too long, when the store is damaged, and when a rollback was made | **Partly held** | Damage to the store. The number of lost records is on the console only |
+| AUD-018 | A snapshot holds the last audit number and how many records were lost, the last recovery and the last rollback, the last refused capability, and the last DMA memory that stayed out of use too long | **Not built** | The format has the first two |
 
 ## What must leave a record
 
@@ -48,5 +81,5 @@ for a record of something a service decided waits for that**, or for another way
 
 | Rule | What must be true | Today | Held by, or what is missing |
 |---|---|---|---|
-| AUD-M8-006 (MEASURE-006) | The audit trail does not stand in for the measurement chain, nor the chain for the trail | **Held** | They are separate, and neither is made from the other |
+| AUD-M8-006 (MEASURE-006) | The audit trail does not stand in for the measurement chain, nor the chain for the trail | **Unchecked** | They are separate, and neither is made from the other |
 | AUD-SEM-INV-003 | The semantic stream shows people what is happening. It does not stand in for the audit trail | **Held** | `auditd` reads the kernel's ring and not the stream |

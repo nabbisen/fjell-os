@@ -1,6 +1,9 @@
 # Fjell OS — Changelog
 
-All notable changes to this project are documented in this file.
+What changed in each release. This file holds the newest releases, and [the history](#previous-releases) holds the older ones, back to 0.0.1.
+
+A section is not changed after its release. What turned out to be wrong in one stands in the [errata register](rfcs/ERRATA.md), and in the section of the version that repaired it.
+
 Versions follow `MAJOR.MINOR.PATCH` semantics from v1.0.0 onward.
 
 ---
@@ -1246,9 +1249,10 @@ and `rfc-evidence` now binds on **8** RFCs where 0.46.0 had six.
 
 ## Previous releases
 
-This file holds the most recent version sections (the window is stated in `docs/src/releasing/v0-release-cycle.md`). Older sections were
-moved, word for word, to the page in `docs/src/history/` named after their version (`0.46.0` is on `changelog-0.4x.md`), newest
-first; each version's bracket links to its release record in `releases/` where one exists. See `docs/src/history/` for v0.1.x–v0.9.x release notes.
+This file holds the most recent sections. How many is stated in `docs/src/releasing/v0-release-cycle.md`. The older ones were moved, word for word, to a page in [`docs/src/history/`](docs/src/history/) that is named after their version: 0.46.0 is on `changelog-0.4x.md`, and 0.8.0 on
+`changelog-0.0x.md`.
+
+The bracket around a version links to its release record in `releases/`, where there is one.
 
 ---
 

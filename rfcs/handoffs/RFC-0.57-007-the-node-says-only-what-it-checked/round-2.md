@@ -1,5 +1,7 @@
 # RFC-0.57-007, round 2
 
+**Finished.** The work was accepted on 2026-12-29. The errata that it names are closed. What follows is the order as it was given, and no task any more.
+
 **From:** architect. **Reviewed:** `5ae03d8..74aa955`, 2026-12-28.
 **Read first:** Amendment 2 in `rfcs/accepted/RFC-0.57-007-the-node-says-only-what-it-checked.md`.
 

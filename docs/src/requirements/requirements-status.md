@@ -22,7 +22,7 @@ How far the system meets each [requirement](./requirements-definition.md) today.
 | Requirement | Today | What holds | What is missing | In the plan |
 |---|---|---|---|---|
 | [§2.1](./requirements-definition.md#21-memory-safe-by-design) Memory-Safe by Design | **Met** | The kernel and every service are Rust, apart from the few lines of assembly that enter the kernel and a trap. Each `unsafe` site carries a reason and a category, and a tool fails on one that does not | — | — |
-| [§2.2](./requirements-definition.md#22-verifiable-core) Verifiable Core | **Partly met** | Three things are proved: capability rights, lease revocation, and the boot decision with its interrupted writes | Process isolation, memory permissions, IPC and the scheduler have tests and no proof | no step yet |
+| [§2.2](./requirements-definition.md#22-verifiable-core) Verifiable Core | **Partly met** | Three things are proved: capability rights, lease revocation, and the boot decision with its interrupted writes | Memory permissions, IPC and the scheduler have tests and no proof. **Process isolation has neither**: no test tries to reach the kernel's memory from a program (T26) | no step yet |
 | [§2.3](./requirements-definition.md#23-microkernel--user-space-services) Microkernel & User-Space Services | **Met** | No driver, file system, network stack, audit or configuration service is in the kernel | — | — |
 | [§2.4](./requirements-definition.md#24-capability-based-security) Capability-Based Security | **Partly met** | There is no root. Each call that reaches a resource names a capability, except two. A capability reaches a task when the task is created, or from the broker while it answers that task's request ([ADR-0.57-001](../adr/ADR-0.57-001-how-authority-is-given-named-and-ended.md)) | Writing to the console and reading the address of the virtio region need no capability (row 54). A piece of stored state has no capability: `storaged` decides by which image is asking | no step yet |
 | [§2.5](./requirements-definition.md#25-minimalist-unix-reinterpretation) Minimalist Unix Reinterpretation | **Partly met** | State, event and intent nodes are typed, checked and delivered to presentations | The event stream does not carry the audit trail or later failures: only the boot writes nodes | step 1, in part |
@@ -33,8 +33,8 @@ How far the system meets each [requirement](./requirements-definition.md) today.
 | Requirement | Today | What holds | What is missing | In the plan |
 |---|---|---|---|---|
 | [FR-KRN-001](./requirements-definition.md#fr-krn-001-minimal-microkernel) Minimal Microkernel | **Met** | The kernel does the ten listed duties and nothing else ([Kernel](../external-design/kernel.md)) | — | — |
-| [FR-KRN-002](./requirements-definition.md#fr-krn-002-address-space-isolation) Address-Space Isolation | **Partly met** | Each task has its own page table, and no call maps another task's memory | A device does not go through that table. There is no IOMMU, so a service that controls a device can make it read or write any memory (row 53) | no step yet |
-| [FR-KRN-003](./requirements-definition.md#fr-krn-003-capability-management) Capability Management | **Partly met** | Capabilities are kernel objects and cannot be forged. They cover endpoints, device regions, interrupts, DMA, tasks, leases, the audit ring, reboot and the clock. Narrowing and revocation work | None for a file, a piece of state or ordinary memory. Only endpoint capabilities can be given to another task | step 2, in part |
+| [FR-KRN-002](./requirements-definition.md#fr-krn-002-address-space-isolation) Address-Space Isolation | **Partly met** | Each task has its own page table, and no call maps another task's memory | **No test tries to break out of it** (T26). A device does not go through that table. There is no IOMMU, so a service that controls a device can make it read or write any memory (row 53) | no step yet |
+| [FR-KRN-003](./requirements-definition.md#fr-krn-003-capability-management) Capability Management | **Partly met** | Capabilities are kernel objects and cannot be forged. They cover endpoints, device regions, interrupts, DMA, tasks, leases, the audit ring, reboot and the clock. A copy can be narrowed, and keeps the lease of its original. Revoking the lease ends them all | None for a file, a piece of state or ordinary memory. Only endpoint capabilities can be given to another task | step 2, in part |
 | [FR-KRN-004](./requirements-definition.md#fr-krn-004-ipc) IPC | **Partly met** | Send, receive and call are checked. A message is a label and up to four words. A revoked lease wakes a blocked caller | Large data moves 32 bytes at a time (row 28). A caller of a service that has died waits for ever (row 55) | step 2, in part |
 | [FR-KRN-005](./requirements-definition.md#fr-krn-005-scheduling) Scheduling | **Partly met** | A small scheduler: a queue for each priority level, first in first out, and an idle task | Every service runs at one priority. Service type and power state play no part. No history is recorded. **A service that never yields keeps the processor (row 52)** | no step yet |
 | [FR-KRN-006](./requirements-definition.md#fr-krn-006-power-state-integration) Power-State Integration | **Partly met** | The processor sleeps while no task can run | No device suspend, no suspended service, no wake-up events, no power events (row 48) | no step yet |
@@ -63,11 +63,11 @@ How far the system meets each [requirement](./requirements-definition.md) today.
 
 | Requirement | Today | What holds | What is missing | In the plan |
 |---|---|---|---|---|
-| [FR-AUD-001](./requirements-definition.md#fr-aud-001-continuous-audit-api) Continuous Audit API | **Partly met** | `auditd` reads the audit ring with a read-only capability and prints every record | Nothing answers a question about services, tasks, capabilities, memory, connections, devices, configuration, power or the image (row 51) | no step yet |
+| [FR-AUD-001](./requirements-definition.md#fr-aud-001-continuous-audit-api) Continuous Audit API | **Partly met** | `auditd` takes the records out of the audit ring, with a capability that allows only that, and prints every one | Nothing answers a question about services, tasks, capabilities, memory, connections, devices, configuration, power or the image (row 51) | no step yet |
 | [FR-AUD-002](./requirements-definition.md#fr-aud-002-plain-text-state-export) Plain-Text State Export | **Not met** | The console text is readable, for one boot | No export (row 51) | no step yet |
 | [FR-AUD-003](./requirements-definition.md#fr-aud-003-audit-of-permission-delegation) Audit of Permission Delegation | **Partly met** | Copying, narrowing, installing, dropping and revoking are recorded | The capabilities a task is created with are not (row 45) | step 1, in part |
 | [FR-AUD-004](./requirements-definition.md#fr-aud-004-audit-of-configuration-changes) Audit of Configuration Changes | **Not met** | — | There is no configuration to change (row 48) | no step yet |
-| [FR-AUD-005](./requirements-definition.md#fr-aud-005-audit-of-fault-events) Audit of Fault Events | **Partly met** | Task faults, refused messages and unknown calls are recorded | Restarts and device faults have no event. Most denials are not recorded (row 11) | step 1, in part |
+| [FR-AUD-005](./requirements-definition.md#fr-aud-005-audit-of-fault-events) Audit of Fault Events | **Partly met** | Task faults, some refused messages, and unknown calls are recorded | Restarts and device faults have no event. Most denials are not recorded (row 11) | step 1, in part |
 
 ### Semantic streams
 
@@ -85,7 +85,7 @@ How far the system meets each [requirement](./requirements-definition.md) today.
 |---|---|---|---|---|
 | [FR-SEC-001](./requirements-definition.md#fr-sec-001-least-privilege-execution) Least-Privilege Execution | **Partly met** | What each image receives is written in one place in the kernel, and the broker refuses by default | Some images hold more than they use, `devmgr` most of all (row 58). Nothing compares what a service holds with what it needs | no step yet |
 | [FR-SEC-002](./requirements-definition.md#fr-sec-002-explicit-delegation-of-privileges) Explicit Delegation of Privileges | **Partly met** | No capability moves without a kernel call. An installed one is bound to a lease that can be revoked, and is recorded | The record has no expiry and no condition. Grants at creation are not recorded (row 45) | step 1, in part |
-| [FR-SEC-003](./requirements-definition.md#fr-sec-003-sandboxing) Sandboxing | **Partly met** | Each service has its own address space and its own capability table | Three images can reach all eight virtio devices, and a device can reach any memory (rows 53, 58) | no step yet |
+| [FR-SEC-003](./requirements-definition.md#fr-sec-003-sandboxing) Sandboxing | **Partly met** | Each service has its own address space and its own capability table | Four images can reach all eight virtio devices: `storaged`, `driver-virtio-net`, `devmgr`, and the test program. A device can reach any memory (rows 53, 58) | no step yet |
 | [FR-SEC-004](./requirements-definition.md#fr-sec-004-fail-securely) Fail Securely | **Partly met** | A refused permission grants nothing. A store or a boot-control copy that is not understood is not overwritten | No configuration or update is validated. Most refusals leave no record (row 11) | steps 1, 3 and 4 |
 
 ### Developers
@@ -165,7 +165,8 @@ How far the system meets each [requirement](./requirements-definition.md) today.
 
 ## What no step of the plan covers
 
-The plan has five steps. No step reaches the subjects below. The project owner decides whether each one is planned or withdrawn.
+The plan has five steps. No step reaches the subjects below. The project owner decides whether each one is planned or withdrawn. For some of them there is a design already:
+[Designs That Were Not Built](./designs-not-built.md).
 
 | Subject | Requirements | What stands in the way |
 |---|---|---|
@@ -177,6 +178,7 @@ The plan has five steps. No step reaches the subjects below. The project owner d
 | A boot of only what is needed | FR-BOOT-002, NFR-PERF-003 | Nothing selects a smaller set (row 48) |
 | A device manager | FR-SVC-002 | `devmgr` does nothing yet (row 48) |
 | File areas: system, temporary, configuration | FR-SVC-003 | `rootfsd` does nothing yet (row 48) |
+| Proofs of process isolation, memory permissions, messages and the scheduler | §2.2 | Tests only, and for process isolation not even that (T26) |
 | Power states | FR-KRN-006, NFR-GRN-001, NFR-GRN-002, NFR-GRN-003 | `powerd` does nothing yet (row 48) |
 | Basic commands | FR-SVC-006 | A node has no input for them (row 57) |
 | A protected stream to a presentation | FR-SEM-004 | No signature, sequence or replay check (row 49) |

@@ -76,7 +76,7 @@ The table has three columns: the path under `docs/src/` in backticks, the verdic
 | `assurance/documentation-audit.md` | claim-bearing | says how this documentation is kept, what checks it, and what nothing checks |
 | `assurance/instrument-audit-backlog.md` | record | a decision brief dated 2026-09-08 for the owner's choice of the next milestone's theme: a record of that decision |
 | `assurance/instrument-audit-closeout.md` | record | the disposition of that audit, dated 2026-08-03: a record |
-| `assurance/instrument-audit.md` | record | the row-level register of one dated audit (RFC-0.24-001), whose close-out disposed of it: a record of what was found then. **Exclusion to review: it is the longest page** |
+| `assurance/instrument-audit.md` | record | the row-level register of one dated audit (RFC-0.24-001), whose close-out disposed of it: a record of what was found then |
 | `assurance/mmio-audit-v0.12.md` | record | the MMIO ordering audit made at v0.12, with its 23 sites: a record of that moment (its status line says so, and names the command that gives the current figure) |
 | `assurance/page-verdicts.md` | claim-bearing | this list, and what each verdict means |
 | `assurance/proofs/proof-gate-policy.md` | normative | which proofs a release needs, and how a proof gets there |
@@ -93,10 +93,12 @@ The table has three columns: the path under `docs/src/` in backticks, the verdic
 | `audit/mmio-dma-boundary-audit-v0.1.md` | record | a dated audit of v0.1.x MMIO/DMA boundaries: a record of the state it audited |
 | `compliance/standards-mapping.md` | claim-bearing | maps requirements to artifacts; held in part by `standards-mapping`, which checks that a path resolves and not that the row is true |
 | `contributing/rfc-process.md` | claim-bearing | states the RFC process and where an RFC lives at each stage |
-| `deployment/starfive-visionfive2.md` | claim-bearing | a deployment procedure with commands and addresses ("follow these steps exactly") |
+| `contributing/tests-and-checks.md` | normative | the rules for tests and checks, so that a green result means something, with whether each holds today |
+| `deployment/starfive-visionfive2.md` | claim-bearing | says what is known about one real board, and that Fjell does not run on it |
 | `design-rules/README.md` | normative | the index of the design rules, and what the words in their *Today* column mean |
 | `design-rules/audit.md` | normative | the design rules for what is recorded, and by whom, with whether each holds today |
 | `design-rules/authority.md` | normative | the design rules for capabilities, leases, the broker, messages, with whether each holds today |
+| `design-rules/formats.md` | normative | the design rules for what is stored or sent and for what a program calls, with whether each holds today |
 | `design-rules/kernel.md` | normative | the design rules for memory, tasks, scheduling, traps, with whether each holds today |
 | `design-rules/semantic.md` | normative | the design rules for nodes, actions, presentations, with whether each holds today |
 | `design-rules/services.md` | normative | the design rules for services, health, configuration, drivers, with whether each holds today |
@@ -117,6 +119,7 @@ The table has three columns: the path under `docs/src/` in backticks, the verdic
 | `external-design/storage.md` | claim-bearing | how one subsystem works today |
 | `faq.md` | claim-bearing | answers questions about what the system does and does not do |
 | `history/README.md` | record | the index of the records; its status line says what a record is |
+| `history/changelog-0.0x.md` | record | a record; its status line says of what and when |
 | `history/changelog-0.1x.md` | record | a record; its status line says of what and when |
 | `history/changelog-0.2x.md` | record | a record; its status line says of what and when |
 | `history/changelog-0.3x.md` | record | a record; its status line says of what and when |
@@ -136,6 +139,9 @@ The table has three columns: the path under `docs/src/` in backticks, the verdic
 | `history/lessons-from-v0.14.md` | record | a record; its status line says of what and when |
 | `history/limitations-record-to-0.57.md` | record | the limitations page as it stood on 2026-12-31, before it was shortened |
 | `history/readiness-record-to-0.57.md` | record | the readiness page as it stood on 2026-12-31, before its log was taken out |
+| `history/release-checklist-record-to-0.57.md` | record | the checklist for 1.0 as it stood on 2026-12-31, when it was still a complete second procedure |
+| `history/release-cycle-record-to-0.57.md` | record | the page on the release cycle as it stood on 2026-12-31, before it was shortened |
+| `history/release-handoff-record-to-0.57.md` | record | the standing handoff for a candidate as it stood on 2026-12-31, before it was shortened |
 | `history/roadmap-to-0.27.md` | record | a record; its status line says of what and when |
 | `history/v0.1.0-limitations.md` | record | a record; its status line says of what and when |
 | `history/v0.1.0-scope.md` | record | a record; its status line says of what and when |
@@ -155,18 +161,19 @@ The table has three columns: the path under `docs/src/` in backticks, the verdic
 | `intro/what-is-fjell.md` | claim-bearing | states what the system is and does |
 | `intro/why-fjell.md` | claim-bearing | states the purpose and the properties the design claims |
 | `operations/reading-a-node-image.md` | claim-bearing | describes `cargo xtask disk explain` and what it prints |
-| `operations/recovery-drills/v0.16-dr-walkthrough.md` | record | a dated drill attestation (v0.16.0): a record. Round 2 adds one dated note at its top, as the handoff directs |
+| `operations/recovery-drills/v0.16-dr-walkthrough.md` | record | a dated drill attestation (v0.16.0): a record |
 | `operations/recovery-guide.md` | claim-bearing | an operator's guide: commands and procedures a reader acts on during an incident |
 | `perf/baseline.md` | claim-bearing | states benchmark figures and tolerances |
-| `releasing/release-checklist.md` | claim-bearing | the release checklist: commands and an order of steps a cutter follows |
-| `releasing/release-handoff.md` | claim-bearing | the standing handoff for a release candidate: steps, commands and rules |
+| `releasing/release-checklist.md` | claim-bearing | what 1.0.0 needs in addition: commands and an order of steps that a person follows |
+| `releasing/release-handoff.md` | claim-bearing | how a release candidate is prepared: steps, commands and rules |
 | `releasing/reproducibility.md` | claim-bearing | states what the builds depend on to be bit-for-bit reproducible |
-| `releasing/v0-release-cycle.md` | claim-bearing | the release cycle: exit criteria, commands, and sentences that gates read |
+| `releasing/v0-release-cycle.md` | claim-bearing | how a version is released: exit criteria, commands, and sentences that gates read |
 | `releasing/v0.16-release-notes.md` | record | release notes of one release, dated 2026-05-28: a record |
-| `releasing/v1-limitations.md` | claim-bearing | what a node does not do today. **Findings come to the architect, who stamps it** |
+| `releasing/v1-limitations.md` | claim-bearing | what a node does not do today |
 | `releasing/v1-non-goals-review.md` | record | a dated review required by RFC-v0.15-005 before 0.15.0 landed: a record |
 | `releasing/v1-non-goals.md` | normative | what the project decided not to do in 1.0 (RFC-v0.15-005) |
-| `releasing/v1-readiness.md` | claim-bearing | what 1.0 was planned to need and what exists, with a summary that `readiness-summary` checks. **Findings come to the architect, who stamps it** |
+| `releasing/v1-readiness.md` | claim-bearing | what 1.0 was planned to need and what exists, with a summary that `readiness-summary` checks |
+| `requirements/designs-not-built.md` | claim-bearing | says which parts of the accepted designs nobody has built, and where each stands |
 | `requirements/requirements-analysis.md` | record | a structured summary of the original discovery dialogue: the narrative of how the requirements arose |
 | `requirements/requirements-definition.md` | normative | the requirements, as the project was founded on them |
 | `requirements/requirements-status.md` | claim-bearing | says for each requirement whether it is met today, and what is missing |

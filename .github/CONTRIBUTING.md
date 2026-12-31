@@ -1,80 +1,78 @@
 # Contributing
 
-Thanks for your interest in fjell OS.
+Thank you for your interest in Fjell OS. Bug reports, questions, ideas and code are welcome.
 
-We are a small, independent open-source community building a memory-safe, capability-based microkernel OS. We welcome bug reports, questions, discussions, and code contributions.
+This is a small project. Answers can take time, and not every idea can be merged. Sound design, stability and a small security boundary come before new
+features.
 
-Please understand that this is a small project. Maintainers have limited time and cannot guarantee immediate responses or merge every feature request. We prioritize architectural integrity, stability, and small security boundaries over rapid feature expansion.
+| You want to | Do this |
+|---|---|
+| Report a security problem | **Not here, and not in an issue.** Follow the [security policy](./SECURITY.md) |
+| Report a bug | Open an issue. See [below](#reporting-a-bug) |
+| Ask how something works | Open an issue. A good question often shows a gap in the documentation |
+| Correct a typo or a sentence | Open a pull request |
+| Change anything else | **Open an issue first**, and say what you want to change and why |
 
-## 1. Reporting Bugs and Weird Behavior
+Asking first saves you work. The rules for capabilities, messages and memory depend on each other, and a change that looks small can break one of them.
 
-When an operating system does something unexpected, it can be hard to track down. We appreciate detailed reports.
+## Reporting a bug
 
-If you hit a kernel panic, a capability denial that shouldn't happen, or a boot failure:
-- **Search existing issues** to see if it's already reported.
-- **Open a Bug Report** using the issue tracker.
-- **Include logs:** Serial console output, QEMU panic traces, or audit logs (`auditd` output) are vital.
-- **Provide reproduction steps:** A minimal QEMU command or a specific TOML configuration that triggers the issue is the fastest way to get it fixed. Mention your host OS and QEMU/toolchain versions.
+Please give:
 
-## 2. Asking Questions (Q&A)
+- the version or commit, your operating system, and `qemu-system-riscv64 --version`;
+- the command that you ran, and what you expected;
+- the whole output on the serial console. A panic or a refusal means little without the lines before it.
 
-Operating system development—especially involving formal capabilities and Rust `no_std` environments—has a steep learning curve. 
+## Setting up
 
-If you are stuck, confused by the architecture, or just want to ask "How does Fjell OS handle X?":
-- **Open a Discussion or Issue** tagged as `question`.
-- We are happy to explain the design. Sometimes a good question points out a gap in our documentation that we need to fix.
-- Do not feel like you need a fully formed PR to start a conversation.
+[Local Development](../docs/src/internals/local-development.md) says what to install and how to build. A plain `cargo test --workspace` cannot work here,
+because the kernel and the services build for RISC-V only. The commands below know what to test where.
 
-## 3. Proposing Code Changes (Before you start)
+## Before you open a pull request
 
-For anything beyond fixing a typo or a minor documentation update, **please open an issue first** and describe what you want to change and why.
+```sh
+cargo fmt --all
+cargo xtask test-all --no-qemu         # host tests, properties, unsafe code, device access
+cargo xtask consistency-check --all    # documents, RFCs, tables and links
+cargo xtask abi-snapshot --verify      # has a public interface changed?
+cargo xtask qemu-negative              # names the tests in the emulator. Run those of your area
+```
 
-This is not a barrier to entry. It is a safeguard. Operating systems have complex internal invariants (especially around IPC, capability revocation, and memory mapping). By discussing your idea first, we can say "yes, please send a PR" and agree on the approach, saving you from writing code that we cannot safely merge.
+CI runs all of this, and every test in the emulator.
 
-## 4. Code Style & Tooling
+**If you changed a service**, `cargo xtask build` also changes its image in `crates/fjell-kernel/prebuilt/`. Commit it, and
+[record its digest again](../docs/src/releasing/reproducibility.md).
 
-We enforce strict formatting and linting to keep the codebase readable and safe.
+## What your change needs
 
-- Run `cargo fmt` before pushing.
-- `cargo clippy --workspace --all-targets` must be clean.
-- `cargo test --workspace` must pass.
-- **`unsafe` policy:** The `unsafe` keyword is heavily restricted. It is completely forbidden in user-space services. In `fjell-kernel` or `fjell-arch`, any new `unsafe` block **must** include a `// SAFETY:` comment explicitly detailing the invariants the caller or the hardware guarantees.
-- **Lints:** We use workspace-wide lints. `unwrap_used` and `expect_used` are warnings. If you must use `expect`, you must include a comment explaining exactly why it is mathematically or structurally impossible to fail.
-- **Documentation:** Public items in library crates require rustdoc.
+- **A test that fails without it.** For a security boundary, that is a test which tries the forbidden act and is refused. How a test is made here is in
+  [Rules for Tests and Checks](../docs/src/contributing/tests-and-checks.md).
+- **The documents that it makes untrue**, in the same pull request. [How the documentation is kept true](../docs/src/assurance/documentation-audit.md) says
+  which page holds what.
+- **A sentence for its users**, in the pull request, if something changes for them. The changelog is written from it when a version is released.
+- **An RFC, if it changes the design.** So far, every change to how the system behaves had one. A maintainer tells you in the issue whether yours needs one, and
+  helps with it. [How an RFC works](../docs/src/contributing/rfc-process.md).
 
-## 5. Testing (Unit, Integration, and Property)
+One commit holds one change.
 
-An OS must be reliable. We require tests for new behavior.
+## What a reviewer looks at
 
-- **Unit tests:** Live next to the code (`mod tests`).
-- **Integration tests / Negative tests:** Live in the `tests/` directory or run via our QEMU test harness (`cargo xtask qemu-negative`). 
-- **Property-based tests:** We use [proptest](https://crates.io/crates/proptest) to verify logical invariants (e.g., capability derivation rules, IPC state machines). If a property fails and generates a regression file under `proptest-regressions/`, **commit that file**.
+No tool checks these.
 
-When adding a bug fix, please add a test (often a QEMU smoke test or a negative test) that fails on `main` and passes on your branch.
+- **`unsafe`** is there because nothing else works. Its comment has [the form that the audit reads](../docs/src/assurance/unsafe-charter.md), and its reason is
+  true.
+- **No `unwrap()`.** An `expect()` says why it cannot fail.
+- **A public item of a library** has a doc comment.
+- **A comment says what the code does now**, and not what it did before.
 
-## 6. Commit Hygiene
+## What will not be merged
 
-- One logical concern per commit.
-- Squash WIP (Work In Progress) commits before opening a PR.
-- Use the imperative mood in the subject line (e.g., "Add RISC-V PMP initialization" not "Added...").
-- Reference the issue number in the body if relevant.
+- Code that goes round a capability check because it is convenient.
+- Policy in the kernel. It belongs in a service.
+- A large new part, such as a network stack or a file system, that was not agreed on in an issue.
+- An external crate without a good reason. **Nothing that runs on a node uses one.**
+- A change that breaks a [design rule](../docs/src/design-rules/README.md) without a decision that changes the rule first.
 
-## 7. What We Look For in a PR
+## Being kind
 
-- A clear description of the problem being solved.
-- A test that exercises the new behavior (especially negative tests for security boundaries).
-- A note in `CHANGELOG.md` under the `[Unreleased]` section if the change affects users, operators, or the system ABI.
-- Updates to the `docs/` directory if you are changing architectural boundaries, the Intent Stream schema, or operational commands.
-
-## 8. What We Won't Merge
-
-Because Fjell OS aims for minimal complexity and verifiable security, we will reject:
-- Code that bypasses capability checks for "convenience."
-- Expansions of the kernel's responsibilities (policy belongs in user-space).
-- Large new subsystems (like full network stacks or POSIX filesystems) that have not been agreed upon in an architecture issue.
-- Unjustified external dependencies, particularly those that pull in transitive `unsafe` code.
-- Features that break the append-only state model or the immutable upgrade model without a heavily discussed migration plan.
-
-## 9. Code of Conduct
-
-Be kind, patient, and assume good intent. Argue with the idea, not the person. Operating systems are hard, and debugging hardware traps is frustrating. Let's keep the community supportive and focused on building a great system together.
+The [code of conduct](./CODE_OF_CONDUCT.md) applies everywhere in this project. Argue with the idea, and not with the person.

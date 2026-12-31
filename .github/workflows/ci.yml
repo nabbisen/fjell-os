@@ -1,28 +1,8 @@
 # GitHub Actions CI for Fjell OS.
 #
-# Job topology:
-#   ci-format          — cargo fmt --check
-#   ci-check           — cargo check (every crate the host can type-check)
-#   ci-cross-check     — cargo check (RISC-V service + kernel crates)
-#   ci-test-lib        — every crate's lib tests, workspace-derived
-#                        (RFC-0.33-004; replaced test-host, test-services'
-#                        test step and test-v07-formats)
-#   ci-docs            — mdbook build
-#   ci-qemu-smoke      — qemu-test m7, m8
-#   ci-negative-matrix — derives the category list ci-qemu-negative's
-#                        matrix runs (RFC-0.29-001 D1: tests/qemu/profiles/
-#                        *.toml is the authority, not a list here)
-#   ci-qemu-negative   — qemu-negative <cat>, once per derived category
-#   ci-host-bins       — cargo test --bins/--tests, the crates --lib
-#                        cannot reach (RFC-0.29-001 R1, E-013). This is
-#                        also where the frozen-schema comparison runs
-#                        (fjell-schema's tests, RFC-0.33-003): it replaced
-#                        the old `ci-schema-gate`, which only checked that
-#                        eleven files existed and said it could not detect
-#                        drift. One instrument, not two.
-#   ci-repro-check     — the real two-build reproducibility check: builds
-#                        the kernel + all services twice, independently, and
-#                        compares bit-for-bit (RFC-0.30-001 §5, E-036)
+# What each job proves, and where a release reads its result, is in one place: the table "CI jobs" in
+# docs/src/releasing/v0-release-cycle.md. `consistency-check ci-census` compares that table with the jobs in this file, so a job
+# without a row fails. It is not repeated here.
 
 name: ci
 
@@ -72,10 +52,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      # `llvm` gives llvm-objcopy/llvm-nm (qemu.rs:181,242); `ld.lld` is in
-      # the separate `lld` package. No job installed it before RFC-0.31-002
-      # because every one of them died at -Z build-std long before a linker
-      # was reached.
+      # `llvm` gives `llvm-objcopy`; `ld.lld` is in the separate `lld` package.
       - name: Install LLVM binutils and ld.lld
         run: |
           sudo apt-get update
@@ -254,8 +231,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
-    # Two pushes landing together must not race each other onto the site; the
-    # later one wins and the earlier is cancelled rather than interleaved.
+    # Two pushes landing together must not race each other onto the site.
     # A later deploy queues behind an earlier one rather than cancelling it.
     # With cancel-in-progress, criterion 9's own dispatch of the release commit
     # cancelled that commit's push-run deploy: every cut hit it, found at the
@@ -337,10 +313,7 @@ jobs:
         milestone: [m7, m8]
     steps:
       - uses: actions/checkout@v7
-      # `llvm` gives llvm-objcopy/llvm-nm (qemu.rs:181,242); `ld.lld` is in
-      # the separate `lld` package. No job installed it before RFC-0.31-002
-      # because every one of them died at -Z build-std long before a linker
-      # was reached.
+      # `llvm` gives `llvm-objcopy`; `ld.lld` is in the separate `lld` package.
       - name: Install QEMU, LLVM binutils and ld.lld
         run: |
           sudo apt-get update
@@ -388,10 +361,7 @@ jobs:
         include: ${{ fromJson(needs.ci-negative-matrix.outputs.categories) }}
     steps:
       - uses: actions/checkout@v7
-      # `llvm` gives llvm-objcopy/llvm-nm (qemu.rs:181,242); `ld.lld` is in
-      # the separate `lld` package. No job installed it before RFC-0.31-002
-      # because every one of them died at -Z build-std long before a linker
-      # was reached.
+      # `llvm` gives `llvm-objcopy`; `ld.lld` is in the separate `lld` package.
       - name: Install QEMU, LLVM binutils and ld.lld
         run: |
           sudo apt-get update
@@ -444,6 +414,9 @@ jobs:
         uses: ./.github/actions/toolchain
       - name: Unsafe audit (category= check)
         run: cargo run -p fjell-unsafe-audit -- --root . --check
+      # test-all's tier 03c and Gate 3. Until 0.57 only a local run looked at it, and the book said "on every push".
+      - name: MMIO ordering audit
+        run: cargo run -p fjell-mmio-audit -- --workspace . --check
 
   ci-host-bins:
     name: host-bins
@@ -453,11 +426,10 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install toolchain
         uses: ./.github/actions/toolchain
-      # RFC-0.29-001 R1 (E-013): the gate tools' own tests -- Gate 12's ten
-      # subchecks, Gate 11's five callsite checks, and the rest of the
-      # crates `--lib` alone cannot reach -- run nowhere in CI today. Same
-      # command as test-all's tier 1b (cargo_metadata::host_bin_test_argv),
-      # so the two never drift apart.
+      # RFC-0.29-001 R1 (E-013): the gate tools' own tests, and the rest of
+      # the crates `--lib` alone cannot reach. Same command as test-all's
+      # tier 1b (cargo_metadata::host_bin_test_argv), so the two never drift
+      # apart.
       - name: cargo xtask host-bin-tests
         run: cargo xtask host-bin-tests
 
@@ -467,10 +439,7 @@ jobs:
     needs: [ci-check]
     steps:
       - uses: actions/checkout@v7
-      # `llvm` gives llvm-objcopy/llvm-nm (qemu.rs:181,242); `ld.lld` is in
-      # the separate `lld` package, which no job has ever installed - the
-      # apt blocks asked for `llvm` alone and died at -Z build-std long
-      # before the linker was reached, so nothing ever found out.
+      # `llvm` gives `llvm-objcopy`; `ld.lld` is in the separate `lld` package.
       - name: Install LLVM binutils and ld.lld
         run: |
           sudo apt-get update

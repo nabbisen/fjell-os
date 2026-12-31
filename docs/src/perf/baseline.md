@@ -1,40 +1,32 @@
-# Fjell OS — Performance Baseline
+# Performance Baseline
 
 **Read against the tree at:** 0.57
 
-*Governed by RFC-v0.10-004. Numbers are criterion medians on one host machine, not RISC-V silicon numbers; see §Caveats.*
+How fast some parts of Fjell run **on one developer's computer**. The numbers show whether a change made something slower. They say nothing about a node: none was ever measured, in the emulator or on a board.
 
-## The baseline
+## The numbers
 
-This is `benches/baseline.json`, included from the file and not copied from it. It says which machine it was recorded on (processor model and
-`rustc` version, and nothing else about the machine or the person) and at which workspace version:
+This is `benches/baseline.json`. It names the processor and the compiler, and the times are medians in nanoseconds:
 
 ```json
 {{#include ../../../benches/baseline.json}}
 ```
 
-Re-record it with `cargo xtask bench --baseline`, on the machine and compiler you mean to check against. It records the short criterion profile
-(`--sample-size 10`), the same one `--check` runs, so a check is compared like with like.
+## Comparing with it
 
-## Caveats
+| Command | What it does |
+|---|---|
+| `cargo xtask bench` | Measures, and prints |
+| `cargo xtask bench --check` | Measures, and compares with the file |
+| `cargo xtask bench --baseline` | Measures, and writes the file again. Do this on the computer that you will compare on, and commit it on purpose |
 
-- All numbers are host benchmarks of one machine, not RISC-V targets, and not another machine's: a baseline from another machine is refused (below).
-- There is no QEMU cycle-count instrumentation and no `fjell-bench` service; the figures are host nanoseconds only.
-- No hardware baseline exists: no board has booted.
-- The tolerance is one figure for every metric (`tol_pct`), and the short profile is noisy; treat a failure near the band as a prompt to run it again.
+`--check` fails when
 
-## Regression policy
+- something is slower than its number by more than `tol_pct` percent (what is faster is mentioned, and passes);
+- something was measured that is not in the file, or is in the file and was not measured;
+- there was nothing to compare;
+- the file comes from another processor or another compiler. It says so before it measures.
 
-`cargo xtask bench --check` is **a command, not a gate**: no `test-all` tier, workflow or release gate runs it, because times from a shared
-machine would fail for reasons that are not the project's. When you run it:
+**No test and no release depends on it.** Times differ on a shared machine, for reasons that are not ours. The measurement is short and noisy, so run it again when it fails narrowly.
 
-- A metric above its `tol_pct` band **fails**, naming the metric. A metric below the band is noticed and does not fail.
-- It **fails if it compared nothing**, if a metric it measured has no baseline, and if a baseline metric was not measured. (Until 0.57 it did
-  none of these: the reader looked for a key the file did not use and for names the run did not produce, so every metric printed "NEW metric"
-  and the run ended `0 regression(s)`, exit 0. E-195.)
-- It **refuses a baseline recorded on another machine** or a baseline of another form, before it runs anything.
-- Updating the baseline is a deliberate commit of the file `--baseline` writes.
-
-See `benches/` for the criterion harness and
-[RFC-v0.10-004](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.10-004-benchmark-baseline-and-regression-tracking.md)
-for the full specification.
+Decided in RFC-v0.10-004, which also asked for [measurements on a node](../requirements/designs-not-built.md#writing-and-installing-a-service). They were not built.

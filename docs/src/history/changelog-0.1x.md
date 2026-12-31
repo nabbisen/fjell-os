@@ -2,6 +2,8 @@
 
 **Status:** Historical — the CHANGELOG sections of the 0.1x releases, retired from `CHANGELOG.md` when they left its window (`docs/src/releasing/v0-release-cycle.md`). Kept for the record, newest first, word for word as they were. A version that has a release record links to it; a version with no release record has no link here.
 
+*Eight headings, 0.15.1 to 0.18.2, were missing here. They had been dropped at 0.18.3, so that eight releases read as a part of it. They were put back on 2026-12-31, as they stand in the changelog of each release. The older releases are in [0.0x](./changelog-0.0x.md).*
+
 ---
 
 ## [0.19.0] — Architect review implementation: real QEMU negative tests + decision records
@@ -167,6 +169,8 @@ machine-checked, full two-build reproducibility PASS.
 
 
 
+## [0.18.2] — Owner-verification findings: repro baseline + test-all counters
+
 The owner's independent verification run surfaced two real defects, both
 pre-dating the v0.17/v0.18 work. (The other reported behaviours were correct:
 `verus-check` without Verus on PATH yielding `CONFORMANCE-ONLY` markers plus a
@@ -195,6 +199,8 @@ release-required `BLOCKING FAILURE` is the C7/Gate-10 design working;
 No shipped-kernel, proof, or gate-policy change in this release.
 
 
+
+## [0.18.1] — Architect Stage-A conditions landed; v0.17/v0.18 RFC sets completed
 
 Recovers and applies the architect's Stage-A approval conditions (C4–C8),
 which were specified in the review session but lost to a sandbox outage
@@ -249,6 +255,8 @@ before they could land, and closes the RFC lifecycle for the Verus program.
 
 
 
+## [0.18.0] — Verus targets promoted to release-required
+
 Second milestone of recorded Verus PASS. Promotes the two **tier-3** pilot
 proofs to release-required, per the RFC-v0.17-005 staging schedule
 (RFC-v0.18-001).
@@ -286,6 +294,8 @@ proofs to release-required, per the RFC-v0.17-005 staging schedule
 
 
 
+## [0.17.2] — Verus machine-check recorded in CI; promotion ledger
+
 Makes the v0.17.1 machine-check reproducible on every push and sets up the
 audit trail the staging policy needs before any `release_required` promotion.
 No proof or shipped-code change; still Stage A, all targets non-blocking.
@@ -304,6 +314,8 @@ No proof or shipped-code change; still Stage A, all targets non-blocking.
   be promoted by RFC amendment with architect sign-off.
 
 
+
+## [0.17.1] — Verus proofs machine-checked
 
 **The three v0.17 pilot proofs are now machine-checked.** The Verus toolchain
 installed and ran (release-asset hosts reachable): **19 proof obligations
@@ -336,6 +348,8 @@ Rust-first — Verus is still not a build dependency and all targets remain
   `release/0.2026.05.24.ecee80a`, rustup toolchain `1.95.0`, z3 `4.12.5`.
 
 
+
+## [0.17.0] — Verus adoption foundation (Stage A)
 
 **Selective formal verification.** Lands the foundation for Verus proofs on
 small, stable, security-critical logic, per the Verus adoption handoff pack.
@@ -381,6 +395,8 @@ the staging policy.
 ---
 
 
+
+## [0.16.0] — 2026-05-28
 
 **Validation Closure Sprint.** Executes the architect's v0.16 review:
 converts paper claims into validated ones before any v1.0 tag. No new
@@ -429,6 +445,8 @@ architecture; claim validation and release closure only.
 566 host tests pass (0 fail). Unsafe-audit 0 missing, MMIO-audit 0 missing,
 ABI verify PASS, readiness 0 OPEN, errata 0 OPEN. Seven prior RFCs
 re-marked `Implemented-with-Errata`. Eight v0.16 RFCs in `done/`.
+
+## [0.15.1] — 2026-05-28
 
 **Freeze candidate patch.** README, CHANGELOG, and readiness-matrix polish.
 v1.0.0 tag pending owner approval.

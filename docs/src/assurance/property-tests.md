@@ -43,9 +43,12 @@ A fuzzer changes bytes until a decoder crashes. The targets are in `fuzz/fuzz_ta
 | Every push | Builds all targets, and tries every input in `fuzz/corpora/` once. **It looks for nothing new** |
 | Every Monday, and when somebody starts CI by hand | Each target runs for 300 seconds with new input. **So a new crash is found weekly, and not before a merge** |
 
-**What is not fuzzed:**
+**What is not fuzzed, and should be** ([CHECK-022](../contributing/tests-and-checks.md)). These are ordinary libraries:
 
-- The decoders of the state store, of the boot-control block and of the record that the kernel gives to `init`. They can be, because they are ordinary libraries.
-- What is inside a program and not in a library: the messages with words, and the registers of devices, in the services; the key files and the signed manifest, in `fjell-tools`.
+- **What reads the disk at every boot:** the state store and the boot-control block. Their tests damage every byte in turn, which is not the same as bytes that nobody thought of.
+- The two records that are handed over at the start, from the kernel to `init` and from `init` to `bootctl`.
+- What puts the parts of a long message together (`chunked::Reassembler`).
+
+**What cannot be,** because it is inside a program and not in a library: the messages with words, and the registers of devices, in the services; the key files and the signed manifest, in `fjell-tools`.
 
 The fuzzer needs a nightly compiler, and its version is not pinned. A new one can turn the job red although nothing changed here. It then fails when it builds, and not with a crash.

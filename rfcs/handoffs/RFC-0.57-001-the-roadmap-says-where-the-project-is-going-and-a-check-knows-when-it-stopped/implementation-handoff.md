@@ -5,6 +5,8 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
+**Finished.** The work was accepted on 2026-12-31. What follows is the order as it was given, and no task any more.
+
 **Read Amendment 1 first: it overrides the text above it.** Start from the current `main`. This is small and touches little that RFC-0.57-002 touches, so do
 it while a round of that RFC is in review. Keep the two in separate commits and separate review requests.
 

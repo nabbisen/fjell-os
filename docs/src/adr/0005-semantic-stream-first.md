@@ -11,7 +11,7 @@
 > - **Holds:** the types exist (`StateNode`, `EventNode`, `IntentNode`), there is no log file and no syslog, and `proxy-text` renders the stream and is not the interface.
 > - **Never built:** the evidence matrix that RFC 041 was to close, and any persistence of the audit trail (`AuditPersistRecord` and `AuditLogHeader` are written by nothing).
 > - **Changed since:** not all observable state is on the stream: `init` publishes boot, measurement and attestation status, and the sample service its own; everything else a node says is console text. The console is the interface every test reads.
-> - **Current:** [audit and observability](../external-design/audit-observability.md), [Known Limitations](../releasing/v1-limitations.md) (rows 37, 51).
+> - **Current:** which event has to be seen where is in the [visibility table](../design-rules/audit.md#what-must-be-visible-and-where). How it works is in [audit and observability](../external-design/audit-observability.md), [Known Limitations](../releasing/v1-limitations.md) (rows 37, 51).
 
 ---
 

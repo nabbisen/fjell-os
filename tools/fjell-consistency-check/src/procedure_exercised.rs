@@ -970,20 +970,16 @@ mod tests {
     const REAL_REPO: &str = "https://github.com/nabbisen/fjell-os";
     const CHECKLIST: &str = "docs/src/releasing/release-checklist.md";
 
-    /// The derivation run against the **real** checklist: its seventeen headings, the ids that are not integers among them -- the regression case.
+    /// The derivation run against the **real** page: its six steps (RFC-0.57-002 Amendment 10; it had seventeen, five of them with letters). The ids
+    /// that are not integers are the regression case, and [`checklist`] keeps them (`3a`, `7b`, `12b`), so the case does not depend on this page's numbers.
     #[test]
     fn the_real_checklists_steps_are_all_derived() {
         let ids = steps_of_checklist(&real(CHECKLIST)).unwrap();
-        assert_eq!(
-            ids,
-            [
-                "1", "2", "3a", "3b", "3c", "4", "5", "6", "7", "7b", "7c", "8", "9", "10", "11",
-                "12", "12b"
-            ]
-        );
+        assert_eq!(ids, ["1", "2", "3", "4", "5", "6"]);
     }
 
-    /// The real table is satisfied, and criterion 3: the archive attach (step `12b`) reads `never`, with the reason, citing the record that says so.
+    /// The real table is satisfied, and criterion 3: the archive attach (step `6`, which was `12b`) reads `never`, with the reason, citing the record
+    /// that says so.
     #[test]
     fn the_real_table_is_satisfied_and_the_archive_attach_reads_never_with_its_reason() {
         let c = real(CHECKLIST);
@@ -992,7 +988,7 @@ mod tests {
         let row = rows_of_checklist(&c)
             .unwrap()
             .into_iter()
-            .find(|r| r.step == "12b")
+            .find(|r| r.step == "6")
             .expect("a row for the step that holds the attach");
         assert_eq!(row.answer, Answer::Never);
         assert!(is_evidence(&row.note), "{row:?}");
@@ -1008,8 +1004,8 @@ mod tests {
             before
                 .lines()
                 .map(|l| {
-                    if l.starts_with("| 12b |") {
-                        format!("| 12b | 0.48.0 | {locator} | the attach was exercised |")
+                    if l.starts_with("| 6 |") {
+                        format!("| 6 | 0.48.0 | {locator} | the attach was exercised |")
                     } else {
                         l.to_string()
                     }
@@ -1038,7 +1034,7 @@ mod tests {
             );
             let found = problems(&c, &errata, REAL_REPO, &Disk);
             assert!(
-                found.iter().any(|m| m.contains("row for step `12b`")
+                found.iter().any(|m| m.contains("row for step `6`")
                     && m.contains("names release `0.48.0`, below the floor `1.0.0`")
                     && m.contains("did not follow this procedure")),
                 "{what}: the floor is the reason: {found:#?}"

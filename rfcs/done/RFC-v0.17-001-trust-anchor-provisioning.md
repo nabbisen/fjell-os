@@ -1,6 +1,6 @@
 # RFC-v0.17-001: Trust Anchor Provisioning and Manufacturing Flow
 
-**Status:** Implemented (v0.20.0)
+**Status:** Implemented-with-Errata (v0.20.0) — re-marked 2026-12-31: the key of the development stage reaches no node, and the records of §5 were never built (**E-212**)
 
 *Status corrected by RFC-v0.22-001 (architect, 2026-07-31). The previous value,
 "Accepted (design options — requires architect decision)", was stale in two

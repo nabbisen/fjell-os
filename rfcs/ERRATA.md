@@ -103,6 +103,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   step was run for them.
 - **Resolution:** **CLOSED** by RFC-v0.16-007 — the runtime SDK trial
   regenerates the catalog and confirms the tags resolve.
+- **Added 2026-12-31:** they do not resolve, and never did. See **E-205**.
 
 ## E-007 — RFC-v0.15-002 §5.8: threat-model adversarial review
 
@@ -116,6 +117,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Claim:** recovery guide validated by a non-author follow-test.
 - **Shipped:** guide written; no follow-test.
 - **Resolution:** **CLOSED** by RFC-v0.16-003 (same drill as E-005).
+- **Added 2026-12-31:** that drill called functions on the host and followed no page of the guide (**E-179**). The guide of today was written again since, and no record says that anybody but its authors has followed it. The rule is CHECK-023 in
+  [Rules for Tests and Checks](../docs/src/contributing/tests-and-checks.md#what-must-have-a-test), and the work order of RFC-0.57-012 asks for the attempt.
 
 ## E-009 — RFC-v0.15-005 §3: non-goals adversarial review
 
@@ -123,6 +126,13 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Shipped:** list written; no review recorded.
 - **Resolution:** **CLOSED** by RFC-v0.16-005 — review recorded together
   with the threat-model review.
+- **Added 2026-12-31:** the RFC decided twenty non-goals, and asks that each
+  entry says why it is tempting, why it is refused, and what to use instead.
+  Two of the twenty had never been on the page (N13, self-service provisioning
+  by an end user, and N20, a hardware abstraction across several boards), and
+  only one entry had all the parts. Neither the review of 0.16 nor any later
+  one compared the page with the RFC. Both are on the page now, as **N24** and
+  **N25**, and every entry has its parts.
 
 
 ## E-010 — RFC 034 / RFC 042: IPC payload word delivery
@@ -213,6 +223,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   (a documented, deliberate limitation), on the same grounds as E-004.
   Not investigated or fixed; must be resolved before v1.0 preparation
   begins. See `docs/src/releasing/v1-limitations.md`.
+- **Added 2026-12-31:** the entry is closed. The last paragraph above is older than its closing: it is the disposition of 2026-07-30.
 
 ## E-013 — `crates/fjell-tools/src/test_all.rs` tier 1: "Host library tests" claim
 
@@ -315,6 +326,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
 > claim ("this is not 'kernel unit tests do not run'"). See the answer
 > document for the full count reconciliation and the `ci-host-bins` CI job
 > that now runs the same command in ordinary CI, not only `test-all`.
+- **Added 2026-12-31:** see also **E-134**. The tests of `fjell-kernel`, which this entry leaves out, could not be compiled at all.
 
 ## E-014 — Verification instruments that decide by matching a fixed string
 
@@ -527,6 +539,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   for 0.25 rather than being fixed quietly by the person who would then write
   the checker. The drift and the reason nobody noticed it are the same finding.
   See `docs/src/assurance/instrument-audit-closeout.md` §3.3.
+- **Added 2026-12-31:** closed by RFC-0.27-001 (0.27.0), which built `doc-links` and `doc-counts`. Only the table at the foot said so.
 
 ## E-017 — RFC-0.24-001: "every instrument claimed as sound has a committed demonstration"
 
@@ -990,6 +1003,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   already carries as a 0.27 candidate — this entry gives that candidate a
   concrete, already-specified starting point rather than a blank page. See
   `docs/src/releasing/v1-limitations.md`.
+- **Added 2026-12-31:** closed by RFC-0.27-001 (0.27.0), which built `version-currency`. Only the table at the foot said so.
 
 ---
 
@@ -1138,6 +1152,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   unsafe inventory **568/568 → 284/284**. Against the clean tree with the
   checkout removed: **284/284 before and after** — the required invariant
   that the fix does not exclude anything real.
+- **Added 2026-12-31:** see also **E-125**. Another audit had the same fault, and it was found at 0.46.
 
 ## E-026 — no QEMU evidence this project cites has ever been committed with the document citing it
 
@@ -2430,6 +2445,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
   >
   > The 0.30.0 cut is the first executed under this split. Its handoff is
   > `.git-exclude/handoff/handoff-0.30.0-cut.md`.
+- **Added 2026-12-31:** see also **E-166**. From 0.41 on, a release was not cut in the way that this entry describes.
+
 ## E-040 — `qemu-test` offers six milestones nothing can pass, and E-015 was closed with them in it
 
 - **Claim:** E-015 is **CLOSED**. Its own resolution says RFC-0.29-002 fixed
@@ -2580,6 +2597,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   > does improve those six jobs regardless: they now fail in under a second
   > naming the milestone, instead of after a 60-second timeout looking like
   > a regression.
+- **Added 2026-12-31:** see also **E-198**. `m8`, one of the two milestones that were kept, passed without the services that it is about.
 
 ## E-041 — CI has been red for four months, every job that builds the product fails before building it, and every "runs in CI" claim was written without looking
 
@@ -3386,6 +3404,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   > CHANGELOG entry and `releases/0.32.0.md` both say the non-kernel sites are
   > gone (*"0 at this tip, re-probed"*). They are not; this note is where the
   > correction lives.
+- **Added 2026-12-31:** see also **E-055**. The same fault was left in the code that fills disk sectors.
 
 ## E-047 — `fjell-dtb-derive` adds two offsets taken from the device tree it is parsing without checking the sum
 
@@ -3725,8 +3744,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
   every push (`ci-docs`: *"cd docs && mdbook build"*); `README.md` sends a
   reader to `docs/src/SUMMARY.md` as the documentation index; mdBook's contract
   is that `SUMMARY.md` is the navigation tree for what is under `src/`.
-  `docs/src/releasing/v1-readiness.md` states: *"This file symlinks to the live
-  matrix at `docs/src/releasing/v1-readiness.md`."*
+  `docs/src/release/v1-readiness.md` states: *"This file symlinks to the live
+  matrix at `docs/release/v1-readiness.md`."*
 - **Tree, observed 2026-09-16** (full audit:
   [`docs/src/assurance/documentation-structure-audit.md`](../docs/src/history/documentation-structure-audit.md)):
   1. **`docs/src` holds 135 `.md` files — 134 pages plus `SUMMARY.md` — and
@@ -3747,12 +3766,12 @@ which is history removes the disagreement instead of detecting it, and needs no 
      symlinks. It is a copy with a sentence describing a link.
   4. **Four directory names exist twice** (`perf`, `security`, `verification`,
      `release` — inside and outside `docs/src`), one of them three times
-     (`verification/` also at the repo root). `docs/src/perf/baseline.md` and
+     (`verification/` also at the repo root). `docs/perf/baseline.md` and
      `docs/src/perf/baseline.md` differ by **one character** (`../../` vs
      `../../../`) — a copy made to relocate its own link.
-  5. **Names that collide otherwise:** `docs/src/releasing/` (process) beside
-     `docs/src/history/` (session handoffs), both in `SUMMARY.md`;
-     `rfcs/answers/` (errata + 18 answer documents) beside the root `rfcs/` (224
+  5. **Names that collide otherwise:** `docs/src/release/` (process) beside
+     `docs/src/releases/` (session handoffs), both in `SUMMARY.md`;
+     `docs/rfcs/` (errata + 18 answer documents) beside the root `rfcs/` (224
      files); `ROADMAP.md` (23.8 KB) beside `docs/src/roadmap/roadmap.md`
      (16.1 KB), neither marked as superseding the other.
   6. **`docs/book/` is not in `.gitignore`**, so a local build leaves the whole
@@ -3790,7 +3809,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   > (`assets`, `verification`) cannot be reached by any move group, so the
   > book's copies are renamed — `docs/src/images/` and `docs/src/assurance/` —
   > rather than the predicate being narrowed to prose-bearing directories.
-  > `docs/src/assurance/proofs/`'s prose is in scope and becomes
+  > `docs/verification/verus/`'s prose is in scope and becomes
   > `docs/src/assurance/proofs/`; the non-goal covers the **root**
   > `verification/verus/`, which is proof source.
   >
@@ -5268,6 +5287,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   > `diagnosticsd`'s wrong readiness-notification slots (named in this entry)
   > are also untouched, unrelated to this re-derivation. Full detail in
   > `rfcs/answers/RFC-0.35-001-the-capabilities-the-update-path-never-had-answer.md`.
+- **Added 2026-12-31:** see also **E-117**. The check that came from this entry did not look at the drivers.
 
 ## E-073 — two `#[repr(C)]` wire layouts are described by nothing a gate compares, and one is written raw by the kernel
 
@@ -7390,6 +7410,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   > other path frees a frame at all. Intermediate page-table pages are not freed by `unmap_page` (unchanged;
   > E-093's territory). Reclaiming task memory in general is E-093. The hazard was live from v0.8.x
   > through 0.38.0.
+- **Added 2026-12-31:** the note above leaves two questions to **E-093**, which does not treat them. Both are answered: since RFC-0.51-001 a task's memory and its page tables are freed when it is destroyed (rules TASK-009 and MM-PHY-009).
 
 ## E-100 — the frame allocator's unit tests exist and **no gate runs them**
 
@@ -8306,6 +8327,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
   lifetime design with a revocation-safety question inside it (a recycled slot must not let an old
   `LeaseId` address a new lease), and it must not be taken under a milestone that needs it. **Not
   scheduled; it unlocks per-task anchoring when it lands.**
+- **Added 2026-12-31:** closed by RFC-0.46-001 (0.46.0): a revoked slot is used again, with a new generation, and a proof shows that an old id never names the new lease. Only the table at the foot said that it was closed, and it named no RFC.
 
 ## E-111 — seven of eleven harness failure markers were invisible to the gate, and a profile claimed one of them failed closed
 
@@ -9984,6 +10006,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **This entry's own figures were wrong twice** and are corrected above with their dates: *"three of
   twenty-seven"* added two sets together, and *"24 of 27"* followed from it. Both were the
   architect's, in the entry the architect filed.
+- **Added 2026-12-31:** the profile `fleet-demo` that this entry is about was removed at 0.57 (**E-184**).
 
 ## E-136 — `releases/0.48.0.md` claims `git diff 0.48.0 HEAD` is empty, in one of the sixty-nine lines that made it non-empty
 
@@ -10778,6 +10801,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
   both there), so this is **not** filed as a second erratum; it is an evidence-selection weakness in
   which the artefact shows the weakest run it can find. **0.54 candidate:** cite the newest run that
   ran the QEMU tiers, or name both runs and label each.
+- **Added 2026-12-31:** see also **E-168**. What this entry calls a weakness was filed as a defect at 0.55.
+- **Added 2026-12-31, how far back it goes:** `git show <tag>:releases/trust-report.txt` prints `0 passed, 0 failed  [PASS]` for the eight releases from 0.45.0 to 0.52.0. The reports of 0.33.0 to 0.44.0 have real numbers, 705 to 795. The reports stay as they are.
 
 ## E-152 — a won race in the release workflow is reported as a failed release, because one condition is "nothing to do" on one path and a refusal on the other
 
@@ -12614,10 +12639,11 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Tree:** `semantic-stream` answers `PUBLISH_BEGIN`, `PUBLISH_CHUNK` and `PUBLISH_COMMIT` for every caller, and never looks at who it is. A presentation holds `CALL` on the same endpoint, because that is how it asks for the next entry. **So a presentation can write into the stream that the other
   presentation reads.** All publishers also share one buffer, so a second one that begins breaks off the first.
 - **The receiver:** `sample-service` holds `RECV` on the stream's endpoint, with `COPY`, `MINT` and `REVOKE` (`crates/fjell-kernel/src/task/spawn.rs`), and uses only `CALL`. It could take requests that are meant for the stream. E-021 and E-024 were closed with the statement
-  that a service's endpoint has exactly one receiver. That is not true of this one.
+  that a service's endpoint has exactly one receiver. That is not true of this one. It is not true of three more, as a list of every grant shows: `driver-uart` holds the right on `uart-rx`, where `init` receives, and only sends there. `neg-test` holds it on the broker's endpoint and
+  only calls there, and on `sample-service`'s, where it does receive.
 - **Consequence:** the stream is what a person relies on to know the state of a node. A presentation that is taken over can show false state on a second, honest one. T23 says that a presentation can lie to its own reader. This is more.
-- **To close:** a table in `semantic-stream` of who may publish, by the identity that the kernel gives; one buffer for each publisher; `sample-service` holds `CALL` and nothing else on object 7; and a check that no endpoint has a second receiver.
-- **Status:** **OPEN**, tracked **0.57**.
+- **To close:** a table in `semantic-stream` of who may publish, by the identity that the kernel gives; one buffer for each publisher; `sample-service` holds `CALL` and nothing else on object 7, and `driver-uart` `SEND` and nothing else on object 9; and a check that no endpoint has a second receiver, unless it is named with a reason.
+- **Status:** **OPEN**, tracked **RFC-0.57-012**.
 
 ## E-203 — `devmgr` holds every device region and uses none
 
@@ -12626,8 +12652,9 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Claim:** the kernel gives device memory only to services with documented access to it. The comment beside the grant says: *"devmgr reads every region to enumerate the board profile."*
 - **Tree:** `devmgr` maps nothing. It prints a table that is built into it, and exits. It holds capabilities for all five regions: the boot area, the serial port, the interrupt controller, the virtio devices, and a region that exists for a test.
 - **Same rule as:** RFC-0.43-003 R4, which removed such a grant from two drivers: *an image that exits immediately should hold nothing*.
-- **To close:** remove the grant. When `devmgr` has work, it gets what the work needs.
-- **Status:** **OPEN**, tracked **0.57**.
+- **Also:** `init` holds authority over leases (slot 30), and never uses it.
+- **To close:** remove both grants. When one of them has work, it gets what the work needs.
+- **Status:** **OPEN**, tracked **RFC-0.57-012**.
 
 ## E-204 — when nothing can run, the kernel returns to a task that cannot run
 
@@ -12636,8 +12663,24 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **The rule:** TASK-005 of the founding design: a task that has faulted or ended never runs again.
 - **Tree:** when no task is ready, `schedule_next` (`crates/fjell-kernel/src/trap/dispatch.rs`) waits once for an interrupt and then returns to the task that ran last, whatever has become of it. That task may be waiting for a message, or may have ended.
 - **What keeps it from happening:** under QEMU the wait ends when an interrupt is pending, and that interrupt is taken before the first instruction of the task. The RISC-V specification allows `wfi` to return for no reason. Then the task runs: with registers that hold no answer, or after its end.
-- **To close:** wait until an interrupt is pending (`sip & sie` is not 0), and do not return to user mode for any other reason.
-- **Status:** **OPEN**, tracked **0.57**.
+- **To close:** the kernel stays in the kernel while nothing is ready. It waits until an interrupt is pending (`sip & sie` is not 0), takes it there, and looks again. It returns to user mode only with a task that is ready.
+- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+
+## E-205 — sixty-five RFCs say *Implemented*, and a part of each was never built
+
+- **RFC:** RFC-012, RFC-032, RFC-040, RFC-041, RFC-042, RFC-058, RFC-059, RFC-v0.3-001, RFC-v0.3-002, RFC-v0.3-003, RFC-v0.3-004, RFC-v0.4-001, RFC-v0.4-002, RFC-v0.4-003, RFC-v0.4-004, RFC-v0.4-005, RFC-v0.5-001, RFC-v0.5-003, RFC-v0.5-004, RFC-v0.6-001, RFC-v0.6-004, RFC-v0.7-001, RFC-v0.7-002, RFC-v0.7-003, RFC-v0.7-004, RFC-v0.7.1-001, RFC-v0.7.1-002, RFC-v0.7.1-003, RFC-v0.7.2-001, RFC-v0.7.2-002, RFC-v0.7.2-003, RFC-v0.7.3-001, RFC-v0.7.3-002, RFC-v0.7.4-001, RFC-v0.7.4-002, RFC-v0.7.5-001, RFC-v0.8-001, RFC-v0.8-002, RFC-v0.8-003, RFC-v0.8-004, RFC-v0.8-005, RFC-v0.9-001, RFC-v0.9-002, RFC-v0.9-003, RFC-v0.9-004, RFC-v0.9-005, RFC-v0.10-001, RFC-v0.10-003, RFC-v0.10-004, RFC-v0.10-006, RFC-v0.11-001, RFC-v0.11-005, RFC-v0.12-001, RFC-v0.12-004, RFC-v0.12-005, RFC-v0.13-001, RFC-v0.13-002, RFC-v0.13-003, RFC-v0.13-004, RFC-v0.13-005, RFC-v0.14-001, RFC-v0.14-003, RFC-v0.14-004, RFC-v0.15-001, RFC-v0.16-007 — in each, a function, a document or a command that it asks for does not exist.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** RFC 000: *"An RFC may not be marked Implemented if its normative text makes a claim the merged code does not satisfy."*
+- **Tree:** every type, function, command, marker line and test that these RFCs introduce was searched in the tracked code. RFCs v0.3 to v0.15 name about 240 marker lines, and 15 of them exist. They name about 280 tests, and 38 of them exist. What was built is mostly a data
+  format and a library with tests on the host. The service that should use it does nothing, or does not exist.
+- **How it came about:** these releases counted an RFC as shipped when its crate compiled and its tests on the host passed. From 0.24 on, a release compares the text with the tree, and since 0.45 an RFC has to show its evidence (RFC-0.45-003). Nobody went back.
+- **Consequence:** whoever reads such an RFC as a description of the system is misled. And the designs could be forgotten: no page and no plan named what was missing. The 117 threats that RFCs v0.3 to v0.9 name to their own functions were left out of the threat model of 0.15 without a word.
+- **Found with it:** E-006 was closed because *"the tags resolve"*. They do not. The catalogue holds no `0x0501` to `0x0503`. The test of RFC-v0.16-007 asks for them and throws the answer away.
+- **Not counted:** a different name for the same thing, and a design that a later RFC replaced.
+- **Closed 2026-12-31**, in the change that files it: the 65 are re-marked, and [Designs That Were Not Built](../docs/src/requirements/designs-not-built.md) says for each design what exists, who asks for it today, and which RFC holds it with its threats. **What was missing is still
+  missing.** The page, the design rules, the status of the requirements and the limitations say so now.
+- **Added 2026-12-31:** a library that exists is not always what its RFC describes. *The libraries that wait*, on the same page, lists eleven differences. Eight of them were seen by running the code.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
 ## E-206 — the audit trail reports refusals that did not happen, and calls real ones a success
 
@@ -12648,7 +12691,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **The other way round:** where a message really is refused, the record says `result: 0`. In every record of the trail 0 means that the operation succeeded. A send or a receive without the right capability leaves no record at all.
 - **Consequence:** the one kind of record that would show somebody trying what they may not do is useless: nearly all of them are noise, and the real ones look like the noise.
 - **To close:** record a cancelled message only when there was one, with its task; write the real error into `result`; and write one for a refused send and a refused receive, or say in row 11 that they are left out.
-- **Status:** **OPEN**, tracked **0.57**.
+- **Status:** **OPEN**, tracked **RFC-0.57-012**.
 
 ## E-207 — the trust report does not hold what makes authority explainable
 
@@ -12683,7 +12726,86 @@ which is history removes the disagreement instead of detecting it, and needs no 
   contradicts the design has passed on every push since 0.6.0, and nobody could see it.
 - **Consequence:** none on a node. But a person who takes the model for the specification, as the ADR asks, would build a store that goes on after damage. The project has also counted these as property tests of the store's recovery, and they are about other code.
 - **To close:** remove the model. Give the shipped recovery a property test in its place: for any log with any damage, the records that are used are exactly those before the first damaged one, no sector is changed, and a disk that holds something may never be formatted.
-- **Status:** **OPEN**, tracked **0.57**.
+- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+
+## E-210 — a flood of messages can hide a critical one, and an accepted decision says that it cannot
+
+- **RFC:** RFC-v0.5-005 — its rate limit and its region for critical messages.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** RFC-v0.5-005, threat T-150, and ADR-v0.5-005 (*Accepted*): a limit for each pair of message kind and sender, and *"Pinned critical entries … always appear in the pinned region."*
+- **Tree:** `ProxyState` in `proxy-text` has both, with tests. No program calls it. `semantic-stream` keeps 8 KiB for each presentation, and drops the newest message when that is full, whatever its severity.
+- **Consequence:** a service with a fault, or one that was taken over, can publish so much that a person never sees a critical message. The console says how many messages were dropped, and not which. For a person who follows the node through a presentation only, nothing says it.
+- **Why it was not seen:** the ADR's own note said that this was not built, since 0.57. The threat model, the limitations and the design rules did not mention it.
+- **What it needs:** the stream itself has to keep room for critical messages, because it drops them before a presentation sees them. The design of 0.5 puts the limit into the presentation, and there it comes too late.
+- **Status:** **ACCEPTED** (architect, 2026-12-31), `unscheduled`: row 67 of the limitations, threat T25, rule PROXY-006.
+
+## E-211 — a manifest cannot name the clock, and may name two rights that do not exist
+
+- **RFC:** RFC-v0.9-002 — its lint, which checks the names of kinds and rights.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** the documentation of `lint_manifest`: *"Every name in `caps` resolves to a `CapKind` variant. Every name in `rights` resolves to a `CapRights` bit constant."*
+- **Tree:** the names are two lists that were typed into `crates/fjell-cap-manifest/src/lib.rs` at 0.9 and never compared with `crates/fjell-cap/src/rights.rs`. Tried with `cargo xtask dev lint`: the kind `Clock` (since 0.42) and the rights `CLOCK_READ`, `LEASE_BIND` and
+  `LEASE_REVOKE_ANY` are refused as unknown. `NET_SEND` and `NET_RECV` pass, and no such right exists.
+- **Consequence:** a service that reads the clock cannot say so. Its author has to leave it out, and then the manifest passes: the tool that should make authority visible asks them to hide it.
+- **Found with it:** a key that is written twice is not refused. The last one counts, so a reader who stops at the first `rights` line reads the wrong rights.
+- **To close:** take the names from `fjell-cap`, with a test that goes through every kind and every right there; and refuse a key that is there twice.
+- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+
+## E-212 — a node asks for a development key, and the command that makes one cannot give it to the node
+
+- **RFC:** RFC-v0.17-001 — the development stage that was built, and its §5, which every stage needs.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** at every start `verifyd` prints *"WARNING unprovisioned dev trust anchor […]; run `cargo xtask provision-dev --allow-tofu-provision`"*. The command says *"the next `cargo xtask build` embeds this anchor"*.
+- **Tree:** the command writes `provision/dev-trust-anchor.key`. The build script of `verifyd` looks for `../../provision/` from its own folder. That was right until the services moved into `crates/services/` (`a5b51672`, 0.21.0). Since then it is `crates/provision/`, which nothing makes. A file that is not there counts as *no key*.
+  So whoever does what the warning says gets the same warning again, for ever.
+- **Why nobody saw it:** the build is right to go on without a key, and says nothing. No test does what a person would do: run the command, build, and look.
+- **Also missing:** §5 asks for a record of each key that is given to a node, and of each attempt that failed (`TRUST.ROOT.PROVISIONED`, `TRUST.ROOT.PROVISION_FAILED`). Neither exists.
+- **Consequence:** no check on a node is weaker for it, because no service reads that key (row 6). But a person is told to do something that has no effect, by a warning about trust.
+- **What a corrected path would do:** the key would be built into `crates/fjell-kernel/prebuilt/fjell-verifyd.bin`, a file that is in the repository, and `.gitignore` does not name the key file. So whoever follows the advice could commit the key, or build a release with it. And the
+  warning would go away although nothing on the node had become safer.
+- **To close:** the command, the step of the build, the key of zeros and the warning are removed. They come back with the check that uses a key, and with a test that the one reaches the other. Until then `verifyd` says that it holds no trusted key. The records of §5 stay with row 6.
+- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+
+## E-213 — whoever asks for audit records with a wrong address is told that there are none
+
+- **RFC:** RFC-039 — its list of what a copy to a program refuses (*unmapped page*, *non-writable page*, *partially valid range*), and the tests `NEG:USER_COPY:UNMAPPED_PAGE_REJECTED` and `NEG:USER_COPY:NON_WRITABLE_REJECTED` that it asks for.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** the kernel refuses an address that a program may not use. The interface has an error for it, `InvalidAddress`.
+- **Tree:** `copy_to_user_bytes` does refuse a page that is not there, that is read-only, or that is not the program's. `sys_audit_drain` (`crates/fjell-kernel/src/trap/syscall.rs`, line 943) throws that answer away, leaves its loop, and returns `Ok` with 0 records. So the kernel never returns `InvalidAddress` to anybody.
+- **How it came about:** the first tests that really ran, in 0.19, found this same answer for a null address and for an address of the kernel. The check of the bare numbers was then put in front of the loop, and both tests passed. The comment there describes the defect in full. The other half of it stayed.
+- **Why nobody saw it:** the two tests that exist are the two that this check covers. The others that RFC 039 asks for were never written.
+- **Consequence:** no memory is touched that should not be. But a reader cannot tell *nothing happened* from *your buffer is wrong*. The records stay in the ring, nobody prints them, and the reader is woken again at once, for ever. And the look at each page, which is all that keeps a program from having the kernel write into the
+  registers of a device, has never been tried by any test.
+- **To close:** the call looks at the part of the buffer that it may write before it takes a record, and the reason for a refusal is its answer. The missing tests are written.
+- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+
+## E-214 — `cap_revoke` says that what was derived is gone, and leaves a part of it usable
+
+- **RFC:** RFC-049 — *Targets the cap subtree rooted at the source*; RFC-v0.7.4-003 — it says that the kernel does not revoke recursively, and that the link to the parent was removed.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** the call removes everything that its caller derived from a capability. `fjell-abi` says so (*Delete all descendants of a capability*), and so did the page on system calls.
+- **Tree:** `CSpace::revoke` (`crates/fjell-cap/src/cspace.rs`, line 374) goes through the slots from the lowest, and empties each whose chain of parents leads to the capability. An emptied slot has no parent any more. So with 5 → 6 → 7, slot 6 is emptied first, the chain of slot 7 is broken, and **7 stays and can be used**. The call
+  answers *Ok*, and the audit trail says that it succeeded. Shown on 2026-12-31 with the two functions, copied word for word into a small program.
+- **A second fault:** the parent is remembered as the number of a slot, without its generation. When that slot is emptied and used again, the link points to a stranger, and the call can remove a capability that was never derived from the one that it names. The comment at the top of the file says that a parent always has the lower number. The
+  caller chooses the number, so this is not so.
+- **How it came about:** the first design had a tree of derived capabilities, to take authority back. The design of M4 chose **leases** instead, and RFC-v0.7.4-003 wrote it down in 0.7.2: *lease revocation is the recursive primitive*. The call, the link and the right `REVOKE` stayed where they were. **E-093** speaks of the link as deleted.
+- **Why nobody saw it:** no program uses the call. All its tests are about the right to make it. The first design asked for a test, `cap_revoke_removes_descendants`, and named *a descendant that survives* as the risk. Nobody wrote it.
+- **Consequence:** none today. No capability leaves the table of its holder, so nobody else keeps anything. But a program that gives up authority in this way keeps a part of it, and is told that it does not.
+- **To close:** the call goes, and so do the link and the right. What ends authority is the lease.
+- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+
+## E-215 — the archive of a release holds what lies in the folder, and not what the tag names
+
+- **RFC:** RFC-v0.15-003 — step 1, *working copy is at the tagged commit; tree is clean*, and step 12, *publish release tarball + signatures*.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation. The audit of the implementation team had the question (round 2, sources, part S5, entry 49).
+- **Claim:** the archive is made *from the tag, and from nothing else* ([release checklist](../docs/src/releasing/release-checklist.md), step 5). And no secret stands in it (decision SEC-06 of 0.21.2, rule KEY-015).
+- **Tree:** `package-release` gives the whole folder to `tar`, with a list of eight things to leave out. The page has two checks before it: the commit is the one of the tag, and `git status` is empty. **`git status` does not name the files that git ignores, and `tar` packs them.**
+- **Shown on 2026-12-31**, by listing what the same `tar` would pack in the architect's folder, and comparing it with `git ls-files`: 469 ignored files, among them a built copy of the book, the inputs that the fuzzer had made, and the private settings of a tool on that machine (`.claude/settings.local.json`).
+  In the other direction, 139 files that belong to the tag are left out.
+- **How it came about:** a list of what must stay out has to know everything private that a folder can ever hold. In 0.38 somebody noticed that the archive held `.git-exclude/`, with the private papers of the project, and the list grew by one. The next such file was not noticed.
+- **Consequence:** none so far. No release has an archive attached: that step belongs to 1.0.0. There it would be signed, and published.
+- **To close:** the archive is made from the commit, by git. Then there is no list, and what is not in the commit cannot be in the archive.
+- **Status:** **OPEN**, tracked **RFC-0.57-012**.
 
 ## Summary
 
@@ -12780,7 +12902,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
 | E-090 `RFC-v0.7.4-003` (Implemented) specified a `LEASE_BIND` right at `1 << 25`, a lease-scope check and an audit code for `sys_cap_bind_lease`; none of the three exists, and `1 << 25` is unallocated. RFC-0.38-002 therefore gated the syscall on `LEASE_CREATE`, as its doc comment and RFC 049 name — so it fails closed, but the right that gates creating a lease also gates binding one, and with no scope check a `LeaseAdmin` holder may bind any capability it owns to any `Active` lease. Third instance of an RFC marked Implemented with an unbuilt named deliverable (E-023, E-028). **Narrowed 2026-10-22 to the rebind half**; the first-bind half is E-091 | RFC-0.38-004 | CLOSED |
 | E-091 nothing limits *which* lease a holder may bind to: `RFC-v0.7.4-003` (Implemented) specified a `LEASE_BIND` right at `1 << 25`, a lease-scope check and audit code `0x0604`, and none exists. Split from E-090 when RFC-0.38-004 took that entry's rebind half; RFC-0.38-004 makes a binding immutable but does not constrain the first bind, so a `LeaseAdmin` + `LEASE_CREATE` holder may still bind an unbound capability to any `Active` lease, including one it does not own. **CLOSED 2026-11-10 by RFC-0.42-001.** `CapRights::LEASE_BIND = 1 << 30` exists and is granted explicitly at exactly the three `LeaseAdmin` sites, with **neither aggregate carrying it** — `ALL_NON_META` and `ALL_DEFINED` both stop below bit 30, so a blanket grant does not confer the new authority. `sys_cap_bind_lease` now requires `LEASE_CREATE` **and** `LEASE_BIND` on the **same** capability and refuses a lease whose recorded owner is not the caller. **The done RFC's own clause was the hole, not the fix:** it refused only when the caller was neither owner *nor* a `LeaseAdmin` with scope over the lease, and every `LeaseAdmin` here is `ObjectScope::Any`, so implementing it faithfully would have permitted everything; the implemented rule is *a task binds only a lease it created*, and `rfcs/done/RFC-v0.7.4-003` is annotated with both deviations. Audit `0x0604` is a **published** `AuditKind::LeaseBindRejected` rather than a kernel-private code that the decoder would render as `Internal` — which is E-092, closed by RFC-0.40-002. **Verified on a real boot:** `{"kind":"lease.bind_rejected","arg0":4,"arg1":10,"result":-3,...}` (`-3` is `PermissionDenied`), asserted by a new `expect_echoed` line in `audit.toml`, with both `NEG:IPC:*` revoke markers still emitted after the two test protocols were reversed; and with a **failure-case control** — removing the owner check turned the `audit` tier FAIL. *(E-093 left this line by Amendment 2.)* | RFC-0.42-001 | CLOSED |
 | E-092 the kernel appends `AuditKindInternal::LeaseRevoked = 40` on every lease revocation while the published decoder has `LeaseRevoked = 16` and `_ => Internal` with no arm for 40 — so every revocation record reads as `Internal` and the ABI's own `LeaseRevoked` is unreachable, nothing emitting 16. `CapDenied = 41` has no emitter and no decoder arm. Unlike the `CapMint`-for-a-bind mislabel beside which it was found, fixing this needs no ABI addition | RFC-0.40-002 | CLOSED |
-| E-093 `RFC-v0.7.4-003` removed kernel-local recursive revocation (`parent = None`) on the stated premise that "every meaningful cap MUST have a lease"; nothing enforces it and bootstrap capabilities carry `lease: None`, which a copy inherits. So a capability that was never lease-bound has no recursive revocation at all. Distinct from E-090 (a binding could be replaced) and E-091 (which lease a bind may target): this is the mechanism's coverage. **Correction, architect 2026-11-09, from 0.42-001's investigation: this entry said the capability has "neither parent links, which were deleted, nor a lease", and the first half is wrong.** `Capability::derive()` (`fjell-cap/src/slot.rs:65`) sets **`parent: Some(self_slot)`** and inherits `lease: self.lease`, so the derivation tree *does* form; `cspace.rs:208-210` clears `parent` **on copy only**, deliberately. **Second correction, 2026-11-10, and it supersedes the first: "unanchored roots" was also not the defect.** RFC-0.42-001 Amendment 1 ruled that the anchor belonged at *propagation*; the implementer then measured and **there is no propagation**. `cap_present` is constructed `false` at all four of its construction sites, so **a message never carries a capability**, and every `cspace_mut` in `cap/syscall.rs` targets the caller's own CSpace except `sys_cap_install`'s, **which has no dispatch arm**. No live path puts a capability into another task's CSpace, so "the copy that outlives the copier" does not exist — a copy lives in its copier's CSpace and dies with it. **The true gap is the absence of *external* revocation:** an unbound kernel grant can be removed from a task only by killing the task or by the holder dropping it, and nothing can say *"revoke authority X from task T"* without ending T. That is smaller and more precise than "recursive revocation covers nothing", and its remedy is a **mechanism that does not exist** — a revoke-by-slot syscall for a privileged holder, or kernel-minted per-task leases once **E-110**'s slot recycling lands. **Removed from 0.42-001 by Amendment 2** rather than pretend-fixed there: that line is E-091 only. *Three framings of this entry have now been wrong — "parent links deleted", then "unanchored roots", then "propagation" — each time because the architect reasoned from this register and from `cspace.rs`'s doc comment instead of measuring the code, and each time the implementer's measurement settled it.* **Unscheduled** | unscheduled | CLOSED |
+| E-093 `RFC-v0.7.4-003` removed kernel-local recursive revocation (`parent = None`) on the stated premise that "every meaningful cap MUST have a lease"; nothing enforces it and bootstrap capabilities carry `lease: None`, which a copy inherits. So a capability that was never lease-bound has no recursive revocation at all. Distinct from E-090 (a binding could be replaced) and E-091 (which lease a bind may target): this is the mechanism's coverage. **Correction, architect 2026-11-09, from 0.42-001's investigation: this entry said the capability has "neither parent links, which were deleted, nor a lease", and the first half is wrong.** `Capability::derive()` (`fjell-cap/src/slot.rs:65`) sets **`parent: Some(self_slot)`** and inherits `lease: self.lease`, so the derivation tree *does* form; `cspace.rs:208-210` clears `parent` **on copy only**, deliberately. **Second correction, 2026-11-10, and it supersedes the first: "unanchored roots" was also not the defect.** RFC-0.42-001 Amendment 1 ruled that the anchor belonged at *propagation*; the implementer then measured and **there is no propagation**. `cap_present` is constructed `false` at all four of its construction sites, so **a message never carries a capability**, and every `cspace_mut` in `cap/syscall.rs` targets the caller's own CSpace except `sys_cap_install`'s, **which has no dispatch arm**. No live path puts a capability into another task's CSpace, so "the copy that outlives the copier" does not exist — a copy lives in its copier's CSpace and dies with it. **The true gap is the absence of *external* revocation:** an unbound kernel grant can be removed from a task only by killing the task or by the holder dropping it, and nothing can say *"revoke authority X from task T"* without ending T. That is smaller and more precise than "recursive revocation covers nothing", and its remedy is a **mechanism that does not exist** — a revoke-by-slot syscall for a privileged holder, or kernel-minted per-task leases once **E-110**'s slot recycling lands. **Removed from 0.42-001 by Amendment 2** rather than pretend-fixed there: that line is E-091 only. *Three framings of this entry have now been wrong — "parent links deleted", then "unanchored roots", then "propagation" — each time because the architect reasoned from this register and from `cspace.rs`'s doc comment instead of measuring the code, and each time the implementer's measurement settled it.* **Unscheduled** | RFC-0.48-001 | CLOSED |
 | E-094 `attestd`'s signed record is built by `AttestationRecordV2::dev` from constants — `kernel_digest` `0x11`, release/rootfs/policy `0x22`/`0x33`/`0x44`, `chain_digest` `0x55`, `head_seq: 1` — and asserts `release_verified`/`rootfs_verified`/`policy_verified: **true**` with nothing verifying; `sign_v2` takes the sequence number as `_meas_seq` and never reads it, and `attestd` holds no endpoint to `measuredd`. So repairing the measurement chain cannot change what any attestation record says, and E-086's "compounds through the whole attestation path" is wrong in its middle link — both corrected | RFC-0.40-001 | CLOSED |
 | E-095 three of the measurement chain's four recorded events still record the literal `0xAB` — release, rootfs and policy "verified" — because nothing in the tree verifies a release, a rootfs or a policy bundle; RFC-0.38-001 made the fourth real. Split from E-086 at its closure by the E-074-from-E-072 test, a residual with its own remedy rather than a statement of the closing line's scope. Distinct from E-094, which asserts those same three verifications succeeded | RFC-0.57-007 | CLOSED |
 | E-096 the measurement chain's `source` — "which service produced the event" — is decoded from the caller's own word by `measuredd`'s `APPEND_EVENT`, while the kernel-attested sender is received and discarded ("unused here"). Three events per boot declare `MeasurementSource::Verifyd` although `init` sends them and never consults `verifyd`. RFC-0.38-001 fixed the classification inside `measuredd` for `APPEND_IMAGE_SET` — "so a caller cannot relabel it" — and left `APPEND_EVENT` trusting the caller. Also: `APPEND_EVENT` carries 16 of a digest's 32 bytes, E-085's defect on the append side, a dependency for E-095 | RFC-0.39-001 | CLOSED |
@@ -12797,7 +12919,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
 | E-107 two clean builds of `fjell-kernel` produced **different binaries** — `repro-check` reported `build1=18a2785f` / `build2=f856200d`, each build preceded by `cargo clean --release --target`, so not an incremental artefact. **1 failure in 18 runs** on one tree; the other 17 reported 34 artefacts identical. Contradicts `reproducibility.md`'s claim that all release artefacts are bit-for-bit reproducible. One hypothesis tested and **refuted** (a service source edit does not trigger it; probed with a no-op comment, then restored `cmp`-identically). **Cause class established 2026-11-04** from a retained capture: the two outputs are **stable across sessions**, carry **1211 symbols each**, and differ **only** in compiler-internal numbering — jump tables, `.L_MergedGlobals`, `.Lswitch.table`, and LLVM's trailing disambiguation suffixes; strip those and **all 174 source-level symbols are identical**. The architect's own "this host's I/O stalls (E-104) corrupted a read" is **withdrawn**: a corrupted read cannot yield a valid ELF with an identical symbol set. **Not an E-104 symptom** — it is nondeterministic LLVM codegen/LTO ordering. **The rate is per build:** from 2 failures in 48 runs, P(fail) = 2p(1−p) gives **p ≈ 2.1% per build**, so P(zero minority) is 94% at 3 builds, 58% at 25 and 4.0% at 150 — which explains a clean 25-run control without any change in host state and voids both earlier soak sizings, the architect's included. Measured: default+`JOBS=1` gives the majority digest 3 of 3; **`codegen-units = 1` gives a third output, `229decee…`, 3,912 bytes smaller (−1.15%)**. **Confirmed sufficient 2026-11-04:** interleaved 150-build arms gave the unpinned control a minority output **11 times in 150 (7.3%, superseding the 2.1% estimate)** and the pinned arm **one digest in 150** — ~10⁻⁵ by luck; +17% build time, kernel 3,912 B smaller. The two unpinned outputs are **not path-dependent** (20/20 in the main tree matched the worktree's dominant): `18a2785f…` is the **serial** answer and surfaces as the ~7% minority under parallelism. **Second limb:** `repro-check` hashes the built kernel plus the **committed** prebuilt directory, which `xtask build` never rewrites, so `PASS (34 artefacts identical)` is **one real comparison and 33 tautologies** — 8 clean `build-services` runs gave one 33-artefact set, byte-identical to the committed files, so the services look reproducible, but the gate never tested them. **Ruled 2026-11-04: pin `codegen-units` on first principles** — `reproducibility.md` claims bit-for-bit reproducibility and Cargo's default of 16 guarantees none, so **the claim never had grounds**; the 150-build interleaved soak tests sufficiency, not permission, and may yet show the race is in fat-LTO merge order rather than unit count. Stays **OPEN**; pinning moves **20 of 34 artefacts** — the kernel and **19 of 33 prebuilts**, 14 unchanged (the "all 34" figure was the architect's error, stated three times) — and needs a full `test-all`. **Self-review 2026-11-04 widened the remedy:** the claim's stated preconditions omit the Cargo profile, so pinning alone leaves `reproducibility.md` false as written, and an unexplained pin is one deletion from reverting; the knob lands with the precondition stated and a load-bearing comment. Verified since: the pinned kernel is **jobs-independent** (`JOBS=1` and `=32` agree) and the services are reproducible under the knob. A companion gate-coverage claim was filed as **E-108** and **withdrawn the same day** — the gate does compare all 34, and across ~50 runs **only the kernel ever differed**, which is stronger evidence for this entry than anything hand-run. **CLOSED 2026-11-04:** `codegen-units = 1` pinned with a load-bearing comment at the knob, and `reproducibility.md` now names the committed `[profile.release]` as an input and says why. Every prediction held — 19 prebuilts moved, 14 identical, kernel 336,288 B / `229decee…`, baseline `19 19` — with `repro-check` 16 of 16 (implementer) plus 5 of 5 (architect) and a full `test-all` green. No limitations row owed: this closure fixes the defect, and the one thing a reader needs — the profile is an input — is a precondition carried by the claim and the knob | 0.41 | CLOSED |
 | E-108 **WITHDRAWN, filed and withdrawn 2026-11-04, both by the architect** — kept so the correction can be found from it. It claimed `repro-check`'s two-build comparison covers one artefact because `cargo xtask build` never rewrites the committed `prebuilt/*.bin`. **It does:** `build_all()` (`qemu.rs:131`) calls `build_services()` first, which rebuilds all 33 service ELFs and rewrites every `.bin`, and `run_build` invokes exactly that command — so **all 34 comparisons are real**. Settled by deliberately corrupting `fjell-auditd.bin` and watching `cargo xtask build` restore it byte-identically. The premise was read out of `DEFAULT_TARGETS` and the dispatch arm and never tested, against the architect's own rule that a text match is a hypothesis. **What is true strengthens E-107:** ~50 two-build runs have been comparing all 33 services all along and **only the kernel ever differed**, which fits the kernel being the only artefact linked with fat LTO across crates | 0.41 | CLOSED |
 | E-109 `local-development.md` called **Verus "optional"** and left it out of the Prerequisites table, while **Gate 10 is release-required** — `verus_check` blocks on anything but a real prover PASS, conformance-only included, and `release-rehearsal` exits non-zero without it. The same page's Verus "quick reference" was a verbatim copy of the recipe **retired on 2026-07-30** (`release/0.2026.05.24.ecee80a`, rustup `1.95.0`), so following it installed a prover Gate 10 **rejects on a version mismatch**; and two files restated Fjell's Rust channel as `1.91` against `rust-toolchain.toml`'s **1.98.1**. **It cost real time:** the 0.41.0 cut's machine was provisioned from that table, Verus skipped as optional, and the cut stopped at Gate 10 — the second mid-cut pause for a missing tool. Fixed structurally: the recipe is **cited, not copied**, the table lists `verus` as required to cut a release and points at `TOOLCHAIN.lock` instead of naming a version. Recorded alongside: AUR's `verus-bin` has **overshot the pin** (`0.2026.11.02.8bf68ee` on 2026-11-09), so the package route no longer yields the pinned prover and `verus-check` fails closed, as it should | 0.41 | CLOSED |
-| E-110 **a boot can create at most 32 leases, ever.** `MAX_LEASES = 32` and **slots are never recycled** (`lease/mod.rs:48`), so the figure is a whole-boot lifetime budget, not a concurrency limit; `create()` fails closed with `NoMemory` and nothing can recover, because nothing returns a slot. Measured: ids **0–8** already consumed in a normal boot, varying by profile, against task slots up to 21, 35 service images and `MAX_TASKS = 40`. **RFC-0.42-001 refused per-task revocation anchoring on this arithmetic** — ~20–40 slots on top of ~9, against 32 never returned, exhausting *by profile* and so failing intermittently; the architect's scope figure of "32 → 40+" was wrong for the same reason. **Also a false pointer, now made true by this entry:** `lease/mod.rs:54` deferred the question to "the lifetime question the register tracks" and the register did not track it. Remedy deferred: recyclable slots, which the `LeaseId` generation encoding already anticipates — a lifetime design with a revocation-safety question inside it, not to be taken under a milestone that needs it | unscheduled | CLOSED |
+| E-110 **a boot can create at most 32 leases, ever.** `MAX_LEASES = 32` and **slots are never recycled** (`lease/mod.rs:48`), so the figure is a whole-boot lifetime budget, not a concurrency limit; `create()` fails closed with `NoMemory` and nothing can recover, because nothing returns a slot. Measured: ids **0–8** already consumed in a normal boot, varying by profile, against task slots up to 21, 35 service images and `MAX_TASKS = 40`. **RFC-0.42-001 refused per-task revocation anchoring on this arithmetic** — ~20–40 slots on top of ~9, against 32 never returned, exhausting *by profile* and so failing intermittently; the architect's scope figure of "32 → 40+" was wrong for the same reason. **Also a false pointer, now made true by this entry:** `lease/mod.rs:54` deferred the question to "the lifetime question the register tracks" and the register did not track it. Remedy deferred: recyclable slots, which the `LeaseId` generation encoding already anticipates — a lifetime design with a revocation-safety question inside it, not to be taken under a milestone that needs it | RFC-0.46-001 | CLOSED |
 | E-111 **seven of eleven `NEG:HARNESS:*` failure markers were invisible to the release gate.** `qemu_run.rs` holds a hard-coded, opt-in forbidden list whose own comment says a marker *"has no effect on this gate until it is added"*; `fjell-neg-test` emits eleven and four were listed, so the gate read a harness failure and passed. Found from an implementer's disclosure that an `audit` boot printed `SETUP_FAILED` while the profile reported PASS. **Worst case was a false safety claim:** `reboot.toml:36` stated `REBOOT_RETURNED` is "a forbidden harness marker" and that "the run fails closed", and it was not on the list. All seven added after checking each at its emitting site; none appears in any retained log, so no tier turns red — which is why it could persist. A per-profile `forbidden_markers` field was refused: prose drifting from a hard-coded list is the hazard, and another field would multiply the places that can drift | 0.42 | CLOSED |
 | E-112 **`TOOLCHAIN.lock` pins the SMT solver and nothing checks it.** The lock has a `[z3]` section under a header calling the file a reproducibility pin, and `verus_check.rs:85`'s own comment says it will *"print detected Verus/z3 versions and compare against the pinned TOOLCHAIN.lock release"* — it detects and compares **only the Verus release**, never z3, and does not print it. Found doing 0.42-004's upgrade, which is what exposed it: **z3 moved 4.12.5 → 4.16.0 and no gate noticed.** It matters more than the prover version does, because z3 is what discharges the obligations and a solver change is the likeliest cause of a proof ceasing to verify. It hid no regression this time — all 20 obligations re-verified under 4.16.0 — which was luck, not process: had one failed, the cause would have been ambiguous between two simultaneous changes. Remedy (detect and compare z3, failing closed; fix the comment either way) **deliberately not bundled into the upgrade commit**, since the pin is supposed to move only behind a recorded re-run and the instrument validating it must not land in the same change | RFC-0.43-001 | CLOSED |
 | E-113 **every GitHub action but `checkout` targeted the removed Node 20 runtime, and `upload-artifact` was pinned at two majors in one file.** Seven stale pins across four actions — `upload-artifact@v4` at four sites, plus `configure-pages@v5`, `upload-pages-artifact@v4`, `deploy-pages@v4` — where the 0.42 scope note had recorded **one** site and called the item cheap. The sharper half is self-contradiction, not staleness: the three fuzz-job uploads already used `@v7` with the *identical* input shape, so one file pinned one action at two majors with nothing saying which was intended. Evidence is the runner's own `##[warning]Node.js 20 is deprecated … forced to run on Node.js 24` in both jobs, naming a **transitive** instance too — `upload-pages-artifact@v4`'s internal SHA-pinned `upload-artifact@v4`, which `@v5`'s own changelog line (*"Update upload-artifact action to version 7"*) removes with the same bump. **Nothing was broken** — all four were forced onto Node 24 and the jobs passed — but **Node 20's removal date, 2026-09-23, is already past**, so the forcing is the post-removal fallback with no runway left, and v4 under Node 24 also emits `url.parse()`'s deprecation, whose text notes CVEs are not issued for it. **Noticed once before with nowhere to live:** RFC-0.32-001's handoff asked to *"confirm v4 is current rather than assume the mismatch is deliberate"* and nothing closed it, because a handoff is not an instrument. Target majors' release bodies read rather than assumed (no breaking change or required pairing in the Pages trio; `v7` only *adds* an optional `archive` input), and each major tag checked to exist and point at its newest patch. Closed by **absence with a control**: the warning is gone from both jobs, read from the run. **The cause is not fixed — nothing watches action currency:** no `dependabot.yml`, and currency cannot be a subcheck without network, which the release cycle rules out by design; a local *contradiction* subcheck and a criterion-10-shaped currency criterion are proposed to the owner | 0.42 | CLOSED |
@@ -12809,48 +12931,9 @@ which is history removes the disagreement instead of detecting it, and needs no 
 | E-119 **`verus-setup.md` carried its own copy of the pinned versions, two upgrades stale.** A section headed *"### Pinned version"*, in the document a contributor installs Verus from, naming `release/0.2026.05.24.ecee80a` (two pins behind), `1.95.0 … (separate from Fjell's 1.91)` — the same wrong channel figure `TOOLCHAIN.lock`'s own comment was corrected for, in a second document — and `z3: 4.12.5` against 4.16.0. **This is E-109's defect in a page E-109 never reached:** that erratum's fix was structural, the page ceasing to carry a copy because the figures live in `TOOLCHAIN.md`, and it names `local-development.md`; nobody asked whether a second page had the same copy. **Amendment 1 made it bite harder**, which is why it surfaced there: R8 makes both pins block in every mode, so a contributor installing the version this page named now gets a hard refusal rather than a warning and a run. **No gate's scope reached it** — `toolchain-declarations` checks the Fjell channel, not a prover release, and `version-currency` reads `README.md` against the workspace version. The implementer flagged it as historical and left it, correctly leaving the page to the architect; that judgement was overturned, because a block under that heading is what a reader installs from. Closed by E-109's own remedy applied here: the block is replaced by a pointer to `TOOLCHAIN.lock` and `TOOLCHAIN.md`, naming both errata so the next person reads why there is no copy | 0.43 | CLOSED |
 | E-120 **`attestd`'s export replies "done" having sent nothing, and its chunk constant is used nowhere at all.** `fjell_service_api::attestd` declares `EXPORT` (0x316), `EXPORT_CHUNK` (0x317) and `EXPORT_DONE` (0x318) under *"Export attestation record (PlainText projection)"*; the handler is one line, `proto::EXPORT => { reply(proto::EXPORT_DONE); }`. **`EXPORT` has two occurrences tree-wide** — its declaration and that arm, so no caller ever existed — and **`EXPORT_CHUNK` has one: its declaration**, used by nothing, not even the handler that would send the chunks it exists for. **Strictly worse than E-087's `measuredd` instance**, which at least replies one chunk carrying a sequence number. Same defect: a declared export reporting success having transferred nothing, so a caller cannot distinguish *"exported, nothing to send"* from *"not implemented"*. **Found scoping 0.44 by reading E-087 on the merits for the first time** and noticing a second `EXPORT_CHUNK`/`EXPORT_DONE` pair in the shared API — the axis-blindness of **E-117** (one directory searched) and **E-119** (one page of two): a correct finding scoped to the instance that produced it. Two instances of one class now stand in the register and **neither was found by an instrument**; both were found by a person reading a handler. Closing needs E-087's plan applied to both together — the export works as `storaged`'s `WRITE_BEGIN`/`WRITE_CHUNK`/`WRITE_COMMIT` does, or the constants and the arm go the way `AUDIT_QUERY` went in RFC-0.35-002, with the decision recorded. No live result depends on it, because nothing calls it | RFC-0.44-001 | CLOSED |
 | E-121 **`attestd`'s whole request surface is unreachable: it receives on an endpoint no image can address.** The *"Local attestation service"* serves `GENERATE`, `VERIFY_LATEST` and `EXPORT`, and `spawn.rs` gives it `Some(3)` to receive on — but **no `install_raw` anywhere has `object_id: 3`**, so nothing can send it any of them. Every endpoint install was enumerated; object 3 appears nowhere as a destination, and **`ATTESTD_EP_OBJECT` does not exist as a named constant** unlike measuredd's, bootctl's, verifyd's, netd's and configd's. **The contrast shows the shape is not inherent:** `measuredd` has a named constant and two holders (`diagnosticsd` and `attestd`, both slot 4). **What is real:** attestd constructs a record at boot and reports its availability flags (`measurement=1`, the rest 0 — E-095); its `GENERATE` arm's *"record generated (v2)"* line has never been printed, because the arm never runs. **No instrument catches it:** `capability-topology` asks *"does this service get what it says it needs?"*, never *"can anyone reach this service?"* — an endpoint with a receiver and no sender satisfies every check. It is **E-068/E-069's declared-but-not-serving shape inverted**, and the same defect **RFC-0.35-002 deleted code for in this very file**, removing `push_attestation` because it *"had no caller anywhere in the tree"* and addressed a peer *"through a capability nobody installs"* — deleted, not stubbed, on the reasoning that bolting a path onto an existing comment retrofits a design to a sentence. Closing needs a decision: one named endpoint constant plus one install for a named caller, or the three tags go as `push_attestation` did, leaving the boot-time record that works. **E-087 and E-120 fold into this**, because an export for an unreachable service cannot be judged alone | RFC-0.44-001 | CLOSED |
-| E-122 **the v0.4 network plane is three non-functional images, one published as working, and no test environment has ever presented a NIC.** `driver-virtio-net` is a 44-line stub (E-118); `netd` prints `session table initialised` and exits before its event loop; `secure-transportd` prints `ready` then **`handshake failed`** on every boot **because its release-build handshake returns `Err(HandshakeFailed)` unconditionally** (*"for now fails closed"*, deferring to RFC-v0.7.3-001 — which is itself marked **`Implemented (v0.7.2)`**), not because of the undelivered session capability, which this entry first said and which was corrected 2026-11-15; the plan's step 1 also reads a **`sys_net_recv` that exists nowhere** — and is published in `services.md` as an *"Authenticated control-plane channel"* **without** being listed among the stubs, the same overclaim `driver-virtio-net`'s row carried until RFC-0.43-003, in the row directly below it. **The foundation is the finding:** the harness's QEMU argv carries only `-device virtio-blk-device`, **no `-netdev` and no `virtio-net-device`**, and every profile's `extra_args` is `[]`. So **E-118's fiction was doubly fictional** — even had the driver mapped MMIO, nothing was at the virtio-mmio range — `netd`'s early exit and the failed handshake are consistent rather than independent defects, and `src/core/`'s 1,293 lines have **never executed against a device**. **No instrument reaches it:** nothing compares a `services.md` capability row against what its image does, nothing checks that a declared driver has a device, and the plane appears in no limitations row and no readiness row, so the project has never published that it has no working network. The owner has ruled the plane **in view**; closing needs a NIC in the test environment **first**, then who drives it (storage answers this the other way — `storaged` drives its device and `driver-virtio-blk` is a stub), then E-118's authority list, then `netd`'s loop and the `SxtSession` delivery E-121 records as not live. The documentation half is corrected here | unscheduled | ACCEPTED |
+| E-122 **the v0.4 network plane is three non-functional images, one published as working, and no test environment has ever presented a NIC.** `driver-virtio-net` is a 44-line stub (E-118); `netd` prints `session table initialised` and exits before its event loop; `secure-transportd` prints `ready` then **`handshake failed`** on every boot **because its release-build handshake returns `Err(HandshakeFailed)` unconditionally** (*"for now fails closed"*, deferring to RFC-v0.7.3-001 — which is itself marked **`Implemented (v0.7.2)`**), not because of the undelivered session capability, which this entry first said and which was corrected 2026-11-15; the plan's step 1 also reads a **`sys_net_recv` that exists nowhere** — and is published in `services.md` as an *"Authenticated control-plane channel"* **without** being listed among the stubs, the same overclaim `driver-virtio-net`'s row carried until RFC-0.43-003, in the row directly below it. **The foundation is the finding:** the harness's QEMU argv carries only `-device virtio-blk-device`, **no `-netdev` and no `virtio-net-device`**, and every profile's `extra_args` is `[]`. So **E-118's fiction was doubly fictional** — even had the driver mapped MMIO, nothing was at the virtio-mmio range — `netd`'s early exit and the failed handshake are consistent rather than independent defects, and `src/core/`'s 1,293 lines have **never executed against a device**. **No instrument reaches it:** nothing compares a `services.md` capability row against what its image does, nothing checks that a declared driver has a device, and the plane appears in no limitations row and no readiness row, so the project has never published that it has no working network. The owner has ruled the plane **in view**; closing needs a NIC in the test environment **first**, then who drives it (storage answers this the other way — `storaged` drives its device and `driver-virtio-blk` is a stub), then E-118's authority list, then `netd`'s loop and the `SxtSession` delivery E-121 records as not live. The documentation half is corrected here. **Today (0.57):** the `net` test profile has a network device since 0.45.0, and `driver-virtio-net` finds it. No packet moves, `netd` does nothing and says so, and `secure-transportd` has no handshake | unscheduled | ACCEPTED |
 | E-123 **RFC 056 is marked `Implemented`, the kernel rejects the primitive it specifies, and the broker that would call it cites a requirement that does not exist.** RFC 056 specifies `sys_cap_install` as a new kernel primitive held by cap-broker alone; **`CapInstall` has no dispatch arm** (`syscall-surface`: 36 declared / 32 dispatched / 4 undispatched — `CapInstall`, `DmaShare`, `MmioUnmap`, `TaskKill`), so the primitive in the RFC's title has never executed and every call fails closed with `UnknownSyscall`. Beside it, `cap-broker/src/main.rs:587-588` cites **`BROKER-004`, a requirement defined nowhere in the live tree**, and "implements" it with a discarded `let _lease_id: u16 = 0` — **E-027's class** with no document to correct — while `main.rs:594-599`'s `_ => CapKind::Endpoint` would grant an Endpoint for any unrecognised `ResourceClass`, `SxtSession = 9` included, **fail-open**, unreachable only because the install is rejected. **E-011** and **E-118** record the missing dispatch arm; **neither records the RFC's `Implemented` status, `BROKER-004`, or the fallback**. **The structural half:** `rfc-status-folder` compares status against **folder**, its documented job, so RFC 056 passes correctly across 229 RFCs — **nothing compares an RFC's claim to implement against whether its mechanism runs**. The consumer is named and waived at every rehearsal (`SECURE_TRANSPORTD` slot 0, *"not live yet"*), which is the evidence; **it is not the reason `secure-transportd` fails its handshake** — that is an unconditional `Err` in the release stub, a claim corrected here 2026-11-15 — so this closes by **implementing, not deleting** on the waiver's evidence alone, which is E-121's lesson | 0.45 | CLOSED |
 | E-066 a fleet roster's digest was built in a 512-byte buffer by a writer that truncates silently, so it covered only the first eight of up to 64 members: rosters differing only in the ninth had the same digest | 0.33 | CLOSED |
-E-018 was filed during RFC-0.25-001 (ACCEPTED, after the 0.24.0 cut) and
-closed by RFC-0.26-001; E-019 was filed during RFC-0.26-001 itself, as the
-newly-surfaced collateral its own investigation document names. At the
-0.24.0 cut (2026-08-03): **0 OPEN, 9 CLOSED, 8
-ACCEPTED.** E-014,
-E-015 and E-016 were filed together as the instrument audit's
-disposition — grouped by root cause rather than one per finding, so the register
-records four families instead of thirty-three individually-true rows. Each names
-its member findings explicitly; `docs/src/assurance/instrument-audit.md` remains
-the authoritative row-level record and
-`docs/src/assurance/instrument-audit-closeout.md` the disposition. All three are
-**ACCEPTED, not OPEN**, on the same grounds as E-004/E-011/E-012/E-013:
-scheduled deferral to a named future line is a deliberate decision, not live
-unresolved drift. Seven of the audit's findings were repaired in RFC-0.24-002
-and are therefore not filed here; one more (Gate 4's ABI identity collapse) is
-in flight under RFC-0.24-003 and blocks the 0.24 cut, so it is not filed either.
-
-**E-017 was filed at the cut itself**, and is the one that qualifies the rest:
-RFC-0.24-001 requires every instrument claimed `sound` to carry a committed
-demonstration of it failing, and two rows were found violating that — one on
-each side of the review boundary. Both were repaired, but the re-derivation of
-the remaining `sound` rows is incomplete, and the first one re-derived (Gate 4)
-fell immediately. It is why RFC-0.24-001 ships `Implemented-with-Errata` and
-why the audit's 22 `sound` verdicts are recorded as provisional.
-
-At v0.23 update: 0 OPEN, 9 CLOSED, 4 ACCEPTED. The ACCEPTED items
-(hardware boot, `cap_install` rights validation) are reflected in the v1.0
-scope statement / RFC-v0.21.3-001; both are disclosed limitations, not
-silent drift. E-012 is a v1.0-checklist-specific finding recorded per
-RFC-v0.22-001 §Scope item 5. **Classified ACCEPTED, not OPEN** (architect,
-2026-07-31): this register defines OPEN as live, unresolved drift and ACCEPTED
-as a documented, deliberate limitation. Not investigating E-012 was a deliberate
-owner decision (2026-07-30, cutting the v1.0 checklist audit from v0.22 scope
-because v1.0 is not in view), which is ACCEPTED semantics — the same grounds on
-which E-004 is ACCEPTED. To be revisited when v1.0 preparation actually begins.
-E-013 is recorded per RFC-v0.23-002, found while authoring that RFC's required
-unit tests. **Classified ACCEPTED, not OPEN** (architect, 2026-08-01): deferring
-the fix to a dedicated RFC after the `0.23.0` cut is a deliberate decision, not
-live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-125 **`mmio-audit`'s site count was never a property of this project** — it reported `total MMIO sites` as a repository figure, and release records carried it as one (`448` at 0.44.0, `449` during 0.45). Measured three ways at the 0.45.0 cut: **490** with a scratch clone present, **449** with it moved out, **41** in a pristine clone — `490 − 449 = 41`, one pristine copy's worth, so the project has **41** sites and the recorded figure was ~408 sites of scratch checkouts under `.git-exclude/`. **The verdict was never affected** (`missing annotation: 0` throughout, because those copies are annotated); the **count** was a function of the developer's machine. Cause: a walk skipping three literal names, none of them `.git-exclude`. **E-025 recorded this defect in two sibling tools, named the family in its own words, fixed the two it had enumerated and CLOSED — `mmio-audit` was a fourth, never enumerated, and survived ~17 milestones inside a release gate.** Fixed at `06398b7` by deriving scope from `git ls-files`, verified both directions; **stays ACCEPTED because the family is still ungated** — closing on the instance is the error this entry records against E-025. The historical figures cannot be corrected in place, and this entry is what makes them findable | 0.46 | CLOSED |
 | E-126 **the 0.46 line recorded a missing capability funnel; it has existed since v0.2.0 and the real defect is that it is not sole** — four documents (`releases/0.46.0.md:278`, `CHANGELOG.md:70`, `RFC-0.46-002:174`, its handoff `:45`), all written by the architect, record `DELEGATE_ONLY`'s prerequisite as *"one funnel for capability checks and there is none"*. `fjell-cap/src/enforcement.rs:56` has defined `require_cap` since v0.2.0 (RFC 031/032), and its module doc calls it *"the sole production authority-checking path"*. The parenthetical counted the funnel's **call sites** and reported them as its absence. The real defect is worse and the opposite shape: **three authority paths and three check orders** — `require_cap` (11 wrapper call sites plus 5 direct in `trap/syscall.rs`, 1 in `cap/syscall.rs` — 17 callers; this entry first said 12, corrected at stage-1 review), `check_right` (4 IPC callers, no kind or scope check), four inline copies in `cap_copy`/`mint`/`revoke`/`inspect` that check **lease before rights**, contradicting the order RFC 031 §2.6 calls normative, and `sys_cap_delete` which checks nothing. One input — lacking the right *and* lease revoked — yields `PermissionDenied` on one path and `LeaseRevoked` on another. Found while verifying the prerequisite before scoping 0.47. **Not correctable in place**: two of the four are released records | 0.47 | CLOSED |
 | E-127 **`sys_lease_revoke` asked whether a caller held a revoke capability and never whose lease it was revoking** — all four `LeaseAdmin` grants carried `ObjectScope::Any`, so the only bound on revoking a stranger's lease was `revoke_authorised`, a predicate inside the broker: a confused deputy whose limit lived in the deputy. A denial rather than a disclosure, so not an escalation, but unbounded on availability. Filed already fixed: the owner's `CAP_REVOKE` filing was named by RFC-0.46-003 and never made, so a defect fixed in 0.46 had no register entry. Fixed by owner check + `LEASE_REVOKE_ANY` (in no aggregate, one holder, counted by `capability-topology`) + audit `0x0606` | RFC-0.46-003 | CLOSED |
@@ -12928,10 +13011,61 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-199 **a requirement was rewritten to describe what the code does** — a page could only be compared with the code, so whatever differed was corrected to match it | RFC-0.57-002 | CLOSED |
 | E-200 **a service that never yields stops the node for ever** — the timer that RFC 037 relies on was never enabled | unscheduled | ACCEPTED (v1.0 limitation) |
 | E-201 **a DMA page is freed while the device may still write to it, and a device can reach any memory** — the quarantine of RFC 036 was put off as if it were about speed | unscheduled | ACCEPTED (v1.0 limitation) |
-| E-202 **whoever may ask the semantic stream for something may also write into it** — a presentation can show false state on another presentation | 0.57 | OPEN |
-| E-203 **`devmgr` holds every device region and uses none** | 0.57 | OPEN |
-| E-204 **when nothing can run, the kernel returns to a task that cannot run** — QEMU never lets it happen, and the specification does | 0.57 | OPEN |
-| E-206 **the audit trail reports refusals that did not happen, and calls real ones a success** — one `ipc.denied` for each lease that is revoked, and `result: 0` in all of them | 0.57 | OPEN |
+| E-202 **whoever may ask the semantic stream for something may also write into it** — a presentation can show false state on another presentation | RFC-0.57-012 | OPEN |
+| E-203 **`devmgr` holds every device region and uses none** | RFC-0.57-012 | OPEN |
+| E-204 **when nothing can run, the kernel returns to a task that cannot run** — QEMU never lets it happen, and the specification does | RFC-0.57-012 | OPEN |
+| E-205 **sixty-five RFCs say *Implemented*, and a part of each was never built** — mostly from 0.3 to 0.15: the format was built, and not the service that should use it | RFC-0.57-002 | CLOSED |
+| E-206 **the audit trail reports refusals that did not happen, and calls real ones a success** — one `ipc.denied` for each lease that is revoked, and `result: 0` in all of them | RFC-0.57-012 | OPEN |
 | E-207 **the trust report does not hold what makes authority explainable** — it counts words in the source where RFC 061 asks for the authority of each service | unscheduled | ACCEPTED (v1.0 limitation) |
 | E-208 **links to a `README.md` in the book lead nowhere on the published site** — the check asked only whether the file exists | RFC-0.57-002 | CLOSED |
-| E-209 **the model of the state store expects what the design forbids** — it wants the records after a damaged one to be used, and nothing compares it with the store | 0.57 | OPEN |
+| E-209 **the model of the state store expects what the design forbids** — it wants the records after a damaged one to be used, and nothing compares it with the store | RFC-0.57-012 | OPEN |
+| E-210 **a flood of messages can hide a critical one, and an accepted decision says that it cannot** — the limit exists as code that nothing calls | unscheduled | ACCEPTED (v1.0 limitation) |
+| E-211 **a manifest cannot name the clock, and may name two rights that do not exist** — the lint compares with a list that nobody kept | RFC-0.57-012 | OPEN |
+| E-212 **a node asks for a development key, and the command that makes one cannot give it to the node** — the build looks in another folder since 0.21.0 | RFC-0.57-012 | OPEN |
+| E-213 **whoever asks for audit records with a wrong address is told that there are none** — the answer of the check is thrown away, and two tests that RFC 039 asks for were never written | RFC-0.57-012 | OPEN |
+| E-214 **`cap_revoke` says that what was derived is gone, and leaves a part of it usable** — leases replaced it in 0.7.2, and nobody took it away | RFC-0.57-012 | OPEN |
+| E-215 **the archive of a release holds what lies in the folder, and not what the tag names** — also files that git ignores, which the check before it cannot see | RFC-0.57-012 | OPEN |
+
+**There is no E-124.** The number was kept in November 2026 for RFC-v0.7.3-001, which was marked *Implemented* while its network session always fails, and the entry was never filed. E-122 says what the network plane was, and E-205 re-marked that RFC.
+
+*A new row goes at the end of the table, above the line about E-124. What follows are the notes of 0.23 and 0.24. They stood in the middle of the table until 0.57, and are here word for word.*
+
+E-018 was filed during RFC-0.25-001 (ACCEPTED, after the 0.24.0 cut) and
+closed by RFC-0.26-001; E-019 was filed during RFC-0.26-001 itself, as the
+newly-surfaced collateral its own investigation document names. At the
+0.24.0 cut (2026-08-03): **0 OPEN, 9 CLOSED, 8
+ACCEPTED.** E-014,
+E-015 and E-016 were filed together as the instrument audit's
+disposition — grouped by root cause rather than one per finding, so the register
+records four families instead of thirty-three individually-true rows. Each names
+its member findings explicitly; `docs/src/assurance/instrument-audit.md` remains
+the authoritative row-level record and
+`docs/src/assurance/instrument-audit-closeout.md` the disposition. All three are
+**ACCEPTED, not OPEN**, on the same grounds as E-004/E-011/E-012/E-013:
+scheduled deferral to a named future line is a deliberate decision, not live
+unresolved drift. Seven of the audit's findings were repaired in RFC-0.24-002
+and are therefore not filed here; one more (Gate 4's ABI identity collapse) is
+in flight under RFC-0.24-003 and blocks the 0.24 cut, so it is not filed either.
+
+**E-017 was filed at the cut itself**, and is the one that qualifies the rest:
+RFC-0.24-001 requires every instrument claimed `sound` to carry a committed
+demonstration of it failing, and two rows were found violating that — one on
+each side of the review boundary. Both were repaired, but the re-derivation of
+the remaining `sound` rows is incomplete, and the first one re-derived (Gate 4)
+fell immediately. It is why RFC-0.24-001 ships `Implemented-with-Errata` and
+why the audit's 22 `sound` verdicts are recorded as provisional.
+
+At v0.23 update: 0 OPEN, 9 CLOSED, 4 ACCEPTED. The ACCEPTED items
+(hardware boot, `cap_install` rights validation) are reflected in the v1.0
+scope statement / RFC-v0.21.3-001; both are disclosed limitations, not
+silent drift. E-012 is a v1.0-checklist-specific finding recorded per
+RFC-v0.22-001 §Scope item 5. **Classified ACCEPTED, not OPEN** (architect,
+2026-07-31): this register defines OPEN as live, unresolved drift and ACCEPTED
+as a documented, deliberate limitation. Not investigating E-012 was a deliberate
+owner decision (2026-07-30, cutting the v1.0 checklist audit from v0.22 scope
+because v1.0 is not in view), which is ACCEPTED semantics — the same grounds on
+which E-004 is ACCEPTED. To be revisited when v1.0 preparation actually begins.
+E-013 is recorded per RFC-v0.23-002, found while authoring that RFC's required
+unit tests. **Classified ACCEPTED, not OPEN** (architect, 2026-08-01): deferring
+the fix to a dedicated RFC after the `0.23.0` cut is a deliberate decision, not
+live unresolved drift — the same distinction applied to E-004/E-011/E-012.

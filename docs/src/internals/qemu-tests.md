@@ -3,7 +3,7 @@
 **Read against the tree at:** 0.57
 
 These tests boot the whole system in QEMU and read what it prints. A **smoke test** shows that a normal boot gets to its end. A **negative test** shows that the
-system refuses something that it must refuse.
+system refuses something that it must refuse. What every test must be able to do is in [Rules for Tests and Checks](../contributing/tests-and-checks.md).
 
 ```sh
 cargo xtask qemu                       # boot it and watch. Ctrl-A, then X, ends it

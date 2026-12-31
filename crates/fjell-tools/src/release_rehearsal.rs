@@ -756,8 +756,9 @@ mod coverage_tests {
     }
 
     /// **Criterion 4 is the whole host tier set, and Gate 15 runs exactly the command the cycle document names for it.** The document's
-    /// evidence cell and the gate's argv are two statements of one command, held equal here; and `--no-qemu` skips only the QEMU tiers, so
-    /// what remains is `test_all::FIXED_TIER_IDS` -- the six the 0.50 text over-claimed three of, `01c-host-check`, the seventh (RFC-0.57-008 F2), and `01d-sdk-examples`, the eighth (RFC-0.57-002 Amendment 3). Only the runner's *code* is searched (as in
+    /// evidence cell and the gate's argv are two statements of one command, held equal here. The row is looked for under `## Exit criteria`:
+    /// the page has another numbered table, and the first `| 4 |` of the file is not this one. The page states no number of tiers, so none is
+    /// held here. The gate's argv is read from the code above this module (as in
     /// `every_gate_a_cover_names_is_run_by_the_runner`): this module's assertions contain the strings they look for.
     #[test]
     fn criterion_4_is_the_whole_host_tier_set_and_gate_15_runs_the_command_the_document_names() {
@@ -767,11 +768,12 @@ mod coverage_tests {
             runner.contains("Gate 15"),
             "the document must name the gate that covers criterion 4: {runner:?}"
         );
-        let evidence = cycle_doc()
+        let doc = cycle_doc();
+        let (_, criteria) = doc.split_once("\n## Exit criteria").expect("the section");
+        let evidence = criteria
             .lines()
             .find(|l| l.trim_start().starts_with("| 4 |"))
-            .unwrap()
-            .to_string();
+            .unwrap();
         assert!(
             evidence.contains("test-all --no-qemu"),
             "the document's evidence for criterion 4 is `test-all --no-qemu`: {evidence}"
@@ -789,11 +791,6 @@ mod coverage_tests {
                 .iter()
                 .any(|c| c.criterion == 4 && c.partly.is_none()),
             "criterion 4 is covered in full"
-        );
-        assert_eq!(
-            crate::test_all::FIXED_TIER_IDS.len(),
-            8,
-            "the eight host tiers: a ninth must be named in the cycle document too"
         );
     }
 }

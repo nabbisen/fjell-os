@@ -2,7 +2,7 @@
 
 **RFC ID:** 041  
 **Also known as:** RFC-v0.2-011  
-**Status:** Implemented (v0.2.0)
+**Status:** Implemented-with-Errata (v0.2.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 **Target version:** v0.2.0  
 **Phase:** Phase 8 — Persistent Evidence Hardening  
 **Related epics:** E (Persistent Evidence Hardening)

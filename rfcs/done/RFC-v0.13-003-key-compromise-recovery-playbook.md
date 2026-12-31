@@ -1,6 +1,6 @@
 # RFC-v0.13-003 — Key Compromise Recovery Playbook
 
-**Status:** Implemented (v0.13.0)
+**Status:** Implemented-with-Errata (v0.13.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 **Target version:** v0.13.0
 **Parent:** v0.13-001.
 **Cross-refs:** RFC-v0.11-004 (rotation), v0.11-005 (replay).

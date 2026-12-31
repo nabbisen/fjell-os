@@ -560,9 +560,11 @@ mod tests {
         assert_eq!(argv[i + 1], "fjell-sxt-crypto/crypto-profile-development");
     }
 
-    /// Four consumers, one definition: `test-all`'s tier 1 calls the function rather
-    /// than spelling the command, the release checklist's Gate 1 step is the
-    /// subcommand that calls it, and **`release-rehearsal`'s Gate 1 calls it too**.
+    /// One definition: `test-all`'s tier 1 calls the function rather than spelling the
+    /// command, and **`release-rehearsal`'s Gate 1 calls it too**. The page for 1.0.0
+    /// used to name the subcommand in a step of its own. It names no test command now
+    /// (RFC-0.57-002 Amendment 10: 1.0.0 goes through the exit criteria like every
+    /// version), and this test keeps it from spelling one again.
     ///
     /// The rehearsal was added to this test at the 0.45.0 cut, because it was the one
     /// consumer this test did not read and it was the one that had drifted: it held a
@@ -584,10 +586,9 @@ mod tests {
         );
         let checklist =
             std::fs::read_to_string(root.join("docs/src/releasing/release-checklist.md")).unwrap();
-        assert!(checklist.contains("cargo xtask host-lib-tests"));
         assert!(
-            !checklist.contains("cargo test --workspace --lib"),
-            "the checklist spells its own lib command again"
+            !checklist.contains("cargo test"),
+            "the page for 1.0.0 spells a test command of its own again: the exit criteria own them"
         );
         let rehearsal =
             std::fs::read_to_string(root.join("crates/fjell-tools/src/release_rehearsal.rs"))

@@ -5,6 +5,8 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
+**Finished.** The work was accepted on 2026-12-28. What follows is the order as it was given, and no task any more.
+
 This handoff directs execution. It does not redefine the RFC. **Read Amendment 1 first: it overrides parts of the text
 above it.** If you find a design conflict, stop and report it; do not settle it in a commit.
 

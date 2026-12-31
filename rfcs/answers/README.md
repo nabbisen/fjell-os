@@ -1,15 +1,8 @@
-# RFC answers and investigations
+# Answers and investigations
 
-Documents attached to an RFC, rather than RFCs themselves.
+Working papers of the releases 0.26 to 0.41. They are not RFCs and have no status.
 
-- **`*-answer.md`** — the written answer to the open questions an RFC posed,
-  produced by the implementation before the code and reviewed with it. An RFC
-  that opens questions is not implementable until its answer document exists.
-- **`*-investigation.md`** — a question examined without a decision attached.
+- **`*-answer.md`** answers the questions that an RFC had left open, and was written before its code. Since 0.42 an RFC and its [handoff](../handoffs/) hold the answers.
+- **`*-investigation.md`** looks into a question and decides nothing.
 
-Both belong to the RFC named in the filename, and neither is an RFC: they are
-not in the lifecycle folders and carry no Status of their own. The register
-they most often cite is [`../ERRATA.md`](../ERRATA.md).
-
-Moved here from `docs/rfcs/` by RFC-0.32-003 (D4, D22), which gave the RFC
-corpus one root.
+Each belongs to the RFC in its name. What it says was true at that time.

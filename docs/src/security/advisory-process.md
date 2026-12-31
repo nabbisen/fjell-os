@@ -2,98 +2,57 @@
 
 **Read against the tree at:** 0.57
 
-What happens between *a vulnerability is reported* and *a fixed release
-ships* — and what does not happen, stated as plainly as what does.
+What happens between the report of a vulnerability and the release that repairs it. This page is the only place that says it: [`SECURITY.md`](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md) and the release pages refer to it.
 
-This is the one statement of the process. The release checklist and
-`.github/SECURITY.md` refer to it rather than restating it; the last time the
-process was written in two places, the two copies disagreed about the intake
-address, the acknowledgement time and the record format (erratum E-051).
+**Every time below is an aim, and not a guarantee.** Fjell OS is not at version 1.0, and it has one maintainer. A single person cannot promise a repair in 30 days when it may need a new design of the kernel.
 
-## Read this first: what the project can promise
-
-Fjell OS is **pre-1.0 and has one maintainer.** Every time below is a target
-the maintainer works to, **not a guarantee**. A single person cannot guarantee
-a 30-day patch for a vulnerability whose fix turns out to need a kernel
-redesign, and this document does not pretend otherwise. What it does promise is
-narrower and keepable: one place to report, an acknowledgement inside a stated
-window, a severity decision you are told about, and no public disclosure by the
-project before a fix exists.
+**What the project does promise:** one place to report, an answer within a stated time, a decision on how serious it is, with the reason, and no public word from the project before there is a repair.
 
 ## 1. Reporting
 
-**There is one channel:** a private security advisory on the repository —
-<https://github.com/nabbisen/fjell-os/security/advisories/new>. It is private
-to the reporter and the maintainer, and it is where the fix is worked until
-disclosure.
+**There is one way:** a private advisory on the repository, <https://github.com/nabbisen/fjell-os/security/advisories/new>. Only you and the maintainer can read it, and the repair is worked out there. There is no mail address.
 
-There is no security mailing address. An earlier version of the release
-checklist named `security@<domain>`, a placeholder that could not receive mail;
-it has been removed rather than filled with a second channel.
+Say which release or commit you used, which QEMU profile or board, and the configuration. Add the smallest example that shows the problem.
 
-**Acknowledgement:** within **7 days** of the report. If you
-have heard nothing by then, follow up on the same advisory.
+**Acknowledgement:** within **7 days** of the report. If you have heard nothing by then, write again in the same advisory.
 
-Include the release tag or commit, the QEMU profile or board, the
-configuration, and the smallest reproduction you have.
+## 2. How serious it is
 
-## 2. Triage
-
-Severity is decided against the system invariants I1–I8, defined in
-[v1.0 Direction and Identity](../identity/v1-direction.md), and against the
-threats in [the v1 threat model](./threat-model-v1.md):
+This is decided against the [invariants](../identity/v1-direction.md#permanent-invariants) I1 to I8 and the [threat model](./threat-model-v1.md):
 
 | Severity | Meaning |
 |---|---|
-| **Critical** | Defeats an invariant I1–I8 directly, affects all deployed nodes, and has no operator-side mitigation. |
-| **High** | Defeats one invariant under a realistic adversary; an operator-side mitigation exists but is not obvious. |
-| **Medium** | Weakens an invariant's defence in depth; the operator-side mitigation is straightforward. |
-| **Low** | Cosmetic, denial-of-service only, or requires an unrealistic adversary. |
+| **Critical** | It breaks an invariant on every node, and an operator can do nothing about it |
+| **High** | It breaks an invariant for an attacker who is realistic. An operator can do something, but it is not obvious what. **Or it lets one service, or somebody outside, stop a whole node** |
+| **Medium** | It weakens one of several defences, or stops one service and not the node. What an operator has to do is simple |
+| **Low** | It changes how something looks, or it needs an attacker who is not realistic |
 
-**Severity decision:** within **14 days** of the report. The reporter is told
-the severity and the reason — and because the fix targets below run from this
-decision, a bound on it is what makes them mean anything. The report receives an
-identifier of the form `FSAD-<year>-<seq>`, assigned in order of disclosure.
+**Severity decision:** within **14 days** of the report. You hear the reason, too. The times below begin with this decision. The report also gets a number, `FSAD-<year>-<number>`, in the order in which advisories are published.
 
-## 3. Fixing, and how long it takes
+## 3. The repair
 
-| Severity | Target, from triage to a fixed release |
+| Severity | From the decision to a repaired release |
 |---|---|
 | Critical | 30 days |
 | High | 60 days |
 | Medium | 90 days |
-| Low | the next regular release |
+| Low | The next regular release |
 
-**These are targets.** When one will be missed, the reporter is told before
-the date passes, with the reason, and the advisory record says so.
+When one of these will be missed, you are told before the day comes, and why. The advisory says so too.
 
-## 4. Disclosure
+## 4. When it becomes public
 
-The default is **coordinated disclosure**: the reporter is asked not to discuss
-the issue publicly until a fixed release exists. In return, the target above is
-the longest the project asks a reporter to wait. **If a target passes without a
-fix, the reporter is free to disclose** — the project does not ask for an
-indefinite embargo in exchange for a promise it did not keep.
+We ask you not to speak about it in public until a repaired release exists. The time in the table is the longest that we ask you to wait. **If it passes without a repair, you are free to publish.**
 
-The project itself **publishes nothing before the fix ships**: no issue, no
-commit message that describes the vulnerability, no erratum.
+The project publishes nothing before the repair is released: no issue, no commit message that describes the problem, no erratum.
 
-### 4.1 Is there anyone to notify?
+### 4.1 Is there anybody to tell?
 
-**Ask this before every advisory, and answer it from an instrument rather than from memory.**
-A disclosure process exists so that people running the software can act. If nobody is running it,
-the honest answer is that there is nobody to notify — and saying so is better than performing a
-notification to an empty room, which would misrepresent the project's reach.
+An advisory exists so that people who run the software can act. **Answer this question for each advisory again, from the facts, and write the answer with its date into the record.** It gets old: the first user outside the project changes it.
 
-Two conditions decide it, and both must be checked:
-
-1. **Has the kernel been distributed as a runnable artefact?** Source on crates.io and a tagged
-   tree are not a runnable artefact. A bootable image, a signed release binary or a package in a
-   distribution would be.
-2. **Has the product been placed on the market?** The CRA's term, and the one the regulation turns
-   on — not "are there users", which is an inference.
-
-Then check whether anything depends on the published crates:
+1. **Was a runnable image given out?** The source on crates.io and a tag are none. An image that starts, a signed release file, or a package in a distribution would be.
+2. **Was the product placed on the market?** This is the term of the CRA, and what the law turns on.
+3. **Does anybody build on the published crates?**
 
 ```
 curl -s -H 'User-Agent: fjell-os-advisory-check (maintainer)' \
@@ -101,123 +60,57 @@ curl -s -H 'User-Agent: fjell-os-advisory-check (maintainer)' \
   | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["meta"]["total"]); [print(v["crate"], v["num"]) for v in d.get("versions",[])]'
 ```
 
-**The `User-Agent` header is required**, not optional politeness: crates.io refuses a request
-without one, and the refusal arrives as a non-JSON body, so the pipeline fails inside `json.load`
-with `Expecting value: line 1 column 1` rather than saying it was rejected. This command was
-written without the header first and failed exactly that way.
+- Without the `User-Agent`, crates.io refuses, and the command fails with `Expecting value: line 1 column 1`.
+- **Read the names, and not only the number.** The one crate that builds on `fjell-abi` is the project's own `fjell-os`.
 
-**Read the dependent, not the count.** The `dependencies` array's `crate_id` names the crate being
-depended *on*, so it looks like a self-reference; the `versions` array names the crate doing the
-depending. A reverse-dependency count of 1 that turns out to be this project's own crate is not a
-third party, and the difference is the entire point of the question.
-
-**State the answer in the advisory record with its date**, because it expires. The first genuine
-downstream dependant changes it, and an answer inherited from a previous advisory is not an answer.
-
-**As of 2026-12-30:** neither condition is met. The kernel has never been distributed as a runnable
-artefact: a GitHub Release is created from the CHANGELOG section and attaches no file
-(`.github/workflows/release.yml`, `gh release create … --notes-file`), and the crates published are
-`fjell-os` and `fjell-abi`. The product has not been placed on the market. The command above, run that
-day: `fjell-abi`'s only reverse dependency is this project's own `fjell-os` 0.56.0, and `fjell-os` has
-none. The answer names the condition the regulation turns on, instead of inferring from an absence of
-users.
+**On 2026-12-30 all three answers were no.** A GitHub Release holds the text of the changelog and no file. The published crates are `fjell-os` and `fjell-abi`, and nobody outside the project builds on them.
 
 ## 5. The record
 
-At disclosure, one record is committed to
-[`advisories/`](./advisories/), and its index updated, in the same commit as
-the corresponding erratum (§6).
+When an advisory becomes public, its record is added to [`advisories/`](./advisories/), with a line in the index there, in the same commit as its erratum. The file is named `FSAD-<year>-<number>.md`, and holds lines of the form `**Field:** value`:
 
-The record is a Markdown file named `FSAD-<year>-<seq>.md` whose fields are
-lines of the form `**Field:** value`:
-
-| Field | Required | Content |
+| Field | Needed | Content |
 |---|---|---|
-| ID | yes | `FSAD-2026-001` — matches the file name |
+| ID | yes | `FSAD-2026-001`, as in the name of the file |
 | Severity | yes | `Critical`, `High`, `Medium` or `Low` |
 | Reported | yes | `YYYY-MM-DD` |
 | Disclosed | yes | `YYYY-MM-DD` |
-| Affected | yes | the released versions affected, as tags: `0.20.0..0.31.0` |
-| Fixed in | yes | **a tag that exists**, as `git tag` spells it: `0.32.0`, no `v` |
-| Reporter | yes | a name, or `anonymous` with the reporter's permission |
-| Description | yes | what an attacker can do, and under what conditions |
-| Threat ref | yes | a threat id from the threat model: `T13` |
-| Mitigation | yes | what an operator can do before upgrading, or `none` |
-| References | yes | the fix commit, the erratum it corresponds to, related RFCs |
+| Affected | yes | The released versions, as tags: `0.20.0..0.31.0` |
+| Fixed in | yes | **A tag that exists**, as `git tag` writes it: `0.32.0`, without a `v` |
+| Reporter | yes | A name, or `anonymous` if the reporter wishes it |
+| Description | yes | What an attacker can do, and under which conditions |
+| Threat ref | yes | A threat of the threat model: `T13` |
+| Mitigation | yes | What an operator can do before the update, or `none` |
+| References | yes | The commit of the repair, its erratum, RFCs |
 | Reproducer | yes | `available` or `withheld` |
-| CVE | no | the CVE id, once one is assigned — often after disclosure |
+| CVE | no | The number, when there is one. It often comes later |
 
-The shape is checked on every run of `consistency-check` by the
-`security-advisories` subcheck: every required field present, no field it does
-not recognise, ids unique and consecutive within a year, the index and the
-directory agreeing, and **"Fixed in" naming a tag that was actually made** —
-the one field a reader acts on. The register is empty today, and the check
-passes on it, so the first record ever written is validated by an instrument
-that has been running since before it was needed.
-
-A record is **maintained, not frozen**: the CVE id is added when it arrives,
-and an affected range is corrected if a second report widens it.
+The check `security-advisories` holds this form, the order of the numbers, the index, and that the tag in *Fixed in* exists. A record is kept up to date: the CVE is added, and the affected versions are corrected if a second report shows more of them.
 
 ## 6. Advisories and errata
 
-They are separate registers, and each names the other.
+An [erratum](https://github.com/nabbisen/fjell-os/blob/main/rfcs/ERRATA.md) is public at once. An advisory describes something that must not be public until it is repaired. So **no erratum is filed before the advisory is public.** Then both are published
+together, the erratum is closed, and each names the other.
 
-The difference that decides it is **timing**. An erratum
-([`rfcs/ERRATA.md`](https://github.com/nabbisen/fjell-os/blob/main/rfcs/ERRATA.md))
-is public the moment it is committed. An advisory describes something that
-**must not be public until it is fixed**. So during the embargo no erratum is
-filed; at disclosure, the advisory record and an erratum — **CLOSED** by the
-fix — land together. The advisory's `References` names the erratum; the
-erratum's resolution names the advisory.
+- **An operator** begins with the advisory: which versions, what to update to, what to do until then.
+- **A maintainer** begins with the erratum: what was wrong, how it was found, what changed.
 
-**An operator** starts at the advisory: what is affected, what to upgrade to,
-what to do meanwhile. **A maintainer** starts at the erratum: what was wrong,
-how it was found, what changed.
-
-**When a defect found internally gets an advisory** (owner, 2026-09-16). An
-advisory is published when a defect reaches something a user obtains as a
-release artefact — the published crates, `fjell-os` and `fjell-abi`. A defect
-confined to code no published crate contains is recorded as an erratum only.
-The first case ruled under this is E-046, an unsound decode path in service
-code: **no advisory**. The question is asked again the first time a defect
-reaches a published crate.
+**When the project itself finds a defect,** it publishes an advisory if the defect is in something that a user gets as a release: the crates `fjell-os` and `fjell-abi`. A defect in any other code is an erratum only (decided by the owner on 2026-09-16, for E-046).
+**This has to be decided again before the first image is given out**, because then every service is part of a release.
 
 ## 7. Advisories against dependencies
 
-A published advisory against a crate in `Cargo.lock` is found **mechanically**,
-not by chance. CI runs [`cargo-audit`](https://github.com/rustsec/rustsec) on
-every push, on the weekly schedule and on demand, against the live
-[RustSec advisory database](https://github.com/rustsec/advisory-db). Every run
-reports how many packages it covered and the database commit it read.
-
-**What that check does and does not cover.** The two published crates,
-`fjell-os` and `fjell-abi`, have **no third-party dependencies** — `cargo tree
--p fjell-os -e normal` is two lines, and `fjell-abi` depends on nothing — and
-neither does the kernel. A green run is therefore **not** a statement about
-what Fjell OS ships. It is a statement about the build and host surface: the
-tools, tests, benchmarks and the development-grade crypto crate, which is where
-every third-party crate in the lockfile lives.
-
-A finding is an erratum like any other.
-
-To run the same check locally — the same script CI runs, with the same tool:
+CI compares every `Cargo.lock` with the [RustSec database](https://github.com/rustsec/advisory-db), on every push and every week. A finding is an erratum like any other. To do the same on your machine:
 
 ```bash
 cargo install cargo-audit --locked --version 0.22.2
 .github/scripts/dependency-advisories.sh
 ```
 
-Run the script rather than `cargo audit` alone. The script is what states the
-surface above, covers every `Cargo.lock` in the tree rather than only the
-root's, and refuses a result read from a stale database: when the database
-cannot be fetched, `cargo-audit` falls back to its local cache **without
-saying so**, and a months-old cache produces a report that looks exactly like
-a fresh one.
+Use the script, and not `cargo audit` alone. When `cargo audit` cannot reach the database, it uses an old copy and does not say so. The script refuses that.
+
+**A green result says nothing about a node.** The two published crates, the kernel and the services use no crate from outside. Every outside crate belongs to the tools, the tests and the benchmarks on the host.
 
 ## 8. Releases
 
-A release is not cut on an unread dependency check. The rule — a green run
-against the release commit's exact `Cargo.lock`, no more than 7 days old, with
-what happens when the database is unreachable — is in the
-[release cycle](../releasing/v0-release-cycle.md), because that is where a cut
-reads it.
+No release is made on a dependency check that nobody has read. The rule is in [Releasing a Version](../releasing/v0-release-cycle.md).

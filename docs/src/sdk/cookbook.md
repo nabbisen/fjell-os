@@ -1,89 +1,49 @@
-# Fjell Service Cookbook
+# Cookbook
 
 **Read against the tree at:** 0.57
 
-*RFC-v0.14-003 R1–R7.* **Every block of Rust and every manifest on this page is a file, which the page includes, and the build compiles or lints:**
-R1 is the loop of `crates/services/fjell-example-service` (built for `riscv64gc-unknown-none-elf` by `cargo xtask sdk-examples`), R2 and R3 are in
-`examples/sdk/` (compiled by `crates/fjell-sdk/tests/cookbook.rs`), and the manifest is linted. What the SDK cannot do for a service today is listed at the
-end, as a list of missing things and not as recipes.
+Short pieces for a service. **Each block of code is a file of the repository, and the build compiles or checks it.** The numbers R1 to R7 come from RFC-v0.14-003.
 
----
-
-## R1 — Receive an IPC message and reply
+## Receive a message and answer it (R1)
 
 ```rust
 {{#include ../../../crates/services/fjell-example-service/src/main.rs:serve}}
 ```
 
-`Listener`, `sys_ipc_reply4` and the labels are `fjell_sdk::service` and `fjell_sdk::service_api::tags`; `EP_SLOT` is the endpoint the kernel installed for this image.
+`EP_SLOT` is the endpoint that the kernel gave to this image. `Listener` and `sys_ipc_reply4` come from `fjell_sdk::service`, and the labels from `fjell_sdk::service_api::tags`.
 
----
-
-## R2 — Encode a semantic intent (typed emitter, host side)
-
-`fjell-semantic-toolkit` is host-only: it uses `std`, and a service cannot link it. This is for tools and tests that need the bytes of a catalog
-entry.
-
-```rust
-{{#include ../../../examples/sdk/encode-intent.rs}}
-```
-
----
-
-## R3 — Mint a capability with fewer rights
+## Pass on less than you have (R3)
 
 ```rust
 {{#include ../../../examples/sdk/mint-narrower.rs}}
 ```
 
-The kernel refuses the call with `RightsExceed` if the new rights are not a subset of the parent's (`CSpace::mint`, invariant CAP-A), with
-`SlotOccupied` if the slot is taken, and requires the `MINT` right on the parent. A **manifest does not grant anything**: see R6.
+You need the right `MINT` on the capability. The kernel refuses with `RightsExceed` when the new one would have a right that the old one lacks, and with `SlotOccupied` when the slot is in use.
 
----
+## Encode an entry of the catalog, on the host (R2)
 
-## R6 — Declare a CapManifest
+For tools and tests. A service cannot use it, because `fjell-semantic-toolkit` needs the standard library.
 
-Create `cap-manifest.toml` at the crate root:
+```rust
+{{#include ../../../examples/sdk/encode-intent.rs}}
+```
+
+## Say what your service needs (R6, R7)
 
 ```toml
 {{#include ../../../examples/sdk/cap-manifest-annotated.toml}}
 ```
 
-A comment goes on a line of its own: the parser reads `sdk_api_rev = 1   # note` as a value that is not an integer. A manifest is a **declaration**:
-nothing reads it on a node, and the cap-broker's own policy decides what is granted whatever the manifest says (`fjell-cap-manifest`'s module
-documentation). It makes what a service asks for visible, and that is all it does today: nothing signs it either (R7).
-
-Validate before bundling:
-
 ```bash
-cargo xtask dev lint cap-manifest.toml   # examples/cap-manifest.toml is one that passes
+cargo xtask dev lint cap-manifest.toml
 # dev lint: OK  service=`my-service` sdk_api_rev=1
 ```
 
----
+[Capability Manifests](./cap-manifest.md) explains each key. A manifest grants nothing.
 
-## R7 — Lint a manifest
+## What has no recipe
 
-```bash
-# Build every service for RISC-V. A plain `cargo build -p` builds for the host, and a service cannot be.
-cargo xtask build-services
+The SDK does not offer it ([row 47](../releasing/v1-limitations.md#row-47)):
 
-# Lint the service's cap-manifest
-cargo xtask dev lint cap-manifest.toml   # examples/cap-manifest.toml is one that passes
-```
-
-No command builds a service bundle yet, so there is no bundle to sign. `cargo xtask sign-bundle` signs the SHA-256 of any
-file (the release checklist uses it on the release archive); a service's manifest digest is the first 16 bytes of the SHA-256
-of its canonical text (`fjell_cap_manifest::manifest_digest`).
-
----
-
-## What a service cannot do through `fjell-sdk` today
-
-There is no recipe for these, because the SDK does not offer them:
-
-- **A persistent store.** `fjell_sdk::store` does not exist. A service reaches the store through `storaged`'s protocol
-  (`fjell_service_api::storaged`).
-- **An audit record from a service.** `fjell_sdk::audit` exports the record *format* (`AuditKind`, `AuditRecordBin`), not a drain or an emitter.
-
-*See also: [SDK Overview](../sdk/overview.md), [Intent Catalog](../api/semantic-catalog.md)*
+- **Storing something (R4).** A service would have to speak with `storaged`, which answers only the images in its own table.
+- **Writing an audit record (R5).** `fjell_sdk::audit` has the form of a record, and no way to write one.

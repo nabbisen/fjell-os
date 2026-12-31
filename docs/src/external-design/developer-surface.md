@@ -33,7 +33,7 @@ on `fjell-sdk` alone, and `cargo xtask sdk-examples` builds it.
 |---|---|---|
 | Semantic nodes and their names | `fjell-semantic-format`, `fjell-semantic-v1` | A frozen schema, which `cargo xtask schema check` compares with the encoder ([ADR-v0.5-004](../adr/ADR-v0.5-004-semantic-catalog-v1-frozen.md)). A test compares the [Semantic Catalog](../api/semantic-catalog.md) with it |
 | Audit records | `fjell-audit-format` | The size and the layout are checked when it is compiled |
-| Release bundles | `fjell-bundle-format` | Its tests |
+| Bundles of a service | `fjell-bundle-format`. No program uses it yet | Its tests |
 | What a service asks for | `fjell-cap-manifest`: TOML, checked on the host | Its tests. It says what a service intends to use, and grants nothing |
 
 **There is no configuration format.** The crate that was to define one, `fjell-config-format`, is empty, and no program uses it (row 48).

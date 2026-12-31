@@ -2,16 +2,13 @@
 
 **Read against the tree at:** 0.57
 
-A Fjell service is a standalone `no_std` Rust binary for
-`riscv64gc-unknown-none-elf`, embedded into the kernel image at build time
-and spawned into its own address space with an explicitly granted CSpace.
+A service is a program of its own, in Rust without the standard library. It is built for RISC-V, put into the system image, and started in an address space of its own,
+with the capabilities that somebody wrote down for it. Every block of code on this page is a file that the build compiles.
 
-## 1. Create the crate by copying the example
+## 1. Copy the example
 
-`crates/services/fjell-example-service` is a complete service: this page holds no copy of it, it includes the files, and the build
-compiles them (`cargo xtask sdk-examples` builds it for RISC-V, and is a tier of `cargo xtask test-all`). A service lives under
-`crates/services/`: that is where the tools look for the crates that only build for the bare-metal target (`cargo xtask host-bin-tests`
-leaves them out by their path). The example is built and **not embedded**: no image of it is in the kernel, which step 3 does for yours. Copy the crate, and name the copy:
+`crates/services/fjell-example-service` is a complete service. It is built and **not** in the system image: that is step 3, for yours. Keep your copy in `crates/services/`,
+because the tools find the programs for RISC-V by that path.
 
 ```bash
 cp -r crates/services/fjell-example-service crates/services/fjell-mysvc
@@ -31,18 +28,17 @@ builds for the host, and a service cannot be.
 
 ## 2. The entry point
 
-A service exports `service_main`, which `rt.rs`'s `_start` jumps to. This is the example's whole `src/main.rs`; a service takes the receive, the reply
-and the console line from `fjell_sdk::service`:
+A service has a function `service_main`, which the start code in `rt.rs` calls. This is the whole `src/main.rs` of the example:
 
 ```rust
 {{#include ../../../crates/services/fjell-example-service/src/main.rs:all}}
 ```
 
-Rules learned from real page-fault debugging and from the IPC ABI:
+Four rules that the compiler does not check:
 
-- **No `static mut` state.** A service image is mapped read-and-execute only
-  (`crates/fjell-kernel/src/task/spawn.rs`), so a write to any static faults. State
-  is stack-resident (loop-local variables).
+- **Keep no state in a `static`.** The image of a service can be read and executed,
+  and not written, so writing to a static ends the service with a fault. Keep your
+  state in local variables.
 - **A receive that failed is not a message.** `Listener::recv` returns `None`: no
   label, no words, no sender. It has said so on the console, once, with the
   error, and yielded; answer nobody and ask again. A client waiting for one
@@ -57,10 +53,8 @@ Rules learned from real page-fault debugging and from the IPC ABI:
   (a length, an id, an epoch) goes in a word: `sys_ipc_reply4(label, [value, 0, 0, 0])`.
   A message carries up to four words and no capability; a word that was not sent
   arrives as zero, and a reply's words are zero beyond what it carries. Reply
-  only through the wrappers: a hand-written `IpcReply` is refused by the callsite
-  audit, because the one that left a register unset handed its caller the
-  service's own state (E-183). Read the full contract in
-  [IPC register layout](../abi/ipc-register-layout.md).
+  only through these functions: a check refuses a system call that is written by
+  hand. The full contract is in [IPC register layout](../abi/ipc-register-layout.md).
 
 ## 3. Register the service with the kernel and with `init`
 
@@ -84,7 +78,10 @@ example of the first seven:
 6. `crates/services/fjell-init/src/main.rs` — `ctx.spawn(ImageId::MYSVC, "...")`.
 7. `docs/src/external-design/services.md` — a row in the table that names every
    program. The `service-table` check fails without it.
-8. Only if `init` must wait for it: `relay_tag_for` in
+8. `crates/fjell-service-api/src/lib.rs` — the labels of its messages, if it has any.
+   Both sides read them from there. Take numbers that nobody uses: no check
+   compares them all.
+9. Only if `init` must wait for it: `relay_tag_for` in
    `crates/services/fjell-service-manager/src/main.rs`. `service-manager` hears
    every service's readiness and passes on to `init` only those named there
    (`storaged`, `measuredd`, `attestd` and `recoveryd` today). A wait in `init` for

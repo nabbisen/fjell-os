@@ -19,7 +19,7 @@ What gives a node, or somebody who looks at it, a reason to trust something: sig
 | Subject | On the host | On a node |
 |---|---|---|
 | **Signed bundles** | Host tools sign and check a release with Ed25519 | Nothing checks a signature. `verifyd` answers every request with `REFUSED` (row 42 of [Known Limitations](../releasing/v1-limitations.md#row-42)) |
-| **Keys** | `provision-dev` writes a development key. It must be asked for by name, with `--allow-tofu-provision`: there is no silent default | The key is put into a keyring that nothing reads (row 6) |
+| **Keys** | `provision-dev` writes a development key. It must be asked for by name, with `--allow-tofu-provision`: there is no silent default | The build does not find that key (E-212). `verifyd` fills its keyring with zeros instead, says so at every start, and never reads it (row 6) |
 | **Measurement** | — | The kernel takes the digest of the service images, and `measuredd` records it. Nothing compares it with an expected value (row 14) |
 | **Attestation** | — | `attestd` signs a record of the boot with a development key that everybody can know. It says so on every boot |
 | **Protected channels** | — | None. The handshake of `secure-transportd` always fails (row 25) |
@@ -32,8 +32,8 @@ Fjell OS uses audited implementations where a result is meant to be trusted, and
 | Crate | What it is | Used by |
 |---|---|---|
 | `fjell-sig-ed25519` | Ed25519 signatures, over the audited `ed25519-dalek` | The host tools |
-| `fjell-trust-provider` | The interface to whatever holds the node's key. The only provider on a node is a **development** one: a SHA-256 digest with a fixed, public key. **It is not a signature** | `measuredd`, `attestd` |
-| `fjell-keyring` | Keys by purpose, their epochs, and revoked keys | `verifyd`, for nothing yet |
+| `fjell-trust-provider` | The interface to whatever holds the node's key. The only provider on a node is a **development** one: a SHA-256 digest with a fixed, public key. **It is not a signature** | `attestd` signs with it. `measuredd` tells it the head of its chain, and nobody asks for it. `verifyd` makes one and does not use it |
+| `fjell-keyring` | Keys by purpose, their epochs, and revoked keys | `attestd`, for the number of its key. `verifyd` fills one and never reads it |
 | `fjell-sxt-crypto` | Primitives for TLS 1.3, written in this repository. **For development only**: it does not build without a feature that says so, and its AES can leak a key by timing | Nothing |
 
 The development provider ends when a node's key is held by hardware that it can prove itself with (ADR-0.57-002). It does not end with a version number.

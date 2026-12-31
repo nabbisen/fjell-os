@@ -2,7 +2,7 @@
 
 **RFC ID:** 058
 **Also known as:** RFC-v0.2-024
-**Status:** Implemented
+**Status:** Implemented-with-Errata (v0.2.12) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 **Target version:** v0.2.12
 **Phase:** Service separation + release-gate close
 **Closes review items:** RB-12 (service-manager half), H-04

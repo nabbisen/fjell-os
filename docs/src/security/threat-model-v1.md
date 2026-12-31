@@ -25,17 +25,25 @@ A threat names what an attacker can do, and not who it is.
 
 ## Threats in scope
 
-**In scope means that version 1.0 has to defend against it.** It does not mean that a node does so today. **T23 and T24 have no defence at all today.** They stay in scope, because leaving them out would say that Fjell
+**In scope means that version 1.0 has to defend against it.** It does not mean that a node does so today. **T23, T24 and T25 have no working defence today.** They stay in scope, because leaving them out would say that Fjell
 does not mean to defend the people and the nodes that they are about.
 
-| | Threats |
+| What is protected | Threats against it |
 |---|---|
-| Authority | [T1](#t1--unauthorised-capability-acquisition) [T2](#t2--cap-broker-policy-bypass) [T3](#t3--lease-expired-authority-replay) [T17](#t17--ipc-sender-forgery) [T18](#t18--service-init-authority-escalation) [T19](#t19--operator-mistake-within-authorised-scope) |
-| Isolation and staying alive | [T4](#t4--mmio-ownership-confusion) [T5](#t5--dma-based-memory-aliasing) [T6](#t6--unsafe-code-regression) [T7](#t7--trap-frame-corruption) [T24](#t24--one-service-stops-all-the-others) |
-| Updates and keys | [T8](#t8--update-rollback) [T9](#t9--bundle-tampering) [T10](#t10--signature-forgery-algorithmic) [T11](#t11--signing-key-compromise) [T14](#t14--stale-trust-anchors) [T20](#t20--reproducibility-failure-as-substitution) |
-| Evidence and storage | [T12](#t12--attestation-replay) [T15](#t15--persistent-store-corruption) [T16](#t16--audit-ring-evidence-gap) |
-| Several nodes | [T13](#t13--fleet-partition-exploitation) |
-| The people who read a presentation | [T21](#t21--presentation-payload-forgery-the-authority-claim-instance) [T22](#t22--an-absent-or-crashed-presentation-stalls-the-nodes-narration) [T23](#t23--a-compromised-presentation-shows-false-state-to-the-attending-operator) |
+| **Memory:** the kernel's, and that of each program | [T26](#t26--a-program-reaches-memory-that-is-not-its-own) [T5](#t5--dma-based-memory-aliasing) [T6](#t6--unsafe-code-regression) [T7](#t7--trap-frame-corruption) |
+| **Authority:** capabilities, leases, the rules of the broker | [T1](#t1--unauthorised-capability-acquisition) [T2](#t2--cap-broker-policy-bypass) [T3](#t3--lease-expired-authority-replay) [T18](#t18--service-init-authority-escalation) [T19](#t19--operator-mistake-within-authorised-scope) |
+| **Messages:** who sent them, and who can receive them | [T17](#t17--ipc-sender-forgery) [T18](#t18--service-init-authority-escalation) |
+| **Devices,** and the memory that they use | [T4](#t4--mmio-ownership-confusion) [T5](#t5--dma-based-memory-aliasing) |
+| **What is on the disk:** the state store and the boot-control block | [T8](#t8--update-rollback) [T15](#t15--persistent-store-corruption) |
+| **What is installed:** releases, bundles, system images | [T8](#t8--update-rollback) [T9](#t9--bundle-tampering) [T10](#t10--signature-forgery-algorithmic) [T20](#t20--reproducibility-failure-as-substitution) |
+| **Keys** | [T11](#t11--signing-key-compromise) [T14](#t14--stale-trust-anchors) |
+| **The evidence:** the audit trail, measurements, attestation | [T12](#t12--attestation-replay) [T16](#t16--audit-ring-evidence-gap) [T25](#t25--a-flood-of-messages-hides-what-matters) |
+| **What a person is told** | [T21](#t21--presentation-payload-forgery-the-authority-claim-instance) [T22](#t22--an-absent-or-crashed-presentation-stalls-the-nodes-narration) [T23](#t23--a-compromised-presentation-shows-false-state-to-the-attending-operator) [T25](#t25--a-flood-of-messages-hides-what-matters) |
+| **That the node goes on running** | [T22](#t22--an-absent-or-crashed-presentation-stalls-the-nodes-narration) [T24](#t24--one-service-stops-all-the-others) |
+| **Several nodes together** | [T13](#t13--fleet-partition-exploitation) |
+
+**Whoever adds something that has to be protected adds it here, with a threat.** The parts that have to be trusted, because nothing protects a node against them, are in the
+[Architecture Overview](../architecture/overview.md#what-has-to-be-trusted).
 
 ### T1 — Unauthorised capability acquisition
 
@@ -48,7 +56,7 @@ does not mean to defend the people and the nodes that they are about.
 
 **Adversary:** C-NODE-EXEC, C-OPER-MAL  
 **Defence:** `cap-broker` refuses what no rule allows (RFC 040). It can install only what it holds itself (RFC-0.46-002), and binds it to a lease that it can revoke (RFC 056).  
-**Today:** Holds. The rules are compiled into the image. **No operator approves a request, and no list of intended grants exists:** RFC 040 designs both.  
+**Today:** Holds. The rules are compiled into the image, and changing one means building a new image. **No person is asked:** the model of 0.15 said that an operator approves every grant, and no RFC has ever designed that.  
 **Residual:** A wrong rule. People review the rules, and nothing compares them with what a service needs (row 58).
 
 ### T3 — Lease-expired authority replay
@@ -70,7 +78,7 @@ does not mean to defend the people and the nodes that they are about.
 **Adversary:** C-NODE-EXEC  
 **Defence:** A task gets DMA memory only with a capability, one page at a time. A page is cleared before it is given and after it is taken back (RFC 017, RFC 036, RFC 052).  
 **Today:** Partly. RFC 036 keeps a page out of use until its device has stopped. **That was not built:** the page is freed at once, and a request that is still running writes into it (row 53).  
-**Residual:** **There is no IOMMU.** Whoever holds the registers of a virtio device can make it read or write any memory, the kernel's included. So `storaged`, `driver-virtio-net` and the test program must be trusted like the kernel.
+**Residual:** **There is no IOMMU.** Whoever holds the registers of a virtio device can make it read or write any memory, the kernel's included. So `storaged`, `driver-virtio-net`, `devmgr` and the test program must be trusted like the kernel.
 
 ### T6 — Unsafe-code regression
 
@@ -82,14 +90,14 @@ does not mean to defend the people and the nodes that they are about.
 ### T7 — Trap-frame corruption
 
 **Adversary:** C-NODE-EXEC  
-**Defence:** What the kernel saves of a task is in memory that no task can map (RFC 001). The start address and the stack of a new task are checked (RFC 022).  
+**Defence:** Every register of a task is saved (RFC 001), in memory that no task can map. The start address and the stack of a new task are checked (RFC 022).  
 **Today:** Holds against a task. A device can still reach that memory (T5).  
 **Residual:** Attacks on the hardware itself, by C-NODE-PHYS-PERS.
 
 ### T8 — Update rollback
 
 **Adversary:** C-NODE-EXEC, C-NODE-PHYS  
-**Defence:** A rule refuses a version older than the last accepted one (RFC v0.3-003). The boot-control block decides which version starts (RFC 002).  
+**Defence:** A rule refuses a version older than the last accepted one (RFC v0.3-003). The boot-control block says which version starts, and a power cut while it is written leaves a good copy (RFC-0.55-003).  
 **Today:** Only the rule exists, with its tests on the host. No node can be updated, so nothing applies it (row 42).  
 **Residual:** The counter behind the rule is in software. Hardware would have to keep it.
 
@@ -97,7 +105,7 @@ does not mean to defend the people and the nodes that they are about.
 
 **Adversary:** C-NET-ACTIVE, C-SUPPLY  
 **Defence:** A bundle is named by its digest (RFC v0.9-004) and signed with Ed25519 (RFC-v0.11-003).  
-**Today:** Signing and checking exist on the host: `cargo xtask sign-bundle` and `verify-bundle-sig`. **No service on a node checks a signature,** and no bundle is installed on one (row 42).  
+**Today:** Signing and checking exist on the host: `cargo xtask sign-bundle` and `verify-bundle-sig`. **No service on a node checks a signature,** and no bundle is installed on one (row 42). The library that is meant to compare the digest is [not ready to be used](../requirements/designs-not-built.md#the-libraries-that-wait): it does not look at the program.  
 **Residual:** A changed bundle with a valid signature needs C-SIGN-COMPR.
 
 ### T10 — Signature forgery (algorithmic)
@@ -111,34 +119,38 @@ does not mean to defend the people and the nodes that they are about.
 
 **Adversary:** C-SIGN-COMPR  
 **Defence:** A key can be replaced, and a record says that it was revoked (RFC-v0.11-004). A playbook says what to do (RFC-v0.13-003).  
-**Today:** `fjell-keyring` defines the record and the table. No service uses either, and there is no command to revoke or replace a key (row 43).  
-**Residual:** The time until every node knows. The design limits it to 24 hours. Today nothing does, because no revocation reaches a node.
+**Today:** The key file of the host tools is encrypted with a passphrase (RFC-v0.16-006). `fjell-keyring` defines the record and the table. No service uses either, the table is [not ready to be used](../requirements/designs-not-built.md#the-libraries-that-wait), and there is no command to revoke or replace a key (row 43).  
+**Residual:**
+
+- The time until every node knows. The design sets no limit: a node that has heard nothing for too long becomes careful (T14). Today no revocation reaches a node at all.
+- A key that was replaced, and not revoked, is still accepted for 30 days, unless the profile says otherwise.
+- `key gen --insecure-plaintext` writes a key that nothing protects. It is for tests, and a real key must never be made with it.
 
 ### T12 — Attestation replay
 
 **Adversary:** C-NET-ACTIVE  
-**Defence:** Each question carries a new nonce, and each answer names it. For reports without a question, a cache of what was seen (RFC-v0.11-005).  
-**Today:** Both exist as a library that no service uses. `attestd` marks the nonce as absent, and nobody can ask a node a question.  
-**Residual:** The cache is empty after a restart.
+**Defence:** Each question carries a new nonce, which is good for one answer. For reports without a question, a cache of what was seen in the last 24 hours (RFC-v0.11-005).  
+**Today:** There is a library for both. No service uses it, and it is [not ready to be used](../requirements/designs-not-built.md#the-libraries-that-wait). `attestd` marks the nonce as absent, and nobody can ask a node a question.  
+**Residual:** The cache is empty after a restart. The design has each question say how often the asker has restarted, so that an older one is refused.
 
 ### T13 — Fleet partition exploitation
 
 **Adversary:** C-NET-ACTIVE  
-**Defence:** A node that is cut off refuses operations that change authority. When it returns, both sides compare what they did (RFC-v0.13-002).  
-**Today:** The rules run in tests on the host. There is no fleet ([Fleet](../architecture/fleet.md)).  
+**Defence:** A node that is cut off refuses operations that change authority. When it returns, both sides compare what they did (RFC-v0.13-002, rules [FLEET-001 to FLEET-003](../design-rules/trust-and-recovery.md#several-nodes)).  
+**Today:** There is a library with the states of a partition. There is no fleet ([Fleet](../architecture/fleet.md)).  
 **Residual:** The node that coordinates is the one that is cut off. A person must then name another (RFC-v0.13-005).
 
 ### T14 — Stale trust anchors
 
 **Adversary:** C-NET-ACTIVE  
-**Defence:** A node that has not heard about its trust anchors for too long refuses to install anything (RFC-v0.11-004 §6).  
+**Defence:** A node that has not heard about its trust anchors for too long says so. Its policy decides whether it still installs anything (RFC-v0.11-004 §6).  
 **Today:** Not built. No node installs anything (row 42).  
 **Residual:** The operator has to choose how long is too long.
 
 ### T15 — Persistent-store corruption
 
 **Adversary:** C-NODE-EXEC, C-NODE-PHYS  
-**Defence:** `init` reads the whole store before it writes anything, and does not start on a store that it cannot read (RFC-0.54-001). Every record has a CRC32 (RFC 008). `storaged` has a table of who may write which sector (RFC-0.55-003).  
+**Defence:** `init` reads the whole store before it writes anything, and does not start on a store that it cannot read (RFC-0.54-001). Every record has a CRC32, and so have the superblock and the boot-control block (RFC 008). `storaged` has a table of who may write which sector (RFC-0.55-003).  
 **Today:** Holds against damage.  
 **Residual:** **Tampering.** Whoever can write the disk can also compute the CRC32 (row 50).
 
@@ -147,7 +159,7 @@ does not mean to defend the people and the nodes that they are about.
 **Adversary:** C-NODE-EXEC  
 **Defence:** Only the kernel writes records, and only `auditd` reads them, with a capability (RFC 054). A record that is lost is counted, and the trail says so (RFC 053, RFC-0.41-001).  
 **Today:** Holds, for one boot. No record survives a power cycle (row 37), and some uses of authority leave none (rows 11, 45).  
-**Residual:** A kernel that was taken over can leave records out, and nothing would show it.
+**Residual:** A program can fill the ring, so that other records are missing (T25). A kernel that was taken over can leave records out, and nothing would show it.
 
 ### T17 — IPC sender forgery
 
@@ -159,14 +171,14 @@ does not mean to defend the people and the nodes that they are about.
 ### T18 — Service init authority escalation
 
 **Adversary:** C-NODE-EXEC  
-**Defence:** The kernel decides what each image receives, in one place in its source, and a service cannot ask it for more (RFC 038). Every one of these capabilities has a lease (RFC-0.48-001).  
+**Defence:** The kernel decides what each image receives, in one place in its source, and a service cannot ask it for more ([ADR-0.57-001](../adr/ADR-0.57-001-how-authority-is-given-named-and-ended.md)). Every one of these capabilities has a lease (RFC-0.48-001).  
 **Today:** Holds.  
 **Residual:** Images that receive more than they use (row 58). **And every image contains a test program with more authority than any real service** (row 62).
 
 ### T19 — Operator mistake within authorised scope
 
 **Adversary:** C-OPER-MISTAKE  
-**Defence:** An operation reaches a limited part of a fleet, and one for the whole fleet has to be confirmed (RFC-v0.13-001 §3).  
+**Defence:** An operation says how many nodes it may reach, and then stops until a person confirms (RFC-v0.13-001 §3).  
 **Today:** Not built. An operator can do nothing on a node (row 57).  
 **Residual:** A mistake at the ceremony that makes the root key.
 
@@ -219,6 +231,27 @@ its own authentication, secrecy and protection against replay, and an entry of i
 **Today:** **Not built.** The kernel never switches the timer on. A loop without an end, in any service, stops the whole node, and nothing says so (row 52). In a smaller way, a service that fails stops whoever is waiting for its answer (row 55).  
 **Residual:** Once this is built, a service that always uses its full share still slows down the others.
 
+### T25 — A flood of messages hides what matters
+
+**Adversary:** C-NODE-EXEC. A simple mistake in a service does the same.  
+**Defence:** For a person: a limit for each sender, and critical messages that always stay in view (RFC v0.5-005). For the audit trail: a kind of record that can come without limit does not push out the others (RFC-0.41-001).  
+**Today:** **The first is not built.** When the queue of a presentation is full, a critical message is dropped like any other (row 67). The second holds for changes of the running task, and not for messages (row 66).  
+**Residual:** In both places the loss is counted and said on the console. Nothing says *what* was lost.
+
+## The separation of programs
+
+### T26 — A program reaches memory that is not its own
+
+**Adversary:** C-NODE-EXEC  
+**Defence:** Each task has a page table of its own. The kernel's pages are in it without the right for user mode, and none of them is both writable and executable (RFC 009). The kernel copies from or to an address that a program gives only after it has checked each page in the table of that program (RFC 039).  
+**Today:** Built, and hardly tested. **No test tries to read, to write or to run a page of the kernel from a program.** The two rules about it are checked in a debug build only (MM-VM-001, MM-VM-003). Of the wrong addresses, the tests give the kernel a null one and one of its own. **None gives it a page that is not there, that is read-only, or that belongs to a device** (MM-VM-010).  
+**Residual:** One wrong flag in the mapping of the kernel would open all of it to every program. A device is not held back by these tables at all (T5).
+
+## Threats of functions that do not exist yet
+
+The RFCs v0.3 to v0.9 designed much that was never built, and each names the threats to its own function: 117 in all, `T-30` to `T-255`. The list on this page was written in 0.15 without them. **They are not lost:**
+[Designs That Were Not Built](../requirements/designs-not-built.md) says which RFC holds which. Whoever builds such a function answers its threats first, and adds here what is real.
+
 ## Threats out of scope
 
 Version 1.0 does **not** defend against these.
@@ -233,6 +266,7 @@ Version 1.0 does **not** defend against these.
 | OS6 | Reading secrets from time, power or radiation | The primitives have some protection, and nothing is claimed |
 | OS7 | An insider who may use the root key does so for harm | This needs rules for people, not a technique |
 | OS8 | Messages hidden in the timing of the audit ring | Possible, and not prevented |
+| OS9 | Something before or below the kernel is hostile: the firmware, the boot loader, a kernel image that somebody replaced, a device that writes where it wants | Nothing on a node can notice it. That needs hardware that vouches for the kernel, and an IOMMU. Both come with real hardware, in version 2 or later |
 
 ## What the operator has to do
 

@@ -1,6 +1,6 @@
 # RFC-v0.13-005 — Disaster Recovery Patterns and Semantic Summary Consistency
 
-**Status:** Implemented (v0.13.0)
+**Status:** Implemented-with-Errata (v0.13.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 **Target version:** v0.13.0
 **Parent:** v0.13-001.
 **Cross-refs:** RFC v0.8-004 (recovery intent), v0.7-003 (release

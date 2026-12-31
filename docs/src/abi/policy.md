@@ -28,6 +28,8 @@ Both run on every push.
 
 S7 names the labels that were written for 0.7. Most services use labels in other modules, and no decision says whether those will be stable.
 
+**Everything else can change at any time** (RFC 061 §9): what is inside the kernel, how a service is made, the policy of the broker, and what the nodes of a fleet send each other. The last two are to become stable some time after 1.0.
+
 ## The three tiers
 
 | Tier | What it promises |
@@ -48,7 +50,7 @@ No list gives each of the nine parts its tier yet, though the RFC asks for one. 
 After v1.0 none of these happens without a deprecation first. **Before v1.0 they are allowed.** The change must then update the snapshot, which is checked, and must
 be named under a `### Breaking` heading in `CHANGELOG.md`, which nothing checks.
 
-A new version of the semantic catalogue never uses an old tag for another meaning, and never changes an old schema in silence.
+A new version of the semantic catalogue never uses an old tag for another meaning, and never changes an old schema in silence. **A bundle that was signed for version 1 stays valid.**
 
 ## What the snapshot sees
 

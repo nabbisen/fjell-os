@@ -16,7 +16,7 @@ When two builds differ, both are kept in `.git-exclude/repro-check/`, so that yo
 
 ## After a change to an image
 
-The 33 images are committed, in `crates/fjell-kernel/prebuilt/`. A change to a service changes its image, and **a new version number changes all of them**. In the same commit, record the digests again:
+The 33 images are committed, in `crates/fjell-kernel/prebuilt/`. A change to a service changes its image, and **so does a new version number**, for some of them. In the same commit, record the digests again, **after** the build:
 
 ```bash
 cargo xtask build
@@ -25,7 +25,10 @@ cargo run -p fjell-repro-check -- --skip-build --record-baseline
 git diff --stat tests/repro crates/fjell-kernel/prebuilt
 ```
 
-The tool never overwrites a recorded list. You have to remove it yourself, on purpose. **Then read the difference:** only images that you meant to change may be in it. Otherwise you have recorded a fault as the new truth, and the check passes from then on.
+The tool never overwrites a recorded list. You have to remove it yourself, on purpose. **Then read the difference.** Only images that you meant to change may be in it. Otherwise you have recorded a fault as the new truth, and the check passes from then on.
+
+**After a new version number, few lines change, and that is right.** An image holds only what is loaded, so a name or a version that is not used is not in it: from 0.40 to 0.41, four of 33 images changed. No number of lines tells you whether the difference
+is right. **Build the commit before the change in a second directory.** If its images come out as they were recorded, every line that changed is yours. **An empty difference is a warning:** the digests were recorded before the build.
 
 ## What the result depends on
 

@@ -14,6 +14,8 @@ The book now holds every requirement, every invariant, every non-goal and every 
 - A rule can disappear when a page is rewritten. That happened to 328 rules, and nobody noticed for seven months.
 - A requirement can be reworded until it fits the code. That happened to one, six months after it was written, in good faith.
 - A row can say *Held* and name a test that no longer exists.
+- A promise can lose a word. Of the eight permanent invariants, two had lost one since 0.10: that every grant has a *reason*, and that an update is confirmed *before it is committed*. Two non-goals that were decided in 2026-05 had never reached their page. **And the architect's own
+  rewrite of the direction page, in the first part of this audit, dropped the list of machines that Fjell OS is not aimed at.** It was found only by comparing old and new sentence by sentence.
 - A link to a section (`page.md#section`) can lead to the top of the page instead. 166 links in the book are of this kind.
 
 ## Requirements
@@ -31,20 +33,21 @@ same commit, where a reviewer sees it. The decision must be a file that exists. 
 *Why a digest and not the text:* a second copy of the text would be a second home for it.
 
 **D2 — the population is derived, and is not a list in the tool.** Requirements are the headings `FR-…`, `NFR-…`, `C-…` and `AC-…` in `requirements-definition.md`, and its numbered sections. Invariants, non-goals and rules are the identifiers in the first column of their
-tables, or in their headings. The tool prints how many it found on each page, and fails for a page of the verdict `normative` in which it finds none, unless the page is named with a reason.
+tables, or in their headings. **On `identity/v1-direction.md` every section is an entry too, under its heading,** because only an RFC about the identity of the project may change that page, and because half of what it says has no number. The tool prints how many it found on each page, and fails for a
+page of the verdict `normative` in which it finds none, unless the page is named with a reason.
 
-**D3 — each identifier has exactly one status row.** Requirements have it in `requirements-status.md`, rules in their own row. The word is one of the words that the page defines. For the rules these are *Held*, *Unchecked*, *Partly held*, *Not held*, *Not built* and
-*Replaced*.
+**D3 — each identifier has exactly one status.** Requirements have it in `requirements-status.md`, rules in their own row. Where all rules of a table have the same status, it stands once, in the paragraph above that table. The word is one of the words that the page defines. For the rules
+these are *Held*, *Unchecked*, *Partly held*, *Not held*, *Not built* and *Replaced*. **The check prints how many carry each word,** so that a change is seen in its output.
 
-**D4 — a row that says *Held* or *Met* names at least one thing that exists:** a test, a file, a subcheck, or a test marker that a profile requires. Each of these is resolved. *Partly held*, *Not held*, *Not met* and *Partly met* name a row of Known Limitations, an erratum or a step of the
-plan. *Replaced* names the decision. *Unchecked* needs nothing: it says itself that nothing holds it.
+**D4 — a row that says *Held* or *Met* names at least one thing that exists:** a test, a file, a function, a subcheck, a test tier, a test marker that a profile requires, or another rule that is itself *Held*. Each of these is resolved. *Partly held*, *Not held*, *Partly met* and *Not met* say what
+is missing, and an empty cell fails. *Replaced* names the decision. *Unchecked* needs nothing: it says itself that nothing holds it.
 
 **D5 — `doc-links` follows a link to its section.** It derives the anchors of a page as mdBook does, and also reads `<a id="…">`. A link to a section that is not there is dead.
 
 ## What this does not do
 
 - **It cannot tell whether a row is true.** A row can name a test that exists and tests something else. That stays with the review.
-- It does not hold prose without an identifier. The rules without a number in the founding design have one now.
+- It does not hold prose without an identifier, except on the direction page. The rules without a number in the founding design have one now.
 - It makes no rule about code comments. A comment that names a rule which does not exist is a good next step, and is not in this RFC.
 - It does not decide which requirements version 1.0 has to meet. That is the owner's decision.
 
@@ -57,9 +60,9 @@ plan. *Replaced* names the decision. *Unchecked* needs nothing: it says itself t
 ## Acceptance criteria
 
 1. The six cases of D1 fail with the identifier in the message: removed, added, reworded, a decision that does not exist, an entry without an identifier, and an identifier that occurs twice. Changing only white space passes.
-2. The check is run on the pages as they were before 2026-12-31 (`git show 826a53fe:docs/src/requirements/requirements-definition.md`), with the snapshot of the founding text, and names §2.4. **This is the real case. A check that would not have caught it is not
-   accepted.**
-3. A *Held* row that names a test which does not exist fails. So does a *Partly held* row that names nothing. The check prints how many rows it resolved, by kind.
+2. The check is run on the pages as they were before 2026-12-31 (`git show 826a53fe:docs/src/requirements/requirements-definition.md`), with the snapshot of the founding text, and names §2.4. The same with `git show 1692dbe0:docs/src/identity/v1-direction.md`, and it names I2, I5 and the section *Who it is for*. **These are the real cases. A check that would not have caught
+   them is not accepted.**
+3. A *Held* row that names a test which does not exist fails. So does a *Held* row that names nothing, one that refers to a rule which is not *Held*, and a *Partly held* row with an empty last cell. The check prints how many rows it resolved, by kind.
 4. A link to a section that does not exist fails, for a heading and for an `id`. The derivation of anchors is tested against the built book, and not only against itself.
 5. All of it runs in `consistency-check --all`, on Linux and in CI, without the network, and in less than a second.
 6. `assurance/documentation-audit.md` moves these points from *What nothing checks* to *What a program checks*.

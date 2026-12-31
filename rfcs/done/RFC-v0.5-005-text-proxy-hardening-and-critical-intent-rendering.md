@@ -1,6 +1,6 @@
 # RFC-v0.5-005: Text Proxy Hardening and Critical-Intent Rendering
 
-**Status.** Implemented (v0.5.0)
+**Status.** Implemented-with-Errata (v0.5.0) — re-marked 2026-12-31: the limit for each sender and the pinned critical messages exist as code that no program calls (**E-210**)
 
 ## Status
 

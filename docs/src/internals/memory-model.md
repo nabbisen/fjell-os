@@ -22,7 +22,7 @@ Tracks every 4 KiB physical frame of RAM as one bit (free/used) plus a `FrameOwn
 
 The 4 MiB kernel stack is part of the kernel's zeroed data, and every trap starts at its top. A free frame there would be given to a task, and the
 stack would then write over it. So `kmain` reserves the whole stack, starts the boot window after it, and **stops the boot** if any frame below the
-top of the stack is still free. Before 0.39 only the first 2 MiB were reserved (E-097).
+top of the stack is still free.
 
 ### Releasing DMA memory
 
@@ -48,7 +48,8 @@ There is no upper-half kernel mapping. The kernel is identity-mapped, and a task
 | A task's device windows (`sys_mmio_map`) | a range the kernel hands out from `DEVICE_VMA_BASE` = `0x7000_0000` up to `DEVICE_VMA_END` = `0x8000_0000` | R·W·U |
 
 Two parts of this are checked only in a debug build, because they are a `debug_assert!`: that no kernel page can be reached from user mode, and that
-user code is not writable.
+user code is not writable. **No test tries either from a program.** The device pages in the table above are kept from a program by the missing right for user mode alone. The kernel looks at that right as well before it writes to an address that a
+program gave it (`copy_to_user_bytes`), and no test tries that either (rule [MM-VM-010](../design-rules/kernel.md#virtual-memory)).
 
 ## The rules
 

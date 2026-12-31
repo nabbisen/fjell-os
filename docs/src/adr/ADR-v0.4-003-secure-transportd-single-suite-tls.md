@@ -8,7 +8,7 @@
 > **As built, 0.57**
 >
 > - **Holds:** the primitives in `fjell-sxt-crypto` (AES-128-GCM with the Correction below, X25519, HKDF-SHA256, the state machine) and their host tests, behind the development feature.
-> - **Never built:** the service: `secure-transportd` returns `HandshakeFailed` unconditionally, builds and parses no ClientHello, and **links no crypto** (`fjell-sxt-crypto` has no dependent). Certificate verification, pinned anchors, and the injected random key do not exist, so no QEMU tier exercises the crypto.
+> - **Never built:** the service: `secure-transportd` returns `HandshakeFailed` unconditionally, builds and parses no ClientHello, and **links no crypto** (`fjell-sxt-crypto` has no dependent). Certificate verification, pinned anchors, and the injected random key do not exist, so no QEMU tier exercises the crypto. And one promise about HKDF does not hold: an `info` of more than 4,063 bytes is cut off without an error. Nothing calls it that way.
 > - **Current:** [Known Limitations](../releasing/v1-limitations.md#row-25) (row 25).
 
 ---

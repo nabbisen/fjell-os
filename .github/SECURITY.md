@@ -50,9 +50,10 @@ today**. Reports against any of them are in scope. In summary, that means:
 - **Authority** — getting a capability that nobody gave, getting past the rules
   of `cap-broker`, using a capability whose lease was revoked, sending a message
   under another sender's name.
-- **Isolation** — reaching a device or memory of another program, corrupting a
-  trap frame, or an `unsafe` block that can be reached in a way its `SAFETY`
+- **Isolation** — reaching a device, or the memory of the kernel or of another
+  program, corrupting a trap frame, or an `unsafe` block that can be reached in a way its `SAFETY`
   comment does not justify.
+- **Staying alive** — stopping a whole node, from one service or from outside.
 - **Updates and keys** — going back to a replaced release, a changed bundle that
   still verifies, a forged signature, a build that the reproducibility check
   should have caught.
@@ -64,17 +65,17 @@ today**. Reports against any of them are in scope. In summary, that means:
 
 ## Out of scope
 
-The threat model records **8 threats v1.0 explicitly does not defend against**
-(OS1–OS8), each with its rationale — among them side channels (timing, power,
-EM), covert channels via audit-ring timing, a persistent physical adversary
-with anti-tamper bypass, compromise of the build environment before signing,
-and cryptographic break of Ed25519. These are documented non-claims, not
-oversights; please read the rationale before reporting one.
+The threat model lists the **threats that v1.0 does not defend against**, each
+with its reason: among them side channels (timing, power, radiation), messages
+hidden in the timing of the audit ring, an attacker with lasting physical
+access, hostile firmware or devices, a build machine that is taken over before
+the signing, and a break of Ed25519. They are left out on purpose. Please read
+the reason before you report one.
 
 Also out of scope:
 
-- Findings that require already holding `TrustAnchorRoot` or host root (OS1,
-  OS7).
+- Findings that require already holding the root signing key, or root on the
+  machine that builds the release (OS1, OS7).
 - Findings that depend on the operator misusing an option documented as
   dangerous — see also T19, which covers operator mistake *within* authorised
   scope and **is** in scope.

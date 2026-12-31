@@ -1,6 +1,6 @@
 # RFC-v0.11-001 — Trust Spine Hardening Overview
 
-**Status:** Implemented (v0.11.0)
+**Status:** Implemented-with-Errata (v0.11.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 **Target version:** v0.11.0
 **Parent:** RFC 061 §10 (roadmap).
 **Cross-refs:** v0.11-002 through v0.11-005.

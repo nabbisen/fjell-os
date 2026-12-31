@@ -1,6 +1,6 @@
 # RFC-v0.15-001 — v1.0 Freeze Candidate Overview
 
-**Status:** Implemented (v0.15.0)
+**Status:** Implemented-with-Errata (v0.15.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 **Target version:** v0.15.0
 **Parent:** RFC 061 §10.
 **Cross-refs:** v0.15-002 through v0.15-005, all earlier milestones.

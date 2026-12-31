@@ -50,8 +50,8 @@ An operator has to answer three questions about a node. **The answers are the go
 
 - **What is running?** The kernel measures the programs that it starts. Nothing measures the kernel, and the node checks
   no signature over either.
-- **Who allowed it?** A program can do only what its capabilities allow, and the kernel records each one that is given or
-  taken back. The records last for one boot.
+- **Who allowed it?** A program can do only what its capabilities allow. The kernel records each one that is given or
+  taken back later, and not the ones that a program starts with. The records last for one boot.
 - **How do I get it back?** The boot refuses to overwrite a damaged store, and survives a power cut while it writes its
   boot state. That is all so far.
 
@@ -60,9 +60,9 @@ It is not for general-purpose servers, desktops, or programs written for POSIX.
 
 ## How it is checked
 
-A release needs mechanical gates to pass, a review by a person, and a 50-tier test suite. When a document and the code
+A release needs mechanical gates to pass, a review by somebody who did not prepare it, and a 50-tier test suite. When a document and the code
 turn out to differ, that is recorded in the errata register, and not corrected in silence. The register currently carries
-**8 accepted limitations and 5 open**.
+**9 accepted limitations and 10 open**.
 
 ## Licence
 

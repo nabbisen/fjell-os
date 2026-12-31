@@ -8,11 +8,46 @@ What version 1.0 was planned to need, and what of it exists. The list was made f
 [requirements](../requirements/requirements-definition.md). [Their status](../requirements/requirements-status.md) shows how much of that is missing, **and no row here asks for it.**
 
 - **DONE** means that it exists, and that a node, the project's tools or a person can use it.
-- **IN PROGRESS** means that it is owed, and has no result yet.
+- **IN PROGRESS** means that it is owed, and is not finished.
 - **DEFERRED** means that it does not exist, or only as code that nothing uses. The row says what brings it back. *Step 3* is a step of the forward plan.
 - **OPEN** means that nobody has a plan for it. One such row stops every release (Gate 5).
 
 At 1.0, every row must be `DONE` or `DEFERRED`.
+
+## What 1.0 means
+
+**The measure** (RFC-v0.15-001 §1): somebody from outside who examines this repository finds out, without reading the source,
+
+- **what 1.0 promises:** the [Direction](../identity/v1-direction.md), the [status of the requirements](../requirements/requirements-status.md) and the [stable interfaces](../abi/policy.md);
+- **what it refuses to promise:** the [Non-Goals](./v1-non-goals.md) and [the list below](#what-10-must-not-claim);
+- **how to check each promise with a tool:** the last column of the [design rules](../design-rules/), and the [Trust Report](../dev/trust-report.md);
+- **how to recover from each failure that is listed:** the [Recovery Guide](../operations/recovery-guide.md).
+
+The same RFC names eight statements. **If one of them is false, 1.0.0 is not released.** No check reads this table. A person answers it, and every row needs a *yes*.
+
+| | Statement | True today? |
+|---|---|---|
+| 1 | The identity of RFC 061 is in force | Yes. [Direction](../identity/v1-direction.md) |
+| 2 | The eight [invariants](../identity/v1-direction.md#permanent-invariants) I1 to I8 hold | **No.** I2, I4, I5 and I8 do not. I1 and I6 do in part |
+| 3 | The stable interfaces are fixed | Not before 1.0.0 itself. [Interface Stability](../abi/policy.md) lists them |
+| 4 | Every row below has a plan | Yes |
+| 5 | The machine that 1.0 is for is supported. Since 0.16 this is the QEMU `virt` machine, and no board (RFC-v0.16-005) | Yes |
+| 6 | Each of the eight disasters that RFC-v0.13-005 names has instructions that work | **No.** One failure of a single node is covered ([row 43](./v1-limitations.md#row-43)) |
+| 7 | The trust report has six sections, and each holds what it should | **No.** Three do not ([row 61](./v1-limitations.md#row-61)) |
+| 8 | It is written down where the key that signs 1.0.0 comes from | **No.** There is no such key yet |
+
+### What 1.0 must not claim
+
+Until somebody has shown it, no page and no release note says of 1.0 that it is or has (RFC-v0.16-005):
+
+- tested on real hardware, or ready to be an industrial gateway in production;
+- trust that begins in hardware;
+- a recovery from disaster that was practised in full, or a fleet that was tested across real connections;
+- safe with more than one processor core;
+- compatible with POSIX;
+- a service of the SDK that was tested over real messages;
+- keys that are erased from memory byte by byte;
+- a complete check of the semantic interface.
 
 ## Identity
 
@@ -56,9 +91,9 @@ At 1.0, every row must be `DONE` or `DEFERRED`.
 | Property tests, 10 or more | RFC v0.6-001 | **DONE** | [Property Tests](../assurance/property-tests.md), on every push. The ten are of a model. Others are of the code that ships |
 | Proofs of the rules for capabilities, leases and boot control | RFC-v0.17-002 to -006; RFC-0.57-006 | **DONE** | 32 items, in the targets that a release requires. [Proof policy](../assurance/proofs/proof-gate-policy.md); Gate 10 |
 | Builds that can be repeated bit for bit | RFC-v0.10-003; RFC-v0.16-005 | **DONE** | [Reproducible builds](./reproducibility.md), on every push |
-| Fuzzing of every decoder that a program on the host can reach | RFC v0.6-003; RFC-0.32-001 | **DONE** | Six decoders, each week and before each release. The release record names the run |
+| Fuzzing of every decoder that a program on the host can reach | RFC v0.6-003; RFC-0.32-001 | **IN PROGRESS** | Six decoders, each week and before each release. **Those that read the disk at every boot are not among them** ([what is missing](../assurance/property-tests.md#fuzzing)) |
 | An audit of `unsafe` that finds no gap | RFC v0.6-004; RFC 060 | **DONE** | [Unsafe code](../assurance/unsafe-charter.md), on every push; Gate 2 |
-| An audit of every access to a device | RFC-v0.12-004 | **DONE** | Gate 3 |
+| An audit of every access to a device | RFC-v0.12-004 | **DONE** | On every push; Gate 3 |
 | A whole start in the emulator | — | **DONE** | `smoke-m8`, which needs the chain read back, the attestation checked and `TEST:M8:PASS`, in this order |
 | Refusals tested in the emulator, 9 kinds or more | RFC-v0.7.1-002 | **DONE** | A test that cannot run fails. [Tests in the emulator](../internals/qemu-tests.md) |
 | Benchmarks, compared with a baseline | RFC-v0.10-004 | **DONE** | `cargo xtask bench --check`, when somebody runs it. The RFC made it a part of `test-all`, and it is not |
@@ -82,7 +117,7 @@ At 1.0, every row must be `DONE` or `DEFERRED`.
 | What | Asked for in | Status | Today |
 |---|---|---|---|
 | The QEMU `virt` machine | — | **DONE** | The only one |
-| A check of the device tree at the start | RFC-v0.12-003 | **DONE** | The kernel checks the header. The full check runs in a test, on the tree that QEMU gives |
+| A check of the device tree at the start, against the profile of the board | RFC-v0.12-003 | **DEFERRED** | The kernel checks the header only. The full check is a library that runs in a test, on the tree that QEMU gives. With the first real board |
 | A first real board | RFC-v0.12-002 | **DEFERRED** | There is a profile for the VisionFive 2. The kernel does not read it, and no board was ever started ([row 1](./v1-limitations.md#row-1)). Version 2 or later |
 | A guide for installing on that board | RFC-v0.12-005 | **DEFERRED** | The page exists and says that its steps do not work. With the board |
 | A second kind of processor, ARM64 | RFC 061 §5 P1 | **DEFERRED** | After 1.0 |
@@ -106,10 +141,11 @@ At 1.0, every row must be `DONE` or `DEFERRED`.
 |---|---|---|---|
 | A policy for decisions | RFC 000 | **DONE** | [RFC 000](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/000-rfc-lifecycle-policy.md) |
 | A charter for unsafe code | RFC v0.6-004 | **DONE** | [Unsafe code](../assurance/unsafe-charter.md) |
-| A threat model | RFC-v0.15-002 | **DONE** | [Threat model](../security/threat-model-v1.md). It is complete. The defences are not |
-| A checklist for releases | RFC-v0.15-003 | **DONE** | [Release checklist](./release-checklist.md) |
+| A threat model | RFC-v0.15-002 | **DONE** | [Threat model](../security/threat-model-v1.md). It says for each threat what holds today. Several defences do not exist yet |
+| A procedure for releases | RFC-v0.15-003; RFC-v0.21.3-002 | **DONE** | [Releasing a version](./v0-release-cycle.md). Every version since 0.21.3 took it |
+| **What 1.0.0 needs in addition:** a rehearsal, and a key of its own with rules for replacing it | RFC-v0.15-003 §2.3, §2.4 | **IN PROGRESS** | [The steps](./release-checklist.md) are written down. Nobody has rehearsed them, and the page about the key does not exist |
 | A process for security reports | RFC-v0.15-003 | **DONE** | It was never used ([row 63](./v1-limitations.md#row-63)) |
-| A recovery guide | RFC-v0.15-004 | **DONE** | It covers one failure ([row 43](./v1-limitations.md#row-43)) |
+| A recovery guide | RFC-v0.15-004 | **DONE** | It covers one failure ([row 43](./v1-limitations.md#row-43)). No record says that anybody but its authors has ever followed it ([CHECK-023](../contributing/tests-and-checks.md#what-must-have-a-test)) |
 | Non-goals that only an RFC can change | RFC-v0.15-005 | **DONE** | [Non-Goals](./v1-non-goals.md) |
 | Branches with long support | — | **DEFERRED** | After 1.0 |
 | Rules for a project with several maintainers | — | **DEFERRED** | After 1.0 |
@@ -118,9 +154,9 @@ At 1.0, every row must be `DONE` or `DEFERRED`.
 
 | Status | Count |
 |---|---|
-| DONE | 38 |
-| IN PROGRESS | 1 |
-| DEFERRED | 19 |
+| DONE | 36 |
+| IN PROGRESS | 3 |
+| DEFERRED | 20 |
 | OPEN | 0 |
 
 `cargo xtask readiness-check` counts the rows. `consistency-check readiness-summary` holds that this table, and the version in its heading, are right. How the rows changed before 0.57 is in [the record](../history/readiness-record-to-0.57.md).

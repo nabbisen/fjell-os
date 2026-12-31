@@ -1,6 +1,6 @@
 # RFC-v0.7.2-002: Snapshot Envelope Size Safety and Conflict-Domain Merge Rules
 
-**Status.** Implemented (v0.7.1)
+**Status.** Implemented-with-Errata (v0.7.1) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 
 ## Status
 

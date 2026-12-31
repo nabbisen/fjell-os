@@ -1,6 +1,6 @@
 # RFC-v0.10-001 — v0.10 Release Maturity Overview
 
-**Status:** Implemented (v0.10.0)
+**Status:** Implemented-with-Errata (v0.10.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 **Target version:** v0.10.0
 **Parent:** RFC 061 (v1.0 Direction and Identity).
 **Cross-refs:** v0.10-002 through v0.10-007.

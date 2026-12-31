@@ -7,7 +7,7 @@ What a node records about itself, and how somebody can read it. Auditing is a re
 | | |
 |---|---|
 | Requirements | FR-AUD-001 to 005, NFR-SEC-003 and 004 ([how far each is met](../requirements/requirements-status.md)) |
-| Design rules | [Audit](../design-rules/audit.md) |
+| Design rules | [Audit](../design-rules/audit.md), with the table of [what must be visible, and where](../design-rules/audit.md#what-must-be-visible-and-where) |
 | Code | `crates/fjell-kernel/src/audit/`, `crates/formats/fjell-audit-format`, `crates/services/fjell-auditd` |
 
 **Today the trail is printed on the node's console, and it is gone when the power is** (row 37 of [Known Limitations](../releasing/v1-limitations.md#row-37)).
@@ -45,7 +45,7 @@ The binary form that `audit_drain` hands out is `AuditRecordBin`, 32 bytes, in `
 | Privileged operations | — | Mapping a device, DMA, binding an interrupt, restarting the machine (row 45) |
 
 The format also has kinds for a memory mapping, a page fault, a system call, a change of task, and a task that used up its time. The kernel writes none of these.
-A change of task is left out on purpose: there would be so many that they would push out what matters.
+A change of task is left out on purpose: there would be so many that they would push out what matters. **Messages are not left out, and they can do exactly that** (row 66).
 
 **Do not count `ipc.denied` as refusals** (row 45). The kernel writes one for a refused message, with `result` 0, which means *succeeded* in every other record. It also writes
 one each time that a lease is revoked, whether a message was waiting or not. In a normal boot nearly all of them are of the second kind.
@@ -80,5 +80,6 @@ for the trail.
 | No record survives a power cut | 37 |
 | Most refusals leave no record | 11 |
 | Several privileged operations that succeed leave no record. `ipc.denied` is written when nothing was denied | 45 |
+| A program that sends many messages can push important records out of the ring | 66 |
 | State cannot be asked for, and cannot be exported | 51 |
 | Anyone who can read the console can read the trail. No record is signed | 50 |

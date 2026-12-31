@@ -66,5 +66,6 @@ memory that one task holds at a time, that is given by a capability, that can be
 |---|---|
 | Larger data moves 32 bytes at a time | 28 |
 | A caller waits for ever when the service has exited or faulted, or has taken another call before it answered | 55 |
+| A sender always waits until its message is taken. Services need a way to leave one and go on (RFC-0.27-002), and none was designed | [Not built](../requirements/designs-not-built.md#promises-that-no-later-rfc-took-up) |
 | The cost of a message has never been measured on a node | — |
 | The protocol is tested. The proofs cover capabilities and leases, and not the delivery of messages | — |

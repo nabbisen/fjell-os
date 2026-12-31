@@ -2,7 +2,7 @@
 
 **RFC ID:** 043  
 **Also known as:** RFC-v0.2-013  
-**Status:** Implemented (v0.2.0)
+**Status:** Superseded by RFC 059 — it replaced this list of conditions at 0.2.12, before all of them were met
 **Target version:** v0.2.0  
 **Phase:** Phase 9 — Negative Test Completion and Release Gate  
 **Related epics:** G (Negative Test Expansion)

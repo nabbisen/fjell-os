@@ -1,6 +1,6 @@
 # RFC-v0.4-003: secure-transportd Authenticated Control-Plane Channel
 
-**Status.** Implemented (v0.4.0)
+**Status.** Implemented-with-Errata (v0.4.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 
 ## Status
 

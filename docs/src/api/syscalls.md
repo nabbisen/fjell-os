@@ -30,7 +30,7 @@ The program continues at the instruction after the `ecall`. The numbers are defi
 | 10 | `CapCopy` | `sys_cap_copy` | Copies a capability into another slot of the caller | `COPY` on that capability |
 | 11 | `CapMint` | `sys_cap_mint` | Makes one with fewer rights from it | `MINT` on that capability |
 | 12 | `CapDelete` | `sys_cap_delete` | The same as `CapDrop` | To hold it |
-| 13 | `CapRevoke` | `sys_cap_revoke` | Removes everything that the caller derived from it. The capability itself stays | `REVOKE` on that capability |
+| 13 | `CapRevoke` | `sys_cap_revoke` | **Do not use it** (E-214). It is meant to remove what the caller derived from it with `cap_mint`, and leaves a part of that usable. Drop each one with `sys_cap_drop`. Whoever owns the lease ends all of it with `sys_lease_revoke` | `REVOKE` on that capability |
 | 14 | `CapInspect` | `sys_cap_inspect` | Returns its kind, its rights and its badge | `INSPECT` on that capability |
 | 15 | `CapDrop` | `sys_cap_drop` | Empties the slot. Works for a capability whose lease is revoked, too | To hold it |
 | 16 | `CapBindLease` | `sys_cap_bind_lease` | Binds a capability to a lease of the caller, once and for ever | `LeaseAdmin` with `LEASE_CREATE` and `LEASE_BIND` |
@@ -49,7 +49,7 @@ The program continues at the instruction after the `ecall`. The numbers are defi
 | 51 | `LeaseRevoke` | `sys_lease_revoke` | Ends a lease that the caller owns | `LeaseAdmin` with `LEASE_REVOKE` |
 | 52 | `LeaseInspect` | `sys_lease_inspect` | Returns the epoch of a lease | `LeaseAdmin` with `LEASE_INSPECT` |
 | 60 | `AuditDrain` | `sys_audit_drain` | Takes records out of the audit ring, and says how many were lost | `AuditDrain` with `AUDIT_DRAIN` |
-| 61 | `AuditWait` | `sys_audit_wait` | Waits until the ring holds a record. Returns at once if it does | `AuditDrain` with `AUDIT_DRAIN` |
+| 61 | `AuditWait` | `sys_audit_wait` | Waits until the ring holds a record. Says whether it had to wait (1) or not (0). One task can wait at a time: the next one gets `BadState` | `AuditDrain` with `AUDIT_DRAIN` |
 | 80 | `PlatformInfoGet` | `sys_platform_info_get` | Returns the physical address of the virtio devices | — |
 | 90 | `MmioMap` | `sys_mmio_map` | Maps a window onto the registers of a device | `MmioRegion` with `MMIO_MAP` |
 | 91 | `MmioUnmap` | `sys_mmio_unmap` | Gives a whole window back | The same, for the same region |
@@ -67,7 +67,7 @@ Every call that is declared is answered, or it is retired (RFC-0.49-002). The nu
 
 ## The errors
 
-A capability is checked in a fixed order: the slot, its generation, the kind, the rights, the scope, the lease. The first check that fails is the answer.
+A capability is checked in a fixed order: the slot, its generation, whether it still holds something, the kind, the rights, the scope, the lease. The first check that fails is the answer.
 
 | Value | Name | Meaning |
 |---|---|---|
@@ -90,7 +90,7 @@ A capability is checked in a fixed order: the slot, its generation, the kind, th
 | -30 | `NoMemory` | There is no free memory frame |
 | -31 | `AlreadyMapped` | The address is mapped already |
 | -32 | `NotMapped` | Not used: the kernel never returns it |
-| -33 | `InvalidAddress` | The address is not one that the task may use |
+| -33 | `InvalidAddress` | Not used today: the kernel never returns it. Meant for an address that the task may not use, where `audit_drain` says *Ok, no records* (E-213) |
 | -34 | `NotSupported` | Not used: the kernel never returns it |
 | -35 | `TaskTableFull` | There is no room for another task |
 | -40 | `LeaseRevoked` | The lease of the capability was revoked |

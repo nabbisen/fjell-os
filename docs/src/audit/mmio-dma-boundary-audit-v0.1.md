@@ -1,6 +1,6 @@
 # Fjell OS v0.1 — MMIO / DMA Boundary Audit
 
-**Status:** Historical — an audit of the MMIO and DMA boundaries as they stood at v0.1.x (published as v0.1.3, 2026-05), an input to RFC 035 and RFC 036. The current statement is the [Kernel](../external-design/kernel.md) external design and the [Unsafe Boundary Charter](../assurance/unsafe-charter.md).
+**Status:** Historical — an audit of the MMIO and DMA boundaries as they stood at v0.1.x (published as v0.1.3, 2026-05), an input to RFC 035 and RFC 036. What is true today is in [Kernel, *Device access*](../external-design/kernel.md#3-device-access).
 
 **Version:** v0.1.3.  
 **Produced by:** RFC 030 (also known as RFC-v0.1.x-007).  

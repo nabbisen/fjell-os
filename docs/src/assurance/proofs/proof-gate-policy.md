@@ -40,7 +40,8 @@ target on every push, which is stricter.
 
 All of these must hold:
 
-- its proof passed in CI at two milestones or more
+- its proof passed in CI at two milestones or more, and the code around it changed between them in the ordinary course of work. **A proof that has only passed on code that nobody touched has not shown that it lasts.**
+  Only the architect can make an exception, in writing (decision D3 of the [review at 0.18](./review-records/v0.18-architect-review-decisions.md))
 - a Rust conformance test exists and passes
 - a review record exists
 - the cost of keeping it is acceptable
@@ -71,10 +72,17 @@ A proof covers pure logic only. These are out of scope for version 1, and adding
 - the scheduler
 - a service's ordinary logic. One function is an exception: `write_back` in `bootctl`, which decides the order in which the two copies are written
 
+**That is where Verus started, and not all that is required.** The [requirement](../../requirements/requirements-definition.md#22-verifiable-core) names six first targets. Capabilities are proved in part, and so is the trust
+boundary during boot. **Memory permissions, the safety of messages and the basic rules of the scheduler have tests and no proof. Process isolation has neither** ([T26](../../security/threat-model-v1.md#t26--a-program-reaches-memory-that-is-not-its-own)). The owner has not withdrawn them, and no step of the plan
+reaches them.
+
 ## What stands beside the proofs
 
 `cargo xtask callsite-audit` (Gate 11) reads the source text for three things: an epoch that could wrap, the subset test in the path that mints a capability, and a
 system call written by hand. It is a guard and not a verification.
+
+**The prover itself is checked in CI, by the digest of its archive.** On your own machine Gate 10 compares only the version that it reports, and that of the solver. So a proof that passed on one machine alone does not count as evidence for a release: the `ci-verus` run for the release
+commit does ([before a release](./working-with-proofs.md#before-a-release)).
 
 ## When each target was promoted
 

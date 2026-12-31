@@ -2,7 +2,7 @@
 
 **RFC ID:** 049
 **Also known as:** RFC-v0.2-015
-**Status:** Implemented
+**Status:** Implemented-with-Errata (v0.2.10) — re-marked 2026-12-31: `sys_cap_revoke` does not reach the whole subtree that the table below names (**E-214**)
 **Target version:** v0.2.10
 **Phase:** Capability/syscall enforcement closure
 **Closes review item:** RB-02

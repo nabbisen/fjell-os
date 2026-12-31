@@ -1,6 +1,6 @@
 # RFC-v0.14-001 — Developer Ecosystem Trial Overview
 
-**Status:** Implemented (v0.14.0)
+**Status:** Implemented-with-Errata (v0.14.0) — re-marked 2026-12-31: part of what it describes was never built (**E-205**; [Designs That Were Not Built](../../docs/src/requirements/designs-not-built.md))
 **Target version:** v0.14.0
 **Parent:** RFC 061 §10.
 **Cross-refs:** v0.14-002 through v0.14-005.

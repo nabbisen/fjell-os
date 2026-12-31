@@ -64,8 +64,8 @@ If one of these is wrong or hostile, nothing else can protect the node:
 a break-in there is held inside one address space and one set of capabilities. The [threat model](../security/threat-model-v1.md) starts from
 such a service.
 
-**Today two drivers are not outside.** `storaged` and `driver-virtio-net` control devices that can read and write any memory, because nothing
-limits what a device reaches (row 53). So they must be trusted like the kernel.
+**Today three services are not outside.** `storaged` and `driver-virtio-net` control devices that can read and write any memory, because nothing
+limits what a device reaches (row 53). `devmgr` can reach the same devices, and does not use them (row 58). So all three must be trusted like the kernel.
 
 ## How the parts work together
 
@@ -85,7 +85,7 @@ limits what a device reaches (row 53). So they must be trusted like the kernel.
 | `crates/fjell-kernel` | The kernel. Everything that is specific to RISC-V is in `src/arch/riscv64/` |
 | `crates/services/` | One program for each service, with the test services and `fjell-sample-service` |
 | `crates/drivers/` | The serial and virtio drivers |
-| `crates/formats/` | What is stored or sent, one crate for each format. All of it is tested on the host |
+| `crates/formats/` | What is stored or sent, one crate for each format. All have tests on the host. About half of them wait for their function (below) |
 | `crates/arch/` | Stubs for a boundary between architectures. The kernel does not use them |
 | `crates/fjell-*` | The libraries, below |
 | `tools/` | The checks that run on the host |
@@ -93,10 +93,12 @@ limits what a device reaches (row 53). So they must be trusted like the kernel.
 
 | Libraries | Crates |
 |---|---|
-| What a service links | `fjell-sdk` (the stable face), `fjell-syscall`, `fjell-service-api`, `fjell-abi`, `fjell-cap-manifest` |
-| Kernel logic that the host can test | `fjell-cap`, `fjell-ipc`, `fjell-lease`, `fjell-task`, `fjell-user-ptr`, `fjell-frame-alloc`, `fjell-fdt-header`, `fjell-dtb-validate` |
-| Shared by services and tools | `fjell-keyring`, `fjell-trust-provider`, `fjell-sig-ed25519`, `fjell-sxt-crypto`, `fjell-replay-cache`, `fjell-fleet-sync`, `fjell-config-sync`, `fjell-semantic-v1`, `fjell-semantic-toolkit`, `fjell-semantic-fanout`, `fjell-braille`, `fjell-canon` |
-| Models and test harnesses | `fjell-proptest`, `fjell-bootctl-model`, `fjell-store-model`, `fjell-schema` |
+| What a service links | `fjell-sdk` (the stable face), `fjell-syscall`, `fjell-service-api`, `fjell-abi` |
+| Kernel logic that the host can test | `fjell-cap`, `fjell-ipc`, `fjell-lease`, `fjell-task`, `fjell-user-ptr`, `fjell-frame-alloc`, `fjell-fdt-header` |
+| Used by services | `fjell-keyring`, `fjell-trust-provider`, `fjell-semantic-v1`, `fjell-semantic-fanout`, `fjell-braille`, `fjell-canon` |
+| Used on the host only | `fjell-cap-manifest`, `fjell-sig-ed25519`, `fjell-semantic-toolkit` |
+| Models, test harnesses and an example for the SDK | `fjell-proptest`, `fjell-bootctl-model`, `fjell-store-model`, `fjell-schema`, `fjell-config-sync` |
+| **Waiting for their function.** No node runs them, and [some of them are wrong](../requirements/designs-not-built.md#the-libraries-that-wait) | `fjell-dtb-validate`, `fjell-replay-cache`, `fjell-fleet-sync`, `fjell-sxt-crypto`. In `crates/formats/`: block, bundle, config, device, fleet, identity, policy, remote-diag, rootfs, snapshot, summary, verify |
 | The project's own commands | `fjell-tools` (`cargo xtask`), `fjell-os` (the crate that names the project) |
 
 The exact list is `members` in the root `Cargo.toml`.

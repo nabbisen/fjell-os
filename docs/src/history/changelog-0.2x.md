@@ -964,7 +964,7 @@ following the same discipline applied to the root directory in v0.20.2.
 - **`docs/src/getting-started/` removed**: not referenced by SUMMARY.md;
   unique FAQ content merged into `docs/src/faq.md`.
 - **`docs/src/perf/baseline.md`** synced with the full content from
-  `docs/src/perf/baseline.md` (was a 7-line stub).
+  `docs/perf/baseline.md` (was a 7-line stub).
 - **Empty template directories removed**: two brace-expansion artifact dirs
   in `docs/src/` (`{identity,release,...}` and `{intro,tutorials,...}`).
 - **`rfcs/archive/`** (empty) removed.

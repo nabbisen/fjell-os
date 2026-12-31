@@ -19,8 +19,12 @@ structured data. It never says how to show it. A **presentation**, outside the c
   need is a new presentation, and the core does not change.
 - **There is no graphics code to trust.** The core has no display stack, so nothing in it has to be verified for that.
 - **The same system fits very different devices.** A robot without a display and an assistive device run the same core.
+- **The base system spends no power on drawing.** So the same design serves long, low-power operation ([analysis](../requirements/requirements-analysis.md)).
 
 ## 2. What travels
+
+Unix treats everything as a file. Fjell keeps the idea of one common form, and gives it meaning: **a service speaks in three kinds of message, and each kind says what it is.** This is principle §2.5 of the
+[requirements](../requirements/requirements-definition.md).
 
 | Node | Says | Holds |
 |---|---|---|
@@ -41,7 +45,7 @@ The node types are defined in `crates/formats/fjell-semantic-format`. The names 
 1. A service publishes a node to `semantic-stream`, in parts of 32 bytes ([IPC](./ipc.md), section 4). A message that is not whole and valid is refused.
 2. `semantic-stream` keeps a queue of 8 KiB for each presentation.
 3. A presentation **asks** for its next message, and is answered. **The stream never waits for a presentation**, so one that is missing, slow or broken stops
-   nobody. When its queue is full, new messages for it are dropped, and a line on the console says so.
+   nobody. When its queue is full, new messages for it are dropped, whatever their severity, and a line on the console says so.
 4. When a presentation sends back a chosen action, the stream checks the rights that the action needs against **its own table**, by the image that the kernel says is
    asking. A presentation that is not in the table has none.
 
@@ -55,8 +59,8 @@ The node types are defined in `crates/formats/fjell-semantic-format`. The names 
 | `proxy-text` | Lines of text, with the severity or the status in words |
 | `proxy-braille` | The same nodes as uncontracted braille cells. It follows a small rule set of its own (`crates/fjell-braille`), which is no braille standard and which no reader of braille has checked |
 
-Both write to the console. Both decode the same bytes with the same code. No speech, no simplified presentation and no presentation for one person (*Personal Proxy*,
-FR-SEM-003) exists.
+Both write to the console. Both decode the same bytes with the same code. No speech and no simplified presentation exists, and none that
+adapts to one person by how that person reacts (*Personal Proxy*, FR-SEM-003).
 
 ## 5. The boundary to a presentation
 
@@ -77,5 +81,6 @@ is allowed.
 | Two presentations, both text on a console | 8 |
 | Only the boot is described. No running service publishes its state | 44 |
 | A presentation can also write into the stream that it reads | 59 |
+| A flood of messages can hide a critical one. ADR-v0.5-005 decided that this must not happen, and it is not built | 67 |
 | No message is signed, numbered or protected against replay | 49 |
 | Several rules about actions are not checked. They must be before a node accepts an answer from a person | [rules](../design-rules/semantic.md#actions) |
