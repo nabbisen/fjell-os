@@ -80,29 +80,9 @@ const MAX_TRACKED: usize = 32;
 /// scheduler turns): measured to detect it well within budget.
 const REGISTER_POLL_BUDGET: u32 = 2_000;
 
-// RFC-0.28-001 (D3): re-derived, not assumed. The original `10` was never
-// checked against how many images actually send `SERVICE_READY` — under
-// the old topology, at most 3 messages could ever arrive here regardless
-// (see rfcs/answers/RFC-0.28-001-readiness-topology-answer.md §3), so `10`
-// was unreachable by construction and had been since RFC 058 shipped.
-// With every announcer now addressing this endpoint correctly (that RFC's
-// fix), the count was exactly **8**: sample-service, verifyd, neg-test,
-// storaged, measuredd, attestd, recoveryd, netd.
-//
-// RFC-0.36-001 (closes E-075): raised **8 -> 10**. `diagnosticsd` and
-// `secure-transportd` previously sent their readiness tag to their own
-// local, uninstalled or misdirected slots and never reached this endpoint
-// at all — now fixed to use `SERVICE_READY_SEND_SLOT` like the other
-// eight, so the true count of images that send `tags::SERVICE_READY` is
-// 10, confirmed live (`cargo xtask qemu-negative svc`). Leaving this at 8
-// after the fix would have been a stale claim about "every image... that
-// currently sends `tags::SERVICE_READY`" the moment two more started
-// doing so.
-//
-// E-197 (RFC-0.57-002 Amendment 7): **`netd` no longer sends `SERVICE_READY`** -- it exits next, so it is not ready (*ready* means it will answer a
-// request) -- and `fleetd`, which does, had not been counted. The images that send it are now ten: sample-service, verifyd, neg-test, storaged, measuredd,
-// attestd, recoveryd, diagnosticsd, secure-transportd, fleetd. The number is the same, and it is every one of them again, not ten of eleven.
-const READY_ACCEPTED_THRESHOLD: u32 = 10;
+// `READY_ACCEPTED_THRESHOLD` is `fjell_service_api::ready::READY_ACCEPTED_THRESHOLD`: the number of images that send `SERVICE_READY`, held to the tree
+// by a host test that counts them (RFC-0.57-002 Amendment 8, criterion 29's neighbour: it was wrong once, ten of eleven, because nobody counted `fleetd`).
+use fjell_service_api::ready::READY_ACCEPTED_THRESHOLD;
 
 /// RFC-0.28-001: relay a required service's own readiness tag to `init`
 /// once it reports `SERVICE_READY` here. `init` no longer holds a receive

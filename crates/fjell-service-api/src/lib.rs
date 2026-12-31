@@ -1090,6 +1090,12 @@ pub mod ready {
         INIT_RELAY_EP_OBJECT, INIT_RELAY_RECV_SLOT, INIT_RELAY_SEND_SLOT,
         SERVICE_MANAGER_EP_OBJECT, SERVICE_READY_SEND_SLOT,
     };
+
+    /// How many `SERVICE_READY` messages `service-manager` waits for before it says `READY_ACCEPTED`: **the number of images that send one**
+    /// (RFC-0.28-001 D3, RFC-0.36-001, E-197). Not a tunable: `tests/ready_count.rs` counts the senders in the tree -- every image whose `main.rs`
+    /// sends `tags::SERVICE_READY` -- and fails when this is not that number. It was ten of eleven for a while, because `fleetd` had been added and
+    /// nobody counted it.
+    pub const READY_ACCEPTED_THRESHOLD: u32 = 10;
 }
 
 /// Service lifecycle tracked by `fjell-service-manager` (RFC 038).
