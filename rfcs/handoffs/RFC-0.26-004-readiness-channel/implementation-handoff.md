@@ -2,7 +2,7 @@
 
 **Governing RFC:** [RFC-0.26-004](../../done/RFC-0.26-004-readiness-channel.md)
 **Milestone:** 0.26 — **blocks every release**
-**Status:** inherited from the governing RFC (Implemented, 0.26.0)
+**Status:** inherited from the governing RFC (Implemented-with-Errata, 0.26.0)
 **Audience:** implementation model
 
 This handoff directs execution. It does not redefine the RFC. If you find a

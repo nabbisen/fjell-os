@@ -598,7 +598,7 @@ pub fn run_historical_check(pages: &[(&Path, &str)]) -> ExitCode {
                 "    {}  — no `**Status:**` line in its first {STATUS_WITHIN_LINES} lines",
                 path.display()
             )),
-            Err(Fault::SaysNothingHistorical(line)) => missing.push(format!(
+            Err(Fault::SaysNoneOfTheWords(line)) => missing.push(format!(
                 "    {}  — its status line says none of {:?}: {}",
                 path.display(),
                 HISTORICAL_WORDS,

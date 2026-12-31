@@ -6,7 +6,7 @@ How the kernel holds physical memory and what an address space maps, as built (`
 
 ## Physical memory management
 
-Fjell OS has no general kernel heap. Everything the kernel needs before the frame allocator is up is a **static** in `main.rs`: the allocator's bitmap and owner array (`FRAME_BITMAP`, `FRAME_OWNERS`), the task table (`TASK_TABLE`), and the audit ring (`AUDIT`).
+Fjell OS has no general kernel heap. Everything the kernel needs before the frame allocator is up is a **static**: the allocator's bitmap and owner array (`FRAME_BITMAP`, `FRAME_OWNERS`) and the task table (`TASK_TABLE`) in `main.rs`, and the audit ring (`AUDIT`) in `audit/ring.rs`.
 
 ### The boot window — `BootAllocator` (bump allocator)
 
@@ -18,18 +18,20 @@ Tracks every 4 KiB physical frame of RAM as one bit (free/used) plus a `FrameOwn
 
 **Why not buddy?** The kernel allocates only 4 KiB frames and page-table pages. High-order contiguous allocations are not needed; buddy would add complexity with no benefit.
 
-## Invariants
+### The kernel stack is never handed out
 
-| ID | Invariant |
-|---|---|
-| MM-PHY-001 | Every frame is `Free` or has exactly one `FrameOwner`. |
-| MM-PHY-002 | Kernel image frames are never freed. Held by the boot reservation and by no caller freeing them: `free_frame` itself frees any frame that is in use. |
-| MM-PHY-003 | DTB region is not overwritten after page-table construction. |
-| MM-PHY-004 | MMIO frames are never returned by `alloc_frame`. |
-| MM-PHY-005 | `free_frame` succeeds only for currently-allocated frames. |
-| MM-PHY-006 | **No frame from `RAM_BASE` to the top of the kernel stack (`__stack_top`) is ever free.** The 4 MiB kernel stack is BSS, and trap entry resets `sp` to its top; a free frame there is handed to a task and the kernel stack then overwrites it. This was false until RFC-0.39-003 (only the first 2 MiB of the stack was reserved, by the coincidence that the unused boot-allocator window began where the stack does — E-097). `kmain` now reserves the stack as `KernelStack`, starts the boot window after it, and **stops the boot** with the offending frame if the invariant does not hold. |
-| MM-PHY-007 | A DMA frame is zeroed and freed only if the allocator records it as a **DMA** frame (`FrameOwner::Dma`) held by the releasing task — a task's own stack frame carries a different label and cannot be released this way; otherwise it is left allocated and the console says so (RFC-0.39-003, E-098). |
-| MM-PHY-008 | **After a DMA revoke succeeds, the revoking task has no mapping of the frame.** The order is fixed: the user page is read and must be the frame the region records; it is unmapped and the frame removed must equal that again; the TLB is flushed; only then is the frame zeroed and read back as zero; only then is it freed. If the unmap cannot be verified, **nothing is zeroed or freed** and the region stays Active — the task keeps what is its own, and the kernel says so. Until RFC-0.39-004 the unmap was skipped (since v0.8.x), so a task kept `R\|W\|U` access to a frame the allocator then handed to another task (E-099). A *task exiting* needs no unmap: it is never scheduled again. |
+The 4 MiB kernel stack is part of the kernel's zeroed data, and every trap starts at its top. A free frame there would be given to a task, and the
+stack would then write over it. So `kmain` reserves the whole stack, starts the boot window after it, and **stops the boot** if any frame below the
+top of the stack is still free. Before 0.39 only the first 2 MiB were reserved (E-097).
+
+### Releasing DMA memory
+
+The order is fixed. The kernel reads the task's mapping, and it must name the frame that the region records. It unmaps the page, flushes the TLB,
+fills the frame with zeros, reads them back, and only then frees it. If the unmapping cannot be verified, nothing is zeroed or freed, and the kernel
+says so. A task that is ending needs no unmapping, because it never runs again.
+
+**The device is not part of this.** It is neither stopped nor asked, so a request that is still running writes into the frame after it was freed
+(rule [DMA-002](../design-rules/kernel.md#dma); row 53 of [Known Limitations](../releasing/v1-limitations.md#row-53)).
 
 ## Virtual memory — Sv39
 
@@ -45,14 +47,9 @@ There is no upper-half kernel mapping. The kernel is identity-mapped, and a task
 | Device pages | in every task's table (and the kernel's, bar the PLIC and the reset device): the UART at `0x1000_0000`, the eight virtio-mmio slots, the PLIC pages, and the reset device's page | R·W (supervisor, no X, no U): the trap handlers touch them while the task's table is active |
 | A task's device windows (`sys_mmio_map`) | a range the kernel hands out from `DEVICE_VMA_BASE` = `0x7000_0000` up to `DEVICE_VMA_END` = `0x8000_0000` | R·W·U |
 
-### Invariants
+Two parts of this are checked only in a debug build, because they are a `debug_assert!`: that no kernel page can be reached from user mode, and that
+user code is not writable.
 
-| ID | Invariant |
-|---|---|
-| MM-VM-001 | No kernel page is mapped U=1 in any address space. A `debug_assert!` in `AddressSpace::map_page` for `KernelShared` regions (debug builds only); the kernel's identity map is built without U. |
-| MM-VM-002 | The kernel shared map is identical across all address spaces. `clone_kernel_half` copies root entry 2 into each. |
-| MM-VM-003 | User text has no W bit. A `debug_assert!` in `AddressSpace::map_page` (debug builds only); `spawn` maps the image R·X·U. |
-| MM-VM-004 | Guard pages remain unmapped. A guard is a gap nothing maps; no code checks it. |
-| MM-VM-005 | `map_page` does not silently overwrite an existing mapping. It returns `AlreadyMapped`; `remap_page` is the call that overwrites, and `sys_mmio_map` uses it on an address the task's own bump allocator never gave out before. |
-| MM-VM-006 | `unmap_page` returns `NotMapped` for absent mappings. |
-| MM-VM-007 | `satp` writes are always followed by `sfence.vma`. `enable_sv39` is the one function that writes `satp` after boot, and its asm block ends in `sfence.vma`. |
+## The rules
+
+What must always be true of memory, and what keeps it true: [Design Rules: Kernel](../design-rules/kernel.md), `MM-PHY`, `MM-VM` and `DMA`.

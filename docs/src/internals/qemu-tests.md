@@ -1,91 +1,83 @@
-# QEMU Tests
+# Tests in the Emulator
 
 **Read against the tree at:** 0.57
 
-Fjell OS uses two test harnesses under QEMU: milestone smoke tests
-and category-based negative tests.
-
-## Running interactively
+These tests boot the whole system in QEMU and read what it prints. A **smoke test** shows that a normal boot gets to its end. A **negative test** shows that the
+system refuses something that it must refuse.
 
 ```sh
-cargo xtask qemu
-# Press Ctrl-A X to exit QEMU
+cargo xtask qemu                       # boot it and watch. Ctrl-A, then X, ends it
+cargo xtask qemu-test m8               # the smoke test: the whole boot
+cargo xtask qemu-test m7               # how far the boot got: the services are up
+cargo xtask qemu-negative capability   # one negative test profile
+cargo xtask qemu-negative              # names every profile
 ```
 
-## Milestone smoke tests
+Each command first builds the services and the kernel, so it tests the code as it is now. `qemu-negative --no-build` boots what was built last. A name that no test has is
+refused, with the names that exist.
 
-Each milestone gate has a unique `TEST:<name>:PASS` token, printed by `init` to the console at the point the name says (the kernel prints none). The milestones are the one list `MILESTONES` in `crates/fjell-tools/src/smoke.rs`: `m7`, `m8`. `m7` is how far the boot got. `m8` requires, in order, the measurement chain read back from `measuredd`, the attestation record checked by `attestd`, and `TEST:M8:PASS`.
+## How a run is judged
 
-```sh
-cargo xtask qemu-test        # the default milestone, m8
-cargo xtask qemu-test m8     # explicit — checks for TEST:M8:PASS
-cargo xtask qemu-test m7     # how far the boot got: TEST:M7:PASS
-```
+A test has a **profile**, a file in `tests/qemu/profiles/`. **That directory is the list of tests**, for `cargo xtask test-all` and for CI. The comment at the top of
+each file says what it stages, what it expects and why. The [README beside them](https://github.com/nabbisen/fjell-os/blob/main/tests/qemu/profiles/README.md)
+explains the fields.
 
-A name that is not on the list is refused with the list (`[xtask] known: …`); `m4` is not on it.
+A run passes when all of this holds:
 
-The tool rebuilds the services and the kernel (`cargo xtask build`), runs the kernel under
-`qemu-system-riscv64 -machine virt -bios none -nographic` with a time limit, and scans UART output for the expected token.
+1. **Every expected line was printed.** Some profiles also fix the order, or how often a line may appear.
+2. **No forbidden line was printed.** Two lists apply to every run: lines that mean that a test or the kernel failed (`FORBIDDEN` in
+   `crates/fjell-tools/src/qemu_run.rs`), and claims that nothing on a node establishes, such as *rootfs verified* (`FORBIDDEN_EVERYWHERE`). A profile can add its own.
+3. **The machine ended as expected**, if the profile says how (below).
+
+A run writes its serial log, its command line and its result to `tests/qemu/artifacts/<profile>/`. When a test fails, read the serial log first.
 
 ## Negative tests
 
-Negative tests verify that the kernel rejects bad operations with the correct
-error codes.  Each test category has a TOML profile in `tests/qemu/profiles/`
-listing the expected `NEG:*:PASS` markers — **the directory is the list of categories**, and the same list feeds `test-all` and CI (`cargo xtask list-negative-categories`).
+A negative test does five things:
 
-```sh
-cargo xtask qemu-negative capability   # cap enforcement
-cargo xtask qemu-negative ipc          # IPC, lease revocation
-cargo xtask qemu-negative dma          # DMA boundary
-cargo xtask qemu-negative user-copy    # UserPtr rejection
-cargo xtask qemu-negative bogus        # refused, with every category it does know
-```
+1. It gets to the state where the forbidden act is possible.
+2. It tries the act.
+3. It checks that the answer is the right error, and not only an error.
+4. It checks that nothing changed.
+5. It prints `NEG:<CATEGORY>:<CASE>:PASS`.
 
-A run for a single category fails if any expected marker is absent. `qemu-negative` builds the services and the kernel first, as `qemu-test` does, so the boot is of what the tree says now; `--no-build` boots what is already built, which is what `test-all` says to every tier after it has built once. Which markers a profile expects is in its file, and this page does not count them.
+**The marker is printed only when the act was refused.** If the test stops, or the act succeeds, the marker is missing and the run fails. A test that finds the wrong error prints
+`NEG:HARNESS:WRONG_ERROR`, which is forbidden everywhere.
 
-### A machine that is meant to stop
+**A new `NEG:HARNESS:…` line has no effect until its name is added to `FORBIDDEN`.**
 
-Most profiles end because the harness's timeout killed QEMU after the markers
-had appeared. A profile that tests a **reset** cannot work that way: a reset in
-a test looks, to a harness matching markers in a serial log, like a machine that
-stopped. Measured against a scratch probe that prints `BOOT` and then stores to
-QEMU `virt`'s `sifive_test` device:
+Most markers come from one service, `neg-test`, and their text is in `fjell_service_api::negative_markers`. Some profiles expect other lines: what `init` found on the
+disk, or what `bootctl` decided.
 
-| probe | flags | exit | `BOOT` lines | QEMU's `SHUTDOWN` event |
-|---|---|---:|---:|---|
-| hang | `-no-reboot` | 124 | 1 | `guest: false`, `host-signal` |
-| reset (`0x7777`) | *(none)* | 124 | **32,086** | *(killed first)* |
-| reset (`0x7777`) | `-no-reboot` | 0 | 1 | `guest: true`, `guest-reset` |
-| power-off (`0x5555`) | `-no-reboot` | 0 | 1 | `guest: true`, `guest-shutdown` |
+| Profiles | What they stage |
+|---|---|
+| `store`, `store-tail`, `store-refused`, `store-refused-absent` | A disk with a damaged or unreadable store |
+| `boot-control` and the profiles whose names begin with it | One of the two boot-control copies missing, damaged, older, or half written |
+| `net`, `net-absent` | A machine with and without a network card |
+| `semantic` and the profiles whose names begin with it | A presentation that is absent, that dies, or that claims a right it does not have |
+| `health-fail`, `reboot`, `reboot-again` | A failed health check, and a machine that restarts |
 
-Without `-no-reboot`, a reset is a **boot loop** that ends as a timeout kill —
-exit 124, exactly like a hang. With it, a reset and a power-off both exit 0, so
-a kernel that wrote the wrong value would read as success. QEMU itself says
-which, through the `SHUTDOWN` event on its QMP socket.
+**What no test shows:** that a node rejects a release with a bad signature, because no node checks one (row 42 of [Known Limitations](../releasing/v1-limitations.md#row-42)). The two
+markers that said so were removed with E-191. The `upgrade` profile shows two refusals by `bootctl`, and no update.
 
-A profile opts in with one key:
+## A machine that is meant to stop
 
-```toml
-expect_shutdown = "guest-reset"     # or "guest-shutdown"
-```
+Most runs end when the time limit stops QEMU after the lines have appeared. A test of a restart cannot work like that, because in a log a machine that restarted looks like one that
+hangs. So the profile says how the machine must end, and QEMU itself is asked:
 
-The runner then adds `-no-reboot` and a QMP socket, and the run **fails unless
-QEMU reports `SHUTDOWN` with `guest: true` and that reason, and exited by itself
-rather than being killed by the timeout**. The machine's own account is the
-evidence; no guest marker asserts a reset. The outcome is recorded in
-`runs/<run-id>/qemu-shutdown.txt`. A misspelt value is refused when the profile
-loads, and `host-signal` — what a hang looks like — is never an outcome to
-expect. Every other profile is unchanged.
+| Field | The run passes only if |
+|---|---|
+| `expect_shutdown = "guest-reset"` or `"guest-shutdown"` | QEMU reports that the *guest* ended the machine, for that reason, and QEMU then exited by itself |
+| `expect_boots = 2`, with `boot_banner` | The banner appears exactly that often. Fewer is a machine that did not come back, more is one that keeps restarting |
 
-The same probe run through the runner *without* the key passes for both the
-reset and the hang, because `BOOT` appeared. That is the gap this closes.
+Without this a restart is a loop that ends by the time limit, exactly like a hang, and a power-off and a restart have the same exit status.
 
-## CI integration
+## In CI
 
-The jobs run in `.github/workflows/ci.yml` on every push to `main` and on pull requests; the job names are the `ci-*` keys there, and [the release cycle page](../releasing/v0-release-cycle.md) says which `test-all` tier each one is. The ones that run QEMU:
+| Job | What it runs |
+|---|---|
+| `ci-qemu-smoke` | `m7` and `m8` |
+| `ci-negative-matrix`, `ci-qemu-negative` | One job for each profile. The list is read from the directory |
 
-- `ci-qemu-smoke` — the milestone smoke tests `m7` and `m8`, one job each
-- `ci-negative-matrix` — derives the category list from `tests/qemu/profiles/` and hands it to
-- `ci-qemu-negative` — one job per category (a profile can say `release_gated = false`, and its job then reports without failing the workflow; none does today)
-
-The others that bear on this page: `ci-check` (every crate the host can type-check, `cargo xtask host-check`; `test-all`'s tier `01c-host-check` runs the same), `ci-cross-check` and `ci-cross-check-services` (the RISC-V builds), `ci-test-lib` (`cargo xtask host-lib-tests`) and `ci-docs` (`mdbook build`).
+A profile can say `release_gated = false`, with a reason. Its failure is then reported and blocks nothing. No profile does today. [The release cycle](../releasing/v0-release-cycle.md) says
+which job belongs to which gate.

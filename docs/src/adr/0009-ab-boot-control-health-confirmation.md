@@ -6,7 +6,12 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: the block, its two mirrors and the rule that selects one; `bootctl` owns the block and decides, `service-manager` reports health, a healthy boot confirms the active slot, a failed health check on the last confirmed slot has no fallback and does not reset; the block is written back, the not-newest mirror first. Never built: an upgrade state machine: `UpgradeState` is an enum with other states, driven by nothing (the 0.57 Note says so); the transitions that exist are the block's own (`boot_state.rs`). No candidate is ever set on a node (nothing delivers a second image), so `MustRollBack` is held by host tests and by no tier, and no reset has followed a `bootctl` rollback decision. Changed since: the Decision's slot and state names were replaced by the dated Corrections below it, which are the present. Current: [boot and upgrade](../external-design/boot-upgrade.md), [v1 limitations](../releasing/v1-limitations.md) (row 42).
+> **As built, 0.57**
+>
+> - **Holds:** the block, its two mirrors and the rule that selects one; `bootctl` owns the block and decides, `service-manager` reports health, a healthy boot confirms the active slot, a failed health check on the last confirmed slot has no fallback and does not reset; the block is written back, the not-newest mirror first.
+> - **Never built:** an upgrade state machine: `UpgradeState` is an enum with other states, driven by nothing (the 0.57 Note says so); the transitions that exist are the block's own (`boot_state.rs`). No candidate is ever set on a node (nothing delivers a second image), so `MustRollBack` is held by host tests and by no tier, and no reset has followed a `bootctl` rollback decision.
+> - **Changed since:** the Decision's slot and state names were replaced by the dated Corrections below it, which are the present.
+> - **Current:** [boot and upgrade](../external-design/boot-upgrade.md), [Known Limitations](../releasing/v1-limitations.md#row-42) (row 42).
 
 ---
 
@@ -294,7 +299,7 @@ but not enforced at the kernel level; `upgraded` is a stub.
 > `Empty | Bootable | Candidate | Confirmed | Failed`, `Staging` and `Staged` belong to `UpgradeState`, which no service uses, and no
 > `CandidateBoot` exists anywhere. `bootctl` can be driven to `Candidate` by tests, and no node reaches it by an update. What the notes above say `bootctl` does with the block stands; what they
 > leave unsaid is that nothing delivers it a second image to decide about
-> ([v1.0 Known Limitations](../releasing/v1-limitations.md), row 42).
+> ([Known Limitations](../releasing/v1-limitations.md), row 42).
 
 ## Security Boundary Impact
 

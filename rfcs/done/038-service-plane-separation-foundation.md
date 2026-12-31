@@ -2,7 +2,7 @@
 
 **RFC ID:** 038  
 **Also known as:** RFC-v0.2-008  
-**Status:** Implemented (v0.2.0)
+**Status:** Implemented-with-Errata (v0.2.0) — re-marked 2026-12-31: nothing stops a service that spins (**E-200**)
 **Target version:** v0.2.0  
 **Phase:** Phase 5 — Cooperative Service Separation  
 **Related epics:** D (Service Plane Realization)

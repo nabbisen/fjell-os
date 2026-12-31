@@ -1,6 +1,6 @@
 # RFC 061 — Fjell OS v1.0 Direction and Identity
 
-**Status:** Implemented (v0.9.4)
+**Status:** Implemented-with-Errata (v0.9.4) — re-marked 2026-12-31: three of the six sections of the trust report hold something else than §6 asks for (**E-207**)
 **Target version:** Decision in v0.10 cycle; commitments bind v0.10 → v1.0.
 **Nature:** Identity / constraint RFC. Not an implementation RFC.
 **Supersedes:** None.

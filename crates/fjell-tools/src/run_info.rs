@@ -116,7 +116,7 @@ pub fn git_tree_dirty() -> bool {
         .unwrap_or(true)
 }
 
-/// The emulator that produced a run's boot evidence, as it reports itself (`v1-limitations.md` row 20), or `unknown`.
+/// The emulator that produced a run's boot evidence, as it reports itself, or `unknown`.
 pub fn emulator_version() -> String {
     Command::new("qemu-system-riscv64")
         .arg("--version")

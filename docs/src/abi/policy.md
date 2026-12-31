@@ -1,34 +1,66 @@
-# ABI Stability Policy
+# Interface Stability
 
-*See also [Stability Tiers](./stability.md).*
+**Status:** Normative — decided in RFC-v0.10-002, and changed only by an RFC.
 
 **Read against the tree at:** 0.57
 
-The stable surface (S1–S9, listed in RFC-v0.10-002 §2) is **to be frozen at v1.0**, which is not in view ([v1.0 Known Limitations](../releasing/v1-limitations.md)).
-RFC-v0.10-002 has the full policy.
+Which interfaces stay the same between versions, and what happens when one changes.
 
-Before v1.0 the RFC requires that a breaking change carry a CHANGELOG `### Breaking` entry and an ABI snapshot update. **Only the second has a check.** No check reads the CHANGELOG for it, and `CHANGELOG.md` has no `### Breaking` heading in any release.
+**No version so far promises compatibility.** The stable surface is to be frozen at v1.0, which is not in view
+([Known Limitations](../releasing/v1-limitations.md)).
 
-Gate: `cargo xtask abi-snapshot --verify`. CI runs it on every push (job `gates`), and `cargo xtask release-rehearsal` runs it at a release.
-`test-all` does not. An addition to a stable crate fails it until the line that makes the addition runs `--generate`.
+## The stable surface
 
-## ABI snapshot gate — scope and limits (RFC-v0.16-005, H-03)
+| | What is to be frozen at v1.0 | What notices a change today |
+|---|---|---|
+| S1 | System calls and error codes: `fjell-syscall`, `SysError` | The snapshot |
+| S2 | Capability kinds and rights: `CapKind`, `CapRights` | The snapshot |
+| S3 | What a lease is: `LeaseId`, `LeaseEpoch` | The snapshot |
+| S4 | The semantic catalogue, version 1: tags, fields, who may use them | The frozen schema |
+| S5 | The stored form of an audit record: `AuditPersistRecord` | Its size and layout, when it is compiled. Nothing writes it yet |
+| S6 | The bundle format: `ServiceBundleHeader` and the digest | The snapshot, and the frozen schema of the digest |
+| S7 | The message labels in `fjell_service_api::v0_7` | The snapshot |
+| S8 | The boot-control block on the disk | The frozen schema |
+| S9 | The capability manifest: its keys, their types, the rules | Its tests only |
 
-The `fjell-abi-snapshot` gate detects **removals and textual signature
-changes** in the stable public surface. It is a **drift guard**, not a
-complete Rust semantic-compatibility checker:
+*The snapshot* is `cargo xtask abi-snapshot --verify`. *The frozen schema* is a file that a test compares with the encoder (by hand: `cargo xtask schema check`).
+Both run on every push.
 
-- It catches removed or renamed public items and changed signature text. An item's hash covers its whole declaration, and an enum's variants, a struct's
-  fields and a trait's items; comments and whitespace are out, `#[repr]` and `#[non_exhaustive]` are in.
-- It records each name that a `pub use` makes visible (RFC-0.57-002 criterion 15): its module, the name a consumer writes, and the path it comes from. A name removed from a list, renamed with `as` or pointed at another path is a removed or changed item; the order of a list is not. A `pub use` whose form the tool cannot read, or that does not begin its own line, makes `--generate` and `--verify` refuse, and is not skipped.
-- It covers the `pub` items of eight crates (`fjell-sdk`, `fjell-syscall`, `fjell-cap`, `fjell-abi`, `fjell-service-api`, `fjell-semantic-v1`,
-  `fjell-audit-format`, `fjell-bundle-format`), read from `src/lib.rs` and its immediate child modules.
-- It does **not** catch semantic-only breakage with unchanged signature
-  text (e.g. a generic-bound change via a blanket impl, or a type-alias
-  redefinition in another module).
+S7 names the labels that were written for 0.7. Most services use labels in other modules, and no decision says whether those will be stable.
 
-The scanner is line-based deliberately, to avoid a nightly-toolchain
-dependency that would conflict with the reproducible-build gate. A
-rustdoc-JSON-based semantic checker is a v1.x idea; it is not recorded in
-`ROADMAP.md` or `v1-limitations.md`. Release wording must say "ABI drift guard," not "complete
-semantic ABI proof."
+## The three tiers
+
+| Tier | What it promises |
+|---|---|
+| **STABLE** | Not removed, renamed or changed before the next major version, and deprecated for at least one minor version first |
+| **PROVISIONAL** | Can be used. Its shape may change with a minor version before v1.0 |
+| **DEPRECATED** | Will be removed at the next major version. The documentation says what to use instead |
+
+No list gives each of the nine parts its tier yet, though the RFC asks for one. Only `fjell-sdk` marks its items, in comments.
+
+## What counts as a breaking change
+
+- A public item is removed from a stable part, or its signature, layout, variants or methods change.
+- The bytes of S5, S6 or S8 change.
+- A tag of S4 or a label of S7 gets another number or another meaning.
+- A kind or a right of S2 is removed.
+
+After v1.0 none of these happens without a deprecation first. **Before v1.0 they are allowed.** The change must then update the snapshot, which is checked, and must
+be named under a `### Breaking` heading in `CHANGELOG.md`, which nothing checks.
+
+A new version of the semantic catalogue never uses an old tag for another meaning, and never changes an old schema in silence.
+
+## What the snapshot sees
+
+It covers the `pub` items of eight crates: `fjell-sdk`, `fjell-syscall`, `fjell-cap`, `fjell-abi`, `fjell-service-api`, `fjell-semantic-v1`, `fjell-audit-format`
+and `fjell-bundle-format`.
+
+| It notices | It does not notice |
+|---|---|
+| An item that is removed or renamed | Another behaviour behind the same signature |
+| A changed signature, field, variant or trait item | A bound that changed through a blanket implementation |
+| A changed `#[repr]` or `#[non_exhaustive]` | A type alias that was redefined in another module |
+| A name that a `pub use` makes visible, removed or pointed elsewhere | |
+
+It refuses to run on a `pub use` that it cannot read, so nothing is left out in silence. It reads text and not types, so that it needs no unstable
+compiler. **It is a guard against drift, and no proof of compatibility.** A release note must not call it one.

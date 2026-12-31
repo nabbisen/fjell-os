@@ -2,7 +2,7 @@
 
 **RFC ID:** 037  
 **Also known as:** RFC-v0.2-007  
-**Status:** Implemented (v0.2.0)
+**Status:** Implemented-with-Errata (v0.2.0) — re-marked 2026-12-31: the timer fail-safe was never switched on (**E-200**)
 **Target version:** v0.2.0  
 **Phase:** Phase 5 — Cooperative Service Separation  
 **Related epics:** D (Service Plane Realization)

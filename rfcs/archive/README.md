@@ -1,5 +1,3 @@
-# Withdrawn or superseded RFCs
+# Superseded and withdrawn RFCs
 
-Empty by design — nothing has been withdrawn or superseded yet.
-This folder exists so the documented layout and the tree agree
-(RFC-0.25-002 R1).
+An RFC that will never ship: another one replaced it (`Superseded`, and its Status line says which), or nobody will do the work (`Withdrawn`). It stays here, so that nobody has to find out again why not.

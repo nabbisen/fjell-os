@@ -91,8 +91,8 @@ other reason.
 | **Accepted** | `accepted/` | Approved by the architect or owner; the implementer may begin. The design is settled but the work has not shipped. |
 | **Implemented** | `done/` | The work has shipped **and the RFC's normative text is satisfied by what shipped** — see [§ The drift and errata rule](#the-drift-and-errata-rule). The RFC is now a historical record. |
 | **Implemented-with-Errata** | `done/` | The work has shipped, but the RFC's normative text claims more than what shipped. The divergence is recorded in `rfcs/ERRATA.md`. **Permanent once marked:** it is a fact about the RFC *when it shipped*, not a summary of the register — the register's own Summary table is the one place a disposition lives (E-114), and an RFC's status does not return to `Implemented` when its errata close. |
-| **Superseded** | `done/` | A later RFC replaces this one. The replacement RFC's identifier is recorded in this RFC's Status field. |
-| **Withdrawn** | `done/` | The author or maintainer decided not to pursue this RFC. The work will not happen. |
+| **Superseded** | `archive/` | A later RFC replaces this one. The replacement RFC's identifier is recorded in this RFC's Status field. |
+| **Withdrawn** | `archive/` | The author or maintainer decided not to pursue this RFC. The work will not happen. |
 
 **There is no `Draft` state in the repository:** an RFC enters it as `Proposed`, so a draft is not a state
 anything can be in. **There is no `Closed` state:** no RFC has ever carried it, and an RFC-level closure
@@ -140,6 +140,10 @@ nothing else. **Unlike the items beside it, this one is enforced**: the `ships-i
 `rfcs/done/` is not checked and not back-filled; the other items above stay advisory.
 
 ## Folder layout
+
+**This project uses five folders:** `proposed/`, `accepted/`, `done/`, `archive/` and `handoffs/`. The first four hold RFCs, and the folder
+says the state. `handoffs/` holds the work orders. There is no `draft/`. The rest of this section is the general policy, which also describes
+the choices that this project did not make.
 
 The recommended structure is **four folders**, three of which
 hold RFCs:
@@ -309,6 +313,15 @@ Two reasons to keep this redundancy with the folder:
 
 ## Naming and numbering
 
+**How this project names its RFCs** (RFC-0.25-002 D2):
+
+- `000` to `061` are named `NNN-slug.md`. All later ones are named `RFC-<milestone>-NNN-slug.md` and are numbered from `001` in each milestone.
+- **The milestone in a name says when the RFC was raised. It does not say when the work shipped.** Of the first 64 RFCs with a milestone in
+  their name that shipped, nine shipped in another release. [`rfcs/README.md`](../README.md) says in its *Shipped* column where each one landed.
+- The errata register writes the id of an early RFC as `RFC-036`.
+
+The rest of this section is the general policy.
+
 RFCs are numbered sequentially from `001`. Numbers are assigned
 when the file is first created — not when it ships, not when
 it's accepted. **Numbers are stable forever**: a file does not
@@ -394,7 +407,9 @@ operations:
 - **Open.** New file in `proposed/` (or `draft/` if used).
   Triggered by an author opening a pull request adding the
   file.
-- **Accept and ship.** RFC is implemented; the implementer or
+- **Accept** (this project). The architect or the owner accepts the design. The file moves from `proposed/` to `accepted/`. When the
+  milestone ships, `cargo xtask rfc promote <version>` moves it to `done/` and sets the Status field.
+- **Accept and ship** (a project without `accepted/`). RFC is implemented; the implementer or
   maintainer moves the file from `proposed/` to `done/` and
   updates the Status field with the release tag. Done in the
   same commit (or commit series) that ships the implementation.

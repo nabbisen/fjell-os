@@ -101,7 +101,49 @@ fn parse_known_broken(src: &str) -> BTreeSet<(String, String)> {
 /// The published book's source directory.
 const BOOK_ROOT: &str = "docs/src/";
 
+/// The one page that must name `README.md` files: mdBook reads its table of contents from it, and publishes no page for it.
+const BOOK_SUMMARY: &str = "docs/src/SUMMARY.md";
+
+/// Why a link of a book page that resolves on disk leads nowhere on the published site, if it does (E-208).
+///
+/// mdBook publishes `<folder>/README.md` as `<folder>/index.html` and rewrites a link by its extension only, so a link to `README.md` becomes
+/// `README.html`, which does not exist. A link to the folder works in both places. `SUMMARY.md` is published as no page at all.
+fn dead_on_the_site(file_label: &str, target_link: &str) -> Option<&'static str> {
+    if !file_label.starts_with(BOOK_ROOT) || file_label == BOOK_SUMMARY {
+        return None;
+    }
+    match target_link.rsplit('/').next() {
+        Some("README.md") => Some(
+            "it works on disk and 404s on the published site, where a README.md is the folder's index: link to the folder, with a `/` at the end",
+        ),
+        Some("SUMMARY.md") => Some(
+            "it works on disk and 404s on the published site, which has no page for the table of contents",
+        ),
+        _ => None,
+    }
+}
+
 pub fn run_check(files: &[(&Path, &str)], known_broken: &BTreeSet<(String, String)>) -> ExitCode {
+    let (broken, recorded, total_links) = find_broken(files, known_broken);
+    if broken.is_empty() {
+        println!(
+            "doc-links: PASS ({total_links} relative links checked, {recorded} recorded as known-broken)"
+        );
+        ExitCode::SUCCESS
+    } else {
+        eprintln!("doc-links: FAIL");
+        for b in &broken {
+            eprintln!("  {b}");
+        }
+        ExitCode::FAILURE
+    }
+}
+
+/// What is wrong, one line each; then how many links the known-broken list excused, and how many were looked at.
+fn find_broken(
+    files: &[(&Path, &str)],
+    known_broken: &BTreeSet<(String, String)>,
+) -> (Vec<String>, usize, usize) {
     let mut broken = Vec::new();
     let mut recorded = 0usize;
     let mut total_links = 0usize;
@@ -137,6 +179,10 @@ pub fn run_check(files: &[(&Path, &str)], known_broken: &BTreeSet<(String, Strin
                 ));
                 continue;
             }
+            if let Some(why) = dead_on_the_site(&file_label, target_link) {
+                broken.push(format!("{file_label}: link {link:?}: {why} (E-208)"));
+                continue;
+            }
             if resolved.exists() {
                 continue;
             }
@@ -168,18 +214,7 @@ pub fn run_check(files: &[(&Path, &str)], known_broken: &BTreeSet<(String, Strin
         }
     }
 
-    if broken.is_empty() {
-        println!(
-            "doc-links: PASS ({total_links} relative links checked, {recorded} recorded as known-broken)"
-        );
-        ExitCode::SUCCESS
-    } else {
-        eprintln!("doc-links: FAIL");
-        for b in &broken {
-            eprintln!("  {b}");
-        }
-        ExitCode::FAILURE
-    }
+    (broken, recorded, total_links)
 }
 
 /// Strip a leading `./` for a stable, comparable label (`known-broken.txt`
@@ -441,6 +476,41 @@ mod tests {
         let files = [(Path::new("rfcs/a/page.md"), "[x](../../Cargo.toml)")];
         // resolves to ./Cargo.toml relative to this crate's cwd
         assert_eq!(run_check(&files, &BTreeSet::new()), ExitCode::SUCCESS);
+    }
+
+    // ── E-208: a book page may not link to a README.md, which the site has no page for ───────
+
+    /// The rule is about the name, so it fires whether or not the file exists. A page outside the book, the folder form, the table of contents
+    /// and another file name are the controls: none of them is refused by it.
+    #[test]
+    fn a_book_page_linking_to_a_readme_is_refused_and_to_its_folder_is_not() {
+        let page = "docs/src/a/page.md";
+        for link in [
+            "README.md",
+            "./README.md",
+            "../adr/README.md",
+            "../SUMMARY.md",
+        ] {
+            assert!(dead_on_the_site(page, link).is_some(), "{link}");
+        }
+        for link in ["../adr/", "./", "../adr/0001-x.md", "../a/README.md.txt"] {
+            assert_eq!(dead_on_the_site(page, link), None, "{link}");
+        }
+        assert_eq!(dead_on_the_site("rfcs/README.md", "done/README.md"), None);
+        assert_eq!(dead_on_the_site(BOOK_SUMMARY, "./adr/README.md"), None);
+    }
+
+    /// The rule reaches the check, with a section behind the name too, and speaks before the question whether the file exists: the message is
+    /// this rule's, and not the one for a missing file.
+    #[test]
+    fn the_check_says_why_a_readme_link_is_dead() {
+        let files = [(Path::new("docs/src/a/page.md"), "[x](../b/README.md#part)")];
+        let (broken, _, looked_at) = find_broken(&files, &BTreeSet::new());
+        assert_eq!((broken.len(), looked_at), (1, 1));
+        assert!(
+            broken[0].contains("(E-208)") && !broken[0].contains("broken link"),
+            "{broken:?}"
+        );
     }
 
     // ── Code is not markup: a link inside literal text is not a link ─────────

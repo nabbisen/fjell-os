@@ -5,7 +5,12 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: the driver is a user-space service image, with a host-testable `Ring` core. Never built: the capability path: `NetDevice` is installed nowhere, so the broker's rows for it confer nothing; no packet flows (the driver finds the device and exits, `netd` exits), no interrupt is bound, and no DMA grant is made to the driver. Changed since: the driver holds an `MmioRegion` that covers all eight virtio transports, as does `storaged` and the test image, so *no other service may access the device registers* is not true. The capability values and image ids are corrected in place below. Current: [v1 limitations](../releasing/v1-limitations.md) (row 25), [services](../external-design/services.md).
+> **As built, 0.57**
+>
+> - **Holds:** the driver is a user-space service image, with a host-testable `Ring` core.
+> - **Never built:** the capability path: `NetDevice` is installed nowhere, so the broker's rows for it confer nothing; no packet flows (the driver finds the device and exits, `netd` exits), no interrupt is bound, and no DMA grant is made to the driver.
+> - **Changed since:** the driver holds an `MmioRegion` that covers all eight virtio transports, as does `storaged` and the test image, so *no other service may access the device registers* is not true. The capability values and image ids are corrected in place below.
+> - **Current:** [Known Limitations](../releasing/v1-limitations.md#row-25) (row 25), [services](../external-design/services.md).
 
 ---
 

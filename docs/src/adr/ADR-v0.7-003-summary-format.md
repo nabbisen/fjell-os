@@ -5,7 +5,11 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: `MeasurementSummary` and `ReleaseSummary`, their domains and digests exist in `fjell-summary-format`. Never built: signing through `attestd`, propagation through snapshot sync, verification by a peer, and a periodic export: `summaryd` builds one summary of invented values (node id `[1; 16]`, a zero chain head, two kind counts), prints it, and exits. `AdvanceSource::SnapshotSync` is set by nothing. Current: [fleet](../architecture/fleet.md).
+> **As built, 0.57**
+>
+> - **Holds:** `MeasurementSummary` and `ReleaseSummary`, their domains and digests exist in `fjell-summary-format`.
+> - **Never built:** signing through `attestd`, propagation through snapshot sync, verification by a peer, and a periodic export: `summaryd` does nothing yet, and no node starts it. `AdvanceSource::SnapshotSync` is set by nothing.
+> - **Current:** [fleet](../architecture/fleet.md).
 
 ## Context
 

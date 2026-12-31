@@ -1,12 +1,7 @@
 # Fjell OS — RFC Index
 
 **Folder is the source of truth for state** — [RFC 000, § Folder
-layout](./done/000-rfc-lifecycle-policy.md#folder-layout--the-5-folder-variant-as-adopted).
-
-> This line previously cited RFC 000 for that rule while RFC 000 did not
-> state it — it mentioned folders zero times. The citation was removed
-> rather than propagated, and restored here now that RFC-0.25-002 R2 has
-> written the rule into RFC 000's merged successor.
+layout](./done/000-rfc-lifecycle-policy.md#folder-layout).
 
 ```
 rfcs/
@@ -17,9 +12,11 @@ rfcs/
   handoffs/   — companion execution docs; status inherited from the RFC
 ```
 
-**5-folder variant**, adopted 2026-08-03 (RFC-0.25-002). Every folder listed
-here exists. `rfc-status-folder` reads `proposed/`, `accepted/` and `done/` and
-enforces that each RFC's Status field matches its folder.
+**How an RFC gets its name, and why the number in it is not the release it shipped in:** [RFC 000, § Naming and
+numbering](./done/000-rfc-lifecycle-policy.md#naming-and-numbering). The *Shipped* column below says where each one landed. `rfc-status-folder` holds
+that the Status field of each RFC matches its folder.
+
+**`Implemented` does not always mean that everything in the RFC exists.** The [errata register](./ERRATA.md) records where it does not.
 
 ---
 
@@ -581,10 +578,8 @@ mid-milestone and blocked the cut.
 
 ## Accepted (accepted/) — 9 RFCs
 
-**RFC-0.57-004, -005, -006 and -007 are implemented and accepted**, and move to `done/` at the cut. **RFC-0.57-002
-is in progress.** It carries two open errata, E-178 and E-179. Gate 7 refuses the tag until both are closed.
-**RFC-0.57-007** closed E-095, E-180, E-181 and E-182. The owner approved the forward plan on 2026-12-28 and it is in `ROADMAP.md`;
--001's handoff covers the rest of that RFC, and can be done while a round of -002 is in review.
+They move to `done/` when 0.57.0 is released. The work of all nine is done and accepted, except what the audit of the documentation (2026-12-31) added: five open errata, E-202, E-203, E-204,
+E-206 and E-209. Gate 7 refuses the tag until they are closed.
 
 | RFC | Title | Milestone |
 |-----|-------|-----------|
@@ -602,7 +597,11 @@ is in progress.** It carries two open errata, E-178 and E-179. Gate 7 refuses th
 
 ---
 
-## Proposed (proposed/) — 0 RFCs
+## Proposed (proposed/) — 1 RFCs
+
+| RFC | Title | Milestone |
+|-----|-------|-----------|
+| 0.57-011 | [A requirement cannot be lost or reworded without being seen](./proposed/RFC-0.57-011-a-requirement-cannot-be-lost-or-reworded-unseen.md) — the check that E-199 asks for | 0.57 |
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 

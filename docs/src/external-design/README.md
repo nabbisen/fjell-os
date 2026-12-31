@@ -2,56 +2,28 @@
 
 **Read against the tree at:** 0.57
 
-*The external design (basic design) tier of Fjell OS. It sits between the
-[Requirements Definition](../requirements/requirements-definition.md) and the
-internal (detailed) design. It describes each subsystem from the
-outside inward — its responsibilities, its external contracts, and how it
-satisfies the FR/NFR requirements — read against the as-built codebase.*
+One page for each part of the system: what it is responsible for, what it offers to the others, how it works, and what it does not do yet.
 
-## Purpose and scope
+These pages describe **what is there today**. Two others say what should be:
 
-This document answers, per subsystem: what is its responsibility, what does it
-expose at its boundary, which requirements does it satisfy, and what did the
-implementation actually build. It is anchored to **both** the requirements
-(citing FR-*/NFR-* identifiers) and the **as-built code** (citing crates and
-modules). Where the two diverge, the page says so:
-*Intended* names what a requirement asks for, and *As built* names what exists.
+- [Requirements](../requirements/requirements-definition.md) say what the system must do, and [Requirements Status](../requirements/requirements-status.md) how far it does.
+- [Design Rules](../design-rules/) say what must always be true inside it.
 
-External design fixes *boundaries and contracts*. Internal mechanics (data
-structures, algorithms) belong to the architecture reference under
-`docs/src/architecture/` and the internals pages under `docs/src/internals/`. The per-milestone
-internal design documents the first milestones named are not in this repository.
+## The parts
 
-## Subsystems
+| Part | Covers | Requirements |
+|---|---|---|
+| [Kernel](./kernel.md) | System calls, address spaces, scheduling, device access | FR-KRN-001 to 007, NFR-SEC-002, NFR-PERF-001 to 003 |
+| [Capability & Lease](./capability-lease.md) | Who may do what, and how that ends | FR-KRN-003, FR-SEC-001 to 004, FR-AUD-003, NFR-SEC-001 |
+| [IPC](./ipc.md) | Messages between tasks | FR-KRN-004, NFR-PERF-001 |
+| [Boot & Upgrade](./boot-upgrade.md) | The order of a boot, the two slots, an interrupted write | FR-BOOT-001 to 003, NFR-REL-003, FR-SEC-004 |
+| [Storage](./storage.md) | The layout of the disk, the state store, who may write | FR-SVC-003, FR-SVC-004, NFR-SEC-003 |
+| [User-Space Services](./services.md) | Every program, and what it does today | FR-SVC-001 to 006, NFR-REL-001 and 002 |
+| [Audit & Observability](./audit-observability.md) | The audit trail, and reading the state of a node | FR-AUD-001 to 005, NFR-SEC-003 and 004 |
+| [Semantic Streams & ABDD](./abdd-semantic.md) | Meaning instead of pixels, and who presents it | §2.6, FR-SEM-001 to 005, NFR-ACC-001 to 004 |
+| [Security & Trust](./security-trust.md) | Signatures, keys, measurement, failing safely | FR-SEC-004, FR-SEM-004, NFR-SEC-001 to 004 |
+| [Developer Surface](./developer-surface.md) | The SDK, published types, stable interfaces | FR-DEV-001 to 003, NFR-MNT-001 to 004 |
 
-| # | Subsystem | Covers | Primary requirements |
-|---|---|---|---|
-| 1 | [Kernel](./kernel.md) | Microkernel core: syscalls, address spaces, scheduling, interrupts | FR-KRN-001…007, NFR-SEC, NFR-VER, NFR-PERF |
-| 2 | [Capability & Lease](./capability-lease.md) | Authority model: capability kinds, rights, delegation, lease revocation | FR-KRN-003, FR-SEC-001…004, NFR-SEC-001 |
-| 3 | [IPC](./ipc.md) | Synchronous rendezvous IPC, register ABI, typed messages | FR-KRN-004, NFR-PERF-001 |
-| 4 | [Boot & Upgrade](./boot-upgrade.md) | The boot order (the set is not minimal), the verifiable-boot requirement (not met), and the boot-control block that A/B upgrade and rollback would use — **no node can be upgraded** (E-178) | FR-BOOT-001…003, NFR-REL-003 |
-| 5 | [User-Space Services](./services.md) | The service plane: drivers, storage, config, device manager | FR-SVC-001…006, NFR-REL-001/002 |
-| 6 | [Audit & Observability](./audit-observability.md) | Continuous audit API and the console trail; the append-only store and the export are designed and **not built** (nothing is persisted, E-156) | FR-AUD-001…005, NFR-SEC-003/004 |
-| 7 | [ABDD / Semantic Streams](./abdd-semantic.md) | Intent Stream, Presentation Proxy boundary, semantic schema | FR-SEM-001…005, NFR-ACC-001…004 |
-| 8 | [Security & Trust](./security-trust.md) | Signed bundles, trust anchor, crypto boundary, secure failure | FR-SEC-004, NFR-SEC-001…004, FR-SEM-004 |
-| 9 | [Developer Surface](./developer-surface.md) | SDK, semantic schema publication, verifiable interface definitions | FR-DEV-001…003, NFR-MNT |
+**Where to start:** [Kernel](./kernel.md) and [Capability & Lease](./capability-lease.md). Everything else depends on them.
 
-## Reading order
-
-New readers should start with [Kernel](./kernel.md) and
-[Capability & Lease](./capability-lease.md) — they define the trust model every
-other subsystem depends on. Service authors will find
-[Services](./services.md), [ABDD / Semantic Streams](./abdd-semantic.md), and
-[Developer Surface](./developer-surface.md) most relevant. Auditors and
-operators should read [Audit & Observability](./audit-observability.md) and
-[Security & Trust](./security-trust.md).
-
-## Conventions
-
-- **Requirement mapping tables** cite the requirement ID and the crate/module
-  that satisfies it.
-- **As-built** notes describe what the tree builds, which may be a subset
-  of the full requirement (v1.0 is a scoped QEMU profile). Scope limits are
-  flagged, not hidden.
-- Crate paths reflect the subdirectory layout (`crates/formats/`,
-  `crates/services/`, etc.).
+*Row 42*, on any of these pages, means row 42 of [Known Limitations](../releasing/v1-limitations.md#row-42).

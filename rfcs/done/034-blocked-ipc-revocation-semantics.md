@@ -2,7 +2,7 @@
 
 **RFC ID:** 034  
 **Also known as:** RFC-v0.2-004  
-**Status:** Implemented (v0.2.0)
+**Status:** Implemented-with-Errata (v0.2.0) — re-marked 2026-12-31: every lease that is revoked is recorded as a refused message, whether one was waiting or not (**E-206**)
 **Target version:** v0.2.0  
 **Phase:** Phase 2 — Lease Revocation Semantics  
 **Related epics:** B (Lease Revocation), D (Service Plane)

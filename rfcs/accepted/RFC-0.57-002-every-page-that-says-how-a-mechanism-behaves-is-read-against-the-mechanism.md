@@ -293,3 +293,28 @@ service that does nothing exits. `init` prints four results that nothing checks.
 27. The milestones `v0.4-net`, `v0.5-platform` and `v0.7-sync` are gone from the kernel, the tool, `test-all`, CI and the recorded artefacts. What each boot still shows is held by a tier that says it.
 28. No line of `init` states a result that nothing checked. No line says that an upgrade foundation exists.
 29. `qemu-negative` cannot judge a kernel that is older than the tree without saying so.
+
+## Amendment 9 — 2026-12-31, by the architect, at the audit of the documentation
+
+**A page that says what must be true is not compared with the code. The code is compared with it.** The owner asked for an audit of the documentation, and to consider that the implementation may be the wrong side. It was, in one
+way that this RFC made possible. D1 and Amendment 2 have three verdicts. A page of requirements could only be *claim-bearing*, and D2 corrects such a page to match the tree. So a requirement and a design principle were rewritten to say
+what the code does (**E-199**). Nothing was wrong with the reading. The instruction was wrong.
+
+**A1 — a fourth verdict, `normative`.** Such a page says at its top `**Status:** Normative` and who can change it. It carries the stamp only if it also has a column that says what holds today. D2 does not apply to it: where it and the code
+differ, the code is wrong or the statement is, and a decision says which.
+
+**A2 — what was lost comes back.** The founding requirements are restored word for word. All 372 rules of the internal designs of 0.1.0 have a home in the book again. Until now it held 44 of them.
+
+**A3 — one page for one subject.** System calls were described on two pages, interface stability on two, unsafe code on three, proofs on seventeen. Two pages about one thing disagree sooner or later, and the reader cannot know which one is right.
+
+**A4 — a link is checked where the reader follows it.** `doc-links` asked whether a file exists, and the published site turns a link to a `README.md` into an address that does not (**E-208**).
+
+**Acceptance criteria added:**
+
+30. `page-stamps` knows the verdict `normative`. It fails for such a page without its status line, and for a page of another kind that carries one.
+31. Every requirement of the founding definition is in `requirements-definition.md` in its own words, and has one row in `requirements-status.md` that says whether it is met. Every rule of the internal designs has one row in
+    `docs/src/design-rules/` that says whether it holds, and by what.
+32. System calls, interface stability, unsafe code, proofs and tests in the emulator each have one page. Every address that this removes from the book is redirected.
+33. `doc-links` refuses a link from a page of the book to a `README.md` or to `SUMMARY.md`, and a test shows it.
+
+*What this does not hold:* that a rule keeps its home, that its test still exists, and that nobody rewords a requirement again. RFC-0.57-011 proposes a check for that.

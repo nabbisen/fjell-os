@@ -7,3 +7,42 @@ src = "src"
 [output.html]
 git-repository-url = "https://github.com/nabbisen/fjell-os"
 edit-url-template = "https://github.com/nabbisen/fjell-os/edit/main/docs/src/{path}"
+
+# The sidebar shows the main pages. A page with others beneath it opens on a click.
+[output.html.fold]
+enable = true
+level = 0
+
+# Pages that were merged into another one (0.57). The old address leads to the new page.
+[output.html.redirect]
+"/abi/stability.html" = "policy.html"
+"/abi/v0.1-inventory.html" = "../api/syscalls.html"
+"/architecture/capability-system.html" = "../external-design/capability-lease.html"
+"/architecture/leases.html" = "../external-design/capability-lease.html"
+"/assurance/proofs/appendices/A-risk-register.html" = "../working-with-proofs.html"
+"/assurance/proofs/appendices/B-anti-patterns.html" = "../working-with-proofs.html"
+"/assurance/proofs/appendices/C-glossary-additions.html" = "../working-with-proofs.html"
+"/assurance/proofs/checklists/proof-drift-review-checklist.html" = "../working-with-proofs.html"
+"/assurance/proofs/checklists/release-proof-gate-checklist.html" = "../working-with-proofs.html"
+"/assurance/proofs/checklists/verus-pr-checklist.html" = "../working-with-proofs.html"
+"/assurance/proofs/guides/01-verus-developer-handoff.html" = "../working-with-proofs.html"
+"/assurance/proofs/guides/02-proof-authoring-guide.html" = "../working-with-proofs.html"
+"/assurance/proofs/guides/03-proof-to-rust-conformance-workflow.html" = "../working-with-proofs.html"
+"/assurance/proofs/guides/04-reviewer-guide.html" = "../working-with-proofs.html"
+"/assurance/proofs/guides/05-migration-guide-for-existing-rust-modules.html" = "../working-with-proofs.html"
+"/assurance/proofs/guides/06-when-not-to-use-verus.html" = "../working-with-proofs.html"
+"/assurance/proofs/templates/proof-review-record-template.html" = "../working-with-proofs.html"
+"/assurance/proofs/templates/rfc-supplement-template.html" = "../working-with-proofs.html"
+"/assurance/proofs/templates/verus-target-proposal-template.html" = "../working-with-proofs.html"
+"/assurance/unsafe-gate.html" = "unsafe-charter.html"
+"/assurance/verus-setup.html" = "proofs/working-with-proofs.html"
+"/internals/architecture-overview.html" = "../architecture/overview.html"
+"/internals/negative-tests.html" = "qemu-tests.html"
+"/internals/unsafe-policy.html" = "../assurance/unsafe-charter.html"
+"/intro/non-goals.html" = "../releasing/v1-non-goals.html"
+"/reference/audit-event-format.html" = "../external-design/audit-observability.html"
+"/reference/capability-model.html" = "../external-design/capability-lease.html"
+"/reference/configuration-format.html" = "../external-design/developer-surface.html"
+"/reference/intent-stream-schema.html" = "../external-design/abdd-semantic.html"
+"/reference/ipc-model.html" = "../external-design/ipc.html"
+"/reference/syscall-abi.html" = "../api/syscalls.html"

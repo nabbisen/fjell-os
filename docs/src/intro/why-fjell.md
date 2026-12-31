@@ -59,7 +59,7 @@ cannot do today is in [what does not exist yet](../releasing/v1-limitations.md#a
   whatever "the same user" can touch.
 - An update either verifies or the node stays on the last good system, and either
   way the decision is recorded. **Not yet: a node cannot be updated at all**
-  ([limitations](../releasing/v1-limitations.md), row 42).
+  ([Known Limitations](../releasing/v1-limitations.md), row 42).
 - A revoked authority is dead immediately (epoch-based lease revocation,
   formally proved), not whenever a daemon next rereads a config file.
 - An audit is a read of typed records, not an archaeology project across
@@ -69,8 +69,11 @@ cannot do today is in [what does not exist yet](../releasing/v1-limitations.md#a
 ## When not to use Fjell
 
 Fjell is for new services on dedicated nodes, not ported workloads. If you
-need POSIX software, containers, a desktop environment or a GUI stack, or hard
-real-time guarantees, run those on an adjacent system — see
-[v1.0 Non-Goals](../releasing/v1-non-goals.md) for the full list with rationale
-and operator alternatives. Not needing a screen is not the same as not being for
-people: that is what A4 is for, and what it cannot yet do is stated beside it.
+need POSIX software, containers, a package manager, a remote shell, a desktop
+or a browser, or hard real-time guarantees, run those on an adjacent system. See
+[Non-Goals](../releasing/v1-non-goals.md) for the full list, with the reasons
+and what to use instead.
+
+None of these excludes a person. Not needing a screen is not the same as not
+being for people: that is what A4 is for, and what it cannot yet do is stated
+beside it.

@@ -1,169 +1,84 @@
-# Fjell OS — v1.0 Direction and Identity
+# Direction and Identity
+
+**Status:** Normative — decided in [RFC 061](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/061-v1-direction-and-identity.md), and changed only by another RFC of that kind.
 
 **Read against the tree at:** 0.57
 
-*Source of truth: [RFC 061](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/061-v1-direction-and-identity.md).
-This page is the operator-readable distillation of that decision.*
+> **Fjell OS is a verifiable, capability-based operating system for high-assurance edge and fleet nodes where every authority, update, recovery action, and runtime
+> state must be explainable.**
 
----
+*Explainable* is more than readable. Whoever got authority, whatever was updated, whatever was recovered: each leaves a record that is signed, typed, and can be read by a machine and checked by
+somebody else. **That is the direction. [What holds today](#permanent-invariants) is less.**
 
-## What Fjell is
+The interface is **meaning, not pixels**. Services say what their state is and what can be done. A separate program, the presentation, decides how a person perceives it. This is how
+**inclusion** becomes possible, and inclusion is a main goal beside assurance.
+[What a person cannot do yet](../releasing/v1-limitations.md#accessibility-and-inclusion--what-does-not-exist-yet) is written down.
 
-> **Fjell OS is a verifiable, capability-based operating system for
-> high-assurance edge and fleet nodes where every authority, update,
-> recovery action, and runtime state must be explainable.**
+## Who it is for
 
-"Explainable" means more than readable. It means every authority
-grant, update action, and recovery step leaves a signed, typed, and
-machine-readable evidence record that can be independently verified.
-That is the direction, and not yet what a node does: the table under
-[Permanent invariants](#permanent-invariants) says what holds today.
-See [Trust Report](https://github.com/nabbisen/fjell-os/blob/main/releases/trust-report.txt) for the artefact this
-produces.
+Every trade-off is judged against these four, and not against *edge* in general.
 
-Its interface is **meaning, not pixels**: services emit state, choices and
-intent as a structured stream, and a separate presentation proxy renders it
-(requirements §2.6, §4.5). That is the mechanism behind **inclusion**, a primary
-goal alongside assurance — a goal and a mechanism, not a delivery. What a person
-needing a non-visual or simplified presentation cannot do today is written down
-in [what does not exist yet](../releasing/v1-limitations.md#accessibility-and-inclusion--what-does-not-exist-yet).
+| | Node | What it needs |
+|---|---|---|
+| **A1** | **Industrial gateway**, on the control network of a substation, a factory or a water plant | Works for 5 to 10 years. Changes only in agreed windows. Every action can be traced to a signed authority |
+| **A2** | **Sensor or edge node**, one of 10² to 10⁵, with little power and an unreliable connection | Works offline. The operator can verify its state without access to it. One that is taken over does not endanger the others |
+| **A3** | **Regulated field device**, under IEC 62304, IEC 61508, ISO 27001, IEC 62443 or similar | An auditor can reconstruct any state from the records. The supply chain can be checked from end to end. No remote shell |
+| **A4** | **A1 with a person beside it** who follows its state, its warnings and its choices by speech, by braille or in simplified form, and not on a screen | The same core, the same capabilities and the same audit trail. Only the presentation differs |
 
----
+A4 was added by RFC-0.33-002, from the founding requirements (§3.1). Today there are two presentations, text and braille, both on a serial console, and nobody can answer a node through either.
 
-## Who Fjell is for — four archetypes
-
-### A1: Industrial gateway
-
-A long-lived control-network gateway in a regulated industrial setting.
-Substation telemetry, factory-floor cell controller, water-treatment
-bridge. Long operational lifetime; strict change control; every action
-traceable to a signed authority.
-
-### A2: Sensor / edge fleet node
-
-A node in a fleet of 10²–10⁵ devices, often power-constrained and
-intermittently connected. Environmental monitoring, asset-tracking,
-distributed metering. Offline-first; fleet operator needs per-node
-attested state without per-node access.
-
-### A3: Regulated field device
-
-A device subject to certification regimes (IEC 62304, IEC 61508, ISO
-27001, IEC 62443 adjacent). Medical-adjacent controllers, safety-critical
-edge instruments. The compliance auditor must be able to reconstruct any
-state from recorded evidence.
-
-### A4: Operator-attended node with an assistive presentation
-
-The same kind of node as A1 — a control-network gateway, a cell controller —
-attended by a person who reads its state, warnings and offered actions through
-speech, braille or a simplified summary instead of a screen. The core, the
-capabilities and the audit trail are A1's; only the presentation proxy that
-consumes the node's intent stream differs. It is the archetype the founding
-requirements name (§3.1, devices requiring integration with accessible external
-UIs). A4 joins A1–A3 and displaces none of them. Today two presentations exist
-(text, and braille cells, both on a serial console, on no display), there is no
-way for the operator to answer the node through either, and a missing presentation
-no longer stalls the publisher — with survivors named; see
-[what does not exist yet](../releasing/v1-limitations.md#accessibility-and-inclusion--what-does-not-exist-yet).
-
----
-
-## What Fjell is not
-
-The following are explicitly **not** targeted before v1.0. See
-[v1.0 Non-Goals](../releasing/v1-non-goals.md) for the full table with
-rationale.
-
-- General-purpose servers or web hosting
-- A desktop or laptop *environment* — a full desktop, an application store,
-  drop-in desktop-application compatibility. This does not exclude a person
-  operating a node through an assistive presentation (A4): presentation is a
-  proxy's job, not the OS core's
-- POSIX-compatible OS
-- Container orchestration substrate
-- Package manager with dependency resolution
-- General-purpose remote shell
-- Hard real-time scheduling guarantees
-- Vehicular / hard-real-time control
-
----
+What it is not for, and why, is in [Non-Goals](../releasing/v1-non-goals.md).
 
 ## Permanent invariants
 
-Eight properties that cannot be weakened. Anything requiring their
-removal is, by construction, not a Fjell feature.
-
-**An invariant here is a promise about the design. It is not a statement that the code keeps it today.** The last column says
-whether it does, as read against the code on 2026-12-28.
+**What needs one of these to be weaker is not a Fjell feature.** Each is a promise about the design. The last column says whether the code keeps it today.
 
 | # | Invariant | Held today? |
 |---|-----------|-------------|
-| I1 | Authority is by capability handle, not ambient identity | **Mostly.** Two calls need no capability and reach beyond the caller: writing to the console, and reading the address of the virtio device region |
+| I1 | Authority is by capability handle, not ambient identity | **Mostly.** Two calls need no capability and reach beyond the caller: writing to the console, and reading the address of the virtio device region (row 54) |
 | I2 | Every grant is traceable to a signed authority | **No.** Grants come from tables compiled into the system image. The kernel records most changes of authority, and nothing about a grant is signed |
 | I3 | Every grant is bounded by a lease with explicit revocation | **Yes**, with named exceptions: `init`, which creates the leases, and one capability in each of two test programs. The `bootstrap-leases` check holds this |
-| I4 | Every privileged action emits a typed semantic record | **No.** Capability, lease, message and task events are recorded. Mapping a device, DMA, binding an interrupt and rebooting are not, and neither are most refusals ([limitations](../releasing/v1-limitations.md), rows 11 and 45). No record survives a power cycle (row 37) |
+| I4 | Every privileged action emits a typed semantic record | **No.** Capability, lease, message and task events are recorded. Mapping a device, DMA, binding an interrupt and restarting are not, and neither are most refusals (rows 11 and 45). No record survives a power cut (row 37) |
 | I5 | Updates are content-addressed, signed, anti-rollback-bound, and locally confirmed | **No.** A node cannot be updated (row 42) |
 | I6 | Kernel code is `forbid(unsafe_code)` except behind classified, audited boundaries | **Partly.** Every unsafe site has a category and a written reason, and a release gate checks that. The kernel crate itself does not carry `forbid(unsafe_code)` |
 | I7 | No code path bypasses W^X for kernel memory | **Yes, by its callers.** No mapping is both writable and executable. The mapper would not refuse one (row 46) |
 | I8 | Recovery from a corrupted root of trust is bounded and auditable | **No.** No command or node can revoke or replace a trust anchor (row 43) |
 
----
+*Row 11* means row 11 of [Known Limitations](../releasing/v1-limitations.md#row-11).
 
-## Networking — what is allowed
+## Chosen for now
 
-Fjell is **not** networkless. What is rejected before v1.0 is
-unconstrained default-on networking for arbitrary services. What is
-intended: networking via explicit capability grant with declared flows,
-service manifests naming expected destinations, and authenticated
-control-plane traffic. Today no node has a working network: no packet
-moves ([v1.0 Known Limitations](../releasing/v1-limitations.md), row 25).
+These can change from one minor version to the next, with a reason in writing.
 
-The invariant intended for v1.0: *no service routes packets without holding a
-capability that names a specific network device and a specific lease.*
+| # | Choice | Today |
+|---|---|---|
+| P1 | RISC-V (`rv64gc`) comes first. ARM64 comes after the first real RISC-V board | No real board has been booted (row 1) |
+| P2 | QEMU `virt` is the first supported machine. The first board is the VisionFive 2 | Its profile is provisional (row 1) |
+| P3 | `cap-broker` hands out authority, by a policy that is a file | The policy is part of the broker's program. There is no file |
+| P4 | The semantic catalog is version 1 | Yes |
 
----
+**What version 1.0 freezes** — the system calls, the kinds and rights of capabilities, leases, the semantic catalog, the audit record, the bundle, the messages between services, the boot-control block and
+the capability manifest — is in [Interface Stability](../abi/policy.md), with what notices a change to each.
 
-## Roadmap to v1.0 (the plan as written at v0.10; historical)
+## The network
 
-The table is the plan made at v0.10 (RFC 061 §10), which the releases did not follow. The forward plan is
-[`ROADMAP.md`](https://github.com/nabbisen/fjell-os/blob/main/ROADMAP.md).
+Fjell OS is not an operating system without a network. **What is ruled out is a network that every service can use.** What is wanted: access by capability, manifests that name the destinations, and control traffic that is
+measured and protected.
 
-| Version | Focus |
-|---------|-------|
-| v0.10 | Identity, ABI policy, docs, reproducibility — no new runtime features |
-| v0.11 | Trust spine hardening — real Ed25519, signing, rotation, replay |
-| v0.12 | First real-world deployment profile — one RISC-V target |
-| v0.13 | Fleet reliability — partition, key compromise, disaster recovery |
-| v0.14 | Developer ecosystem trial — first external service |
-| v0.15 | v1.0 freeze candidate — threat model, non-goals, release checklist |
-| v1.0  | Discipline release — no new surface |
+> No service routes packets without holding a capability that names a specific network device and a specific lease.
 
----
+Today no packet moves (row 25).
 
 ## The Trust Report
 
-Every Fjell release ships a Trust Report: a machine-generated artefact
-with six sections that operationalise the "explainable" claim:
+Every release has to ship a report that shows what the system may do, and on what evidence. RFC 061 fixes its six sections. **The first three do not hold what they must yet** (row 61):
+[Trust Report](../dev/trust-report.md) says what each contains.
 
-1. Capability inventory per service
-2. Lease inventory
-3. Measurement and bundle digest chain
-4. Semantic catalog binding
-5. Unsafe site inventory
-6. CI evidence (test counts, gates)
+## Research
 
-See [`cargo xtask trust-report`](../dev/trust-report.md) for usage.
+Experimental work lives outside `crates/`, in a workspace of its own (`research/`, which does not exist today). It comes in only
 
----
-
-## Research track
-
-Speculative work (formal methods, AI-agent authority, energy scheduling,
-post-quantum hybrid mode) would live under `research/` (no such directory exists today) and is not mainline.
-Promotion to `crates/` requires:
-
-- An RFC in `rfcs/proposed/`.
-- Demonstration against at least one of A1, A2, A3, A4.
-- Passing the unsafe-audit, reproducible-build, and test-all gates.
-- No relaxation of I1–I8.
+- with an RFC,
+- shown to work for at least one of A1 to A4,
+- past the checks for unsafe code, for reproducible builds, and the whole test run,
+- **and without making I1 to I8 weaker.**

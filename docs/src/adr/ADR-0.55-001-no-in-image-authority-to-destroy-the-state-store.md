@@ -8,7 +8,12 @@ with a flag in good faith.
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: the decision: the one path to `format` needs a `FormatPermit` whose only constructor is `from_recovery`, which exists only for a verdict that permits it; on `Unrecoverable` the node refuses and halts. **The reachability claim is held by a test for both permits now**: `the_format_permit_is_made_in_one_place` (`store_boot/tests.rs`) beside `the_create_permit_is_made_in_one_place` (`boot_control/tests.rs`). Never built: prerequisites 2 to 4. Changed since: *"nothing withholds the capability"* is true of the endpoint and no longer of the sectors: since 0.56 `storaged`'s `WRITE_POLICY` lets `init` write five sectors and `bootctl` two, and refuses every other (the first Amendment's *"reaches any LBA"* is the 0.55 state). The mutation that the page names is RFC-0.55-001's, about `CreatePermit`; for `FormatPermit` the single-constructor test above is the standing guard. Current: [recovery guide](../operations/recovery-guide.md), [v1 limitations](../releasing/v1-limitations.md).
+> **As built, 0.57**
+>
+> - **Holds:** the decision: the one path to `format` needs a `FormatPermit` whose only constructor is `from_recovery`, which exists only for a verdict that permits it; on `Unrecoverable` the node refuses and halts. **The reachability claim is held by a test for both permits now**: `the_format_permit_is_made_in_one_place` (`store_boot/tests.rs`) beside `the_create_permit_is_made_in_one_place` (`boot_control/tests.rs`).
+> - **Never built:** prerequisites 2 to 4.
+> - **Changed since:** *"nothing withholds the capability"* is true of the endpoint and no longer of the sectors: since 0.56 `storaged`'s `WRITE_POLICY` lets `init` write five sectors and `bootctl` two, and refuses every other (the first Amendment's *"reaches any LBA"* is the 0.55 state). The mutation that the page names is RFC-0.55-001's, about `CreatePermit`; for `FormatPermit` the single-constructor test above is the standing guard.
+> - **Current:** [Storage](../external-design/storage.md), [recovery guide](../operations/recovery-guide.md).
 
 ## Context
 

@@ -1,7 +1,7 @@
 //! What the chunked path costs, pinned (RFC-0.49-002 D6).
 //!
 //! `DmaShare` (111) was retired at 0.49, so bulk transfer between services is the chunked byte transfer, and the documents
-//! (`docs/src/external-design/ipc.md` §7, `chunked`'s doc-comment) state its cost: **147 round trips** for the widest
+//! (`docs/src/external-design/ipc.md`, *Larger data*, and `chunked`'s doc-comment) state its cost: **147 round trips** for the widest
 //! envelope, **294** for one emission plus one forward hop. Those figures were wrong twice before (157/314 from the struct's
 //! in-memory size; "dozens"), so they are derived here from the real constants and the real receiver, not from arithmetic
 //! copied into prose. If this test moves, the documents named above move with it.

@@ -211,3 +211,14 @@ finding.
 verifies a path exists, not that the file supports the assertion. This is a
 weak predicate (mode 4), it is deliberate, and it must be **disclosed in the
 mapping document itself** rather than left for a reader to discover.
+
+## The answer to §4, and where it is kept
+
+*Added 2026-12-31, by the architect, at the audit of the documentation. The mapping page carried this argument for a reader who does not need it. A decision and its reasons belong here.*
+
+**Shape 3: a release fails only when a row's evidence no longer exists, when a row is malformed, or when its status is outside the vocabulary.** A `not-met` or `roadmap` row never blocks. The implementer argued it when R3 was built:
+
+- **It costs nothing extra.** The checks of R3 are already shape 3.
+- **It is aimed at the failure that this project really has:** a citation or a scan that quietly stopped pointing at what it once did. E-013, E-016, E-025 and E-026 were all of that kind.
+- **Shape 1 is too little.** It rests on a person who remembers to look, and the page is written for people outside the project.
+- **Shape 2 is the more complete answer, and was not built.** It needs a stored copy of the earlier state, and nobody had said who keeps that copy honest. It remains unscheduled.

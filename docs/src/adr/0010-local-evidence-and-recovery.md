@@ -6,7 +6,12 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: this is not a production attestation scheme; a compromised kernel can forge any record; the evidence formats exist. Never built: a snapshot (`snapshotd` exits at once), recovery decisions (`recoveryd` answers every request with an error), hardware-rooted trust, remote attestation, and persisted evidence. Changed since: the record is not signed by a key held in the kernel: `attestd` produces a development digest (SHA-256 keyed by a constant in `fjell-trust-provider`), and the kernel holds no key and signs nothing. The attestation type is `AttestationRecordV2`. *Re-verify*, which the 0.57 note says was not examined, does not work: `verifyd` refuses every request. Current: [measurement and attestation](../architecture/measurement-and-attestation.md), [recovery guide](../operations/recovery-guide.md), [v1 limitations](../releasing/v1-limitations.md).
+> **As built, 0.57**
+>
+> - **Holds:** this is not a production attestation scheme; a compromised kernel can forge any record; the evidence formats exist.
+> - **Never built:** a snapshot (`snapshotd` exits at once), recovery decisions (`recoveryd` answers every request with an error), hardware-rooted trust, remote attestation, and persisted evidence.
+> - **Changed since:** the record is not signed by a key held in the kernel: `attestd` produces a development digest (SHA-256 keyed by a constant in `fjell-trust-provider`), and the kernel holds no key and signs nothing. The attestation type is `AttestationRecordV2`. *Re-verify*, which the 0.57 note says was not examined, does not work: `verifyd` refuses every request.
+> - **Current:** [measurement and attestation](../architecture/measurement-and-attestation.md), [recovery guide](../operations/recovery-guide.md), [Known Limitations](../releasing/v1-limitations.md) (rows 14, 43, 48).
 
 ---
 
@@ -85,4 +90,4 @@ to: "this firmware and kernel have not been tampered with."
 
 > **Note, 0.57 (RFC-0.57-002, E-178).** *"Local recovery (rollback, re-verify) works correctly"* is, for rollback, a statement about the
 > boot-control block's rule, which host tests hold. On a node nothing stages a second slot, so a rollback that changes what runs cannot
-> happen ([v1.0 Known Limitations](../releasing/v1-limitations.md), row 42). *Re-verify* was not examined in this pass.
+> happen ([Known Limitations](../releasing/v1-limitations.md), row 42). *Re-verify* was not examined in this pass.

@@ -7,7 +7,7 @@
 This guide holds what an operator can do today. Every command in it exists and was run, and every line it quotes from a node is in the
 code that prints it. It is short because that is how much there is: an earlier version of this page described recovery by a fleet
 coordinator and key revocation, with `fleet` and `key revoke` commands of `xtask`, and neither command exists. That text was
-removed in RFC-0.57-002 (errata E-178 and E-179); [v1.0 Known Limitations](../releasing/v1-limitations.md) says what is not built. The
+removed in RFC-0.57-002 (errata E-178 and E-179); [Known Limitations](../releasing/v1-limitations.md) says what is not built. The
 numbering of the one remaining section is kept, because other pages cite it.
 
 ---

@@ -10,7 +10,7 @@ The design rests on the four things below. **Not all of them are delivered**, so
 true today.
 
 **Authority is a handle, never an identity.** A service can only do what a
-[capability](../reference/capability-model.md) in its capability space allows —
+[capability](../external-design/capability-lease.md) in its capability space allows —
 and if that word is new, that link is the place to start: it is the one idea the
 rest of this project is built on. There is no ambient authority beyond two calls
 (writing a console byte, and reading the virtio region address): no
@@ -42,7 +42,7 @@ when it verifies, and to return to the last good system when the new one fails.
 *Today:* **a running node cannot be updated.** The rules exist (bundles signed on the host, a
 counter that refuses an older release, two boot-control copies whose handling is
 formally proved), but nothing writes a new system to the node's disk or starts one from it.
-[The limitations page](../releasing/v1-limitations.md) lists what is missing, in
+[Known Limitations](../releasing/v1-limitations.md) lists what is missing, in
 row 42.
 
 Fjell is written in Rust (`no_std` kernel and services) and targets QEMU
@@ -73,4 +73,4 @@ what follows, and nothing here says more is done than is listed.
 
 For who this is for, read [Why Fjell?](why-fjell.md). For the architecture,
 start at the [Overview](../architecture/overview.md). For what Fjell
-deliberately does not do, see [v1.0 Non-Goals](../releasing/v1-non-goals.md).
+deliberately does not do, see [Non-Goals](../releasing/v1-non-goals.md).

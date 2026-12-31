@@ -7,7 +7,12 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: the layout, the superblock and record formats, the CRC rule, recovery as a pure function of the bytes, the boot's read-before-write, and the amendments below, which carry the present. Never built: any record but one: the store holds the single empty `ServiceState` record written at format. Nothing appends audit, configuration, inventory or upgrade records, and the audit projection through `storaged` (RFC 041) is not wired. Changed since: `storaged` is the real I/O service and `init` reads and writes through it; the sentences here that call it a stub, and *"see ADR 0010"*, are the M6 text (ADR-0010 is now Local Evidence and Recovery; the inline-init decision is [superseded](superseded/0010-inline-init-workaround.md)). Recovery is real and held by tiers. `storaged` writes only the sectors its `WRITE_POLICY` allows the calling image. Current: [boot and upgrade](../external-design/boot-upgrade.md), [v1 limitations](../releasing/v1-limitations.md) (row 37).
+> **As built, 0.57**
+>
+> - **Holds:** the layout, the superblock and record formats, the CRC rule, recovery as a pure function of the bytes, the boot's read-before-write, and the amendments below, which carry the present.
+> - **Never built:** any record but one: the store holds the single empty `ServiceState` record written at format. Nothing appends audit, configuration, inventory or upgrade records, and the audit projection through `storaged` (RFC 041) is not wired.
+> - **Changed since:** `storaged` is the real I/O service and `init` reads and writes through it; the sentences here that call it a stub, and *"see ADR 0010"*, are the M6 text (ADR-0010 is now Local Evidence and Recovery; the inline-init decision is [superseded](superseded/0010-inline-init-workaround.md)). Recovery is real and held by tiers. `storaged` writes only the sectors its `WRITE_POLICY` allows the calling image.
+> - **Current:** [Storage](../external-design/storage.md), [Known Limitations](../releasing/v1-limitations.md#row-37) (row 37).
 
 ---
 

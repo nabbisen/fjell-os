@@ -5,7 +5,11 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: `SnapshotEnvelope`, its canonical digest and the six import error codes exist in `fjell-snapshot-format`. Never built: signing (`FJELL-SNAPSHOT-SIGN-V1` appears nowhere and the envelope has no signature field), import verification (nothing returns a `SnapshotImportOutcome`), replay protection (`fjell-replay-cache` has no dependent), and `snapshotd` and `syncd` as export and import: one exits at once, the other checks a fixed envelope and exits, printing lines for mechanisms it does not run. Current: [fleet](../architecture/fleet.md), [v1 limitations](../releasing/v1-limitations.md).
+> **As built, 0.57**
+>
+> - **Holds:** `SnapshotEnvelope`, its canonical digest and the six import error codes exist in `fjell-snapshot-format`.
+> - **Never built:** signing (`FJELL-SNAPSHOT-SIGN-V1` appears nowhere and the envelope has no signature field), import verification (nothing returns a `SnapshotImportOutcome`), replay protection (`fjell-replay-cache` has no dependent), and `snapshotd` and `syncd` as export and import: each says that it does nothing yet, and exits.
+> - **Current:** [fleet](../architecture/fleet.md), [Known Limitations](../releasing/v1-limitations.md).
 
 ## Context
 

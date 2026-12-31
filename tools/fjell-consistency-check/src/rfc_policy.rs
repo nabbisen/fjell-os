@@ -9,7 +9,7 @@
 //!
 //! 1. **Vocabulary.** The states are the `## Lifecycle states` table in RFC 000 (`status::vocabulary`),
 //!    which is also what `rfc-status-folder`, `handoff-status` and `rfc-evidence` read, so the words cannot
-//!    drift from the policy. Here: every RFC in `proposed/`, `accepted/` and `done/` whose Status field
+//!    drift from the policy. Here: every RFC in [`crate::status::FOLDERS`] whose Status field
 //!    names *no* defined state fails, naming the file and the line.
 //! 2. **The rule is present, by name, at both ends** -- RFC-0.25-002's own acceptance criterion
 //!    (*"present and checked by name"*), which nothing ever checked. RFC 000's `## Lifecycle states`
@@ -42,7 +42,7 @@ pub const FIELD_REQUIRED_FROM: u32 = 130;
 pub struct Inputs<'a> {
     pub policy: &'a str,
     pub errata: &'a str,
-    /// `(path label, folder, content)` for every RFC in `proposed/`, `accepted/`, `done/`.
+    /// `(path label, folder, content)` for every RFC in [`crate::status::FOLDERS`].
     pub rfcs: &'a [(String, String, String)],
 }
 
@@ -75,7 +75,10 @@ fn section<'a>(src: &'a str, heading: &str) -> Option<&'a str> {
     Some(&rest[..end])
 }
 
-/// `RFC-0.47-001` from `RFC-0.47-001-some-title.md`; `None` for files that are not numbered RFCs.
+/// `RFC-0.47-001` from `RFC-0.47-001-some-title.md`, and `RFC-036` from `036-some-title.md`; `None` for files that are not numbered RFCs.
+///
+/// The first sixty RFCs have three digits and no prefix. Until 2026-12-31 they had no id here, so an entry could not name one: the drift rule did
+/// not reach the RFCs that the security boundary was designed in (E-200, E-201, E-206).
 pub fn rfc_id(path: &str) -> Option<String> {
     let file = path.rsplit('/').next()?.strip_suffix(".md")?;
     let parts: Vec<&str> = file.split('-').collect();
@@ -85,6 +88,11 @@ pub fn rfc_id(path: &str) -> Option<String> {
         && parts[2].chars().all(|c| c.is_ascii_digit())
     {
         Some(format!("RFC-{}-{}", parts[1], parts[2]))
+    } else if parts.len() >= 2
+        && parts[0].len() == 3
+        && parts[0].chars().all(|c| c.is_ascii_digit())
+    {
+        Some(format!("RFC-{}", parts[0]))
     } else {
         None
     }
@@ -147,7 +155,7 @@ pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
 
     // 0. every lifecycle folder has at least one state defined for it: with `Accepted` deleted from the
     //    table, `accepted/` is empty today and nothing else would notice.
-    for folder in ["proposed", "accepted", "done"] {
+    for folder in crate::status::FOLDERS {
         if vocab.names_in(folder).is_empty() {
             problems.push(format!(
                 "RFC 000's state table defines no state for the `{folder}/` folder -- an RFC placed there could not carry a legal status"
@@ -247,7 +255,7 @@ pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
                 .and_then(|(_, k)| k.as_deref())
             else {
                 problems.push(format!(
-                    "{id}: `- **RFC:** {value}` names `{token}`, and names no RFC in proposed/, accepted/ or done/ by it (use `none` if the drift is not an RFC's text)"
+                    "{id}: `- **RFC:** {value}` names `{token}`, and names no RFC in proposed/, accepted/, done/ or archive/ by it (use `none` if the drift is not an RFC's text)"
                 ));
                 continue;
             };
@@ -302,12 +310,12 @@ mod tests {
 
     const POLICY: &str = "# P\n\n## Lifecycle states\n\n| State | Folder | Meaning |\n|---|---|---|\n\
         | **Proposed** | `proposed/` | x |\n| **Accepted** | `accepted/` | x |\n| **Implemented** | `done/` | x |\n\
-        | **Implemented-with-Errata** | `done/` | x |\n\n### The drift and errata rule\n\n\
+        | **Implemented-with-Errata** | `done/` | x |\n| **Superseded** | `archive/` | x |\n\n### The drift and errata rule\n\n\
         > **An RFC may not be marked Implemented if its normative text makes a claim\n\
         > the merged code does not satisfy.** More words may follow.\n\n## Folder layout\n";
     const ERRATA: &str = "# R\n\nSee [the rule](./done/000-rfc-lifecycle-policy.md#x).\n\n## E-001 — a thing\n\n- **Status:** x\n\n## Summary\n\n| Errata | Tracking RFC | Status |\n|---|---|---|\n| E-001 a | RFC-0.1-001 | CLOSED |\n";
 
-    /// The three RFC folders, read exactly as `rfc_policy_gate::check` reads them.
+    /// The RFC folders, read exactly as `rfc_policy_gate::check` reads them.
     ///
     /// The real-tree test below used to pass `&[]` here. That made it assert only the halves that do
     /// not need the RFC population, and it passed **because no entry carried a `- **RFC:**` field
@@ -318,7 +326,7 @@ mod tests {
     fn real_rfcs() -> Vec<(String, String, String)> {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut out = Vec::new();
-        for folder in ["proposed", "accepted", "done"] {
+        for folder in crate::status::FOLDERS {
             let dir = root.join("rfcs").join(folder);
             let mut paths: Vec<_> = std::fs::read_dir(&dir)
                 .expect("rfcs folder")
@@ -517,6 +525,30 @@ mod tests {
         assert!(run(POLICY, &with_entry("none", "OPEN"), &plain).is_ok());
         // closed entries are not live
         assert!(run(POLICY, &with_entry("RFC-0.1-001", "CLOSED"), &plain).is_ok());
+    }
+
+    /// The first sixty RFCs have a number and no prefix. An entry names one as `RFC-036`, and the drift rule holds for it as for any other.
+    #[test]
+    fn an_rfc_with_three_digits_and_no_prefix_is_named_and_judged() {
+        assert_eq!(
+            rfc_id("rfcs/done/036-dma-region.md").as_deref(),
+            Some("RFC-036")
+        );
+        assert_eq!(rfc_id("rfcs/done/v0.7.x-index.md"), None);
+        assert_eq!(rfc_id("rfcs/done/36-too-short.md"), None);
+        let at = |status: &str| [rfc("rfcs/done/036-dma-region.md", "done", status)];
+        let open = with_entry("RFC-036 — a region is freed at once", "OPEN");
+        let e = run(POLICY, &open, &at("Implemented (0.2.0)")).unwrap_err();
+        assert!(
+            e.iter()
+                .any(|p| p.contains("RFC-036") && p.contains("plain Implemented")),
+            "{e:?}"
+        );
+        assert!(run(POLICY, &open, &at("Implemented-with-Errata (0.2.0)")).is_ok());
+        // and the way back: marked with errata, and no entry names it
+        let none = with_entry("none", "OPEN");
+        let e = run(POLICY, &none, &at("Implemented-with-Errata (0.2.0)")).unwrap_err();
+        assert!(e.iter().any(|p| p.contains("RFC-036")), "{e:?}");
     }
 
     #[test]

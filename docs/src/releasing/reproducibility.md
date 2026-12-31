@@ -2,25 +2,35 @@
 
 **Read against the tree at:** 0.57
 
-All release artefacts are bit-for-bit reproducible given the same `rust-toolchain.toml` **and the committed
-`[profile.release]`**, built in the same directory on the same machine: that is what the gate compares, and nothing
-compares two machines or two directories (see T20 of the [threat model](../security/threat-model-v1.md)). The build sets no
-`RUSTFLAGS`, and the binaries carry no checkout path: the kernel names its sources relative to the workspace
-(`crates/fjell-kernel/src/…`), and none of the 33 service images nor the kernel ELF contains `/home/`, `/rustc/`,
-`/root/` or `/Users/`.
+**The same source gives the same files, bit for bit**, when it is built in the same directory on the same machine, with the toolchain of `rust-toolchain.toml` and the release profile of `Cargo.toml`.
+Nobody has compared two machines or two directories ([T20](../security/threat-model-v1.md#t20--reproducibility-failure-as-substitution)).
 
-**The profile is one of the inputs, not a detail.** In particular `codegen-units = 1` is
-load-bearing: at Cargo's default of 16 units, fat LTO leaves the order in which LLVM numbers its
-internal symbols to a parallel race, and about **7% of builds of the kernel produced a second,
-different binary** — the same program with different internal numbering. Two clean builds of one
-tree then disagree and this page's claim has no grounds. Pinned, one unit gives one output across
-150 interleaved builds and independently of `CARGO_BUILD_JOBS`. The knob carries the same warning
-at its definition in the root `Cargo.toml`; **removing it silently revokes this claim.** *(Errata
-E-107, closed 2026-11-04.)*
+## Two checks
 
-Gate: `cargo xtask repro-check` — two builds of the whole tree, each preceded by a scoped
-`cargo clean`, comparing **34 artefacts**: the kernel and the 33 service binaries, all of which
-`cargo xtask build` regenerates. On a mismatch both builds' artefacts are retained under
-`.git-exclude/` so the difference can be read from the binaries and not only from their digests.
+| Command | What it does | Runs in |
+|---|---|---|
+| `cargo xtask two-build-check` | **The check of reproducibility.** It builds everything twice, each time from nothing, and compares 34 files: the kernel and the 33 service images | CI, on every push |
+| `cargo xtask repro-check` | It builds nothing. It compares the 33 service images in the tree with the digests that were recorded for them, in `tests/repro/baseline-digests.txt` | `cargo xtask test-all` |
 
-*References RFC-v0.10-003.*
+When two builds differ, both are kept in `.git-exclude/repro-check/`, so that you can compare the files and not only their digests.
+
+## After a change to an image
+
+The 33 images are committed, in `crates/fjell-kernel/prebuilt/`. A change to a service changes its image, and **a new version number changes all of them**. In the same commit, record the digests again:
+
+```bash
+cargo xtask build
+rm tests/repro/baseline-digests.txt
+cargo run -p fjell-repro-check -- --skip-build --record-baseline
+git diff --stat tests/repro crates/fjell-kernel/prebuilt
+```
+
+The tool never overwrites a recorded list. You have to remove it yourself, on purpose. **Then read the difference:** only images that you meant to change may be in it. Otherwise you have recorded a fault as the new truth, and the check passes from then on.
+
+## What the result depends on
+
+- **One code generation unit**, `codegen-units = 1`. With Cargo's default of 16, about 7 % of the builds of the kernel gave a different file: the same program, with other internal numbers. **Whoever removes that line ends the promise of this page** (Errata E-107).
+- **No `RUSTFLAGS`.** The build sets none.
+- **No path of the checkout in a file.** The kernel names its sources from the root of the repository.
+
+*References RFC-v0.10-003, RFC-0.30-001.*

@@ -28,7 +28,7 @@ Empty → Created → Runnable ⇄ Running → Exited(i32)
 |---|---|
 | `Created → Runnable` | `sys_task_start` (`TaskStart`), which enqueues the task |
 | `Runnable → Running` | Scheduler picks this task |
-| `Running → Runnable` | `sys_yield` or the timer interrupt |
+| `Running → Runnable` | `sys_yield`. Nothing else: the timer interrupt is off (below) |
 | `Running → Blocked` | IPC wait (`BlockReason::ReservedForIpc`, set in `cap/syscall.rs`), `sys_irq_wait` (`Irq`), `sys_audit_wait` (`AuditRing`) |
 | `Running → Faulted` | A user page fault, an illegal instruction, or any other trap cause from user mode. **An unknown syscall number does not fault the task**: it returns `UnknownSyscall` |
 | `Running → Exited` | `sys_exit` |
@@ -41,17 +41,13 @@ Empty → Created → Runnable ⇄ Running → Exited(i32)
 Single-hart fixed-priority round-robin. The ready queue (`ReadyQueue`) has 8 buckets, `priority * 8 / 256`; within a bucket tasks run in the order they were enqueued, and the highest non-empty bucket runs first.
 
 - Every task a service or the kernel creates runs at `PRIORITY_USER = 32`, which is bucket 1. In practice the queue has two buckets in use: user tasks and idle.
-- The idle task has `PRIORITY_IDLE = 0` (bucket 0); when it is chosen, `schedule_next` executes `wfi` until the next interrupt.
+- The idle task has `PRIORITY_IDLE = 0` (bucket 0); when it is chosen, `schedule_next` executes `wfi` once and returns to the last task's registers. An interrupt that is waiting is taken before that task runs an instruction. This relies on `wfi` returning only for an interrupt, which QEMU does and the RISC-V specification does not promise (rule TASK-005, **E-204**).
 - `PRIORITY_KERNEL_SERVICE = 64` is defined; no task is created at it.
-- Preemption is by the CLINT timer: each tick re-arms the timer and the running task goes to the back of its bucket. `sys_yield` does the same voluntarily.
+- **Nothing interrupts a running task.** The code for a timer tick is there: it re-arms the timer, counts a task that used its whole time slice, and moves
+  it to the back of its bucket. It never runs, because nothing enables the timer interrupt. A task gives the processor back only by a system call that
+  yields or waits, by exiting or by faulting. **One that does none of these stops the node** (rule
+  [SCHED-006](../design-rules/kernel.md#scheduler); row 52 of [Known Limitations](../releasing/v1-limitations.md#row-52)).
 
-## Invariants
+## The rules
 
-| ID | Invariant | Where it holds |
-|---|---|---|
-| TASK-003 | At most one task is in `Running` state at any time. | Single hart; `Scheduler::set_current` holds one id. Not asserted |
-| TASK-004 | Only `Runnable` tasks appear in the ready queue. | By the callers of `enqueue_runnable`; not asserted |
-| TASK-005 | `Faulted` and `Exited` tasks are never re-enqueued. | `schedule_next` enqueues only on the yield and preemption paths, and refuses to dispatch an ended task (`[sched] BUG: dispatched dead task`) |
-| TASK-006 | Each task owns exactly one `AddressSpace`. | `Task` has one `satp_root_pfn` |
-| SCHED-001 | The same `TaskId` never appears twice in the ready queue. | `ReadyQueue::enqueue` refuses a duplicate **within its bucket**; tests in `fjell-task` |
-| SCHED-005 | The idle task never reaches `Exited`. | `choose_next` panics if no idle task is set; tests in `fjell-task` |
+What must always be true of tasks and the scheduler, and what keeps it true: [Design Rules: Kernel](../design-rules/kernel.md), `TASK` and `SCHED`.

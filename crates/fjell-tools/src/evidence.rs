@@ -297,7 +297,7 @@ fn promote_at(
     let toolchain = observe().ok_or(
         "cannot observe the toolchain (`rustc -vV` failed) — refusing to promote without it",
     )?;
-    // Row 20: say so rather than guess when promoting a run recorded before the field existed.
+    // Say so rather than guess when promoting a run recorded before the field existed.
     let emulator = src.emulator.clone().unwrap_or_else(|| PREDATES.into());
     let dirty = src
         .dirty

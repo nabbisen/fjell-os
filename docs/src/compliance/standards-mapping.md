@@ -1,122 +1,27 @@
-# Fjell OS — Standards Mapping (CRA Annex I / IEC 62443-4-1 / IEC 62443-4-2)
+# Standards Mapping
 
 **Read against the tree at:** 0.57
 
-**Governed by:** [RFC-0.27-003](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-0.27-003-standards-mapping.md)
-**Milestone:** 0.27
-**Re-verified at:** every release cut, per
-[the v0 release cycle](../releasing/v0-release-cycle.md) (R5): Gate 12's `standards-mapping` subcheck re-checks that every cited path
-exists, and the architect re-reads each row against the tree at exit criterion 8. Nothing records that the second happened.
+What Fjell has today, next to what two sets of security requirements ask for: Annex I of the EU Cyber Resilience Act (CRA), and IEC 62443. It is for somebody who considers Fjell as a part of a product.
 
----
+**Fjell does not claim to be compliant with, certified for, or conformant with any of them.** Only a conformity assessment body can say that. The CRA binds manufacturers that place a product on the EU market, and Fjell is not on it
+(RFC-0.27-003).
 
-## What this document is not (D1)
+## How to read the status
 
-This document does not claim, and must not be read as claiming, that Fjell
-OS is **compliant**, **certified**, or **conformant** with the Cyber
-Resilience Act or with IEC 62443. Only a conformity assessment body can
-establish conformity; nothing here is that assessment. This document maps
-Fjell mechanisms and evidence artifacts to external requirements, and states
-honestly, row by row, where a mechanism exists, where it partially exists,
-and where it does not exist at all.
+- **`met`** — the thing exists, and the evidence shows it.
+- **`partial`** — a part exists. The row says what is missing.
+- **`not-met`** — it does not exist, or nothing can be shown for it.
+- **`roadmap`** — it is planned, or it is written down and was never used.
+- **`not-applicable`** — the clause is about something that Fjell does not have. The row says when to look again.
+- **`unassessed`** — nobody on the project has read the text of the requirement, so there is no verdict. This is every row about IEC 62443.
 
-Fjell OS is pre-1.0, single-maintainer, and has never been placed on the EU
-market. The Cyber Resilience Act's obligations bind manufacturers placing
-products on the market; none of them currently bind this project. This
-mapping exists so that a manufacturer evaluating Fjell as a component can see
-what is and is not already true, not to assert a legal status Fjell does not
-have. See [RFC-0.27-003](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-0.27-003-standards-mapping.md)'s
-Motivation section for the full reasoning, including why 11 September 2026 is
-not a deadline that binds this project.
+**`consistency-check standards-mapping` holds that each status is one of these, and that each piece of evidence exists. It cannot tell whether the evidence supports the row.** The architect reads each row again before every release. A `not-met` row does not
+stop a release. Evidence that has disappeared does.
 
-## Sourcing (D2/D3)
+## CRA Annex I, Part I: what the product must be
 
-**CRA (Annex I).** Regulation (EU) 2024/2847 of the European Parliament and
-of the Council of 23 October 2024 (the Cyber Resilience Act), OJ L,
-20.11.2024. Retrieved from the official EUR-Lex PDF
-(`https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ:L_202402847`) on
-**2026-08-31**. Annex I appears at pages 67-68 of 81 in that PDF. The
-verbatim clause text is quoted below each Part's heading, before its table,
-so every row's Requirement cell can carry a short label rather than
-repeating the full clause.
-
-**IEC 62443-4-1 and 62443-4-2.** Both are sold by the IEC and have not been
-purchased for this project. Per D3, **no clause text is transcribed or
-paraphrased from either standard.** The tables below map only to the
-publicly documented *structure* — 62443-4-1's eight named practices, and the
-seven Foundational Requirements (FR1-FR7) that 62443-4-2 organises
-component-level requirements under — by identifier and title. **This half of
-the mapping is structural, not clause-level, and cannot be more precise than
-that until the owner decides to purchase the standards.**
-
-## Status vocabulary (D4)
-
-`met` / `partial` / `not-met` / `not-applicable` / `roadmap` / `unassessed`.
-A row with no cited artifact is `not-met`, never `partial`. A row whose
-evidence is "the architecture makes this true" with nothing to point at is
-`not-met`.
-
-**`unassessed`** — the criterion for this row lives in a source the project
-has not read. The mechanism cell records **candidate evidence only** and
-asserts no verdict. A row may not leave `unassessed` until the criterion
-has actually been read. (Added in review of commit `fb05a1a`, 2026-08-31 —
-see the amendment note in RFC-0.27-003 §D4. Every IEC 62443 row in this
-document is `unassessed`: neither 62443-4-1 nor 62443-4-2 has been
-purchased, so the criterion each row would be checked against has never
-been read, and D3 forbids reading it from any other source. A `met` or
-`partial` verdict against unread text is a guess wearing a status column's
-authority, not a status.)
-
-## §4 — Does a `not-met` row block a release?
-
-**Answer: shape 3 — a release fails only when a row's cited
-evidence path no longer exists (any status), or a row is malformed, or its status is outside the vocabulary.** `not-met` and `roadmap` rows never block;
-they are the expected, honest state of a first draft (D5).
-
-Argued independently, not adopted on the architect's inclination alone
-(handoff §2):
-
-- **Shape 3 costs nothing extra to build.** R3's checks — closed
-  vocabulary, `met`/`partial`/`unassessed` rows cite a path, every cited path exists,
-  no row silently skipped, and an `IEC-` row is `unassessed` — already *are* shape 3. There is no separate
-  design to justify; the subcheck this RFC requires anyway implements it.
-- **Shape 3 targets this project's actual, repeated failure mode.**
-  Every prior instrument defect this project has found (E-013, E-016,
-  E-025, E-026) was a citation or a scan that quietly stopped pointing at
-  what it once did, with nothing noticing. A cited artifact disappearing
-  out from under a `met` row is exactly that failure shape, applied to a
-  document read by outsiders instead of by two people.
-- **Shape 1 (never blocks) is not enough here specifically.** D5 already
-  says the reviewer will read a high `met` count as a defect signal — but
-  that is a human doing the reading, at review time, by hand. A document
-  written for assessors and buyers, per the RFC's own framing, needs at
-  least the mechanical floor that nobody has to remember to look.
-- **Shape 2 (no silent regression, `met` → `not-met` must be recorded) is
-  the more complete answer and is deliberately not built now.** It needs a
-  stored baseline of the mapping's prior state to diff against, and this
-  project's own errata register (E-025 especially) is full of instruments
-  that went stale because nobody answered "who verifies the baseline
-  itself doesn't drift" before building it. Building shape 2 today would
-  relocate this document's own risk into a second document, without a
-  design for keeping *that* one honest. Recorded here as **unscheduled**
-  follow-on work, not implemented.
-
-## What this instrument does and does not verify (R3 disclosure)
-
-The `standards-mapping` subcheck (`tools/fjell-consistency-check/src/standards_mapping.rs`)
-verifies that every status cell is from the closed vocabulary, that every
-`met`/`partial`/`unassessed` row cites at least one path, that every cited path
-exists in the tree, and that an `IEC-` row is `unassessed`. **It does not verify that a cited artifact still says
-what its row claims.** A row can cite a real file that no longer supports
-the sentence next to it, and the gate stays green. This is a weak predicate,
-it is deliberate (checking semantic support mechanically is not buildable),
-and it is why R2 — the human re-opening of every cited artifact — remains
-part of every reconciliation pass, not a one-time step this subcheck
-replaces.
-
----
-
-## Part I — CRA Annex I, Part I: cybersecurity requirements relating to the properties of products with digital elements
+The text is quoted from Regulation (EU) 2024/2847 of 23 October 2024 (OJ L, 20.11.2024, pages 67 and 68 of the official PDF, read on 2026-08-31).
 
 > (1) Products with digital elements shall be designed, developed and
 > produced in such a way that they ensure an appropriate level of
@@ -182,24 +87,24 @@ replaces.
 > transferred to other products or systems, ensure that this is done in a
 > secure manner.
 
-| ID | Requirement | Status | Mechanism | Evidence |
+| ID | Requirement | Status | What Fjell has | Evidence |
 |----|-------------|--------|-----------|----------|
-| CRA-I-1 | (1) Appropriate cybersecurity based on risk | met | RFC-governed threat model, adversary-capability grid, 23 in-scope threats, 22 of them mapped to a defending RFC with stated residual risk (T23 records a threat with no defence) | [threat-model-v1.md](../security/threat-model-v1.md) |
-| CRA-I-2a | (2)(a) No known exploitable vulnerabilities when made available | not-applicable | Point-in-time state claim about a product placed on the market. Fjell OS is pre-1.0 and has never been placed on the market; re-evaluate at first release intended for market placement | — |
-| CRA-I-2b | (2)(b) Secure by default, incl. reset to original state | partial | TOFU trust-anchor provisioning behind an explicit `--allow-tofu-provision` flag (no silent default trust); reset-to-original-state and factory/hardware-anchored provisioning tiers are deferred to v1.1/v2+ | [v1-limitations.md](../releasing/v1-limitations.md); [RFC-v0.17-001](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.17-001-trust-anchor-provisioning.md) |
-| CRA-I-2c | (2)(c) Security updates, incl. automatic/opt-out/notification | not-met | Signing and checking of bundles on the host, and an anti-rollback rule that host tests run and no service on a node does, exist. **A node cannot be updated** (nothing writes a second image: row 42 of [v1.0 Known Limitations](../releasing/v1-limitations.md)), so there is no update to be automatic, opted out of, or notified. The parts exist and the requirement is not met | [RFC-v0.9-004](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.9-004-bundle-builder-and-signed-service-package.md); [RFC-v0.11-003](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.11-003-bundle-signing-pipeline-and-key-material-management.md); [RFC-v0.3-003](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.3-003-anti-rollback-metadata-and-upgraded-local-confirmation-hardening.md) |
-| CRA-I-2d | (2)(d) Protection from unauthorised access, incl. reporting | met | Capability system: every syscall accessing a resource requires a handle with matching kind and rights (`require_cap`); cap-broker evaluates a policy compiled into its image for grants (no operator approves a grant, T2). **Since 0.51 a boot grant names the rights it confers**: all 19 blanket `ALL_NON_META` grants are enumerated, the constant is *a mask, never a grant*, and `capability-topology` fails a tree that grants it or that confers one of the eight rights no kernel code checks — which the blanket had been conferring at every site. `REBOOT` is now on `Reboot` capabilities only (it had been on 18 that were not), and **spawn authority is image-scoped**: `sys_task_spawn` presents `Object(image)`, where it passed no scope at all and so made every `TaskCreate` holder able to spawn any image. **The bound, stated rather than implied:** four `Endpoint` grants carry their kind's seven-right universe and not a per-holder minimum (one serves ~25 images), and the unchecked-right list is **derived** by `capability-topology` (0.52) | [capability-system.md](../architecture/capability-system.md); [threat-model-v1.md](../security/threat-model-v1.md) (T1, T2) |
-| CRA-I-2e | (2)(e) Confidentiality of stored/transmitted data | partial | Signing-key material is encrypted at rest (RFC-v0.16-006). Bulk data-in-transit confidentiality is not production-ready: `fjell-sxt-crypto`, the only crate implementing it, states in its own doc-comment that it must not be used in production (unvetted AES with a documented cache-timing leak) and gates compilation behind an explicit acknowledgement feature; no service links it, and `secure-transportd`'s handshake always fails | [RFC-v0.16-006](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.16-006-key-handling-encryption-patch.md); [fjell-sxt-crypto/src/lib.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-sxt-crypto/src/lib.rs); [v1-limitations.md](../releasing/v1-limitations.md) |
-| CRA-I-2f | (2)(f) Integrity of stored/transmitted data, commands, config | partial | Kernel-attested IPC sender identity (no forgery), and the store's checksums, which `init` checks when it reads the store at boot. **Not covered:** no node checks a bundle signature (T9), `storaged` checks nothing of the store (T15), a checksum finds damage and not a deliberate change, and the audit ring records no corruption event. *Was `met` until 0.57.* | [threat-model-v1.md](../security/threat-model-v1.md) (T9, T15, T16, T17, T21) |
-| CRA-I-2g | (2)(g) Data minimisation | not-applicable | Fjell OS is a kernel/component with no data-collection surface of its own; re-evaluate against a specific deployed service that processes personal data | — |
-| CRA-I-2h | (2)(h) Availability of essential functions incl. after incident, DoS resilience | partial | The fleet partition rules (`fjell-fleet-sync`) exist as host tests and no node runs them (T13); no dedicated in-kernel resource-exhaustion or DoS mitigation instrument was found in this project's mechanism inventory | [threat-model-v1.md](../security/threat-model-v1.md) (T13, T22 — the stream never initiates a blocking IPC to a presentation, so an absent or crashed one cannot stall the node's narration; tiers `semantic-absent`, `semantic-crash`); [RFC-v0.13-002](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.13-002-fleet-split-reconnect-and-reconciliation.md) |
-| CRA-I-2i | (2)(i) Minimise negative impact on other devices'/networks' availability | not-applicable | Fjell's network-facing services (`netd`, `virtio-net`, `secure-transportd`) are smoke-test stubs at v1 with no live network dataplane; nothing exists yet through which Fjell could impact another device's or network's availability | [v1-limitations.md](../releasing/v1-limitations.md) |
-| CRA-I-2j | (2)(j) Limit attack surface incl. external interfaces | met | `syscall-surface` holds the declared and dispatched syscall sets equal — since RFC-0.49-002 as a **rule** (a declared syscall is dispatched or retired) rather than a record of exceptions; `syscall-doc` holds the **published** surface equal to it, so the interface a reader is told about is the interface (added 0.50, after the two published tables were found short by seven and eight syscalls); and the capability system bounds every external interface to an explicit grant | [syscall_surface.rs](https://github.com/nabbisen/fjell-os/blob/main/tools/fjell-consistency-check/src/syscall_surface.rs); [syscall_doc.rs](https://github.com/nabbisen/fjell-os/blob/main/tools/fjell-consistency-check/src/syscall_doc.rs); [capability-system.md](../architecture/capability-system.md) |
-| CRA-I-2k | (2)(k) Reduce incident impact via exploitation mitigation | partial | Services run in user mode, each in its own address space with only the capabilities it was given; the code is Rust, and the unsafe-audit and MMIO-audit release gates enforce a justification comment at every unsafe/MMIO site. **Not covered:** the kernel uses `unsafe` and does not forbid it, and no other mitigation technique (address randomisation, stack protection) is claimed or was assessed. *Was `met` until 0.57.* | [release_rehearsal.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-tools/src/release_rehearsal.rs) (Gates 2-3); [threat-model-v1.md](../security/threat-model-v1.md) (T4, T6) |
-| CRA-I-2l | (2)(l) Security-related recording/monitoring, opt-out | partial | Kernel-managed audit ring records security-relevant events, drained via a capability-gated syscall; there is no user-facing opt-out because there is no end-user surface at the component level — audit is currently an operator/service concern. **Qualified 2026-10-29 (E-102), requalified 2026-10-31 (E-102 closed by RFC-0.41-001 and RFC-0.41-002):** the ring records, the drain syscall works, and `auditd` — the only service that renders the trail — now parks on the ring itself, is woken by the append, drains until empty, and prints a notice when records were dropped. What recorded events reach is still an operator's console on the machine: nothing forwards the trail off it, most capability denials leave no record, and `TaskSwitch` is no longer recorded by default. The status stays `partial` on that basis, not on the boot defect. | [ring.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-kernel/src/audit/ring.rs); [threat-model-v1.md](../security/threat-model-v1.md) (T16) |
-| CRA-I-2m | (2)(m) Secure, permanent removal of data and settings | not-met | No factory-reset or secure-erase user-facing mechanism was found. A narrower and more load-bearing gap is already recorded: even in-memory key erasure (`ZeroizeOnDrop`) is unverified | [v1-non-goals.md](../releasing/v1-non-goals.md) |
+| CRA-I-1 | (1) Cybersecurity that fits the risks | partial | A threat model with 24 in-scope threats. Each names its defence, what of it holds today, and what remains. **Missing:** two threats have no defence at all (T23, T24), and several defences are designed and not built | [Threat model](../security/threat-model-v1.md) |
+| CRA-I-2a | (2)(a) No known exploitable vulnerabilities when placed on the market | not-applicable | Fjell was never placed on the market. Look again at the first release that is meant for it | — |
+| CRA-I-2b | (2)(b) Secure by default, and a way back to the original state | partial | Authority is refused unless a rule allows it. **Missing:** every image contains test programs and test input (row 62), a node trusts no key (row 6), and there is no way to set a node back | [Capability & Lease](../external-design/capability-lease.md); [Known Limitations](../releasing/v1-limitations.md) |
+| CRA-I-2c | (2)(c) Security updates, automatic, with a way to refuse or postpone | not-met | **A node cannot be updated** (row 42). Bundles can be signed and checked on the host, and a rule against older versions exists | [Known Limitations](../releasing/v1-limitations.md); [RFC-v0.9-004](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.9-004-bundle-builder-and-signed-service-package.md); [RFC-v0.11-003](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.11-003-bundle-signing-pipeline-and-key-material-management.md) |
+| CRA-I-2d | (2)(d) Protection from unauthorised access, and a report of attempts | partial | A task reaches a resource only through a capability. The kernel checks its kind, rights, scope and lease on every use. **Missing:** two calls need no capability (row 54), some images hold more than they use (row 58), and **most refusals leave no record** (row 11) | [Capability & Lease](../external-design/capability-lease.md); [Threat model](../security/threat-model-v1.md) (T1, T2, T17); [Known Limitations](../releasing/v1-limitations.md) |
+| CRA-I-2e | (2)(e) Confidentiality of data, stored and sent | partial | Signing keys are encrypted where they are stored, on the host. **Missing:** the store on a node is not encrypted. The cryptography for a channel to the outside is development code that no service uses (row 49) | [RFC-v0.16-006](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.16-006-key-handling-encryption-patch.md); [fjell-sxt-crypto](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-sxt-crypto/src/lib.rs); [Known Limitations](../releasing/v1-limitations.md) |
+| CRA-I-2f | (2)(f) Integrity of data, commands, programs and configuration, and a report of damage | partial | The kernel says who sent a message, and nobody can forge it. A node checks its store when it starts, and prints what it found. **Missing:** no node checks a signature (T9), a checksum finds damage and not tampering (row 50), and no audit record reports damage | [Threat model](../security/threat-model-v1.md) (T9, T15, T17, T21); [Known Limitations](../releasing/v1-limitations.md) |
+| CRA-I-2g | (2)(g) Only the data that is needed | not-applicable | Fjell collects no data of its own. Look again for each service that handles personal data | — |
+| CRA-I-2h | (2)(h) Availability of essential functions, and resistance to denial of service | not-met | **One service that never yields stops the whole node** (T24, row 52), and nothing starts a failed service again (row 56). What exists is smaller: a stuck presentation does not stop the others (T22), and many tables in the kernel have a limit for each owner | [Threat model](../security/threat-model-v1.md) (T22, T24); [Known Limitations](../releasing/v1-limitations.md) |
+| CRA-I-2i | (2)(i) Little harm to other devices and networks | not-applicable | No node can reach a network (row 25). Look again when one can | [Known Limitations](../releasing/v1-limitations.md) |
+| CRA-I-2j | (2)(j) A small attack surface | partial | The system calls that exist are the ones that are declared and published, and a check holds all three equal. A node has no network and no command line. **Missing:** a test program with wide authority, and test input on the serial console, are in every image (row 62) | [syscall_surface.rs](https://github.com/nabbisen/fjell-os/blob/main/tools/fjell-consistency-check/src/syscall_surface.rs); [syscall_doc.rs](https://github.com/nabbisen/fjell-os/blob/main/tools/fjell-consistency-check/src/syscall_doc.rs); [Known Limitations](../releasing/v1-limitations.md) |
+| CRA-I-2k | (2)(k) Techniques that limit what an incident can do | partial | Services run in user mode, each in an address space of its own, with the capabilities that it was given. The code is Rust. Every `unsafe` site carries a reason. **Missing:** a driver can reach all memory through its device (row 53), and no other technique, such as random addresses or stack protection, was built or examined | [release_rehearsal.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-tools/src/release_rehearsal.rs) (gates 2 and 3); [Threat model](../security/threat-model-v1.md) (T4, T5, T6) |
+| CRA-I-2l | (2)(l) Recording what happens inside, with a way to switch it off | partial | The kernel records events that matter for security, and `auditd` prints them. **Missing:** the records are lost at a power cycle and go to no other machine (row 37), and some uses of authority leave none (rows 11, 45). There is no switch, because there is no end user | [ring.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-kernel/src/audit/ring.rs); [Threat model](../security/threat-model-v1.md) (T16); [Known Limitations](../releasing/v1-limitations.md) |
+| CRA-I-2m | (2)(m) Safe and easy removal of all data and settings | not-met | There is no command to erase a node. That a key is erased from the host's memory was never checked (row 5) | [Known Limitations](../releasing/v1-limitations.md); [Non-goals](../releasing/v1-non-goals.md) (N23) |
 
-## Part II — CRA Annex I, Part II: vulnerability handling requirements
+## CRA Annex I, Part II: how vulnerabilities are handled
 
 > Manufacturers of products with digital elements shall:
 >
@@ -248,91 +153,43 @@ replaces.
 > accompanied by advisory messages providing users with the relevant
 > information, including on potential action to be taken.
 
-| ID | Requirement | Status | Mechanism | Evidence |
+| ID | Requirement | Status | What Fjell has | Evidence |
 |----|-------------|--------|-----------|----------|
-| CRA-II-1 | (1) Identify/document vulnerabilities and components, incl. SBOM | not-met | SBOM emission is BIZ-01 and unbuilt. Published vulnerabilities in components **are** now identified mechanically: every tracked `Cargo.lock` is checked against the RustSec database on every CI run, and the report states its surface — the two published crates carry no third-party dependencies, so it covers build and host tooling. That identifies vulnerabilities; it does not document components, which is what an SBOM is | [advisory-process.md](../security/advisory-process.md) (§7) |
-| CRA-II-2 | (2) Address/remediate without delay, security updates separable | roadmap | The advisory process commits to acknowledgement within 7 days, a severity decision within 14 days of the report, and severity-tiered fix targets from 30 days (Critical) to the next regular release (Low) — targets, not guarantees, for a single-maintainer project; no node installs a bundle (row 42), so shipping a security update separately from a functionality update has never been exercised — no vulnerability has been reported against a released version (project is pre-1.0) | [SECURITY.md](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md); [advisory-process.md](../security/advisory-process.md) |
-| CRA-II-3 | (3) Effective and regular tests and reviews of security | met | The release-rehearsal gates, run at every cut; an errata register recording every found defect; a dedicated adversarial review pass against the threat model and non-goals | [release_rehearsal.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-tools/src/release_rehearsal.rs); [adversarial-review-v0.16.md](../security/adversarial-review-v0.16.md); [ERRATA.md](https://github.com/nabbisen/fjell-os/blob/main/rfcs/ERRATA.md) |
-| CRA-II-4 | (4) Share/publicly disclose fixed vulnerabilities | roadmap | A disclosure process and an advisory register exist, the register checked by Gate 12 while empty — no vulnerability has been reported. Neither has been exercised: nothing has been reported and fixed pre-1.0, and no rehearsal has been run (E-051's named survivor) | [SECURITY.md](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md); [advisory-process.md](../security/advisory-process.md); [advisories/](../security/advisories/README.md) |
-| CRA-II-5 | (5) Coordinated vulnerability disclosure policy | met | Private GitHub security-advisory intake as the one channel, an explicit no-public-issue instruction, acknowledgement within 7 days and a severity decision within 14 — stated identically in SECURITY.md and the process, and held equal by a Gate 12 subcheck. *Before 0.32.0 this verdict was stronger than its evidence: the commitment was "a small number of days", and the release checklist published a second address that could not receive mail (E-051)* | [SECURITY.md](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md); [advisory-process.md](../security/advisory-process.md) |
-| CRA-II-6 | (6) Facilitate sharing of vulnerability info, contact address | met | SECURITY.md publishes the reporting channel as the single point of contact. *"Single" has been true only since 0.32.0, when the release checklist's unreachable `security@<domain>` was removed (E-051)* | [SECURITY.md](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md); [advisory-process.md](../security/advisory-process.md) (§1) |
-| CRA-II-7 | (7) Mechanisms to securely distribute updates, automatic where applicable | not-met | Signing and checking of bundles on the host, and an anti-rollback rule that host tests run and no service on a node does, exist. **No node applies an update** (row 42 of [v1.0 Known Limitations](../releasing/v1-limitations.md)): distribution is not built either. The parts exist and the requirement is not met | [RFC-v0.9-004](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.9-004-bundle-builder-and-signed-service-package.md); [v1.0 Known Limitations](../releasing/v1-limitations.md) (row 42) |
-| CRA-II-8 | (8) Disseminate without delay, free of charge, with advisory messages | roadmap | No update has ever been disseminated in response to a security issue (pre-1.0). The advisory record that would accompany one is now documented; the free-of-charge commitment is not | [advisory-process.md](../security/advisory-process.md) (§5) |
+| CRA-II-1 | (1) Know the components and their vulnerabilities, with an SBOM | not-met | **There is no SBOM.** Every `Cargo.lock` is compared with the RustSec database on each push and each week. That finds vulnerabilities, and lists no components. The two published crates and the kernel use no third-party code | [Advisory process](../security/advisory-process.md) (section 7) |
+| CRA-II-2 | (2) Repair without delay, and security updates apart from others | roadmap | The process names a time for each step. They are aims and not promises, because the project has one maintainer. **No vulnerability was ever reported, and a node cannot be updated** (rows 42, 63) | [Advisory process](../security/advisory-process.md); [SECURITY.md](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md); [Known Limitations](../releasing/v1-limitations.md) |
+| CRA-II-3 | (3) Effective and regular tests and reviews of security | partial | Refusals are tested in the emulator, the unsafe code is audited, and some properties are proved: on every push and before every release. **Missing:** one review looked at the design as an attacker would, in version 0.16, and none has since | [release_rehearsal.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-tools/src/release_rehearsal.rs); [adversarial-review-v0.16.md](../security/adversarial-review-v0.16.md); [Errata register](https://github.com/nabbisen/fjell-os/blob/main/rfcs/ERRATA.md) |
+| CRA-II-4 | (4) Publish what was repaired | roadmap | The process and a register for it exist, and a check holds its form. Nothing was ever published in it | [Advisory process](../security/advisory-process.md); [Advisories](../security/advisories/) |
+| CRA-II-5 | (5) A policy for coordinated disclosure | met | One private channel, an answer in 7 days, a decision on severity in 14, and a time after which the reporter may publish. A check holds that both pages say the same | [SECURITY.md](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md); [Advisory process](../security/advisory-process.md) |
+| CRA-II-6 | (6) An address for reports | met | A private advisory on GitHub is the single point of contact | [SECURITY.md](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md); [Advisory process](../security/advisory-process.md) (section 1) |
+| CRA-II-7 | (7) A secure way to distribute updates | not-met | **There is none,** and no node could apply an update (row 42) | [Known Limitations](../releasing/v1-limitations.md); [RFC-v0.9-004](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.9-004-bundle-builder-and-signed-service-package.md) |
+| CRA-II-8 | (8) Security updates without delay and free of charge, with advice | roadmap | The form of the advice is decided. Nothing was ever sent out, and nobody has decided that it is free of charge | [Advisory process](../security/advisory-process.md) (section 5) |
 
----
+## IEC 62443
 
-## IEC 62443-4-1 — structural mapping (secure product development lifecycle practices)
+**There is no verdict in this part.** The standards are sold, and the project has not bought them. So the tables use only what is public, the names of the practices and of the foundational requirements, and list what Fjell has on the same subject. Whether
+that is what the standard asks for is not known.
 
-**Structural only (D3): identifier and title, not clause text.** IEC
-62443-4-1 organises its requirements into eight named practices. **Every row
-below is `unassessed` (D4): the criterion each practice actually requires
-lives in the paywalled text, which has not been read.** The Mechanism
-column names candidate Fjell evidence that *corresponds by topic* to the
-practice's name — it does not assert that Fjell satisfies the practice, and
-must not be read as doing so until the standard is purchased and each
-practice's real requirement is checked against it.
+### IEC 62443-4-1: how a product is developed
 
-| ID | Requirement (practice, public structure only) | Status | Mechanism | Evidence |
+| ID | Practice | Status | What Fjell has on this subject | Evidence |
 |----|------------------------------------------------|--------|-----------|----------|
-| IEC-4-1-SM | Security Management | unassessed | Candidate evidence: an RFC-governed change process and an errata register, as a security-relevant governance structure. Whether this is what SM requires is unknown | [000-rfc-lifecycle-policy.md](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/000-rfc-lifecycle-policy.md); [ERRATA.md](https://github.com/nabbisen/fjell-os/blob/main/rfcs/ERRATA.md) |
-| IEC-4-1-SR | Specification of Security Requirements | unassessed | Candidate evidence: the threat model and the non-goals register, as a security-requirements specification, RFC-governed and versioned. Whether this is what SR requires is unknown | [threat-model-v1.md](../security/threat-model-v1.md); [v1-non-goals.md](../releasing/v1-non-goals.md) |
-| IEC-4-1-SD | Secure by Design | unassessed | Candidate evidence: capability-based authority as the project's stated architectural invariant (I1-I6). Whether this is what SD requires is unknown | [capability-system.md](../architecture/capability-system.md) |
-| IEC-4-1-SI | Secure Implementation | unassessed | Candidate evidence: `forbid(unsafe_code)` except at an audited boundary, enforced by the unsafe-audit and MMIO-audit release gates. Whether this is what SI requires is unknown | [release_rehearsal.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-tools/src/release_rehearsal.rs) (Gates 2-3) |
-| IEC-4-1-SVV | Security Verification and Validation Testing | unassessed | Candidate evidence: the `test-all` tiers, the `release-rehearsal` gates, fail-closed QEMU negative-test categories, and Verus proofs. Whether this is what SVV requires is unknown | [test_all.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-tools/src/test_all.rs); [release_rehearsal.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-tools/src/release_rehearsal.rs) |
-| IEC-4-1-DM | Management of security-related issues (defect management) | unassessed | Candidate evidence: the errata register tracks every known defect with a disposition (OPEN/CLOSED/ACCEPTED); project-internal, not unified with SECURITY.md's advisory intake. Whether this is what DM requires is unknown | [ERRATA.md](https://github.com/nabbisen/fjell-os/blob/main/rfcs/ERRATA.md); [SECURITY.md](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md) |
-| IEC-4-1-SUM | Security Update Management | unassessed | Candidate evidence: host-side bundle signing and an anti-rollback rule that no node runs (row 42); no separate update-management policy document beyond SECURITY.md's pre-1.0 disclaimer. Whether this is what SUM requires is unknown | [RFC-v0.9-004](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.9-004-bundle-builder-and-signed-service-package.md); [SECURITY.md](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md) |
-| IEC-4-1-SG | Security Guidelines | unassessed | Candidate evidence: the threat model's Operator Obligations section and SECURITY.md's pointer to known limitations, as operator-facing security guidance. Whether this is what SG requires is unknown | [threat-model-v1.md](../security/threat-model-v1.md); [SECURITY.md](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md) |
+| IEC-4-1-SM | Security Management | unassessed | Changes are decided in RFCs. Every defect that is found is recorded | [RFC 000](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/000-rfc-lifecycle-policy.md); [Errata register](https://github.com/nabbisen/fjell-os/blob/main/rfcs/ERRATA.md) |
+| IEC-4-1-SR | Specification of Security Requirements | unassessed | The requirements and their status, the threat model, the non-goals | [Requirements](../requirements/requirements-definition.md); [Threat model](../security/threat-model-v1.md); [Non-goals](../releasing/v1-non-goals.md) |
+| IEC-4-1-SD | Secure by Design | unassessed | Eight invariants, and the design rules | [Direction](../identity/v1-direction.md); [Design rules](../design-rules/) |
+| IEC-4-1-SI | Secure Implementation | unassessed | Rust, and a reason at every `unsafe` site and every access to a device, which the build checks | [Unsafe code](../assurance/unsafe-charter.md); [release_rehearsal.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-tools/src/release_rehearsal.rs) (gates 2 and 3) |
+| IEC-4-1-SVV | Security Verification and Validation Testing | unassessed | Tests of refusals in the emulator, property tests, fuzzing, proofs | [test_all.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-tools/src/test_all.rs); [release_rehearsal.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-tools/src/release_rehearsal.rs) |
+| IEC-4-1-DM | Management of security-related issues | unassessed | The errata register, and a separate process for reports from outside | [Errata register](https://github.com/nabbisen/fjell-os/blob/main/rfcs/ERRATA.md); [SECURITY.md](https://github.com/nabbisen/fjell-os/blob/main/.github/SECURITY.md) |
+| IEC-4-1-SUM | Security Update Management | unassessed | Signing on the host. No node can be updated (row 42) | [RFC-v0.9-004](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.9-004-bundle-builder-and-signed-service-package.md); [Known Limitations](../releasing/v1-limitations.md) |
+| IEC-4-1-SG | Security Guidelines | unassessed | What an operator has to do, and the known limitations | [Threat model](../security/threat-model-v1.md); [Known Limitations](../releasing/v1-limitations.md) |
 
-## IEC 62443-4-2 — structural mapping (foundational requirements, component level)
+### IEC 62443-4-2: what a component does
 
-**Structural only (D3): identifier and title, not clause text.** IEC
-62443-4-2 organises component-level technical requirements under the same
-seven Foundational Requirements (FR1-FR7) used across the 62443 series.
-**Every row below is `unassessed` (D4)** for the same reason as the 4-1
-table above: the criterion each FR actually requires is in the paywalled
-text. The Mechanism column names candidate Fjell evidence by topic
-correspondence only.
-
-| ID | Requirement (foundational requirement, public structure only) | Status | Mechanism | Evidence |
+| ID | Foundational requirement | Status | What Fjell has on this subject | Evidence |
 |----|------------------------------------------------------------------|--------|-----------|----------|
-| IEC-4-2-FR1 | FR1 — Identification and Authentication Control | unassessed | Candidate evidence: capability handles as the sole means of identifying authorised access; `require_cap` enforces kind and rights matching. Whether this is what FR1 requires is unknown | [capability-system.md](../architecture/capability-system.md); [threat-model-v1.md](../security/threat-model-v1.md) (T1) |
-| IEC-4-2-FR2 | FR2 — Use Control | unassessed | Candidate evidence: cap-broker evaluates a policy compiled into its image (no operator approves a grant, T2); rights checked on every capability use. Whether this is what FR2 requires is unknown | [threat-model-v1.md](../security/threat-model-v1.md) (T2) |
-| IEC-4-2-FR3 | FR3 — System Integrity | unassessed | Candidate evidence: kernel-only trap frames; host-side bundle signing (no node checks it, T9). Persistent-store integrity is `fjell-store-format`'s, run by `init` (T15). Whether this is what FR3 requires is unknown | [threat-model-v1.md](../security/threat-model-v1.md) (T7, T9, T15) |
-| IEC-4-2-FR4 | FR4 — Data Confidentiality | unassessed | Candidate evidence, same finding as CRA-I-2e: key-at-rest encryption is real; the only bulk-confidentiality crate is explicitly non-production and linked by no service. Whether this is what FR4 requires is unknown | [RFC-v0.16-006](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.16-006-key-handling-encryption-patch.md); [fjell-sxt-crypto/src/lib.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-sxt-crypto/src/lib.rs) |
-| IEC-4-2-FR5 | FR5 — Restricted Data Flow | unassessed | Candidate evidence: capability-gated IPC with no ambient channel; default-on networking for arbitrary services explicitly rejected. Whether this is what FR5 requires is unknown | [capability-system.md](../architecture/capability-system.md); [v1-non-goals.md](../releasing/v1-non-goals.md) (N2) |
-| IEC-4-2-FR6 | FR6 — Timely Response to Events | unassessed | Candidate evidence: the kernel audit ring records security-relevant events, drained via a capability-gated syscall. Whether this is what FR6 requires is unknown, and **E-102** (CLOSED 2026-10-31 by RFC-0.41-001 and RFC-0.41-002) was where an assessment should have started, and its defect is gone: the trail's renderer no longer stops at boot, and a loss is reported where it happened. The timeliness question FR6 actually asks is still unassessed, and now rests on what an operator does with a console on the machine rather than on a renderer that stopped. | [ring.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-kernel/src/audit/ring.rs); [threat-model-v1.md](../security/threat-model-v1.md) (T16) |
-| IEC-4-2-FR7 | FR7 — Resource Availability | unassessed | Candidate evidence, same finding as CRA-I-2h: fleet-partition rules exist as host tests and no node runs them; no verified in-kernel DoS/resource-exhaustion mitigation found. Whether this is what FR7 requires is unknown | [threat-model-v1.md](../security/threat-model-v1.md) (T13) |
-
----
-
-## Findings surfaced while building this mapping
-
-- **`fjell-sxt-crypto` is a documented non-production dependency for the
-  confidentiality rows (CRA-I-2e, IEC-4-2-FR4).** Its own doc-comment states
-  the AES implementation has a data-dependent-indexing cache-timing leak and
-  requires an explicit `crypto-profile-development` feature acknowledgement
-  to compile. This is not new information — RFC-v0.7.3-002 documented it in
-  v0.7.1 — but it had never before been read against an external
-  requirement, and confirms D5's expectation directly: the clause that
-  "sounds like" the strongest `met` candidate on first read is the one that
-  turned out `partial`.
-- **RFC-v0.7.3-002's own specified deliverable docs do not exist.** That RFC
-  (Status: Implemented, v0.7.1) specifies creating
-  `docs/src/security/crypto-profile.md` and
-  `docs/src/security/crypto-roadmap.md`, and lists their existence as its
-  own acceptance criteria. **Neither file exists anywhere in the tree**, which
-  is the same defect shape as E-023 (a release tool RFC marked done while most
-  of its specified behaviour was never built) recurring in a different RFC.
-  *Updated 2026-11-15: **E-028 is CLOSED** (0.44 small item B). What was fixed
-  is the **pointers**, not the absence: the crate's doc-comment and its
-  `compile_error!` used to name both paths — one of them in an error a
-  developer sees on a misconfigured build — and now state that the two
-  documents do not exist and that the notice is the whole of the write-up.
-  **Writing them remains uncommissioned**, so this bullet's clause stands: the
-  deliverables are still missing, and nothing now points a reader at nothing.*
-- **No clause in Annex I resisted the mapping outright.** Every clause
-  produced at least one honest row; none required inventing a Fjell
-  mechanism that does not exist to force a fit. The clauses that came
-  closest to "does not apply" (data minimisation, impact on other
-  devices/networks) are marked `not-applicable` with a stated reason to
-  re-evaluate, rather than silently omitted.
+| IEC-4-2-FR1 | FR1 — Identification and Authentication Control | unassessed | The kernel names the sender of every message. There are no users to identify | [Threat model](../security/threat-model-v1.md) (T17) |
+| IEC-4-2-FR2 | FR2 — Use Control | unassessed | Capabilities with rights, checked on every use. A broker with rules, and refusal as its default | [Capability & Lease](../external-design/capability-lease.md); [Threat model](../security/threat-model-v1.md) (T1, T2) |
+| IEC-4-2-FR3 | FR3 — System Integrity | unassessed | Checksums on the store. No signature is checked on a node | [Threat model](../security/threat-model-v1.md) (T7, T9, T15) |
+| IEC-4-2-FR4 | FR4 — Data Confidentiality | unassessed | Encrypted signing keys on the host. No encryption on a node | [RFC-v0.16-006](https://github.com/nabbisen/fjell-os/blob/main/rfcs/done/RFC-v0.16-006-key-handling-encryption-patch.md); [fjell-sxt-crypto](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-sxt-crypto/src/lib.rs) |
+| IEC-4-2-FR5 | FR5 — Restricted Data Flow | unassessed | A task sends a message only through a capability. No network | [Capability & Lease](../external-design/capability-lease.md); [Non-goals](../releasing/v1-non-goals.md) (N2) |
+| IEC-4-2-FR6 | FR6 — Timely Response to Events | unassessed | An audit trail on the console of the machine | [ring.rs](https://github.com/nabbisen/fjell-os/blob/main/crates/fjell-kernel/src/audit/ring.rs); [Threat model](../security/threat-model-v1.md) (T16) |
+| IEC-4-2-FR7 | FR7 — Resource Availability | unassessed | Limits for each owner in some tables. One service can stop the node | [Threat model](../security/threat-model-v1.md) (T24); [Known Limitations](../releasing/v1-limitations.md) |

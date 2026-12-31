@@ -2,7 +2,7 @@
 
 **Governing RFC:** [RFC-0.28-001](../../done/RFC-0.28-001-readiness-topology.md)
 **Milestone:** 0.28
-**Status:** inherited from the governing RFC (Implemented, 0.28.0)
+**Status:** inherited from the governing RFC (Implemented-with-Errata, 0.28.0)
 **Audience:** implementation model
 
 This handoff directs execution. It does not redefine the RFC. If you find a

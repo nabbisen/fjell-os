@@ -7,10 +7,8 @@
 )]
 #![doc = include_str!("../README.md")]
 
-/// The stable ABI surface, re-exported from [`fjell_abi`].
+/// The interface between the kernel and the programs, re-exported from [`fjell_abi`]: system call numbers, error codes, task and lease
+/// identifiers, and the identifiers of the service images and their endpoints.
 ///
-/// This is the only Fjell crate published so far beyond this one. It carries
-/// the syscall numbers, capability kinds and rights, service image identifiers,
-/// and boot-control types shared between the kernel and every user-space
-/// service.
+/// It is the only Fjell crate that is published beside this one. The kinds and rights of capabilities are not in it.
 pub use fjell_abi as abi;

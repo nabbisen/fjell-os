@@ -87,11 +87,12 @@ pub fn check_in(root: &Path) -> ExitCode {
     match evaluate(&pages, &list, newest) {
         Ok(r) => {
             println!(
-                "{NAME}: PASS — {} pages under docs/src, each with one verdict in {VERDICT_LIST} ({} claim-bearing, each with one `Read against the tree at` stamp; {} records, each saying so on its own page; {} indexes or templates; none of those stamped). \
-                 {} claim-bearing pages were last read before the newest release (milestone {}.{}){}. \
+                "{NAME}: PASS — {} pages under docs/src, each with one verdict in {VERDICT_LIST} ({} claim-bearing, each with one `Read against the tree at` stamp; {} normative, each saying so on its own page; {} records, each saying so on its own page; {} indexes or templates; the last two never stamped). \
+                 {} stamped pages were last read before the newest release (milestone {}.{}){}. \
                  This reads a date: it does NOT judge whether a page is true, and a stamp can sit on a page that is wrong.",
                 r.pages,
                 r.claim_bearing,
+                r.normative,
                 r.records,
                 r.indexes_or_templates,
                 r.read_before_newest,

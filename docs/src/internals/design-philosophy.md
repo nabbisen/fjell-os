@@ -1,67 +1,59 @@
 # Design Philosophy
 
+**Status:** Normative — a principle changes only by a decision of the project owner, never to match the code.
+
 **Read against the tree at:** 0.57
 
-Fjell OS is guided by six principles that apply at every layer of the system.
+Six principles apply at every layer of Fjell OS. Under each one, *Today* says how far the system is. *Row 54* means row 54 of
+[Known Limitations](../releasing/v1-limitations.md).
 
 ## Small core
 
-The kernel does five things: address-space isolation, task management, IPC,
-capability enforcement, and interrupt handling — and the mechanism each of those
-needs (leases, the audit ring, device mapping and DMA, the clock). Nothing else
-belongs inside the trust boundary.  Every kilobyte added to the kernel is a kilobyte
-that must be formally reasoned about.
+The kernel does exactly five things: address-space isolation, task management, IPC, capability enforcement, and interrupt handling. Nothing else
+belongs inside the trust boundary. Every kilobyte added to the kernel is a kilobyte that must be formally reasoned about.
+
+*Today:* it holds, with one addition. The kernel also contains the mechanisms that the five need: leases, the audit ring, device mapping, DMA and
+the clock. The addition is a policy: **which capabilities a service starts with is a table in the kernel** (`task/spawn.rs`). The founding design kept every such
+decision outside the kernel, in the broker. [ADR-0.57-001](../adr/ADR-0.57-001-how-authority-is-given-named-and-ended.md) accepted the table.
 
 ## Explicit boundary
 
-There is almost no ambient authority.  A service cannot read a file, send an IPC
-message, or access a device register unless it holds a capability that
-explicitly grants that right.  The kernel records capability operations in the
-audit ring. Two calls check no capability and reach beyond the caller: any task may
-write a byte to the console, and any task may read the address of the virtio device
-region ([v1.0 direction](../identity/v1-direction.md), invariant I1).
+There is no ambient authority. A service cannot read a file, send an IPC message, or access a device register unless it holds a capability that
+explicitly grants that right. The source and chain of every capability is auditable.
+
+*Today:* two calls need no capability (row 54). The capabilities that a task is created with are not recorded, so their source cannot be
+audited (row 45).
 
 ## No ambient authority
 
-Root does not exist.  Privilege escalation through a SUID binary, a kernel
-module, or an LD_PRELOAD is structurally impossible — there is no privilege
-level to escalate to.  Authority is held as capabilities derived from one
-another, and a holder can pass on no more than it has (`cap_mint` refuses rights
-beyond the source's, with `RightsExceed`); the kernel issues the first ones at boot.
+Root does not exist. Privilege escalation through a SUID binary, a kernel module, or an LD_PRELOAD is structurally impossible: there is no
+privilege level to escalate to. Authority flows only downward through the capability derivation tree.
+
+*Today:* it holds. A task can pass on no more than it has ([rules CAP-005 and CAP-006](../design-rules/authority.md#capabilities)).
 
 ## Readable state
 
-The kernel records its transitions in an append-only audit ring: boot, task
-creation, switch, exit and fault, capability copy, mint, drop, delete, revoke and
-install, IPC send, receive, call, reply and denial, lease revocation, an unknown
-syscall. **Not every kind the format names is recorded**: nothing appends `VmMap`
-or the general `Syscall` kind. `auditd` drains the ring and writes each record as a
-JSON Lines entry to the console; **nothing persists the log**
-([row 37 of the known limitations](../releasing/v1-limitations.md), E-156).
+Every significant kernel transition — VM mapping, task switch, syscall, capability delegation — is recorded in an append-only audit ring. The ring
+can be flushed to JSON Lines and read by any tool without specialist knowledge.
+
+*Today:* the ring records task, capability, lease and message events, and `auditd` prints them as JSON Lines. It does not record a memory mapping,
+an ordinary system call, or several privileged operations (row 45). Nothing is stored (row 37).
 
 ## Semantic interface (ABDD)
 
-Applications emit structured *intent* — a description of what they want the
-user to understand or decide — rather than pixel coordinates.  A Presentation
-Proxy translates that intent into the modality the user needs.  Two proxies
-are built, `fjell-proxy-text` and `fjell-proxy-braille`; speech and a machine-readable
-form are not.  The OS never hard-codes presentation logic in a service.
+Applications emit structured *intent* — a description of what they want the user to understand or decide — rather than pixel coordinates. A
+Presentation Proxy translates that intent into whatever modality the user needs: terminal text, synthesized speech, braille, or machine-readable
+JSON. The OS never hard-codes presentation logic.
+
+*Today:* two proxies exist, for text and for braille cells. There is no speech and no JSON (row 8).
 
 ## Recoverable system
 
-**The design** is that an update is an A/B image swap, that configurations are
-declarative TOML checked before application, and that a failed update falls back
-to the last confirmed slot.
+Updates are atomic A/B image swaps. Configurations are declarative TOML checked before application. A failed update or bad configuration never
+produces an unbootable system; the previous state is always reachable.
 
-**What is built** is the boot-control block that holds the two slots and the rule
-for moving between them (its handling of interrupted writes is proved), and the
-signing and checking of bundles on the host. **What is not built** is the swap:
-nothing on a node writes a second system image or starts the kernel from a slot,
-so no update can be applied and no fallback can happen
-([v1.0 Known Limitations](../releasing/v1-limitations.md), row 42). The previous
-state is not always reachable either: a node whose state store the boot cannot
-read halts rather than start over, and returns to service only on a disk it may
-format ([Operator Recovery Guide](../operations/recovery-guide.md), §3.8).
+*Today:* not built. A node cannot be updated (row 42) and has no configuration (row 48). What exists is the boot-control block that holds the two
+slots, and its proved handling of an interrupted write.
 
 ---
 

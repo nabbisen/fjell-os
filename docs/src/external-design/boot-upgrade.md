@@ -2,108 +2,91 @@
 
 **Read against the tree at:** 0.57
 
-*Subsystem 4 of 9. Anchored to FR-BOOT-001…003, NFR-REL-003 and
-`fjell-bootctl` / `fjell-bootctl-model` / `fjell-upgraded`.*
+**A node boots and cannot be updated.** The record of which system to start is built and works. The parts that would write, verify and start a second
+system are not (row 42 of [Known Limitations](../releasing/v1-limitations.md#row-42)).
 
-## 1. Responsibility
+| | |
+|---|---|
+| Requirements | FR-BOOT-001 to 003, NFR-REL-003, FR-SEC-004 ([how far each is met](../requirements/requirements-status.md)) |
+| Decided in | [ADR-0009](../adr/0009-ab-boot-control-health-confirmation.md), [ADR-0008](../adr/0008-verified-immutable-rootfs.md) |
+| Design rules | [Storage and upgrade](../design-rules/storage.md), [Trust and recovery](../design-rules/trust-and-recovery.md), `HEALTH` in [Services](../design-rules/services.md) |
+| Code | `crates/formats/fjell-upgrade-format`, `crates/services/fjell-bootctl`, `crates/services/fjell-init`, `crates/fjell-bootctl-model` |
 
-This subsystem covers three requirements: the boot chain verifies what it loads
-(FR-BOOT-001), only a defined minimal set of services starts at boot
-(FR-BOOT-002), and OS updates are atomic with rollback (FR-BOOT-003,
-NFR-REL-003).
+## 1. What a boot does
 
-## 2. External surface
+1. The firmware loads one file. It holds the kernel and all the service images.
+2. The kernel sets up memory and traps, and takes the SHA-256 digest of the service images. It puts the digest on a read-only page for `init`.
+3. The kernel starts `init`, which starts the other services one after another, in an order written in its source.
+4. `init` starts the configuration service, the broker, the audit service, `service-manager`, the semantic stream and the presentations. From here a
+   presentation can show how the boot is going.
+5. `init` starts `storaged`, reads the disk, and **judges the store and the boot-control block before anything writes** ([Storage](./storage.md)). A disk that
+   it does not understand stops the boot, and a presentation says so.
+6. `init` hands the boot-control block to `bootctl`, and starts the remaining services.
+7. `service-manager` reports to `bootctl` whether the services it watches are healthy. `bootctl` decides what that means for the slot.
 
-### Boot slot model (as-built, `fjell-bootctl-model`)
+Nothing in this order checks a signature. The digest of step 2 is recorded and shown, and is compared with nothing (row 14). The order is fixed, and the set
+is not minimal: every boot starts every service (row 48).
 
-**This is a model and a boot-control block, not two bootable images.** The slots
-are values in the block: there is one kernel image, and no code starts another (E-178).
-`fjell-bootctl-model` is a state machine that its own tests run; no service links it. The service,
-`fjell-bootctl`, holds the block that `fjell-upgrade-format` defines.
+## 2. Slots
 
-```text
-BootModel {
-  slot_a, slot_b           : SlotState,
-  active                   : Slot,        // currently booted
-  pending                  : Option<Slot>,// staged for next boot
-  last_known_good          : Slot,        // rollback target
-  boot_count_since_confirm : u8,          // boots since the last health confirmation; limit BOOT_COUNT_MAX = 3
-}
-```
+The design has two **slots**, A and B, each for a whole system. One runs, the other can be written. **Today a slot is a record on the disk, and no system
+stands behind it.** There is one kernel file.
 
-`Slot::A.other() == Slot::B`. *Intended:* an upgrade stages a new image into the
-inactive slot, verifies it and marks it pending; the next boot switches `active`, and
-a failed boot rolls back to `last_known_good`.
+| State of a slot | Meaning |
+|---|---|
+| `Empty` | Nothing was ever written |
+| `Bootable` | It can be started |
+| `Candidate` | A new system that has not proved itself yet |
+| `Confirmed` | It reached a healthy boot |
+| `Failed` | Its health check failed, or it used up its tries |
 
-### Initial service set (FR-BOOT-002, as-built; the requirement is **not met**)
+The **boot-control block** holds the state of both slots, the running slot, the last confirmed slot, the candidate, and the tries of each slot (three at
+the start). Each boot of a slot spends a try, and a healthy boot gives all of them back.
 
-The kernel starts `init`. `init` then starts the boot's services one after another, in an order written in
-its source (`crates/services/fjell-init/src/main.rs`): `configd`, `cap-broker`, `auditd`, `service-manager`,
-a sample service, `neg-test`, `semantic-stream`, the presentations (`proxy-braille`, and `proxy-text` unless
-the test machine says it is absent), then the device and storage plane (`devmgr`, the block driver,
-`storaged`), `bootctl`, `upgraded`, `powerd`, `verifyd`, `rootfsd`, `snapshotd`, `syncd`, the network
-services (`driver-virtio-net`, `netd`, `secure-transportd`), `diagnosticsd`, `fleetd`, `measuredd`,
-`attestd`, `recoveryd`, and the console driver. The `svc-*` images that tests use are started by the test
-that uses them. The order is fixed and explicit. **The set is not minimal**: no profile or configuration
-selects a smaller one, and FR-BOOT-002 asks for a boot limited to a defined minimal set.
+| What happens | What the block does |
+|---|---|
+| The health check passes | The running slot is confirmed |
+| It fails, or the tries are used up, and another slot was confirmed before | The running slot is marked `Failed`, and the last confirmed slot is chosen again. `bootctl` restarts the machine, **but only when that decision is on the disk** |
+| It fails on the last confirmed slot itself | Nothing to go back to. It is reported, and the machine is not restarted |
+| Somebody wants to write the running slot | Refused |
 
-### Upgrade transaction (**not built**)
+The state machine is in `fjell-upgrade-format`. A model of it, `fjell-bootctl-model`, checks it with random histories.
 
-*Intended:* the new image is written to the inactive slot, its signature and health
-are verified before the slot is confirmed, and the switch is atomic on reboot.
+## 3. An interrupted write
 
-*As built:* `fjell-upgraded` asks `secure-transportd` for an update index, says
-whether it got one (in the recorded boots it did not), and exits. It runs no
-anti-rollback rule and holds no record: the rule, `check_rollback`, is run by host
-tests and by no service. It writes nothing. This section called the intended behaviour as-built until
-2026-12-28 (**E-178**).
+The block is stored twice. **At any moment at least one copy is whole.** When the block changes, the copy that is *not* the newest is written first, and then the
+other.
 
-## 3. Requirements coverage
+At the next boot:
 
-| Requirement | Design response | As-built evidence |
-|---|---|---|
-| FR-BOOT-001 Verifiable boot | Kernel + initial services + config integrity checked | **Not met.** Built: the kernel measures the service images it starts (the measurement chain). Nothing on a node checks a signature or refuses an image (E-191), and the kernel and the configuration are not measured |
-| FR-BOOT-002 Minimal initial services | Explicit ordered bring-up of the minimal set | **Not met.** Built: an explicit, fixed order in `fjell-init` (§2). The set it brings up is the whole boot, not a minimal one |
-| FR-BOOT-003 Atomic upgrade | A/B slots; stage → verify → switch; rollback | **Not met** (E-178). Built: the boot-control block and its rules (`fjell-bootctl`), and the anti-rollback rule |
-| NFR-REL-003 Update resilience | Power loss / verify failure cannot brick: unconfirmed slot is not booted | **Not met**, there being no update. Built: a boot-control write survives a power cut |
-| FR-SEC-004 Secure failure | Verify failure → do not switch, keep previous slot, audit | **Not met for updates** |
+- the valid copy with the higher generation counts, and A counts when they are equal;
+- a new block is made only when both copies are damaged;
+- a copy that this version does not understand, or that could not be read, is never written over. The node then decides as usual and writes nothing back
+  (row 40).
 
-## 4. Verifiable boot chain (external contract)
+These statements are proved with Verus, for a write that stops or is torn at any point, and a release needs the proof
+([Proof Policy](../assurance/proofs/proof-gate-policy.md)). The proof is about the decision and the order of the writes. The checksum and the layout are
+tested. [Reading a node's image](../operations/reading-a-node-image.md) explains how to see the block of a node.
 
-The decision the boot makes over the two boot-control copies (`decide_bcb`, which
-`select_bcb_sectors` calls) and the write-back that follows are machine-checked in
-Verus (the boot-control target; `cargo xtask verus-count` states its figures and what each counts): a new block only when both copies are
-damaged, the higher generation wins and A the tie, no write over a copy this version
-does not understand or could not read, the generation refused at the top of its
-range, and a write-back stopped or torn at any point leaves a usable copy from any
-state it can leave. **It is release-gated**: a failing proof blocks a release
-(RFC-0.57-006, on the owner's ruling of 2026-12-27). It does not cover the
-checksum or byte layout (property tests do), nor a write that lands after it was
-refused. Nothing on a node verifies the image that boots: the measurement chain
-(`fjell-measuredd`) records the digest of the service images the kernel embeds, and attestation
-(`fjell-attestd`) signs what it read about the boot with a fixed development key. No service reads
-either to decide anything, so neither is evidence that a verification consumes.
+## 4. How an upgrade is meant to work
 
-## 5. As-built scope limits & gaps
+This is the design. **No step of it is built.**
 
-- **A node cannot be updated.** Limitations row 42, Errata **E-178**.
-- **No real-hardware boot.** The validated profile is QEMU `virt`; the
-  VisionFive 2 profile is provisional (requirements limitation item 1, errata
-  E-004).
-- **Secure-boot CA design is out of MVP scope** (requirements §7.3). The host tools
-  sign and check a release archive, a node checks no signature, and there is no
-  certificate authority.
-- **The upgrade path's negative tests are two, and none is about a signature.**
-  `NEG:UPGRADE:ACTIVE_SLOT_WRITE_REJECTED` and `NEG:UPGRADE:HEALTH_FAILURE_NOT_CONFIRMED`
-  are emitted at run time and release-gated (`bootctl` refuses; it does not verify
-  anything). On a boot where `bootctl` holds no usable block the first is not run: the
-  scenario prints `NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE` and the `boot-control-unusable`
-  profile requires that line. The two that rested on `verifyd`'s `VERIFY` were removed in 0.57
-  (E-191): no service verifies a signature, so no tier can show one refused.
+1. The new system is fetched and checked: its signature, its signer, its board, its generation, its age.
+2. It is written to the slot that is not running. It is read back and compared.
+3. That slot becomes the candidate, and the machine restarts into it.
+4. When it is healthy, it is confirmed. When it is not, the last confirmed system is started again.
+5. A failure at any point leaves the running system as it was, and leaves a record.
 
-## 6. Related subsystems
+What exists towards it: signing and checking a bundle on the host, the rule that refuses an older release (`check_rollback`, run by host tests), and
+sections 2 and 3. `upgraded` asks for an update index, says that it got none, and exits.
 
-Nothing in this subsystem depends on [Security & Trust](./security-trust.md): no service verifies a
-signature or reads the trust anchor (E-191). The boot-control decision and its refusals are `fjell-bootctl`'s
-and `fjell-upgrade-format`'s. [Audit & Observability](./audit-observability.md) describes the audit ring;
-no upgrade transaction exists for it to record.
+## 5. Limits today
+
+| Limit | Row |
+|---|---|
+| A node cannot be updated | 42 |
+| Nothing is verified at boot: not the kernel, not the services, not the configuration | 14, 50 |
+| Every boot starts every service | 48 |
+| On a node that cannot write its block, a candidate that hangs is never given up on | 41 |
+| No real hardware has booted this. The VisionFive 2 profile is provisional | 1 |

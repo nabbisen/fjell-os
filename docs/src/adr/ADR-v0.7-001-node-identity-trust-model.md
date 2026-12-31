@@ -5,7 +5,12 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: `NodeIdentity`, its digest, `NodeIdentityPolicy` and its three modes exist in `fjell-identity-format` with host tests; Fleet mode needs a roster, and the roster check is a stub. Never built: a lifecycle service (no `identityd`; `attestd` signs attestation records, not identities), the storing of an identity record, import checks (no snapshot import exists), and the identity in the measurement chain. The policy is a library: `NodeIdentityPolicy::permits` is called by nothing but its tests, so the Note's *live* means *exists and is tested*. Changed since: the Note's list of dependents is wrong, and corrected in place below. Current: [fleet](../architecture/fleet.md).
+> **As built, 0.57**
+>
+> - **Holds:** `NodeIdentity`, its digest, `NodeIdentityPolicy` and its three modes exist in `fjell-identity-format` with host tests; Fleet mode needs a roster, and the roster check is a stub.
+> - **Never built:** a lifecycle service (no `identityd`; `attestd` signs attestation records, not identities), the storing of an identity record, import checks (no snapshot import exists), and the identity in the measurement chain. The policy is a library: `NodeIdentityPolicy::permits` is called by nothing but its tests, so the Note's *live* means *exists and is tested*.
+> - **Changed since:** the Note's list of dependents is wrong, and corrected in place below.
+> - **Current:** [fleet](../architecture/fleet.md).
 
 ## Context
 
@@ -30,8 +35,7 @@ sources: `SameFamily` (same trust_profile_tag), `Fleet` (roster-pinned), or
 > since the day it was written. The trust model this ADR records is
 > unaffected and is live — it is implemented by `fjell-identity-format`
 > (`NodeIdentity`, `NodeIdentityPolicy`, `Decision`, `identity_digest`),
-> which `fjell-fleet-format`, `fjell-summaryd` and `fjell-schema` depend on
-> (`fjell-fleet-sync`, `fjell-summary-format` and `fjell-fleetd` do not). What was deleted is the unbuilt daemon, not
+> which `fjell-fleet-format` and `fjell-schema` depend on. What was deleted is the unbuilt daemon, not
 > the design.
 
 ## Consequences

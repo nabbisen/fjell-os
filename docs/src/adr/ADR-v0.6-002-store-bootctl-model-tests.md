@@ -5,7 +5,12 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: both model crates and their twelve properties exist and run on every host-lib test; `fjell-bootctl-model` is tied to the real `BootControlBlock` by `tests/refines.rs`. Never built: *store recovery changes are validated against `fjell-store-model` first*: nothing depends on the store model, and no test relates it to `recovery.rs`, which has its own tests. Current: [property tests](../assurance/property-tests.md).
+> **As built, 0.57**
+>
+> - **Holds:** both model crates and their twelve properties exist and run on every host-lib test; `fjell-bootctl-model` is tied to the real `BootControlBlock` by `tests/refines.rs`.
+> - **Never built:** *store recovery changes are validated against `fjell-store-model` first*. Nothing compares the store model with `recovery.rs`, which has its own tests.
+> - **Wrong:** the store model uses the records after a damaged one. The design forbids that (STORE-004), and the store that ships does not do it (Errata E-209).
+> - **Current:** [property tests](../assurance/property-tests.md).
 
 ## Context
 

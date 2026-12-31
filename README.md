@@ -9,92 +9,76 @@
 [![Version](https://img.shields.io/badge/version-0.56.0-blue.svg)](CHANGELOG.md)
 [![crates.io](https://img.shields.io/crates/v/fjell-os.svg)](https://crates.io/crates/fjell-os)
 
-> **Every authority is explainable. Every update is verifiable. Every failure is recoverable.**
+**A small operating system for devices that must be able to show what they did, and who allowed it.**
 
----
+The aim: *every authority is explainable, every update is verifiable, every failure is recoverable.*
 
-## Overview
+> **It is not finished, and it runs in the QEMU emulator only.** A node cannot be updated yet, and its records do not survive a power cut.
+> [Known Limitations](docs/src/releasing/v1-limitations.md) lists what does not work.
 
-Fjell OS is a capability-based microkernel for high-assurance edge and fleet nodes.
-Written in Rust 2024 edition — `forbid(unsafe_code)` except at 359 audited,
-classified boundaries (`cargo run -p fjell-unsafe-audit`).
+Current version: **0.56.0**. Version 1.0 is not in view (decided 2026-07-30). [`ROADMAP.md`](ROADMAP.md) says what comes next.
 
-Current version: **0.56.0**.
+## What it is
 
-**v1.0 is explicitly not in view** (owner decision, 2026-07-30); v0 development
-continues, and functional advancement precedes any v1.0 consideration. The
-`docs/src/releasing/v1-*` documents below are the standing scope statement for that
-eventual work, not a claim that it is imminent.
+Fjell OS is a capability-based microkernel, written in Rust for RISC-V. The kernel does little: it keeps programs apart, carries their messages, and
+checks that each has the authority for what it asks. Storage, drivers, policy and presentation are ordinary programs outside it.
 
----
+It is made for operators who have to answer three questions about a node. **The answers are the goal. None is complete today:**
 
-## Why / When
+| Question | The idea | Today |
+|---|---|---|
+| **What is running?** | Everything is measured before it starts, and a signed record says what was measured | The kernel measures the programs that it starts. Nothing measures the kernel. The key that signs is a development key, which is public |
+| **Who allowed it?** | A program can do only what its capabilities allow. There is no root user and no default network. Authority can be taken back at once, and every change of it leaves a record | The kernel holds this, except for two calls. The records go to the console, and are gone when the power is |
+| **How do I get it back?** | An update verifies, or does not happen. A system that fails goes back to the last good one | A node cannot be updated. It does refuse to overwrite a damaged store, and it survives a power cut while it writes its boot state |
 
-Fjell is for operators who need to answer three questions about every node in their fleet:
+**How a person meets the system is not decided by the system.** A program says what its state *means*, and a separate program presents it. Inclusion is a main goal beside assurance: a screen, speech and braille are different
+presentations of one core. Today there are two, text and braille, both on a serial console, and nobody can answer a node through either.
+[What a person cannot do yet](docs/src/releasing/v1-limitations.md#accessibility-and-inclusion--what-does-not-exist-yet) is written down.
 
-- **What is running?** — The kernel measures the service images it starts. Its own image is not measured, and the node verifies no signature over either.
-- **Who authorised it?** — Authority is held as capabilities the kernel checks, and what is granted and revoked is recorded. The record is on the console for one boot, and does not survive a power cycle.
-- **How do I recover?** — The boot refuses a damaged store rather than overwrite it, and survives an interrupted boot-control write. A node cannot be updated yet, and the [recovery guide](docs/src/operations/recovery-guide.md) holds only what an operator can do today.
+## Who it is for
 
-Primary archetypes: industrial gateway (A1), sensor/edge fleet node (A2), regulated field device (A3), and an operator-attended node with an assistive presentation (A4).
+Industrial gateways, sensor and edge fleets, regulated field devices, and any of these beside a person who does not use a screen.
 
-Not for: general-purpose servers, desktop environments, POSIX-compatible workloads.
-See [v1.0 Non-Goals](docs/src/releasing/v1-non-goals.md).
+It is **not** for general-purpose servers, desktops, or programs written for POSIX. [Non-Goals](docs/src/releasing/v1-non-goals.md) gives the reasons.
 
-Inclusion is a primary goal, stated as a goal and a mechanism (presentation is a proxy's job, not the OS core's), **not as a delivery**: one text presentation exists, and [what does not exist yet](docs/src/releasing/v1-limitations.md) is written down.
-
----
-
-## Quick Start
+## Quick start
 
 ```bash
-# Build
+# Build the kernel and every service
 cargo xtask build
 
-# QEMU smoke test
+# Boot it in QEMU, and check that it comes up
 cargo xtask qemu-test m8
-# → TEST:M8:PASS
-
-# Trust Report
-cargo xtask trust-report --dry-run
+# → [xtask] profile `smoke-m8` PASS (1 marker(s) matched) ✓
 ```
 
----
+This needs Rust from `rustup`, LLVM and QEMU. [Quick Start](docs/src/tutorials/quick-start.md) shows how to install them, and what to do when a step fails.
 
-## Design Notes
+## Documentation
 
-| Property | Implementation |
-|----------|----------------|
-| Authority model | Capability handles — no ambient authority, no `root` |
-| Update integrity | Signed bundles, content-addressed, anti-rollback (RFC v0.3) |
-| Trust spine | Ed25519 (RFC 8032), key rotation, replay cache (v0.11) |
-| Attestation | `AttestationRecordV2` — hash chain, signed, nonce-protected |
-| Fleet partition | Reconcile manifests, coordinator-required promotion (v0.13) |
-| Unsafe discipline | 359 classified sites, zero missing SAFETY comments, all with a valid category tag |
-| MMIO discipline | 43 sites, all classified and annotated |
+**Read the book: <https://nabbisen.github.io/fjell-os/>.** Its first page leads you by what you want to do. The same pages are in [`docs/src/`](docs/src/README.md).
 
----
+| You want to | Read |
+|---|---|
+| Write a service | [Writing a Service](docs/src/sdk/writing-a-service.md) |
+| Understand the design | [Architecture Overview](docs/src/architecture/overview.md) |
+| Know what it promises, and what holds today | [Requirements](docs/src/requirements/requirements-definition.md), and [how far they are met](docs/src/requirements/requirements-status.md) |
+| Judge its security | [Threat Model](docs/src/security/threat-model-v1.md) — 24 in-scope threats |
+| Know why something is as it is | [Decisions](docs/src/adr/README.md) — 44 architecture decision records (34 current, 10 superseded); [RFCs](rfcs/README.md) — 265 files in `done/` |
+| See how near 1.0 is | [Readiness for 1.0](docs/src/releasing/v1-readiness.md) — 38 DONE, 1 IN PROGRESS, 19 DEFERRED, 0 OPEN |
+| Contribute, or report a vulnerability | [Contributing](.github/CONTRIBUTING.md), [Security Policy](.github/SECURITY.md) |
 
-## More Detail
+## How it is checked
 
-**The book is published at <https://nabbisen.github.io/fjell-os/>** — every
-page, including all 44 architecture decision records (34 current and 10
-superseded). The links below point
-into the repository; the site renders the same pages.
-
-- [Full documentation](docs/src/SUMMARY.md)
-- [v1.0 Identity and Direction](docs/src/identity/v1-direction.md)
-- [v1.0 Readiness Matrix](docs/src/releasing/v1-readiness.md) — 52 DONE, 2 IN PROGRESS, 7 DEFERRED, 0 OPEN
-- [v1.0 Non-Goals](docs/src/releasing/v1-non-goals.md) — 23 explicitly scoped items
-- [Threat Model](docs/src/security/threat-model-v1.md) — 23 in-scope threats
-- [Trust Report](releases/trust-report.txt)
-- [RFC Process](rfcs/README.md) — 265 files in `done/`
-- [Deployment: StarFive VisionFive 2](docs/src/deployment/starfive-visionfive2.md)
-- [Performance Baseline](docs/src/perf/baseline.md)
-- [MMIO Audit, as made at v0.12](docs/src/assurance/mmio-audit-v0.12.md) (a record; `test-all` runs the current one)
-
----
+| | |
+|---|---|
+| Unsafe discipline | 359 classified sites in all crates. Each has a category and a written reason (`cargo run -p fjell-unsafe-audit` checks that) |
+| MMIO discipline | 43 sites. Each access to a device is classified and explained |
+| Outside code | None on a node. Only the tools on the host use crates from outside this repository |
+| Proofs | The main rules for capabilities and leases, and the choice that the boot makes, are proved with Verus. [Proof Policy](docs/src/assurance/proofs/proof-gate-policy.md) says which proofs a release needs |
+| Tests | Every push boots the system in QEMU many times, also with damaged disks and power cuts. [Tests in the Emulator](docs/src/internals/qemu-tests.md) |
+| Mistakes | Every known difference between what a document says and what was built is in [the errata register](rfcs/ERRATA.md) |
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).  
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

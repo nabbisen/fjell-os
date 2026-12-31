@@ -5,7 +5,11 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: the two profile formats are content-addressed, `KeyPurpose::BoardProfile` exists, and `devmgr` compares `board.platform_ref` with the platform digest. Never built: signed profiles (the formats carry no signature), the measurement of either profile into the chain (nothing appends the kinds), a board added without a kernel change (`devmgr` builds `qemu_virt_default` in code, and the kernel holds the MMIO table per image), and substitution detection (the digests are computed from the constant, so the comparison cannot fail). Current: [v1 limitations](../releasing/v1-limitations.md) (row 48), [services](../external-design/services.md).
+> **As built, 0.57**
+>
+> - **Holds:** the two profile formats are content-addressed, `KeyPurpose::BoardProfile` exists, and the rule that a board names its platform by digest is held by the host tests of `fjell-platform-format`.
+> - **Never built:** signed profiles (the formats carry no signature), the measurement of either profile into the chain (nothing appends the kinds), a board added without a kernel change (`devmgr` builds `qemu_virt_default` in code, and the kernel holds the MMIO table per image), and substitution detection (`devmgr` lists the profile that is built into it, and compares nothing).
+> - **Current:** [Known Limitations](../releasing/v1-limitations.md#row-48) (row 48), [services](../external-design/services.md).
 
 ## Context
 

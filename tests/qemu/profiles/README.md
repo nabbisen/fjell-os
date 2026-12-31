@@ -1,46 +1,32 @@
-# QEMU Negative-Test Profiles
+# QEMU test profiles
 
-This directory holds one TOML profile per negative-test category
-recognised by `cargo xtask qemu-negative <category>`.
+One TOML file for each test that `cargo xtask qemu-negative <name>` can run. This directory is the list: `cargo xtask test-all` and CI both read it.
+How a run is judged is explained in [Tests in the Emulator](https://nabbisen.github.io/fjell-os/internals/qemu-tests.html).
 
-## Status (v0.1.1)
+Begin a new profile with a comment that says what it stages, what it expects, why each expected line is there, and what the test does *not* show.
 
-v0.1.1 only registers the *infrastructure*: every profile here has an
-empty `expected_markers` list, which `qemu_run::run_profile` treats as
-a placeholder PASS (RFC 025 §"chicken-and-egg" exemption). Real cases
-land per-RFC:
+## Fields
 
-- v0.1.2 (RFC 026) adds the first wave of test bodies and turns each
-  placeholder profile into a real one.
-- Each v0.2 RFC (031–041) adds its own `NEG:*` markers to the
-  appropriate category file.
+`Profile` in `crates/fjell-tools/src/qemu_run.rs` defines them, with the reason for each. The loader refuses a profile that contradicts itself.
 
-## Schema
+| Field | Meaning | Default |
+|---|---|---|
+| `name` | The name of the test. Required | |
+| `timeout_secs` | When QEMU is stopped | 60 |
+| `expected_markers` | Lines that must appear, anywhere and in any order | none |
+| `staged_disk` | The state of the disk at power-on: the name of a case in `crates/fjell-tools/src/staged_disk.rs`. The disk is always new, and blank without this | blank |
+| `extra_args`, `pre_blk_args` | More arguments for QEMU, after or before the disk is attached | none |
+| `inject_after_marker`, `inject_bytes` | What is typed at the console, and after which line | none |
+| `once_markers` | Lines that must appear exactly once | none |
+| `expect_order` | Lines that must appear in this order | none |
+| `expect_last` | What the last line of a kind must contain | none |
+| `expect_absent` | Text that must not appear | none |
+| `expect_shutdown` | How the machine must end: `guest-reset` or `guest-shutdown` | by the time limit |
+| `expect_boots`, `boot_banner`, `per_boot_markers` | How often the machine must boot, and the lines that each boot must print once | one boot |
+| `release_gated`, `not_gated_reason` | `false`, with a reason, if a failure must not block a release | `true` |
+| `kernel`, `disk` | Another kernel or disk image | the built ones |
 
-```toml
-name             = "capability"             # required
-kernel           = "target/.../fjell-kernel" # optional, default = built kernel
-disk             = "fjell-disk.img"         # optional; recreated blank on every run
-staged_disk      = "uncommitted-tail"       # optional: a case in fjell-tools/src/staged_disk.rs, written into
-                                            # the blank disk and read back before QEMU starts (RFC-0.54-001)
-timeout_secs     = 60                       # optional, default 60
-expected_markers = [                        # optional, default []
-    "NEG:CAP:MISSING_RIGHT:PASS",
-    "NEG:CAP:WRONG_KIND:PASS",
-]
-extra_args       = []                       # optional, passed to QEMU
-```
+The structure has more, for one or two tests each. They compare values: a digest with the one that the host computes, two lines with each other, or a
+count with the count before.
 
-An empty `expected_markers` list means the profile is a placeholder
-and the runner asserts only that QEMU starts.
-
-## Artefacts
-
-Each run writes to `tests/qemu/artifacts/<profile-name>/`:
-
-- `serial.log` — combined stdout/stderr from QEMU
-- `qemu-command.txt` — the exact argv that was run
-- `expected-markers.txt` — the markers asserted (one per line)
-- `result-summary.txt` — `PASS` or `FAIL`
-
-CI uploads this directory verbatim as a job artifact.
+A profile without expected lines passes as soon as QEMU starts. It exists for a test that is not written yet, and there is none today.

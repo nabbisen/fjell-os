@@ -4,7 +4,7 @@
 
 ## Is Fjell a POSIX OS?
 
-No. Fjell does not implement `read(2)`, `write(2)`, `fork(2)`, or file descriptors. Authority is granted via capability handles, not ambient descriptors. See [Non-Goals](./intro/non-goals.md).
+No. Fjell does not implement `read(2)`, `write(2)`, `fork(2)`, or file descriptors. Authority is granted via capability handles, not ambient descriptors. See [Non-Goals](./releasing/v1-non-goals.md).
 
 ## Can I run Linux software on Fjell?
 
@@ -20,18 +20,13 @@ RISC-V RV64GC, validated only on QEMU `virt`. The VisionFive 2 profile is provis
 
 ## Why RISC-V and not x86-64?
 
-RISC-V has a clean privilege architecture with no legacy baggage. The M/S/U mode split, `satp`/Sv39, and CLINT are straightforward to reason about. See [ADR-0001](./adr/0001-minimal-microkernel.md).
+RISC-V has a clean privilege architecture with no legacy baggage. The M/S/U mode split, `satp`/Sv39, and CLINT are straightforward to reason about. The reasons were first written down in [the decision on the target architecture](./adr/superseded/0001-target-architecture.md).
 
 ## Does Fjell run on real hardware?
 
-**No — it has never been booted on physical hardware.** The validated profile is
-QEMU `virt`; the StarFive VisionFive 2 profile is **provisional and unvalidated on
-silicon**. This answer carries no version number on purpose: it read *"Not in
-v0.20"* for thirty-one milestones after v0.20, and a reader could not tell whether
-it still held. The current state is **row 1** of
-[v1.0 limitations](./releasing/v1-limitations.md), which a release gate checks
-against the errata register at every cut — so that row, not this paragraph, is the
-thing that cannot go stale quietly.
+**No. It has never been booted on physical hardware.** The validated profile is
+QEMU `virt`. The StarFive VisionFive 2 profile is **provisional**: no board has
+booted it ([Known Limitations](./releasing/v1-limitations.md), row 1).
 
 ## Why no kernel heap?
 

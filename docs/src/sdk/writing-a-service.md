@@ -47,6 +47,10 @@ Rules learned from real page-fault debugging and from the IPC ABI:
   label, no words, no sender. It has said so on the console, once, with the
   error, and yielded; answer nobody and ask again. A client waiting for one
   answer uses `fjell_sdk::service::answer`, where `None` means there was no answer.
+- **Answer every call before you receive again.** The kernel keeps one unanswered
+  call for each service. If the next call comes first, the earlier caller waits
+  for ever, and nothing reports it. Answer a request that you do not know with
+  `REFUSED`.
 - **A message carries what was sent and nothing else.** A label is a `u16` and
   a *name*: `sys_ipc_reply(label)`, `sys_ipc_send(ep, label)`, `sys_ipc_call(ep, label)`
   and the rest take and return one, and add the word count themselves. A value
@@ -61,7 +65,7 @@ Rules learned from real page-fault debugging and from the IPC ABI:
 ## 3. Register the service with the kernel and with `init`
 
 A new service with a private endpoint is named in these places. `fleetd` is an
-example of the first six:
+example of the first seven:
 
 1. `crates/fjell-abi/src/service.rs` — an `ImageId` constant
    (`FLEETD: ImageId = ImageId(0x22)`) and, for an endpoint, an `*_EP_OBJECT`
@@ -78,7 +82,9 @@ example of the first six:
 5. `crates/fjell-tools/src/qemu.rs` — the `SERVICES` list that
    `cargo xtask build-services` builds.
 6. `crates/services/fjell-init/src/main.rs` — `ctx.spawn(ImageId::MYSVC, "...")`.
-7. Only if `init` must wait for it: `relay_tag_for` in
+7. `docs/src/external-design/services.md` — a row in the table that names every
+   program. The `service-table` check fails without it.
+8. Only if `init` must wait for it: `relay_tag_for` in
    `crates/services/fjell-service-manager/src/main.rs`. `service-manager` hears
    every service's readiness and passes on to `init` only those named there
    (`storaged`, `measuredd`, `attestd` and `recoveryd` today). A wait in `init` for

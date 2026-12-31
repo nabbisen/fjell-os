@@ -36,9 +36,8 @@ by a tag that nothing reads, a revoked lease whose epoch can come round again, a
 - A lease slot is lost after it has been used again 65,535 times, the top of its generation. That is preferred to an old capability
   becoming valid again.
 - A board with other devices needs a change to the kernel's table until the table comes from a board profile. No board other than
-  QEMU `virt` is supported today ([v1.0 Known Limitations](../releasing/v1-limitations.md), row 1).
+  QEMU `virt` is supported today ([Known Limitations](../releasing/v1-limitations.md), row 1).
 
 ## Current pages
 
-[Capability system](../architecture/capability-system.md), [leases](../architecture/leases.md), [IPC](../external-design/ipc.md),
-[kernel](../external-design/kernel.md).
+[Capability & Lease](../external-design/capability-lease.md), [IPC](../external-design/ipc.md), [Kernel](../external-design/kernel.md).

@@ -44,22 +44,23 @@ implied commitment is worse than a small explicit one.
 
 The authoritative boundary is
 [`docs/src/security/threat-model-v1.md`](../docs/src/security/threat-model-v1.md),
-which enumerates 20 in-scope threats (T1–T20) with the mechanism defending
-each. Reports against any of them are in scope. In summary, that means:
+which says for each threat what defends against it, **and whether that holds
+today**. Reports against any of them are in scope. In summary, that means:
 
-- **Capability-model defeats** — acquiring authority never delegated, bypassing
-  cap-broker policy, replaying expired lease authority, escalating a service's
-  initial authority (T1, T2, T3, T18).
-- **Isolation defeats** — MMIO ownership confusion, DMA-based memory aliasing,
-  trap-frame corruption, IPC sender forgery (T4, T5, T7, T17).
-- **Update and trust-chain defeats** — rollback to a superseded image, bundle
-  tampering, signature forgery, signing-key compromise, attestation replay,
-  stale trust anchors (T8–T12, T14).
-- **Evidence defeats** — audit-ring gaps, persistent-store corruption, and
-  substituting a build that a reproducibility check would not catch (T15, T16,
-  T20).
-- **Unsafe-code regressions** — any `unsafe` block reachable in a way its
-  `SAFETY` comment does not justify (T6).
+- **Authority** — getting a capability that nobody gave, getting past the rules
+  of `cap-broker`, using a capability whose lease was revoked, sending a message
+  under another sender's name.
+- **Isolation** — reaching a device or memory of another program, corrupting a
+  trap frame, or an `unsafe` block that can be reached in a way its `SAFETY`
+  comment does not justify.
+- **Updates and keys** — going back to a replaced release, a changed bundle that
+  still verifies, a forged signature, a build that the reproducibility check
+  should have caught.
+- **Evidence** — an event that leaves no record where the documentation says that
+  it does, a gap in the audit log that nothing reports, a damaged store that is
+  taken as good.
+- **What a person is told** — a line, a screen or a presentation that says
+  something false about the state of a node.
 
 ## Out of scope
 
@@ -79,9 +80,10 @@ Also out of scope:
   scope and **is** in scope.
 - Best-practice nits on otherwise-safe code (please file a normal issue or PR).
 - Vulnerabilities in upstream Rust crates — report those upstream, though we
-  appreciate a heads-up. Fjell's direct external dependency surface is seven
-  crates; the kernel and both published crates have none. Published advisories
-  against every crate in `Cargo.lock` are checked mechanically in CI.
+  appreciate a heads-up. Nothing that runs on a node uses a crate from outside
+  this repository, and neither do the two published crates. Only the tools on the
+  host do. Published advisories against every crate in `Cargo.lock` are checked
+  in CI.
 
 ## Known limitations
 

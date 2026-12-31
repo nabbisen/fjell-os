@@ -18,7 +18,7 @@ pub const POLICY_PATH: &str = "rfcs/done/000-rfc-lifecycle-policy.md";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct State {
     pub name: String,
-    /// `proposed`, `accepted` or `done`.
+    /// One of [`FOLDERS`].
     pub folder: String,
 }
 
@@ -28,12 +28,14 @@ pub struct Vocabulary {
     pub states: Vec<State>,
 }
 
-const FOLDERS: &[&str] = &["proposed", "accepted", "done"];
+/// The folders under `rfcs/` that hold RFCs. **The one list:** `rfc-status-folder` and `rfc-policy` read the same folders, so an RFC cannot
+/// be in one that a check does not look at. `archive/` was missing until 2026-12-31, and two superseded RFCs in it were judged by nothing.
+pub const FOLDERS: [&str; 4] = ["proposed", "accepted", "done", "archive"];
 
 /// Parse the `## Lifecycle states` table out of RFC 000's text.
 ///
 /// Fails -- never returns an empty vocabulary -- when the section, the table, either required column, or any
-/// row is missing or malformed, when a name repeats, or when a folder is not one of the three the layout has:
+/// row is missing or malformed, when a name repeats, or when a folder is not one of the four the layout has:
 /// a check that reads "no states" as "nothing to check" would pass on a policy with its table deleted.
 pub fn parse_policy(src: &str) -> Result<Vocabulary, String> {
     let mut in_section = false;
@@ -114,7 +116,7 @@ pub fn parse_policy(src: &str) -> Result<Vocabulary, String> {
 }
 
 impl Vocabulary {
-    /// State names an RFC may carry in `folder` (`proposed`, `accepted`, `done`).
+    /// State names an RFC may carry in `folder` (one of [`FOLDERS`]).
     pub fn names_in(&self, folder: &str) -> Vec<&str> {
         self.states
             .iter()
@@ -391,7 +393,7 @@ mod tests {
     fn malformed_tables_are_refused() {
         let dup = FIXTURE.replace("**Accepted**", "**Proposed**");
         assert!(parse_policy(&dup).unwrap_err().contains("defined twice"));
-        let bad_folder = FIXTURE.replace("`accepted/`", "`archive/`");
+        let bad_folder = FIXTURE.replace("`accepted/`", "`limbo/`");
         assert!(parse_policy(&bad_folder).unwrap_err().contains("folder"));
         let bad_header = FIXTURE.replace("| State | Folder |", "| State | Where |");
         assert!(parse_policy(&bad_header).is_err());

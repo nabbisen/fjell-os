@@ -3,17 +3,23 @@
 //! The population is the tree's: every `.md` under `docs/src`. The classification is a recorded judgement, one row per page in the
 //! verdict list ([`VERDICT_LIST`]); this module names **no page** of the population. What it holds, each failure with its own message:
 //!
-//! * a page has no row; a row has no page; a page has two rows; a verdict is none of the three words; a line of the list's table is not a row;
+//! * a page has no row; a row has no page; a page has two rows; a verdict is none of the four words; a line of the list's table is not a row;
 //! * the list cannot be found, or yields no row;
 //! * a **claim-bearing** page has no `**Read against the tree at:** <milestone>` line, has two, has one that is not `MAJOR.MINOR`
 //!   (a patch number is refused), or has one **later than the milestone that follows the newest release** (Amendment 2 A3: a mistyped later
 //!   stamp would never be counted as old);
-//! * a page that is **not** claim-bearing carries a stamp;
+//! * a **normative** page does not say on its own face that it is one (a `**Status:**` line near the top with the word `Normative`), or has a
+//!   stamp that is not a good one (Amendment 9);
+//! * a page that is a record, or an index or template, carries a stamp;
 //! * a page verdicted **`record`** does not say on its own face that it is one: a `**Status:**` line near the top, under the rule
 //!   `historical-status-lines` applies to two directories -- **one function** ([`crate::status_line::historical`]) for both (Amendment 2 A2).
 //!
-//! **Three verdicts** (Amendment 2 A1): `claim-bearing`, `record`, `index or template`. A page is therefore either read against the tree, or
-//! tells its reader that it was not, or states nothing.
+//! **Four verdicts** (Amendment 2 A1, Amendment 9): `claim-bearing`, `normative`, `record`, `index or template`. A page is therefore read
+//! against the tree, or the tree is read against it, or it tells its reader that it is only a record, or it states nothing.
+//!
+//! **Why `normative` exists.** Until Amendment 9 a page of requirements had to be called claim-bearing, and a claim-bearing page that differs
+//! from the tree is corrected to match it. So a requirement was rewritten to say what the code does (E-199). A normative page carries no
+//! stamp unless it also says how far its rules hold today; then the stamp is for that part, and is judged like any other.
 //!
 //! **What it does not do, and its PASS line says so:** it reads a date. A stamp can be present on a page that is wrong; no instrument
 //! reads whether a page is true (`doc_counts`' scope note gives the reason). What the stamp closes is the *unknown* -- the difference
@@ -25,7 +31,7 @@
 //! the check cannot be green honestly, and a stamp written to make it green would be the failure it exists to expose. It is runnable by
 //! name (`consistency-check page-stamps`), and its tests run with the crate's.
 
-use crate::status_line::{Fault, HISTORICAL_WORDS, STATUS_WITHIN_LINES};
+use crate::status_line::{Fault, HISTORICAL_WORDS, NORMATIVE_WORDS, STATUS_WITHIN_LINES};
 use std::collections::BTreeMap;
 
 /// The page that holds the verdicts: the one place this module names. The path is the list's, not a page of the population being judged.
@@ -35,6 +41,7 @@ pub const VERDICT_LIST: &str = "docs/src/assurance/page-verdicts.md";
 pub const STAMP_PREFIX: &str = "**Read against the tree at:**";
 
 pub const CLAIM_BEARING: &str = "claim-bearing";
+pub const NORMATIVE: &str = "normative";
 pub const RECORD: &str = "record";
 pub const INDEX_OR_TEMPLATE: &str = "index or template";
 
@@ -42,9 +49,10 @@ pub const INDEX_OR_TEMPLATE: &str = "index or template";
 pub struct Report {
     pub pages: usize,
     pub claim_bearing: usize,
+    pub normative: usize,
     pub records: usize,
     pub indexes_or_templates: usize,
-    /// Claim-bearing pages whose stamp is older than the newest release's milestone.
+    /// Stamped pages (claim-bearing, or normative with a stamp) whose stamp is older than the newest release's milestone.
     pub read_before_newest: usize,
     /// The oldest stamp: `(page, stamp)`.
     pub oldest: Option<(String, String)>,
@@ -138,6 +146,33 @@ fn parse_rows(list: &str) -> (Vec<Row>, Vec<String>) {
     (rows, problems)
 }
 
+/// What the stamps of one page say, or what is wrong with them. `Ok(None)` is a page with no stamp, which is right for a normative page that
+/// states no status and wrong for a claim-bearing one: the caller decides.
+fn judge_stamp(
+    path: &str,
+    stamps: &[String],
+    newest_release: (u64, u64),
+) -> Result<Option<(u64, u64)>, String> {
+    let due = (newest_release.0, newest_release.1 + 1);
+    match stamps {
+        [] => Ok(None),
+        [one] => match milestone_of(one) {
+            None => Err(format!(
+                "{path}: its `{STAMP_PREFIX}` value `{one}` is not a milestone: exactly MAJOR.MINOR, no patch number"
+            )),
+            Some(k) if k > due => Err(format!(
+                "{path}: its `{STAMP_PREFIX}` value `{one}` is later than {}.{}, the milestone after the newest release ({}.{}): a stamp cannot name a milestone that is not due",
+                due.0, due.1, newest_release.0, newest_release.1
+            )),
+            Some(k) => Ok(Some(k)),
+        },
+        many => Err(format!(
+            "{path} carries {} `{STAMP_PREFIX}` lines; it has exactly one",
+            many.len()
+        )),
+    }
+}
+
 /// Judge `pages` (`(path under docs/src, text)`) against `list` (the verdict list's text). `newest_release` is the `(major, minor)` of the
 /// newest release record: it bounds a stamp from above (the milestone after it) and counts the pages read before it.
 pub fn evaluate(
@@ -145,7 +180,6 @@ pub fn evaluate(
     list: &str,
     newest_release: (u64, u64),
 ) -> Result<Report, Vec<String>> {
-    let due = (newest_release.0, newest_release.1 + 1);
     let (rows, mut problems) = parse_rows(list);
     if rows.is_empty() {
         problems.push(format!(
@@ -174,9 +208,9 @@ pub fn evaluate(
             ));
         }
         for r in rs {
-            if ![CLAIM_BEARING, RECORD, INDEX_OR_TEMPLATE].contains(&r.1.as_str()) {
+            if ![CLAIM_BEARING, NORMATIVE, RECORD, INDEX_OR_TEMPLATE].contains(&r.1.as_str()) {
                 problems.push(format!(
-                    "{VERDICT_LIST}: the verdict of `{path}` is `{}`, which is none of `{CLAIM_BEARING}`, `{RECORD}`, `{INDEX_OR_TEMPLATE}`",
+                    "{VERDICT_LIST}: the verdict of `{path}` is `{}`, which is none of `{CLAIM_BEARING}`, `{NORMATIVE}`, `{RECORD}`, `{INDEX_OR_TEMPLATE}`",
                     r.1
                 ));
             }
@@ -187,7 +221,7 @@ pub fn evaluate(
             }
         }
     }
-    let (mut claim, mut records, mut indexes) = (0, 0, 0);
+    let (mut claim, mut normative, mut records, mut indexes) = (0, 0, 0, 0);
     let mut oldest: Option<((u64, u64), String, String)> = None;
     let mut older = 0;
     for (path, text) in &on_disk {
@@ -199,33 +233,35 @@ pub fn evaluate(
         };
         let stamps = stamps_in(text);
         match rs[0].1.as_str() {
-            CLAIM_BEARING => {
-                claim += 1;
-                match stamps.as_slice() {
-                    [] => problems.push(format!(
+            kind @ (CLAIM_BEARING | NORMATIVE) => {
+                if kind == CLAIM_BEARING {
+                    claim += 1;
+                } else {
+                    normative += 1;
+                    match crate::status_line::normative(text) {
+                        Ok(()) => {}
+                        Err(Fault::NoStatusLine) => problems.push(format!(
+                            "{path} is normative and has no `**Status:**` line in its first {STATUS_WITHIN_LINES} lines saying so: a reader who finds it differs from the tree must not correct the page"
+                        )),
+                        Err(Fault::SaysNoneOfTheWords(l)) => problems.push(format!(
+                            "{path} is normative and its status line says none of {NORMATIVE_WORDS:?}: {l}"
+                        )),
+                    }
+                }
+                match judge_stamp(path, &stamps, newest_release) {
+                    Err(p) => problems.push(p),
+                    Ok(None) if kind == CLAIM_BEARING => problems.push(format!(
                         "{path} is claim-bearing and has no `{STAMP_PREFIX} <version>` line"
                     )),
-                    [one] => match milestone_of(one) {
-                        None => problems.push(format!(
-                            "{path}: its `{STAMP_PREFIX}` value `{one}` is not a milestone: exactly MAJOR.MINOR, no patch number"
-                        )),
-                        Some(k) if k > due => problems.push(format!(
-                            "{path}: its `{STAMP_PREFIX}` value `{one}` is later than {}.{}, the milestone after the newest release ({}.{}): a stamp cannot name a milestone that is not due",
-                            due.0, due.1, newest_release.0, newest_release.1
-                        )),
-                        Some(k) => {
-                            if k < newest_release {
-                                older += 1;
-                            }
-                            if oldest.as_ref().is_none_or(|o| k < o.0) {
-                                oldest = Some((k, path.to_string(), one.clone()));
-                            }
+                    Ok(None) => {}
+                    Ok(Some(k)) => {
+                        if k < newest_release {
+                            older += 1;
                         }
-                    },
-                    many => problems.push(format!(
-                        "{path} carries {} `{STAMP_PREFIX}` lines; it has exactly one",
-                        many.len()
-                    )),
+                        if oldest.as_ref().is_none_or(|o| k < o.0) {
+                            oldest = Some((k, path.to_string(), stamps[0].clone()));
+                        }
+                    }
                 }
             }
             RECORD | INDEX_OR_TEMPLATE => {
@@ -236,7 +272,7 @@ pub fn evaluate(
                         Err(Fault::NoStatusLine) => problems.push(format!(
                             "{path} is a record and has no `**Status:**` line in its first {STATUS_WITHIN_LINES} lines saying so: a record says on its own page that it is one"
                         )),
-                        Err(Fault::SaysNothingHistorical(l)) => problems.push(format!(
+                        Err(Fault::SaysNoneOfTheWords(l)) => problems.push(format!(
                             "{path} is a record and its status line says none of {HISTORICAL_WORDS:?}: {l}"
                         )),
                     }
@@ -245,7 +281,7 @@ pub fn evaluate(
                 }
                 if !stamps.is_empty() {
                     problems.push(format!(
-                        "{path} is not claim-bearing by its verdict but carries a `{STAMP_PREFIX}` line: a stamp says it was read, and this page is not read for claims"
+                        "{path} is not read for claims by its verdict but carries a `{STAMP_PREFIX}` line: a stamp says it was read"
                     ));
                 }
             }
@@ -256,6 +292,7 @@ pub fn evaluate(
         Ok(Report {
             pages: on_disk.len(),
             claim_bearing: claim,
+            normative,
             records,
             indexes_or_templates: indexes,
             read_before_newest: older,
@@ -283,6 +320,15 @@ mod tests {
     fn record(p: &str) -> (String, String) {
         (p.to_string(), "# T\n\n**Status:** Historical — a record of x, 2026-01; the current statement is y.\n\nbody\n".to_string())
     }
+    fn normative(p: &str, stamp: Option<&str>) -> (String, String) {
+        let s = stamp.map_or(String::new(), |s| {
+            format!("**Read against the tree at:** {s}\n\n")
+        });
+        (
+            p.to_string(),
+            format!("# T\n\n**Status:** Normative — changed only by a decision.\n\n{s}body\n"),
+        )
+    }
     fn list(rows: &[(&str, &str)]) -> String {
         let mut s = String::from("prose\n\n| Page | Verdict | Reason |\n|---|---|---|\n");
         for (p, v) in rows {
@@ -290,7 +336,7 @@ mod tests {
         }
         s
     }
-    /// a stamped claim-bearing page, an older one, a record that says so, and an index
+    /// a stamped claim-bearing page, an older one, a record that says so, an index, and a normative page with no stamp
     fn control() -> (Vec<(String, String)>, String) {
         (
             vec![
@@ -298,12 +344,14 @@ mod tests {
                 pg("b/c.md", Some("0.55")),
                 record("r.md"),
                 pg("d.md", None),
+                normative("n.md", None),
             ],
             list(&[
                 ("a.md", "claim-bearing"),
                 ("b/c.md", "claim-bearing"),
                 ("r.md", "record"),
                 ("d.md", "index or template"),
+                ("n.md", "normative"),
             ]),
         )
     }
@@ -316,8 +364,14 @@ mod tests {
         let (p, l) = control();
         let r = evaluate(&p, &l, NEWEST).unwrap();
         assert_eq!(
-            (r.pages, r.claim_bearing, r.records, r.indexes_or_templates),
-            (4, 2, 1, 1)
+            (
+                r.pages,
+                r.claim_bearing,
+                r.normative,
+                r.records,
+                r.indexes_or_templates
+            ),
+            (5, 2, 1, 1, 1)
         );
         assert_eq!(r.read_before_newest, 1, "0.55 is before 0.56; 0.57 is not");
         assert_eq!(r.oldest, Some(("b/c.md".to_string(), "0.55".to_string())));
@@ -352,9 +406,16 @@ mod tests {
     }
 
     #[test]
-    fn a_verdict_that_is_none_of_the_three_words_is_red() {
+    fn a_verdict_that_is_none_of_the_four_words_is_red() {
         let (p, l) = control();
-        for bad in ["maybe", "not", "Claim-Bearing", "index", "records"] {
+        for bad in [
+            "maybe",
+            "not",
+            "Claim-Bearing",
+            "index",
+            "records",
+            "Normative",
+        ] {
             let e = problems(
                 &p,
                 &l.replace("| index or template |", &format!("| {bad} |")),
@@ -452,6 +513,63 @@ mod tests {
         assert!(evaluate(&p, &l, NEWEST).is_ok());
     }
 
+    /// Amendment 9: a normative page must say so itself, or the next reader corrects it to match the code (E-199).
+    #[test]
+    fn a_normative_page_that_does_not_say_so_is_red_naming_it() {
+        let (mut p, l) = control();
+        p[4] = ("n.md".to_string(), "# T\n\nbody\n".to_string());
+        let e = problems(&p, &l);
+        assert!(
+            e.iter()
+                .any(|m| m.contains("n.md is normative and has no `**Status:**` line")),
+            "{e:?}"
+        );
+        p[4] = (
+            "n.md".to_string(),
+            "# T\n\n**Status:** Historical — a record\n".to_string(),
+        );
+        let e = problems(&p, &l);
+        assert!(
+            e.iter()
+                .any(|m| m.contains("n.md is normative and its status line says none of")),
+            "{e:?}"
+        );
+        // and a page that says it is normative is not thereby a record
+        let (mut p, l) = control();
+        p[2] = normative("r.md", None);
+        let e = problems(&p, &l);
+        assert!(
+            e.iter()
+                .any(|m| m.contains("r.md is a record and its status line says none of")),
+            "{e:?}"
+        );
+    }
+
+    /// A normative page's stamp is for the part that says how far a rule holds today. It is not asked for, and one that is there is judged.
+    #[test]
+    fn a_normative_page_may_carry_a_stamp_and_the_stamp_is_judged() {
+        let (mut p, l) = control();
+        p[4] = normative("n.md", Some("0.54"));
+        let r = evaluate(&p, &l, NEWEST).unwrap();
+        assert_eq!(
+            r.read_before_newest, 2,
+            "its stamp counts like any other: 0.54 and 0.55"
+        );
+        assert_eq!(r.oldest, Some(("n.md".to_string(), "0.54".to_string())));
+        for (bad, says) in [("0.57.0", "not a milestone"), ("0.58", "not due")] {
+            p[4] = normative("n.md", Some(bad));
+            let e = problems(&p, &l);
+            assert!(
+                e.iter().any(|m| m.contains("n.md:") && m.contains(says)),
+                "{bad}: {e:?}"
+            );
+        }
+        p[4] = normative("n.md", Some("0.57"));
+        p[4].1.push_str("\n**Read against the tree at:** 0.55\n");
+        let e = problems(&p, &l);
+        assert!(e.iter().any(|m| m.contains("n.md carries 2")), "{e:?}");
+    }
+
     #[test]
     fn a_record_or_an_index_that_carries_a_stamp_is_red() {
         let (mut p, l) = control();
@@ -459,7 +577,7 @@ mod tests {
         let e = problems(&p, &l);
         assert!(
             e.iter()
-                .any(|m| m.contains("d.md is not claim-bearing") && m.contains("carries")),
+                .any(|m| m.contains("d.md is not read for claims") && m.contains("carries")),
             "{e:?}"
         );
         let (mut p, l) = control();
@@ -467,7 +585,7 @@ mod tests {
         let e = problems(&p, &l);
         assert!(
             e.iter()
-                .any(|m| m.contains("r.md is not claim-bearing") && m.contains("carries")),
+                .any(|m| m.contains("r.md is not read for claims") && m.contains("carries")),
             "{e:?}"
         );
     }

@@ -3,12 +3,10 @@
 //! **The folder is the source of truth for an RFC's lifecycle state** — RFC
 //! 000, § Folder layout. `proposed/` holds RFCs under review (`Proposed`);
 //! `accepted/` holds RFCs signed off but not yet shipped (`Accepted`);
-//! `done/` holds RFCs whose disposition is final (`Implemented`,
-//! `Implemented-with-Errata`, `Superseded`, `Withdrawn`, `Closed`) — this
-//! project has never formally withdrawn or superseded an RFC, so `Withdrawn`
-//! and `Superseded` currently live in `done/` alongside `Implemented` ones;
-//! `archive/` exists (RFC-0.25-002 R1) but is not read by this check, since
-//! nothing has ever needed to move there.
+//! `done/` holds RFCs that shipped (`Implemented`, `Implemented-with-Errata`);
+//! `archive/` holds the ones that never will (`Superseded`, `Withdrawn`).
+//! Until 2026-12-31 this check did not read `archive/`, and said that nothing
+//! had ever moved there. Two superseded RFCs had, in 0.26 and 0.28.
 //!
 //! This citation was false from RFC-v0.22-001 until RFC-0.25-002 R2: RFC 000
 //! mentioned folders zero times, and this comment (and `rfcs/README.md`)
@@ -24,10 +22,6 @@
 
 use std::fs;
 use std::process::ExitCode;
-
-const PROPOSED_DIR: &str = "rfcs/proposed";
-const ACCEPTED_DIR: &str = "rfcs/accepted";
-const DONE_DIR: &str = "rfcs/done";
 
 // RFC-0.25-002 R1/R3: the 5-folder variant. `proposed/` must not tolerate `Accepted` -- there is a
 // folder for it now, and that tolerance would be a hole. **RFC-0.47-002: which states a folder allows is
@@ -52,12 +46,9 @@ pub fn check() -> ExitCode {
         }
     };
     let mut files: Vec<(String, String, &str)> = Vec::new();
-    for (dir, folder) in [
-        (PROPOSED_DIR, "proposed"),
-        (ACCEPTED_DIR, "accepted"),
-        (DONE_DIR, "done"),
-    ] {
-        let Some(entries) = crate::read_dir_named("rfc-status-folder", dir) else {
+    for folder in crate::status::FOLDERS {
+        let dir = format!("rfcs/{folder}");
+        let Some(entries) = crate::read_dir_named("rfc-status-folder", &dir) else {
             return ExitCode::FAILURE;
         };
         let mut paths: Vec<_> = entries
@@ -91,7 +82,7 @@ pub fn run_check(files: &[(&str, &str, &str)]) -> ExitCode {
 }
 
 /// Core comparison, pure in its inputs for testing with synthetic fixtures.
-/// Each tuple is `(path label, file content, the folder it is in: "proposed" | "accepted" | "done")`; the
+/// Each tuple is `(path label, file content, the folder it is in: one of `status::FOLDERS`)`; the
 /// statuses that folder allows are the policy's `Folder` column.
 ///
 /// **A Status field that names no state the policy defines is a failure.** It used to be skipped as if the
@@ -333,6 +324,26 @@ mod tests {
             run_check(&files),
             ExitCode::FAILURE,
             "an RFC in done/ with an unfinished Status must fail the check"
+        );
+    }
+
+    /// The archive holds what will never ship. Its Status field is judged like every other folder's.
+    #[test]
+    fn a_superseded_rfc_belongs_in_the_archive_and_nowhere_else() {
+        let text = rfc("**Status:** Superseded by RFC-0.26-004 — its premise was false");
+        assert_eq!(problems_of("archive", &text), Vec::<String>::new());
+        for folder in ["proposed", "accepted", "done"] {
+            let p = problems_of(folder, &text);
+            assert!(
+                p.iter().any(|m| m.contains("its folder only allows")),
+                "{folder}: {p:?}"
+            );
+        }
+        let shipped = rfc("**Status:** Implemented (v0.5.0)");
+        let p = problems_of("archive", &shipped);
+        assert!(
+            p.iter().any(|m| m.contains("its folder only allows")),
+            "{p:?}"
         );
     }
 

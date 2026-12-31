@@ -1,6 +1,6 @@
 # RFC-v0.6-002: Store Recovery and Boot-Control State-Machine Model Tests
 
-**Status.** Implemented (v0.6.0)
+**Status.** Implemented-with-Errata (v0.6.0) — S4 contradicts the design of the store, and the model of the store is compared with nothing (E-209)
 
 ## Status
 

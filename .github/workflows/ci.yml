@@ -479,7 +479,7 @@ jobs:
         uses: ./.github/actions/toolchain
       # RFC-0.30-001 §5: the real two-build reproducibility check, on every
       # push — measured cost is a few seconds (two independent builds of the
-      # kernel and all 29 services), not the "doubles CI build time" the RFC
+      # kernel and every service), not the "doubles CI build time" the RFC
       # worried about before anyone had timed it. Distinct from tier 3b's
       # `--skip-build` staleness check (test-all, unchanged): this one
       # actually builds, twice, and compares.

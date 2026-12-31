@@ -5,7 +5,12 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: the schema registry and frozen files are checked (`cargo xtask schema check`), `fuzz-build` replays every committed seed on every push, and `fuzz-run` runs weekly and on demand; the Corrections and the Resolved block below are the present. Never built: the BREAKING-SCHEMA rule enforced by CI (the Correction says so). Changed since: the Decision's *8 critical formats* and *8 targets* are old: six targets exist, and the counts in the 2026-09-24 Correction are corrected in place below. Current: [unsafe gate](../assurance/unsafe-gate.md), [instrument audit](../assurance/instrument-audit.md).
+> **As built, 0.57**
+>
+> - **Holds:** the schema registry and frozen files are checked (`cargo xtask schema check`), `fuzz-build` replays every committed seed on every push, and `fuzz-run` runs weekly and on demand; the Corrections and the Resolved block below are the present.
+> - **Never built:** the BREAKING-SCHEMA rule enforced by CI (the Correction says so).
+> - **Changed since:** the Decision's *8 critical formats* and *8 targets* are old: six targets exist, and the counts in the 2026-09-24 Correction are corrected in place below.
+> - **Current:** [Interface Stability](../abi/policy.md) for the frozen schemas; `fuzz/fuzz_targets/` holds the targets.
 
 ## Context
 

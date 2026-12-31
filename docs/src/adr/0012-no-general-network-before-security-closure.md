@@ -6,7 +6,12 @@ declaration (RFC 024)
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: no network transport moves a packet, and nothing listens: there is no TCP or UDP, `netd` exits before its loop, and `secure-transportd` fails every handshake. Never built: the v0.4 attestation, update and diagnostics transports. Changed since: `virtio-net` is shipped: its driver image is embedded and spawned on every boot (it finds the device and moves nothing), as are `netd`, `secure-transportd` and `diagnosticsd`. TLS now has a decision ([ADR-v0.4-003](ADR-v0.4-003-secure-transportd-single-suite-tls.md)), not a handshake. Current: [v1 limitations](../releasing/v1-limitations.md) (row 25).
+> **As built, 0.57**
+>
+> - **Holds:** no network transport moves a packet, and nothing listens: there is no TCP or UDP, `netd` exits before its loop, and `secure-transportd` fails every handshake.
+> - **Never built:** the v0.4 attestation, update and diagnostics transports.
+> - **Changed since:** `virtio-net` is shipped: its driver image is embedded and spawned on every boot (it finds the device and moves nothing), as are `netd`, `secure-transportd` and `diagnosticsd`. TLS now has a decision ([ADR-v0.4-003](ADR-v0.4-003-secure-transportd-single-suite-tls.md)), not a handshake.
+> - **Current:** [Known Limitations](../releasing/v1-limitations.md#row-25) (row 25).
 
 ---
 

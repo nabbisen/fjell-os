@@ -5,7 +5,11 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: the four channel kinds and the limits exist as formats (`fjell-net-format`). Never built: `netd` as a broker: it prints three lines and exits, its event loop is dead code, no session is created, a `NetSession` is a plain struct and not a capability, and nothing is minted or revoked. The 19 tests in `fjell-net-format` check constants, `repr`, round-trips and packet validity, not state transitions. Current: [v1 limitations](../releasing/v1-limitations.md) (row 25).
+> **As built, 0.57**
+>
+> - **Holds:** the four channel kinds and the limits exist as formats (`fjell-net-format`).
+> - **Never built:** `netd` as a broker: it says that it does nothing yet and exits, its event loop is dead code, no session is created, a `NetSession` is a plain struct and not a capability, and nothing is minted or revoked. The 19 tests in `fjell-net-format` check constants, `repr`, round-trips and packet validity, not state transitions.
+> - **Current:** [Known Limitations](../releasing/v1-limitations.md#row-25) (row 25).
 
 ---
 

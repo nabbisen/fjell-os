@@ -6,7 +6,12 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: authority is a capability checked at one funnel (`fjell_cap::enforcement::require_cap`, held by the `authority-funnel` check); the lease check and the rights bits that this page says were not yet connected are connected. Changed since: three sentences are not true. Not every authority is a capability: a task may write to the console (`DebugWrite`) and may yield and exit without one. Capabilities are **not** transferred by IPC: `cap_copy` and `cap_mint` act inside the caller's own CSpace, and an IPC message carries none (`IPC_CAPS = 0`). A capability reaches another task by the grant at its creation, or by `sys_cap_install` into the caller of a pending reply, and only an Endpoint. `fjell-syscall` is the thin `ecall` wrapper, not a pure-logic crate. Replaced: the sentence on transfer, by [ADR-0.57-001](./ADR-0.57-001-how-authority-is-given-named-and-ended.md). Current: [capability system](../architecture/capability-system.md), [ipc](../external-design/ipc.md).
+> **As built, 0.57**
+>
+> - **Holds:** authority is a capability checked at one funnel (`fjell_cap::enforcement::require_cap`, held by the `authority-funnel` check); the lease check and the rights bits that this page says were not yet connected are connected.
+> - **Changed since:** three sentences are not true. Not every authority is a capability: a task may write to the console (`DebugWrite`) and may yield and exit without one. Capabilities are **not** transferred by IPC: `cap_copy` and `cap_mint` act inside the caller's own CSpace, and an IPC message carries none (`IPC_CAPS = 0`). A capability reaches another task by the grant at its creation, or by `sys_cap_install` into the caller of a pending reply, and only an Endpoint. `fjell-syscall` is the thin `ecall` wrapper, not a pure-logic crate.
+> - **Replaced:** the sentence on transfer, by [ADR-0.57-001](./ADR-0.57-001-how-authority-is-given-named-and-ended.md).
+> - **Current:** [capabilities and leases](../external-design/capability-lease.md), [ipc](../external-design/ipc.md).
 
 ---
 

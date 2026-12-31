@@ -41,4 +41,4 @@ simulated provider is not delivery.
 
 [Security and trust](../external-design/security-trust.md),
 [measurement and attestation](../architecture/measurement-and-attestation.md),
-[v1 limitations](../releasing/v1-limitations.md).
+[Known Limitations](../releasing/v1-limitations.md).

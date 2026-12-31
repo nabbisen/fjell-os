@@ -12568,6 +12568,123 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **`uart-rx-unbound` is not explained.** It passed ten times of ten before the change and ten of ten after it, on the development machine. The byte is now sent 11 or 12 lines before `driver-uart` is ready, where it was 75. Whether the failures on CI end is for CI to show.
 - **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
+## E-199 — a requirement was rewritten to describe what the code does
+
+- **RFC:** RFC-0.57-002 — its D1 had no word for a page that the code must follow.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation that the owner asked for.
+- **Claim:** `docs/src/requirements/requirements-definition.md` states the project's requirements.
+- **Tree:** RFC-0.57-002 gave each page one of three verdicts. A page of requirements could only be *claim-bearing*, which means: it is compared with the code, and corrected where it differs. So on 2026-12-30 the last sentence of §2.4 was changed from
+  what a node must do to what a node does. `docs/src/internals/design-philosophy.md` was changed in the same way.
+- **Found with it:** the first edition of the requirements page (2026-07-30) had already lost the word *shall* everywhere, and two qualifying words. The repository held 44 of the 372 design rules of 0.1.0 (the internal designs M2 to M8), and nothing
+  said that the others existed.
+- **Consequence:** a requirement that is changed when the code does not meet it can never be missed by anybody.
+- **Closed 2026-12-31** by RFC-0.57-002 Amendment 9: a fourth verdict, `normative`, which `page-stamps` holds. The founding wording is restored, with a page that says for each requirement whether it is met. All 372 rules are in
+  `docs/src/design-rules/`, each with whether it holds.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
+
+## E-200 — a service that never yields stops the node for ever
+
+- **RFC:** RFC-037, RFC-038 — their acceptance criteria.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** RFC 037: *"A spinning service does not monopolise the hart for longer than the quantum"* and *"Audit log shows quantum violations"*. RFC 038: *"A spinning service cannot monopolise the hart indefinitely."* Both are marked `Implemented (v0.2.0)`. ADR-0004, RFC 036 and
+  RFC v0.4-001 rely on it.
+- **Tree:** the timer interrupt is never enabled. `enable_interrupts()` (`crates/fjell-kernel/src/arch/riscv64/csr.rs`) has no caller. Enabling it would not be enough: `set_mtimecmp` raises the *machine* timer interrupt, which the kernel neither delegates nor handles. The marker that RFC 037
+  names, `NEG:SVC:SPINNING_SERVICE_PREEMPTED`, is in no crate, and nothing writes `TaskQuantumExceeded` on a real boot.
+- **What was decided, and what was not:** RFC-0.25-001, RFC-0.26-001 and RFC-0.42-002 each met the disabled timer and left it for later. None of them says that the safety property of RFC 037 was given up, and no limitation row did either.
+- **Consequence:** one loop without an end, in any service, stops every other service. Nothing on the node can notice or end it.
+- **What building it needs:** the supervisor timer (`stimecmp`, extension Sstc) or a small handler in machine mode, and a decision about what the kernel does with a task that has used up its time.
+- **Status:** **ACCEPTED** (architect, 2026-12-31), `unscheduled`: row 52 of the limitations and threat T24. Whether it gets a place in the plan is the owner's decision.
+
+## E-201 — a DMA page is freed while the device may still write to it, and a device can reach any memory
+
+- **RFC:** RFC-036, RFC-052 — the quarantine that the first specifies and the second puts off.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** RFC 036: a page whose device may still be running goes into quarantine, the device is reset, and *"DMA memory cannot be reused before zeroize/quarantine completion"*.
+- **Tree:** `DmaRegionState::Quarantined` is never set. When a region is revoked, or its task ends, the kernel zeroes the page and frees it at once. It neither stops nor resets the device, which still has the address.
+- **RFC 052 put the quarantine off, for a wrong reason.** It calls it *"a performance/availability optimization, not a security one"*, because the page is zeroed. But a device that writes **after** that writes into the memory of whoever gets the page next.
+- **The larger fact behind it:** there is no IOMMU. Whoever can map the virtio region can tell a device to read or write **any** physical address. `storaged`, `driver-virtio-net` and the test program hold that region, so each of them is as trusted as the kernel. No page said so.
+- **What building it needs:** stopping the device before the page is freed (for virtio: write 0 to its status register and wait until it reads 0), and for the larger fact an IOMMU, or a kernel that checks each address before a device gets it.
+- **Status:** **ACCEPTED** (architect, 2026-12-31), `unscheduled`: row 53 of the limitations, and the residual risk of threat T5.
+
+## E-202 — whoever may ask the semantic stream for something may also write into it
+
+- **RFC:** RFC-0.26-004, RFC-0.28-001 — *each service endpoint gets exactly one receiver*.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **The rules:** the founding design has two that no RFC carried over. SEM-001: publishing needs a capability to publish. POLICY-M5-001: publishing and receiving are two different rights.
+- **Tree:** `semantic-stream` answers `PUBLISH_BEGIN`, `PUBLISH_CHUNK` and `PUBLISH_COMMIT` for every caller, and never looks at who it is. A presentation holds `CALL` on the same endpoint, because that is how it asks for the next entry. **So a presentation can write into the stream that the other
+  presentation reads.** All publishers also share one buffer, so a second one that begins breaks off the first.
+- **The receiver:** `sample-service` holds `RECV` on the stream's endpoint, with `COPY`, `MINT` and `REVOKE` (`crates/fjell-kernel/src/task/spawn.rs`), and uses only `CALL`. It could take requests that are meant for the stream. E-021 and E-024 were closed with the statement
+  that a service's endpoint has exactly one receiver. That is not true of this one.
+- **Consequence:** the stream is what a person relies on to know the state of a node. A presentation that is taken over can show false state on a second, honest one. T23 says that a presentation can lie to its own reader. This is more.
+- **To close:** a table in `semantic-stream` of who may publish, by the identity that the kernel gives; one buffer for each publisher; `sample-service` holds `CALL` and nothing else on object 7; and a check that no endpoint has a second receiver.
+- **Status:** **OPEN**, tracked **0.57**.
+
+## E-203 — `devmgr` holds every device region and uses none
+
+- **RFC:** RFC-v0.7.4-003 — *"No broad MmioRegion grants here"*.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** the kernel gives device memory only to services with documented access to it. The comment beside the grant says: *"devmgr reads every region to enumerate the board profile."*
+- **Tree:** `devmgr` maps nothing. It prints a table that is built into it, and exits. It holds capabilities for all five regions: the boot area, the serial port, the interrupt controller, the virtio devices, and a region that exists for a test.
+- **Same rule as:** RFC-0.43-003 R4, which removed such a grant from two drivers: *an image that exits immediately should hold nothing*.
+- **To close:** remove the grant. When `devmgr` has work, it gets what the work needs.
+- **Status:** **OPEN**, tracked **0.57**.
+
+## E-204 — when nothing can run, the kernel returns to a task that cannot run
+
+- **RFC:** none
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **The rule:** TASK-005 of the founding design: a task that has faulted or ended never runs again.
+- **Tree:** when no task is ready, `schedule_next` (`crates/fjell-kernel/src/trap/dispatch.rs`) waits once for an interrupt and then returns to the task that ran last, whatever has become of it. That task may be waiting for a message, or may have ended.
+- **What keeps it from happening:** under QEMU the wait ends when an interrupt is pending, and that interrupt is taken before the first instruction of the task. The RISC-V specification allows `wfi` to return for no reason. Then the task runs: with registers that hold no answer, or after its end.
+- **To close:** wait until an interrupt is pending (`sip & sie` is not 0), and do not return to user mode for any other reason.
+- **Status:** **OPEN**, tracked **0.57**.
+
+## E-206 — the audit trail reports refusals that did not happen, and calls real ones a success
+
+- **RFC:** RFC-034 — *"Audit: revoke-induced wake/cancel events recorded"*.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Tree:** `cancel_blocked_ipc_for_lease` (`crates/fjell-kernel/src/cap/syscall.rs`) writes one `ipc.denied` record each time that a lease is revoked. It does so even when no message was waiting. In the recorded `smoke-m8` boot there are 284 revocations and 284 such records, and nothing was denied.
+  The comment says *"closest existing kind for now"*.
+- **The other way round:** where a message really is refused, the record says `result: 0`. In every record of the trail 0 means that the operation succeeded. A send or a receive without the right capability leaves no record at all.
+- **Consequence:** the one kind of record that would show somebody trying what they may not do is useless: nearly all of them are noise, and the real ones look like the noise.
+- **To close:** record a cancelled message only when there was one, with its task; write the real error into `result`; and write one for a refused send and a refused receive, or say in row 11 that they are left out.
+- **Status:** **OPEN**, tracked **0.57**.
+
+## E-207 — the trust report does not hold what makes authority explainable
+
+- **RFC:** RFC-061 — its §6, *Mandatory content*.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** every release ships a report with, for each service: the capabilities that it asks for, the ones that it gets, and the gaps (section 1); its leases, their epochs, and how each is revoked (section 2); and the SHA-256 of every service image (section 3). The readiness table
+  called it done since 0.9.4.
+- **Tree:** section 1 prints the manifests in the repository. There is one, of an example, and it is in no system image. Section 2 prints how often the words `LeaseId` and `LeaseEpoch` occur in the source: 129 and 45 at 0.56.0. Section 3 prints the name and the size of each image, and no digest.
+- **Why no gate caught it:** Gate 6 counts six headings.
+- **Consequence:** *"every authority must be explainable"* is the identity of the project, and this report is where RFC 061 makes it real. The report says nothing about the authority of any service that runs.
+- **What building it needs:** the grants of each image are a table in the kernel, the rules of the broker are a library since 0.57, and the digests are computed at every build. They must be read from there, and not typed.
+- **Status:** **ACCEPTED** (architect, 2026-12-31), `unscheduled`: row 61 of the limitations. The readiness table says *deferred* now.
+
+## E-208 — links to a `README.md` in the book lead nowhere on the published site
+
+- **RFC:** none
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** `doc-links` holds that every link between pages leads somewhere.
+- **Tree:** it asked whether the file exists. mdBook publishes `adr/README.md` as `adr/index.html` and turns a link to it into `adr/README.html`, which does not exist. Three links were dead on the site before this audit, and 22 more were about to be.
+- **Same family as:** E-052: a link that works on disk and fails on the site.
+- **Closed 2026-12-31**, in the change that files it: `doc-links` refuses a link from a page of the book to a `README.md` or to `SUMMARY.md`. The pages link to the folder, which works in both places.
+- **Not covered:** a link to a section of a page. Every one was checked by hand on the built book on this day, and none was dead.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
+
+## E-209 — the model of the state store expects what the design forbids
+
+- **RFC:** RFC-v0.6-002 — its property S4.
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** RFC-v0.6-002, S4: *"A record with a digest mismatch is skipped at replay; the next record is processed."* ADR-v0.6-002: *"Store recovery logic changes must be validated against `fjell-store-model` first."*
+- **The design:** STORE-004 (STORE-INV-002) of the founding design: nothing after a damaged or partial record is used. RFC-0.54-001 built that, and the code that ships keeps to it.
+- **Tree:** `crates/fjell-store-model` tests S4 with a thousand random logs on every run. The test fails if a valid record **after** a damaged one is not used. No crate depends on the model, and no test compares it with `crates/formats/fjell-store-format`. So a property that
+  contradicts the design has passed on every push since 0.6.0, and nobody could see it.
+- **Consequence:** none on a node. But a person who takes the model for the specification, as the ADR asks, would build a store that goes on after damage. The project has also counted these as property tests of the store's recovery, and they are about other code.
+- **To close:** remove the model. Give the shipped recovery a property test in its place: for any log with any damage, the records that are used are exactly those before the first damaged one, no sector is changed, and a disk that holds something may never be formatted.
+- **Status:** **OPEN**, tracked **0.57**.
+
 ## Summary
 
 | Errata | Tracking RFC | Status |
@@ -12808,3 +12925,13 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-196 **several commands ignore an argument they do not know, and one of them then overwrites a release record** — `trust-report --help` writes the trust report | RFC-0.57-002 | CLOSED |
 | E-197 **services print results of checks that they do not make** — `syncd` says on every boot that property tests passed and that a signature separator was verified | RFC-0.57-002 | CLOSED |
 | E-198 **the main smoke test passes without the services it is about** — the kernel prints `TEST:M8:PASS` before measurement, attestation and recovery start, and three more tiers pass when a service exits | RFC-0.57-002 | CLOSED |
+| E-199 **a requirement was rewritten to describe what the code does** — a page could only be compared with the code, so whatever differed was corrected to match it | RFC-0.57-002 | CLOSED |
+| E-200 **a service that never yields stops the node for ever** — the timer that RFC 037 relies on was never enabled | unscheduled | ACCEPTED (v1.0 limitation) |
+| E-201 **a DMA page is freed while the device may still write to it, and a device can reach any memory** — the quarantine of RFC 036 was put off as if it were about speed | unscheduled | ACCEPTED (v1.0 limitation) |
+| E-202 **whoever may ask the semantic stream for something may also write into it** — a presentation can show false state on another presentation | 0.57 | OPEN |
+| E-203 **`devmgr` holds every device region and uses none** | 0.57 | OPEN |
+| E-204 **when nothing can run, the kernel returns to a task that cannot run** — QEMU never lets it happen, and the specification does | 0.57 | OPEN |
+| E-206 **the audit trail reports refusals that did not happen, and calls real ones a success** — one `ipc.denied` for each lease that is revoked, and `result: 0` in all of them | 0.57 | OPEN |
+| E-207 **the trust report does not hold what makes authority explainable** — it counts words in the source where RFC 061 asks for the authority of each service | unscheduled | ACCEPTED (v1.0 limitation) |
+| E-208 **links to a `README.md` in the book lead nowhere on the published site** — the check asked only whether the file exists | RFC-0.57-002 | CLOSED |
+| E-209 **the model of the state store expects what the design forbids** — it wants the records after a damaged one to be used, and nothing compares it with the store | 0.57 | OPEN |

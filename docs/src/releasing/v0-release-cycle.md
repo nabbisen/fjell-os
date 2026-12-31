@@ -545,8 +545,7 @@ README.md:9                         the shields.io badge, version-<version>-blue
 docs/src/releasing/v1-readiness.md  ## Summary at <version>   (the heading)
 ```
 
-Re-taking the readiness heading also means appending the cut's clause and re-running
-`cargo xtask readiness-check` for the counts rather than copying the previous cut's.
+Re-taking the readiness heading also means re-running `cargo xtask readiness-check` for the counts, rather than copying the previous cut's.
 
 **And the step nobody wrote down: the milestone's RFCs move `accepted/` → `done/`.** Every
 cut since at least 0.35.0 has done it as an explicit numbered step — the 0.41.0 commit

@@ -2,11 +2,6 @@
 
 **Status:** Historical — a structured summary of the project's original discovery dialogue (first committed to the book on 2026-07-30): the problems it identified and the reasoning that led to the value proposition. It states no requirement; the requirements are in [Requirements Definition](./requirements-definition.md).
 
-The original is a discovery dialogue;
-this is a structured summary of its substance — the problems it identified and
-the reasoning that led to Fjell's value proposition. The normative requirements
-live in [Requirements Definition](./requirements-definition.md).*
-
 ## 1. Problems current OSes fail to solve
 
 The analysis began by surveying, broadly, what industry-facing operating
@@ -148,5 +143,7 @@ interface, then the trust boundary between OS and proxy needs authentication and
 tamper-prevention that is **minimal yet robust**. That question is answered in
 the requirements definition as **FR-SEM-004** (per-session capability, message
 signing, monotonic sequence numbers, replay prevention, read-only channels, and
-per-proxy authority scope), and is realized in the implementation by the signed,
-capability-scoped semantic-stream design.
+per-proxy authority scope).
+
+> **Corrected 2026-12-31.** This page ended with the statement that the implementation realizes this requirement. It does not. The stream is
+> not signed, and has no numbers that a presentation checks. [How Far They Are Met](./requirements-status.md) says what is missing.

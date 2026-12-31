@@ -15,7 +15,7 @@ pub fn check() -> ExitCode {
         return ExitCode::FAILURE;
     };
     let mut rfcs: Vec<(String, String, String)> = Vec::new();
-    for dir in ["proposed", "accepted", "done"] {
+    for dir in fjell_consistency_check::status::FOLDERS {
         let path = format!("rfcs/{dir}");
         let Some(entries) = crate::read_dir_named(NAME, &path) else {
             return ExitCode::FAILURE;

@@ -2,130 +2,99 @@
 
 **Read against the tree at:** 0.57
 
-*Subsystem 2 of 9. Anchored to FR-KRN-003, FR-SEC-001…004, NFR-SEC-001 and the
-`fjell-cap` crate + `fjell-kernel/src/lease/`.*
+This is the authority model. There is no `root`: a task can act on something only by a capability that it holds.
 
-## 1. Responsibility
+| | |
+|---|---|
+| Requirements | FR-KRN-003, FR-SEC-001 to 004, FR-AUD-003, NFR-SEC-001 ([how far each is met](../requirements/requirements-status.md)) |
+| Decided in | [ADR-0.57-001](../adr/ADR-0.57-001-how-authority-is-given-named-and-ended.md): how authority is given, named and ended |
+| Design rules | [Authority and messages](../design-rules/authority.md) |
+| Code | `crates/fjell-cap`, `crates/fjell-lease`, `crates/fjell-kernel/src/cap/`, `crates/fjell-kernel/src/lease/`, `crates/services/fjell-cap-broker` |
 
-This subsystem is the authority model. It replaces the traditional `root`
-premise (FR-KRN-003, "will not do" 4.4) with unforgeable capabilities: a task
-may act on memory, devices, IPC endpoints, files, state, and audit APIs only
-within the scope of capabilities explicitly held or delegated. Leases add a
-lifecycle dimension so authority can be revoked atomically: a lease is revoked explicitly (by its owner, or
-when its subject exits or faults), and revocation advances an epoch that kills every capability bound to it.
-**A lease does not expire with time.**
+## 1. The model
 
-## 2. External surface
+- A **capability** is an object inside the kernel. It names one resource, a set of **rights** on it, and the lease it is bound to.
+- A task holds a **handle**: 32 bits, with the number of a slot in its own table in the low half and the slot's generation in the high half. It cannot make one
+  that works. When a slot is used again its generation rises, so an old handle names nothing. `u32::MAX` is never a handle.
+- A **lease** is what makes authority end. A capability that is bound to a revoked lease fails at its next use, wherever it was copied to. A lease has
+  an owner, the task that created it. **It does not expire with time.**
 
-### Capability kinds (as-built, `fjell-cap/src/rights.rs`)
+Every check goes through one function, `require_cap`, in this order: slot, generation, kind, rights, scope, lease. The first that fails is the
+answer. The lease comes last, so a task that has no right to an object is never told that its lease was revoked.
 
-`Endpoint`, `Reply`, `TaskControl`, `TaskCreate`, `TaskInspect`, `LeaseAdmin`,
-`MmioRegion`, `DmaRegion`, `AuditDrain`, `BootEvidence`, `Reboot`, `CapInstall`,
-`PersistentStore`, `BootControl`, `UpgradeTransaction`, `Verification`, `RootfsRead`,
-`SnapshotCreate`, `SnapshotRead`, `Interrupt`, `NetDevice`, `Clock`, and four older kinds
-(`DmaAlloc`, `AddressSpace`, `Frame`, `Task`). Each names an object and carries a rights
-mask.
+## 2. Kinds and rights
 
-### Rights (as-built)
+| Kinds that a call checks today | |
+|---|---|
+| `Endpoint` | Messages |
+| `TaskCreate`, `TaskControl` | Creating a task; starting, watching and ending one |
+| `LeaseAdmin` | Creating, inspecting and revoking leases, and binding a capability to one |
+| `MmioRegion`, `DmaRegion`, `Interrupt` | Devices |
+| `AuditDrain` | Reading the audit ring |
+| `Reboot`, `Clock` | Restarting the machine; reading the clock |
+| `CapInstall` | Giving a capability to the task that is being served |
 
-A 33-bit rights lattice (bits 0 to 32): `READ`, `WRITE`, `EXECUTE`, `SEND`, `RECV`, `CALL`,
-`REPLY`, `COPY`, `MINT`, `REVOKE`, `INSPECT`, `DROP`, `TASK_CREATE`,
-`TASK_START`, `TASK_STATUS`, `TASK_KILL`, `LEASE_CREATE`, `LEASE_REVOKE`,
-`LEASE_INSPECT`, `MMIO_MAP`, `DMA_ALLOC`, `DMA_USE`, `DMA_REVOKE`,
-`AUDIT_DRAIN`, `BOOT_READ`, …. **Eight rights are defined and checked by no funnel call:** `READ`, `WRITE`,
-`EXECUTE`, `REPLY`, `DROP`, `DMA_USE`, `BOOT_READ` and `IRQ_UNBIND` (the `capability-topology` subcheck
-lists them). Holding one grants nothing, and withholding one refuses nothing.
+`crates/fjell-cap/src/rights.rs` lists all the kinds and the 33 rights. The other kinds are for parts of the system that do not exist yet: no call
+checks one. The same is true of eight rights (`READ`, `WRITE`, `EXECUTE`, `REPLY`, `DROP`, `DMA_USE`, `BOOT_READ` and `IRQ_UNBIND`), which the
+`capability-topology` check lists. Holding one gives nothing.
 
-### Capability operations (syscalls)
+## 3. How a task gets a capability
 
-`cap_copy` (equal-rights copy), `cap_mint` (a subset of the source's rights, equality allowed), `cap_delete`,
-`cap_revoke`, `cap_drop`, `cap_inspect`, `cap_bind_lease`, `cap_install`.
+| Way | What happens |
+|---|---|
+| **When it is created** | The kernel gives it the set written for its image in `task/spawn.rs`. All of it is bound to one **boot lease**, owned by the task that created it. `init` has none, and two test uses are left out by name: the `bootstrap-leases` check holds the list |
+| **By `cap_copy` or `cap_mint`** | It copies one of its own, or makes one with fewer rights, for itself |
+| **From the broker** | It asks `cap-broker`, which answers by its policy and installs a capability while it serves the request |
 
-`cap_install` installs a capability into another task's CSpace. It is dispatched since 0.45 and installs `Endpoint` capabilities only (RFC-0.45-002); `cap-broker` is its one holder (see below).
+There is no other way. **No message carries a capability**, and no call names a task to give one to.
 
-`cap_bind_lease` binds a capability the caller owns to a lease. **Authority is by
-possession, and the call names no authorising handle** (RFC-0.47-001 R4): the caller must
-hold an `Active` `LeaseAdmin` capability carrying **both `LEASE_CREATE` and `LEASE_BIND`**,
-whose own lease is live (otherwise `PermissionDenied`), the lease being bound must be one
-the caller created (otherwise `PermissionDenied`; an unknown lease answers `InvalidCap`), and it must be
-`Active` (otherwise `LeaseRevoked`) — RFC-0.38-002. Since 0.47 this is `require_held`, one
-entry of the single authority funnel, where it used to be a hand-rolled scan of the CSpace
-repeating four of the funnel's steps by hand.
+An installed capability is always of kind `Endpoint`. It is made from one that the broker holds, with no right the broker lacks, and is bound to a
+lease that the broker owns. The kernel records every installation and every refusal. A requester can hold at most four grants.
 
-**A binding is set once, and `cap_bind_lease` refuses a capability that already carries one**
-— even to the same lease (RFC-0.38-004, answered `BadState` at `crates/fjell-kernel/src/cap/syscall.rs:603`). *Corrected
-2026-11-23 at the 0.47.0 cut, by exit criterion 8: this paragraph said it "replaces any
-earlier binding of that capability", which is **the opposite** of what the kernel does and
-had been since 0.38 — nine milestones in a published page, stating that an authority could be
-moved off its lease when the kernel exists to refuse exactly that. It also named only
-`LEASE_CREATE`. The claim's inverse is what E-090 was filed and closed for.*
+## 4. How authority ends
 
-`cap_install` installs a capability into the CSpace of **the task the caller is
-serving** -- the caller of its pending IPC reply edge. It has no target argument,
-so a stale or forged target cannot be named (RFC-0.45-002, which made RFC 056's
-primitive true; `cap_install_with_rights`, which discarded its rights parameter,
-is gone). The caller must hold a `CapInstall` capability carrying `CAP_INSTALL`
-(granted **by name**, in no aggregate: `ALL_NON_META` excludes it); the kernel
-installs `Endpoint` capabilities only, with exactly the rights asked for, inside
-the installer's envelope **and inside the rights of a source capability the installer
-names in its own CSpace** (RFC-0.46-002: there is no object argument -- the object, kind
-and ceiling are taken from the capability the installer *holds*, so authority is derived
-and attenuated, never minted from an integer), **always bound to a lease the installer
-owns**, and
-audits every install (`cap.installed`, `0x0601`) and every refusal
-(`cap.install_rejected`, `0x0602`). The one holder is `cap-broker`, whose grant
-is therefore lease-bound (`BROKER-004`): revoking the lease kills the
-capability. Bootstrap installation at spawn goes through `CSpace::grant` (which wraps `install_raw`),
-called from `task/spawn.rs` and `main.rs`; a grant that is refused fails the spawn.
+| Act | Effect |
+|---|---|
+| `cap_drop`, `cap_delete` | The holder gives the capability up |
+| `cap_revoke` | Everything that the holder derived from this capability, in its own table, is removed. The capability itself stays |
+| `lease_revoke` | Every capability bound to the lease stops working, in every task. Only the owner of the lease can do it. One right, `LEASE_REVOKE_ANY`, goes round that, and only a test service holds it |
+| A task ends | The kernel revokes its boot lease. **If the owner ends first, the lease stays**, so `init` can exit without taking authority from the services it started |
 
+`cap_bind_lease` binds a capability to a lease once, and never again, not even to the same lease. The caller must own the lease, and must hold
+`LEASE_CREATE` and `LEASE_BIND`.
 
-## 6. As-built scope limits & gaps
+**What revoking does not undo:** memory that is already mapped. With a revoked `MmioRegion` or `DmaRegion` a task can map nothing more, but a window onto a
+device, or a DMA page, that it already has stays until the task ends. It can no longer give the window back itself, because that call needs the capability too.
 
-- Capability persistence across reboot is out of scope for v1.0 (caps are
-  bootstrapped fresh at boot).
-- Runtime capability installation is narrow by design (RFC-0.45-002): `Endpoint`
-  only, into the task being served, lease-bound, and one holder (`cap-broker`).
-  Other kinds (`TaskControl`, `MmioRegion`, ...) are refused until a scoped
-  design and a consumer exist. The broker's `SxtSession` class names no object
-  yet, so `secure-transportd`'s `CAP_SESSION` delivery still cannot happen.
-  Since RFC-0.46-002 an install **derives** from a capability the installer holds: the call
-  names a source and `kind` and `object` are read from it, so a forged object is
-  unrepresentable rather than rejected — at the price that the broker now *holds* what it
-  delegates, bounded by the reviewed `BROKERED_ENDPOINTS` table.
-  Lease slots are recycled (RFC-0.46-001): a revoked slot is reclaimed on allocation
-  pressure and its generation bumped, `lease_create` refuses a task that already owns 16 `Active` leases (a boot lease is created outside this quota, deliberately), and the
-  broker grants a requester at most 4 at a time.
-- **Every task's boot capabilities are bound to a boot lease its spawner owns** (RFC-0.48-001).
-  `spawn()` creates the lease before any frame is allocated, and one pass binds every capability
-  the task holds, so authority granted at boot **can be withdrawn without ending the task** —
-  which was not true before 0.48, when the kernel's own grants carried no lease and
-  `RFC-v0.7.4-003`'s premise that every meaningful capability has one was unenforced. The lease
-  is revoked when the subject exits or faults, and **not** when its owner dies: `init` exiting
-  must not strip every service it started. `MAX_LEASES` is **128**, holding one lease per task
-  plus a delegator's whole quota. Two fixtures keep slot 0 unbound by design — `neg-test` and
-  `sample-service` bind capabilities to leases *they* create, and a capability binds once — each
-  named with its reason in the `bootstrap-leases` subcheck.
-  **What revocation does not reach:** authority exercised **per call** is withdrawn; authority
-  that became a **mapping** is not. A revoked `MmioRegion` stops further mapping **and, since 0.49,
-  stops its holder unmapping** (`sys_mmio_unmap` goes through the same funnel), and the pages
-  already mapped stay until the holder ends or a holder with a live capability unmaps them.
-  `MmioUnmap` is dispatched and verified (RFC-0.49-002), but it is **the holder's act**: lease
-  revocation reclaims neither a DMA frame nor an MMIO mapping. `bootstrap-leases` now guards that
-  reason rather than the old one — every call to a device-unmap primitive must sit in a classified
-  function (the holder's syscalls, a task's death, a failed map's own rollback), so the day lease
-  revocation acquires such a call this paragraph has to be restated.
-- **A lease is revoked by its owner** (RFC-0.46-003). Every `LeaseAdmin` carries
-  `ObjectScope::Any` — necessarily, since the leases they revoke are created at runtime — so
-  the kernel checks ownership rather than scope. One named exception, `LEASE_REVOKE_ANY`, is
-  held by `neg-test` alone, because an owner blocked on its own leased capability cannot
-  revoke it and only a non-owner can wake it; `capability-topology` counts the holders.
+## 5. Revoking a lease during a message
 
-**Correctness gaps: as of 0.46.0, none known in the capability/lease core**, and the Verus
-proofs and negative tests cover the security-critical predicates — the lease model now
-machine-checks slot reuse as well, at 11 obligations against 5.
+Revoking is one step for every message in flight:
 
-*Re-dated 2026-11-21 at the 0.46.0 cut, by exit criterion 8. This read "no known correctness
-gaps … **at v0.21.2**" — a claim twenty-five milestones old, sitting in an as-built section where
-it reads as current. It was also not true for the whole of that period: **E-110** recorded a
-reachable denial of the lease table, closed by RFC-0.46-001 two commits before this edit. A
-statement of this kind must carry the version it was last taken at, or it is the E-014 class.*
+1. The epoch of the lease moves on. From here every capability bound to it fails.
+2. A task that is waiting to send, or to receive, by such a capability is woken with `LeaseRevoked`.
+3. A call that such a capability made, and that a server has already received, is cancelled. The caller is woken with `LeaseRevoked`.
+4. If the server answers it afterwards, its reply is refused.
+
+So authority that was withdrawn never leaves a task waiting. **The death of a service is not covered by this** (row 55 of
+[Known Limitations](../releasing/v1-limitations.md)).
+
+## 6. What is proved
+
+Two properties are proved with Verus, and a release needs both proofs ([Proof Policy](../assurance/proofs/proof-gate-policy.md)):
+
+- **Deriving never adds a right.** The rights of a child are always a subset of its parent's.
+- **A revoked binding never works again**, not even after the slot of its lease is used for a new one. The epoch only rises, and a lease whose epoch
+  cannot rise is retired.
+
+The proofs are about these rules, written as a model beside the code. The system calls that use them are tested and not proved.
+
+## 7. Limits today
+
+| Limit | Row |
+|---|---|
+| The capabilities a task is created with are not recorded in the audit trail | 45 |
+| When `init` has exited, nobody can withdraw a real service's start-up capabilities: `init` owned the leases, and no real service holds `LEASE_REVOKE_ANY` | 12 |
+| Two calls need no capability | 54 |
+| Some services hold more than they use, and nothing compares the two | 58 |
+| Only `Endpoint` capabilities can be given to a running task | — |
+| A capability does not survive a restart of the machine. Each boot gives them again | — |

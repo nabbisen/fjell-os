@@ -1,6 +1,6 @@
 # RFC-0.28-001: The readiness protocol is split in two, and its completion signal cannot fire
 
-**Status:** Implemented (0.28.0) — accepted 2026-09-06
+**Status:** Implemented-with-Errata (0.28.0) — accepted 2026-09-06; re-marked 2026-12-31: the endpoint of `semantic-stream` has a second receiver (**E-202**)
 **Milestone:** 0.28
 **Tracks.** **E-024**, and the root cause underneath it: `SERVICE_READY` is
 delivered to two different destinations depending on an unrelated table, and

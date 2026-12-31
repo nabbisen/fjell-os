@@ -2,7 +2,7 @@
 
 **Read against the tree at:** 0.57
 
-The trap path and the syscall convention as they are in `crates/fjell-kernel/src/trap/`. The register roles of the IPC syscalls are in [IPC register layout](../abi/ipc-register-layout.md), and every syscall number is in `fjell_abi::syscall::SyscallNumber`.
+What happens between an `ecall`, a fault or an interrupt and the next instruction of a task. The code is in `crates/fjell-kernel/src/trap/`.
 
 ## Trap path (three layers)
 
@@ -24,7 +24,8 @@ The trap path and the syscall convention as they are in `crates/fjell-kernel/src
 
 3. Handler
    - Syscall handler    →  `handle_syscall`: every syscall; `sepc += 4`
-   - Timer handler      →  arm the next tick, note the preemption, request a yield
+   - Timer handler      →  arm the next tick, note the preemption, request a yield.
+                           Never reached: the timer interrupt is off (rule SCHED-006)
    - External interrupt →  claim from the PLIC, wake the task bound to the source
    - Fault handler      →  `handle_user_fault`: record the FaultInfo and an audit event;
                            `schedule_next` then marks the task Faulted
@@ -32,26 +33,7 @@ The trap path and the syscall convention as they are in `crates/fjell-kernel/src
 
 All scheduling happens inside `trap_dispatch`: there is no run loop in Rust that returns to user mode.
 
-## Syscall calling convention
-
-| Register | Role |
-|---|---|
-| `a7` | Syscall number |
-| `a0`–`a5` | Arguments |
-| `a0` (return) | Status (`0` = OK, negative = `SysError`) |
-| `a1`.. (return) | Values on success: how many is each syscall's own. `IpcRecv` returns the tag in `a1`, four words in `a2`–`a5` and the sender identity in `a6` (its wrappers hand on the label, not the tag) |
-
-After `ecall` dispatch, `sepc` is advanced by 4 before `sret`.
-
-## The first syscalls
-
-| Number | Name | Description |
-|---|---|---|
-| 0 | `sys_yield` | Voluntarily relinquish the CPU |
-| 1 | `sys_exit` | Terminate the calling task |
-| 2 | `sys_debug_write` | Append one byte (`a0`) to the calling task's console line; no capability is checked ([Syscall ABI](../reference/syscall-abi.md)) |
-
-Capability, IPC, task, lease, device and clock syscalls follow in the same enum.
+How a program makes a call, what each call does and what it needs are in [System Calls](../api/syscalls.md). After the call, `sepc` is advanced by 4 before `sret`.
 
 ## Fault containment
 
@@ -69,13 +51,6 @@ An **unknown syscall number** is not a fault: the caller gets `SysError::Unknown
 
 Kernel-mode faults are treated as unrecoverable and panic.
 
-## Invariants
+## The rules
 
-| ID | Invariant | Where it holds |
-|---|---|---|
-| TRAP-001 | `sepc` is incremented by 4 after every `ecall`. | `handle_syscall`, `trap/syscall.rs` |
-| TRAP-002 | Unknown syscall number → `SysError::UnknownSyscall`; no panic. | `handle_syscall`, `trap/syscall.rs` |
-| TRAP-003 | User page fault → `TaskState::Faulted`; no panic. | `handle_user_fault`, `trap/fault.rs` |
-| TRAP-004 | Kernel page fault → panic (legitimate). | `handle_user_fault`, `trap/fault.rs` |
-| TRAP-005 | `sepc` on `sret` is verified to be within canonical user VA range. | **No code checks it.** `first_entry` states it as a precondition |
-| TRAP-006 | `sstatus.SPP` is `User` before every `sret` to user mode. | **No code checks it.** A frame's `sstatus` is written when a task is created (`task/spawn.rs`, `main.rs`) with SPP clear, and by the trap entry |
+What must always be true of a trap, and what keeps it true: [Design Rules: Kernel](../design-rules/kernel.md), `TRAP`.

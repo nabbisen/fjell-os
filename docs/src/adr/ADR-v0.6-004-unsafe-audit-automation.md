@@ -5,7 +5,12 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: `fjell-unsafe-audit --check` runs in CI on every pull request and fails a site without a `// SAFETY:` comment; the charter is [assurance/unsafe-charter.md](../assurance/unsafe-charter.md). Never built: a committed inventory (`--json` prints it on demand). Changed since: the comment may be up to **12** lines above the site, must be the site's own, and must carry a `category=` the body supports (the page said 4 lines; corrected in place). At 0.57 the audit counts 359 sites (the 261 is the v0.6.0 figure). Current: [unsafe gate](../assurance/unsafe-gate.md).
+> **As built, 0.57**
+>
+> - **Holds:** `fjell-unsafe-audit --check` runs in CI on every pull request and fails a site without a `// SAFETY:` comment; the charter is [assurance/unsafe-charter.md](../assurance/unsafe-charter.md).
+> - **Never built:** a committed inventory (`--json` prints it on demand).
+> - **Changed since:** the comment may be up to **12** lines above the site, must be the site's own, and must carry a `category=` the body supports (the page said 4 lines; corrected in place). At 0.57 the audit counts 359 sites (the 261 is the v0.6.0 figure).
+> - **Current:** [Unsafe Code](../assurance/unsafe-charter.md).
 
 ## Context
 

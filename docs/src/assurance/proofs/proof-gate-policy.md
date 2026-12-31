@@ -1,123 +1,87 @@
-# Verus Proof Gate Policy
+# Proof Policy
+
+**Status:** Normative — decided in RFC-v0.17-005, and changed only by an RFC.
 
 **Read against the tree at:** 0.57
 
-Fjell stays Rust-first. Verus is used only for small, stable,
-security-critical logic where proof value exceeds maintenance cost.
-This policy governs how proofs enter CI without slowing ordinary work.
+What Fjell proves with [Verus](https://github.com/verus-lang/verus), what a missing proof blocks, and how a proof becomes required. How to do the work is in
+[Working with Proofs](./working-with-proofs.md).
 
-## Gate levels
+## The principles
 
-| Level | Meaning |
-|-------|---------|
-| **Experimental** | `release_required = false`: release rehearsal Gate 10 does not block on it. `ci-verus` still requires a pass for every registered target, whatever its level. No target is Experimental today. |
-| **Pilot-required** | Required for PRs that touch the target's module. |
-| **Release-required** | Failure blocks the release tag. |
+- **Fjell stays Rust-first.** Verus is used only for small, stable logic that security depends on, where a proof is worth more than it costs to keep.
+- **The kernel never needs Verus to build.** Most contributors never need to know it.
+- **Every proof is tied to the code that ships**, by a conformance test. A proof of a model that nothing compares with the code is worth nothing.
+- **A test is evidence and never a proof.** Where the prover did not run, no report says that something was proved.
+- **A proof replaces no other check**: not a negative test, not fuzzing, not the `unsafe` audit, not a review.
 
-## Staging (RFC-v0.17-005)
+## What is proved today
 
-| Version | Status |
-|---------|--------|
-| v0.17.0 | All pilot targets **Experimental** (conformance-only in CI until the Verus toolchain is pinned). |
-| v0.17.1 | Pilot-required for touched target modules. |
-| v0.18.0 | Tier-3 targets (capability, lease) promoted to **Release-required** (RFC-v0.18-001). boot-control stays pilot-required. |
-| 0.57 | boot-control promoted to **Release-required** (RFC-0.57-006 D6), once its proof was of the decision the boot makes; by a stated exception to the two-milestone criterion (record: [`v0.57-boot-control-promotion.md`](./review-records/v0.57-boot-control-promotion.md)). |
+| Target | What is proved | Release-required since |
+|---|---|---|
+| `capability` | A capability that is made from another never has a right that the other lacks | 0.18.0 |
+| `lease` | A revoked binding never works again, not even after the slot of its lease is used for a new one | 0.18.0 |
+| `boot-control` | The decision over the two boot-control copies, and the order in which they are written back: an interruption at any point leaves a usable copy | 0.57 |
 
-## Promotion criteria
+`verification/verus/verus-targets.toml` is the register, and `cargo xtask verus-check` prints what was proved. `TOOLCHAIN.lock` beside it pins the prover,
+the solver and the command.
 
-A target becomes release-required only when all hold:
+## What a missing proof blocks
 
-- proof passed in CI across at least two releases/milestone tags,
-- Rust conformance test exists and passes,
-- a proof review record exists,
-- maintenance cost is acceptable,
-- no hidden unsound assumptions (all assumptions written in the proof file).
+| Level | In CI | At a release (Gate 10) |
+|---|---|---|
+| **Release-required** (`release_required = true`) | Red | **Blocks the release.** `CONFORMANCE-ONLY`, which is what the tool says without a prover, does not count |
+| **Experimental** (`release_required = false`) | Red | Does not block. No target is at this level today |
 
-**R-V1 (architect rule):** a target whose Verus machine-check FAILS stays
-Experimental — or, if already promoted, blocks the release — even if every
-Rust test passes. Property and conformance tests are evidence, never proof;
-machine-check is the promotion precondition (C5) and a bare `PASS` is never
-reported by the conformance fallback (C7: `CONFORMANCE-ONLY` /
-`CONFORMANCE-FAIL`, JSON `machine_check = not_run`).
+RFC-v0.17-005 also has a level between them: *pilot-required*, a proof that is needed when a change touches its module. **No tool knows this level.** CI proves every
+target on every push, which is stricter.
 
-### Promotion artifact checklist (per promoted target)
+## Before a target becomes release-required
 
-1. Pinned Verus release (`TOOLCHAIN.lock [verus]`)
-2. Pinned solver version (`TOOLCHAIN.lock [z3]`)
-3. Exact check command (`TOOLCHAIN.lock [run] command`)
-4. Machine-check logs / CI marker record (`ci-verus` artifact)
-5. Updated proof review record (review-records/)
-6. Failure policy documented (R-V1 above + demotion criteria below)
-7. Conformance + property tests passing at the promoting tag
-8. Assumptions enumerated in the proof file header
-9. *(lease only)* epoch wrap modeled: retire-before-wrap (architect C6;
-   `RevokeOutcome::MustRetire` at `u32::MAX`, LEASE-VERUS-005)
+All of these must hold:
 
-## Demotion criteria
+- its proof passed in CI at two milestones or more
+- a Rust conformance test exists and passes
+- a review record exists
+- the cost of keeping it is acceptable
+- every assumption is written down in the proof file
 
-A target may be demoted (retaining conformance tests) if the Verus toolchain
-breaks repeatedly, the proof blocks important fixes without safety value, the
-proof no longer matches the implementation, or the logic is being redesigned.
-Demotion of a release-required target requires architect approval.
+**A target whose proof fails stays experimental, whatever its tests say** (rule R-V1). If it is release-required already, it blocks the release.
 
-## Non-negotiables
+The change that promotes it leaves this behind:
 
-- Verus is never a kernel build dependency.
-- Every proof maps to shipped Rust via a conformance test (no proof-theater).
-- Most contributors never need Verus knowledge.
+1. the pinned Verus release, solver version and command, in `TOOLCHAIN.lock`
+2. the record of the CI run
+3. an updated review record, in `docs/src/assurance/proofs/review-records/`
+4. conformance and property tests that pass at that commit
+5. the assumptions, listed in the header of the proof file
+6. for `lease`: the end of the epoch's range modelled as a lease that is retired before it wraps
 
-## Current state
+## Demoting a target
 
-Three targets configured (`verification/verus/verus-targets.toml`), **all Release-required**:
-capability and lease (tier 3, promoted v0.18.0) and boot-control (tier 3, promoted 0.57, RFC-0.57-006 D6, on the
-owner's ruling of 2026-12-27). All are machine-checked (8, 11 and 13 verified, 0 errors; `TOOLCHAIN.lock [result]`) under the pinned
-toolchain (`verification/verus/TOOLCHAIN.lock`). The release gate (`release-rehearsal` Gate 10) enforces all three. CI's `ci-verus` job
-records them per push under the prover the lock pins, and is red when any is not proved; **it recorded nothing from 0.43.0 to 0.56.0**
-(it installed a retired prover, `verus-check` refused it, and the job showed green: **E-174**, closed by RFC-0.57-006).
+A target may be demoted, and keeps its conformance tests, when the toolchain breaks again and again, when the proof holds back an important fix without adding
+safety, when it no longer matches the code, or when the logic is being redesigned. **Demoting a release-required target needs the architect's approval.**
 
-## Promotion ledger
+## What Verus is not used for
 
-The first promotion criterion — "proof passed in CI across at least two
-releases/milestone tags" — is tracked here. Promotion to
-`release_required = true` is a deliberate, recorded decision, not automatic.
+A proof covers pure logic only. These are out of scope for version 1, and adding one needs an RFC of its own:
 
-| Milestone | Verus markers | Recorded by |
-|-----------|---------------|-------------|
-| v0.17.0   | CONFORMANCE-ONLY (toolchain absent) | — (does not count toward promotion) |
-| v0.17.1   | capability / lease / boot-control = PASS (19 verified, 0 errors) | first CI-recorded PASS (`ci-verus`) |
-| v0.18.0   | capability / lease / boot-control = PASS | **second PASS — two-milestone criterion met** |
-| v0.18.1   | capability / lease / boot-control = MACHINE-CHECKED-PASS (20 obligations; markers renamed per C7) | architect conditions C4–C8 landed |
+- device drivers, and the order of register accesses (the MMIO audit covers that)
+- the management of DMA memory, page tables and trap entry
+- the scheduler
+- a service's ordinary logic. One function is an exception: `write_back` in `bootctl`, which decides the order in which the two copies are written
 
-**Promotion executed at v0.18.0 (RFC-v0.18-001):** the tier-3 targets
-`capability` and `lease` are now `release_required = true`. `boot-control`
-remained pilot-required until 0.57 (RFC-0.57-006), when its proof became a proof of the decision the boot makes and it was promoted by a
-recorded exception (the table above). For a release-required target the gate is
-strict — `CONFORMANCE-ONLY` (prover absent) blocks `--release-required`, so a
-release cannot be cut for these targets without a passing Verus run
-(`TOOLCHAIN.lock`). Demotion remains available with architect sign-off.
+## What stands beside the proofs
 
-## Callsite audit (Gate 11) — scope statement
+`cargo xtask callsite-audit` (Gate 11) reads the source text for three things: an epoch that could wrap, the subset test in the path that mints a capability, and a
+system call written by hand. It is a guard and not a verification.
 
-`cargo xtask callsite-audit` is a **static heuristic guard**, not a complete
-call-site verification. It pattern-scans for the pre-C6 lease epoch wrap,
-the presence of `is_subset_of` in the mint path, and raw syscall `asm!` blocks.
-(Its check 3, on duplicate BCB selection logic, is retired: the rule moved
-into the type system, where `BcbGeneration` has no public ordering and
-`decide_bcb` holds the one comparison -- RFC-0.55-002 item C; the function was `select_bcb_mirror` until RFC-0.57-006 D1 replaced it with the decision the boot actually makes.) It complements the Verus proofs and the conformance tests; it does
-not replace either. Future strengthening (per architect review v0.19 M-02):
-narrow to function bodies, fail on raw rights-bitmask comparisons in the
-mint path, and scan all cap-installation call sites.
+## When each target was promoted
 
-## Verus scope guardrail
-
-Formal verification targets must remain pure-logic predicates. The following
-are explicitly out of scope for Verus adoption in Fjell OS v1.x:
-
-- Device drivers (MMIO/DMA operations)
-- Scheduler internals
-- MMIO ordering proofs (covered by the MMIO audit gate)
-- DMA memory management
-- General service code (one function is in scope: `bootctl`'s `write_back`, which decides the order in which the two boot-control copies are written)
-
-Proposals to add Verus to these areas require a separate RFC with architect
-approval.
+| Release | What happened |
+|---|---|
+| 0.17.0 | All three targets registered. The prover was not yet pinned, so nothing was proved |
+| 0.17.1 | The first proof recorded in CI, for all three |
+| 0.18.0 | The second. `capability` and `lease` became release-required (RFC-v0.18-001) |
+| 0.43.0 to 0.56.0 | **CI proved nothing and showed green**: it installed a retired prover, which the tool refused (**E-174**). The releases were gated by local runs |
+| 0.57 | CI reads the pinned prover, and is red unless every target is proved. `boot-control` became release-required, by a recorded exception to the rule of two milestones ([record](./review-records/v0.57-boot-control-promotion.md)) |

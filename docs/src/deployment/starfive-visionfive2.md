@@ -5,7 +5,7 @@
 *Implements RFC-v0.12-005. This is the planned first hardware deployment
 target beyond QEMU `virt`.*
 
-> **No board has ever booted Fjell (E-004; [v1.0 Known Limitations](../releasing/v1-limitations.md), row 1).** Steps 1 and 2 run on a
+> **No board has ever booted Fjell (E-004; [Known Limitations](../releasing/v1-limitations.md), row 1).** Steps 1 and 2 run on a
 > host. Steps 3 to 5 and the failure table describe the bring-up that is intended: the kernel has one platform, `qemu_virt`, and
 > nothing reads `board-profile.toml`. Do not follow them as instructions that work.
 

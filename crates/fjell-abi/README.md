@@ -1,11 +1,19 @@
 # fjell-abi
 
-The stable ABI surface of [Fjell OS](https://github.com/nabbisen/fjell-os) — a
-capability-based microkernel for high-assurance edge and fleet nodes.
+The interface between the kernel and the programs of
+[Fjell OS](https://github.com/nabbisen/fjell-os), a capability-based microkernel
+for high-assurance edge and fleet nodes. `no_std`, no dependencies.
 
-`no_std`, zero dependencies. Contains syscall numbers, capability kinds and
-rights, service image identifiers, and boot-control types: the definitions
-shared between the kernel and every user-space service.
+| Module | What it has |
+|---|---|
+| `syscall`, `error` | The numbers of the system calls, and the error codes |
+| `task`, `lease` | Identifiers of tasks and leases, and the rules for leases |
+| `service` | Identifiers of the system images and of their endpoints |
+| `boot` | The record that the kernel gives to the first program |
+| `spawn`, `mmio` | Limits that the kernel and the services share |
+
+The kinds and rights of capabilities are not here. They are in `fjell-cap`, in the
+repository.
 
 ## Status
 

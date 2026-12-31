@@ -1,80 +1,64 @@
-# Documentation audit
+# How This Documentation Is Kept
 
 **Read against the tree at:** 0.57
 
-How this project's documentation is kept organised, how it is kept true, and what no instrument can promise about either. It
-replaces the audit of 2026-09-16, which is kept as [a historical record](../history/documentation-structure-audit.md): that page
-measured the tree on one day, went stale in the directory it described, and was wrong about the corpus for months while four
-green subchecks sat beside it. **This page states no count of pages.** A count is printed by the subcheck that holds it.
+Who may change which page, what to do when a page and the code disagree, what is checked by a program, and what nobody checks but you.
 
-## The shape
+## Four kinds of statement
 
-Every page is under `docs/src/`, and every page there is reachable from [`SUMMARY.md`](../SUMMARY.md). Nothing in `docs/` outside
-`docs/src/` is a Markdown page. The four files a visitor to the repository meets first stay at the repository root, outside the
-book, and are declared by name in `book_structure.rs` (`ROOT_PAGES`). The build output, `docs/book/`, is ignored by `.gitignore`.
+| Kind | Where it lives | Who changes it | How you know it |
+|---|---|---|---|
+| **1. What must be true** | [Requirements](../requirements/requirements-definition.md), [Direction and Identity](../identity/v1-direction.md), [Non-Goals](../releasing/v1-non-goals.md): the owner's.<br>[Design Rules](../design-rules/), [Design Philosophy](../internals/design-philosophy.md), [Interface Stability](../abi/policy.md), [IPC Registers](../abi/ipc-register-layout.md), [Proof Policy](./proofs/proof-gate-policy.md): by an RFC or an ADR | **A decision only** | `**Status:** Normative` at the top |
+| **2. How it works today** | [External Design](../external-design/), [Known Limitations](../releasing/v1-limitations.md), the guides, the *Today* columns on the pages above | Whoever changes the code, in the same commit | `**Read against the tree at:** 0.57` |
+| **3. Why it is so** | [Architecture Decisions](../adr/), and `rfcs/` outside this book | Nobody. A new decision replaces an old one | `**Status:** Accepted`, or *Implemented* |
+| **4. What happened** | [Records](../history/), `rfcs/ERRATA.md`, `releases/` | Nobody. A correction is added with its date | `**Status:** Historical` |
 
-| What it holds | Where it lives |
+**One fact has one home.** Every other page links to it. A page that repeats a table from somewhere else is the page that will be wrong next year.
+
+## When a page and the code disagree
+
+**One of them is wrong. Decide which, before you change anything.**
+
+| The page says | Then | Do |
+|---|---|---|
+| what **must** be true (kind 1) | The code is wrong, or the requirement is. **It is never right to change the page so that it fits the code** | Set its *Today* column to what is true. Then fix the code, or file an erratum and a row in [Known Limitations](../releasing/v1-limitations.md), or bring the change of the requirement to a decision |
+| how it **is** (kind 2) | Look for the rule behind it first: is this the design that was decided? | If it is, correct the page. If it is not, the code is wrong, as above |
+| what was **decided or happened** (kinds 3 and 4) | Nothing is wrong. It was so then | Leave the text. Add a dated note if a reader could be misled |
+
+This rule exists because it was broken. Until 0.57 a page could only be *read against the tree*, so whatever differed from the code was corrected to match it. **Requirements were rewritten that way** (Errata E-199), and
+nobody noticed that 328 of the 372 design rules of the first version were in no page at all.
+
+Before a page is deleted or merged, go through it line by line and find the new home of each statement. What has none is either wrong, or about to be lost.
+
+## What a program checks
+
+`cargo xtask consistency-check --all` runs on every push. These parts of it read the documentation:
+
+| What | Check |
 |---|---|
-| decisions | `adr/`; a replaced decision is under `adr/superseded/` |
-| a record of one moment | `history/` (and, by the same rule, `adr/superseded/`) |
-| a procedure or a reference | the chapter it belongs to |
-| the RFC corpus, errata and answers | `rfcs/`, outside the book |
-| release records and data a tool reads | `releases/`, outside the book |
+| Every page is in the sidebar, once. No page is outside the book | `summary-completeness`, `prose-in-the-book`, `no-stub-pages`, `unique-doc-directory-names` |
+| Every page has a kind, and says so on its own first lines | `page-stamps`, `historical-status-lines` |
+| Links between pages lead somewhere, on disk and on the published site | `doc-links` |
+| The system calls and errors, the services, the commands and the examples in the SDK pages are those of the code | `syscall-doc`, `service-table`, `xtask-commands`, `sdk-examples` |
+| Every accepted defect has a row in Known Limitations. No page still reports one that is closed | `errata-limitations`, `closed-erratum-prose` |
+| The threats, the standards table and the readiness table agree with what they cite | `threat-model`, `standards-mapping`, `readiness-summary` |
+| Numbers, versions and the release history on the front pages | `landing-page`, `doc-counts`, `version-currency`, `changelog`, `roadmap-currency` |
+| Status and folder of each RFC, of its handoff and of its errata | `rfc-policy`, `rfc-status-folder`, `handoff-status`, `errata-tracking` |
 
-A page under `history/` or `adr/superseded/` carries a `**Status:**` line in its first lines, saying that it is kept for the record.
+## What nothing checks
 
-## What holds it, by name
+- **Whether a page is true.** A stamp says when somebody last compared the page with the code. It does not say that they were right, and the page can be wrong the day after.
+- **Whether the kind of a page is the right one.** [Page Verdicts](./page-verdicts.md) is a list of judgements. A page that is wrongly called a record is never compared with the code.
+- Links to a section of a page (`page.md#section`). Paths and names in backticks, numbers in the middle of a sentence, and the number of a step or a section that another page cites.
+- **Whether every requirement and every design rule still has a home**, and whether the test that a rule names still exists. A check for this is proposed (RFC-0.57-011).
+- Comments in the code.
 
-Each of these is a subcheck of `cargo xtask consistency-check`, and each prints its own figures when it runs:
+## Adding, changing and removing a page
 
-- `summary-completeness`: every page is listed in `SUMMARY.md`, and every entry there resolves.
-- `prose-in-the-book`: no Markdown page lives in `docs/` outside `docs/src/`, other than the declared root pages.
-- `no-stub-pages`: a page whose body only points at a file outside the book is either the real document or is not a page.
-- `unique-doc-directory-names`: no two directories under `docs/`, and none against a repository-root directory, share a name.
-- `historical-status-lines`: a page in a historical directory says so.
-- `doc-links`: a relative link resolves.
-- `doc-counts`, `version-currency`, `standards-mapping`, `readiness-summary`, `closed-erratum-prose`: the figures, versions, rows
-  and statements about errata that each of them reads out of an exact place in a page.
+1. Decide which kind it is, and which question of a reader it answers. If another page answers that question, extend that one.
+2. Put it into `docs/src/SUMMARY.md` and [Page Verdicts](./page-verdicts.md).
+3. Give it the line of its kind: a stamp, or a status.
+4. **When a page is moved or merged**, add its old address to `[output.html.redirect]` in `docs/book.toml`. The book is public, and people link to it.
+5. Build it and read it: `mdbook build docs`.
 
-## What none of them reads, and what is done about it
-
-**No instrument reads whether a page is true.** `doc-counts` says why a general check of every asserted number cannot be built: most
-numbers in the documentation are measurements, examples or history, with no single source of truth to derive them from. A path
-that resolves is not a row that is still true.
-
-So the project does two things instead, and says how far they reach.
-
-**1. A verdict for every page.** [Page verdicts](./page-verdicts.md) lists every page under `docs/src/` with one of three verdicts and the
-reason for it:
-
-- **claim-bearing**: the page says how a mechanism behaves, or states a figure about the tree, a name, a path or a command. It is read
-  against the code, a test or a command that was run.
-- **record**: the page records a moment: a review, an audit, a drill, release notes, a superseded decision. It says so **on its own
-  page**, in a `**Status:**` line near the top, and is read for its pointers only.
-- **index or template**: the page only points elsewhere, or holds placeholders, and states no behaviour.
-
-So every page is either read against the tree, or tells its reader that it was not, or states nothing.
-
-The population is read from the tree; the verdict is a reader's judgement. **That is the bound of this pass: a page wrongly set aside is
-dropped silently and looks the same as one that was read**, and the record's own status line is what lets a reader see it was not. A page
-wrongly called *claim-bearing* costs reading time and nothing else, so the set-aside rows are the part that gets a second reader.
-
-**2. A stamp on every claim-bearing page.** A claim-bearing page carries one line,
-
-    **Read against the tree at:** <milestone>
-
-meaning that someone compared its statements with the tree of that milestone, written `MAJOR.MINOR` and not later than the milestone that
-follows the newest release. The `page-stamps` subcheck holds that the line is present on every claim-bearing page, once, in that form,
-and absent from every other page; that every record carries its status line, by the same rule `historical-status-lines` applies to
-`history/` and `adr/superseded/`; that every page has exactly one verdict and every verdict a page; and it prints how many claim-bearing
-pages were last read before the newest release, and which is the oldest. **It reads a date. It does not judge whether the page beneath
-the date is true**, and a stamp can be present on a page that is wrong. What it closes is the unknown: the difference between *nobody can
-tell when this was last true* and *this was read at that milestone*.
-
-## What this does not do
-
-- It does not make a page true, and a page can go stale the day after it is stamped; the stamp makes visible how long ago that was.
-- It does not read `rfcs/`, `CHANGELOG.md` or `releases/`, which are records.
-- It does not judge whether a page is well written.
-- Exit criterion 8 of [the release cycle](../releasing/v0-release-cycle.md) is not widened by it: the stamps give a cut a count of the
-  claim-bearing pages last read before the newest release, and the oldest of them, derived and not typed.
+Write short sentences for somebody who has never seen the project. Say first what the page is about, put facts into tables, and leave out how the page came to be: that is in the history of the repository.

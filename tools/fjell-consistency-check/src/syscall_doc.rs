@@ -1,14 +1,15 @@
 //! RFC-0.50-002: **`syscall-doc`** -- the published syscall tables are compared with `SyscallNumber`.
 //!
 //! `syscall-surface` (RFC-v0.22-001 Slice 1, made a rule by RFC-0.49-002) reads three source files and a TOML and **no document**,
-//! while `doc-counts` declined the question in writing on the grounds that `syscall-surface` covered it. The Syscall Reference and
+//! while `doc-counts` declined the question in writing on the grounds that `syscall-surface` covered it. The System Calls page and
 //! `kernel.md`'s group table therefore drifted for twenty milestones -- seven live syscalls missing from the first, eight from the
 //! second, a count of 26 against 35 -- with nothing reading them. This reads them.
 //!
 //! **Two tables, three directions each.**
 //!
-//! * `docs/src/api/syscalls.md` -- rows `| <number> | \`Name\` | <wrappers> | <group> |`. Fails on **a row naming no variant**, **a variant
-//!   no row names**, **a row whose number disagrees with the enum**, and a variant named twice.
+//! * `docs/src/api/syscalls.md` -- rows `| <number> | \`Name\` | <wrappers> | … |` of the table whose header begins with `#`. Fails on **a row
+//!   naming no variant**, **a variant no row names**, **a row whose number disagrees with the enum**, and a variant named twice. Scoped to
+//!   that table because the same page carries the error table, whose rows have the same shape (`| 0 | \`Ok\` | … |`).
 //! * `docs/src/external-design/kernel.md` -- the `| Group | Syscalls |` table, which names syscalls by **snake-case wrapper name** and has
 //!   no numbers. Fails on a name that is no variant's snake-case, a variant no entry names, a duplicate.
 //!
@@ -19,14 +20,14 @@
 //! right could not tell `ipc_call_words` from `ipc_recv_msg` swapped, and could not see `ipc_try_send`, which names a wrapper that does not
 //! exist (the pre-0.27 name, renamed at E-022).
 //!
-//! **The wrapper column is checked narrowly** (D4): every `sys_*` the Syscall Reference's third column names must exist as a `pub fn`; and a
+//! **The wrapper column is checked narrowly** (D4): every `sys_*` the page's third column names must exist as a `pub fn`; and a
 //! row that says it has **no wrapper** (`—`) must not have one -- `sys_cap_delete` has existed since 0.47 while the page said otherwise.
 //!
 //! **Nothing found is a failure.** A table whose rows cannot be found (its header renamed, the section removed) is FAIL, not a pass over
 //! nothing.
 //!
-//! **Not checked:** the prose around the tables (which is why RFC-0.50-002 D3 removes the hand-typed counts from it), the *Group* column's
-//! assignment, what a wrapper's signature is, and the service tables.
+//! **Not checked:** the prose around the tables (which is why RFC-0.50-002 D3 removes the hand-typed counts from it), the columns that say what
+//! a call does and what it needs, the *Group* column's assignment, what a wrapper's signature is, and the service tables.
 
 use crate::syscall_table::parse_declared;
 use std::collections::{BTreeMap, BTreeSet};
@@ -112,14 +113,21 @@ struct RefRow {
     wrappers: String,
 }
 
+/// The rows of the **call table**: the one whose header's first cell is `#`.
 fn parse_reference(src: &str) -> Vec<RefRow> {
+    let mut in_table = false;
     let mut rows = Vec::new();
     for line in src.lines() {
         if !line.trim_start().starts_with('|') {
+            in_table = false;
             continue;
         }
         let c = cells(line);
-        if c.len() < 3 {
+        if c[0] == "#" {
+            in_table = true;
+            continue;
+        }
+        if !in_table || c.len() < 3 {
             continue;
         }
         let Ok(number) = c[0].parse::<u32>() else {
@@ -289,10 +297,10 @@ pub fn evaluate(i: &Inputs<'_>) -> Result<Report, Vec<String>> {
         .map(|(n, v)| (snake(n), (n.as_str(), *v)))
         .collect();
 
-    // ── the Syscall Reference ────────────────────────────────────────────────────
+    // ── the System Calls page ────────────────────────────────────────────────────
     let rows = parse_reference(i.reference);
     if rows.is_empty() {
-        problems.push("docs/src/api/syscalls.md: no syscall rows found (`| <number> | `Name` | … |`): a table whose header was renamed or removed is a failure, not a pass over nothing".into());
+        problems.push("docs/src/api/syscalls.md: no syscall rows found (`| <number> | `Name` | … |`, under a header that begins with `#`): a table whose header was renamed or removed is a failure, not a pass over nothing".into());
     }
     let mut seen_ref: BTreeSet<&str> = BTreeSet::new();
     let mut wrappers_checked = 0usize;
@@ -448,10 +456,10 @@ fn check_alias(
 
 // ── the error tables (0.51: RFC-0.51-002 R2) ────────────────────────────────────────────────────────────────────────────────────────────
 //
-// `SysError` is the ABI's other enumerated surface, and its two documented tables had drifted exactly as the syscall tables had: the inventory
-// stopped at `-33` and the reference at `-5` while the enum grew to 29 values -- found when a new pair of codes (`MmioQuotaExceeded`,
-// `MmioTableFull`) had nowhere to be documented *because the table was not complete to begin with*. Each table is held to the enum: every
-// variant, **with its value**, and no row for a variant that does not exist.
+// `SysError` is the ABI's other enumerated surface, and its documented tables had drifted exactly as the syscall tables had: one stopped at `-33`
+// and the other at `-5` while the enum grew to 29 values -- found when a new pair of codes (`MmioQuotaExceeded`, `MmioTableFull`) had nowhere to
+// be documented *because the table was not complete to begin with*. There is one table since 0.57 (RFC-0.57-002 Amendment 9), and it is held to
+// the enum: every variant, **with its value**, and no row for a variant that does not exist.
 
 /// `Name = value,` lines inside `pub enum SysError { ... }`.
 pub fn parse_error_enum(src: &str) -> Vec<(String, i64)> {
@@ -486,7 +494,7 @@ pub fn parse_error_enum(src: &str) -> Vec<(String, i64)> {
 }
 
 /// `(value, Name)` for each row of an **error table**: the table whose header row is `| Code | Name | ...` or `| Value | Name | ...`. Scoped to
-/// that table because the same documents carry other tables of the same shape (`| 100 | \`IrqBind\` | ... |`, a syscall row).
+/// that table because the same page carries another of the same shape (`| 100 | \`IrqBind\` | ... |`, a syscall row).
 pub fn parse_error_rows(doc: &str) -> Vec<(i64, String)> {
     let mut in_table = false;
     let mut out = Vec::new();
@@ -725,10 +733,26 @@ mod tests {
             err.iter().any(|e| e.contains("table was not found")),
             "{err:?}"
         );
-        let err = run("# empty\n", KERNEL, WRAPPERS).unwrap_err();
-        assert!(
-            err.iter().any(|e| e.contains("no syscall rows found")),
-            "{err:?}"
+        let renamed = REFERENCE.replace("| # | Syscall number |", "| No. | Syscall number |");
+        for doc in ["# empty\n", renamed.as_str()] {
+            let err = run(doc, KERNEL, WRAPPERS).unwrap_err();
+            assert!(
+                err.iter().any(|e| e.contains("no syscall rows found")),
+                "{err:?}"
+            );
+        }
+    }
+
+    /// One page holds both tables since 0.57, and their rows have the same shape: `| 0 | `Ok` | … |` is an error, not a call.
+    #[test]
+    fn an_error_table_on_the_same_page_is_not_read_as_calls_and_the_reverse() {
+        let page = format!("{REFERENCE}\n## The errors\n\n{ERR_DOC}");
+        assert_eq!(run(&page, KERNEL, WRAPPERS).unwrap().reference_rows, 4);
+        assert_eq!(
+            evaluate_errors(ERR_RS, &[("a.md", &page)])
+                .unwrap()
+                .variants,
+            4
         );
     }
 
@@ -829,19 +853,10 @@ mod tests {
     }
 
     #[test]
-    fn the_real_error_tables_agree_with_the_enum() {
-        let (e, inv, refd) = (
-            real("crates/fjell-abi/src/error.rs"),
-            real("docs/src/abi/v0.1-inventory.md"),
-            real("docs/src/reference/syscall-abi.md"),
-        );
-        let r = evaluate_errors(
-            &e,
-            &[
-                ("docs/src/abi/v0.1-inventory.md", &inv),
-                ("docs/src/reference/syscall-abi.md", &refd),
-            ],
-        );
+    fn the_real_error_table_agrees_with_the_enum() {
+        let e = real("crates/fjell-abi/src/error.rs");
+        let page = real("docs/src/api/syscalls.md");
+        let r = evaluate_errors(&e, &[("docs/src/api/syscalls.md", &page)]);
         assert!(r.is_ok(), "{:#?}", r.err());
     }
 }

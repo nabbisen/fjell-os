@@ -5,7 +5,12 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: `CATALOG_V1` is frozen and checked (`cargo xtask schema check`), tags are unique, the codec rejects trailing bytes and reports `UnknownTag`. Never built: version negotiation at a handshake (`CatalogVersion` is used by no stream). Changed since: `diagnosticsd` has no `fjell-semantic-v1` dependency, and `proxy-text` reads the `fjell-semantic-format` wire envelopes, not v1; the v1 renderer in its library is used by no service. Current: [abdd semantic](../external-design/abdd-semantic.md).
+> **As built, 0.57**
+>
+> - **Holds:** `CATALOG_V1` is frozen and checked (`cargo xtask schema check`), tags are unique, the codec rejects trailing bytes and reports `UnknownTag`.
+> - **Never built:** version negotiation at a handshake (`CatalogVersion` is used by no stream).
+> - **Changed since:** `diagnosticsd` has no `fjell-semantic-v1` dependency, and `proxy-text` reads the `fjell-semantic-format` wire envelopes, not v1; the v1 renderer in its library is used by no service.
+> - **Current:** [abdd semantic](../external-design/abdd-semantic.md).
 
 ## Context
 

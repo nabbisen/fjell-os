@@ -80,9 +80,8 @@ const RELEASE_CHECKLIST_PATH: &str = "docs/src/releasing/release-checklist.md";
 /// written: `rfcs/ERRATA.md` quotes the apt line because it is the
 /// defect E-041 records, `rfcs/` quotes it in four RFCs including
 /// RFC-0.31-003 itself, this file's own fixtures must contain it to test
-/// for it, and `docs/src/releasing/v1-limitations.md` discloses it. A rule that
-/// failed on all of those would fail on the document that mandates the
-/// rule. The distinction is the one this subcheck has always drawn: a
+/// for it. A rule that failed on all of those would fail on the document that
+/// mandates the rule. The distinction is the one this subcheck has always drawn: a
 /// declaration tells you what to do, a record tells you what was done.
 const LIVE_INSTRUCTION_ROOTS: &[&str] = &[
     ".github/workflows",
@@ -96,25 +95,15 @@ const LIVE_INSTRUCTION_ROOTS: &[&str] = &[
 /// prerequisites of a shipped release and are correct as written —
 /// `docs/src/history/v0.1.0-scope.md` and `handoff-v0.17-v0.18.md` both
 /// name the apt line, and both are history. Named as one exclusion with a
-/// reason rather than a blocklist that grows quietly.
-/// RFC-0.32-003 D3 moved `v1-limitations.md` into the book, which brought it
-/// inside `docs/src` and therefore inside this scan for the first time. It
-/// discloses the apt line rather than instructing anyone to run it — the
-/// distinction this subcheck has always drawn, and the one the comment above
-/// already named this file for. Excluded by the same rule as the archive, and
-/// for the same stated reason, rather than by quietly reverting the move.
-const INSTRUCTION_EXCLUSIONS: &[(&str, &str)] = &[
-    (
-        "docs/src/history",
-        "the book's archive of release notes and past milestone handoffs \
+/// reason rather than a blocklist that grows quietly. (`v1-limitations.md` was
+/// excluded beside it until 2026-12-31, because it quoted the line. The part
+/// that did is in the archive now, and the page is read like any other.)
+const INSTRUCTION_EXCLUSIONS: &[(&str, &str)] = &[(
+    "docs/src/history",
+    "the book's archive of release notes and past milestone handoffs \
          (`docs/src/releases/` until RFC-0.32-003 renamed it out of its \
          collision with `docs/src/release/`)",
-    ),
-    (
-        "docs/src/releasing/v1-limitations.md",
-        "discloses the apt line as a limitation; a record, not a declaration",
-    ),
-];
+)];
 
 /// Files the scan must have visited. A path typo or a moved directory would
 /// otherwise empty the scan silently, and an empty scan reports PASS — the

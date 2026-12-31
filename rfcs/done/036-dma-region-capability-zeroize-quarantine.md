@@ -2,7 +2,7 @@
 
 **RFC ID:** 036  
 **Also known as:** RFC-v0.2-006  
-**Status:** Implemented (v0.2.0)
+**Status:** Implemented-with-Errata (v0.2.0) — re-marked 2026-12-31: the quarantine was never built (**E-201**)
 **Target version:** v0.2.0  
 **Phase:** Phase 4 — DMA Boundary Closure  
 **Related epics:** C (MMIO/DMA), A (Unified Capability Enforcement)

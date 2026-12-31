@@ -5,7 +5,12 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: every service is a separate task that reaches the others only through IPC (the console is the one side channel), none has authority beyond what it was granted but the console, a crashing service does not crash the kernel, and a restartable one is restarted without a reboot. Changed since: a service's identity is its kernel-attested `ImageId`; `ServiceId` (the 16-byte tag) is defined in `fjell-abi` and used by nothing. The list is not the boot: `init` also spawns sample-service, neg-test, proxy-braille, syncd, driver-virtio-net, netd, secure-transportd, diagnosticsd, fleetd and driver-uart. And several of those it names do not do what their line says: `rootfsd`, `snapshotd` and `driver-virtio-blk` exit at once; `verifyd` and `recoveryd` answer every request with a refusal or an error; `configd`, `devmgr`, `upgraded` and `powerd` do no configuration, device, update or power work. Replaced: identity by `ServiceId`, by [ADR-0.57-001](./ADR-0.57-001-how-authority-is-given-named-and-ended.md). Current: [v1 limitations](../releasing/v1-limitations.md) (row 48), [services](../external-design/services.md).
+> **As built, 0.57**
+>
+> - **Holds:** every service is a separate task that reaches the others only through IPC (the console is the one side channel), none has authority beyond what it was granted but the console, and a crashing service does not crash the kernel. Restarting a service without a reboot works, and is used for one test service: nothing watches the others (row 56).
+> - **Changed since:** a service's identity is its kernel-attested `ImageId`; `ServiceId` (the 16-byte tag) is defined in `fjell-abi` and used by nothing. The list is not the boot: `init` also spawns sample-service, neg-test, proxy-braille, syncd, driver-virtio-net, netd, secure-transportd, diagnosticsd, fleetd and driver-uart. And several of those it names do not do what their line says: `rootfsd`, `snapshotd` and `driver-virtio-blk` exit at once; `verifyd` and `recoveryd` answer every request with a refusal or an error; `configd`, `devmgr`, `upgraded` and `powerd` do no configuration, device, update or power work.
+> - **Replaced:** identity by `ServiceId`, by [ADR-0.57-001](./ADR-0.57-001-how-authority-is-given-named-and-ended.md).
+> - **Current:** [Known Limitations](../releasing/v1-limitations.md) (rows 48, 56), [services](../external-design/services.md).
 
 ---
 

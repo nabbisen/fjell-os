@@ -1844,7 +1844,7 @@ pub mod presentation {
 /// `ceil(4624 / 32)` = 145 chunks, i.e. **147 round trips** with `BEGIN` and
 /// `COMMIT`, and **294** for one emission plus one forward hop. This is a
 /// demonstration-scale workaround, not a designed transport; the
-/// requirement for one is open (see `docs/src/external-design/ipc.md` §7).
+/// requirement for one is open (see `docs/src/external-design/ipc.md`).
 pub mod chunked {
     /// Bytes carried per chunk: 4 `usize` words at 8 bytes each (riscv64gc).
     pub const CHUNK_BYTES: usize = 32;

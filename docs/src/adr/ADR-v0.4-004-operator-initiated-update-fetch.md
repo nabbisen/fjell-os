@@ -5,7 +5,11 @@
 
 **Read against the tree at:** 0.57
 
-> **As built, 0.57.** Holds: `upgraded` has `fetch_update_index()` and calls it once, at start; nothing polls. Never built: the gate on the anti-rollback policy (no service runs it), a policy engine that decides when to fetch (it is called unconditionally at start), HTTP parsing (the handler is a stub), and any connection, so *server-side push is structurally impossible* is vacuous. The broker's table has a row for `upgraded`; `upgraded` never asks the broker. Current: [v1 limitations](../releasing/v1-limitations.md) (rows 25, 42).
+> **As built, 0.57**
+>
+> - **Holds:** `upgraded` has `fetch_update_index()` and calls it once, at start; nothing polls.
+> - **Never built:** the gate on the anti-rollback policy (no service runs it), a policy engine that decides when to fetch (it is called unconditionally at start), HTTP parsing (the handler is a stub), and any connection, so *server-side push is structurally impossible* is vacuous. The broker's table has a row for `upgraded`; `upgraded` never asks the broker.
+> - **Current:** [Known Limitations](../releasing/v1-limitations.md) (rows 25, 42).
 
 ---
 
