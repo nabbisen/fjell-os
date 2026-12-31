@@ -1579,6 +1579,10 @@ pub mod negative_markers {
     /// deciding service's own output for this one, the same split
     /// `health-fail.toml`/`upgrade.toml` already established.
     pub const REMOTE_DIAG_BUNDLE_READY: &str = "NEG:REMOTE_DIAG:BUNDLE_READY:PASS";
+    /// `semantic-stream` refused a publish from a program that is not in its table of publishers (RFC-0.57-012 D1). Printed by the
+    /// **stream**, at the decision, once for each program that is refused; the `semantic-liar` tier asks for it.
+    pub const SEMANTIC_PUBLISH_BY_UNLISTED_REFUSED: &str =
+        "NEG:SEMANTIC:PUBLISH_BY_UNLISTED_REFUSED:PASS";
 }
 
 // ── RFC v0.4-005: diagnosticsd IPC protocol ───────────────────────────────────

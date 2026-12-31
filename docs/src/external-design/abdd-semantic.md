@@ -42,7 +42,7 @@ The node types are defined in `crates/formats/fjell-semantic-format`. The names 
 
 ## 3. How it travels
 
-1. A service publishes a node to `semantic-stream`, in parts of 32 bytes ([IPC](./ipc.md), section 4). A message that is not whole and valid is refused.
+1. A service publishes a node to `semantic-stream`, in parts of 32 bytes ([IPC](./ipc.md), section 4). The stream asks **who** publishes, by the image that the kernel names as the sender, and takes a publish only from its table (`init`, and `sample-service` as a demonstration); anybody else gets `PUBLISH_ERR`, and a line on the console says whom, once for each program. Each publisher has a buffer of its own for the parts. A message that is not whole and valid is refused.
 2. `semantic-stream` keeps a queue of 8 KiB for each presentation.
 3. A presentation **asks** for its next message, and is answered. Whoever publishes has its answer before any presentation is involved, so
    one that is missing, slow or has crashed stops nobody. **One that asks, and then does not wait for its wake-up, stops the stream** (row 68). When its queue is full, new messages for it are dropped, whatever their severity, and a line on the console says so.

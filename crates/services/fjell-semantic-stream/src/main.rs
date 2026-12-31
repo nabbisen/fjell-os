@@ -6,6 +6,7 @@
 #![no_main]
 mod rt;
 
+use fjell_semantic_fanout::publishers::{Admission, Publishers};
 use fjell_semantic_fanout::{Fanout, Kind, Next, Offer, RING_BYTES, Report};
 use fjell_semantic_format::*;
 use fjell_service_api::presentation;
@@ -181,6 +182,57 @@ const PRESENTATIONS: [PresentationSlot; 4] = [
     },
 ];
 
+/// A program that may publish into the stream (RFC-0.57-012 D1, E-202). Who is publishing is the image id that the **kernel**
+/// names as the sender, never a word the message carries; a sender that is not in this table gets `PUBLISH_ERR`, and the stream
+/// says so on the console, once for each program.
+struct Publisher {
+    image_id: u16,
+}
+
+/// The programs that may publish, in the order that the stream keeps a buffer for each of them (so that one that has begun a
+/// message cannot break off the message of another). A row is a program that publishes today -- it is not "whoever may ask the
+/// stream something", which is what every presentation could once do.
+const PUBLISHERS: [Publisher; 2] = [
+    // `init` publishes the intents that the tiers need, and the node's own status.
+    Publisher {
+        image_id: fjell_abi::service::ImageId::INIT.0,
+    },
+    // **A demonstration only.** `sample-service` publishes one intent so that the SDK's reference service has something to show
+    // (RFC-v0.23-001). This row goes when an image without the test programs exists (row 62 of Known Limitations).
+    Publisher {
+        image_id: fjell_abi::service::ImageId::SAMPLE_SERVICE.0,
+    },
+];
+
+/// The image ids of `PUBLISHERS`, derived from it (a second hand-kept list beside the table could drift from it).
+const PUBLISHER_IDS: [u16; PUBLISHERS.len()] = {
+    let mut ids = [0u16; PUBLISHERS.len()];
+    let mut i = 0;
+    while i < PUBLISHERS.len() {
+        ids[i] = PUBLISHERS[i].image_id;
+        i += 1;
+    }
+    ids
+};
+
+/// The line about a refused program: a presentation it knows, or the image id (a refused program is usually one that this table
+/// has never heard of).
+fn say_refused(image_id: u16) {
+    sys_debug_write("semantic-stream: refused a publish from ");
+    if let Some(p) = PRESENTATIONS.iter().find(|p| p.image_id == image_id) {
+        sys_debug_write("the presentation `");
+        sys_debug_write(p.name);
+        sys_debug_write("`");
+    } else {
+        sys_debug_write("image ");
+        write_u64(image_id as u64);
+    }
+    sys_debug_writeln(": it is not in the table of publishers");
+    // The stream prints the marker, and not the program that was refused: the line that says PASS comes from the one that decided
+    // (CHECK-005).
+    sys_debug_writeln(fjell_service_api::negative_markers::SEMANTIC_PUBLISH_BY_UNLISTED_REFUSED);
+}
+
 /// Which of `PRESENTATIONS` are dormant until their first ask — **derived from
 /// each row's kind**, so a row inserted anywhere cannot shift a flag onto the
 /// wrong presentation (a hand-kept array parallel to the table could).
@@ -327,7 +379,11 @@ pub extern "C" fn service_main() -> ! {
     // (needed to look up an action's required_capability when proxy-text
     // later calls back with DISPATCH_ACTION). Plain locals — this loop is
     // the only thing that ever touches them, so no static/UnsafeCell needed.
-    let mut frames = fjell_service_api::chunked::Reassembler::<ENV_BUF_SIZE>::new();
+    // RFC-0.57-012 D1: **one buffer for each publisher**, in the order of `PUBLISHERS`. One buffer for everybody let a publisher that
+    // had begun a message be broken off by another's BEGIN.
+    let mut all_frames: [fjell_service_api::chunked::Reassembler<ENV_BUF_SIZE>; PUBLISHERS.len()] =
+        [const { fjell_service_api::chunked::Reassembler::<ENV_BUF_SIZE>::new() }; PUBLISHERS.len()];
+    let mut publishers = Publishers::<{ PUBLISHERS.len() }>::new(PUBLISHER_IDS);
     let mut last_intent: Option<IntentNode> = None;
     // RFC-0.34-001 D8: what is queued for each presentation. On this stack, not
     // a static: a service image cannot write to one.
@@ -351,6 +407,23 @@ pub extern "C" fn service_main() -> ! {
                 say(PRESENTATIONS[i].name, r);
             }
         }
+        // RFC-0.57-012 D1: **who is publishing is asked before anything else is read.** The sender is the kernel's, as for a presentation.
+        let mut publisher = None;
+        if matches!(tag, t if t == proto::PUBLISH_BEGIN || t == proto::PUBLISH_CHUNK || t == proto::PUBLISH_COMMIT)
+        {
+            let who = ipc_sender_image_id(sender);
+            match publishers.admit(who) {
+                Admission::Publisher(i) => publisher = Some(i),
+                Admission::Refused { first } => {
+                    if first {
+                        say_refused(who);
+                    }
+                    reply(proto::PUBLISH_ERR, 0, 0, 0);
+                    continue;
+                }
+            }
+        }
+        let frames = &mut all_frames[publisher.unwrap_or(0)];
         match tag {
             t if t == proto::PUBLISH_BEGIN => {
                 // RFC-0.32-002 D3: the declared length is recorded, not

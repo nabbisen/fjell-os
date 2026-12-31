@@ -38,4 +38,9 @@ expected_markers = [
     "svc-presentation-liar: claiming rights it does not hold",
     "svc-presentation-liar: forged claim refused",
     "semantic-stream: dispatch liar action 1 -> refused",
+    # RFC-0.57-012 D1: the liar also tries to publish. The STREAM refuses it and prints the marker (the program that decided prints it,
+    # CHECK-005); the liar's own line is only what it was told.
+    "semantic-stream: refused a publish from the presentation `liar`: it is not in the table of publishers",
+    "NEG:SEMANTIC:PUBLISH_BY_UNLISTED_REFUSED:PASS",
+    "svc-presentation-liar: publish refused",
 ]

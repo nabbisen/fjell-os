@@ -1,5 +1,5 @@
 [
-  {"count":810},
+  {"count":811},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"enum","name":"BootInfoError","sig":"4a2c8347a4d30690256f53a33222467680d6baa96a0b316cd21a11b48ed3a05f"},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"struct","name":"BootInfo","sig":"14db41142a409131c68ee61d28b99dc7e174afe59c31568757fb899c60b9b582"},
   {"crate":"fjell-abi","module":"boot","impl_type":"BootInfo","kind":"const","name":"ABSENT","sig":"7f37638f5da4358ffd48ed9ec33844d7aa67042e450ad6e58371b49fd19596b6"},
@@ -557,6 +557,7 @@
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"POLICY_UNMAPPED_CLASS_REFUSED","sig":"bd1b4de6f5058b757b9e06227ffaf2800159cf4e1b6b4776afe93b2fd07b552f"},
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"REBOOT_WITHOUT_RIGHT","sig":"cfe764d6c2b1862c8fdb6abff47316d0d365a8eb845289165c537ad3c1680445"},
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"REMOTE_DIAG_BUNDLE_READY","sig":"71ccb5a7b2108f96c5d01f41a0d5392bc182957623d124a66668f75e8cb00405"},
+  {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"SEMANTIC_PUBLISH_BY_UNLISTED_REFUSED","sig":"ef1888506afe9e33f8eea2b8aa065cc15de0aa945cb4e57c3b4d0b368490a260"},
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"SVC_CHILD_IN_REUSED_SLOT","sig":"812f5323eb1b11fa9cecd85712ba85078896800be466965d87ba04046fff3a57"},
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"SVC_DESTROYED_HANDLE_NAMES_NOTHING","sig":"eace0f74aeee564b870d990afa17aea9a34cd27495cf91c29a6564feb43a127e"},
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"SVC_FAULT","sig":"d8ccee1207c5e0d823b2c56dbd56fc48e3bac1c494f158db95f86ea196b191f8"},

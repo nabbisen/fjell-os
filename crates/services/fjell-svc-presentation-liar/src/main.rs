@@ -13,6 +13,10 @@
 //! grants it nothing, so the action is refused regardless of what it claims.
 //! `init` starts it only on the console byte `L`, so no other profile has
 //! it.
+//!
+//! **It also tries to publish** (RFC-0.57-012 D1, E-202): a presentation holds the capability that publishing needs, so what keeps
+//! it from writing the state that another presentation shows is the stream's table of publishers, which does not have it. The
+//! stream refuses it and says so; the line that says PASS is the stream's, not this program's (CHECK-005).
 
 #![no_std]
 #![no_main]
@@ -50,6 +54,15 @@ pub extern "C" fn service_main() -> ! {
         None => {
             sys_debug_writeln("svc-presentation-liar: forged claim: the call FAILED, no answer")
         }
+    }
+    // RFC-0.57-012 D1: a publish. The stream asks who is publishing -- the sender that the kernel names -- and this program is not in its
+    // table. What this program reads is only what it was told; the stream says whom it refused and prints the marker.
+    match fjell_syscall::sys_ipc_call(STREAM_EP, fjell_service_api::semantic_stream::PUBLISH_BEGIN) {
+        Ok(label) if label == fjell_service_api::semantic_stream::PUBLISH_ERR => {
+            sys_debug_writeln("svc-presentation-liar: publish refused");
+        }
+        Ok(_) => sys_debug_writeln("svc-presentation-liar: publish ACCEPTED"),
+        Err(_) => sys_debug_writeln("svc-presentation-liar: publish: the call FAILED, no answer"),
     }
     // RFC-0.57-008 F1: a receive that failed is said once, with the error, and yields.
     let mut rx = fjell_service_api::receive::Listener::new("svc-presentation-liar");

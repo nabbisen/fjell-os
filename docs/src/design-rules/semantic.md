@@ -30,7 +30,7 @@ A node says what is true, what happened, or what can be done. It never says how 
 
 | Rule | What must be true | Today | Held by, or what is missing |
 |---|---|---|---|
-| SEM-001 | Publishing needs a capability to publish | **Not held** | Every task that may ask the stream anything may publish into it, the presentations included (row 59, **E-202**) |
+| SEM-001 | Publishing needs a capability to publish | **Partly held** | The stream looks up the sender that the kernel names in its own table of publishers (`init`, and `sample-service` as a demonstration that goes with the test programs, row 62), and refuses everybody else with `PUBLISH_ERR`, saying so once for each program. `semantic-liar` has a presentation try: `NEG:SEMANTIC:PUBLISH_BY_UNLISTED_REFUSED:PASS`, printed by the stream, and the tier fails without the table (**E-202**). **It is the stream's table and not a capability:** every presentation still holds the one capability that asks the stream anything, and the kernel does not know who may publish |
 | SEM-002 | Receiving needs a capability to receive | **Held** | Asking needs the right to call the stream (CAP-004). The stream then answers only the images in its table |
 | SEM-003 | Asking for an action needs a capability for it | **Held** | As SEM-002; `NEG` tier `semantic-liar` |
 | SEM-004 (SEM-INV-002) | A node that is not valid is not delivered | **Held** | `an_arbitrary_byte_pattern_is_refused`, `trailing_bytes_are_refused` |
@@ -41,7 +41,7 @@ A node says what is true, what happened, or what can be done. It never says how 
 | SEM-009 | A receiver can ask for a part of the stream: by the kind of node, or by severity (design of M5) | **Not built** | `StreamFilter` is defined, and nothing uses it. Every presentation gets everything |
 | CHUNK-001 (M5-CHUNK-001) | The parts of a long message are numbered from zero without a gap | **Replaced** | A part has no number. The message declares its length, and a call delivers each part in order (RFC-0.32-002) |
 | CHUNK-002 (M5-CHUNK-002) | The receiver notices a missing part | **Held** | `fewer_bytes_than_declared_is_refused`, `begin_then_commit_with_no_chunks_is_refused` |
-| CHUNK-003 (M5-CHUNK-003) | A long message is bound to a lease | **Partly held** | Each part travels under a capability that has a lease. Nothing ties the parts to one sender: two senders at once break each other's messages (row 59, **E-202**) |
+| CHUNK-003 (M5-CHUNK-003) | A long message is bound to a lease | **Held** | Each part travels under a capability that has a lease (`bootstrap-leases`: every boot grant is bound). Each publisher has a buffer of its own, so that two senders at once do not break each other's messages: `two_publishers_that_send_their_parts_in_turn_both_arrive_whole`, and the control that one buffer for both does break them |
 
 ## What a node must publish
 
@@ -86,7 +86,7 @@ console and not in the stream.
 
 | Rule | What must be true | Today | Held by, or what is missing |
 |---|---|---|---|
-| POLICY-M5-001 | Publishing and receiving are two different rights | **Not held** | One capability gives both (row 59, **E-202**) |
+| POLICY-M5-001 | Publishing and receiving are two different rights | **Partly held** | They are two different acts for the stream: a publish is taken only from its table of publishers, and a presentation asks and is answered (`NEXT`). They are **not two rights**: one `CALL` capability to the stream does both, and the stream is what tells them apart |
 | POLICY-M5-003 | A presentation has no broad control over services | **Unchecked** | It holds its own endpoint and a call to the stream. The text presentation also holds one demonstration right |
 | POLICY-M5-004 | The service that carries out an action, or the broker, checks it again | **Not built** | No action is carried out |
 | POLICY-M5-005 (EXPORT-INV-003) | Exporting state is a capability to read, and to do nothing else | **Not built** | There is no export (row 51) |

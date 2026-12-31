@@ -55,6 +55,8 @@
 
 #![no_std]
 
+pub mod publishers;
+
 /// Bytes of an envelope carried by one `Chunk` message: four 8-byte words.
 pub const CHUNK_BYTES: usize = 32;
 
@@ -454,5 +456,7 @@ impl<const P: usize, const N: usize> Default for Fanout<P, N> {
 #[cfg(test)]
 extern crate std;
 
+#[cfg(test)]
+mod publishers_tests;
 #[cfg(test)]
 mod tests;
