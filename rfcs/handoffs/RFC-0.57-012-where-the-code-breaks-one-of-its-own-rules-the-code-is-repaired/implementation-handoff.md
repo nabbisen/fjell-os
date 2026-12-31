@@ -67,6 +67,7 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
   as everywhere in this check.
 - These rights stay although no call shows them, each with its reason: `SEND` in slot 20, which every service is given alike (RFC-0.28-001); what the broker hands out (slot 40); the slots of `neg-test` that exist to be refused (9, 15, 26, 44 to 47); the demonstration capability of `proxy-text` (slot 2). **One that is no longer needed fails** (CHECK-014). If you
   find another one that has to stay, tell me before you add it.
+- **How I found the table above:** two scripts in `.git-exclude/documentation-audit-2026-12-31/prototypes/`. `closure.py` lists the system calls that each program reaches, also through libraries, and `slot0.py` the slot through which it sends, calls and receives. They look for text. Take them as cases to compare with, and not as a design.
 - *Pages:* BOOT-INV-006, DEV-002, DEV-003, and every page that says that `devmgr` or `init` can reach a device.
 
 ### 5. One receiver for each endpoint (D2, E-202)
