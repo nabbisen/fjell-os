@@ -58,7 +58,6 @@ What is frozen stays, also when it was a mistake. These parts of the interface d
 |---|---|
 | `cap_delete` and `cap_drop` | Two calls for one act. For an empty slot they answer with different errors |
 | `cap_revoke` and the right `REVOKE` | They leave a part of what they should end (**E-214**) |
-| The number of a capability's kind | The kernel and the library do not agree about it (**E-216**) |
 | The address and the stack that `task_start` takes | Every caller leaves them at 0. An address would start a program somewhere in its middle |
 | The badge of a capability | `cap_mint` writes it and `cap_inspect` shows it, and no receiver is ever told. Who sent a message, the kernel says |
 | Five errors and eight rights | No call returns these [errors](../api/syscalls.md#the-errors), and no call asks for these [rights](../external-design/capability-lease.md#2-kinds-and-rights) |

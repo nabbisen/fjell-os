@@ -5,7 +5,7 @@
 //!   TRAP-004  Kernel page fault → panic (legitimate).
 
 use crate::{
-    audit::ring::{AUDIT, AuditKindInternal},
+    audit::ring::{AUDIT, AuditKind},
     task::tcb::{FaultCause, FaultInfo, TrapFrame},
 };
 
@@ -33,7 +33,7 @@ pub fn handle_user_fault(tf: &TrapFrame, cause: FaultCause) {
     };
 
     // Record in audit ring.
-    AUDIT.lock_free_append(AuditKindInternal::TaskFault, tf.sepc, tf.stval, 0);
+    AUDIT.lock_free_append(AuditKind::TaskFault, tf.sepc, tf.stval, 0);
 
     // Signal the run-loop to mark the current task Faulted.
     FAULT_INFO.store(Some(info));

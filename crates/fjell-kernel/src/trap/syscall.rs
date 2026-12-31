@@ -67,7 +67,7 @@ pub fn handle_syscall(tf: &mut TrapFrame) {
             tf.gpr[REG_A0] = SysError::UnknownSyscall as isize as usize;
             // Record in audit ring if available.
             crate::audit::ring::AUDIT.lock_free_append(
-                crate::audit::ring::AuditKindInternal::UnknownSyscall,
+                crate::audit::ring::AuditKind::UnknownSyscall,
                 nr,
                 0,
                 SysError::UnknownSyscall as isize,
@@ -770,7 +770,7 @@ pub fn sys_lease_revoke(
     if let Err(e) = fjell_cap::lease_revoke::revoke_permitted(caller_owns, rights) {
         tf.gpr[REG_A0] = e as isize as usize;
         crate::audit::ring::AUDIT.lock_free_append(
-            crate::audit::ring::AuditKindInternal::LeaseRevokeRejected,
+            crate::audit::ring::AuditKind::LeaseRevokeRejected,
             id.0 as usize,
             owner.index as usize,
             e as isize,

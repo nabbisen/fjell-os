@@ -266,13 +266,12 @@ mod tests {
 
     #[test]
     fn every_source_kind_but_endpoint_is_permission_denied() {
-        // Walk every discriminant the type knows: all but Endpoint must be refused.
+        // Walk every kind there is -- `CapKind::ALL` is the list the enum is made from, so
+        // a kind added later is walked too (E-216: the walk used `from_u8` over a second
+        // table, and never saw five of them). All but Endpoint must be refused.
         let mut checked_endpoint = false;
         let mut refused = 0usize;
-        for raw in 0u8..=255 {
-            let Some(kind) = CapKind::from_u8(raw) else {
-                continue;
-            };
+        for &kind in CapKind::ALL {
             let mut f = good();
             f.source = held(kind, 23, CapRights::SEND);
             if kind == CapKind::Endpoint {
@@ -291,9 +290,10 @@ mod tests {
             checked_endpoint,
             "control: Endpoint itself was never exercised"
         );
-        assert!(
-            refused > 10,
-            "control: the walk found only {refused} other kinds"
+        assert_eq!(
+            refused,
+            CapKind::ALL.len() - 1,
+            "control: the walk missed a kind"
         );
     }
 

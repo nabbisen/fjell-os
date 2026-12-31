@@ -31,7 +31,7 @@ The program continues at the instruction after the `ecall`. The numbers are defi
 | 11 | `CapMint` | `sys_cap_mint` | Makes one with fewer rights from it | `MINT` on that capability |
 | 12 | `CapDelete` | `sys_cap_delete` | The same as `CapDrop` | To hold it |
 | 13 | `CapRevoke` | `sys_cap_revoke` | **Do not use it** (E-214). It is meant to remove what the caller derived from it with `cap_mint`, and leaves a part of that usable. Drop each one with `sys_cap_drop`. Whoever owns the lease ends all of it with `sys_lease_revoke` | `REVOKE` on that capability |
-| 14 | `CapInspect` | `sys_cap_inspect` | Returns its kind, its rights and its badge. **Do not read the kind with `CapKind::from_u8`:** that function uses other numbers (E-216) | `INSPECT` on that capability |
+| 14 | `CapInspect` | `sys_cap_inspect` | Returns its kind, its rights and its badge, by name (`sys_cap_inspect` gives a `CapInfo`). The number that the kernel answers for a kind is the one that `CapKind::from_u8` reads back. A number that no kind has is `NotSupported`, and is never taken for a kind | `INSPECT` on that capability |
 | 15 | `CapDrop` | `sys_cap_drop` | Empties the slot. Works for a capability whose lease is revoked, too | To hold it |
 | 16 | `CapBindLease` | `sys_cap_bind_lease` | Binds a capability to a lease of the caller, once and for ever | `LeaseAdmin` with `LEASE_CREATE` and `LEASE_BIND` |
 | 17 | `CapInstall` | `sys_cap_install` | Gives an `Endpoint` capability to the task whose request the caller is answering | `CapInstall` with `CAP_INSTALL`, and the capability it is made from |

@@ -18,7 +18,7 @@ use fjell_abi::error::SysError;
 use fjell_abi::lease::{LeaseEpoch, LeaseId};
 use fjell_abi::service::ImageId;
 use fjell_abi::syscall::SyscallNumber;
-use fjell_cap::CapHandle;
+use fjell_cap::{CapHandle, CapKind, CapRights};
 
 // ── raw ecall primitive ───────────────────────────────────────────────────────
 
@@ -997,27 +997,37 @@ pub fn sys_cap_install(
     Ok(CapHandle(r1 as u32))
 }
 
-/// `sys_cap_inspect(cap) → Ok((kind, rights, badge))` — RFC 049: requires INSPECT right.
+/// What `sys_cap_inspect` tells a program about one capability it holds, **by name**
+/// (E-216). It used to be three numbers in a row (`(usize, u64, u64)`), and the first
+/// of them was read against a second table of kind numbers that did not match the
+/// kernel's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CapInfo {
+    /// The kind of object the capability is for.
+    pub kind: CapKind,
+    /// The rights it holds.
+    pub rights: CapRights,
+    /// Its badge.
+    pub badge: u64,
+}
+
+/// `sys_cap_inspect(cap) → Ok(CapInfo { kind, rights, badge })` — RFC 049: requires INSPECT right.
 ///
 /// Fails with `PermissionDenied` if the source cap lacks `CapRights::INSPECT`.
+///
+/// **A kind number this library does not know is `Err(NotSupported)`** (E-216). The kernel
+/// answered, and the answer is a number that no [`CapKind`] has: a kernel newer than the
+/// library. It is never turned into a kind (least of all into `Endpoint`, which is what a
+/// guess would be): the program is told that it cannot say what it holds.
 ///
 /// RFC-0.28-004 (closes E-033, widened): this used to issue `ecall2` (which
 /// only declares `a0`/`a1`) for the real call, then a second raw `ecall` to
 /// pick up `rights`/`badge` from `a2`/`a3`. That second block was hardcoded
-/// to `"li a7, 13"` with a comment claiming `SyscallNumber::CapInspect` —
-/// `CapInspect` is **14**; `13` is `CapRevoke`. The stale literal drifted
-/// from the enum at some point and nothing caught it. It "worked" only
-/// because the inspected capability correctly lacks `REVOKE`, so the
-/// mis-numbered call fails closed (`PermissionDenied`, which touches only
-/// `a0`) without disturbing `a2`/`a3` — leaving the *first* call's real
-/// `rights`/`badge` (already written into those physical registers by
-/// `cap/syscall.rs`'s success path, `ecall2` just never declared them)
-/// sitting there to be read back by coincidence. A capability that *does*
-/// hold `REVOKE` would not get this coincidence: it would be revoked, as a
-/// side effect of being inspected. Confirmed no such caller exists today.
-/// One syscall now, correctly numbered via the `SyscallNumber` constant
-/// rather than a literal, declaring every register the kernel writes.
-pub fn sys_cap_inspect(cap: CapHandle) -> Result<(usize, u64, u64), SysError> {
+/// to a stale syscall-number literal with a comment claiming `SyscallNumber::CapInspect`;
+/// the literal drifted from the enum at some point and nothing caught it. One
+/// syscall now, correctly numbered via the `SyscallNumber` constant rather than a
+/// literal, declaring every register the kernel writes.
+pub fn sys_cap_inspect(cap: CapHandle) -> Result<CapInfo, SysError> {
     let status: usize;
     let kind: usize;
     let rights: usize;
@@ -1044,7 +1054,15 @@ pub fn sys_cap_inspect(cap: CapHandle) -> Result<(usize, u64, u64), SysError> {
         badge = 0;
     }
     to_result(status)?;
-    Ok((kind, rights as u64, badge as u64))
+    let kind = u8::try_from(kind)
+        .ok()
+        .and_then(CapKind::from_u8)
+        .ok_or(SysError::NotSupported)?;
+    Ok(CapInfo {
+        kind,
+        rights: CapRights(rights as u64),
+        badge: badge as u64,
+    })
 }
 
 ///

@@ -13,7 +13,7 @@
 use super::{fault::handle_user_fault, syscall::handle_syscall};
 use crate::{
     arch::riscv64::trap::{TrapKind, decode_trap},
-    audit::ring::{AUDIT, AuditKindInternal},
+    audit::ring::{AUDIT, AuditKind},
     task::{
         scheduler::{PRIORITY_IDLE, PRIORITY_USER},
         tcb::{BlockReason, FaultCause, TaskState, TrapFrame},
@@ -317,7 +317,7 @@ fn schedule_next(current_tf: *mut TrapFrame) -> *mut TrapFrame {
                     say_init_did_not_finish(task.image_id);
                 }
                 task.accounting.quantum_violations = 0;
-                AUDIT.lock_free_append(AuditKindInternal::TaskExit, code as usize, 0, 0);
+                AUDIT.lock_free_append(AuditKind::TaskExit, code as usize, 0, 0);
                 sched.on_exit();
             } else if let Some(fault) = super::fault::take_fault() {
                 let label = task_label(id, task.image_id);
@@ -354,7 +354,7 @@ fn schedule_next(current_tf: *mut TrapFrame) -> *mut TrapFrame {
                 task.state = TaskState::Runnable;
                 // Voluntary yield: reset quantum violation counter (RFC 037).
                 task.accounting.quantum_violations = 0;
-                AUDIT.lock_free_append(AuditKindInternal::TaskSwitch, id.index as usize, 0, 0);
+                AUDIT.lock_free_append(AuditKind::TaskSwitch, id.index as usize, 0, 0);
                 let prio = task.priority;
                 sched.on_yield(id, prio);
             } else {
@@ -369,7 +369,7 @@ fn schedule_next(current_tf: *mut TrapFrame) -> *mut TrapFrame {
                             >= crate::task::tcb::QUANTUM_VIOLATION_THRESHOLD
                         {
                             AUDIT.lock_free_append(
-                                AuditKindInternal::TaskQuantumExceeded,
+                                AuditKind::TaskQuantumExceeded,
                                 id.index as usize,
                                 task.accounting.quantum_violations as usize,
                                 0,

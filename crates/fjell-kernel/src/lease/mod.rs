@@ -215,7 +215,7 @@ fn wake_or_cancel_blocked_ipc_for_lease(id: LeaseId, new_epoch: u32) {
     // Emit a pinned-critical audit event for every revoke that affects waiters.
     // (The audit call is best-effort; failure here must not abort the revoke.)
     crate::audit::ring::AUDIT.lock_free_append(
-        crate::audit::ring::AuditKindInternal::LeaseRevoked,
+        crate::audit::ring::AuditKind::LeaseRevoked,
         id.0 as usize,
         new_epoch as usize,
         0,

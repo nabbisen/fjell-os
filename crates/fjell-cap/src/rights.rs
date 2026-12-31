@@ -206,84 +206,103 @@ impl core::ops::BitOrAssign for CapRights {
 
 // ── CapKind ───────────────────────────────────────────────────────────────────
 
-/// Discriminant for the kind of kernel object a capability references
-/// (RFC 031 §2.2).
-///
-/// Every authority-bearing syscall specifies a required `CapKind`.
-/// A capability of the wrong kind is rejected before rights are checked.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CapKind {
-    // ── M3 (microkernel core) ───────────────────────────────────────────────
-    /// An IPC synchronous rendezvous endpoint.
-    Endpoint,
-    /// An implicit one-shot reply edge installed by `ipc_call`.
-    Reply,
-    /// Authority to call `task_start`, `task_status`, `task_kill`.
-    TaskControl,
-    /// Authority to call `task_spawn`.
-    TaskCreate,
-    /// Authority to call `task_status` read-only.
-    TaskInspect,
-    /// Authority to call `lease_create`, `lease_revoke`, `lease_inspect`.
-    LeaseAdmin,
+/// Declares [`CapKind`] and the one list that [`CapKind::from_u8`] reads, from the
+/// same text: the number of each kind is written once, beside its name.
+macro_rules! capability_kinds {
+    (
+        $(#[$meta:meta])*
+        $vis:vis enum $name:ident {
+            $( $(#[$vmeta:meta])* $variant:ident = $num:literal, )*
+        }
+    ) => {
+        $(#[$meta])*
+        $vis enum $name {
+            $( $(#[$vmeta])* $variant = $num, )*
+        }
 
-    // ── M6 (devices) ───────────────────────────────────────────────────────
-    /// A bounded MMIO physical region (RFC 031 + RFC 035).
-    MmioRegion,
-    /// A per-task DMA physical region (RFC 031 + RFC 036).
-    DmaRegion,
+        /// Every kind, in the order written above. Private: `CapKind::ALL` shows it.
+        const ALL_KINDS: &[$name] = &[ $( $name::$variant, )* ];
+    };
+}
 
-    // ── M4 (audit) ─────────────────────────────────────────────────────────
-    /// Authority to call `audit_drain` (RFC 031 + RFC 039).
-    AuditDrain,
+capability_kinds! {
+    /// Discriminant for the kind of kernel object a capability references
+    /// (RFC 031 §2.2).
+    ///
+    /// Every authority-bearing syscall specifies a required `CapKind`.
+    /// A capability of the wrong kind is rejected before rights are checked.
+    ///
+    /// **The number of each kind is written here, beside its name, once.** It is the
+    /// number the kernel answers `cap_inspect` with and the one [`CapKind::from_u8`]
+    /// reads back; `from_u8` is made from this same list by the macro, so a kind
+    /// cannot be missing from it, and two kinds with one number do not compile.
+    /// 22 to 25 were the four names of 0.1 that were kept "for a transition"
+    /// (`DmaAlloc`, `AddressSpace`, `Frame`, `Task`); no capability had one of them,
+    /// and those numbers stay free (a test holds them so).
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    #[repr(u8)]
+    pub enum CapKind {
+        // ── M3 (microkernel core) ───────────────────────────────────────────────
+        /// An IPC synchronous rendezvous endpoint.
+        Endpoint = 0,
+        /// An implicit one-shot reply edge installed by `ipc_call`.
+        Reply = 1,
+        /// Authority to call `task_start`, `task_status`, `task_kill`.
+        TaskControl = 2,
+        /// Authority to call `task_spawn`.
+        TaskCreate = 3,
+        /// Authority to call `task_status` read-only.
+        TaskInspect = 4,
+        /// Authority to call `lease_create`, `lease_revoke`, `lease_inspect`.
+        LeaseAdmin = 5,
 
-    // ── M8 (evidence) ──────────────────────────────────────────────────────
-    /// Reserved: no syscall takes it and nothing is granted it.
-    BootEvidence,
-    /// Authority to call `reboot`.
-    Reboot,
-    /// RFC 056: authority to install caps into other tasks' CSpaces.
-    /// Held with `CAP_INSTALL` by cap-broker alone (RFC-0.45-002).
-    CapInstall,
-    /// Authority over the persistent state store namespace.
-    PersistentStore,
-    /// Authority over boot-control operations.
-    BootControl,
-    /// Authority over upgrade transactions.
-    UpgradeTransaction,
-    /// Authority to perform rootfs / bundle verification.
-    Verification,
-    /// Read-only access to the immutable rootfs namespace.
-    RootfsRead,
-    /// Authority to create a system snapshot.
-    SnapshotCreate,
-    /// Authority to read existing snapshots.
-    SnapshotRead,
+        // ── M6 (devices) ───────────────────────────────────────────────────────
+        /// A bounded MMIO physical region (RFC 031 + RFC 035).
+        MmioRegion = 6,
+        /// A per-task DMA physical region (RFC 031 + RFC 036).
+        DmaRegion = 7,
 
-    // ── v0.4 (networking) ──────────────────────────────────────────────────
-    /// A hardware interrupt line bound to a driver task (RFC v0.4-001).
-    /// Grants `IRQ_BIND | IRQ_UNBIND | IRQ_ACK` rights.
-    Interrupt,
-    /// A network device owned by `driver-virtio-net` (RFC v0.4-001).
-    /// Grants `NET_SEND | NET_RECV` rights.
-    NetDevice,
+        // ── M4 (audit) ─────────────────────────────────────────────────────────
+        /// Authority to call `audit_drain` (RFC 031 + RFC 039).
+        AuditDrain = 8,
 
-    // ── v0.42 (time) ───────────────────────────────────────────────────────
-    /// Authority to read the monotone clock (RFC-0.42-002). Carries `CLOCK_READ`.
-    /// Its own kind, as `Reboot` and `AuditDrain` are: the object is "the clock",
-    /// and no other kind's capability can be mistaken for it.
-    Clock,
+        // ── M8 (evidence) ──────────────────────────────────────────────────────
+        /// Reserved: no syscall takes it and nothing is granted it.
+        BootEvidence = 9,
+        /// Authority to call `reboot`.
+        Reboot = 10,
+        /// RFC 056: authority to install caps into other tasks' CSpaces.
+        /// Held with `CAP_INSTALL` by cap-broker alone (RFC-0.45-002).
+        CapInstall = 11,
+        /// Authority over the persistent state store namespace.
+        PersistentStore = 12,
+        /// Authority over boot-control operations.
+        BootControl = 13,
+        /// Authority over upgrade transactions.
+        UpgradeTransaction = 14,
+        /// Authority to perform rootfs / bundle verification.
+        Verification = 15,
+        /// Read-only access to the immutable rootfs namespace.
+        RootfsRead = 16,
+        /// Authority to create a system snapshot.
+        SnapshotCreate = 17,
+        /// Authority to read existing snapshots.
+        SnapshotRead = 18,
 
-    // ── Backward-compatible aliases (v0.1.x names) ─────────────────────────
-    // These are kept for the transition period; service code should migrate.
-    /// Legacy: use `DmaRegion` for new code.
-    DmaAlloc,
-    /// A virtual address space (unused in v0.2 syscall paths).
-    AddressSpace,
-    /// A physical memory frame.
-    Frame,
-    /// A task (direct task reference) — distinct from `TaskControl`.
-    Task,
+        // ── v0.4 (networking) ──────────────────────────────────────────────────
+        /// A hardware interrupt line bound to a driver task (RFC v0.4-001).
+        /// Grants `IRQ_BIND | IRQ_UNBIND | IRQ_ACK` rights.
+        Interrupt = 19,
+        /// A network device owned by `driver-virtio-net` (RFC v0.4-001).
+        /// Grants `NET_SEND | NET_RECV` rights.
+        NetDevice = 20,
+
+        // ── v0.42 (time) ───────────────────────────────────────────────────────
+        /// Authority to read the monotone clock (RFC-0.42-002). Carries `CLOCK_READ`.
+        /// Its own kind, as `Reboot` and `AuditDrain` are: the object is "the clock",
+        /// and no other kind's capability can be mistaken for it.
+        Clock = 21,
+    }
 }
 
 // ── ObjectScope ───────────────────────────────────────────────────────────────
@@ -336,37 +355,24 @@ impl ObjectScope {
 }
 
 impl CapKind {
+    /// Every kind, by its number (the order of [`CapKind`] is the order of its numbers).
+    pub const ALL: &'static [CapKind] = ALL_KINDS;
+
     /// Convert a raw u8 discriminant to a `CapKind`.
     ///
-    /// Returns `None` for unknown discriminants (RFC-v0.7.4-003, closes C-RB-04).
-    /// Previously returned `Some(Endpoint)` for unknown values — that was
-    /// incorrect and allowed unknown kinds to be installed as usable Endpoints.
+    /// Returns `None` for a number that is not a kind (RFC-v0.7.4-003, closes C-RB-04):
+    /// an unknown number is never taken for one, least of all for a usable `Endpoint`.
+    /// Made from the same list as the enum (E-216), so it reads back exactly the number
+    /// that `kind as u8` writes, and the kernel answers `cap_inspect` with.
     pub fn from_u8(v: u8) -> Option<Self> {
-        match v {
-            0 => Some(Self::Endpoint),
-            1 => Some(Self::Reply),
-            2 => Some(Self::TaskControl),
-            3 => Some(Self::TaskCreate),
-            4 => Some(Self::LeaseAdmin),
-            5 => Some(Self::MmioRegion),
-            6 => Some(Self::DmaRegion),
-            7 => Some(Self::AuditDrain),
-            8 => Some(Self::BootEvidence),
-            9 => Some(Self::Reboot),
-            16 => Some(Self::CapInstall),
-            17 => Some(Self::PersistentStore),
-            18 => Some(Self::BootControl),
-            19 => Some(Self::UpgradeTransaction),
-            20 => Some(Self::Verification),
-            21 => Some(Self::RootfsRead),
-            22 => Some(Self::SnapshotCreate),
-            23 => Some(Self::SnapshotRead),
-            // 0x14 = 20, 0x15 = 21 - handled above; net/interrupt get distinct values
-            0x18 => Some(Self::Interrupt), // 24
-            0x19 => Some(Self::NetDevice), // 25
-            0x1A => Some(Self::Clock),     // 26
-            _ => None,                     // unknown kind → None (not Endpoint)
+        let mut i = 0;
+        while i < ALL_KINDS.len() {
+            if ALL_KINDS[i] as u8 == v {
+                return Some(ALL_KINDS[i]);
+            }
+            i += 1;
         }
+        None
     }
 }
 
@@ -520,8 +526,8 @@ mod rfc_v074_003_tests {
         assert_eq!(CapKind::from_u8(0x80), None);
         // Known values still work
         assert_eq!(CapKind::from_u8(0), Some(CapKind::Endpoint));
-        assert_eq!(CapKind::from_u8(5), Some(CapKind::MmioRegion));
-        assert_eq!(CapKind::from_u8(16), Some(CapKind::CapInstall));
+        assert_eq!(CapKind::from_u8(6), Some(CapKind::MmioRegion));
+        assert_eq!(CapKind::from_u8(11), Some(CapKind::CapInstall));
     }
 
     #[test]
@@ -560,7 +566,86 @@ mod rfc_0_42_002_clock_tests {
 
     #[test]
     fn clock_kind_round_trips_and_is_new() {
-        assert_eq!(CapKind::from_u8(0x1A), Some(CapKind::Clock));
-        assert_eq!(CapKind::from_u8(0x1B), None);
+        assert_eq!(CapKind::from_u8(21), Some(CapKind::Clock));
+        assert_eq!(CapKind::from_u8(22), None);
+    }
+}
+
+/// E-216: a kind has one number, written once, and what `cap_inspect` answers is what
+/// `from_u8` reads back.
+#[cfg(test)]
+mod e216_one_number_per_kind_tests {
+    use super::CapKind;
+
+    /// The numbers the kernel answers `cap_inspect` with, written out. They are the
+    /// order of the enum before the numbers were written beside the names, and **they
+    /// are what a program already built is told**, so they do not change. This list is
+    /// the one place a number is written a second time, and it is a test, not a table
+    /// that anything reads: exchanging two numbers in the enum fails here.
+    const ANSWERED: &[(CapKind, u8)] = &[
+        (CapKind::Endpoint, 0),
+        (CapKind::Reply, 1),
+        (CapKind::TaskControl, 2),
+        (CapKind::TaskCreate, 3),
+        (CapKind::TaskInspect, 4),
+        (CapKind::LeaseAdmin, 5),
+        (CapKind::MmioRegion, 6),
+        (CapKind::DmaRegion, 7),
+        (CapKind::AuditDrain, 8),
+        (CapKind::BootEvidence, 9),
+        (CapKind::Reboot, 10),
+        (CapKind::CapInstall, 11),
+        (CapKind::PersistentStore, 12),
+        (CapKind::BootControl, 13),
+        (CapKind::UpgradeTransaction, 14),
+        (CapKind::Verification, 15),
+        (CapKind::RootfsRead, 16),
+        (CapKind::SnapshotCreate, 17),
+        (CapKind::SnapshotRead, 18),
+        (CapKind::Interrupt, 19),
+        (CapKind::NetDevice, 20),
+        (CapKind::Clock, 21),
+    ];
+
+    #[test]
+    fn every_kind_reads_back_as_itself() {
+        assert!(!CapKind::ALL.is_empty());
+        for &k in CapKind::ALL {
+            assert_eq!(CapKind::from_u8(k as u8), Some(k), "{k:?} = {}", k as u8);
+        }
+    }
+
+    #[test]
+    fn the_numbers_are_the_ones_the_kernel_answers() {
+        assert_eq!(
+            CapKind::ALL.len(),
+            ANSWERED.len(),
+            "a kind was added or removed: write its number in ANSWERED too, on purpose"
+        );
+        for (&k, &(named, n)) in CapKind::ALL.iter().zip(ANSWERED) {
+            assert_eq!(k, named, "ALL and ANSWERED differ in order");
+            assert_eq!(k as u8, n, "{k:?}");
+        }
+    }
+
+    /// No two kinds share a number. (The enum would not compile with two equal
+    /// discriminants; this also holds the list `from_u8` reads.)
+    #[test]
+    fn no_two_kinds_share_a_number() {
+        for (i, a) in CapKind::ALL.iter().enumerate() {
+            for b in &CapKind::ALL[i + 1..] {
+                assert_ne!(*a as u8, *b as u8, "{a:?} and {b:?}");
+            }
+        }
+    }
+
+    /// 22 to 25 were `DmaAlloc`, `AddressSpace`, `Frame` and `Task`, kept "for a
+    /// transition" and given to no capability. They stay free, and so does every other
+    /// number past the last kind: nothing but a new kind gets one.
+    #[test]
+    fn the_retired_numbers_stay_retired() {
+        for n in 22u8..=255 {
+            assert_eq!(CapKind::from_u8(n), None, "{n}");
+        }
     }
 }

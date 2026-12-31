@@ -29,7 +29,7 @@ use core::{cell::UnsafeCell, mem::MaybeUninit, panic::PanicInfo};
 
 #[cfg(target_arch = "riscv64")]
 use arch::riscv64::{csr, satp};
-use audit::ring::{AUDIT, AuditKindInternal};
+use audit::ring::{AUDIT, AuditKind};
 use mm::{
     address::{PhysFrame, VirtAddr},
     boot_alloc::BootAllocator,
@@ -981,7 +981,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
         core::sync::atomic::Ordering::Relaxed,
     );
     kprintln!("vm: sv39 enabled");
-    AUDIT.lock_free_append(AuditKindInternal::Boot, 0, 0, 0);
+    AUDIT.lock_free_append(AuditKind::Boot, 0, 0, 0);
 
     // Install trap vector.
     // SAFETY: category=csr-asm called once before any user-mode entry or interrupt enable.
@@ -1375,7 +1375,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
 
         let ins_id = table.insert(t).expect("init insert");
         sched.enqueue_runnable(ins_id, PRIORITY_USER);
-        AUDIT.lock_free_append(AuditKindInternal::TaskCreate, 1, 0, 0);
+        AUDIT.lock_free_append(AuditKind::TaskCreate, 1, 0, 0);
 
         // RFC 004: Grant init task bootstrap capabilities so it can spawn
         // services and manage leases.  Service-manager receives TaskCreate

@@ -4,7 +4,7 @@
 
 use super::table::{CapTable, EndpointTable};
 use crate::{
-    audit::ring::{AUDIT, AuditKindInternal},
+    audit::ring::{AUDIT, AuditKind},
     task::{
         TaskId,
         scheduler::{PRIORITY_USER, Scheduler},
@@ -51,7 +51,7 @@ pub fn sys_cap_copy(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
         }
         Err(e) => err(tf, e),
     }
-    AUDIT.lock_free_append(AuditKindInternal::CapCopy, src.0 as usize, dst, 0);
+    AUDIT.lock_free_append(AuditKind::CapCopy, src.0 as usize, dst, 0);
 }
 
 pub fn sys_cap_mint(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
@@ -80,7 +80,7 @@ pub fn sys_cap_mint(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
         }
         Err(e) => err(tf, e),
     }
-    AUDIT.lock_free_append(AuditKindInternal::CapMint, src.0 as usize, dst, 0);
+    AUDIT.lock_free_append(AuditKind::CapMint, src.0 as usize, dst, 0);
 }
 
 /// `sys_cap_delete(a0=cap_handle) -> a0=status` -- releases the capability, **by the same implementation as
@@ -104,7 +104,7 @@ pub fn sys_cap_delete(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
         Err(fjell_cap::rights::CapError::Dropped) => err(tf, SysError::SlotEmpty),
         Err(e) => err(tf, e.into()),
     }
-    AUDIT.lock_free_append(AuditKindInternal::CapDelete, h.0 as usize, 0, 0);
+    AUDIT.lock_free_append(AuditKind::CapDelete, h.0 as usize, 0, 0);
 }
 
 pub fn sys_cap_revoke(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
@@ -127,7 +127,7 @@ pub fn sys_cap_revoke(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
         Ok(()) => ok(tf),
         Err(e) => err(tf, e),
     }
-    AUDIT.lock_free_append(AuditKindInternal::CapRevoke, h.0 as usize, 0, 0);
+    AUDIT.lock_free_append(AuditKind::CapRevoke, h.0 as usize, 0, 0);
 }
 
 pub fn sys_cap_inspect(tf: &mut TrapFrame, tidx: usize, ct: &CapTable) {
@@ -170,7 +170,7 @@ fn refuse_cap_install(
 ) {
     err(tf, e);
     AUDIT.lock_free_append(
-        AuditKindInternal::CapInstallRejected,
+        AuditKind::CapInstallRejected,
         target.unwrap_or(0xFFFF),
         object_id.map_or(0xFFFF, |o| o as usize),
         e as isize,
@@ -361,7 +361,7 @@ pub fn sys_cap_install(
             ok(tf);
             tf.gpr[REG_A1] = h.0 as usize;
             AUDIT.lock_free_append(
-                AuditKindInternal::CapInstalled,
+                AuditKind::CapInstalled,
                 target_idx,
                 v.object_id as usize,
                 0,
@@ -483,7 +483,7 @@ pub fn sys_cap_drop(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
     match fjell_cap::enforcement::cap_drop(cs, h) {
         Ok(()) => {
             ok(tf);
-            AUDIT.lock_free_append(AuditKindInternal::CapDrop, h.0 as usize, 0, 0);
+            AUDIT.lock_free_append(AuditKind::CapDrop, h.0 as usize, 0, 0);
         }
         Err(e) => err(tf, e.into()),
     }
@@ -495,7 +495,7 @@ pub fn sys_cap_drop(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
 fn refuse_bind_lease(tf: &mut TrapFrame, e: SysError, lease_id: u32, slot: usize) {
     err(tf, e);
     AUDIT.lock_free_append(
-        AuditKindInternal::LeaseBindRejected,
+        AuditKind::LeaseBindRejected,
         lease_id as usize,
         slot,
         e as isize,
@@ -541,7 +541,7 @@ fn refuse_bind_lease(tf: &mut TrapFrame, e: SysError, lease_id: u32, slot: usize
 ///
 /// Only then is the capability stamped with the lease's current epoch.
 ///
-/// **Every refusal is audited** as `AuditKindInternal::LeaseBindRejected` (`0x0604`):
+/// **Every refusal is audited** as `AuditKind::LeaseBindRejected` (`0x0604`):
 /// `arg0` = the lease id asked for, `arg1` = the capability slot, `result` = the
 /// error returned.
 pub fn sys_cap_bind_lease(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
@@ -634,7 +634,7 @@ pub fn sys_cap_bind_lease(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
         epoch_at_issue: epoch,
     });
     ok(tf);
-    AUDIT.lock_free_append(AuditKindInternal::CapMint, slot, lease_id.0 as usize, 0);
+    AUDIT.lock_free_append(AuditKind::CapMint, slot, lease_id.0 as usize, 0);
 }
 
 /// Deliver a PendingMessage into the current task's TrapFrame (for recv/call).
@@ -662,7 +662,7 @@ pub fn sys_ipc_send(
     cur_id: TaskId,
 ) {
     // RFC-v0.7.4-003 / C-M-07: debug UART writes removed from production IPC path.
-    // IPC events are recorded in the audit ring via AuditKindInternal::IpcSend.
+    // IPC events are recorded in the audit ring via AuditKind::IpcSend.
     if let Err(e) = require_endpoint(tf, tidx, ct, CapRights::SEND) {
         err(tf, e);
         return;
@@ -689,16 +689,16 @@ pub fn sys_ipc_send(
             }
             wake(tasks, sched, receiver_tid);
             ok(tf);
-            AUDIT.lock_free_append(AuditKindInternal::IpcSend, tidx, receiver_tid as usize, 0);
+            AUDIT.lock_free_append(AuditKind::IpcSend, tidx, receiver_tid as usize, 0);
         }
         Ok(SendResult::Queued) => {
             block(tasks, sched, cur_id);
             ok(tf);
-            AUDIT.lock_free_append(AuditKindInternal::IpcSend, tidx, 0, 0);
+            AUDIT.lock_free_append(AuditKind::IpcSend, tidx, 0, 0);
         }
         Err(e) => {
             err(tf, e.into());
-            AUDIT.lock_free_append(AuditKindInternal::IpcDenied, tidx, 0, 0);
+            AUDIT.lock_free_append(AuditKind::IpcDenied, tidx, 0, 0);
         }
     }
 }
@@ -734,7 +734,7 @@ fn complete_receive(
         wake(tasks, sched, msg.sender_tid);
     }
     deliver(tf, msg);
-    AUDIT.lock_free_append(AuditKindInternal::IpcRecv, tidx, msg.sender_tid as usize, 0);
+    AUDIT.lock_free_append(AuditKind::IpcRecv, tidx, msg.sender_tid as usize, 0);
 }
 
 pub fn sys_ipc_recv(
@@ -784,7 +784,7 @@ pub fn sys_ipc_recv(
         }
         Ok(RecvResult::Queued) => {
             block(tasks, sched, cur_id);
-            AUDIT.lock_free_append(AuditKindInternal::IpcRecv, tidx, 0, 0);
+            AUDIT.lock_free_append(AuditKind::IpcRecv, tidx, 0, 0);
         }
         Err(e) => err(tf, e.into()),
     }
@@ -801,7 +801,7 @@ pub fn sys_ipc_call(
 ) {
     if let Err(e) = require_endpoint(tf, tidx, ct, CapRights::CALL) {
         err(tf, e);
-        AUDIT.lock_free_append(AuditKindInternal::IpcDenied, tidx, 0, 0);
+        AUDIT.lock_free_append(AuditKind::IpcDenied, tidx, 0, 0);
         return;
     }
     let (ep_id, msg) = match build_msg(tf, tidx, ct, tasks, true) {
@@ -834,18 +834,18 @@ pub fn sys_ipc_call(
             wake(tasks, sched, receiver_tid);
             block(tasks, sched, cur_id);
             ok(tf);
-            AUDIT.lock_free_append(AuditKindInternal::IpcCall, tidx, receiver_tid as usize, 0);
+            AUDIT.lock_free_append(AuditKind::IpcCall, tidx, receiver_tid as usize, 0);
         }
         Ok(SendResult::Queued) => {
             // No receiver yet — message queued; block caller until server recvs
             // and then replies.
             block(tasks, sched, cur_id);
             ok(tf);
-            AUDIT.lock_free_append(AuditKindInternal::IpcCall, tidx, 0, 0);
+            AUDIT.lock_free_append(AuditKind::IpcCall, tidx, 0, 0);
         }
         Err(e) => {
             err(tf, e.into());
-            AUDIT.lock_free_append(AuditKindInternal::IpcDenied, tidx, 0, 0);
+            AUDIT.lock_free_append(AuditKind::IpcDenied, tidx, 0, 0);
         }
     }
 }
@@ -913,7 +913,7 @@ pub fn sys_ipc_reply(
     }
     ok(tf);
     AUDIT.lock_free_append(
-        AuditKindInternal::IpcReply,
+        AuditKind::IpcReply,
         tidx,
         edge.caller_tid as usize,
         0,
@@ -956,7 +956,7 @@ pub fn cancel_blocked_ipc_for_lease(
         wake_with_error(tasks, sched, *tid, SysError::LeaseRevoked);
     }
     AUDIT.lock_free_append(
-        AuditKindInternal::IpcDenied, // closest existing kind for now
+        AuditKind::IpcDenied, // closest existing kind for now
         lease_id.0 as usize,
         old_epoch as usize,
         0,

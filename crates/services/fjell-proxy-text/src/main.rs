@@ -42,7 +42,7 @@ const ENV_BUF_SIZE: usize = wire::MAX_WIRE_BYTES.div_ceil(32) * 32;
 /// one place the kernel installed them, rather than trusted on each call.
 fn dispatch_action(correlation_id: u64, action_id: ActionId) {
     let granted_rights: u32 = match sys_cap_inspect(CapHandle::new(DEMO_CAP_SLOT as u16, 0)) {
-        Ok((_kind, rights, _badge)) => rights as u32,
+        Ok(info) => info.rights.0 as u32,
         Err(_) => 0,
     };
     // DISPATCH_ACTION is a single 4-word call (correlation_id, action_id,

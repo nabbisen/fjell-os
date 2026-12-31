@@ -14,82 +14,117 @@
 
 // ── Kind discriminant ────────────────────────────────────────────────────────
 
-/// Discriminant for each auditable kernel action.
-///
-/// **Stability**: values are assigned to match [`AuditKindBin`] in the wire
-/// format.  Do not reorder without bumping the format version.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum AuditKind {
-    Boot = 0,
-    VmMap = 1,
-    VmFault = 2,
-    TaskCreate = 3,
-    TaskSwitch = 4,
-    TaskExit = 5,
-    TaskFault = 6,
-    Syscall = 7,
-    UnknownSyscall = 8,
-    // M3 capability / IPC events
-    CapCopy = 10,
-    CapMint = 11,
-    CapDelete = 12,
-    CapRevoke = 13,
-    // v0.2 capability events (RFC 031–036)
-    CapDrop = 15,
-    LeaseRevoked = 16,
-    IpcSend = 20,
-    IpcRecv = 21,
-    IpcCall = 22,
-    IpcReply = 23,
-    IpcDenied = 24,
-    // v0.2 scheduler events (RFC 037)
-    TaskQuantumExceeded = 30,
-    // RFC-0.42-001 (E-091): a refused lease bind. 0x0604 is the code RFC-v0.7.4-003
-    // specified as AUDIT_LEASE_BIND_REJECTED.
-    LeaseBindRejected = 0x0604,
-    // RFC-0.45-002 (E-123): a capability installed by the broker, and a refused install.
-    // 0x0601 / 0x0602 are the codes RFC-v0.7.4-003 specified (AUDIT_CAP_INSTALLED,
-    // AUDIT_CAP_INSTALL_REJECTED).
-    CapInstalled = 0x0601,
-    CapInstallRejected = 0x0602,
-    // RFC-0.46-003: a refused lease revocation (the caller does not own the lease).
-    LeaseRevokeRejected = 0x0606,
-    // Internal / unclassified
-    Internal = 255,
+/// Declares [`AuditKind`] and the one list that [`AuditKind::from_u16`] reads, from the
+/// same text: the number of each kind is written once, beside its name (E-216). Before,
+/// the kernel kept a second enum of its own (`AuditKindInternal`) and this crate a
+/// third place, the `match` of `from_u16`; they agreed, and once they did not (E-092).
+macro_rules! audit_kinds {
+    (
+        $(#[$meta:meta])*
+        $vis:vis enum $name:ident {
+            $( $(#[$vmeta:meta])* $variant:ident = $num:literal, )*
+        }
+    ) => {
+        $(#[$meta])*
+        $vis enum $name {
+            $( $(#[$vmeta])* $variant = $num, )*
+        }
+
+        /// Every kind, in the order written above. Private: `AuditKind::ALL` shows it.
+        const ALL_KINDS: &[$name] = &[ $( $name::$variant, )* ];
+    };
+}
+
+audit_kinds! {
+    /// Discriminant for each auditable kernel action.
+    ///
+    /// **Stability**: values are assigned to match [`AuditKindBin`] in the wire
+    /// format.  Do not reorder without bumping the format version.
+    ///
+    /// **The number of each kind is written here, beside its name, once.** The kernel
+    /// uses this enum for what it records, [`AuditKind::from_u16`] is made from this same
+    /// list, and two kinds with one number do not compile.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    #[non_exhaustive]
+    #[repr(u16)]
+    pub enum AuditKind {
+        Boot = 0,
+        VmMap = 1,
+        VmFault = 2,
+        TaskCreate = 3,
+        TaskSwitch = 4,
+        TaskExit = 5,
+        TaskFault = 6,
+        Syscall = 7,
+        UnknownSyscall = 8,
+        // M3 capability / IPC events
+        CapCopy = 10,
+        CapMint = 11,
+        CapDelete = 12,
+        CapRevoke = 13,
+        // v0.2 capability events (RFC 031–036)
+        /// RFC 032 (v0.2.0): explicit slot drop via `sys_cap_drop`.
+        CapDrop = 15,
+        /// A lease was revoked (RFC-v0.7.4-003 / W-H-02). RFC-0.40-002 (closes E-092): **16**.
+        /// The kernel once wrote 40, a number the decoder did not know, so every lease
+        /// revocation decoded as `Internal` and this variant was never emitted by anything.
+        LeaseRevoked = 16,
+        IpcSend = 20,
+        IpcRecv = 21,
+        IpcCall = 22,
+        IpcReply = 23,
+        IpcDenied = 24,
+        // v0.2 scheduler events (RFC 037)
+        /// RFC 037 (v0.2.0): task consumed its quantum without voluntary yield.
+        TaskQuantumExceeded = 30,
+        /// RFC-0.42-001 R6 (E-091): a `sys_cap_bind_lease` that was refused. **`0x0604`**, the
+        /// code RFC-v0.7.4-003 specified (`AUDIT_LEASE_BIND_REJECTED`).
+        ///
+        /// `arg0` = the lease id asked for, `arg1` = the capability slot, `result` = the
+        /// refusal (`SysError`).
+        LeaseBindRejected = 0x0604,
+        /// RFC-0.45-002 R4 (ruling 4): a `sys_cap_install` that succeeded. **`0x0601`**, the
+        /// code RFC-v0.7.4-003 specified (`AUDIT_CAP_INSTALLED`).
+        ///
+        /// `arg0` = the target task index, `arg1` = the object id, `result` = 0.
+        CapInstalled = 0x0601,
+        /// RFC-0.45-002 R4 (ruling 4): a `sys_cap_install` that was refused. **`0x0602`**
+        /// (`AUDIT_CAP_INSTALL_REJECTED`). A separate kind from `CapInstalled` so a reader of
+        /// the ring need not decode a result field to tell a grant from a refusal.
+        ///
+        /// `arg0` = the target task index, or `0xFFFF` if none had been determined;
+        /// `arg1` = the object id asked for; `result` = the refusal (`SysError`).
+        CapInstallRejected = 0x0602,
+        /// RFC-0.46-003: a `sys_lease_revoke` refused because the caller does not own the lease
+        /// and its capability lacks `LEASE_REVOKE_ANY`. **`0x0606`**, the next code after
+        /// `RFC-v0.7.4-003`'s list. A *successful* revocation is `LeaseRevoked = 16`.
+        ///
+        /// `arg0` = the lease id asked for, `arg1` = the owner's task index (`0xFFFF` if the
+        /// lease could not be read), `result` = the refusal (`SysError`).
+        LeaseRevokeRejected = 0x0606,
+        // Internal / unclassified
+        Internal = 255,
+    }
 }
 
 impl AuditKind {
+    /// Every kind, in the order written in the enum.
+    pub const ALL: &'static [AuditKind] = ALL_KINDS;
+
     /// Convert the wire-format `u16` discriminant back to `AuditKind`.
+    ///
+    /// A number that is no kind is `Internal`: what a reader does not know is shown as
+    /// such, and is never taken for one of the others. Made from the same list as the
+    /// enum, so it reads back exactly the number that `kind as u16` writes.
     pub fn from_u16(v: u16) -> Self {
-        match v {
-            0 => Self::Boot,
-            1 => Self::VmMap,
-            2 => Self::VmFault,
-            3 => Self::TaskCreate,
-            4 => Self::TaskSwitch,
-            5 => Self::TaskExit,
-            6 => Self::TaskFault,
-            7 => Self::Syscall,
-            8 => Self::UnknownSyscall,
-            10 => Self::CapCopy,
-            11 => Self::CapMint,
-            12 => Self::CapDelete,
-            13 => Self::CapRevoke,
-            15 => Self::CapDrop,
-            16 => Self::LeaseRevoked,
-            20 => Self::IpcSend,
-            21 => Self::IpcRecv,
-            22 => Self::IpcCall,
-            23 => Self::IpcReply,
-            24 => Self::IpcDenied,
-            30 => Self::TaskQuantumExceeded,
-            0x0604 => Self::LeaseBindRejected,
-            0x0601 => Self::CapInstalled,
-            0x0602 => Self::CapInstallRejected,
-            0x0606 => Self::LeaseRevokeRejected,
-            _ => Self::Internal,
+        let mut i = 0;
+        while i < ALL_KINDS.len() {
+            if ALL_KINDS[i] as u16 == v {
+                return ALL_KINDS[i];
+            }
+            i += 1;
         }
+        Self::Internal
     }
 
     /// Short ASCII label used in JSON Lines output.
@@ -419,5 +454,90 @@ mod tests {
             core::mem::size_of::<AuditLogHeader>(),
             AUDIT_RECORD_BIN_SIZE
         );
+    }
+}
+
+/// E-216: a kind of audit record has one number, written once, and the way back from the
+/// number and the name come from the same list.
+#[cfg(test)]
+mod e216_one_number_per_kind_tests {
+    use super::AuditKind;
+
+    /// The numbers the published kinds have. They are on the wire (`AuditRecordBin.kind`),
+    /// so they do not change; this list is a test, and nothing reads it. A kind added
+    /// to the enum must be written here too, on purpose.
+    const NUMBERS: &[(AuditKind, u16)] = &[
+        (AuditKind::Boot, 0),
+        (AuditKind::VmMap, 1),
+        (AuditKind::VmFault, 2),
+        (AuditKind::TaskCreate, 3),
+        (AuditKind::TaskSwitch, 4),
+        (AuditKind::TaskExit, 5),
+        (AuditKind::TaskFault, 6),
+        (AuditKind::Syscall, 7),
+        (AuditKind::UnknownSyscall, 8),
+        (AuditKind::CapCopy, 10),
+        (AuditKind::CapMint, 11),
+        (AuditKind::CapDelete, 12),
+        (AuditKind::CapRevoke, 13),
+        (AuditKind::CapDrop, 15),
+        (AuditKind::LeaseRevoked, 16),
+        (AuditKind::IpcSend, 20),
+        (AuditKind::IpcRecv, 21),
+        (AuditKind::IpcCall, 22),
+        (AuditKind::IpcReply, 23),
+        (AuditKind::IpcDenied, 24),
+        (AuditKind::TaskQuantumExceeded, 30),
+        (AuditKind::LeaseBindRejected, 0x0604),
+        (AuditKind::CapInstalled, 0x0601),
+        (AuditKind::CapInstallRejected, 0x0602),
+        (AuditKind::LeaseRevokeRejected, 0x0606),
+        (AuditKind::Internal, 255),
+    ];
+
+    #[test]
+    fn every_kind_reads_back_as_itself() {
+        assert!(!AuditKind::ALL.is_empty());
+        for &k in AuditKind::ALL {
+            assert_eq!(AuditKind::from_u16(k as u16), k, "{k:?} = {}", k as u16);
+        }
+    }
+
+    #[test]
+    fn the_numbers_are_the_published_ones() {
+        assert_eq!(
+            AuditKind::ALL.len(),
+            NUMBERS.len(),
+            "a kind was added or removed: write its number in NUMBERS too, on purpose"
+        );
+        for (&k, &(named, n)) in AuditKind::ALL.iter().zip(NUMBERS) {
+            assert_eq!(k, named, "ALL and NUMBERS differ in order");
+            assert_eq!(k as u16, n, "{k:?}");
+        }
+    }
+
+    /// Every kind has a label, and no two share one: `label` is a `match` with no
+    /// catch-all arm, so a kind without a label does not compile, and this finds two
+    /// that were given the same.
+    #[test]
+    fn every_kind_has_its_own_label() {
+        for (i, a) in AuditKind::ALL.iter().enumerate() {
+            assert!(!a.label().is_empty(), "{a:?}");
+            for b in &AuditKind::ALL[i + 1..] {
+                assert_ne!(a.label(), b.label(), "{a:?} and {b:?}");
+            }
+        }
+    }
+
+    /// A number that is no kind is `Internal`: shown as unknown, never as another kind.
+    #[test]
+    fn a_number_that_is_no_kind_is_internal() {
+        for n in [9u16, 14, 17, 40, 41, 0x0605, 0x0607, 254, 256, 0xFFFF] {
+            assert!(
+                AuditKind::ALL.iter().all(|&k| k as u16 != n),
+                "{n} is a kind: this list of free numbers is stale"
+            );
+            assert_eq!(AuditKind::from_u16(n), AuditKind::Internal, "{n}");
+        }
     }
 }

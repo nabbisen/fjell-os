@@ -824,7 +824,7 @@ fn setup_failed(scenario: &str) {
 fn held_rights(slot: u32) -> Option<u64> {
     sys_cap_inspect(CapHandle(slot))
         .ok()
-        .map(|(_, rights, _)| rights)
+        .map(|info| info.rights.0)
 }
 
 /// Print a SysError discriminant as a decimal line (no alloc, no fmt).

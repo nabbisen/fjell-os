@@ -29,78 +29,11 @@ pub use fjell_audit_format::AUDIT_RING_CAPACITY;
 /// does not depend on it: if it is turned on, `auditd` reports the loss.
 pub const RECORD_TASK_SWITCH: bool = false;
 
-/// Internal audit event kind (kernel-private; mapped to `fjell-audit-format`
-/// types before export to user space).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[allow(dead_code)]
-#[repr(u16)]
-pub enum AuditKindInternal {
-    Boot = 0,
-    VmMap = 1,
-    VmFault = 2,
-    TaskCreate = 3,
-    TaskSwitch = 4,
-    TaskExit = 5,
-    TaskFault = 6,
-    Syscall = 7,
-    UnknownSyscall = 8,
-    // M3 capability events
-    CapCopy = 10,
-    CapMint = 11,
-    CapDelete = 12,
-    CapRevoke = 13,
-    /// RFC 032 (v0.2.0): explicit slot drop via sys_cap_drop.
-    CapDrop = 15,
-    // M3 IPC events
-    IpcSend = 20,
-    IpcRecv = 21,
-    IpcCall = 22,
-    IpcReply = 23,
-    IpcDenied = 24,
-    /// RFC 037 (v0.2.0): task consumed its quantum without voluntary yield.
-    TaskQuantumExceeded = 30,
-    // Lease events (RFC-v0.7.4-003 / W-H-02)
-    /// RFC-0.40-002 (closes E-092): **16**, the value the published
-    /// `fjell_audit_format::AuditKind::LeaseRevoked` has. It was 40, a number the
-    /// published decoder did not know, so every lease revocation decoded as
-    /// `Internal` and the published variant was never emitted by anything. The
-    /// published enum is the ABI and this is the implementation, so this moved.
-    LeaseRevoked = 16,
-    /// RFC-0.42-001 R6 (E-091): a `sys_cap_bind_lease` that was refused. **`0x0604`**,
-    /// the code `RFC-v0.7.4-003` specified (`AUDIT_LEASE_BIND_REJECTED`) and never
-    /// built, and the value `fjell_audit_format::AuditKind::LeaseBindRejected` has --
-    /// a kind the published decoder does not know would render as `Internal`, which
-    /// is the E-092 defect RFC-0.40-002 closed.
-    ///
-    /// `arg0` = the lease id asked for, `arg1` = the capability slot, `result` = the
-    /// refusal (`SysError`).
-    LeaseBindRejected = 0x0604,
-    /// RFC-0.45-002 R4 (ruling 4): a `sys_cap_install` that succeeded. **`0x0601`**, the
-    /// code `RFC-v0.7.4-003` specified (`AUDIT_CAP_INSTALLED`) and never built, and the
-    /// value `fjell_audit_format::AuditKind::CapInstalled` has.
-    ///
-    /// `arg0` = the target task index, `arg1` = the object id, `result` = 0.
-    CapInstalled = 0x0601,
-    /// RFC-0.45-002 R4 (ruling 4): a `sys_cap_install` that was refused. **`0x0602`**
-    /// (`AUDIT_CAP_INSTALL_REJECTED`). A separate kind from `CapInstalled` so a reader of
-    /// the ring need not decode a result field to tell a grant from a refusal.
-    ///
-    /// `arg0` = the target task index, or `0xFFFF` if none had been determined;
-    /// `arg1` = the object id asked for; `result` = the refusal (`SysError`).
-    CapInstallRejected = 0x0602,
-    /// RFC-0.46-003: a `sys_lease_revoke` refused because the caller does not own the lease and its
-    /// capability lacks `LEASE_REVOKE_ANY`. **`0x0606`**, the next code after `RFC-v0.7.4-003`'s list.
-    /// A *successful* revocation is `LeaseRevoked = 16` (E-092 moved the published value there; the
-    /// spec's `0x0605` was superseded by it and is not a second kind for the same event).
-    ///
-    /// `arg0` = the lease id asked for, `arg1` = the owner's task index (`0xFFFF` if the lease could
-    /// not be read), `result` = the refusal (`SysError`).
-    LeaseRevokeRejected = 0x0606,
-    // `CapDenied = 41` was here until RFC-0.40-002: emitted by nothing and absent
-    // from the published decoder, so a kind nothing emits and nothing decodes. It
-    // is gone rather than left to suggest that capability denials are audited
-    // (they are not). Auditing them would be new behaviour and its own decision.
-}
+/// The kinds of audit record are `fjell_audit_format::AuditKind`, **the published list**:
+/// the number, the name and the way back from the number are written once, there (E-216).
+/// The kernel had a list of its own, `AuditKind`, that was kept equal to it by hand,
+/// and once was not (E-092).
+pub use fjell_audit_format::AuditKind;
 
 /// A single audit record stored in the ring.
 #[derive(Clone, Copy)]
@@ -116,7 +49,7 @@ pub struct AuditRecord {
     /// Slot index of the task that was running when the kernel trapped, or `0xFFFF`
     /// when none had been scheduled yet (RFC-0.41-006 R1).
     pub task: u16,
-    pub kind: AuditKindInternal,
+    pub kind: AuditKind,
     pub arg0: usize,
     pub arg1: usize,
     pub result: isize,
@@ -203,13 +136,13 @@ impl AuditRing {
     /// Append an event.  Drops silently (incrementing drop counters) when full.
     pub fn lock_free_append(
         &self,
-        kind: AuditKindInternal,
+        kind: AuditKind,
         arg0: usize,
         arg1: usize,
         result: isize,
     ) {
         // R7: filtered at the append site, so a filtered record never takes a slot.
-        if kind == AuditKindInternal::TaskSwitch && !RECORD_TASK_SWITCH {
+        if kind == AuditKind::TaskSwitch && !RECORD_TASK_SWITCH {
             return;
         }
         let len = self.len.get();
