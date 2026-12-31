@@ -19,7 +19,7 @@ These are the numbers of today, so that you can see whether your reader finds ev
 | Page | How a statement is numbered | How many |
 |---|---|---|
 | `requirements/requirements-definition.md` | A heading: `FR-…`, `NFR-…`, `C-…`, `AC-…`, or a section number | 60 and 43 |
-| `design-rules/*.md` | The first cell of a row | 476 on 8 pages |
+| `design-rules/*.md` | The first cell of a row | 477 on 8 pages |
 | `contributing/tests-and-checks.md` | The first cell of a row | 23 |
 | `identity/v1-direction.md` | `I1` to `I8`, `P1` to `P4`, `A1` to `A4`, in the first cell. **And each section, by its heading** (D2) | 16, and 7 sections |
 | `releasing/v1-non-goals.md` | `N1` to `N20`, `N24` and `N25` in a heading, `N21` to `N23` in a cell | 25 |
@@ -34,7 +34,7 @@ These are the numbers of today, so that you can see whether your reader finds ev
 - **The text of a rule is only the cell *What must be true*.** The columns *Today* and *Held by* change with every repair, and no decision is needed for that.
 - The text of a requirement goes from its heading to the next heading of the same or a higher level. The text of a non-goal does, too.
 - **The text of a section of the direction page is what no number on the page covers.** The columns *Held today?* and *Today* change with the code, and are not part of it. What stands before the first section counts as a section, without the line *Read against the tree at*.
-- Some tables have two columns, and one word in the paragraph above them: `CFG`, `PWR`, `SNAP`, `FRESH`, `PROV`, `EXPORT`. One paragraph names an exception inside its table (`SYNC-EXT-003` is *Replaced*).
+- Some tables have two columns, and one word in the paragraph above them: `CFG`, `PWR`, `SNAP`, `SYNC-EXT`, `FRESH`, `PROV`, `EXPORT`, `FLEET`, and one row each of `POL-M6` and `POL-M8`. One paragraph names an exception inside its table (`SYNC-EXT-003` is *Replaced*).
 
 ## The file
 
