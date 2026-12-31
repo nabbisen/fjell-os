@@ -109,7 +109,6 @@ the table does not make for you.
 | `ci-host-bins` | tier | `01b-host-bins` |
 | `ci-repro-check` | tier | `03b-repro-check` |
 | `ci-arm64-check` | can be local | `cargo check -p fjell-arch-arm64 --target aarch64-unknown-none -Z build-std`: the `aarch64-unknown-none` target is **not installed** by `rust-toolchain.toml` (`targets` lists only `riscv64gc-unknown-none-elf`), so a local run first needs the target added there |
-| `ci-qemu-v07` | tier | `smoke tiers` |
 | `ci-fuzz-build` | criterion 9 | needs a nightly toolchain; runs on schedule and on dispatch |
 | `ci-fuzz-run` | criterion 9 | needs a nightly toolchain and 300 s of fuzzing per target; skipped on push |
 | `ci-miri` | criterion 9 | needs a nightly toolchain; skipped on push |

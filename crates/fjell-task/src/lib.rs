@@ -1,4 +1,4 @@
-//! The task control block, the task table, the ready queue and the milestone queries, extracted from the kernel (RFC-0.50-001).
+//! The task control block, the task table and the ready queue, extracted from the kernel (RFC-0.50-001).
 //!
 //! These were `crates/fjell-kernel/src/task/tcb.rs`, the `ReadyQueue` half of `task/scheduler.rs`, and two queries in
 //! `trap/dispatch.rs`. They moved because a test in a bare-metal crate is never compiled (E-134): eleven of the 27 tests the
@@ -6,17 +6,16 @@
 //! slot-reuse mechanism RFC-0.49-001 built** (`TaskTable::next_free`, `id_at`, the generation bump in `remove`), which had no
 //! test anywhere. The kernel re-exports the modules (`task::tcb`, `task::scheduler`), so its own paths are unchanged.
 //!
-//! **What stays in the kernel:** `Scheduler` (its `set_current` tells the audit ring who has the CPU), the exit **latch** (a
-//! process-global static, which in a library shared by parallel host tests would leak one test's state into another -- so the
-//! queries here are the table *scan* only, and the kernel's wrapper adds the latch), `check_smoke_pass`, and everything that
-//! touches a CSR.
+//! **What stays in the kernel:** `Scheduler` (its `set_current` tells the audit ring who has the CPU) and everything that touches a CSR.
+//!
+//! *(The module of milestone queries (`exited_ok_by_image`, `done_by_image`) and the kernel's exit latch and `check_smoke_pass` that used them are
+//! gone, RFC-0.57-002 Amendment 8: the kernel prints no test marker.)*
 #![no_std]
 
 // The scheduler's tests use `std` collections; a test build is the one place that is fine.
 #[cfg(test)]
 extern crate std;
 
-pub mod milestone;
 pub mod ready_queue;
 pub mod scheduler;
 pub mod tcb;

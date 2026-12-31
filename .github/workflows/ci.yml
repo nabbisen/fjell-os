@@ -8,7 +8,7 @@
 #                        (RFC-0.33-004; replaced test-host, test-services'
 #                        test step and test-v07-formats)
 #   ci-docs            — mdbook build
-#   ci-qemu-smoke      — qemu-test m1..m8
+#   ci-qemu-smoke      — qemu-test m7, m8
 #   ci-negative-matrix — derives the category list ci-qemu-negative's
 #                        matrix runs (RFC-0.29-001 D1: tests/qemu/profiles/
 #                        *.toml is the authority, not a list here)
@@ -501,36 +501,6 @@ jobs:
           cargo check -p fjell-arch-arm64 \
             --target aarch64-unknown-none \
             -Z build-std=core,compiler_builtins
-
-  ci-qemu-v07:
-    name: qemu-v07
-    runs-on: ubuntu-24.04
-    needs: [ci-check]
-    strategy:
-      fail-fast: false
-      matrix:
-        category: [v0.4-net, v0.5-platform, v0.7-sync]
-    steps:
-      - uses: actions/checkout@v7
-      # `llvm` gives llvm-objcopy/llvm-nm (qemu.rs:181,242); `ld.lld` is in
-      # the separate `lld` package. No job installed it before RFC-0.31-002
-      # because every one of them died at -Z build-std long before a linker
-      # was reached.
-      - name: Install QEMU, LLVM binutils and ld.lld
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y qemu-system-misc qemu-utils llvm lld
-      - name: Install toolchain
-        uses: ./.github/actions/toolchain
-      - name: cargo xtask qemu-test ${{ matrix.category }}
-        run: cargo xtask qemu-test ${{ matrix.category }}
-      - name: Upload artifacts
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: qemu-v07-${{ matrix.category }}
-          path: tests/qemu/artifacts/smoke-${{ matrix.category }}/
-          if-no-files-found: warn
 
   # RFC-0.32-001 §7 — on every event, including push and pull request:
   # BUILD every fuzz target and REPLAY every committed seed once. This job

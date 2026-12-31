@@ -37,9 +37,6 @@
 //!     02-proptest.log
 //!     03-unsafe-audit.log
 //!     04-qemu-smoke-m8.log
-//!     04-qemu-smoke-v0.4-net.log
-//!     04-qemu-smoke-v0.5-platform.log
-//!     04-qemu-smoke-v0.7-sync.log
 //!     05-qemu-neg-capability.log
 //!     05-qemu-neg-mmio.log
 //!     … (one file per negative category)
@@ -58,7 +55,7 @@ use crate::run_summary;
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 /// Smoke test profiles run in tier 4.
-pub(crate) const SMOKE_PROFILES: &[&str] = &["m8", "v0.4-net", "v0.5-platform", "v0.7-sync"];
+pub(crate) const SMOKE_PROFILES: &[&str] = &["m8"];
 
 /// The ids of the tiers `cmd_test_all` always runs, before the QEMU ones (0.47 small item C).
 ///
@@ -866,8 +863,8 @@ mod tests {
     #[test]
     fn the_summary_cmd_test_all_writes_parses_back_to_what_it_was() {
         let mut skipped = TierResult::skipped(
-            smoke_tier_id("v0.7-sync"),
-            "QEMU smoke: v0.7-sync",
+            smoke_tier_id("m8"),
+            "QEMU smoke: m8",
             "skipped via --no-qemu",
         );
         skipped.log_path = PathBuf::new();

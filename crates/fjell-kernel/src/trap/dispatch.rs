@@ -313,13 +313,12 @@ fn schedule_next(current_tf: *mut TrapFrame) -> *mut TrapFrame {
                     let _ = lt.revoke(bl);
                 }
                 task.state = TaskState::Exited(code);
-                if code == 0 {
-                    latch_clean_exit(task.image_id);
+                if code != 0 {
+                    say_init_did_not_finish(task.image_id);
                 }
                 task.accounting.quantum_violations = 0;
                 AUDIT.lock_free_append(AuditKindInternal::TaskExit, code as usize, 0, 0);
                 sched.on_exit();
-                check_smoke_pass(table);
             } else if let Some(fault) = super::fault::take_fault() {
                 let label = task_label(id, task.image_id);
                 // RFC-0.34-002 D2: a faulting task's last words, before the fault line.
@@ -349,7 +348,7 @@ fn schedule_next(current_tf: *mut TrapFrame) -> *mut TrapFrame {
                 task.state = TaskState::Faulted(fault);
                 task.accounting.quantum_violations = 0;
                 sched.on_fault();
-                check_smoke_pass(table);
+                say_init_did_not_finish(task.image_id);
             } else if super::syscall::take_yield() {
                 let _label = task_label(id, task.image_id);
                 task.state = TaskState::Runnable;
@@ -514,77 +513,24 @@ fn image_label(image_id: ImageId) -> &'static str {
     }
 }
 
-/// Does any task carrying `image_id` sit in `Exited(0)`?
+/// **The kernel prints no test marker** (RFC-0.57-002 Amendment 8, E-198, criterion 26). It used to print `TEST:M8:PASS` when `upgraded`
+/// exited -- before `measuredd`, `attestd` or `recoveryd` was started -- and `TEST:V0.4-NET:PASS`, `TEST:V0.5-PLATFORM:PASS` and
+/// `TEST:V0.7-SYNC:PASS` when `netd`, `devmgr` and `syncd` exited with status 0, which two of the three do on every boot and nothing else. A marker
+/// is a statement about the boot, and the kernel knows only that a task ended. `TEST:M7:PASS` and `TEST:M8:PASS` are `init`'s, printed where
+/// `init` has done what they name. (The exit latch and the table scans that served those markers went with them.)
 ///
-/// RFC-v0.23-002: milestone markers must attest the *named service*, not
-/// whichever task happens to occupy a table index — task-table indices
-/// shift as boot timing changes (confirmed live: RFC-v0.23-001's added IPC
-/// latency alone moved a task from index 28 to index 20), so an
-/// index-keyed check silently starts attesting a different task.
-///
-/// Semantics are deliberately simple ("some task with this `ImageId` is
-/// `Exited(0)`"), per the handoff's settled design decision: if more than
-/// one live task ever carries the same `ImageId` (e.g. a respawn), that is
-/// a finding to report, not something for this function to disambiguate.
-pub(crate) fn exited_ok_by_image(table: &crate::task::tcb::TaskTable, image_id: ImageId) -> bool {
-    // RFC-0.49-001 D1: the kernel's own milestone markers must not depend on a *corpse*. A task is destroyed by `TaskKill`
-    // and its slot freed, so "has an image exited cleanly" is a latch set on the exit path, not a scan for a task that
-    // may no longer exist. The scan is kept as well: it is the old definition and costs nothing.
-    //
-    // RFC-0.50-001: the scan is `fjell_task::milestone::exited_ok_by_image`, where its eight tests run on the host. **The latch
-    // stays here**: it is a process-global static, and in a library shared by parallel host tests it would carry one test's
-    // `Exited(0)` into another's "must not fire while running".
-    exit_latched(image_id) || fjell_task::milestone::exited_ok_by_image(table, image_id)
-}
-
-/// Images that have **exited cleanly at least once this boot** (RFC-0.49-001 D1) -- one flag per image id, no tunable.
-/// Set on the exit path, never cleared; an id outside the array is simply never latched (the table scan still answers).
-static EXITED_CLEAN: [core::sync::atomic::AtomicBool; EXIT_LATCH_IMAGES] =
-    [const { core::sync::atomic::AtomicBool::new(false) }; EXIT_LATCH_IMAGES];
-const EXIT_LATCH_IMAGES: usize = 64;
-
-fn latch_clean_exit(image_id: ImageId) {
-    if let Some(f) = EXITED_CLEAN.get(image_id.0 as usize) {
-        f.store(true, core::sync::atomic::Ordering::Relaxed);
+/// What the kernel does know, and a person or `boot-loop` needs, is that `init` -- the task that runs the boot -- ended and did not end well:
+/// it exited with a non-zero status, or it faulted. Said once, at that event, in words that are not a test's.
+fn say_init_did_not_finish(image_id: ImageId) {
+    if image_id == ImageId::INIT {
+        crate::kprintln!("{INIT_DID_NOT_EXIT_CLEANLY}");
     }
 }
 
-fn exit_latched(image_id: ImageId) -> bool {
-    EXITED_CLEAN
-        .get(image_id.0 as usize)
-        .is_some_and(|f| f.load(core::sync::atomic::Ordering::Relaxed))
-}
-
-use fjell_task::milestone::done_by_image;
-
-fn check_smoke_pass(table: &crate::task::tcb::TaskTable) {
-    // Pass conditions by milestone, keyed on the kernel-attested `image_id`
-    // each task carries (RFC 055), not on table position (RFC-v0.23-002).
-    // init orchestrates M1-M7 and exits after those complete; upgraded
-    // orchestrates M8 and exits after M8 completes.
-
-    // Emit milestone markers atomically from the kernel so they are never
-    // garbled by concurrent user-space UART writes.
-    if exited_ok_by_image(table, ImageId::DEVMGR) {
-        crate::kprintln!("TEST:V0.5-PLATFORM:PASS");
-    }
-    if exited_ok_by_image(table, ImageId::SYNCD) {
-        crate::kprintln!("TEST:V0.7-SYNC:PASS");
-    }
-    if exited_ok_by_image(table, ImageId::NETD) {
-        crate::kprintln!("TEST:V0.4-NET:PASS");
-    }
-
-    // M8 pass: upgraded exited cleanly.
-    if exited_ok_by_image(table, ImageId::UPGRADED) {
-        crate::kprintln!("TEST:M8:PASS");
-    } else if exited_ok_by_image(table, ImageId::INIT) {
-        // M7 pass: init exited cleanly but M8 not yet done.
-        crate::kprintln!("TEST:M7:PASS");
-    } else if done_by_image(table, ImageId::INIT) {
-        crate::kprintln!("TEST:M7:FAIL (init did not exit cleanly)");
-    }
-}
+/// The line [`say_init_did_not_finish`] prints. `fjell-tools` reads it (`boot-loop`) and forbids it in every tier's log (`qemu_run`); a host test
+/// there holds the three to this one string.
+pub const INIT_DID_NOT_EXIT_CLEANLY: &str =
+    "kernel: init did not exit cleanly; the boot did not complete";
 
 /// Return the index of the currently running task (used by M4 syscall dispatch).
 ///

@@ -39,8 +39,10 @@ const M6_ERROR: &str = "M6: block I/O error";
 /// `init` refused to format a store it could not read and halted (RFC-0.54-001 D1). A deliberate stop, which without this line would
 /// be counted as a `Timeout` -- a hang. (`fjell_init::store_boot::said::REFUSED`.)
 const M6_REFUSED: &str = "M6: store UNREADABLE: not formatted, boot halted";
-/// What the kernel prints when `init` exits non-zero.
-const M7_FAIL: &str = "TEST:M7:FAIL";
+/// What the kernel prints when `init` exits non-zero or faults (`trap/dispatch.rs`, `INIT_DID_NOT_EXIT_CLEANLY`). **Not a test's words**: it was `TEST:M7:FAIL (init did
+/// not exit cleanly)` until RFC-0.57-002 Amendment 8 (E-198, criterion 26), when the kernel stopped printing test markers. A host test in `smoke.rs` holds this
+/// text to the kernel's source.
+pub const INIT_DID_NOT_EXIT: &str = "kernel: init did not exit cleanly; the boot did not complete";
 
 /// How one boot ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,7 +62,7 @@ pub fn classify(text: &str) -> Option<Verdict> {
     if text.contains(M6_DONE) {
         return Some(Verdict::Pass);
     }
-    if text.contains(M6_ERROR) || text.contains(M6_REFUSED) || text.contains(M7_FAIL) {
+    if text.contains(M6_ERROR) || text.contains(M6_REFUSED) || text.contains(INIT_DID_NOT_EXIT) {
         return Some(Verdict::Fail);
     }
     None
@@ -266,10 +268,7 @@ mod tests {
 
     #[test]
     fn m6_done_is_a_pass() {
-        assert_eq!(
-            classify("a\nM6: persistent store and upgrade foundation ready\n"),
-            Some(Verdict::Pass)
-        );
+        assert_eq!(classify(&format!("a\n{M6_DONE}\n")), Some(Verdict::Pass));
     }
 
     #[test]
@@ -278,10 +277,7 @@ mod tests {
             classify("M6: block write ok\nM6: block I/O error\n"),
             Some(Verdict::Fail)
         );
-        assert_eq!(
-            classify("TEST:M7:FAIL (init did not exit cleanly)"),
-            Some(Verdict::Fail)
-        );
+        assert_eq!(classify(INIT_DID_NOT_EXIT), Some(Verdict::Fail));
     }
 
     #[test]
@@ -306,7 +302,7 @@ mod tests {
     #[test]
     fn the_real_failure_signature_is_a_fail_and_a_real_pass_is_a_pass() {
         let failing = "[task#15 svc-fault]: fault(LoadPageFault) sepc=0x400aa stval=0x0\n\
-                       M6: block I/O error\nTEST:V0.5-PLATFORM:PASS\nTEST:M7:FAIL (init did not exit cleanly)\n";
+                       M6: block I/O error\nkernel: init did not exit cleanly; the boot did not complete\n";
         assert_eq!(classify(failing), Some(Verdict::Fail));
         let passing = "[task#21 svc-fault]: fault(LoadPageFault) sepc=0x400aa stval=0x0\n\
                        M6: persistent store and upgrade foundation ready\n";

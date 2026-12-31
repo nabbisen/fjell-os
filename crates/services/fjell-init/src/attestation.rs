@@ -10,6 +10,13 @@
 pub const CONSOLE_CHECKED: &str = "M8: attestation record checked with a public development key: it was not damaged since it was made; \
 this does not show who made it";
 
+/// `attestd` did not answer that the record checks out (it answered something else, or nobody answered). Said, because this used to print nothing.
+pub const CONSOLE_NOT_CHECKED: &str =
+    "M8: attestation record NOT checked: attestd did not answer that the record checks out";
+
+/// Printed in place of the M8 marker when the attestation record was not made and checked.
+pub const M8_NOT_REACHED: &str = "M8: not reached: the attestation record was not made and checked";
+
 /// The display's summary for the same fact. A `TextToken` holds [`MAX_TEXT_BYTES`] bytes and cuts what is longer, silently.
 pub const DISPLAY_SUMMARY: &str =
     "Record checked with a public development key: undamaged; this does not show who made it";
@@ -20,6 +27,18 @@ mod tests {
     use fjell_semantic_format::MAX_TEXT_BYTES;
 
     const LINES: [&str; 2] = [CONSOLE_CHECKED, DISPLAY_SUMMARY];
+
+    #[test]
+    fn what_is_said_when_the_record_was_not_checked_does_not_say_it_was() {
+        for line in [CONSOLE_NOT_CHECKED, M8_NOT_REACHED] {
+            assert!(line.contains("not") || line.contains("NOT"), "{line}");
+            assert!(!line.contains("checked with"), "{line}");
+        }
+        // A line that stands in for the marker must not contain it: a tier that matches the marker as a substring would take the stand-in for it.
+        for line in [CONSOLE_NOT_CHECKED, M8_NOT_REACHED] {
+            assert!(!line.contains("TEST:"), "{line}");
+        }
+    }
 
     #[test]
     fn each_line_names_the_key_and_what_the_check_does_not_show() {

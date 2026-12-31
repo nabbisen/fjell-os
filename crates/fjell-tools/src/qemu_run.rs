@@ -241,9 +241,29 @@ impl Profile {
             expect_equal: vec![],
             expect_absent: vec![],
             expect_steady: vec![],
-            expect_order: vec![],
+            expect_order: smoke_order(milestone, marker),
             expect_last: vec![],
         }
+    }
+}
+
+/// `fjell_init::attestation::CONSOLE_CHECKED`: `init`'s line when `attestd` answered that the record checks out. Written here because `fjell-init` is a
+/// dev-dependency of this tool; `smoke.rs` has a test that holds the two equal.
+const SMOKE_M8_ATTESTATION_CHECKED: &str = "M8: attestation record checked with a public development key: it was not damaged since it was made; this does not show who made it";
+
+/// What the smoke profile requires **before** a milestone's marker (RFC-0.57-002 Amendment 8, criterion 27). `TEST:M8:PASS` is `init`'s, printed after M8's
+/// evidence: the measurement chain read back from `measuredd`, then the attestation record checked by `attestd`. A profile that waited for the marker
+/// alone would pass on a marker printed anywhere -- it was printed when `upgraded` exited, before `measuredd` was started -- so for `m8` the three are
+/// required **in that order** (`expect_order`: each on a line after the one before). `m7` is how far the boot got, and has nothing before it.
+fn smoke_order(milestone: &str, marker: &str) -> Vec<String> {
+    if milestone == "m8" {
+        vec![
+            "M8: measurement chain ready".to_string(),
+            SMOKE_M8_ATTESTATION_CHECKED.to_string(),
+            marker.to_string(),
+        ]
+    } else {
+        vec![]
     }
 }
 
@@ -1371,19 +1391,11 @@ pub fn run_profile(p: &Profile) -> ExitCode {
             all_ok = false;
         }
     }
-    // RFC-0.29-002 R3/D1: the literal "TEST:FAIL" used to live in
-    // FORBIDDEN above, but it is not a substring of the real message
-    // this project actually emits — `fjell-kernel`'s
-    // `trap/dispatch.rs:486` prints `TEST:M7:FAIL (init did not exit
-    // cleanly)`, and "TEST:" immediately followed by "FAIL" never
-    // occurs; the milestone token always sits between them. Structural
-    // check instead: `TEST:<token>:FAIL` for any token, not one literal
-    // shape.
-    if contains_test_fail_marker(&combined) {
-        eprintln!(
-            "[xtask] FORBIDDEN marker `TEST:<milestone>:FAIL` present in {}",
-            log_path.display()
-        );
+    // `init` did not exit cleanly: the kernel says so, in words that are not a test's (RFC-0.57-002 Amendment 8, criterion 26). This was a structural check for
+    // `TEST:<token>:FAIL`, the shape of the message the kernel printed until then (RFC-0.29-002 R3). A node that refuses its store and halts does not exit -- `init`
+    // blocks (`store_boot::halt`) -- so no tier expects this line.
+    if let Err(why) = judge_init_finished(&String::from_utf8_lossy(&combined)) {
+        eprintln!("[xtask] {why} (in {})", log_path.display());
         all_ok = false;
     }
     let summary = if all_ok { "PASS\n" } else { "FAIL\n" };
@@ -2017,26 +2029,13 @@ pub fn discover_negative_categories_at(root: &Path) -> Result<Vec<CategoryInfo>,
     Ok(out)
 }
 
-/// Does `combined` contain a `TEST:<token>:FAIL` marker, for any milestone
-/// token (`M7`, `V0.4-NET`, ...) — not just the literal `"TEST:FAIL"`,
-/// which is not a substring of the real message this project emits
-/// (`TEST:M7:FAIL (init did not exit cleanly)`, `trap/dispatch.rs:486`).
-/// A milestone token never itself contains `:`, so scanning for the next
-/// `:` after each `TEST:` occurrence and checking whether it starts
-/// `:FAIL` is exact, not a heuristic.
-fn contains_test_fail_marker(combined: &[u8]) -> bool {
-    let s = String::from_utf8_lossy(combined);
-    let mut rest: &str = &s;
-    while let Some(pos) = rest.find("TEST:") {
-        let after = &rest[pos + "TEST:".len()..];
-        if let Some(colon) = after.find(':') {
-            if after[colon..].starts_with(":FAIL") {
-                return true;
-            }
-        }
-        rest = after;
+/// Did the kernel say that `init` did not exit cleanly? Forbidden in every tier's log.
+fn judge_init_finished(log: &str) -> Result<(), String> {
+    if log.contains(crate::boot_loop::INIT_DID_NOT_EXIT) {
+        Err("FORBIDDEN: the kernel says `init` did not exit cleanly".into())
+    } else {
+        Ok(())
     }
-    false
 }
 
 fn unquote(s: &str) -> String {
@@ -2184,27 +2183,22 @@ fn array_items(path: &Path, key: &str, idx: usize, v: &str) -> Result<Vec<String
 #[cfg(test)]
 mod forbidden_tests {
     use super::*;
+    use crate::boot_loop::INIT_DID_NOT_EXIT;
 
-    /// RFC-0.29-002 R3 required demonstration: the real message this
-    /// project emits (`trap/dispatch.rs:486`) — the old literal
-    /// `"TEST:FAIL"` is not a substring of it.
+    /// The words the kernel prints are not a test's (RFC-0.57-002 Amendment 8, criterion 26): nothing here can be mistaken for, or matched as, a marker.
     #[test]
-    fn catches_the_real_test_m7_fail_message() {
-        assert!(!"TEST:M7:FAIL (init did not exit cleanly)".contains("TEST:FAIL"));
-        assert!(contains_test_fail_marker(
-            b"TEST:M7:FAIL (init did not exit cleanly)"
-        ));
+    fn the_line_the_kernel_prints_is_not_a_test_marker() {
+        assert!(!INIT_DID_NOT_EXIT.contains("TEST:"));
+        assert!(!INIT_DID_NOT_EXIT.contains("PASS") && !INIT_DID_NOT_EXIT.contains("FAIL"));
     }
 
     #[test]
-    fn does_not_match_a_passing_marker() {
-        assert!(!contains_test_fail_marker(b"TEST:M7:PASS"));
-        assert!(!contains_test_fail_marker(b"TEST:V0.4-NET:PASS"));
-    }
-
-    #[test]
-    fn matches_any_milestone_token() {
-        assert!(contains_test_fail_marker(b"TEST:V0.5-PLATFORM:FAIL"));
+    fn a_log_that_carries_the_line_fails_and_one_that_does_not_passes() {
+        let log = format!("a\n{INIT_DID_NOT_EXIT}\nb\n");
+        assert!(judge_init_finished(&log).is_err());
+        assert!(judge_init_finished("a\nTEST:M7:PASS\nb\n").is_ok());
+        // the words it replaced are no longer what is looked for: a log with only the old marker is not one the new check reads
+        assert!(judge_init_finished("TEST:M7:FAIL (init did not exit cleanly)").is_ok());
     }
 }
 

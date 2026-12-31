@@ -14,12 +14,12 @@ cargo xtask qemu
 
 ## Milestone smoke tests
 
-Each milestone gate has a unique `TEST:<name>:PASS` token emitted to UART. The milestones are the one list `MILESTONES` in `crates/fjell-tools/src/smoke.rs`: `m7`, `m8`, `v0.4-net`, `v0.5-platform`, `v0.7-sync`.
+Each milestone gate has a unique `TEST:<name>:PASS` token, printed by `init` to the console at the point the name says (the kernel prints none). The milestones are the one list `MILESTONES` in `crates/fjell-tools/src/smoke.rs`: `m7`, `m8`. `m7` is how far the boot got. `m8` requires, in order, the measurement chain read back from `measuredd`, the attestation record checked by `attestd`, and `TEST:M8:PASS`.
 
 ```sh
 cargo xtask qemu-test        # the default milestone, m8
 cargo xtask qemu-test m8     # explicit — checks for TEST:M8:PASS
-cargo xtask qemu-test v0.7-sync
+cargo xtask qemu-test m7     # how far the boot got: TEST:M7:PASS
 ```
 
 A name that is not on the list is refused with the list (`[xtask] known: …`); `m4` is not on it.

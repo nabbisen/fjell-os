@@ -693,10 +693,10 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // M8: Local Evidence / Attestation / Recovery Plane
     // ──────────────────────────────────────────────────────────────────────
 
-    // v0.7: Distributed Sync (syncd self-checks emit TEST:V0.7-SYNC:PASS)
+    // v0.7: Distributed Sync (`syncd` does nothing yet).
     ctx.spawn(ImageId::SYNCD, "v0.7: syncd started");
 
-    // v0.4: Networking Plane (netd emits TEST:V0.4-NET:PASS when ready)
+    // v0.4: Networking Plane (`netd` does nothing yet).
     ctx.spawn(
         ImageId::DRIVER_VIRTIO_NET,
         "v0.4: virtio-net driver started",
@@ -792,6 +792,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     emit_measurement_status(meas_seq, meas_dropped);
 
     // 5. Generate local attestation record.
+    let mut attestation_checked = false;
     {
         let r = ipc_call(
             attestd_ep,
@@ -800,27 +801,38 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
             // non-zero one; the sequence used to be passed here and never read.
             [0; 4],
         );
-        if r == Some(attestd_proto::GENERATED) {
+        let generated = r == Some(attestd_proto::GENERATED);
+        if generated {
             sys_debug_writeln(
                 "M8: attestation record generated and signed with the development key",
             );
         } else {
-            sys_debug_writeln("M8: attestation FAILED");
-            // Non-fatal: attestd might not have measurement data yet.
+            sys_debug_writeln("M8: attestation FAILED: attestd did not say that it made a record");
+            // Non-fatal: the boot goes on, and does not say that M8 was reached (below).
         }
-        // Verify latest.
+        // Check the latest record. **Whatever `attestd` answers is said**: a check that nobody reported on, or one that failed, used to print nothing at all.
         let vr = ipc_call(attestd_ep, attestd_proto::VERIFY_LATEST, [0; 4]);
         if vr == Some(attestd_proto::VERIFY_OK) {
             sys_debug_writeln(fjell_init::attestation::CONSOLE_CHECKED);
             emit_attestation_status();
+            attestation_checked = generated;
+        } else {
+            sys_debug_writeln(fjell_init::attestation::CONSOLE_NOT_CHECKED);
         }
     }
 
     // RFC-0.57-007 D2/D4: `init` no longer asks `recoveryd` for anything, and publishes no recovery status, no recovery action, no rollback and no
     // stale bundle. Each was a literal (E-180).
 
-    // D9: as `TEST:M7:PASS`, a marker of how far the boot got.
-    sys_debug_writeln("TEST:M8:PASS");
+    // RFC-0.57-002 Amendment 8 (E-198, criterion 26): `TEST:M8:PASS` is `init`'s alone (the kernel printed it when `upgraded` exited, before `measuredd`,
+    // `attestd` or `recoveryd` had been started) and is printed where M8's evidence has been gathered: the image-set measurement is in the chain and
+    // was read back above (a failure of either stops the boot), and `attestd` made a record and said that it checks out. When it did not, the boot goes on
+    // as it did, and says so instead of printing a marker that a tier would take for M8.
+    if attestation_checked {
+        sys_debug_writeln("TEST:M8:PASS");
+    } else {
+        sys_debug_writeln(fjell_init::attestation::M8_NOT_REACHED);
+    }
 
     // ── RFC-0.25-001: External Interrupt Plane — first console input path ────
     //
@@ -1004,6 +1016,5 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // A4: `init` exits next, and nothing tells the display about a failure after that. The last event of every completed boot says so.
     emit_event(boot_status::report_complete());
 
-    sys_debug_writeln("TEST:M7:PASS"); // keep backward compat
     sys_exit(0)
 }

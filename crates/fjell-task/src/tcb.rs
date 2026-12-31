@@ -120,12 +120,6 @@ impl TaskState {
     pub fn is_live(&self) -> bool {
         !self.has_ended()
     }
-
-    /// `Exited(0)`: the task ended by `sys_exit(0)`. The kernel's milestone markers ask *"has this image exited cleanly"* and must
-    /// still be able to say yes once the corpse is destroyed (RFC-0.49-001 D1) -- `destroy` says whether that held.
-    pub fn exited_cleanly(&self) -> bool {
-        matches!(self, TaskState::Exited(0))
-    }
 }
 
 /// Reason a task is blocked.
@@ -350,7 +344,7 @@ mod tests {
     /// `task/destroy.rs` (E-141's file, with no test of its own until 0.52) branches on these. **Every state, once**: a state added to the
     /// enum without a decision here is a compile-time exhaustiveness failure in this test, not a silent default in the kernel.
     #[test]
-    fn destroy_classifies_every_task_state_live_or_ended_and_clean_or_not() {
+    fn destroy_classifies_every_task_state_live_or_ended() {
         let faulted = || {
             TaskState::Faulted(FaultInfo {
                 cause: FaultCause::LoadPageFault,
@@ -358,22 +352,21 @@ mod tests {
                 stval: 0,
             })
         };
-        let cases: [(TaskState, bool, bool); 9] = [
-            // (state, has_ended, exited_cleanly)
-            (TaskState::Empty, false, false),
-            (TaskState::Created, false, false),
-            (TaskState::Runnable, false, false),
-            (TaskState::Running, false, false),
-            (TaskState::Blocked(BlockReason::Yield), false, false),
-            (faulted(), true, false),
-            (TaskState::Exited(0), true, true),
-            (TaskState::Exited(1), true, false),
-            (TaskState::Exited(-9), true, false), // the kill code `destroy` leaves a live task in
+        let cases: [(TaskState, bool); 9] = [
+            // (state, has_ended)
+            (TaskState::Empty, false),
+            (TaskState::Created, false),
+            (TaskState::Runnable, false),
+            (TaskState::Running, false),
+            (TaskState::Blocked(BlockReason::Yield), false),
+            (faulted(), true),
+            (TaskState::Exited(0), true),
+            (TaskState::Exited(1), true),
+            (TaskState::Exited(-9), true), // the kill code `destroy` leaves a live task in
         ];
-        for (s, ended, clean) in cases {
+        for (s, ended) in cases {
             assert_eq!(s.has_ended(), ended, "{s:?}");
             assert_eq!(s.is_live(), !ended, "{s:?}");
-            assert_eq!(s.exited_cleanly(), clean, "{s:?}");
             // exhaustive: adding a variant without deciding it here fails to compile
             match s {
                 TaskState::Empty

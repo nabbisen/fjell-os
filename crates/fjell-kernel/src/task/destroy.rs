@@ -21,7 +21,7 @@
 //! half is shared with the kernel. (This header said until 0.52 that they were *not* freed, "about 6 per task, a stated bound": that
 //! was 0.49's deferral and 0.51 ended it.) `destroy` **measures** what its tree reaches and the free did not take, and prints it.
 //!
-//! **What is tested where.** The classification this file branches on (`TaskState::is_live` / `exited_cleanly`), the free by whole id,
+//! **What is tested where.** The classification this file branches on (`TaskState::is_live`), the free by whole id,
 //! the table audit, the scheduler's `forget`, the CSpace reset and the slot's generation each have **host tests** in the crate that
 //! owns them, and `fjell-cap/tests/slot_lifecycle.rs` runs the reuse sequence across the two that E-141 broke. **This function itself
 //! -- the order of the steps over the kernel's globals -- is covered only at a boot**, by the `task-lifecycle` profile; a file that
@@ -49,18 +49,16 @@ fn destroy_inner(target: TaskId, caller: Option<TaskId>) -> Result<u64, SysError
     // SAFETY: category=kernel-global-mutable single-hart; no concurrent access.
     let (table, sched, ct, et) = unsafe { crate::get_kernel_state() };
     // Copy out what is needed and drop the borrow: the revocation below reaches back into the task table.
-    let (was_live, boot_lease, kstack_top, image_id, root_pfn, was_clean_exit) =
-        match table.get(target) {
-            None => return Err(SysError::InvalidCap),
-            Some(t) => (
-                t.state.is_live(),
-                t.boot_lease,
-                t.kernel_stack_top,
-                t.image_id,
-                t.satp_root_pfn,
-                t.state.exited_cleanly(),
-            ),
-        };
+    let (was_live, boot_lease, kstack_top, image_id, root_pfn) = match table.get(target) {
+        None => return Err(SysError::InvalidCap),
+        Some(t) => (
+            t.state.is_live(),
+            t.boot_lease,
+            t.kernel_stack_top,
+            t.image_id,
+            t.satp_root_pfn,
+        ),
+    };
     let index = target.index;
     // SAFETY: category=kernel-global-mutable lease table single-threaded.
     let lt = unsafe { crate::get_lease_table() };
@@ -158,20 +156,9 @@ fn destroy_inner(target: TaskId, caller: Option<TaskId>) -> Result<u64, SysError
 
     // 5. The slot. `remove` bumps its generation, so every id the task ever had now names nothing.
     let _ = table.remove(target);
-    // The kernel's milestone markers ask "has this image exited cleanly", and must still be able to say yes once the corpse
-    // that used to answer it is gone (RFC-0.49-001 D1). Said, not assumed.
-    let latch_note = if was_clean_exit {
-        if crate::trap::dispatch::exited_ok_by_image(table, image_id) {
-            "; exited cleanly: the milestone latch for its image is still true after the corpse was destroyed"
-        } else {
-            "; exited cleanly: LOST -- the milestone latch for its image is false once the corpse is gone"
-        }
-    } else {
-        ""
-    };
     match caller {
         Some(c) => crate::kprintln!(
-            "[task#{} image={}]: destroyed by task#{} ({} frames freed, {} of them page-table; {} page-table frame(s) retained; was blocked in {} endpoint queue(s); {}{})",
+            "[task#{} image={}]: destroyed by task#{} ({} frames freed, {} of them page-table; {} page-table frame(s) retained; was blocked in {} endpoint queue(s); {})",
             index,
             image_id.0,
             c.index,
@@ -183,8 +170,7 @@ fn destroy_inner(target: TaskId, caller: Option<TaskId>) -> Result<u64, SysError
                 "no queue or reply edge names the slot"
             } else {
                 "RESIDUE: a queue or reply edge still names the slot"
-            },
-            latch_note
+            }
         ),
         None => crate::kprintln!(
             "[task#{} image={}]: spawn rolled back ({} frames freed)",

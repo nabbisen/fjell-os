@@ -4,9 +4,8 @@
 //! and receives nothing. What the event loop below was written for (a `NetDevice` capability from cap-broker, `NET_LINK_UP` / `NET_PACKET_RX` from the
 //! driver, RFC v0.4-002) is not wired.
 // SMOKE-TEST STUB (v1.0 limitation; see docs/src/releasing/v1-limitations.md):
-// this service exits before its main loop by design, so the kernel can emit
-// the milestone marker (`TEST:V0.4-NET:PASS` is its clean exit, and says no
-// more). The full implementation is post-v1.0 roadmap work.
+// this service exits before its main loop by design. (It used to be the subject of a smoke milestone, `v0.4-net`, which passed when it exited; that
+// milestone is gone, RFC-0.57-002 Amendment 8: an exit is not a result.) The full implementation is post-v1.0 roadmap work.
 //
 // RFC-0.37-002 (closes E-084): the event loop below used to live inside
 // `service_main`, after its own `sys_exit(0)` -- statically unreachable,
@@ -131,7 +130,7 @@ impl SessionTable {
 #[unsafe(no_mangle)]
 pub extern "C" fn service_main() -> ! {
     // E-197: this used to print `session table initialised` (no table is made here) and `netd ready` (it exits next, and answers nothing). It says
-    // that it started and that it does nothing yet; the kernel's `TEST:V0.4-NET:PASS` is its clean exit and says no more.
+    // that it started and that it does nothing yet.
     sys_debug_writeln("netd: started; it does nothing yet (no network service is implemented)");
     sys_exit(0);
 }

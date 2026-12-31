@@ -1,1 +1,4 @@
 TEST:M8:PASS
+M8: measurement chain ready    [order: number 1 of 3, on a line after the previous one]
+M8: attestation record checked with a public development key: it was not damaged since it was made; this does not show who made it    [order: number 2 of 3, on a line after the previous one]
+TEST:M8:PASS    [order: number 3 of 3, on a line after the previous one]

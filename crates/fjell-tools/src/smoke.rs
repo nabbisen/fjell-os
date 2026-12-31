@@ -24,12 +24,16 @@
 //! fix, and would test nothing `m7` does not.
 //!
 //! What replaces "verbatim": `MILESTONES` below is the **one** list, and a
-//! test in this module reads `crates/fjell-kernel/src/trap/dispatch.rs` and
-//! asserts both directions — every marker accepted here is emitted there,
-//! and every `…:PASS` emitted there is accepted here. RFC-0.29-002 R5
-//! deleted one dead arm from this same `match` by asking what emitted *that*
-//! marker; it did not ask which of the names this file offers can pass at
-//! all. The check is so that nobody has to ask a third time.
+//! test in this module reads the source tree and asserts, for each marker
+//! accepted here, that it is printed **in one place only** -- `init`, at the
+//! point the marker names -- and that the kernel prints **none**
+//! (RFC-0.57-002 Amendment 8, E-198, criteria 26 and 27). Until then the test
+//! asked the opposite -- that the *kernel* printed each one -- and a marker the
+//! kernel printed on a task's exit was true of nothing but the exit: `m8` passed
+//! when `upgraded` ended, before `measuredd`, `attestd` or `recoveryd` was
+//! started. RFC-0.29-002 R5 deleted one dead arm from this same `match` by
+//! asking what emitted *that* marker; it did not ask which of the names this
+//! file offers can pass at all. The check is so that nobody has to ask a third time.
 
 use std::process::ExitCode;
 
@@ -46,14 +50,9 @@ use crate::qemu_run::{Profile, run_profile};
 /// dispatcher one crate over.
 ///
 /// `test_all.rs`'s `SMOKE_PROFILES` is deliberately *not* this list: it is
-/// the subset `test-all` gates on, a different question, and it stays four.
-const MILESTONES: &[(&str, &str)] = &[
-    ("m7", "TEST:M7:PASS"),
-    ("m8", "TEST:M8:PASS"),
-    ("v0.4-net", "TEST:V0.4-NET:PASS"),
-    ("v0.5-platform", "TEST:V0.5-PLATFORM:PASS"),
-    ("v0.7-sync", "TEST:V0.7-SYNC:PASS"),
-];
+/// the subset `test-all` gates on, a different question (`m8` alone, since
+/// RFC-0.57-002 Amendment 8 removed `v0.4-net`, `v0.5-platform` and `v0.7-sync`).
+const MILESTONES: &[(&str, &str)] = &[("m7", "TEST:M7:PASS"), ("m8", "TEST:M8:PASS")];
 
 /// `qemu-test` with no argument runs the current milestone.
 ///
@@ -105,134 +104,141 @@ fn known_names() -> String {
         .join(", ")
 }
 
-/// RFC-0.31-001 D2: the general question — *which of the milestones this
-/// file offers can any of them pass?* — asked once, by a check, against the
-/// kernel source that actually emits the markers.
+/// RFC-0.31-001 D2, changed by RFC-0.57-002 Amendment 8: the general question -- *can any of the milestones this file offers pass for a reason
+/// other than the one it names?* -- asked once, by a check, against the source that prints the markers.
 #[cfg(test)]
-mod kernel_marker_agreement {
+mod marker_agreement {
     use super::*;
     use crate::callsite_audit::strip_comments_only;
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
-    const DISPATCH_REL: &str = "crates/fjell-kernel/src/trap/dispatch.rs";
-
-    /// `cargo test` runs test binaries with the crate's own directory as the
-    /// working directory, not the workspace root — the same CWD problem
-    /// `callsite_audit`'s tests solve this way.
     fn workspace_root() -> PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
-    /// The dispatcher's source with comments blanked out. Comments are
-    /// removed before anything is checked because **a comment cannot emit a
-    /// marker** — `dispatch.rs` has a doc comment naming
-    /// `TEST:V0.7-SYNC:PASS` while explaining an index, and it is not an
-    /// emission. Blanking rather than deleting keeps byte offsets aligned.
-    fn dispatch_src_without_comments() -> String {
-        let path = workspace_root().join(DISPATCH_REL);
-        let src = std::fs::read_to_string(&path)
-            .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
-        strip_comments_only(&src)
-    }
-
-    /// Every `kprintln!("TEST:…")` literal, as `(start, end, contents)` byte
-    /// spans into the comment-stripped source.
-    fn emitted_marker_spans(src: &str) -> Vec<(usize, usize, String)> {
-        const OPEN: &str = "kprintln!(\"";
-        let mut spans = Vec::new();
-        let mut i = 0;
-        while let Some(rel) = src[i..].find(OPEN) {
-            let start = i + rel + OPEN.len();
-            let Some(close_rel) = src[start..].find('"') else {
-                break;
-            };
-            let end = start + close_rel;
-            if src[start..end].starts_with("TEST:") {
-                spans.push((start, end, src[start..end].to_string()));
-            }
-            i = end + 1;
-        }
-        spans
-    }
-
-    /// Direction A: every marker this runner accepts is one the kernel
-    /// actually emits. This is the assertion E-040 would have failed on for
-    /// six milestones.
-    #[test]
-    fn every_accepted_milestone_marker_is_emitted_by_the_kernel() {
-        let src = dispatch_src_without_comments();
-        let emitted: Vec<String> = emitted_marker_spans(&src)
+    /// Every file that can run on the node: the kernel, the services, the drivers and the libraries they share. (`fjell-tools` is this program, and a
+    /// host test of it names markers on purpose; `tests/` directories are host tests.) The files are the repository's own, from the shared scope
+    /// (`fjell_repo_scope`), not a walk of this test's.
+    fn node_sources() -> Vec<(String, String)> {
+        let root = workspace_root();
+        let root = root.canonicalize().expect("the workspace root");
+        let prefixes = [
+            "crates/fjell-kernel/",
+            "crates/services/",
+            "crates/drivers/",
+            "crates/fjell-service-api/",
+            "crates/fjell-sdk/",
+        ];
+        fjell_repo_scope::files_with_extension(&root, fjell_repo_scope::Scope::Working, "rs")
+            .expect("the repository's files")
             .into_iter()
-            .map(|(_, _, lit)| lit)
-            .collect();
-        for (name, marker) in MILESTONES {
-            assert!(
-                emitted.contains(&(*marker).to_string()),
-                "qemu-test accepts `{name}`, keyed on {marker:?}, which no kprintln! in \
-                 {DISPATCH_REL} emits. That is E-040's shape: the name builds, boots QEMU, \
-                 waits out the full timeout and reports FAIL indistinguishably from a \
-                 regression. Emitted markers found: {emitted:?}"
-            );
-        }
+            .filter_map(|f| {
+                let rel = f.strip_prefix(&root).ok()?.display().to_string();
+                if !prefixes.iter().any(|p| rel.starts_with(p)) || rel.contains("/tests/") {
+                    return None;
+                }
+                let src = std::fs::read_to_string(&f).unwrap_or_else(|e| panic!("{rel}: {e}"));
+                Some((rel, strip_comments_only(&src)))
+            })
+            .collect()
     }
 
-    /// Direction B: every marker the kernel can print a PASS for is a
-    /// milestone this runner can be asked to run.
-    ///
-    /// `TEST:M7:FAIL (init did not exit cleanly)` is emitted and is not a
-    /// `:PASS`; it is not a milestone anyone can request, and is covered by
-    /// `no_marker_can_hide_from_this_parser` instead.
+    /// Where `needle` is **written in code** (comments are blanked: a comment prints nothing): `(file, count)`. Test modules are not code that runs on the node,
+    /// and `#[cfg(test)]` blocks in these crates do not name the markers.
+    fn printed_at(needle: &str) -> Vec<(String, usize)> {
+        node_sources()
+            .into_iter()
+            .filter_map(|(f, s)| {
+                let n = s.matches(needle).count();
+                (n > 0).then_some((f, n))
+            })
+            .collect()
+    }
+
+    /// Each marker this runner accepts is printed in one place only, and that place is `init`: the program that knows what the marker says.
     #[test]
-    fn every_emitted_pass_marker_is_an_accepted_milestone() {
-        let src = dispatch_src_without_comments();
-        for (_, _, lit) in emitted_marker_spans(&src) {
-            if !lit.ends_with(":PASS") {
-                continue;
-            }
-            assert!(
-                MILESTONES.iter().any(|(_, m)| *m == lit),
-                "{DISPATCH_REL} emits {lit:?}, which no entry in MILESTONES accepts — \
-                 the kernel can pass a milestone qemu-test cannot be asked to run"
+    fn every_accepted_milestone_marker_is_printed_in_one_place_and_that_place_is_init() {
+        for (name, marker) in MILESTONES {
+            let at = printed_at(&format!("\"{marker}\""));
+            assert_eq!(
+                at,
+                vec![("crates/services/fjell-init/src/main.rs".to_string(), 1)],
+                "qemu-test accepts `{name}`, keyed on {marker:?}; it must be written in one place only, `init`'s source, at the point it names \
+                 (found: {at:?}). A second place that prints it is how `TEST:M8:PASS` came to be printed when `upgraded` exited, before M8 had run (E-198)."
             );
         }
     }
 
-    /// The check that keeps the other two honest (RFC-0.31-001 Risks, mode 3
-    /// of the defect class: invisible reads as absent, absent reads as
-    /// nothing to check).
-    ///
-    /// Both directions above parse plain string literals. A marker built by
-    /// `concat!`, or held in a `const` and printed through `{}`, would be
-    /// invisible to that parser — and a marker the parser cannot see looks
-    /// exactly like a marker that is not there. So every surviving `TEST:`
-    /// in the file (comments already blanked) must lie inside a literal the
-    /// parser recognised. Change how a marker is constructed and this fails
-    /// on the construction, loudly, instead of the other two passing with
-    /// one fewer marker.
+    /// The kernel prints no test marker, whatever its name: a marker is a statement about the boot, and the kernel knows only that a task ended.
+    #[test]
+    fn the_kernel_prints_no_test_marker() {
+        let at: Vec<_> = node_sources()
+            .into_iter()
+            .filter(|(f, _)| f.starts_with("crates/fjell-kernel/"))
+            .filter(|(_, s)| s.contains("TEST:"))
+            .map(|(f, _)| f)
+            .collect();
+        assert!(
+            at.is_empty(),
+            "the kernel's source contains `TEST:` outside a comment: {at:?}"
+        );
+    }
+
+    /// The words the kernel does print when `init` ends badly are the ones `boot-loop` and `qemu-run` read (one string, written in the kernel and in the tool), and
+    /// are printed from one place.
+    #[test]
+    fn the_line_the_kernel_prints_when_init_did_not_finish_is_the_one_the_tools_read() {
+        let kernel = workspace_root().join("crates/fjell-kernel/src/trap/dispatch.rs");
+        let src = strip_comments_only(&std::fs::read_to_string(&kernel).unwrap());
+        // rustfmt may wrap the line after `=`: read the constant and its literal with the whitespace between them collapsed.
+        let flat = src.split_whitespace().collect::<Vec<_>>().join(" ");
+        let lit = format!(
+            "INIT_DID_NOT_EXIT_CLEANLY: &str = \"{}\";",
+            crate::boot_loop::INIT_DID_NOT_EXIT
+        );
+        assert!(
+            flat.contains(&lit),
+            "the kernel's constant is not the text the tools read: {lit}"
+        );
+        assert_eq!(
+            src.matches("{INIT_DID_NOT_EXIT_CLEANLY}").count(),
+            1,
+            "the line is printed from one place"
+        );
+        assert!(!crate::boot_loop::INIT_DID_NOT_EXIT.contains("TEST:"));
+    }
+
+    /// The check the other two stand on: a marker built so this parser cannot see it (`concat!`, a `const` printed through `{}`) would look exactly like a
+    /// marker that is not there. Every `TEST:` outside a comment in the node's sources is a whole `"TEST:...:PASS"` literal this parser recognises.
     #[test]
     fn no_marker_can_hide_from_this_parser() {
-        let src = dispatch_src_without_comments();
-        let spans = emitted_marker_spans(&src);
-        let mut i = 0;
-        while let Some(rel) = src[i..].find("TEST:") {
-            let at = i + rel;
-            assert!(
-                spans
-                    .iter()
-                    .any(|(start, end, _)| at >= *start && at < *end),
-                "{DISPATCH_REL} contains `TEST:` at byte {at} that is not inside a \
-                 kprintln! string literal this check can read. A marker built by concat!, \
-                 or printed from a const, is invisible to the two agreement checks above — \
-                 and invisible is indistinguishable from absent. Context: {:?}",
-                &src[at.saturating_sub(60)..(at + 40).min(src.len())]
-            );
-            i = at + "TEST:".len();
+        for (f, s) in node_sources() {
+            let mut i = 0;
+            while let Some(rel) = s[i..].find("TEST:") {
+                let at = i + rel;
+                i = at + "TEST:".len();
+                // `BIND_LEASE_FOR_IPC_TEST: u16` is a name, not a marker: `TEST:` preceded by an identifier character is skipped.
+                if s[..at]
+                    .chars()
+                    .next_back()
+                    .is_some_and(|c| c.is_alphanumeric() || c == '_')
+                {
+                    continue;
+                }
+                let open = s[..at].rfind('"');
+                let line_start = s[..at].rfind('\n').map_or(0, |n| n + 1);
+                let ok = open.is_some_and(|o| o >= line_start && s[o + 1..].starts_with("TEST:"));
+                assert!(
+                    ok,
+                    "{f} contains `TEST:` that is not at the start of a string literal this check can read; a marker built by concat! or printed from a const is invisible \
+                     to the check above, and invisible is indistinguishable from absent. Context: {:?}",
+                    &s[at.saturating_sub(60)..(at + 40).min(s.len())]
+                );
+            }
         }
     }
 
-    /// `qemu-test` with no argument must run something it accepts — a
-    /// default naming a milestone `lookup` rejects would turn the
-    /// no-argument invocation into `unknown milestone`.
+    /// `qemu-test` with no argument must run something it accepts.
     #[test]
     fn the_default_milestone_is_one_this_runner_accepts() {
         assert!(
@@ -241,9 +247,7 @@ mod kernel_marker_agreement {
         );
     }
 
-    /// The `known:` line and the dispatch read the same list (D3) — a
-    /// regression here would mean advertising a name that cannot be run, or
-    /// running one that is never advertised.
+    /// The `known:` line and the dispatch read the same list (D3).
     #[test]
     fn known_names_lists_exactly_what_lookup_accepts() {
         for name in known_names().split(", ") {
@@ -255,16 +259,44 @@ mod kernel_marker_agreement {
         assert_eq!(known_names().split(", ").count(), MILESTONES.len());
     }
 
-    /// The six E-040 names reach the fail-closed path, and cost no QEMU boot
-    /// to get there (D1).
+    /// The six E-040 names, and the three that Amendment 8 removed, reach the fail-closed path and cost no QEMU boot to get there (D1).
     #[test]
-    fn the_six_e040_milestones_are_no_longer_accepted() {
-        for dead in ["m1", "m2", "m3", "m4", "m5", "m6"] {
+    fn the_names_whose_markers_nothing_can_print_are_not_accepted() {
+        for dead in [
+            "m1",
+            "m2",
+            "m3",
+            "m4",
+            "m5",
+            "m6",
+            "v0.4-net",
+            "v0.5-platform",
+            "v0.7-sync",
+        ] {
             assert!(
                 lookup(dead).is_none(),
-                "`{dead}` is still accepted; nothing emits its marker, so it can only \
-                 boot QEMU and time out (E-040)"
+                "`{dead}` is accepted; nothing prints its marker, so it can only boot QEMU and time out (E-040)"
             );
         }
+    }
+
+    /// `m8` requires the evidence before the marker, in order (criterion 27); `m7` is how far the boot got and requires nothing before it.
+    #[test]
+    fn m8_requires_the_chain_then_the_attestation_check_then_the_marker() {
+        let p = default_profile();
+        assert_eq!(
+            p.expect_order,
+            [
+                "M8: measurement chain ready",
+                fjell_init::attestation::CONSOLE_CHECKED,
+                "TEST:M8:PASS"
+            ],
+            "the text `m8` requires is the text `init` prints, in that order"
+        );
+        assert!(
+            crate::qemu_run::Profile::smoke("m7", "TEST:M7:PASS")
+                .expect_order
+                .is_empty()
+        );
     }
 }
