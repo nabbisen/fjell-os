@@ -71,14 +71,14 @@ does not mean to defend the people and the nodes that they are about.
 **Adversary:** C-NODE-EXEC  
 **Defence:** A task maps a device only with a capability for that region (RFC 016, RFC 035, RFC 051). Each access to a device in the source carries a reason, which `fjell-mmio-audit` checks (RFC-v0.12-004).  
 **Today:** Holds.  
-**Residual:** Regions that are given too widely. `devmgr` holds all five and uses none. `init` holds all five and looks into one. `storaged` and `driver-virtio-net` each reach the registers of the other's device (row 58).
+**Residual:** Regions that are given too widely. `init` holds the region of the virtio devices, for one look at each start (row 62), and no other. `storaged` and `driver-virtio-net` each reach the registers of the other's device (row 58). A program that holds a region without a call that uses it fails `capability-topology`.
 
 ### T5 — DMA-based memory aliasing
 
 **Adversary:** C-NODE-EXEC  
 **Defence:** A task gets DMA memory only with a capability, one page at a time. A page is cleared before it is given and after it is taken back (RFC 017, RFC 036, RFC 052).  
 **Today:** Partly. RFC 036 keeps a page out of use until its device has stopped. **That was not built:** the page is freed at once, and a request that is still running writes into it (row 53).  
-**Residual:** **There is no IOMMU.** Whoever holds the registers of a virtio device can make it read or write any memory, the kernel's included. So `storaged`, `driver-virtio-net`, `init`, `devmgr` and the test program must be trusted like the kernel.
+**Residual:** **There is no IOMMU.** Whoever holds the registers of a virtio device can make it read or write any memory, the kernel's included. So `storaged`, `driver-virtio-net`, `init` and the test program must be trusted like the kernel.
 
 ### T6 — Unsafe-code regression
 

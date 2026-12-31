@@ -1726,8 +1726,11 @@ pub mod fleetd {
 /// start and a console line saying so** (RFC-0.34-001 D10): a trigger for a
 /// *reset* must not be a device, because a device survives the reset it causes
 /// (RFC-0.33-001 D17, which retired the entropy-device trigger that was here).
-/// The probe uses MMIO capabilities the caller already holds, so it adds no
-/// authority, and it is an input only a profile's QEMU command line controls.
+/// The probe uses the MMIO capability of region 3 that the caller holds, and
+/// **it is the reason `init` holds one** (RFC-0.57-012 D3: a program holds what
+/// it uses -- `init` holds that region for this look and for nothing else; the
+/// other four are not given to it). It is an input only a profile's QEMU command
+/// line controls.
 /// Each use is a **test affordance in the shipped image** and is listed in
 /// `docs/src/releasing/v1-limitations.md` (today: RFC-0.34-001 D8's).
 pub mod machine {

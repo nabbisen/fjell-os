@@ -342,8 +342,9 @@ fn spawn_with_lease(
                 fjell_abi::service::ImageId::SVC_PRESENTATION_LIAR => {
                     Some(fjell_abi::service::SVC_PRESENTATION_LIAR_EP_OBJECT)
                 }
-                // RFC-0.25-001: driver-uart's send end of the uart-rx endpoint.
-                fjell_abi::service::ImageId::DRIVER_UART => Some(9),
+                // (`DRIVER_UART` is not here: it does not receive. Its send end of the
+                // uart-rx endpoint, object 9, is its own grant in slot 0 below -- RFC-0.25-001
+                // gave it, RFC-0.57-012 D2/D3 keeps it to `SEND`.)
                 // RFC-0.28-001: service-manager's own dedicated, named
                 // readiness-receiving endpoint — see
                 // `fjell_abi::service::SERVICE_MANAGER_EP_OBJECT`.
@@ -374,18 +375,49 @@ fn spawn_with_lease(
                 // for another. A service that needs an endpoint earns an arm above.
                 _ => None,
             };
+            // RFC-0.57-012 D3: **a service receives on its own endpoint, and that is the one right
+            // it holds there.** (Each used to hold seven, and used one.) The two test programs keep
+            // what a test of theirs does with the capability: `neg-test` copies, narrows and
+            // inspects it, `sample-service` copies it. `capability-topology` looks for a call that
+            // needs each right of each grant and fails for one that has none.
+            let ep_rights: CapRights = match image_id {
+                // `neg-test` copies, narrows and inspects it, and narrows it to the rights its tests then use (a
+                // narrowed capability holds nothing that this one does not: `SEND` and `RECV`). It never calls through it.
+                fjell_abi::service::ImageId::NEG_TEST => {
+                    CapRights::SEND
+                        | CapRights::RECV
+                        | CapRights::COPY
+                        | CapRights::MINT
+                        | CapRights::INSPECT
+                }
+                fjell_abi::service::ImageId::SAMPLE_SERVICE => {
+                    CapRights::SEND | CapRights::RECV | CapRights::CALL | CapRights::COPY
+                }
+                _ => CapRights::RECV,
+            };
             if let Some(ep_obj) = ep_obj {
                 cs.grant(
                     0,
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: ep_obj,
-                        rights: CapRights::SEND
-                            | CapRights::RECV
-                            | CapRights::CALL
-                            | CapRights::COPY
-                            | CapRights::MINT
-                            | CapRights::INSPECT,
+                        rights: ep_rights,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+            }
+            // `driver-uart` sends the bytes it receives to `init`, on the uart-rx endpoint
+            // (object 9, which `init` receives on), and does nothing else with it.
+            if image_id == fjell_abi::service::ImageId::DRIVER_UART {
+                cs.grant(
+                    0,
+                    Capability {
+                        kind: CapKind::Endpoint,
+                        object_id: 9,
+                        rights: CapRights::SEND,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -457,11 +489,13 @@ fn spawn_with_lease(
             // that owns the specific device, not to all services.
             // Non-driver services must request device authority from cap-broker.
             //
-            // Bootstrap exceptions (require MMIO at spawn, cannot yet use cap-broker):
-            //   - devmgr: reads BoardProfile to enumerate devices; needs all regions.
-            //   - driver-virtio-blk: block device driver (region 0).
-            //   - driver-virtio-net: network device driver (region 1).
-            //   - neg-test: integration test harness (all regions for test coverage).
+            // Who holds a region (RFC-0.57-012 D3: a program holds what it uses):
+            //   - storaged: region 3, to drive virtio-blk.
+            //   - driver-virtio-net: region 3, to find its device.
+            //   - driver-uart: region 1, UART0's own registers.
+            //   - neg-test: regions 0, 2, 3 and 4, for the tests that map, and are refused.
+            //   - `devmgr` holds none: it reads the board profile, which is a table in
+            //     its own image, and maps nothing. (It used to hold all five.)
             let mmio_table = mmio_region_table();
             // Region index → CSpace slot: slot = 31 + region_idx
             //   region 0 (id=0): CLINT/boot-ROM   → slot 31
@@ -479,11 +513,6 @@ fn spawn_with_lease(
             // RFC-v0.7.4-003 follow-on, targeted for v0.8.x once driver-virtio-blk
             // exposes a stable service-api endpoint.
             let mmio_regions_for_service: Option<&[usize]> = match image_id {
-                fjell_abi::service::ImageId::DEVMGR => {
-                    // devmgr reads every region to enumerate the board profile.
-                    static ALL: &[usize] = &[0, 1, 2, 3, 4];
-                    Some(ALL)
-                }
                 fjell_abi::service::ImageId::STORAGED => {
                     // storaged maps region 3 (virtio-mmio) for virtio-blk I/O.
                     // CSpace slot 34 = 31 + 3 = the slot storaged looks up (MMIO_SLOT).
@@ -509,10 +538,11 @@ fn spawn_with_lease(
                     Some(NET)
                 }
                 fjell_abi::service::ImageId::NEG_TEST => {
-                    // Integration test harness — needs all regions for negative-test
-                    // coverage. Audited exception.
-                    static ALL: &[usize] = &[0, 1, 2, 3, 4];
-                    Some(ALL)
+                    // Integration test harness. Regions 0, 2, 3 and 4: the ones its tests map or
+                    // are refused for (region 1, UART0, is the one it does not use -- RFC-0.57-012
+                    // D3, found by `capability-topology`). Audited exception.
+                    static TESTED: &[usize] = &[0, 2, 3, 4];
+                    Some(TESTED)
                 }
                 fjell_abi::service::ImageId::DRIVER_UART => {
                     // RFC-0.25-001: UART0's own registers (region 1) — slot
@@ -646,11 +676,23 @@ fn spawn_with_lease(
             // v0.18 follow-up): sys_dma_alloc accepts both kinds, but
             // sys_dma_revoke requires DmaRegion, so the legacy grant made
             // explicit revocation silently impossible for these services.
-            let needs_dma = matches!(
-                image_id,
-                fjell_abi::service::ImageId::STORAGED | fjell_abi::service::ImageId::NEG_TEST
-            );
-            if needs_dma {
+            // RFC-0.57-012 D3: `storaged` gets a page and keeps it for as long as it
+            // runs, so it holds `DMA_ALLOC`; only `neg-test` takes memory back.
+            if image_id == fjell_abi::service::ImageId::STORAGED {
+                cs.grant(
+                    2,
+                    Capability {
+                        kind: CapKind::DmaRegion,
+                        object_id: 0,
+                        rights: CapRights::DMA_ALLOC,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+            }
+            if image_id == fjell_abi::service::ImageId::NEG_TEST {
                 cs.grant(
                     2,
                     Capability {
@@ -739,12 +781,10 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: 6,
-                        rights: CapRights::SEND
-                            | CapRights::RECV
-                            | CapRights::CALL
-                            | CapRights::COPY
-                            | CapRights::MINT
-                            | CapRights::INSPECT,
+                        // RFC-0.57-012 D3: what its tests do on this endpoint -- they send to it and call it, and receive on
+                        // it (RFC-0.57-012 D2 moves the receiving to `neg-test`'s own endpoint). Nothing copies, narrows or
+                        // inspects it.
+                        rights: CapRights::SEND | CapRights::RECV | CapRights::CALL,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -790,10 +830,7 @@ fn spawn_with_lease(
                         object_id: 0,
                         rights: CapRights::LEASE_CREATE
                             | CapRights::LEASE_REVOKE
-                            | CapRights::LEASE_INSPECT
-                            | CapRights::LEASE_BIND
-                            | CapRights::COPY
-                            | CapRights::MINT,
+                            | CapRights::LEASE_BIND,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -809,12 +846,8 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: 5,
-                        rights: CapRights::SEND
-                            | CapRights::RECV
-                            | CapRights::CALL
-                            | CapRights::COPY
-                            | CapRights::MINT
-                            | CapRights::INSPECT,
+                        // RFC-0.57-012 D2/D3: it asks the broker, and does not receive on the broker's endpoint.
+                        rights: CapRights::CALL,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -1081,12 +1114,8 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: 7,
-                        rights: CapRights::SEND
-                            | CapRights::RECV
-                            | CapRights::CALL
-                            | CapRights::COPY
-                            | CapRights::MINT
-                            | CapRights::INSPECT,
+                        // RFC-0.57-012 D3: it asks the stream and nothing more.
+                        rights: CapRights::CALL,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,

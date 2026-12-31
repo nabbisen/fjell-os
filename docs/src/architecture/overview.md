@@ -65,7 +65,7 @@ a break-in there is held inside one address space and one set of capabilities. T
 such a service.
 
 **Today four programs are not outside.** `storaged` and `driver-virtio-net` control devices that can read and write any memory, because nothing
-limits what a device reaches (row 53). `devmgr` can reach the same devices, and does not use them (row 58). So can `neg-test`, the test program in every image (row 62). All four must be trusted like the kernel.
+limits what a device reaches (row 53). `init` can reach the same devices, and looks at them once at each start to find a device that switches a test (row 62). So can `neg-test`, the test program in every image. All four must be trusted like the kernel. (`devmgr` no longer holds a region: it uses none.)
 
 ## How the parts work together
 

@@ -8,14 +8,11 @@
 mod rt;
 
 use fjell_abi::service::ImageId;
-// RFC 048: init's pre-installed TaskCreate/TaskControl/LeaseAdmin cap slots.
+// RFC 048: init's pre-installed TaskCreate/TaskControl cap slots. (A `LeaseAdmin` in slot 30 was
+// installed too, for a boot lease that was never made: RFC-0.57-012 D3 removed it -- a program holds
+// what it uses.)
 const INIT_SLOT_TASK_CREATE: u32 = 28;
 const INIT_SLOT_TASK_CONTROL: u32 = 29;
-// Slot 30: LeaseAdmin — kernel installs this cap (see main.rs §"init CSpace").
-// Not yet called by init; reserved for RFC 057/058 lease-bound bootstrapping
-// (e.g. creating a boot lease that all early services are bound to).
-#[allow(dead_code)]
-const INIT_SLOT_LEASE_ADMIN: u32 = 30;
 use core::cell::Cell;
 use fjell_init::boot_control;
 use fjell_init::boot_status::{self, Boot, Reason, Store};

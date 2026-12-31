@@ -37,7 +37,9 @@ use mm::{
     region::VmRegionKind,
     vspace::{AddressSpace, VmPerms},
 };
-use platform::qemu_virt::{MMIO_REGION_COUNT, MMIO_REGIONS, RAM_BASE, RAM_END, mmio_region_table};
+use platform::qemu_virt::{
+    MMIO_REGION_COUNT, MMIO_REGION_VIRTIO, MMIO_REGIONS, RAM_BASE, RAM_END, mmio_region_table,
+};
 use task::{
     // user_image constants are still defined for reference; not used in M4 main.
     TaskId,
@@ -1405,7 +1407,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     lease: None,
                 },
             );
-            // Slot 29: TaskControl — init can start spawned tasks.
+            // Slot 29: TaskControl — init can start spawned tasks, and nothing more.
             // **Not `TASK_KILL`** (RFC-0.49-001 D2): `ALL_NON_META` contains bit 15, so this grant used to carry a right
             // for an operation nobody could perform -- and would have armed `init` to destroy any task the day `TaskKill`
             // was dispatched. `init` exits in every boot; the kill right is granted by name, to `service-manager` and
@@ -1415,29 +1417,16 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                 Capability {
                     kind: CapKind::TaskControl,
                     object_id: 0,
-                    rights: CapRights::TASK_START | CapRights::TASK_STATUS,
+                    // RFC-0.57-012 D3: `init` never asks for the state of a task, so `TASK_STATUS` is not here.
+                    rights: CapRights::TASK_START,
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
                     lease: None,
                 },
             );
-            // Slot 30: LeaseAdmin — init can create/revoke leases.
-            cs.grant(
-                30,
-                Capability {
-                    kind: CapKind::LeaseAdmin,
-                    object_id: 0,
-                    rights: CapRights::LEASE_CREATE
-                        | CapRights::LEASE_REVOKE
-                        | CapRights::LEASE_INSPECT
-                        | CapRights::LEASE_BIND,
-                    badge: 0,
-                    scope: ObjectScope::Any,
-                    state: CapState::Active,
-                    lease: None,
-                },
-            );
+            // Slot 30: nothing (RFC-0.57-012 D3). It was a `LeaseAdmin` for a boot lease that every early service
+            // would be bound to -- *reserved for RFC 057/058*, and no call of `init` ever used it.
 
             // Slot 0: nothing (RFC-0.41-002 R3). It used to be "shared IPC endpoint
             // (for service broadcasts)" -- ALL_NON_META on object 0, the object twenty
@@ -1483,7 +1472,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     lease: None,
                 },
             );
-            // Slots 3-5: M8 service private endpoints — narrowed to `CALL`
+            // Slots 3-4: M8 service private endpoints — narrowed to `CALL`
             // for the same reason and by the same RFC as slot 2 above.
             cs.grant(
                 3,
@@ -1511,19 +1500,9 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     lease: None,
                 },
             );
-            cs.grant(
-                5,
-                Capability {
-                    // recoveryd (ep id=4)
-                    kind: CapKind::Endpoint,
-                    object_id: 4,
-                    rights: CapRights::CALL,
-                    badge: 0,
-                    scope: ObjectScope::Any,
-                    state: CapState::Active,
-                    lease: None,
-                },
-            );
+            // Slot 5 (recoveryd, ep id=4) is not given: `init` asks `recoveryd` for nothing since
+            // RFC-0.57-007 D2/D4, and a program holds what it uses (RFC-0.57-012 D3; `capability-topology`
+            // found the grant with no call behind it).
             // Slot 6: RFC-v0.23-001 ABDD live path — semantic-stream (ep id=7).
             //
             // RFC-0.26-004 (closes E-020/E-021): rights narrowed from
@@ -1662,15 +1641,16 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     lease: None,
                 },
             );
-            // Slots 31-34: MmioRegion — one per QEMU virt MMIO region (RFC 016).
+            // Slot 34: MmioRegion, **the virtio devices (region 3) and no other** (RFC-0.57-012 D3). `init` looks there at each
+            // start for the device that switches a test affordance (`fjell_service_api::machine::has_virtio_device`, row 62 of
+            // `v1-limitations.md`). It used to hold all five regions (slots 31 to 35) and used one.
             let mmio_table = mmio_region_table();
-            for (i, _region) in mmio_table.iter().enumerate().take(MMIO_REGION_COUNT) {
-                let slot = 31 + i;
+            if (MMIO_REGION_VIRTIO as usize) < MMIO_REGION_COUNT && mmio_table.get(MMIO_REGION_VIRTIO as usize).is_some() {
                 cs.grant(
-                    slot,
+                    31 + MMIO_REGION_VIRTIO as usize,
                     Capability {
                         kind: CapKind::MmioRegion,
-                        object_id: i as u32,
+                        object_id: MMIO_REGION_VIRTIO,
                         rights: CapRights::MMIO_MAP,
                         badge: 0,
                         scope: ObjectScope::Any,

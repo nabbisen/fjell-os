@@ -97,7 +97,7 @@ The broker is the one service that can give another service a capability.
 | BOOT-INV-002 | Start-up authority ends when the system is up | **Held** | `init` exits when the boot is complete, and its capabilities end with it |
 | BOOT-INV-004 | A grant names each right that it gives. *All rights* is never granted (RFC-0.51-003) | **Held** | The `capability-topology` check, which also refuses a right that no kernel code looks at |
 | BOOT-INV-005 | Every slot that a service names is one that the kernel fills when it creates the service (RFC-0.35-001) | **Held** | The `capability-topology` check, with two exceptions that are written down in it |
-| BOOT-INV-006 | A service is given only what it uses (RFC-0.35-002) | **Partly held** | Nearly every program holds more than it uses (row 58, **E-203**). Nothing compares the two |
+| BOOT-INV-006 | A service is given only what it uses (RFC-0.35-002) | **Held** | For each right of each grant, `capability-topology` looks for a call that needs it, through that slot, in the program or in a library it uses, and fails for one with none: it names the program, the slot and the right (`capability_use::judge`, with its host tests that put an over-grant back). The rights that stay without a call are named with their reason in `capability_use::KEPT` (the readiness slot that every service is given alike; what the broker hands out; the test programs' refused-by-design slots; the demonstration capability of `proxy-text`; the restart slot of `service-manager`), and a reason that is no longer needed fails. A call through a handle the check cannot work out justifies nothing |
 
 ## Calls and replies
 

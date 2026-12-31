@@ -1238,10 +1238,39 @@ pub fn check() -> ExitCode {
         }
     };
 
+    // RFC-0.57-012 D3 (E-203): a program holds only what it uses -- each right of each grant has a call that needs it, through that slot.
+    let use_note = match fjell_consistency_check::capability_use::read_tree(std::path::Path::new(".")) {
+        Err(e) => {
+            ok = false;
+            eprintln!("{NAME}: FAIL — cannot read the tree for the rights each program uses: {e}");
+            String::new()
+        }
+        Ok(tree) => {
+            if std::env::var_os("CAPABILITY_USE_TABLE").is_some() {
+                for l in fjell_consistency_check::capability_use::table(&tree, &images) {
+                    println!("{NAME}: use — {l}");
+                }
+            }
+            match fjell_consistency_check::capability_use::judge(&tree, &images) {
+                Ok(r) => format!(
+                    "; {} rights of {} grants compared with calls: {} shown by a call through that slot, {} kept with a named reason",
+                    r.compared, r.grants, r.by_call, r.kept
+                ),
+                Err(why) => {
+                    ok = false;
+                    for w in why {
+                        eprintln!("{NAME}: FAIL — {w}");
+                    }
+                    String::new()
+                }
+            }
+        }
+    };
+
     if ok {
         println!(
             "{NAME}: PASS ({installed} installed, {waived} waived to a named line, \
-             {} checked{zero_note}{holders_note}{blanket_note}{spawn_quota_note}{scoped_note})",
+             {} checked{zero_note}{holders_note}{blanket_note}{spawn_quota_note}{scoped_note}{use_note})",
             discovered.len()
         );
         ExitCode::SUCCESS
