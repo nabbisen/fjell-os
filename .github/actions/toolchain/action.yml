@@ -68,9 +68,8 @@ runs:
         set -euo pipefail
         want=$(grep -oP 'channel\s*=\s*"\K[^"]+' rust-toolchain.toml)
         have=$(rustc -vV | grep -oP '^release: \K.*')
-        # Prefix match on the dot boundary, because the channel floats
-        # within 1.91.x. An exact pin (E-037's second survivor, argued
-        # separately) turns both patterns below into a single `=`.
+        # Prefix match on the dot boundary, so that a channel written as
+        # `1.100` would match too. The channel is pinned exactly today.
         case "$have" in
           "$want"|"$want".*)
             echo "rustc $have matches the declared channel $want"

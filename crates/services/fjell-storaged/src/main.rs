@@ -90,24 +90,24 @@ use fjell_storaged::{BlockDevice, Reply, SECTOR_BYTES, Storaged};
 
 // ── MMIO helpers ──────────────────────────────────────────────────────────────
 #[inline(always)]
-// SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+// SAFETY: category=mmio-access the caller passes a register page that the kernel mapped for this task, and the aligned offset of a 32-bit register inside it.
 unsafe fn rd32(base: usize, off: usize) -> u32 {
-    // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+    // SAFETY: category=mmio-access as the function's contract says: a mapped register page, and an aligned offset inside it.
     // MMIO-ORDER: status_read
     unsafe { core::ptr::read_volatile((base + off) as *const u32) }
 }
 #[inline(always)]
-// SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+// SAFETY: category=mmio-access the caller passes a register page that the kernel mapped for this task, and the aligned offset of a 32-bit register inside it.
 unsafe fn wr32(base: usize, off: usize, val: u32) {
-    // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+    // SAFETY: category=mmio-access as the function's contract says: a mapped register page, and an aligned offset inside it.
     // MMIO-ORDER: device_kick
     unsafe { core::ptr::write_volatile((base + off) as *mut u32, val) }
 }
 
 // ── Descriptor write ──────────────────────────────────────────────────────────
-// SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+// SAFETY: category=raw-pointer-deref the caller passes the address of this task's DMA page, and a descriptor number below QUEUE_SIZE.
 unsafe fn write_desc(va: usize, idx: usize, addr: u64, len: u32, flags: u16, next: u16) {
-    // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+    // SAFETY: category=raw-pointer-deref a descriptor is 16 bytes and the table starts at the page, so with `idx` below QUEUE_SIZE every write is inside it.
     unsafe {
         let p = (va + idx * 16) as *mut u8;
         // MMIO-ORDER: descriptor_publish
@@ -122,9 +122,9 @@ unsafe fn write_desc(va: usize, idx: usize, addr: u64, len: u32, flags: u16, nex
 }
 
 // ── Avail ring push ───────────────────────────────────────────────────────────
-// SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+// SAFETY: category=raw-pointer-deref the caller passes the address of this task's DMA page; the ring has a fixed place in it.
 unsafe fn avail_push(va: usize, head: u16) {
-    // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+    // SAFETY: category=raw-pointer-deref the index and the slots are at fixed offsets in the DMA page, and the slot is taken modulo QUEUE_SIZE.
     unsafe {
         let idx_ptr = (va + OFF_AVAIL + 2) as *mut u16;
         // MMIO-ORDER: descriptor_publish
@@ -139,9 +139,9 @@ unsafe fn avail_push(va: usize, head: u16) {
 }
 
 // ── Used ring index ───────────────────────────────────────────────────────────
-// SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+// SAFETY: category=raw-pointer-deref the caller passes the address of this task's DMA page; the ring has a fixed place in it.
 unsafe fn used_idx(va: usize) -> u16 {
-    // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+    // SAFETY: category=raw-pointer-deref the index is at a fixed, aligned offset in the DMA page. The device writes it, so it is read as volatile.
     // MMIO-ORDER: status_read
     unsafe { core::ptr::read_volatile((va + OFF_USED + 2) as *const u16) }
 }
@@ -346,7 +346,7 @@ unsafe fn report_io_incomplete(
 
 // ── Single virtio-blk I/O (returns true on success) ──────────────────────────
 fn do_io(mmio: usize, va: usize, pa: usize, lba: u64, write: bool) -> bool {
-    // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+    // SAFETY: category=raw-pointer-deref `va` is this task's DMA page of 4096 bytes, and every offset used is a constant inside it. `mmio` is its mapped register page.
     unsafe {
         // Build virtio_blk_req header.
         // MMIO-ORDER: descriptor_publish
@@ -533,9 +533,9 @@ pub extern "C" fn service_main() -> ! {
                 unmappable += 1;
                 continue;
             };
-            // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+            // SAFETY: category=mmio-access `va` is the register page that `sys_mmio_map` has just mapped for this task.
             let magic = unsafe { rd32(va, 0x000) };
-            // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+            // SAFETY: category=mmio-access `va` is the register page that `sys_mmio_map` has just mapped for this task.
             let devid = unsafe { rd32(va, 0x008) };
             // RFC-0.34-002 D9: this used to write a non-printable probe byte
             // (`0x90 + devid`) to the console on every scan iteration -- debug
@@ -572,7 +572,7 @@ pub extern "C" fn service_main() -> ! {
             sys_exit(1);
         }
     };
-    // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+    // SAFETY: category=raw-pointer-deref `va` is the DMA page of 4096 bytes that `sys_dma_alloc` has just returned; nothing else refers to it yet.
     unsafe {
         core::ptr::write_bytes(va as *mut u8, 0, 4096);
     }
@@ -582,7 +582,7 @@ pub extern "C" fn service_main() -> ! {
     //      pa+0   = desc table (64 B), pa+64 = avail ring (14 B),
     //      pa+128 = used ring  (38 B), pa+256 = req header (16 B),
     //      pa+272 = data buf  (512 B), pa+784 = status byte (1 B)
-    // SAFETY: category=raw-pointer-deref IPC buffer pointer is valid for the duration of the syscall; no aliasing with kernel state.
+    // SAFETY: category=mmio-access `mmio` is the register page of the disk that the scan above found; it stays mapped while this task runs.
     unsafe {
         wr32(mmio, R_STATUS, 0);
         fence(Ordering::SeqCst);

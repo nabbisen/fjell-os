@@ -1,6 +1,6 @@
 [package]
 name = "fjell-bootctl-model"
-description = "Model-based state-machine tests for Fjell OS (RFC v0.6-002)."
+description = "A model of the two boot slots, and the test that compares it with the shipped decision (RFC v0.6-002)."
 version.workspace = true
 edition.workspace = true
 authors.workspace = true

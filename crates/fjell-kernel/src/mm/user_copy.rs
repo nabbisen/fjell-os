@@ -38,7 +38,7 @@ use super::{address::VirtAddr, page_table, vspace::VmPerms};
 ///
 /// # Safety
 /// See module-level safety note.
-// SAFETY: category=page-table-mutation pointer and length are validated against the task VMA map before this call.
+// SAFETY: category=page-table-mutation the caller guarantees that `root_pfn` is the live root table of the task; the address is checked below.
 pub unsafe fn copy_to_user_bytes(
     root_pfn: usize,
     dst_va: usize,
@@ -60,7 +60,7 @@ pub unsafe fn copy_to_user_bytes(
         let offset = va & 0xFFF;
         let remain = (0x1000 - offset).min(src.len() - done);
 
-        // SAFETY: category=page-table-mutation pointer and length are validated against the task VMA map before this call.
+        // SAFETY: category=page-table-mutation `root_pa` is the root table that the caller guarantees; `translate` only reads it.
         let (frame, perms) = unsafe {
             page_table::translate(root_pa, VirtAddr(page_va))
                 .map_err(|_| UserCopyError::NotMapped)?
@@ -71,7 +71,7 @@ pub unsafe fn copy_to_user_bytes(
         }
 
         let pa = frame.pa() + offset;
-        // SAFETY: category=raw-pointer-deref pointer and length are validated against the task VMA map before this call.
+        // SAFETY: category=raw-pointer-deref `UserPtr` has checked the range, the page is mapped with the rights checked above, and `remain` stays inside it.
         unsafe {
             core::ptr::copy_nonoverlapping(src[done..].as_ptr(), pa as *mut u8, remain);
         }
@@ -90,7 +90,7 @@ pub unsafe fn copy_to_user_bytes(
 /// # Safety
 /// See module-level safety note.
 #[allow(dead_code)] // RFC 039: defined for completeness; wired when syscalls need in-copy
-// SAFETY: category=page-table-mutation pointer and length are validated against the task VMA map before this call.
+// SAFETY: category=page-table-mutation the caller guarantees that `root_pfn` is the live root table of the task; the address is checked below.
 pub unsafe fn copy_from_user_bytes(
     root_pfn: usize,
     src_va: usize,
@@ -112,7 +112,7 @@ pub unsafe fn copy_from_user_bytes(
         let offset = va & 0xFFF;
         let remain = (0x1000 - offset).min(dst.len() - done);
 
-        // SAFETY: category=page-table-mutation pointer and length are validated against the task VMA map before this call.
+        // SAFETY: category=page-table-mutation `root_pa` is the root table that the caller guarantees; `translate` only reads it.
         let (frame, perms) = unsafe {
             page_table::translate(root_pa, VirtAddr(page_va))
                 .map_err(|_| UserCopyError::NotMapped)?
@@ -123,7 +123,7 @@ pub unsafe fn copy_from_user_bytes(
         }
 
         let pa = frame.pa() + offset;
-        // SAFETY: category=raw-pointer-deref pointer and length are validated against the task VMA map before this call.
+        // SAFETY: category=raw-pointer-deref `UserPtr` has checked the range, the page is mapped with the rights checked above, and `remain` stays inside it.
         unsafe {
             core::ptr::copy_nonoverlapping(pa as *const u8, dst[done..].as_mut_ptr(), remain);
         }

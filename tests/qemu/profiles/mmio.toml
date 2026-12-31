@@ -1,5 +1,5 @@
 # RFC 035 + RFC 005 (v0.2): MmioRegion capability enforcement.
-# Three markers: wrong cap kind, bounds check, RAM-guard check.
+# The first three markers: a capability of another kind, a range outside the region, and RAM are refused.
 #
 # RFC-0.51-002 (E-138): **no one task can take the mapping table from everyone else.** The fixture maps until refused, and the bound it
 # reaches is now *its own share* (16), refused `MmioQuotaExceeded` -- not the table's 64, which it used to fill, starving whatever production

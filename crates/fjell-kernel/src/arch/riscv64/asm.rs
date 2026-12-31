@@ -9,7 +9,7 @@
 /// Must be called with interrupts enabled; otherwise the processor will spin
 /// indefinitely.
 #[inline]
-// SAFETY: category=csr-asm called only during kernel init before MMU is enabled; register access is M/S-mode only.
+// SAFETY: category=csr-asm an S-mode instruction, used by the idle loop; it waits and changes no memory.
 pub unsafe fn wfi() {
     // SAFETY: category=csr-asm caller ensures interrupts are enabled so the hart can wake up.
     unsafe { core::arch::asm!("wfi") };

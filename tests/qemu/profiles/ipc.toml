@@ -1,5 +1,5 @@
 # RFC 034 (v0.2): blocked IPC revocation semantics.
-# Four scenarios exercised by neg-test + sample-service cooperation.
+# `neg-test` acts, and `sample-service` or `cap-broker` is the other side.
 
 name             = "ipc"
 timeout_secs     = 90
@@ -41,7 +41,7 @@ expected_markers = [
   "NEG:IPC:UNKNOWN_REQUEST_REFUSED:CAP_BROKER:PASS",
   "NEG:IPC:UNKNOWN_REQUEST_REFUSED:SAMPLE_SERVICE:PASS",
 ]
-# All three markers confirmed real in v0.20.0 after three stacked fixes:
+# The first three markers have been real since v0.20.0. Three faults had stood in the way:
 # (1) IPC words ABI — sys_ipc_call_words never packed the word count and
 #     deliver() shifted words by one register, so every payload word was
 #     lost; sample-service bound LeaseId(0) (a long-revoked lease) and the

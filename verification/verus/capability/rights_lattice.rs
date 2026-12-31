@@ -9,9 +9,9 @@
 // conformance test (crates/fjell-cap/tests/verus_conformance.rs) drives the
 // shipped `CapRights::is_subset_of` over the same cases proved here.
 //
-// STATUS: machine-checked (v0.17.1) under the pinned toolchain in
-// verification/verus/TOOLCHAIN.lock. The conformance test is the
-// part validated in ordinary CI today.
+// STATUS: proved by CI and at every release, with the prover in
+// verification/verus/TOOLCHAIN.lock. The conformance test runs with
+// the ordinary tests.
 //
 // ASSUMPTIONS (must stay written down — appendix B anti-pattern #7):
 //   A1. Rights are modeled as a u64 bitset, matching CapRights(pub u64).

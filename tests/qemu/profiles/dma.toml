@@ -1,5 +1,5 @@
 # RFC 036 (v0.2): DmaRegion state machine + zeroize invariant.
-# Three markers: rights check, explicit revoke, zeroize verification.
+# The first three markers: the right is checked, a revoke works, and a page is zeroed.
 #
 # RFC-0.39-004 (closes E-099): after `sys_dma_revoke` the revoking task must no
 # longer be able to reach the frame. `sys_dma_alloc` maps the frame into the

@@ -2,17 +2,17 @@
 // RFC-v0.17-003. Pilot target "lease".
 //
 // MAPS TO real Fjell code:
-//   crates/fjell-kernel/src/lease/mod.rs
-//     revoke():        slot.epoch += 1; slot.state = Revoked
+//   crates/fjell-lease/src/lib.rs, the table that the kernel wraps in crates/fjell-kernel/src/lease/mod.rs
+//     revoke():        slot.epoch += 1; slot.state = Revoked        -- calls lease_revoke
 //     check_active():  Active && slot.epoch == bound_epoch && id.generation == slot.generation
-//     create():        reclaims a Revoked slot: generation += 1, state = Active (RFC-0.46-001)
+//     create():        reclaims a Revoked slot: generation += 1, state = Active (RFC-0.46-001)   -- calls lease_alloc
 //
-// Because the kernel is no_std/bare-metal and not host-testable, the pure
-// decision predicate is mirrored host-side in:
-//   crates/fjell-abi/src/lease.rs :: lease_usable / lease_revoke
-// and the conformance test drives that mirror over the same cases.
+// The decisions themselves are pure functions in crates/fjell-abi/src/lease.rs (lease_usable_in_incarnation,
+// lease_revoke, lease_alloc), and the conformance test drives those over the cases proved here.
+// check_active() makes the comparison of lease_usable_in_incarnation in its own words: its own tests hold it,
+// and not the conformance test.
 //
-// STATUS: machine-checked (v0.17.1); see verification/verus/TOOLCHAIN.lock.
+// STATUS: proved by CI and at every release, with the prover in verification/verus/TOOLCHAIN.lock.
 //
 // RFC-0.46-001 (extended at 0.46): THIS MODEL NOW COVERS SLOT REUSE. Before 0.46 no slot was ever
 // reused and the whole safety argument was "epochs are monotone within a slot that is never reused";

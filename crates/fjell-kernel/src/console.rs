@@ -39,7 +39,7 @@ static UART: SyncUnsafeCell = SyncUnsafeCell(UnsafeCell::new(Uart::new()));
 /// # Safety
 /// Caller must guarantee single-threaded context and that `init` has not
 /// already been called.
-// SAFETY: category=mmio-access UART MMIO address is set once during init; single-writer access guaranteed by the console lock.
+// SAFETY: category=mmio-access called once at boot, before anything is printed; one hart, so nothing else writes to the UART.
 pub unsafe fn init() {
     // SAFETY: category=kernel-global-mutable single boot hart; `init` called exactly once before any print.
     unsafe { (*UART.0.get()).init() }

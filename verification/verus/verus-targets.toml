@@ -1,6 +1,6 @@
 # Verus proof targets (RFC-v0.17-005). Read by `cargo xtask verus-check`.
 #
-# tier:              2 = pilot-required (touched-module gate), 3 = release-critical
+# tier:              printed in the report, and decides nothing. RFC-v0.17-005: 2 = pilot-required, 3 = release-critical
 # release_required:  whether a failing proof blocks a release tag
 #                    (capability and lease were promoted to true at v0.18.0 per RFC-v0.18-001;
 #                    boot-control at 0.57 per RFC-0.57-006 D6, on the owner's ruling of 2026-12-27.

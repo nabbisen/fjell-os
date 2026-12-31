@@ -174,7 +174,7 @@ pub unsafe fn enable_external_interrupt() {
 /// # Safety
 /// Must be called from M-mode only.
 #[inline]
-// SAFETY: category=csr-asm CSR access is valid in S-mode; register name is correct for riscv64gc.
+// SAFETY: category=csr-asm `mstatus` is an M-mode CSR: called only from the M-mode entry code, before S-mode starts.
 pub unsafe fn write_mstatus(v: usize) {
     // SAFETY: category=csr-asm M-mode shim context; caller upholds M-mode invariants.
     unsafe { core::arch::asm!("csrw mstatus, {}", in(reg) v) };
@@ -185,7 +185,7 @@ pub unsafe fn write_mstatus(v: usize) {
 /// # Safety
 /// Delegating the wrong exceptions to S-mode can break kernel trap handling.
 #[inline]
-// SAFETY: category=csr-asm CSR access is valid in S-mode; register name is correct for riscv64gc.
+// SAFETY: category=csr-asm `medeleg` is an M-mode CSR: called only from the M-mode entry code, before S-mode starts.
 pub unsafe fn write_medeleg(v: usize) {
     // SAFETY: category=csr-asm caller selects only safe-to-delegate exception bits.
     unsafe { core::arch::asm!("csrw medeleg, {}", in(reg) v) };
@@ -196,7 +196,7 @@ pub unsafe fn write_medeleg(v: usize) {
 /// # Safety
 /// Delegating the wrong interrupts can break timer and IPI handling.
 #[inline]
-// SAFETY: category=csr-asm CSR access is valid in S-mode; register name is correct for riscv64gc.
+// SAFETY: category=csr-asm `mideleg` is an M-mode CSR: called only from the M-mode entry code, before S-mode starts.
 pub unsafe fn write_mideleg(v: usize) {
     // SAFETY: category=csr-asm caller selects only safe-to-delegate interrupt bits.
     unsafe { core::arch::asm!("csrw mideleg, {}", in(reg) v) };
@@ -237,7 +237,7 @@ pub unsafe fn read_time() -> u64 {
 /// # Safety
 /// `v` must point to the S-mode entry function.
 #[inline]
-// SAFETY: category=csr-asm CSR access is valid in S-mode; register name is correct for riscv64gc.
+// SAFETY: category=csr-asm `mepc` is an M-mode CSR: called only from the M-mode entry code, before S-mode starts.
 pub unsafe fn write_mepc(v: usize) {
     // SAFETY: category=csr-asm caller provides the valid S-mode entry address.
     unsafe { core::arch::asm!("csrw mepc, {}", in(reg) v) };
@@ -249,7 +249,7 @@ pub unsafe fn write_mepc(v: usize) {
 /// `mepc` and `mstatus.MPP` must be correctly set up before calling this.
 /// This function does not return; control transfers to `mepc`.
 #[inline]
-// SAFETY: category=csr-asm CSR access is valid in S-mode; register name is correct for riscv64gc.
+// SAFETY: category=csr-asm `mret` is an M-mode instruction: used once, at the end of the M-mode entry code.
 pub unsafe fn mret() -> ! {
     // SAFETY: category=csr-asm caller has correctly set mepc (S-mode entry) and mstatus.MPP = S.
     unsafe {
@@ -262,9 +262,9 @@ pub unsafe fn mret() -> ! {
 /// # Safety
 /// Must be called from M-mode.  Incorrect values can lock out all memory access.
 #[inline]
-// SAFETY: category=csr-asm CSR access is valid in S-mode; register name is correct for riscv64gc.
+// SAFETY: category=csr-asm `pmpaddr0` is an M-mode CSR: called only from the M-mode entry code, before S-mode starts.
 pub unsafe fn write_pmpaddr0(v: usize) {
-    // SAFETY: category=csr-asm CSR access is valid in S-mode; register name is correct for riscv64gc.
+    // SAFETY: category=csr-asm caller is in M-mode and chooses the address range.
     unsafe { core::arch::asm!("csrw pmpaddr0, {}", in(reg) v) };
 }
 
@@ -274,9 +274,9 @@ pub unsafe fn write_pmpaddr0(v: usize) {
 /// Must be called from M-mode.  Incorrect values can lock out all memory access.
 /// Once a PMP entry is locked (L-bit set) it cannot be changed until reset.
 #[inline]
-// SAFETY: category=csr-asm CSR access is valid in S-mode; register name is correct for riscv64gc.
+// SAFETY: category=csr-asm `pmpcfg0` is an M-mode CSR: called only from the M-mode entry code, before S-mode starts.
 pub unsafe fn write_pmpcfg0(v: usize) {
-    // SAFETY: category=csr-asm CSR access is valid in S-mode; register name is correct for riscv64gc.
+    // SAFETY: category=csr-asm caller is in M-mode and chooses the permissions of the range.
     unsafe { core::arch::asm!("csrw pmpcfg0, {}", in(reg) v) };
 }
 

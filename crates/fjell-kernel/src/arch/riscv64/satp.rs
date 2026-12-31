@@ -18,7 +18,7 @@ pub const SATP_MODE_SV39: usize = 8 << 60;
 /// - The `sfence.vma` fence that follows the `satp` write is mandatory to
 ///   invalidate stale TLB entries (invariant MM-VM-007).
 #[inline]
-// SAFETY: category=csr-asm called only during kernel init before MMU is enabled; register access is M/S-mode only.
+// SAFETY: category=csr-asm an S-mode CSR, written at boot and at every task switch; the caller passes a page table that also maps the kernel.
 pub unsafe fn enable_sv39(root_pfn: usize) {
     let satp_val = SATP_MODE_SV39 | (root_pfn & 0x0FFF_FFFF_FFFF);
     // SAFETY: category=csr-asm caller guarantees the page table is valid and the kernel
@@ -41,7 +41,7 @@ pub unsafe fn enable_sv39(root_pfn: usize) {
 /// Caller must ensure this is called in a context where a TLB flush is safe
 /// (i.e. no concurrent hart is relying on the stale mapping being valid).
 #[inline]
-// SAFETY: category=csr-asm called only during kernel init before MMU is enabled; register access is M/S-mode only.
+// SAFETY: category=csr-asm an S-mode instruction; it drops cached translations and changes no memory.
 pub unsafe fn sfence_vma_all() {
     // SAFETY: category=csr-asm caller upholds the synchronisation requirement.
     unsafe { core::arch::asm!("sfence.vma zero, zero") };

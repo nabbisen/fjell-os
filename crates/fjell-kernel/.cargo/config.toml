@@ -13,7 +13,7 @@
 #   cargo xtask qemu-test     (from workspace root)
 #
 # Linker script: supplied via build.rs (absolute path).
-# code-model:    supplied via workspace root .cargo/config.toml [target.*].
+# Linker:        named in the workspace root's .cargo/config.toml [target.*].
 # Both work from any working directory.
 
 [target.riscv64gc-unknown-none-elf]

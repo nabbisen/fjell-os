@@ -12,7 +12,7 @@
 #     found" printed by a path that never looked would be E-118 from the other side.
 #   * `expect_absent` (RFC-0.45-001 D3): no console line may contain `driver-virtio-net: found`.
 #     The negation is scenario-specific. It is not a profile-level `forbidden_markers`, which E-111
-#     refused (it would duplicate the global `FORBIDDEN_MARKERS` list, with prose free to drift from
+#     refused (it would duplicate the global `FORBIDDEN_EVERYWHERE` list, with prose free to drift from
 #     it); this has no hard-coded twin, and the loader rejects a profile whose absent text is
 #     contained in its own required markers.
 

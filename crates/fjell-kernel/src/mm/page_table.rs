@@ -26,7 +26,7 @@ use crate::arch::riscv64::pte::{PTE_R, PTE_U, PTE_W, PTE_X, Pte, sv39_decode_va}
 /// - `fa` must outlive the page table being modified.
 /// - Caller must execute `sfence.vma` after all map operations are done
 ///   (invariant MM-VM-007).
-// SAFETY: category=page-table-mutation physical address is within the kernel heap; alignment is guaranteed by the frame allocator.
+// SAFETY: category=page-table-mutation the caller guarantees the root; each table below it is a frame from the frame allocator, so it is aligned, in RAM, and mapped at its own address.
 pub unsafe fn map_page(
     root_pa: usize,
     va: VirtAddr,
@@ -67,7 +67,7 @@ pub unsafe fn map_page(
 ///
 /// # Safety
 /// Same requirements as `map_page`.
-// SAFETY: category=page-table-mutation physical address is within the kernel heap; alignment is guaranteed by the frame allocator.
+// SAFETY: category=page-table-mutation the caller guarantees the root; each table below it is a frame from the frame allocator, so it is aligned, in RAM, and mapped at its own address.
 pub unsafe fn remap_page(
     root_pa: usize,
     va: VirtAddr,
@@ -78,7 +78,7 @@ pub unsafe fn remap_page(
 ) -> Result<(), MmError> {
     let flags = perms_to_pte_flags(perms);
     let (vpn2, vpn1, vpn0, _) = sv39_decode_va(va.0);
-    // SAFETY: category=page-table-mutation physical address is within the kernel heap; alignment is guaranteed by the frame allocator.
+    // SAFETY: category=page-table-mutation the caller guarantees the root; each table below it is a frame from the frame allocator, so it is aligned, in RAM, and mapped at its own address.
     unsafe {
         let l2 = root_pa as *mut Pte;
         let pte2 = &mut *l2.add(vpn2);
@@ -100,7 +100,7 @@ pub unsafe fn remap_page(
 ///
 /// # Safety
 /// Same requirements as `map_page`.
-// SAFETY: category=page-table-mutation physical address is within the kernel heap; alignment is guaranteed by the frame allocator.
+// SAFETY: category=page-table-mutation the caller guarantees the root; each table below it is a frame from the frame allocator, so it is aligned, in RAM, and mapped at its own address.
 pub unsafe fn unmap_page(root_pa: usize, va: VirtAddr) -> Result<PhysFrame, MmError> {
     let (vpn2, vpn1, vpn0, _) = sv39_decode_va(va.0);
 
@@ -134,7 +134,7 @@ pub unsafe fn unmap_page(root_pa: usize, va: VirtAddr) -> Result<PhysFrame, MmEr
 ///
 /// # Safety
 /// Same requirements as `map_page`.
-// SAFETY: category=phys-id-map-assumption physical address is within the kernel heap; alignment is guaranteed by the frame allocator.
+// SAFETY: category=phys-id-map-assumption the caller guarantees the root; each table below it is a frame from the frame allocator, so it is aligned, in RAM, and mapped at its own address.
 pub unsafe fn translate(root_pa: usize, va: VirtAddr) -> Result<(PhysFrame, VmPerms), MmError> {
     let (vpn2, vpn1, vpn0, _) = sv39_decode_va(va.0);
 
@@ -172,7 +172,7 @@ pub unsafe fn translate(root_pa: usize, va: VirtAddr) -> Result<(PhysFrame, VmPe
 ///
 /// # Safety
 /// Both physical addresses must point to valid, zeroed root page tables.
-// SAFETY: category=page-table-mutation physical address is within the kernel heap; alignment is guaranteed by the frame allocator.
+// SAFETY: category=page-table-mutation the caller guarantees two root tables; each is a frame from the frame allocator, so it is aligned, in RAM, and mapped at its own address.
 pub unsafe fn clone_kernel_half(target_root_pa: usize, kernel_root_pa: usize) {
     // This kernel uses an identity map with the kernel image sitting at
     // physical 0x80000000 = VA 0x80000000 (VPN[2] = 2, Sv39).
@@ -230,7 +230,7 @@ pub fn audit_tables(
 ///
 /// # Safety
 /// `pte` must be a valid pointer to an entry in a live page table.
-// SAFETY: category=page-table-mutation physical address is within the kernel heap; alignment is guaranteed by the frame allocator.
+// SAFETY: category=page-table-mutation the caller guarantees a live entry; a new table is a whole frame from `fa`, zeroed before the entry points to it.
 unsafe fn ensure_next_level(
     pte: &mut Pte,
     fa: &mut FrameAllocator<'_>,

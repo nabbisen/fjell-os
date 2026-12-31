@@ -1,6 +1,8 @@
 # platform/starfive-visionfive2/board-profile.toml
-# StarFive VisionFive 2 — Fjell OS v0.12 primary deployment target.
-# RFC-v0.12-002.
+# StarFive VisionFive 2: the board that was chosen to be the first real one (RFC-v0.12-002).
+#
+# NOTHING READS THIS FILE, and no board has started Fjell. Every line below says what is
+# meant, and not what happens. See docs/src/deployment/starfive-visionfive2.md.
 #
 # SoC: StarFive JH7110 (quad-core RV64GCB, up to 1.5 GHz)
 # RAM: 8 GB LPDDR4 (at PA 0x4000_0000)

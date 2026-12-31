@@ -200,8 +200,6 @@ repository      = "https://github.com/nabbisen/fjell-os"
 
 [workspace.dependencies]
 criterion               = { version = "0.5", features = ["html_reports"] }
-# Shared dependencies will be added here as development progresses.
-# Format crates use serde for serialization.
 # Profiles must be defined at the workspace root.
 # panic = "abort" is mandatory for no_std kernel crates (unwinding requires std).
 # Host-side crates (fjell-tools, service binaries) also inherit abort, which is

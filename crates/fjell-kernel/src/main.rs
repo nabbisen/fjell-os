@@ -351,7 +351,7 @@ static FA_RAW_PTR: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicU
 /// # Safety
 /// Must be called after `FA_RAW_PTR` is stored in kmain.  Single-hart;
 /// caller is responsible for exclusive access (no concurrent spawn calls).
-// SAFETY: category=kernel-global-mutable called once during kernel init from the M-mode shim; no concurrent access.
+// SAFETY: category=kernel-global-mutable called at boot and while a trap is handled, after kmain has stored the pointer; one hart, and the kernel is not interrupted.
 pub unsafe fn fa_static_ptr() -> *mut mm::frame_alloc::FrameAllocator<'static> {
     FA_RAW_PTR.load(core::sync::atomic::Ordering::Relaxed) as *mut _
 }
@@ -566,7 +566,7 @@ impl DmaRegionTable {
 }
 
 struct DmaRegionTableStatic(core::cell::UnsafeCell<DmaRegionTable>);
-// SAFETY: category=kernel-global-mutable GlobalAllocator delegates to the kernel heap; invariants enforced by the FrameAllocator lock.
+// SAFETY: category=kernel-global-mutable single-hart; accessed only from trap-handling context, never concurrently.
 unsafe impl Sync for DmaRegionTableStatic {}
 static DMA_REGION_TABLE: DmaRegionTableStatic =
     DmaRegionTableStatic(core::cell::UnsafeCell::new(DmaRegionTable::new()));
@@ -628,7 +628,7 @@ macro_rules! ks_get {
 /// # Safety
 /// All tables must have been initialised before any trap fires.
 /// Single-hart M3/M4; no concurrent access.
-// SAFETY: category=kernel-global-mutable called once during kernel init from the M-mode shim; no concurrent access.
+// SAFETY: category=kernel-global-mutable called at every trap, after kmain has set up the tables; one hart, and the kernel is not interrupted.
 pub unsafe fn get_kernel_state() -> (
     &'static mut task::tcb::TaskTable,
     &'static mut task::scheduler::Scheduler,
@@ -647,7 +647,7 @@ pub unsafe fn get_kernel_state() -> (
 ///
 /// # Safety
 /// Must be called after `LEASE_TABLE` is initialised.
-// SAFETY: category=kernel-global-mutable called once during kernel init from the M-mode shim; no concurrent access.
+// SAFETY: category=kernel-global-mutable called at boot and while a trap is handled, after kmain has set up the table; one hart, and the kernel is not interrupted.
 pub unsafe fn get_lease_table() -> &'static mut lease::LeaseTable {
     ks_get!(LEASE_TABLE)
 }
