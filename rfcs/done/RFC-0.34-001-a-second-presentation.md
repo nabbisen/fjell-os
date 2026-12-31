@@ -1,6 +1,6 @@
 # RFC-0.34-001: A second presentation
 
-**Status:** Implemented (0.33.0) — accepted 2026-09-24
+**Status:** Implemented-with-Errata (0.33.0) — accepted 2026-09-24; re-marked 2026-12-31: D8 says that no presentation may stall a publisher, and one that does not wait for its wake-up stops the stream (**E-217**)
 **Milestone:** 0.34
 **Delivers.** The first of RFC-0.33-002 **D9**'s three v1.0 release criteria — *a
 second presentation modality, end to end* — and with it the first test of the

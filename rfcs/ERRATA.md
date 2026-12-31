@@ -12644,6 +12644,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Consequence:** the stream is what a person relies on to know the state of a node. A presentation that is taken over can show false state on a second, honest one. T23 says that a presentation can lie to its own reader. This is more.
 - **To close:** a table in `semantic-stream` of who may publish, by the identity that the kernel gives; one buffer for each publisher; `sample-service` holds `CALL` and nothing else on object 7, and `driver-uart` `SEND` and nothing else on object 9; and a check that no endpoint has a second receiver, unless it is named with a reason.
 - **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Added 2026-12-31:** the check of the RFC against the project's philosophy took away the exceptions. No endpoint has a second receiver after the repair: `upgraded` and `fleetd` make a call where they send and then receive today, and the two test programs receive on their own endpoints.
 
 ## E-203 — `devmgr` holds every device region and uses none
 
@@ -12655,6 +12656,12 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Also:** `init` holds authority over leases (slot 30), and never uses it.
 - **To close:** remove both grants. When one of them has work, it gets what the work needs.
 - **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Added 2026-12-31: this entry was too narrow.** When the repair was checked, every right in every grant was compared with the calls that the program makes. Nearly every program holds rights that it never uses:
+  - `init` holds all five device regions too, and looks into one: the region of the virtio devices, for the device that makes it leave out the text presentation in two tests. It can also ask for the state of a task (`TASK_STATUS`), and never does.
+  - `storaged` can take DMA memory back (`DMA_REVOKE`). Only `neg-test` ever does that.
+  - Every service with an endpoint of its own holds seven rights on it, and uses one, to receive. `driver-uart` holds the same seven on the endpoint of `init`, and only sends.
+  - `sample-service` holds rights on leases and on the stream that it does not use.
+- **To close, therefore:** all of these go, and `capability-topology` compares each right with the calls of the program from then on. A list that a person makes by looking was too short once.
 
 ## E-204 — when nothing can run, the kernel returns to a task that cannot run
 
@@ -12694,6 +12701,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Consequence:** the one kind of record that would show somebody trying what they may not do is useless: nearly all of them are noise, and the real ones look like the noise.
 - **To close:** record a cancelled message only when there was one, with its task; write the real error into `result`, for the calls on capabilities too; give the binding its own kind; and write a record for a refused send and a refused receive, or say in row 11 that they are left out.
 - **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Corrected 2026-12-31: *nothing was denied* was wrong.** The two numbers are equal by chance. Compared record by record, 283 of the 284 belong to a revocation. **The other one is a real refusal:** `neg-test` makes a call without the right. The record says 0, which means that it worked. It is the same in nearly every recorded boot: one true event among 283 that did not happen, and its record says the opposite.
+- **Where the false ones come from:** the kernel looks for waiting tasks twice when a lease is revoked by a call. The first time (`lease/mod.rs`) wakes them all. The second time finds nobody, and writes the record all the same.
 
 ## E-207 — the trust report does not hold what makes authority explainable
 
@@ -12822,6 +12831,19 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Consequence:** none today. The first service that looks at what it was given is told something wrong, and no error says so. And the numbers move again with the next kind that is put in.
 - **To close:** each kind has one number, written beside its name. The kernel answers with it, and the call gives a program the kind, and not a number.
 - **Status:** **OPEN**, tracked **RFC-0.57-012**.
+
+## E-217 — a presentation that does not wait for its wake-up stops the stream, and then everybody who publishes
+
+- **RFC:** RFC-0.34-001 — its D8, *"No presentation may stall a publisher"*.
+- **Filed:** 2026-12-31, by the architect, when RFC-0.57-012 was checked against the project's philosophy.
+- **Claim:** D8: *"a publisher's reply may not wait on any presentation, and an unavailable or faulting proxy must be observable without stalling anything."* Two pages said more: *"The stream never waits for a presentation"* (threat T22, and `abdd-semantic.md`). Rule PROXY-004 was marked *Held*.
+- **Tree:** a presentation that has been told *nothing to show* is woken for the next message with a send (`crates/services/fjell-semantic-stream/src/main.rs`). A send blocks until its receiver takes the message. Whoever published has its answer by then. But the stream waits, and the next one who publishes waits for the stream.
+- **What was known, and what was not asked:** the RFC and a comment name one case, a crash in the two instructions between that answer and the waiting. They do not ask what a presentation does that was taken over. It asks once, is told that there is nothing, and never waits for its wake-up. `init` publishes during the start, so the start then does not go on.
+- **How it was found:** by reading the code. No test shows it.
+- **Consequence:** today it gives an attacker nothing new, because a program that never yields stops the whole node (E-200). It stays when that is repaired.
+- **Why there is no small repair:** the kernel keeps one open call for each task, so the stream cannot let several presentations wait for an answer. A presentation that asks again and again uses up the processor. A program between the two is the relay that RFC-0.34-001 took out again (D9). What is missing is a message that does not wait for its receiver (IPC-INV-010 names the need), and that is a new function of the kernel.
+- **To close:** the stream wakes a presentation without waiting for it. In a test tier a presentation asks once and then never waits, and the start goes on.
+- **Status:** **ACCEPTED** (architect, 2026-12-31), `0.58`: row 68 of the limitations, threat T22, rule PROXY-004. The plan has it in the step for 0.58 in which *a stuck display cannot delay the decision to roll back*.
 
 ## Summary
 
@@ -13028,7 +13050,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
 | E-200 **a service that never yields stops the node for ever** — the timer that RFC 037 relies on was never enabled | unscheduled | ACCEPTED (v1.0 limitation) |
 | E-201 **a DMA page is freed while the device may still write to it, and a device can reach any memory** — the quarantine of RFC 036 was put off as if it were about speed | unscheduled | ACCEPTED (v1.0 limitation) |
 | E-202 **whoever may ask the semantic stream for something may also write into it** — a presentation can show false state on another presentation | RFC-0.57-012 | OPEN |
-| E-203 **`devmgr` holds every device region and uses none** | RFC-0.57-012 | OPEN |
+| E-203 **`devmgr` holds every device region and uses none** — and nearly every other program holds rights that it never uses | RFC-0.57-012 | OPEN |
 | E-204 **when nothing can run, the kernel returns to a task that cannot run** — QEMU never lets it happen, and the specification does | RFC-0.57-012 | OPEN |
 | E-205 **sixty-five RFCs say *Implemented*, and a part of each was never built** — mostly from 0.3 to 0.15: the format was built, and not the service that should use it | RFC-0.57-002 | CLOSED |
 | E-206 **the audit trail reports refusals that did not happen, and calls real ones a success** — one `ipc.denied` for each lease that is revoked, `result: 0` in all of them and in each capability call that failed, and a lease binding under the name `cap.mint` | RFC-0.57-012 | OPEN |
@@ -13042,6 +13064,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
 | E-214 **`cap_revoke` says that what was derived is gone, and leaves a part of it usable** — leases replaced it in 0.7.2, and nobody took it away | RFC-0.57-012 | OPEN |
 | E-215 **the archive of a release holds what lies in the folder, and not what the tag names** — also files that git ignores, which the check before it cannot see | RFC-0.57-012 | OPEN |
 | E-216 **the kernel answers with one number for the kind of a capability, and the library reads another kind in it** — 22 of 26 differ, and nothing compared them | RFC-0.57-012 | OPEN |
+| E-217 **a presentation that does not wait for its wake-up stops the stream, and then everybody who publishes** — an RFC and two pages said that no presentation can | 0.58 | ACCEPTED (v1.0 limitation) |
 
 **There is no E-124.** The number was kept in November 2026 for RFC-v0.7.3-001, which was marked *Implemented* while its network session always fails, and the entry was never filed. E-122 says what the network plane was, and E-205 re-marked that RFC.
 

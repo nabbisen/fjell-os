@@ -97,7 +97,7 @@ The broker is the one service that can give another service a capability.
 | BOOT-INV-002 | Start-up authority ends when the system is up | **Held** | `init` exits when the boot is complete, and its capabilities end with it |
 | BOOT-INV-004 | A grant names each right that it gives. *All rights* is never granted (RFC-0.51-003) | **Held** | The `capability-topology` check, which also refuses a right that no kernel code looks at |
 | BOOT-INV-005 | Every slot that a service names is one that the kernel fills when it creates the service (RFC-0.35-001) | **Held** | The `capability-topology` check, with two exceptions that are written down in it |
-| BOOT-INV-006 | A service is given only what it uses (RFC-0.35-002) | **Partly held** | Several images hold more than they use (row 58, **E-203**) |
+| BOOT-INV-006 | A service is given only what it uses (RFC-0.35-002) | **Partly held** | Nearly every program holds more than it uses (row 58, **E-203**). Nothing compares the two |
 
 ## Calls and replies
 
@@ -124,5 +124,5 @@ The broker is the one service that can give another service a capability.
 | IPC-INV-007 | A receiver decides by the sender that the kernel names, and never by something that the message says (RFC 055, RFC-0.34-004) | **Partly held** | `NEG:POLICY:IDENTITY_SPOOFING_REJECTED`, `only_init_is_believed`. The semantic stream does not look at who publishes (row 59, **E-202**) |
 | IPC-INV-008 | A message arrives as it was sent, and a word that was not sent arrives as zero (RFC-0.57-008) | **Held** | `a_word_that_was_not_sent_arrives_as_zero`; `NEG:IPC:REPLY_COUNT_ZERO_CALLER_GETS_ZEROS` |
 | IPC-INV-009 | A tag that claims what a message cannot carry is refused: a fifth word, a capability, a reserved bit (RFC-0.57-008) | **Held** | `a_tag_naming_more_than_four_words_is_refused`, `a_tag_claiming_a_capability_is_refused`, `a_tag_with_a_bit_above_31_is_refused` |
-| IPC-INV-010 | An endpoint holds waiting tasks and never a message, so a sender waits until its message is taken (RFC-0.27-002) | **Held** | `send_to_waiting_receiver`, `recv_from_waiting_sender`. The need for a send that does not wait is recorded, and nobody has decided it |
+| IPC-INV-010 | An endpoint holds waiting tasks and never a message, so a sender waits until its message is taken (RFC-0.27-002) | **Held** | `send_to_waiting_receiver`, `recv_from_waiting_sender`. The need for a send that does not wait is recorded, and **E-217** has the clearest case. Nobody has decided it |
 | IPC-INV-011 | No task receives on endpoint 0, which every service once shared (RFC-0.41-002) | **Held** | The `capability-topology` check |

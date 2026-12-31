@@ -71,14 +71,14 @@ does not mean to defend the people and the nodes that they are about.
 **Adversary:** C-NODE-EXEC  
 **Defence:** A task maps a device only with a capability for that region (RFC 016, RFC 035, RFC 051). Each access to a device in the source carries a reason, which `fjell-mmio-audit` checks (RFC-v0.12-004).  
 **Today:** Holds.  
-**Residual:** Regions that are given too widely. `devmgr` holds all five and uses none. `storaged` and `driver-virtio-net` each reach the registers of the other's device (row 58).
+**Residual:** Regions that are given too widely. `devmgr` holds all five and uses none. `init` holds all five and looks into one. `storaged` and `driver-virtio-net` each reach the registers of the other's device (row 58).
 
 ### T5 — DMA-based memory aliasing
 
 **Adversary:** C-NODE-EXEC  
 **Defence:** A task gets DMA memory only with a capability, one page at a time. A page is cleared before it is given and after it is taken back (RFC 017, RFC 036, RFC 052).  
 **Today:** Partly. RFC 036 keeps a page out of use until its device has stopped. **That was not built:** the page is freed at once, and a request that is still running writes into it (row 53).  
-**Residual:** **There is no IOMMU.** Whoever holds the registers of a virtio device can make it read or write any memory, the kernel's included. So `storaged`, `driver-virtio-net`, `devmgr` and the test program must be trusted like the kernel.
+**Residual:** **There is no IOMMU.** Whoever holds the registers of a virtio device can make it read or write any memory, the kernel's included. So `storaged`, `driver-virtio-net`, `init`, `devmgr` and the test program must be trusted like the kernel.
 
 ### T6 — Unsafe-code regression
 
@@ -206,12 +206,12 @@ its own authentication, secrecy and protection against replay, and an entry of i
 ### T22 — An absent or crashed presentation stalls the node's narration
 
 **Adversary:** C-NODE-EXEC  
-**Defence:** The stream never waits for a presentation. A presentation asks for its next message and gets it as an answer (RFC-0.34-001).  
-**Today:** Holds, with a presentation that never starts (`semantic-absent`) and with one that crashes (`semantic-crash`).  
+**Defence:** Whoever publishes has its answer before a presentation is involved. A presentation asks for its next message and gets it as an answer (RFC-0.34-001).  
+**Today:** Partly. It holds for a presentation that never starts (`semantic-absent`) and for one that crashes (`semantic-crash`), and not for one that was taken over.  
 **Residual:**
 
 - A presentation that lives and does not ask again is noticed only while messages wait for it. Nothing starts it again.
-- One that crashes in the two instructions between *nothing to show* and waiting would still stop the stream at its next wake-up.
+- **One that is told *nothing to show*, and then does not wait for its wake-up, stops the stream** at the next message, and then everybody who publishes (row 68). A crash between these two instructions does the same.
 - When more than 8 KiB wait, new messages are dropped. **The console says so. The person who reads the presentation is not told.**
 - A line of more than 160 bytes is split in two, and marked.
 

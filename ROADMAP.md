@@ -34,7 +34,8 @@ read against the code.
 **Step 1, next, 0.58: the node remembers what happened.** Audit records are kept on the disk and are there after a power cut.
 *Why first:* every later step has to leave evidence, and today there is nowhere to leave it.
 *Done when:* the power is cut in the middle of a write, and the next boot reads every record that was completed and says where
-the gap is. A full log never silently loses a record, and a changed one is noticed. We have decided which denials are recorded.
+the gap is. A full log never silently loses a record, and a changed one is noticed. We have decided which denials are recorded, and
+which privileged operations that succeed.
 *Beside it, also 0.58: the display shows a failure that happens after startup.* In 0.57 the display's report ends when startup does, and it says so.
 *Done when:* a service fails its health check after startup and both presentations show it, and a stuck display cannot delay the decision to roll back.
 
@@ -52,7 +53,8 @@ in place of the development stand-in. The kernel's own image is measured.
 *Why before the network:* a node that can be reached but cannot go back is the dangerous order.
 *Done when:* a new system is written beside the running one, verified, started and confirmed. A failed one returns to the last good
 system with no operator. The power can be cut at any point.
-*Its first question:* what chooses which system to start. Nothing does today.
+*Its first questions:* what chooses which system to start (nothing does today), and when a node may run an older release again
+(the old decisions do not agree).
 
 **Step 5: the node can be reached.** Packets first, then an authenticated channel, then evidence going out and updates coming in.
 *Done when:* an operator elsewhere can ask the three questions and check the answers.

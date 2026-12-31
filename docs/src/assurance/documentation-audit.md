@@ -50,7 +50,7 @@ Before a page is deleted or merged, go through it line by line and find the new 
 - **Whether a page is true.** A stamp says when somebody last compared the page with the code. It does not say that they were right, and the page can be wrong the day after.
 - **Whether the kind of a page is the right one.** [Page Verdicts](./page-verdicts.md) is a list of judgements. A page that is wrongly called a record is never compared with the code.
 - Links to a section of a page (`page.md#section`). Paths and names in backticks, numbers in the middle of a sentence, and the number of a step or a section that another page cites.
-- **Whether every requirement and every design rule still has a home**, and whether the test that a rule names still exists. A check for this is proposed (RFC-0.57-011).
+- **Whether every requirement and every design rule still has a home**, and whether the test that a rule names still exists. A check for this is decided, and not built yet (RFC-0.57-011).
 - Comments in the code.
 
 ## Adding, changing and removing a page

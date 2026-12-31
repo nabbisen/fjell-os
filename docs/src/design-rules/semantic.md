@@ -77,7 +77,7 @@ console and not in the stream.
 | PROXY-001 (PROXY-INV-001) | A presentation does not change a node | **Unchecked** | It receives its own copy, and the stream encodes the copy of each presentation itself. It *can* publish a node of its own (SEM-001) |
 | PROXY-002 | A presentation cannot act because it can show | **Held** | As SEM-006 |
 | PROXY-003 | A presentation does not send a critical action without a confirmation | **Not built** | No person can choose an action (row 8) |
-| PROXY-004 (PROXY-INV-002) | A presentation that fails stops neither the stream nor any service | **Held** | `one_absent_presentation_costs_another_nothing`; the `semantic-crash` and `semantic-absent` tiers |
+| PROXY-004 (PROXY-INV-002) | A presentation that fails stops neither the stream nor any service | **Partly held** | It holds for one that is missing, crashes, or is slow to ask: `one_absent_presentation_costs_another_nothing`; the `semantic-crash` and `semantic-absent` tiers. One that asks, and then does not wait for its wake-up, stops the stream (row 68, **E-217**) |
 | PROXY-005 | Showing a node as text needs no layout information | **Held** | As INTENT-005 |
 | PROXY-006 | A flood of messages cannot hide a critical one, and one sender cannot use up what a person can take in (ADR-v0.5-005) | **Not held** | Each presentation has a queue of 8 KiB, and a message that does not fit is dropped, whatever its severity. The limit and the pinning of critical messages are written, in `proxy-text`, and nothing calls them (row 67, **E-210**) |
 | PROXY-007 | Every presentation gets the same message and reads it with the same code. A new presentation changes nothing in the stream (RFC-0.34-001) | **Held** | The `semantic-braille` test tier shows one message in two presentations |
@@ -95,8 +95,8 @@ console and not in the stream.
 
 ## Export
 
-There is no export of state (row 51), so this is **Not built**.
+There is no export of state (row 51).
 
-| Rule | What must be true |
-|---|---|
-| EXPORT-INV-001 | The plain-text export and the JSON Lines export are made from the same state |
+| Rule | What must be true | Today | Held by, or what is missing |
+|---|---|---|---|
+| EXPORT-INV-001 | The plain-text export and the JSON Lines export are made from the same state | **Not built** | |

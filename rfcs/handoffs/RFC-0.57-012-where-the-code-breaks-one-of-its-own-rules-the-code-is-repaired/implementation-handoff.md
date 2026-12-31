@@ -1,28 +1,40 @@
 # Developer Handoff — RFC-0.57-012
 
-**Governing RFC:** [RFC-0.57-012](../../proposed/RFC-0.57-012-where-the-code-breaks-one-of-its-own-rules-the-code-is-repaired.md)
+**Governing RFC:** [RFC-0.57-012](../../accepted/RFC-0.57-012-where-the-code-breaks-one-of-its-own-rules-the-code-is-repaired.md)
 **Milestone:** 0.57
-**Status:** inherited from the governing RFC (Proposed, 0.57)
+**Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
-**Do not start before the status says *Accepted*.** The project owner decides.
+**You can start.** The project owner accepted the RFC on 2026-12-31 and asked for a check against the project's philosophy. The check changed seven of its decisions, so read the RFC first, also if you know the proposal. [Its last section](../../accepted/RFC-0.57-012-where-the-code-breaks-one-of-its-own-rules-the-code-is-repaired.md#what-the-check-changed) says what is different and why.
 
 Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists about the documents, and every entry about a page that is still in use, and compared what they say with the code. Of your 516 entries about the sources I know the titles, and read those where the code or a test may be wrong, and not only a comment. [At the end](#what-became-of-your-audit) is what became of it.
 
 | | |
 |---|---|
-| **Yours** | The code, its tests, the comments in it, `Cargo.toml`, the sentence about the model in `ci.yml`, the prebuilt images with their recorded digests. The pages named under each part |
+| **Yours** | The code, its tests, the comments in it, `Cargo.toml`, the sentence about the model in `ci.yml`, the prebuilt images with their recorded digests. The pages named under each repair |
 | **Not yours** | `rfcs/ERRATA.md`, `v1-limitations.md`, `v1-readiness.md`, `requirements-definition.md`, and the *What must be true* column of a design rule. Send me the wording. The *Today* and *Held by* columns are yours |
 
-**One commit for each part, and one review request at the end.** A part that changes an image has the rebuilt prebuilts and the recorded digests in the same commit. The whole of `test-all` runs once, after the last part. Before that, run the tiers that a part touches.
+**One commit for each repair of Part 1, one for each of the other three parts, and one review request at the end.** A commit that changes an image also holds the rebuilt prebuilts and the recorded digests. The whole of `test-all` runs once, at the end. Before that, run the tiers that a repair touches.
 
 ## Part 1 — the eleven repairs
 
-### 1. The model of the store goes (D6, E-209)
+**A good order:** 12 first, because it leaves one list where there are two. Then 10, 4 and 5, which change the same grants, then 6 and 7. The others wait for nothing.
+
+### 1. What ships is tested, and not a model of it (D6, E-209)
 
 - Remove `crates/fjell-store-model`: two lists in `Cargo.toml`, the comment in `ci.yml` about where the cases of the property tests are, and the pages below.
-- The property test belongs to `fjell_store_format::recovery::recover`, the function that `init` calls. Generate a log, damage it anywhere, and compare with a plain search for the first damaged record. Criterion 7 says what the test must catch.
-- *Pages:* `assurance/property-tests.md`, `architecture/overview.md`, the *As built* note of ADR-v0.6-002, STORE-004, CHECK-003.
+- The property test belongs to `fjell_store_format::recovery::recover`, the function that `init` calls. Generate a log, damage it anywhere, and compare with a plain search for the first damaged record. Criterion 8 says what the test must catch.
+- **The model in `crates/fjell-proptest/src/` goes too**, with `tests/harness.rs`. Its ten properties are tried on the code that the kernel uses:
+
+| Property | What it says | Try it on |
+|---|---|---|
+| P1, P2, P3, P9, P10 | An old handle, a capability that was taken back, a narrower copy, the generation, a full table | `CSpace` and `require_cap` in `fjell-cap` |
+| P4, P5 | What hangs on a lease that ended, and what a task owned that ended | `LeaseTable` in `fjell-lease`, with `require_cap` |
+| P6, P7, P8 | The right to send, a receive with nothing there, a message that waits when its lease ends | `Endpoint` in `fjell-ipc`, with `require_cap` |
+
+- Break the code once for each property, and show that its test fails. If one of the ten cannot be asked of this code, tell me which one and why.
+- `tests/regressions.rs` keeps four sequences for the model. Try them on the shipped code as well. `tests/verus_lemma_properties.rs` already runs on it and stays. So does the crate, because CI, `test-all` and a check name it.
+- *Pages:* `assurance/property-tests.md`, `architecture/overview.md`, the *As built* notes of ADR-v0.6-001 and ADR-v0.6-002, STORE-004, CHECK-003.
 
 ### 2. The manifest takes its names from `fjell-cap` (D7, E-211)
 
@@ -37,35 +49,77 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 - `verifyd` prints one line: *holds no trusted key; verifies nothing; every request is refused*. Look which profiles expect the old one.
 - *Pages:* KEY-011 to KEY-013, `external-design/security-trust.md`, and what `git grep provision-dev` finds outside records.
 
-### 4. Who does nothing holds nothing (D3, E-203)
+### 4. A program holds only what it uses (D3, E-203)
 
-- The `DEVMGR` arm in `task/spawn.rs` (line 487) goes, and the lines above it that say that `devmgr` reads every region. That comment also numbers the regions wrongly for two drivers.
-- Slot 30 of `init` (`main.rs`, *Slot 30: LeaseAdmin*) goes, with what `init` declares for it.
-- *Pages:* BOOT-INV-006, DEV-002, and every page that says that `devmgr` can reach a device.
+| Where | What goes |
+|---|---|
+| `task/spawn.rs`, the arm `DEVMGR` (line 487) | The arm. The comment above it (from line 460) says that `devmgr` reads every region, and gives the two virtio drivers regions that they do not have |
+| `task/spawn.rs`, slot 0 from the table `ep_obj` (line 380) | Everything but `RECV`. `driver-uart` gets `SEND` and nothing else. `neg-test` and `sample-service` keep what a test of theirs needs: the one copies, narrows and inspects this capability, and the other copies it |
+| `task/spawn.rs`, slot 2 of `storaged` (line 670) | `DMA_REVOKE`. Only `neg-test` takes DMA memory back |
+| `task/spawn.rs`, slots 1 and 3 of `sample-service` (lines 800 and 1109) | On leases `LEASE_INSPECT`, `COPY` and `MINT`. On the stream everything but `CALL` |
+| Kernel `main.rs`, slots 31 to 35 of `init` (line 1680) | Four of the five regions. Region 3, the virtio devices, stays in slot 34 |
+| Kernel `main.rs`, slot 30 of `init` (line 1427) | All of it, with `INIT_SLOT_LEASE_ADMIN` in `fjell-init/src/main.rs` |
+| Kernel `main.rs`, slot 29 of `init` (line 1419) | `TASK_STATUS` |
+
+- **`init` does use one region.** I first wrote that it uses none, and that was wrong: the call is in a library (`has_virtio_device`, called in `fjell-init/src/main.rs`, line 543). The comment on that library (`fjell-service-api/src/lib.rs`, line 1729) says that the look *adds no authority*. After this repair it does: `init` holds the
+  region for this look and for nothing else. Say so there.
+- **Then the check**, in `tools/fjell-consistency-check/src/capability_topology.rs`. `grant_sites` reads every grant already, and `named_rights` its rights. The other half is new: for each right, a call that needs it, **through that slot**, in the code of the program or in a library that it uses. What it cannot work out is a failure,
+  as everywhere in this check.
+- These rights stay although no call shows them, each with its reason: `SEND` in slot 20, which every service is given alike (RFC-0.28-001); what the broker hands out (slot 40); the slots of `neg-test` that exist to be refused (9, 15, 26, 44 to 47); the demonstration capability of `proxy-text` (slot 2). **One that is no longer needed fails** (CHECK-014). If you
+  find another one that has to stay, tell me before you add it.
+- *Pages:* BOOT-INV-006, DEV-002, DEV-003, and every page that says that `devmgr` or `init` can reach a device.
 
 ### 5. One receiver for each endpoint (D2, E-202)
 
-- `spawn.rs`: the arm `DRIVER_UART => Some(9)` (line 346) gives all seven rights. The driver gets a grant of its own in slot 0, with `SEND`. `SAMPLE_SERVICE` slot 3 (line 1112) and `NEG_TEST` slot 3 (line 825) get `CALL`.
-- `capability-topology` counts who holds `RECV`, for each endpoint. Today it reads the rights of all 63 grants, and not **which endpoint** each is for. Most say it with a number or a constant. Two take it from a table (`ep_obj`, and `e.object` of `BROKERED_ENDPOINTS`), and one from the variable of a
-  loop. The check works out each of them, or fails and names the one that it cannot. Its rule that slot 0 is filled only by an `ep_obj` arm has to learn about the driver.
-- **These are the holders today**, so that you can compare: every service on its own endpoint; on 5 the broker and `neg-test`; on 6 `sample-service` and `neg-test`; on 7 the stream and `sample-service`; on 9 `init` and `driver-uart`; on 17 `secure-transportd` and `upgraded`; on 19 `fleetd` and
-  `diagnosticsd`.
+**Without an exception.** Two conversations become calls, and in the tests each side receives on its own endpoint.
+
+| Endpoint | Who may receive there today, and should not | What it gets |
+|---|---|---|
+| 5, `cap-broker` | `neg-test`, slot 3 (`spawn.rs`, line 823) | `CALL` |
+| 6, `sample-service` | `neg-test`, slot 7 (line 749). Its tests do receive there | `CALL` and `SEND` |
+| 7, `semantic-stream` | `sample-service`, slot 3 (line 1109) | `CALL` |
+| 9, `init`, the serial input | `driver-uart`, by its arm in `ep_obj` (line 346) | A grant of its own in slot 0, with `SEND` |
+| 17, `secure-transportd` | `upgraded`, slot 6 (line 1523) | `CALL`. `secure-transportd` keeps `RECV` |
+| 19, `diagnosticsd` | `fleetd`, slot 1 (line 1348) | `CALL`. `diagnosticsd` keeps `RECV` |
+
+- **The two conversations.** `upgraded` (`send_sxt` and `recv_sxt`), `fleetd` (line 110) and `push_bundle` in `diagnosticsd` (line 240) make a call wherever they send and then receive today, also for `CLOSE`. The other side answers with a reply wherever it uses `send_tag`. **What it does not know it answers with `REFUSED`:** a caller whom nobody
+  answers never comes back.
+- **`fleetd` prints a number that nobody sends it.** *bundle ready (audit_event_count=0)* reads a word that `diagnosticsd` leaves empty, and a bundle holds no audit records at all. The number goes: from the line, from `remote-diag.toml`, and from the comment in `fjell-service-api/src/lib.rs` (line 1590). The comments of `PUSH_ACK` and `PUSH_FAULT` promise a word as well.
+- **The conversation of the tests.** `sample-service` gets `SEND`, `CALL` and `COPY` on endpoint 23, which is `neg-test`'s own, in slot 2, which is free. It uses that slot for the probes (lines 57, 99, 107, 118, 125), the announcement (360), the call back (402, so `lease_and_bound_copy` has to be told what it copies) and the call for the
+  try-receive test (432). `neg-test` then receives on its slot 0 and no longer on slot 7 (`main.rs`, lines 481, 942 and 1081; `ipc_probe.rs`, lines 146 and 165). `sample-service` sends only what `neg-test` has just asked for. Keep it so: other tests of `neg-test` expect that nothing waits on its own endpoint.
+- `receive::answer` (`fjell-service-api/src/receive.rs`, line 89) has no user then. It goes, also from the SDK (`fjell-sdk/src/lib.rs`, line 111), from `sdk/overview.md` and from the snapshot.
+- Two constants go, `UPDATE_CHANNEL_RIGHTS` and `DIAGNOSTICSD_TOOLS_RIGHTS`, and three comments that call the channels bidirectional: `fjell-abi/src/service.rs` (lines 276 and 334) and `object_zero.rs` (line 40).
+- `capability-topology` counts who holds `RECV`, for each endpoint. Today it reads the rights of the grants, and not **which endpoint** each is for. Most say it with a number or a constant. Two take it from a table (`ep_obj`, and `e.object` of `BROKERED_ENDPOINTS`), and one from the variable of a loop. The check works out each of them, or fails and names the one that
+  it cannot. Its rule that slot 0 is filled only by an `ep_obj` arm has to learn about the driver.
 - *Pages:* IPC-INV-006, IPC-INV-007.
 
 ### 6. The stream asks who publishes (D1, E-202)
 
 - `semantic-stream` has one `Reassembler` for everybody (line 330), and the three `PUBLISH_*` arms do not look at the sender. Put a table next to `PRESENTATIONS`, and what decides into `crates/fjell-semantic-fanout`, where the host can test it.
-- **A refusal is printed once for each program, and then only counted.** Otherwise a program that is refused can fill the console through the stream.
+- **A refusal is printed once for each program.** Otherwise a program that is refused can fill the console through the stream.
+- The row of `sample-service` in the table says that it is a demonstration and goes with the test programs (row 62 of Known Limitations).
 - `svc-presentation-liar` tries to publish. **The stream prints the marker**, and not the liar: a line that says PASS comes from the program that decided (CHECK-005). `semantic-liar.toml` asks for it.
 - *Pages:* SEM-001, CHUNK-003, POLICY-M5-001, `external-design/abdd-semantic.md`.
 
 ### 7. A record says what happened (D5, E-206)
 
-- `cap/syscall.rs`: three places write `IpcDenied` with a result of 0 (lines 702, 805, 849), and `cancel_blocked_ipc_for_lease` writes one for every lease that is revoked (line 958). `refuse_cap_install` in the same file shows how the error is given as the result.
-- A refused receive leaves no record today, and neither does a refused try-receive.
-- In the same file `sys_cap_copy`, `sys_cap_mint` and `sys_cap_delete` end with a record whose result is a fixed 0, after both outcomes (lines 54, 83 and 107). Give it the error. The comment above `sys_cap_delete` says that it *audits every attempt including failures*: it did not say that it calls them a success.
-- `sys_cap_bind_lease` writes `CapMint` (line 637). The new kind `LeaseBound = 0x0603` goes into the kernel's list **and** into `fjell-audit-format` (number, name, decoder), or `auditd` prints it as *internal* (E-092). The ABI snapshot changes with it.
-- **The records take room.** A task that is refused again and again could push out others (AUD-013). Measure how many a boot writes before and after, and tell me.
+**One place answers the program and writes the record.** In `cap/syscall.rs` the two stand beside each other today, and in many branches one of them is missing. Let the work of each call end in a result, and let one function turn that result into both. `refuse_cap_install` in the same file shows how the error becomes the result of a record.
+
+| What happens | The record |
+|---|---|
+| A send, a receive, a try-receive or a call ends in an error other than `WouldBlock` | `ipc.denied` (24). arg0 = the slot of the handle, arg1 = the number of the system call, result = the error. A tag that is malformed and a queue that is full are among them. Today arg0 is the task, which the record names anyway, and the result is 0 |
+| A task is woken because a lease was revoked | The same record. `task` = the one that is woken, arg0 and arg1 = the slot and the call that it waited in, result = `LeaseRevoked` |
+| `cap_copy`, `cap_mint` or `cap_delete` fails | Its own record, with the error. **Also when the right was missing:** today they return before they write it |
+| A capability is bound to a lease | `lease.bound` (`0x0603`). arg0 = the lease, arg1 = the slot, as in `lease.bind_rejected`. Today's `cap.mint` has them the other way round |
+| A refusal repeats | `refused.again` (**25**, which is free). arg0 = the kind of the refusal, arg1 = how many times so far, result = the error |
+
+- **A revoked lease is looked up twice, and that is where the false records come from.** `LeaseTable::revoke` in `lease/mod.rs` wakes everybody who waits. Then `dispatch_lease_revoke` calls `cancel_blocked_ipc_for_lease`, which finds nobody and writes its record all the same. **The second one goes.** *One trap:* the first one works out the old epoch as *new minus 1*. For a
+  lease at its last epoch that is wrong, because the epoch does not move any more, and there only the second one finds the waiting tasks. So `Revoked` has to say which epoch ended, and a host test asks at `u32::MAX`. The record of the revocation comes first, and then those of the tasks.
+- **What a waiting task waits in.** Its state says only `Blocked(ReservedForIpc)`. Let it say the call and the slot (`BlockReason` in `fjell-task`). You cannot take them from its registers: for a sender and a caller the handle is overwritten when it begins to wait.
+- **Counting.** For each place in the task table the kernel keeps the last refusal (kind, arguments, error) and how often it came. An equal one is written at the 2nd, 4th, 8th time and so on. A different one is written in full, and starts again. A success changes nothing. `forget` clears it for the next task in that place. What decides is a function that knows
+  nothing of the ring, so that the host can test it. It stands before every refusal that is recorded: unknown calls, bindings, installations and revocations of leases too.
+- **To compare with:** a boot of today has 284 `ipc.denied`. 283 stand beside the revocation of a lease, whether anybody waited or not. **One is real,** a call of `neg-test` without the right, and it says that it worked. `neg-test` also makes about 560 unknown calls, each with another number, so each of them stays.
+- A reply that answers nobody leaves no record today, and none after this.
 - *Pages:* AUD-005, AUD-021, row 45 of Known Limitations, `external-design/audit-observability.md`.
 
 ### 8. The kernel waits in the kernel (D4, E-204)
@@ -73,6 +127,8 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 - `schedule_next` in `trap/dispatch.rs`. A loop around `choose_next`: when only the idle task is left, wait until `sip & sie` is not 0, take that interrupt here, count it (`note_trap`), wake `auditd` if it is owed (`deliver_audit_wake`), and choose again. The other two `return current_tf` choose again as well.
 - **`handle_external_interrupt` and `handle_timer` borrow the kernel state themselves.** Do not hold `table` or `sched` across them. Borrow again in every round.
 - **The console is not a reason to wake.** `sie` holds only what the kernel has asked for. Wait for what is pending *and* enabled, or the loop will turn without end on an interrupt that nobody wants.
+- **A tick of the timer that is taken in the loop leaves two notes behind**, `TIMER_PREEMPTED` and `request_yield()` (`handle_timer`, line 136). The next task that begins to wait would then be marked as ready by `take_yield()` (line 352). Take both back before you choose again. The timer is off today (E-200), so **no test will show you
+  this one**.
 - The comment above the write to `sscratch` (lines 444 to 451) describes an entry stub that was changed long ago. Step 6 of `trap/entry.rs` restores the register.
 - Criterion 5 asks for two runs with `wfi` made to do nothing: in the new code, and in the old. **If the old code passes too, say so.** Then the demonstration does not show what I think it shows.
 - *Pages:* TASK-005, `internals/task-model.md`.
@@ -88,12 +144,11 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 ### 10. One thing is called *revoke* (D10, E-214)
 
 - **First, see it fail.** A test in `fjell-cap`: mint 6 from 5 and 7 from 6, revoke 5, and look at 7. It is alive today. Then remove the function that it tests.
-- What goes: `SyscallNumber::CapRevoke`, the wrapper in `fjell-syscall`, `sys_cap_revoke` in `cap/syscall.rs`, both arms in `trap/syscall.rs` (lines 26 and 424), `CSpace::revoke` with `is_descendant_of`, the field `parent` and the argument of `derive` that fills it, `CapRights::REVOKE`, the audit kind in both lists
-  (`audit/ring.rs` and `fjell-audit-format`), and the right in the four grants of `spawn.rs` (lines 388, 762, 836, 1123).
+- What goes: `SyscallNumber::CapRevoke`, the wrapper in `fjell-syscall`, `sys_cap_revoke` in `cap/syscall.rs`, both arms in `trap/syscall.rs` (lines 26 and 424), `CSpace::revoke` with `is_descendant_of`, the field `parent` and the argument of `derive` that fills it, `CapRights::REVOKE`, the audit kind, and the right in the four grants
+  of `spawn.rs` (lines 388, 762, 836, 1123).
 - **The numbers stay free:** call 13, bit 9, audit kind 13. One line where each of them was says so.
 - `neg-test`: `test_cap_revoke_without_right` and the `REVOKE` case of the table at line 2437 go. One call with the number 13 comes instead, and is told `UnknownSyscall`.
 - The head of `cspace.rs` (CAP-B) and the comment above `copy` describe the tree.
-- `Op::CapRevoke` in `fjell-proptest` does what revoking a **lease** does. Name it so.
 - The snapshot of the interfaces changes. Send me the line for `### Breaking` in the changelog.
 - *Pages:* CAP-012, `api/syscalls.md`, `external-design/capability-lease.md`, `external-design/kernel.md`, and the row of `cap_revoke` in `abi/policy.md` under *To settle before the freeze*.
 
@@ -101,9 +156,17 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 
 - `crates/fjell-tools/src/package_release.rs`: `git archive --format=tar.gz --prefix=fjell-os-v{version}/`, from `HEAD`, takes the place of `tar` with its eight exclusions. The version is read from the `Cargo.toml` of that commit. The archive then also holds `tests/qemu/artifacts`, 139 small files that belong to the tag.
 - A changed tracked file is refused. A file that git does not know is not: it cannot get in.
-- The last line: *commit <hash>, tag 1.0.0*, or *commit <hash>, no tag names it*.
+- **Only a release is named like one.** The person who finds the file sees nothing but its name:
+
+| The commit that is checked out | The name | The last line |
+|---|---|---|
+| has the tag of its version | `fjell-os-v{version}.tar.gz` | commit, tag |
+| has no tag | the short hash instead of the version | commit, and *this is not a release* |
+| has only the tag of another version | none: refused, and the tag is named | |
+
+- The folder in the archive has the same name as the archive.
 - The test makes a repository of its own in a folder of its own. It must not depend on what lies in yours.
-- *Pages:* REL-008, KEY-015, step 5 of `releasing/release-checklist.md`, *The release archive* in `releasing/v0-release-cycle.md`.
+- *Pages:* REL-008, KEY-015, step 5 of `releasing/release-checklist.md` and *The release archive* in `releasing/v0-release-cycle.md`, both also for the name.
 
 ### 12. A kind has one number (D12, E-216)
 
@@ -113,8 +176,16 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 - `every_source_kind_but_endpoint_is_permission_denied` (`install.rs`, line 268) finds the kinds with `from_u8`. **It has never seen five of them.** After the repair it sees all.
 - `fjell_syscall::sys_cap_inspect` returns names: a structure with `kind`, `rights` and `badge`, and not three numbers in a row. What it does with a number that it does not know is written at the call.
 - Its callers are `neg-test` and `proxy-text`. Both use the rights only.
-- The snapshot of the interfaces changes. Send me the line for `### Breaking`, together with that of part 10.
-- *Pages:* INTERFACE-003, INTERFACE-008, the row of `CapInspect` in `api/syscalls.md`, and the row on the number of a kind in `abi/policy.md`.
+- The snapshot of the interfaces changes. Send me the line for `### Breaking`, together with that of repair 10.
+- **The kinds of an audit record have the same fault.** `AuditKindInternal` in `audit/ring.rs` goes, and the kernel uses `fjell_audit_format::AuditKind`. The number, the name and the way back from the number come from one list there. A test takes every kind through `from_u16` and `label`. Repair 7 then adds two kinds to it.
+- *Pages:* INTERFACE-003, INTERFACE-008, AUD-015, the row of `CapInspect` in `api/syscalls.md`, and the row on the number of a kind in `abi/policy.md`.
+
+### 13. `cap_delete`: wait
+
+**Do nothing about it until I tell you.** It does what `cap_drop` does, and I have asked the project owner whether it goes too (*A question that is open* in the RFC). If they say yes, it goes together with repair 10:
+
+- system call 12, which stays free; its wrapper in `fjell-syscall`; `sys_cap_delete`; both arms in `trap/syscall.rs`; `CSpace::delete`; audit kind 12, which stays free; its test in `neg-test` (line 2514); the comments that compare the two calls
+- *Pages:* `abi/policy.md`, `api/syscalls.md`, `external-design/capability-lease.md`, `external-design/kernel.md`, `external-design/audit-observability.md`
 
 ## Part 2 — checks that can pass without looking
 
@@ -171,6 +242,7 @@ A comment changes no code, but one that moves a line changes the line numbers in
 | `fjell-tools`: `dev.rs:11`, `key_crypto.rs` head | `HOST_SDK_API_REV` is a second copy of `fjell_sdk::SDK_API_REV`. The size is 114, not 113 |
 | `fjell-consistency-check`: `rfc_evidence.rs:61`, `closed_erratum_prose.rs:56` | *Five states* (six). `ROADMAP.md` is called a chronological narrative, and is a plan |
 | `fjell-service-api/src/lib.rs:1559` | `V02_RELEASE_GATE` is printed by nobody |
+| `fjell-service-api/src/lib.rs`, the module `presentation`, and `fjell-semantic-stream/src/main.rs:383` | *The stream never sends to a presentation.* It does so once, to wake it, and then it waits until the presentation takes the message (E-217) |
 
 **And your own lists about the sources**, `r2-S*.md` and `r3-S*.md`: 516 entries. I have not checked them one by one. You wrote them with the code in front of you: repair what is wrong today, and leave out what is only a matter of taste.
 
@@ -206,4 +278,4 @@ For each criterion of the RFC, what shows it. For Part 2, the output of each che
 | **Found with yours as the starting point** | Requirements that had been reworded to match the code. 328 design rules, 117 threats and the changelog of 66 versions that no page held any more. They are back: see [How This Documentation Is Kept](../../../docs/src/assurance/documentation-audit.md) |
 | **Not taken over** | Records are not corrected: they say what was believed then. Where one could mislead, its first lines say what is current |
 
-**Next:** RFC-0.57-011, if it is accepted.
+**Next:** RFC-0.57-011.

@@ -380,7 +380,7 @@ What each release was about is in the [roadmap](../ROADMAP.md#what-has-been-rele
 | 0.33-003 | [Schemas that describe the bytes](./done/RFC-0.33-003-schemas-that-describe-the-bytes.md) | 0.33.0, with errata |
 | 0.33-004 | [Checks that cover what they claim](./done/RFC-0.33-004-checks-that-cover-what-they-claim.md) | 0.33.0 |
 | 0.33-005 | [A parser with no tree](./done/RFC-0.33-005-a-parser-with-no-tree.md) | 0.33.0 |
-| 0.34-001 | [A second presentation](./done/RFC-0.34-001-a-second-presentation.md) | 0.33.0 |
+| 0.34-001 | [A second presentation](./done/RFC-0.34-001-a-second-presentation.md) | 0.33.0, with errata |
 | 0.34-002 | [What the machine tells a person](./done/RFC-0.34-002-what-the-machine-tells-a-person.md) | 0.33.0 |
 | 0.34-003 | [What the instruments cannot see](./done/RFC-0.34-003-what-the-instruments-cannot-see.md) | 0.33.0 |
 
@@ -563,9 +563,9 @@ What each release was about is in the [roadmap](../ROADMAP.md#what-has-been-rele
 
 ---
 
-## Accepted (accepted/) — 9 RFCs
+## Accepted (accepted/) — 11 RFCs
 
-They move to `done/` when 0.57.0 is released. The work of all nine is done and accepted. The audit of the documentation (2026-12-31) found eleven more defects. RFC-0.57-012, below, would repair them, and no release is made while they are open.
+They move to `done/` when 0.57.0 is released. The work of the first nine is done and accepted. The last two are to be built: the audit of the documentation (2026-12-31) found eleven places where the code breaks a rule, and RFC-0.57-012 repairs them. RFC-0.57-011 comes after it. No release is made before that.
 
 | RFC | Title | Ships in |
 |-----|-------|----------|
@@ -578,17 +578,14 @@ They move to `done/` when 0.57.0 is released. The work of all nine is done and a
 | 0.57-008 | [A message carries what was sent and nothing else](./accepted/RFC-0.57-008-a-message-carries-what-was-sent-and-nothing-else.md) | 0.57 |
 | 0.57-009 | [A demo that cannot pass is not kept](./accepted/RFC-0.57-009-a-demo-that-cannot-pass-is-not-kept.md) | 0.57 |
 | 0.57-010 | [A signature covers the file and not a weak checksum of it](./accepted/RFC-0.57-010-a-signature-covers-the-file-and-not-a-weak-checksum-of-it.md) | 0.57 |
+| 0.57-011 | [A requirement cannot be lost or reworded without being seen](./accepted/RFC-0.57-011-a-requirement-cannot-be-lost-or-reworded-unseen.md) | 0.57 |
+| 0.57-012 | [Where the code breaks one of its own rules, the code is repaired](./accepted/RFC-0.57-012-where-the-code-breaks-one-of-its-own-rules-the-code-is-repaired.md) | 0.57 |
 
 `accepted/README.md` keeps the folder in a fresh clone when this list is empty.
 
 ---
 
-## Proposed (proposed/) — 2 RFCs
-
-| RFC | Title | Ships in |
-|-----|-------|----------|
-| 0.57-011 | [A requirement cannot be lost or reworded without being seen](./proposed/RFC-0.57-011-a-requirement-cannot-be-lost-or-reworded-unseen.md) | 0.57 |
-| 0.57-012 | [Where the code breaks one of its own rules, the code is repaired](./proposed/RFC-0.57-012-where-the-code-breaks-one-of-its-own-rules-the-code-is-repaired.md) | 0.57 |
+## Proposed (proposed/) — 0 RFCs
 
 `proposed/README.md` keeps the folder in a fresh clone when this list is empty.
 

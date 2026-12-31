@@ -62,7 +62,7 @@ It is not for general-purpose servers, desktops, or programs written for POSIX.
 
 A release needs mechanical gates to pass, a review by somebody who did not prepare it, and a 50-tier test suite. When a document and the code
 turn out to differ, that is recorded in the errata register, and not corrected in silence. The register currently carries
-**9 accepted limitations and 11 open**.
+**10 accepted limitations and 11 open**.
 
 ## Licence
 

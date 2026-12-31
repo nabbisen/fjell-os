@@ -83,9 +83,9 @@ How far the system meets each [requirement](./requirements-definition.md) today.
 
 | Requirement | Today | What holds | What is missing | In the plan |
 |---|---|---|---|---|
-| [FR-SEC-001](./requirements-definition.md#fr-sec-001-least-privilege-execution) Least-Privilege Execution | **Partly met** | What each image receives is written in one place in the kernel, and the broker refuses by default | Some images hold more than they use, `devmgr` most of all (row 58). Nothing compares what a service holds with what it needs | no step yet |
+| [FR-SEC-001](./requirements-definition.md#fr-sec-001-least-privilege-execution) Least-Privilege Execution | **Partly met** | What each image receives is written in one place in the kernel, and the broker refuses by default | Nearly every program holds more than it uses, `devmgr` most of all (row 58). Nothing compares what a service holds with what it needs | no step yet |
 | [FR-SEC-002](./requirements-definition.md#fr-sec-002-explicit-delegation-of-privileges) Explicit Delegation of Privileges | **Partly met** | No capability moves without a kernel call. An installed one is bound to a lease that can be revoked, and is recorded | The record has no expiry and no condition. Grants at creation are not recorded (row 45) | step 1, in part |
-| [FR-SEC-003](./requirements-definition.md#fr-sec-003-sandboxing) Sandboxing | **Partly met** | Each service has its own address space and its own capability table | Four images can reach all eight virtio devices: `storaged`, `driver-virtio-net`, `devmgr`, and the test program. A device can reach any memory (rows 53, 58) | no step yet |
+| [FR-SEC-003](./requirements-definition.md#fr-sec-003-sandboxing) Sandboxing | **Partly met** | Each service has its own address space and its own capability table | Five programs can reach all eight virtio devices: `storaged`, `driver-virtio-net`, `devmgr`, the test program, and `init` during the start. A device can reach any memory (rows 53, 58) | no step yet |
 | [FR-SEC-004](./requirements-definition.md#fr-sec-004-fail-securely) Fail Securely | **Partly met** | A refused permission grants nothing. A store or a boot-control copy that is not understood is not overwritten | No configuration or update is validated. Most refusals leave no record (row 11) | steps 1, 3 and 4 |
 
 ### Developers

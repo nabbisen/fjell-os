@@ -1,11 +1,11 @@
 # Developer Handoff — RFC-0.57-011
 
-**Governing RFC:** [RFC-0.57-011](../../proposed/RFC-0.57-011-a-requirement-cannot-be-lost-or-reworded-unseen.md)
+**Governing RFC:** [RFC-0.57-011](../../accepted/RFC-0.57-011-a-requirement-cannot-be-lost-or-reworded-unseen.md)
 **Milestone:** 0.57
-**Status:** inherited from the governing RFC (Proposed, 0.57)
+**Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
-**Do not start before the status says *Accepted*.** It comes after RFC-0.57-012, which changes the *Today* column of many rules.
+**Start when I have accepted your work on RFC-0.57-012.** It changes the *Today* column of many rules. The project owner accepted both RFCs on 2026-12-31. The check that they asked for changed two of the five decisions here, so read the RFC again if you know the proposal.
 
 | | |
 |---|---|
@@ -34,13 +34,14 @@ These are the numbers of today, so that you can see whether your reader finds ev
 - **The text of a rule is only the cell *What must be true*.** The columns *Today* and *Held by* change with every repair, and no decision is needed for that.
 - The text of a requirement goes from its heading to the next heading of the same or a higher level. The text of a non-goal does, too.
 - **The text of a section of the direction page is what no number on the page covers.** The columns *Held today?* and *Today* change with the code, and are not part of it. What stands before the first section counts as a section, without the line *Read against the tree at*.
-- Some tables have two columns, and one word in the paragraph above them: `CFG`, `PWR`, `SNAP`, `SYNC-EXT`, `FRESH`, `PROV`, `EXPORT`, `FLEET`, and one row each of `POL-M6` and `POL-M8`. One paragraph names an exception inside its table (`SYNC-EXT-003` is *Replaced*).
 
 ## The file
 
-- **The check only reads.** A command writes the file, and it asks for the decision: without `--decision <RFC, ADR or founding>` it refuses. With it, it writes the entries whose words changed, and prints each with the old and the new digest.
+- **The check only reads.** A command writes the file. It takes the identifiers and the decision by name, and refuses without one of them: *accept AUD-013, decided in RFC-0.58-001*. It writes those entries and no others, prints each with the old and the new digest, and lists what else differs. **There is no way to accept everything.**
+- It refuses a decision that does not exist, one that does not name the identifier, and `founding`.
+- A rule that goes leaves its line behind, marked *retired*, with the decision. Its number is refused for a new rule.
 - One entry, one line. A person reviews the difference.
-- The first file: everything from the internal designs of 0.1.0 and the founding requirements is `founding`. A rule that names an RFC or an ADR in its own text rests on that one. For what is left, send me the list.
+- **The first file is written once, and by another way,** which is gone afterwards. Everything from the internal designs of 0.1.0 and the founding requirements is `founding`. A rule that names an RFC or an ADR in its own text rests on that one, also when that is older than the number. For what is left, send me the list.
 
 ## The cases that have to be caught
 
@@ -62,4 +63,4 @@ These are the numbers of today, so that you can see whether your reader finds ev
 
 For each criterion, the output that shows it. The numbers of the table above as your reader counts them, and an explanation for each difference. And the list of rows that the check refused at first, with what was wrong in each.
 
-**Next:** the release candidate of 0.57.0, if the project owner wants the release.
+**Next:** the release candidate of 0.57.0. The project owner has allowed you to prepare it. I send you the work order when I have accepted both RFCs.

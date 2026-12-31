@@ -64,8 +64,8 @@ If one of these is wrong or hostile, nothing else can protect the node:
 a break-in there is held inside one address space and one set of capabilities. The [threat model](../security/threat-model-v1.md) starts from
 such a service.
 
-**Today three services are not outside.** `storaged` and `driver-virtio-net` control devices that can read and write any memory, because nothing
-limits what a device reaches (row 53). `devmgr` can reach the same devices, and does not use them (row 58). So all three must be trusted like the kernel.
+**Today four programs are not outside.** `storaged` and `driver-virtio-net` control devices that can read and write any memory, because nothing
+limits what a device reaches (row 53). `devmgr` can reach the same devices, and does not use them (row 58). So can `neg-test`, the test program in every image (row 62). All four must be trusted like the kernel.
 
 ## How the parts work together
 

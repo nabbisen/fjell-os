@@ -99,39 +99,39 @@ Taken together, **a fault that shows itself only after the confirmation has no w
 
 ## Snapshots
 
-`snapshotd` does nothing yet (row 48), so these are **Not built**. The format and its digest exist and are tested on the host.
+`snapshotd` does nothing yet (row 48). The format of a snapshot exists as a library.
 
-| Rule | What must be true |
-|---|---|
-| SNAP-001 (SNAP-INV-001) | The digest is computed from one defined form of the snapshot, so it is the same every time |
-| SNAP-002 | A snapshot holds nothing that changes in the system image |
-| SNAP-003, SNAP-004 (SNAP-INV-002) | A snapshot names the policy, the release, the system image, the running slot and the last confirmed slot |
-| SNAP-005 (SNAP-INV-003) | A snapshot holds the last audit number and how many records were lost |
-| SNAP-007 (SNAP-INV-004, POL-M7-005) | Exporting a snapshot changes nothing |
-| SNAP-008 | A snapshot is a record of the node at one moment, and not a backup. It covers the boot, the release, the system image, the policy, the services, their capabilities, the devices, the store, the audit trail and the semantic stream (design of M7) |
-| SNAP-009 | One is made at each boot; before and after a new system is written; before and after it is confirmed; at a failed health check; at a rollback; and when somebody asks (design of M7) |
-| SNAP-010 | A snapshot holds no secret. A sealed key never leaves what holds it (RFC-v0.7-002) |
-| SYNC-EXT-001 | A snapshot for one node and one for several nodes have the same core fields |
-| SYNC-EXT-002 | Anything added for several nodes is stated to be part of the digest |
-| SYNC-EXT-003 | Milestone 7 resolves no conflicts. **Replaced** by RFC-v0.7-004, which defines how conflicts are resolved |
-| SYNC-EXT-004 | What this node has confirmed about itself is never overwritten by what another one says. The record is marked as contested, and a person decides. A record with that mark is taken from nobody (RFC-v0.7-004, RFC-v0.7.2-002) |
+| Rule | What must be true | Today | Held by, or what is missing |
+|---|---|---|---|
+| SNAP-001 (SNAP-INV-001) | The digest is computed from one defined form of the snapshot, so it is the same every time | **Not built** | The digest exists, and nothing on a node makes a snapshot. On the host: `snapshot_digest_deterministic` |
+| SNAP-002 | A snapshot holds nothing that changes in the system image | **Not built** | |
+| SNAP-003, SNAP-004 (SNAP-INV-002) | A snapshot names the policy, the release, the system image, the running slot and the last confirmed slot | **Not built** | |
+| SNAP-005 (SNAP-INV-003) | A snapshot holds the last audit number and how many records were lost | **Not built** | |
+| SNAP-007 (SNAP-INV-004, POL-M7-005) | Exporting a snapshot changes nothing | **Not built** | |
+| SNAP-008 | A snapshot is a record of the node at one moment, and not a backup. It covers the boot, the release, the system image, the policy, the services, their capabilities, the devices, the store, the audit trail and the semantic stream (design of M7) | **Not built** | |
+| SNAP-009 | One is made at each boot; before and after a new system is written; before and after it is confirmed; at a failed health check; at a rollback; and when somebody asks (design of M7) | **Not built** | |
+| SNAP-010 | A snapshot holds no secret. A sealed key never leaves what holds it (RFC-v0.7-002) | **Not built** | |
+| SYNC-EXT-001 | A snapshot for one node and one for several nodes have the same core fields | **Not built** | |
+| SYNC-EXT-002 | Anything added for several nodes is stated to be part of the digest | **Not built** | |
+| SYNC-EXT-003 | Milestone 7 resolves no conflicts | **Replaced** | By RFC-v0.7-004, which says how conflicts are resolved |
+| SYNC-EXT-004 | What this node has confirmed about itself is never overwritten by what another one says. The record is marked as contested, and a person decides. A record with that mark is taken from nobody (RFC-v0.7-004, RFC-v0.7.2-002) | **Not built** | |
 
 ## Freshness and provenance
 
-No node receives a bundle, so these are **Not built**. The freshness rules are tested on the host, in `crates/formats/fjell-recovery-format`.
+No node receives a bundle. The rules on freshness exist as a library, `crates/formats/fjell-recovery-format`.
 
-| Rule | What must be true |
-|---|---|
-| FRESH-001 (FRESH-INV-001) | A bundle that has expired never becomes the candidate |
-| FRESH-002 | A bundle that is not valid yet never becomes the candidate |
-| FRESH-004 (FRESH-INV-002) | A bundle signed under an older key epoch is refused |
-| FRESH-005 | A failed check is recorded: audit trail, measurement chain and semantic stream |
-| FRESH-006 | A freshness check does not stand in for a signature |
-| POL-M8-006 | No policy can let a stale bundle become the candidate |
-| PROV-001 | Provenance does not stand in for the signature of the release |
-| PROV-002 | When provenance is optional and fails, the candidate is not refused |
-| PROV-003 | When provenance is required and fails, the candidate is refused |
-| PROV-004 | The result is recorded: audit trail, measurement chain and semantic stream |
+| Rule | What must be true | Today | Held by, or what is missing |
+|---|---|---|---|
+| FRESH-001 (FRESH-INV-001) | A bundle that has expired never becomes the candidate | **Not built** | On the host: `expired_rejected` |
+| FRESH-002 | A bundle that is not valid yet never becomes the candidate | **Not built** | On the host: `not_yet_valid_rejected` |
+| FRESH-004 (FRESH-INV-002) | A bundle signed under an older key epoch is refused | **Not built** | On the host: `key_epoch_rollback_rejected` |
+| FRESH-005 | A failed check is recorded: audit trail, measurement chain and semantic stream | **Not built** | |
+| FRESH-006 | A freshness check does not stand in for a signature | **Not built** | |
+| POL-M8-006 | No policy can let a stale bundle become the candidate | **Not built** | |
+| PROV-001 | Provenance does not stand in for the signature of the release | **Not built** | |
+| PROV-002 | When provenance is optional and fails, the candidate is not refused | **Not built** | |
+| PROV-003 | When provenance is required and fails, the candidate is refused | **Not built** | |
+| PROV-004 | The result is recorded: audit trail, measurement chain and semantic stream | **Not built** | |
 
 ## Measurement
 
@@ -200,17 +200,17 @@ No node has a network yet, so most of these wait for step 5 of the [plan](https:
 
 ## Several nodes
 
-No step of the plan asks for a [fleet](../architecture/fleet.md) yet. They were decided between 0.7 and 0.13, and hold if there is one. There are libraries for the records and for some of the rules. No service uses them, and they [do not keep all of what they should](../requirements/designs-not-built.md#the-libraries-that-wait). So all of these are **Not built**.
+No step of the plan asks for a [fleet](../architecture/fleet.md) yet. They were decided between 0.7 and 0.13, and hold if there is one. There are libraries for the records and for some of the rules. No service uses them, and they [do not keep all of what they should](../requirements/designs-not-built.md#the-libraries-that-wait).
 
-| Rule | What must be true |
-|---|---|
-| FLEET-001 | **A node that cannot reach its coordinator gets no new authority.** It keeps what it was allowed before, takes no new key, member, policy or release, and goes on recording (RFC-v0.13-002) |
-| FLEET-002 | **When the parts meet again, no evidence is lost.** What the part that was cut off decided about authority is refused, and kept with the reason (RFC-v0.13-002) |
-| FLEET-003 | A fleet without its coordinator says so, and does not elect another one. A person names it, with the root key (RFC-v0.13-002, RFC-v0.13-005, [N9](../releasing/v1-non-goals.md)) |
-| FLEET-004 | Bringing out a release stops by itself when more nodes fail than its plan allows. A person then decides: go on, go back, or leave it so (RFC-v0.13-004) |
-| FLEET-005 | Going back is bringing out the earlier release, with the same steps, the same checks and the same records (RFC-v0.13-004) |
-| FLEET-006 | A node that does not answer in time is not asked again by itself. The result names it, and a person decides (RFC-v0.13-004) |
-| FLEET-007 | What a node reports is kept as evidence and not believed when it contradicts what the node said before: a number that goes back, an older key epoch, a step that cannot follow the last one (RFC-v0.13-005) |
-| FLEET-008 | Who belongs to the fleet, and in which role, is what its signed list says, and not what a node says of itself. A node that cannot check the list refuses. An older list never replaces a newer one (RFC-v0.7.2-003, RFC-v0.8-001) |
-| FLEET-009 | Somebody who stands at a node can do there what the fleet may ask of it, without asking the fleet. Both leave the same record (RFC-v0.8-004) |
-| FLEET-010 | A node of a fleet takes a new release only when the signed plan says that it is its turn (RFC-v0.8-003) |
+| Rule | What must be true | Today | Held by, or what is missing |
+|---|---|---|---|
+| FLEET-001 | **A node that cannot reach its coordinator gets no new authority.** It keeps what it was allowed before, takes no new key, member, policy or release, and goes on recording (RFC-v0.13-002) | **Not built** | |
+| FLEET-002 | **When the parts meet again, no evidence is lost.** What the part that was cut off decided about authority is refused, and kept with the reason (RFC-v0.13-002) | **Not built** | |
+| FLEET-003 | A fleet without its coordinator says so, and does not elect another one. A person names it, with the root key (RFC-v0.13-002, RFC-v0.13-005, [N9](../releasing/v1-non-goals.md)) | **Not built** | |
+| FLEET-004 | Bringing out a release stops by itself when more nodes fail than its plan allows. A person then decides: go on, go back, or leave it so (RFC-v0.13-004) | **Not built** | |
+| FLEET-005 | Going back is bringing out the earlier release, with the same steps, the same checks and the same records (RFC-v0.13-004) | **Not built** | |
+| FLEET-006 | A node that does not answer in time is not asked again by itself. The result names it, and a person decides (RFC-v0.13-004) | **Not built** | |
+| FLEET-007 | What a node reports is kept as evidence and not believed when it contradicts what the node said before: a number that goes back, an older key epoch, a step that cannot follow the last one (RFC-v0.13-005) | **Not built** | |
+| FLEET-008 | Who belongs to the fleet, and in which role, is what its signed list says, and not what a node says of itself. A node that cannot check the list refuses. An older list never replaces a newer one (RFC-v0.7.2-003, RFC-v0.8-001) | **Not built** | |
+| FLEET-009 | Somebody who stands at a node can do there what the fleet may ask of it, without asking the fleet. Both leave the same record (RFC-v0.8-004) | **Not built** | |
+| FLEET-010 | A node of a fleet takes a new release only when the signed plan says that it is its turn (RFC-v0.8-003) | **Not built** | |
