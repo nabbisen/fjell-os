@@ -2,7 +2,7 @@ NEG:STORE:BAD_SUPERBLOCK_MIRROR_REJECTED:PASS
 NEG:STORE:CORRUPT_RECORD_REJECTED:PASS
 NEG:STORE:VALID_PREFIX_RECOVERED:PASS
 M6: existing store kept: DEGRADED
-M6: persistent store and upgrade foundation ready
+M6: reached; the store was read and boot control was handed over to bootctl
 [STATE][Degraded] Boot status
 Store: degraded, kept as found. Slot A in use, health passed. This node does not verify the software it runs.
 bootctl: state query: slot A, health passed

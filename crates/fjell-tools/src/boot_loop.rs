@@ -31,9 +31,12 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// `init` prints this when its M6 section (device, storaged, the seven block writes of a blank disk, the
-/// upgrade foundation) has finished.
-const M6_DONE: &str = "M6: persistent store and upgrade foundation ready";
+/// `init` prints this when its M6 section has finished: the store was read (or formatted, after it was read) and `bootctl` accepted what the boot found.
+/// It is `fjell_init::boot_control::said::REACHED` (RFC-0.57-002 Amendment 8, criterion 28: it said *persistent store and upgrade foundation ready*, which no
+/// boot establishes). `fjell-init` is a dev-dependency of this tool, so the text is written here and a test holds it to the constant.
+const M6_DONE: &str = "M6: reached; the store was read and boot control was handed over to bootctl";
+/// The same section's end when `bootctl` did **not** accept what the boot found. Before Amendment 8 the one line was printed either way and `boot-loop` counted it a pass.
+const M6_NOT_HANDED_OVER: &str = "M6: the store was read; bootctl did NOT accept boot control";
 /// `init`'s own message at each of the guarded block writes; `sys_exit(1)` follows.
 const M6_ERROR: &str = "M6: block I/O error";
 /// `init` refused to format a store it could not read and halted (RFC-0.54-001 D1). A deliberate stop, which without this line would
@@ -49,7 +52,7 @@ pub const INIT_DID_NOT_EXIT: &str = "kernel: init did not exit cleanly; the boot
 pub enum Verdict {
     /// `init` finished M6.
     Pass,
-    /// `init` reported a block I/O error or refused the store, or the kernel reported the unclean exit.
+    /// `init` reported a block I/O error or refused the store, the end of M6 says `bootctl` did not accept, or the kernel reported the unclean exit.
     Fail,
     /// QEMU's output ended before either (it exited, or rejected an option).
     Eof,
@@ -62,7 +65,11 @@ pub fn classify(text: &str) -> Option<Verdict> {
     if text.contains(M6_DONE) {
         return Some(Verdict::Pass);
     }
-    if text.contains(M6_ERROR) || text.contains(M6_REFUSED) || text.contains(INIT_DID_NOT_EXIT) {
+    if text.contains(M6_ERROR)
+        || text.contains(M6_REFUSED)
+        || text.contains(M6_NOT_HANDED_OVER)
+        || text.contains(INIT_DID_NOT_EXIT)
+    {
         return Some(Verdict::Fail);
     }
     None
@@ -266,6 +273,18 @@ pub fn cmd_boot_loop(args: &[String]) -> ExitCode {
 mod tests {
     use super::*;
 
+    /// The two lines `classify` reads are the ones `init` prints (`fjell_init::boot_control::said`), not copies that can drift.
+    #[test]
+    fn the_end_of_m6_is_what_init_says() {
+        assert_eq!(M6_DONE, fjell_init::boot_control::said::REACHED);
+        assert_eq!(
+            M6_NOT_HANDED_OVER,
+            fjell_init::boot_control::said::REACHED_NOT_HANDED_OVER
+        );
+        assert_eq!(fjell_init::boot_control::reached(true), M6_DONE);
+        assert_eq!(fjell_init::boot_control::reached(false), M6_NOT_HANDED_OVER);
+    }
+
     #[test]
     fn m6_done_is_a_pass() {
         assert_eq!(classify(&format!("a\n{M6_DONE}\n")), Some(Verdict::Pass));
@@ -305,7 +324,7 @@ mod tests {
                        M6: block I/O error\nkernel: init did not exit cleanly; the boot did not complete\n";
         assert_eq!(classify(failing), Some(Verdict::Fail));
         let passing = "[task#21 svc-fault]: fault(LoadPageFault) sepc=0x400aa stval=0x0\n\
-                       M6: persistent store and upgrade foundation ready\n";
+                       M6: reached; the store was read and boot control was handed over to bootctl\n";
         assert_eq!(classify(passing), Some(Verdict::Pass));
     }
 

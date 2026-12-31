@@ -586,3 +586,24 @@ fn a_copy_not_understood_or_not_read_is_byte_for_byte_what_it_was_after_the_whol
         failures.join("\n")
     );
 }
+
+// ── The line that ends M6 (RFC-0.57-002 Amendment 8, criterion 28) ──────────────────────────────────────────────
+
+#[test]
+fn the_end_of_m6_says_that_boot_control_was_handed_over_only_when_bootctl_accepted_it() {
+    assert_eq!(reached(true), said::REACHED);
+    assert_eq!(reached(false), said::REACHED_NOT_HANDED_OVER);
+    assert!(!said::REACHED_NOT_HANDED_OVER.contains(said::REACHED));
+    assert!(!said::REACHED.contains(said::REACHED_NOT_HANDED_OVER));
+    assert!(said::REACHED_NOT_HANDED_OVER.contains("did NOT accept"));
+}
+
+#[test]
+fn the_end_of_m6_claims_no_upgrade_foundation() {
+    for line in [said::REACHED, said::REACHED_NOT_HANDED_OVER] {
+        let l = line.to_ascii_lowercase();
+        assert!(!l.contains("upgrade"), "{line}");
+        assert!(!l.contains("foundation"), "{line}");
+        assert!(!l.contains("ready"), "{line}");
+    }
+}

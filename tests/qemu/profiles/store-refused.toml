@@ -24,7 +24,7 @@ expected_markers = [
     "proxy-braille: ⠋⠁⠉⠞⠎⠒⠀⠼⠉",
 ]
 expect_absent    = [
-    "M6: persistent store and upgrade foundation ready",
+    "M6: reached; the store was read and boot control was handed over to bootctl",
     "TEST:M7",
     # Nothing says Ok: not the text presentation, and not the braille one (`ok: Boot` -- ⠕⠅⠒ then B). A refused node must never be shown as fine.
     "[STATE][Ok] Boot status",

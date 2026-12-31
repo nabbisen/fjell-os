@@ -66,6 +66,24 @@ pub mod said {
     pub const ONLY_A: &str = "M6: boot-control: only mirror A was usable; selected it";
     pub const ONLY_B: &str = "M6: boot-control: only mirror B was usable; selected it";
     pub const NOT_USABLE: &str = "M6: boot-control: NO usable mirror; nothing written";
+    /// The end of M6, when `bootctl` accepted what the boot found.
+    pub const REACHED: &str =
+        "M6: reached; the store was read and boot control was handed over to bootctl";
+    /// The end of M6, when it did not. Neither contains the other, so a tier that waits for [`REACHED`] cannot be satisfied by this one.
+    pub const REACHED_NOT_HANDED_OVER: &str =
+        "M6: the store was read; bootctl did NOT accept boot control";
+}
+
+/// The line `init` prints when the M6 section is done (RFC-0.57-007 D9; Amendment 8, criterion 28): **how far the boot got, and what `init` knows** -- the
+/// store was read (or formatted, after it was read), and `bootctl` was told what the boot found. It used to say *persistent store and upgrade
+/// foundation ready*, which said that something existed that does not. If `bootctl` did not accept, the line does not say that it did, and says what
+/// did not happen: a person and `boot-loop` can tell the two apart.
+pub fn reached(bootctl_accepted: bool) -> &'static str {
+    if bootctl_accepted {
+        said::REACHED
+    } else {
+        said::REACHED_NOT_HANDED_OVER
+    }
 }
 
 fn said_with(out: &mut dyn Write, text: &str, block: &BootControlBlock) {

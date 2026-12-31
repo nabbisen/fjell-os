@@ -1,4 +1,4 @@
 NEG:STORE:PARTIAL_TAIL_IGNORED:PASS
 NEG:STORE:VALID_PREFIX_RECOVERED:PASS
 M6: existing store kept: recovered
-M6: persistent store and upgrade foundation ready
+M6: reached; the store was read and boot control was handed over to bootctl

@@ -23,8 +23,7 @@ use fjell_init::store_boot::{self, Outcome};
 use fjell_semantic_format::*;
 use fjell_syscall::{
     sys_debug_write, sys_debug_write_byte, sys_debug_writeln, sys_exit, sys_ipc_call_words,
-    sys_ipc_call4, sys_ipc_send_words, sys_ipc_try_recv, sys_platform_info_get, sys_task_spawn,
-    sys_task_start, sys_yield,
+    sys_ipc_call4, sys_ipc_send_words, sys_ipc_try_recv, sys_task_spawn, sys_task_start, sys_yield,
 };
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -529,7 +528,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     spawn(ImageId::SERVICE_MANAGER, "M4: service-manager started");
     spawn(ImageId::SAMPLE_SERVICE, "M4: sample service started");
     spawn(ImageId::NEG_TEST, "v0.2: neg-test service started");
-    sys_debug_writeln("M4: core.target ready");
+    // (`M4: core.target ready` stood here: printed after the spawns above and before nothing was asked of them. RFC-0.57-002 Amendment 8, criterion 28.)
 
     // ── M5 ───────────────────────────────────────────────────────────────────
     spawn(ImageId::SEMANTIC_STREAM, "M5: semantic-stream started");
@@ -573,15 +572,13 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // beyond this removed wait. See `crates/fjell-kernel/src/main.rs`'s
     // init-CSpace bootstrap section.
     ctx.presentations_running.set(true);
-    sys_debug_writeln("M5: semantic policy loaded");
-    sys_debug_writeln("M5: semantic operations ready");
+    // (`M5: semantic policy loaded` and `M5: semantic operations ready` stood here, printed by `init` after it had spawned the stream and asked it
+    // nothing -- Amendment 8, criterion 28. `semantic-stream` prints its own line when it starts, and what it does is shown by what it dispatches.)
 
     // ── M6: device / virtio / storaged / bootctl / upgraded ──────────────────
     ctx.spawn(ImageId::DEVMGR, "");
-    let virtio_base = sys_platform_info_get().unwrap_or(0x1000_1000);
-    if virtio_base != 0 {
-        sys_debug_writeln("M6: virtio-mmio blk discovered");
-    }
+    // (`M6: virtio-mmio blk discovered` stood here, with `sys_platform_info_get().unwrap_or(0x1000_1000)`: non-zero by its own default, so it was printed
+    // whatever the call said. `storaged` scans for the device and says what it found. Amendment 8, criterion 28.)
 
     // RFC 019: storaged is now a real IPC service owning virtio-blk.
     ctx.spawn(ImageId::DRIVER_VIRTIO_BLK, "");
@@ -660,9 +657,10 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // sources for one fact, one of them always claiming success, is how a
     // confirm path stops being evidence.
     ctx.spawn(ImageId::POWERD, "");
-    // D9 (RFC-0.57-007): this line marks how far the boot got -- the store was read or formatted and `bootctl` was told what the boot found -- and nothing
-    // more. It does not say that an upgrade foundation exists; many tiers wait for it.
-    sys_debug_writeln("M6: persistent store and upgrade foundation ready");
+    // D9 (RFC-0.57-007), Amendment 8 criterion 28: this line marks how far the boot got -- the store was read (or formatted, after it was read) and `bootctl`
+    // was told what the boot found -- and says that and nothing more. It used to say *persistent store and upgrade foundation ready*: no upgrade foundation
+    // exists. If `bootctl` did not accept, it does not say that it did (`fjell_init::boot_control::reached`).
+    sys_debug_writeln(boot_control::reached(accepted));
 
     // ═══════════════════════════════════════════════════════════════════════
     //  M7: Verified Immutable System / Snapshot / Rollback Foundation
@@ -766,7 +764,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
                 ctx.stop(Reason::MeasurementNotRecorded);
             }
         }
-        sys_debug_writeln("M8: boot evidence imported");
+        sys_debug_writeln(fjell_init::attestation::IMAGE_SET_RECORDED);
     }
 
     // RFC-0.57-007 A2 (closes E-095): three more events were appended here -- release, rootfs and policy bundle "verified" -- each with the literal `0xAB` as

@@ -16,7 +16,7 @@ expected_markers = [
     "bootctl: deciding with the block init wrote: generation 1, slot A, tries left 2",
     "bootctl: boot-control written back: generation 2, mirror B then mirror A",
     "bootctl: boot-control written back: generation 3, mirror B then mirror A",
-    "M6: persistent store and upgrade foundation ready",
+    "M6: reached; the store was read and boot control was handed over to bootctl",
 ]
 expect_absent = [
     "selected mirror",

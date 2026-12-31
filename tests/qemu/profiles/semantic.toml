@@ -30,7 +30,10 @@ timeout_secs     = 60
 # this profile is the live one asserting a real bracketed marker, not only the
 # reader's unit tests.
 expected_markers = [
-    "M5: semantic operations ready",
+    # `M5: semantic operations ready` was `init`'s, printed after it spawned the stream and asked it nothing (Amendment 8, criterion 28). What the stream did is
+    # what it dispatched: the two actions below (one accepted, one refused) are `semantic-stream`'s own lines, printed when an action reached it.
+    "semantic-stream: dispatch text action 1 -> accepted",
+    "semantic-stream: dispatch text action 2 -> refused",
     # RFC-0.57-007 Amendment 2 A3/A4, criterion 12: the display is NOT Ok before this boot's health check has decided, and is Ok after it passed -- in that
     # order (`expect_order` below). The first version said *Ok, confirmed* at line 228 of a log whose check passed at line 353, because it asked for the
     # slot's record, not the check. Two states, one event between them, and the last event of the boot.

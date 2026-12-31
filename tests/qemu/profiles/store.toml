@@ -17,7 +17,7 @@ expected_markers = [
     "NEG:STORE:CORRUPT_RECORD_REJECTED:PASS",
     "NEG:STORE:VALID_PREFIX_RECOVERED:PASS",
     "M6: existing store kept: DEGRADED",
-    "M6: persistent store and upgrade foundation ready",
+    "M6: reached; the store was read and boot control was handed over to bootctl",
     # RFC-0.57-007 D6: what the display says of this DEGRADED store, in both presentations. The `semantic` and `semantic-braille` tiers
     # hold the words for a healthy one; these two sets differ in the status ("Degraded" / "Ok", ⠙⠑⠛⠗⠁⠙⠑⠙ / ⠕⠅) and in the store's own line, so a
     # display that said the same whatever the store was cannot satisfy both. The braille lines are hand-derived (see `semantic-braille.toml`).

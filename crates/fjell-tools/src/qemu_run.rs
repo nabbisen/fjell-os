@@ -2209,7 +2209,7 @@ mod forbidden_everywhere_tests {
 
     #[test]
     fn each_statement_is_caught_in_a_log_that_carries_it_and_a_clean_log_passes() {
-        let clean = "M6: persistent store and upgrade foundation ready\nTEST:M7:PASS\n[STATE][Ok] Boot status\n";
+        let clean = "M6: reached; the store was read and boot control was handed over to bootctl\nTEST:M7:PASS\n[STATE][Ok] Boot status\n";
         assert!(judge_forbidden_everywhere(clean).is_ok());
         for needle in FORBIDDEN_EVERYWHERE {
             let log = format!("{clean}init: {needle}\nTEST:M8:PASS\n");

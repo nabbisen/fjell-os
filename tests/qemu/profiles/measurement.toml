@@ -32,7 +32,7 @@
 name                    = "measurement"
 timeout_secs            = 60
 expected_markers = [
-  "M8: boot evidence imported",
+  "M8: image-set measurement recorded",
   "M8: measurement chain ready",
   "measuredd: event seq=1 kind=1 source=1 subject=1",
   "attestd: record verified_flags=0",

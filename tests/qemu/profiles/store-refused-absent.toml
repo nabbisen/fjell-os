@@ -4,7 +4,7 @@
 # `proxy-text` NOT STARTED (the virtio balloon switch `semantic-absent` uses, which only ever makes `init` skip that one presentation). `init` still
 # publishes the refusal -- `proxy-braille` is running and shows it -- and the halt is exactly what it is without any presentation:
 #   * the refusal line and the NEG marker are printed;
-#   * nothing says the store was formatted, and neither does the boot reach `M6: persistent store and upgrade foundation ready` or `TEST:M7`;
+#   * nothing says the store was formatted, and neither does the boot reach `M6: reached; the store was read and boot control was handed over to bootctl` or `TEST:M7`;
 #   * the text presentation shows nothing at all (absent), and the braille one shows `failed: Boot status` and the refusal sentence.
 # What this does NOT cover: a presentation that is present and has died (that is `semantic-crash`, over a booting node), and no presentation at all.
 # The publish is one call that returns whether or not anything is listening and whose answer is not read, so those are the same path (A1).
@@ -21,7 +21,7 @@ expected_markers = [
     "proxy-braille: ⠠⠎⠞⠕⠗⠑⠒⠀⠥⠝⠗⠑⠁⠙⠁⠃⠇⠑⠂⠀⠝⠕⠞⠀⠋⠕⠗⠍⠁⠞⠞⠑⠙⠂⠀⠃⠕⠕⠞",
 ]
 expect_absent    = [
-    "M6: persistent store and upgrade foundation ready",
+    "M6: reached; the store was read and boot control was handed over to bootctl",
     "TEST:M7",
     "[STATE]",
     "proxy-braille: ⠕⠅⠒⠀⠠⠃⠕⠕⠞",

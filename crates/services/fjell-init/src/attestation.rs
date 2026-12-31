@@ -17,6 +17,9 @@ pub const CONSOLE_NOT_CHECKED: &str =
 /// Printed in place of the M8 marker when the attestation record was not made and checked.
 pub const M8_NOT_REACHED: &str = "M8: not reached: the attestation record was not made and checked";
 
+/// After the image-set measurement was appended to the chain (the chain is read back at the next line of `init`).
+pub const IMAGE_SET_RECORDED: &str = "M8: image-set measurement recorded";
+
 /// The display's summary for the same fact. A `TextToken` holds [`MAX_TEXT_BYTES`] bytes and cuts what is longer, silently.
 pub const DISPLAY_SUMMARY: &str =
     "Record checked with a public development key: undamaged; this does not show who made it";

@@ -3,4 +3,4 @@ M6: boot-control: only mirror A was usable; selected it (generation 9)
 bootctl: deciding with the block init read from mirror A: generation 9, slot A, tries left 1
 bootctl: boot-control written back: generation 10, mirror B then mirror A
 bootctl: boot-control written back: generation 11, mirror B then mirror A
-M6: persistent store and upgrade foundation ready
+M6: reached; the store was read and boot control was handed over to bootctl

@@ -1,4 +1,5 @@
-M5: semantic operations ready
+semantic-stream: dispatch text action 1 -> accepted
+semantic-stream: dispatch text action 2 -> refused
 [STATE][Unknown] Boot status
 Store: new, just formatted. Slot A in use, health not decided yet. This node does not verify the software it runs.
 bootctl: state query: slot A, health not decided yet

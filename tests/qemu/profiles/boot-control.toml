@@ -45,7 +45,7 @@ expect_observed = [
     "bootctl: deciding with the block init wrote => bootctl: deciding with the block init read from mirror A => sched: started",
 ]
 per_boot_markers = [
-    "M6: persistent store and upgrade foundation ready",
+    "M6: reached; the store was read and boot control was handed over to bootctl",
 ]
 extra_args    = []
 release_gated = true

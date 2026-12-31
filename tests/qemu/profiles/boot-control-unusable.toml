@@ -18,7 +18,7 @@ expected_markers = [
     "bootctl: no boot-control block (init found no usable mirror); health report refused",
     "bootctl: no boot-control block (init found no usable mirror); candidate-set probe refused",
     "NEG:UPGRADE:ACTIVE_SLOT_WRITE:NOT_APPLICABLE (bootctl holds no usable block)",
-    "M6: persistent store and upgrade foundation ready",
+    "M6: reached; the store was read and boot control was handed over to bootctl",
 ]
 expect_absent = [
     "new block written",

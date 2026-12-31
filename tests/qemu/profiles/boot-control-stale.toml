@@ -18,7 +18,7 @@ expected_markers = [
     "bootctl: deciding with the block init read from mirror B: generation 7, slot A, tries left 1",
     "bootctl: boot-control written back: generation 8, mirror A then mirror B",
     "bootctl: boot-control written back: generation 9, mirror A then mirror B",
-    "M6: persistent store and upgrade foundation ready",
+    "M6: reached; the store was read and boot control was handed over to bootctl",
 ]
 extra_args    = []
 release_gated = true

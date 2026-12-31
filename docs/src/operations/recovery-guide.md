@@ -39,7 +39,7 @@ version of the store: this build neither reads nor writes it.
 **The last line of the log is not the verdict.** Only `init` stops: services
 started before it keep running and keep printing, including lines ending
 `:PASS`. The signature is the refusal line above, **with no**
-`M6: persistent store and upgrade foundation ready` **and no** `TEST:M7` line.
+`M6: reached; the store was read and boot control was handed over to bootctl` **and no** `TEST:M7` line.
 
 **Recovery:** capture the serial log and take an image of the disk first. `cargo xtask disk explain <image>` reads that image, without booting it and without writing to it, and prints the store's verdict and the boot-control selection in the boot's own words ([Reading a node's image](./reading-a-node-image.md)). Nothing
 in Fjell repairs a store. A node returns to service only on a disk it may
