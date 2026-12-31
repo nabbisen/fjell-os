@@ -578,8 +578,12 @@ pub fn sys_audit_drain(cap: u32, buf: &mut [u8]) -> Result<(usize, usize), SysEr
 /// The kernel answers `UnknownSyscall` and appends one `unknown_syscall` audit record
 /// whose `arg0` is `nr` -- a record a test can cause at will, carrying a value of its
 /// own choosing, with no other effect. `nr` must not be a number the kernel dispatches.
-pub fn sys_probe_unknown(nr: usize) {
-    let _ = ecall0(nr);
+///
+/// **Returns what the kernel answered** (E-214): `UnknownSyscall` for a number it does not
+/// dispatch. A test of a retired number asks for it; a probe that was answered otherwise did
+/// not do what it was sent to do.
+pub fn sys_probe_unknown(nr: usize) -> SysError {
+    SysError::from_isize(ecall0(nr) as isize)
 }
 
 /// Block until the kernel audit ring is non-empty (RFC-0.41-001).
@@ -957,14 +961,6 @@ pub fn sys_cap_mint(src: CapHandle, dst_slot: u32, rights: u64) -> Result<CapHan
     );
     to_result(r0)?;
     Ok(CapHandle(r1 as u32))
-}
-
-/// `sys_cap_revoke(cap) → Ok(())` — RFC 049: requires REVOKE right.
-///
-/// Revokes the capability subtree rooted at `cap`.  Fails with
-/// `PermissionDenied` if the source cap lacks `CapRights::REVOKE`.
-pub fn sys_cap_revoke(cap: CapHandle) -> Result<(), SysError> {
-    to_result(ecall2(SyscallNumber::CapRevoke as usize, cap.0 as usize, 0, 0, 0).0).map(|_| ())
 }
 
 /// `sys_cap_install` -- RFC 056, as made true by RFC-0.45-002 and made *derivation* by RFC-0.46-002.

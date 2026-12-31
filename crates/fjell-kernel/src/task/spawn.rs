@@ -385,12 +385,10 @@ fn spawn_with_lease(
                             | CapRights::CALL
                             | CapRights::COPY
                             | CapRights::MINT
-                            | CapRights::REVOKE
                             | CapRights::INSPECT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -412,7 +410,6 @@ fn spawn_with_lease(
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -431,7 +428,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -452,7 +448,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -540,7 +535,6 @@ fn spawn_with_lease(
                                     badge: 0,
                                     scope: ObjectScope::Any,
                                     state: CapState::Active,
-                                    parent: None,
                                     lease: None,
                                 },
                             );
@@ -563,7 +557,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -582,7 +575,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -601,7 +593,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -620,7 +611,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -640,7 +630,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -671,7 +660,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -695,7 +683,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -721,7 +708,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -741,7 +727,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -759,12 +744,10 @@ fn spawn_with_lease(
                             | CapRights::CALL
                             | CapRights::COPY
                             | CapRights::MINT
-                            | CapRights::REVOKE
                             | CapRights::INSPECT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -785,7 +768,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -815,7 +797,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -833,12 +814,10 @@ fn spawn_with_lease(
                             | CapRights::CALL
                             | CapRights::COPY
                             | CapRights::MINT
-                            | CapRights::REVOKE
                             | CapRights::INSPECT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -862,7 +841,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -895,7 +873,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -917,7 +894,6 @@ fn spawn_with_lease(
                             badge: 0,
                             scope: ObjectScope::Object(restartable.0 as u32),
                             state: CapState::Active,
-                            parent: None,
                             lease: None,
                         },
                     );
@@ -931,7 +907,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -964,7 +939,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -982,7 +956,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1003,7 +976,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1016,7 +988,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1029,7 +1000,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1042,7 +1012,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1066,7 +1035,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1083,7 +1051,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1101,7 +1068,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1120,12 +1086,10 @@ fn spawn_with_lease(
                             | CapRights::CALL
                             | CapRights::COPY
                             | CapRights::MINT
-                            | CapRights::REVOKE
                             | CapRights::INSPECT,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1156,7 +1120,6 @@ fn spawn_with_lease(
                             badge: 0,
                             scope: ObjectScope::Any,
                             state: CapState::Active,
-                            parent: None,
                             lease: None,
                         },
                     );
@@ -1182,7 +1145,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1224,7 +1186,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1237,7 +1198,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1280,7 +1240,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1293,7 +1252,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1313,7 +1271,6 @@ fn spawn_with_lease(
                             badge: 0,
                             scope: ObjectScope::Any,
                             state: CapState::Active,
-                            parent: None,
                             lease: None,
                         },
                     );
@@ -1349,7 +1306,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1367,7 +1323,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1386,7 +1341,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1410,7 +1364,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1438,7 +1391,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1471,7 +1423,6 @@ fn spawn_with_lease(
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1505,7 +1456,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );
@@ -1524,7 +1474,6 @@ fn spawn_with_lease(
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );

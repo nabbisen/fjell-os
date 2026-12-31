@@ -28,7 +28,7 @@ does and what it needs, and [IPC Register Layout](../abi/ipc-register-layout.md)
 |---|---|
 | Scheduler / lifecycle | `yield`, `exit` |
 | IPC | `ipc_call`, `ipc_recv`, `ipc_reply`, `ipc_send`, `ipc_try_recv` |
-| Capability | `cap_copy`, `cap_mint`, `cap_delete`, `cap_revoke`, `cap_drop`, `cap_inspect`, `cap_bind_lease`, `cap_install` |
+| Capability | `cap_copy`, `cap_mint`, `cap_delete`, `cap_drop`, `cap_inspect`, `cap_bind_lease`, `cap_install` |
 | Lease | `lease_create`, `lease_revoke`, `lease_inspect` |
 | Task | `task_spawn`, `task_start`, `task_status`, `task_kill` |
 | Hardware | `mmio_map`, `mmio_unmap`, `dma_alloc`, `dma_revoke`, `irq_bind`, `irq_ack`, `irq_wait` |

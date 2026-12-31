@@ -39,7 +39,9 @@ impl CapRights {
     // Capability management rights
     pub const COPY: Self = CapRights(1 << 7);
     pub const MINT: Self = CapRights(1 << 8);
-    pub const REVOKE: Self = CapRights(1 << 9);
+    // Bit 9 was `REVOKE`, the right that `cap_revoke` asked for (E-214, RFC-0.57-012 D10). Removed at 0.57 with the call, and **not
+    // used again**: `Self::RETIRED_REVOKE_BIT` keeps it out of both aggregates, so a right that is ever given this bit is granted by
+    // name and by nobody's blanket.
     pub const INSPECT: Self = CapRights(1 << 10);
     /// **Reserved (RFC-0.47-001 D5/F9).** Releasing a capability you hold needs no right -- it can only reduce
     /// authority -- so nothing in the kernel requires this bit and it confers nothing. It is retained, not
@@ -124,7 +126,10 @@ impl CapRights {
     /// [`Self::LEASE_BIND`] and [`Self::CLOCK_READ`] are: a blanket grant must not confer it.
     pub const LEASE_REVOKE_ANY: Self = CapRights(1 << 32);
 
-    /// Bits 0..=25: every right below [`Self::CAP_INSTALL`]. **A mask, never a grant** (RFC-0.51-003): it is the lattice's non-meta
+    /// Bit 9, which was `REVOKE` (E-214). In no right, and in neither [`Self::ALL_NON_META`] nor [`Self::ALL_DEFINED`].
+    pub const RETIRED_REVOKE_BIT: u64 = 1 << 9;
+
+    /// Bits 0..=25 but bit 9: every right below [`Self::CAP_INSTALL`]. **A mask, never a grant** (RFC-0.51-003): it is the lattice's non-meta
     /// bound -- `install.rs`'s envelope is `installer_rights & ALL_NON_META` -- and **no capability is granted it**. Until 0.51
     /// nineteen grants were ("use for ordinary service grants"), which conferred 26 rights on holders for which most were meaningless
     /// on their kind and seven (`READ`, `WRITE`, `EXECUTE`, `DROP`, `DMA_USE`, `BOOT_READ`, `REPLY`) were checked by nothing; every grant now
@@ -145,7 +150,7 @@ impl CapRights {
     /// description of it was wrong. It matters now because RFC-0.45-002 made this mask the
     /// enforcement bound of the `sys_cap_install` envelope (`fjell_cap::install::check_install`),
     /// so this sentence is one a reader of that path relies on.*
-    pub const ALL_NON_META: Self = CapRights((1 << 26) - 1);
+    pub const ALL_NON_META: Self = CapRights(((1 << 26) - 1) & !Self::RETIRED_REVOKE_BIT);
     /// Backward-compatible alias for `ALL_NON_META`.
     #[deprecated(since = "0.7.1", note = "use ALL_NON_META or ALL_DEFINED explicitly")]
     pub const ALL: Self = Self::ALL_NON_META;
@@ -154,7 +159,7 @@ impl CapRights {
     /// (bit 30, RFC-0.42-001) **and `CLOCK_READ`** (bit 31, RFC-0.42-002): those
     /// rights are granted by name only, so a blanket grant never carries them.
     /// Use only for cap-broker and trust-provider admin paths.
-    pub const ALL_DEFINED: Self = CapRights((1 << 30) - 1);
+    pub const ALL_DEFINED: Self = CapRights(((1 << 30) - 1) & !Self::RETIRED_REVOKE_BIT);
     /// No rights.
     pub const NONE: Self = CapRights(0);
 
@@ -647,5 +652,23 @@ mod e216_one_number_per_kind_tests {
         for n in 22u8..=255 {
             assert_eq!(CapKind::from_u8(n), None, "{n}");
         }
+    }
+}
+
+/// E-214: the right `REVOKE` is gone, and its bit is in no aggregate.
+#[cfg(test)]
+mod e214_retired_right_tests {
+    use super::CapRights;
+
+    #[test]
+    fn the_retired_bit_is_in_no_aggregate() {
+        assert_eq!(CapRights::RETIRED_REVOKE_BIT, 1 << 9);
+        assert_eq!(CapRights::ALL_NON_META.0 & CapRights::RETIRED_REVOKE_BIT, 0);
+        assert_eq!(CapRights::ALL_DEFINED.0 & CapRights::RETIRED_REVOKE_BIT, 0);
+        // the neighbours are untouched
+        assert_eq!(CapRights::MINT.0, 1 << 8);
+        assert_eq!(CapRights::INSPECT.0, 1 << 10);
+        assert!(CapRights::ALL_NON_META.contains(CapRights::MINT));
+        assert!(CapRights::ALL_NON_META.contains(CapRights::INSPECT));
     }
 }

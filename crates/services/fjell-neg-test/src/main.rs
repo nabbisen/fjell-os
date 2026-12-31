@@ -31,7 +31,7 @@ use fjell_cap::CapHandle;
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{
     ipc_sender_tid, sys_cap_bind_lease, sys_cap_copy, sys_cap_delete,
-    sys_cap_drop as _sys_cap_drop, sys_cap_inspect, sys_cap_install, sys_cap_mint, sys_cap_revoke,
+    sys_cap_drop as _sys_cap_drop, sys_cap_inspect, sys_cap_install, sys_cap_mint,
     sys_debug_write, sys_debug_writeln, sys_dma_alloc, sys_dma_revoke, sys_exit, sys_ipc_call,
     sys_ipc_call_words, sys_ipc_recv, sys_ipc_recv_msg, sys_ipc_send, sys_ipc_try_recv,
     sys_lease_create, sys_lease_inspect, sys_lease_revoke, sys_mmio_map, sys_mmio_unmap,
@@ -1609,7 +1609,10 @@ const PROBE_BASE: usize = 0x4155_0000;
 
 /// Issue the probe `nr` and print which one it was.
 fn audit_probe(nr: usize) {
-    fjell_syscall::sys_probe_unknown(nr);
+    // A probe that the kernel did not answer `UnknownSyscall` caused no record: the trail the tests read would be short by one.
+    if fjell_syscall::sys_probe_unknown(nr) != fjell_abi::error::SysError::UnknownSyscall {
+        setup_failed("audit_probe: the kernel dispatched a number that was meant to be unknown");
+    }
 }
 
 /// Let the rest of the system finish starting, and `auditd` print everything it queued.
@@ -2305,7 +2308,7 @@ fn test_svc_fault_detected() {
 
 // ── RFC 049: capability management rights tests ───────────────────────────────
 
-/// Setup helper: mint a cap with operational rights only (no COPY/MINT/REVOKE/INSPECT).
+/// Setup helper: mint a cap with operational rights only (no COPY/MINT/INSPECT).
 /// Returns Ok(()) if the narrow cap was installed into SLOT_NARROW_CAP.
 fn install_narrow_cap() -> Option<fjell_cap::CapHandle> {
     // This cap's rights are SEND | RECV (the local `ep_rw` below) -- no management bits. NOT the
@@ -2354,19 +2357,20 @@ fn test_cap_mint_without_right() {
     let _ = _sys_cap_drop(h);
 }
 
-/// RFC 049: REVOKE right is required for sys_cap_revoke.
-fn test_cap_revoke_without_right() {
-    let Some(h) = install_narrow_cap() else {
-        return;
-    };
-    // Attempt to revoke through the narrow cap — it has no REVOKE right.
-    let result = sys_cap_revoke(h);
+/// E-214 (RFC-0.57-012 D10): system call **13** was `cap_revoke`. It is removed, and its number
+/// is not given to another function, so a program built for the old interface is told
+/// `UnknownSyscall`. This makes that call and reads the kernel's answer.
+fn test_cap_revoke_number_is_retired() {
+    /// The number `cap_revoke` had.
+    const RETIRED_CAP_REVOKE: usize = 13;
     check_err(
-        result,
-        fjell_abi::error::SysError::PermissionDenied,
-        M::CAP_REVOKE_WITHOUT_RIGHT,
+        match fjell_syscall::sys_probe_unknown(RETIRED_CAP_REVOKE) {
+            fjell_abi::error::SysError::Ok => Ok(()),
+            e => Err(e),
+        },
+        fjell_abi::error::SysError::UnknownSyscall,
+        M::CAP_REVOKE_NUMBER_RETIRED,
     );
-    let _ = _sys_cap_drop(h);
 }
 
 /// RFC 049: INSPECT right is required for sys_cap_inspect.
@@ -2408,8 +2412,8 @@ fn revoked_cap_with(rights: fjell_cap::CapRights, what: &str) -> Option<CapHandl
 ///
 /// A capability that lacks the right the syscall needs *and* carries a revoked lease must be refused with
 /// `PermissionDenied` -- never `LeaseRevoked`, which would tell a caller with no authority the state of an
-/// object it has no authority over. Before RFC-0.47-001 four syscalls (`cap_copy`, `_mint`, `_revoke`,
-/// `_inspect`) checked the lease first and answered `LeaseRevoked`: one input, two answers, by path.
+/// object it has no authority over. Before RFC-0.47-001 four syscalls (`cap_copy`, `_mint`, `cap_revoke`,
+/// `_inspect`; `cap_revoke` is gone, E-214) checked the lease first and answered `LeaseRevoked`: one input, two answers, by path.
 ///
 /// Each case mints a capability with **every ordinary right except the one under test**, so the missing
 /// right is the only defect besides the lease. `ipc_recv` (which blocks if wrongly accepted) is covered by
@@ -2424,7 +2428,7 @@ fn test_right_is_checked_before_the_lease() {
         }
     }
     type Op = fn(CapHandle) -> Result<(), SysError>;
-    let cases: [(R, Op, &str); 7] = [
+    let cases: [(R, Op, &str); 6] = [
         (
             R::COPY,
             |h| sys_cap_copy(h, SLOT_RIGHTS_DST).map(|_| ()),
@@ -2434,11 +2438,6 @@ fn test_right_is_checked_before_the_lease() {
             R::MINT,
             |h| sys_cap_mint(h, SLOT_RIGHTS_DST, R::SEND.0).map(|_| ()),
             M::CAP_RIGHT_BEFORE_LEASE_MINT,
-        ),
-        (
-            R::REVOKE,
-            |h| sys_cap_revoke(h),
-            M::CAP_RIGHT_BEFORE_LEASE_REVOKE,
         ),
         (
             R::INSPECT,
@@ -2714,7 +2713,7 @@ pub extern "C" fn service_main() -> ! {
     // ── RFC 049: capability management rights ─────────────────────────────────
     test_cap_copy_without_right();
     test_cap_mint_without_right();
-    test_cap_revoke_without_right();
+    test_cap_revoke_number_is_retired();
     test_cap_inspect_without_right();
 
     // ── MMIO boundary (RFC 035) ───────────────────────────────────────────────

@@ -102,7 +102,6 @@ mod tests {
                 badge: 0,
                 scope,
                 state: CapState::Active,
-                parent: None,
                 lease: bound.then_some(LeaseBinding {
                     lease_id: LeaseId::new(0, 1),
                     epoch_at_issue: LeaseEpoch(1),

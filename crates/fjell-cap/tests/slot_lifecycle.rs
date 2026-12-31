@@ -26,7 +26,6 @@ fn grant_one(cs: &mut CSpace, slot: usize) {
             badge: 0,
             scope: ObjectScope::Any,
             state: CapState::Active,
-            parent: None,
             lease: None,
         },
     );

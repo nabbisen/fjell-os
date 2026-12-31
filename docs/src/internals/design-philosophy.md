@@ -27,7 +27,7 @@ audited (row 45).
 ## No ambient authority
 
 Root does not exist. Privilege escalation through a SUID binary, a kernel module, or an LD_PRELOAD is structurally impossible: there is no
-privilege level to escalate to. Authority flows only downward through the capability derivation tree.
+privilege level to escalate to. Authority flows only downward: a capability is copied or narrowed, never widened.
 
 *Today:* it holds. A task can pass on no more than it has ([rules CAP-005 and CAP-006](../design-rules/authority.md#capabilities)).
 

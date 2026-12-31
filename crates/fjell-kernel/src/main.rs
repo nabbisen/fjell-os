@@ -1402,7 +1402,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1420,7 +1419,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1437,7 +1435,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1459,7 +1456,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1484,7 +1480,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1500,7 +1495,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1514,7 +1508,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1528,7 +1521,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1560,7 +1552,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1583,7 +1574,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1598,7 +1588,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1616,7 +1605,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1635,7 +1623,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1652,7 +1639,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1673,7 +1659,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                     badge: 0,
                     scope: ObjectScope::Any,
                     state: CapState::Active,
-                    parent: None,
                     lease: None,
                 },
             );
@@ -1690,7 +1675,6 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
-                        parent: None,
                         lease: None,
                     },
                 );

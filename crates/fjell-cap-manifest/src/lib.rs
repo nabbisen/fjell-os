@@ -385,7 +385,6 @@ fn known_right(name: &str) -> bool {
             | "REPLY"
             | "COPY"
             | "MINT"
-            | "REVOKE"
             | "INSPECT"
             | "DROP"
             | "TASK_CREATE"
@@ -513,6 +512,15 @@ intents     = [0x0101, 0x0102]
         m.rights.push("GROOT".to_string());
         let e = lint_manifest(&m, 1).unwrap_err();
         assert!(matches!(e, ManifestError::UnknownRight(_)));
+    }
+
+    /// E-214: the right `REVOKE` is gone (bit 9 is retired), so a manifest that asks for it is refused.
+    #[test]
+    fn lint_rejects_the_right_revoke() {
+        let mut m = parse_manifest(ok_input()).unwrap();
+        m.rights.push("REVOKE".to_string());
+        let e = lint_manifest(&m, 1).unwrap_err();
+        assert!(matches!(&e, ManifestError::UnknownRight(r) if r == "REVOKE"), "{e:?}");
     }
 
     #[test]

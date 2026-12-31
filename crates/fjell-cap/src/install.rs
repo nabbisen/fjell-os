@@ -494,7 +494,6 @@ mod tests {
             badge: 0,
             scope: crate::rights::ObjectScope::Any,
             state: crate::rights::CapState::Active,
-            parent: None,
             lease: None,
         };
         assert_eq!(cs.install_any(attempt), Err(SysError::NoMemory));

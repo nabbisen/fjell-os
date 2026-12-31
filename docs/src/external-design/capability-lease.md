@@ -56,9 +56,10 @@ lease that the broker owns. The kernel records every installation and every refu
 | Act | Effect |
 |---|---|
 | `cap_drop`, `cap_delete` | The holder gives the capability up |
-| `cap_revoke` | **Do not use it** (E-214). It is meant to remove what the holder derived from this capability with `cap_mint`, in its own table. A part of that can stay usable, and a copy always stays. Drop each one, or revoke the lease if it is yours |
 | `lease_revoke` | Every capability bound to the lease stops working, in every task. Only the owner of the lease can do it. One right, `LEASE_REVOKE_ANY`, goes round that, and only a test service holds it |
 | A task ends | The kernel revokes its boot lease. **If the owner ends first, the lease stays**, so `init` can exit without taking authority from the services it started |
+
+**There is no third way.** A capability does not know what it was derived from, and no call ends what was derived from it. A holder gives up each capability that it made with `cap_drop`: it chose the slots itself, and knows them. The owner of a lease ends everything that hangs on it at once, whatever was copied or narrowed from it. *Where a capability came from* is in the audit trail: each copy and each narrowing is recorded with its source and its target. (A call named `cap_revoke` did the first of these badly until 0.57, and was removed: **E-214**. Its number, 13, is not used again.)
 
 `cap_bind_lease` binds a capability to a lease once, and never again, not even to the same lease. The caller must own the lease, and must hold
 `LEASE_CREATE` and `LEASE_BIND`.

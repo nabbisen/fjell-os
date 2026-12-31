@@ -23,7 +23,6 @@ pub fn handle_syscall(tf: &mut TrapFrame) {
         Some(SyscallNumber::CapCopy) |
         Some(SyscallNumber::CapMint) |
         Some(SyscallNumber::CapDelete) |
-        Some(SyscallNumber::CapRevoke) |
         Some(SyscallNumber::CapInspect) |
         Some(SyscallNumber::CapDrop)    |
         Some(SyscallNumber::CapBindLease) |
@@ -128,7 +127,7 @@ pub(crate) fn require_cap_on_ct(
 }
 
 /// [`require_cap_on_ct`] for an operation that acts on a capability **whatever kind it is**
-/// (`cap_copy`, `cap_mint`, `cap_revoke`, `cap_inspect`): step 4 is skipped, nothing else.
+/// (`cap_copy`, `cap_mint`, `cap_inspect`): step 4 is skipped, nothing else.
 pub(crate) fn require_cap_any_kind_on_ct(
     ct: &crate::cap::table::CapTable,
     tidx: usize,
@@ -421,7 +420,6 @@ fn dispatch_m3(tf: &mut TrapFrame, nr: usize) {
         Some(SyscallNumber::CapCopy) => sys_cap_copy(tf, tidx, ct),
         Some(SyscallNumber::CapMint) => sys_cap_mint(tf, tidx, ct),
         Some(SyscallNumber::CapDelete) => sys_cap_delete(tf, tidx, ct),
-        Some(SyscallNumber::CapRevoke) => sys_cap_revoke(tf, tidx, ct),
         Some(SyscallNumber::CapInspect) => sys_cap_inspect(tf, tidx, ct),
         Some(SyscallNumber::CapDrop) => sys_cap_drop(tf, tidx, ct),
         Some(SyscallNumber::CapBindLease) => sys_cap_bind_lease(tf, tidx, ct),

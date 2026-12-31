@@ -30,7 +30,6 @@ The program continues at the instruction after the `ecall`. The numbers are defi
 | 10 | `CapCopy` | `sys_cap_copy` | Copies a capability into another slot of the caller | `COPY` on that capability |
 | 11 | `CapMint` | `sys_cap_mint` | Makes one with fewer rights from it | `MINT` on that capability |
 | 12 | `CapDelete` | `sys_cap_delete` | The same as `CapDrop` | To hold it |
-| 13 | `CapRevoke` | `sys_cap_revoke` | **Do not use it** (E-214). It is meant to remove what the caller derived from it with `cap_mint`, and leaves a part of that usable. Drop each one with `sys_cap_drop`. Whoever owns the lease ends all of it with `sys_lease_revoke` | `REVOKE` on that capability |
 | 14 | `CapInspect` | `sys_cap_inspect` | Returns its kind, its rights and its badge, by name (`sys_cap_inspect` gives a `CapInfo`). The number that the kernel answers for a kind is the one that `CapKind::from_u8` reads back. A number that no kind has is `NotSupported`, and is never taken for a kind | `INSPECT` on that capability |
 | 15 | `CapDrop` | `sys_cap_drop` | Empties the slot. Works for a capability whose lease is revoked, too | To hold it |
 | 16 | `CapBindLease` | `sys_cap_bind_lease` | Binds a capability to a lease of the caller, once and for ever | `LeaseAdmin` with `LEASE_CREATE` and `LEASE_BIND` |
@@ -63,7 +62,7 @@ The program continues at the instruction after the `ecall`. The numbers are defi
 **`DebugWrite` and `PlatformInfoGet` reach something outside the caller and need no capability.** That is a gap and not the design (row 54 of
 [Known Limitations](../releasing/v1-limitations.md)).
 
-Every call that is declared is answered, or it is retired (RFC-0.49-002). The numbers 111 (`DmaShare`) and 120 (`Reboot`) are retired and are never used again.
+Every call that is declared is answered, or it is retired (RFC-0.49-002). The numbers 13 (`CapRevoke`, E-214), 111 (`DmaShare`) and 120 (`Reboot`) are retired and are never used again. A call with one of them is `UnknownSyscall`.
 
 ## The errors
 

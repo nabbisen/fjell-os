@@ -28,9 +28,12 @@ pub struct LeaseBinding {
 
 /// A single capability stored in a `CapSlot` (RFC 031 §2.4).
 ///
-/// # Derivation tree
-/// Each capability records the slot index of its parent.  The kernel's
-/// `cap_revoke` walks all slots for matching `parent` values.
+/// # No derivation tree
+/// A capability does not record what it was derived from. It did, until 0.57 (E-214): a
+/// `parent` slot index, which `cap_revoke` walked, and which the broker's grants never had
+/// and `cap_copy` cleared. Authority ends when its holder drops it (`cap_drop`) and when the
+/// lease it hangs on is revoked (`lease_revoke`). *Where a capability came from* is in the
+/// audit trail, which records each copy and each narrowing with its source and its target.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Capability {
     pub kind: CapKind,
@@ -42,8 +45,6 @@ pub struct Capability {
     pub badge: u64,
     /// Object scope that limits the target of operations (RFC 031 §2.3).
     pub scope: ObjectScope,
-    /// Slot index of the parent capability (for derivation tree), if any.
-    pub parent: Option<u16>,
     /// Optional lease binding (RFC 006 / RFC 033).
     /// `None` for bootstrap capabilities.
     pub lease: Option<LeaseBinding>,
@@ -64,8 +65,8 @@ impl Capability {
     /// Derive a new capability from `self` with attenuated rights and optional badge.
     ///
     /// Enforces invariant CAP-A: `new_rights ⊆ self.rights`.
-    /// Enforces scope narrowing: child scope must be `Any` (inherits parent scope)
-    /// or equal to the parent scope — widening is rejected.
+    /// Enforces scope narrowing: child scope must be `Any` (inherits the source's scope)
+    /// or equal to it — widening is rejected.
     ///
     /// Returns `Err(())` on rights amplification.
     pub fn derive(
@@ -73,15 +74,14 @@ impl Capability {
         new_rights: CapRights,
         new_badge: u64,
         new_scope: ObjectScope,
-        self_slot: u16,
     ) -> Result<Capability, ()> {
         if !new_rights.is_subset_of(self.rights) {
             return Err(());
         }
-        // Scope narrowing: child may be `Any` (inherits) or equal to parent;
-        // it may not be *broader* than the parent.
+        // Scope narrowing: child may be `Any` (inherits) or equal to its source's;
+        // it may not be *broader* than that.
         let effective_scope = match new_scope {
-            ObjectScope::Any => self.scope, // inherit parent scope
+            ObjectScope::Any => self.scope, // inherit the source's scope
             s if s == self.scope => s,      // same scope is fine
             _ => return Err(()),            // would widen: reject
         };
@@ -92,7 +92,6 @@ impl Capability {
             rights: new_rights,
             badge: new_badge,
             scope: effective_scope,
-            parent: Some(self_slot),
             lease: self.lease, // derived cap inherits the lease binding
         })
     }
@@ -162,7 +161,7 @@ impl CapSlot {
         Ok(CapHandle::new(slot_idx, self.generation))
     }
 
-    /// Clear the slot, bumping the generation.  Used by `cap_delete` / `cap_revoke`.
+    /// Clear the slot, bumping the generation.  Used by `cap_delete` and `cap_drop`.
     ///
     /// Transitions: Active → Empty, generation++.
     pub fn clear(&mut self) {

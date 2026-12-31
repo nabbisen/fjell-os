@@ -1187,8 +1187,6 @@ pub mod negative_markers {
     pub const CAP_RIGHT_BEFORE_LEASE_COPY: &str = "NEG:CAP:RIGHT_BEFORE_LEASE:COPY:PASS";
     /// The same, for `cap_mint`.
     pub const CAP_RIGHT_BEFORE_LEASE_MINT: &str = "NEG:CAP:RIGHT_BEFORE_LEASE:MINT:PASS";
-    /// The same, for `cap_revoke`.
-    pub const CAP_RIGHT_BEFORE_LEASE_REVOKE: &str = "NEG:CAP:RIGHT_BEFORE_LEASE:REVOKE:PASS";
     /// The same, for `cap_inspect`.
     pub const CAP_RIGHT_BEFORE_LEASE_INSPECT: &str = "NEG:CAP:RIGHT_BEFORE_LEASE:INSPECT:PASS";
     /// The same, for `ipc_send`.
@@ -1216,7 +1214,9 @@ pub mod negative_markers {
     // ── RFC 049: capability management rights ─────────────────────────────────
     pub const CAP_COPY_WITHOUT_RIGHT: &str = "NEG:CAP:COPY_WITHOUT_RIGHT_REJECTED:PASS";
     pub const CAP_MINT_WITHOUT_RIGHT: &str = "NEG:CAP:MINT_WITHOUT_RIGHT_REJECTED:PASS";
-    pub const CAP_REVOKE_WITHOUT_RIGHT: &str = "NEG:CAP:REVOKE_WITHOUT_RIGHT_REJECTED:PASS";
+    /// E-214: system call 13 was `cap_revoke`, removed at 0.57 and never given another function. A call
+    /// with that number is `UnknownSyscall`.
+    pub const CAP_REVOKE_NUMBER_RETIRED: &str = "NEG:CAP:REVOKE_NUMBER_RETIRED:PASS";
     pub const CAP_INSPECT_WITHOUT_RIGHT: &str = "NEG:CAP:INSPECT_WITHOUT_RIGHT_REJECTED:PASS";
 
     // ── RFC-0.38-002: binding a lease needs the authority it claims (E-088) ───

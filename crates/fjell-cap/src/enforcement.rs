@@ -9,7 +9,7 @@
 //! * [`require_cap`] -- a handle, and the **kind** the operation is about. Kind is mandatory, so a caller of a
 //!   kind-bound operation cannot forget it.
 //! * [`require_cap_any_kind`] -- a handle, for the operations that act on a capability *as a slot-object*
-//!   whatever it names (`cap_copy`, `cap_mint`, `cap_revoke`, `cap_inspect`). Being a separate name, a
+//!   whatever it names (`cap_copy`, `cap_mint`, `cap_inspect`). Being a separate name, a
 //!   kind-agnostic call is greppable at the call site. It is not a sentinel `CapKind::Any` inside one entry:
 //!   "no kind requirement" is the absence of a requirement, exactly as `required_scope: Option<_>` says for
 //!   scope.
@@ -135,7 +135,7 @@ pub fn require_cap<'cs>(
 }
 
 /// [`require_cap`] for an operation that acts on a capability **whatever kind it is** (`cap_copy`, `cap_mint`,
-/// `cap_revoke`, `cap_inspect`): the same steps, minus step 4. Everything else -- the order, the errors --
+/// `cap_inspect`): the same steps, minus step 4. Everything else -- the order, the errors --
 /// is the one implementation's, so the two entries agree on every input that has the same kind.
 pub fn require_cap_any_kind<'cs>(
     cspace: &'cs CSpace,
@@ -462,7 +462,6 @@ mod tests {
             rights: CapRights::SEND,
             badge: 0,
             scope: ObjectScope::Any,
-            parent: None,
             lease: Some(LeaseBinding {
                 lease_id: LeaseId::new(0, 1),
                 epoch_at_issue: LeaseEpoch(1),
@@ -566,7 +565,6 @@ mod tests {
             rights,
             badge: 0,
             scope: ObjectScope::Any,
-            parent: None,
             lease: bound.then_some(LeaseBinding {
                 lease_id: LeaseId::new(0, 1),
                 epoch_at_issue: LeaseEpoch(1),
@@ -719,7 +717,6 @@ mod tests {
                 rights: *rights,
                 badge: 0,
                 scope: ObjectScope::Any,
-                parent: None,
                 lease: bound.then_some(LeaseBinding {
                     lease_id: LeaseId::new(i as u16, 1),
                     epoch_at_issue: LeaseEpoch(1),

@@ -26,8 +26,10 @@ pub enum SyscallNumber {
     CapMint = 11,
     /// Delete a capability slot (slot becomes empty; object may survive).
     CapDelete = 12,
-    /// Delete all descendants of a capability, keeping the target.
-    CapRevoke = 13,
+    // 13 was `CapRevoke`, which said that it took back what a capability had been derived into, and left a part of it usable
+    // (E-214, RFC-0.57-012 D10). Removed at 0.57 with the right `REVOKE` and the link from a capability to its source. **The number
+    // is not used again**: a program built for the old ABI is told `UnknownSyscall`, and never gets another function. Authority ends
+    // when its holder drops it (`CapDrop`), and when its lease is revoked (`LeaseRevoke`).
     /// Inspect a capability slot (debug / introspection).
     CapInspect = 14,
     /// Explicitly drop a capability slot, freeing it for reuse (RFC 032 / v0.2).
@@ -127,7 +129,6 @@ impl SyscallNumber {
             10 => Some(Self::CapCopy),
             11 => Some(Self::CapMint),
             12 => Some(Self::CapDelete),
-            13 => Some(Self::CapRevoke),
             14 => Some(Self::CapInspect),
             15 => Some(Self::CapDrop),
             16 => Some(Self::CapBindLease),
@@ -240,6 +241,16 @@ mod rfc_0_42_002_tests {
     #[test]
     fn the_retired_number_stays_retired() {
         assert_eq!(SyscallNumber::from_usize(120), None);
+    }
+
+    /// `13` was `CapRevoke` (E-214, RFC-0.57-012 D10): removed, and its number is not used again, so a program built for the
+    /// old ABI is told `UnknownSyscall` and never gets another function.
+    #[test]
+    fn cap_revoke_13_stays_retired() {
+        assert_eq!(SyscallNumber::from_usize(13), None);
+        // The numbers either side are untouched.
+        assert_eq!(SyscallNumber::CapDelete as usize, 12);
+        assert_eq!(SyscallNumber::CapInspect as usize, 14);
     }
 
     /// `111` was `DmaShare` (RFC-0.49-002 D6): declared, never dispatched, mis-specified; reviving it would make old and new

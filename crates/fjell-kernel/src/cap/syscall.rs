@@ -107,29 +107,6 @@ pub fn sys_cap_delete(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
     AUDIT.lock_free_append(AuditKind::CapDelete, h.0 as usize, 0, 0);
 }
 
-pub fn sys_cap_revoke(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
-    let h = CapHandle(tf.gpr[10] as u32);
-    // RFC 049 / RFC-0.47-001: REVOKE, through the one funnel.
-    if let Err(e) =
-        crate::trap::syscall::require_cap_any_kind_on_ct(&*ct, tidx, h, CapRights::REVOKE)
-    {
-        err(tf, e);
-        return;
-    }
-    let cs = match ct.cspace_mut(tidx) {
-        Some(c) => c,
-        None => {
-            err(tf, SysError::InternalError);
-            return;
-        }
-    };
-    match cs.revoke(h) {
-        Ok(()) => ok(tf),
-        Err(e) => err(tf, e),
-    }
-    AUDIT.lock_free_append(AuditKind::CapRevoke, h.0 as usize, 0, 0);
-}
-
 pub fn sys_cap_inspect(tf: &mut TrapFrame, tidx: usize, ct: &CapTable) {
     let h = CapHandle(tf.gpr[10] as u32);
     // RFC 049 / RFC-0.47-001: INSPECT, through the one funnel, *before* any metadata is exposed -- so a caller
@@ -346,7 +323,6 @@ pub fn sys_cap_install(
         badge: 0,
         scope: v.scope,
         state: CapState::Active,
-        parent: None,
         lease: Some(LeaseBinding {
             lease_id,
             epoch_at_issue: epoch,
@@ -511,7 +487,8 @@ fn refuse_bind_lease(tf: &mut TrapFrame, e: SysError, lease_id: u32, slot: usize
 /// **A binding is set once** (RFC-0.38-004): a capability that already carries
 /// one is never rebound, to a different lease *or the same one*. Cascading
 /// revocation — "revoke lease L and every capability bound to L dies" — is the
-/// only recursive revocation there is (`CSpace::copy` clears `parent`), and it is
+/// the
+/// only revocation of what was derived (there is no link from a capability to its source, E-214), and it is
 /// only as strong as the binding's immutability. There is deliberately no unbind;
 /// to move a capability off its lease, drop it and copy again from an unbound
 /// source.

@@ -7,13 +7,15 @@
 # syscall added to the enum without updating this file, or an entry here
 # naming a syscall that no longer exists.
 
-declared_count = 35
-dispatched_count = 35
+declared_count = 34
+dispatched_count = 34
 
 # RFC-0.49-001: TaskKill (43) is dispatched (`sys_task_kill`): it destroys a task and frees its slot.
 # RFC-0.49-002: MmioUnmap (91) is dispatched (`sys_mmio_unmap`): the explicit, capability-checked, verified unmap DMA already had.
 # RFC-0.49-002 D6: DmaShare (111) is RETIRED -- the variant and its `from_u32` arm are gone, the number is not reused (as `Reboot`
 # (120) was not). The declared count falls from 36 to 35, and every one of the 35 is dispatched.
+# E-214, RFC-0.57-012 D10: CapRevoke (13) is RETIRED as well, with the right `REVOKE` (bit 9). The count falls to 34, and every
+# one of the 34 is dispatched. A call with number 13 is `UnknownSyscall` (`NEG:CAP:REVOKE_NUMBER_RETIRED:PASS`).
 #
 # THE RULE (RFC-0.49-002 D7): every declared syscall is dispatched, or it is retired. `syscall-surface` FAILS on a declared
 # variant with no dispatch arm. The old `undispatched = [..]` list is RETIRED (the parser refuses the key): it recorded the

@@ -2,8 +2,9 @@
 //!
 //! # Invariants
 //! - CAP-A: derived capability rights ⊆ source rights  (enforced in `mint`)
-//! - CAP-B: no cycles in the derivation tree            (structural: parent
-//!           always has lower slot index than child in simple allocator)
+//! - CAP-B: a capability records nothing of what it was derived from -- there is no
+//!           derivation tree, so there is no cycle to have (E-214, RFC-0.57-012 D10).
+//!           Authority ends when its holder drops it, and when its lease is revoked.
 //! - CAP-C: stale handles (wrong generation) are rejected by `slot_by_handle`
 
 use super::handle::CapHandle;
@@ -242,7 +243,6 @@ impl CSpace {
             rights,
             badge: 0,
             scope,
-            parent: None,
             lease: None,
         };
         self.slots[idx].install(idx as u16, cap)
@@ -267,32 +267,23 @@ impl CSpace {
 
     /// `cap_copy`: copy capability `src` into `dst_slot`.
     ///
-    /// # Parent tracking (RFC-v0.7.4-003 / C-M-09 — intentional design)
+    /// A copy is an **independent authority**: it is a clone of the source, and the two do not
+    /// know of each other. Dropping one leaves the other usable. (There was a `parent` link
+    /// until 0.57, and `cap_revoke` walked it; a copy never had one. E-214.)
     ///
-    /// `new_cap.parent = None` is deliberate. Kernel-local `cap_revoke` does NOT
-    /// cascade across copies; this is by design:
+    /// What ends both is the **lease** they hang on, not the slot:
     ///
-    ///   - Copies are **independent authorities**. Kernel revoke only clears the
-    ///     single slot being revoked; other copies of the same object remain valid.
-    ///   - **Recursive revocation is done via lease revocation**, not cap-parent
-    ///     links. Any copied cap that shares the same `LeaseBinding` as the
-    ///     original is automatically invalidated when that lease is revoked. A
-    ///     binding is **set once** (RFC-0.38-004) — `sys_cap_bind_lease` refuses a
-    ///     capability that already has one, even to the same lease — so this holds
-    ///     without qualification: the holder cannot move a capability off its lease
-    ///     before the lease is revoked.
-    ///
-    /// The copy is a clone with only `parent` cleared, so **it inherits its
-    /// source's binding**. If your code expects recursive revocation across copies:
-    ///   1. If the source is already bound, the copy is already governed by the
-    ///      same lease and nothing further is needed — binding it again would be
-    ///      refused.
-    ///   2. If the source is not bound, bind each capability once via
-    ///      `sys_cap_bind_lease` (the caller must hold `LeaseAdmin` with
-    ///      `LEASE_CREATE`, and the lease must be `Active`; anything else is
-    ///      refused). To move a capability to another lease, drop it and copy again
-    ///      from an unbound source — there is deliberately no unbind.
-    ///   3. Use `sys_lease_revoke` rather than `sys_cap_revoke`.
+    ///   - The copy **inherits its source's lease binding**, so a copy of a bound capability is
+    ///     governed by the same lease, and `sys_lease_revoke` ends the source and every copy
+    ///     at once. A binding is **set once** (RFC-0.38-004): `sys_cap_bind_lease` refuses a
+    ///     capability that already has one, even to the same lease, so the holder cannot move
+    ///     a capability off its lease before the lease is revoked.
+    ///   - If the source is not bound, bind each capability once via `sys_cap_bind_lease` (the
+    ///     caller must hold `LeaseAdmin` with `LEASE_CREATE`, and the lease must be `Active`;
+    ///     anything else is refused). To move a capability to another lease, drop it and copy
+    ///     again from an unbound source -- there is deliberately no unbind.
+    ///   - A holder gives up what it derived with `sys_cap_drop`: it chose the slots itself,
+    ///     and knows them.
     ///
     /// See RFC-v0.7.4-003 (referred to as ADR-v0.7.4-003 in older text).
     pub fn copy(&mut self, src: CapHandle, dst_slot: usize) -> Result<CapHandle, SysError> {
@@ -310,11 +301,7 @@ impl CSpace {
             return Err(SysError::SlotOccupied);
         }
 
-        let mut new_cap = cap;
-        // Intentional: parent = None. See doc comment above for the rationale.
-        // Lease-based revocation is the correct mechanism for cascading revoke.
-        new_cap.parent = None;
-        self.slots[dst_slot].cap = Some(new_cap);
+        self.slots[dst_slot].cap = Some(cap);
         self.slots[dst_slot].state = CapSlotState::Active;
         Ok(self.handle_for(dst_slot))
     }
@@ -346,9 +333,9 @@ impl CSpace {
             return Err(SysError::SlotOccupied);
         }
 
-        // Inherit parent scope; badge change is allowed.
+        // Inherit the source's scope; badge change is allowed.
         let derived = source_cap
-            .derive(new_rights, new_badge, ObjectScope::Any, src_idx as u16)
+            .derive(new_rights, new_badge, ObjectScope::Any)
             .map_err(|_| SysError::RightsExceed)?;
         self.slots[dst_slot].cap = Some(derived);
         self.slots[dst_slot].state = CapSlotState::Active;
@@ -366,51 +353,6 @@ impl CSpace {
         }
         self.slots[idx].clear();
         Ok(())
-    }
-
-    /// `cap_revoke`: delete all descendants of `h` (children, grandchildren…).
-    ///
-    /// The capability at `h` itself is NOT deleted.
-    pub fn revoke(&mut self, h: CapHandle) -> Result<(), SysError> {
-        let (root_idx, _) = self.resolve(h)?;
-        self.slots[root_idx]
-            .cap
-            .as_ref()
-            .ok_or(SysError::SlotEmpty)?;
-
-        loop {
-            let mut deleted_any = false;
-            for i in 0..CSPACE_SLOTS {
-                if self.slots[i].state == CapSlotState::Active {
-                    if Self::is_descendant_of(&self.slots, i, root_idx) {
-                        self.slots[i].clear();
-                        deleted_any = true;
-                    }
-                }
-            }
-            if !deleted_any {
-                break;
-            }
-        }
-        Ok(())
-    }
-
-    fn is_descendant_of(
-        slots: &[CapSlot; CSPACE_SLOTS],
-        candidate: usize,
-        ancestor_idx: usize,
-    ) -> bool {
-        let mut current = slots[candidate].cap.as_ref().and_then(|c| c.parent);
-        for _ in 0..CSPACE_SLOTS {
-            match current {
-                None => return false,
-                Some(p) if p as usize == ancestor_idx => return true,
-                Some(p) => {
-                    current = slots[p as usize].cap.as_ref().and_then(|c| c.parent);
-                }
-            }
-        }
-        false
     }
 
     /// `cap_inspect`: return basic information about a capability slot.
@@ -455,7 +397,6 @@ mod grant_tests {
             badge: 0,
             scope: ObjectScope::Any,
             state: CapState::Active,
-            parent: None,
             lease: None,
         }
     }
@@ -523,7 +464,7 @@ mod grant_tests {
     /// state the images' raw slot numbers are valid for. The predecessor's handles cannot be used by anyone (it is dead; a handle is
     /// meaningful only in its own CSpace; the kernel's per-index structures are purged by `destroy`), so what the bump protected
     /// between incarnations was nothing a live task could exercise. Within an incarnation the generation still moves on every
-    /// `cap_delete`/`cap_revoke`, so a stale handle from *this* task's own earlier use of a slot is still refused.
+    /// `cap_delete`/`cap_drop`, so a stale handle from *this* task's own earlier use of a slot is still refused.
     #[test]
     fn a_new_incarnations_grants_are_addressable_by_the_raw_slot_numbers_its_image_uses() {
         // the defect, as the kernel stood: reset (bump), then grant -> the raw gen-0 handle does not reach it
@@ -593,5 +534,69 @@ mod grant_tests {
                 granted: 0
             })
         );
+    }
+}
+
+/// E-214: authority ends when its holder drops it and when its lease is revoked, and there is no
+/// third way. The test that showed the fault (a grandchild alive after `revoke(5)`) cannot be
+/// written any more: there is no call that revokes by derivation.
+#[cfg(test)]
+mod e214_no_derivation_tree_tests {
+    use super::*;
+    use crate::slot::LeaseBinding;
+    use fjell_abi::lease::{LeaseEpoch, LeaseId};
+
+    fn root(lease: Option<LeaseBinding>) -> Capability {
+        Capability {
+            kind: CapKind::Endpoint,
+            object_id: 1,
+            rights: CapRights::SEND | CapRights::MINT | CapRights::COPY,
+            badge: 0,
+            scope: ObjectScope::Any,
+            state: CapState::Active,
+            lease,
+        }
+    }
+
+    /// What was derived does not depend on the slot it was derived from: dropping the source
+    /// ends the source, and nothing else. A holder gives up what it derived by dropping it, in
+    /// the slots it chose itself.
+    #[test]
+    fn dropping_the_source_ends_the_source_and_nothing_derived_from_it() {
+        let mut cs = CSpace::new();
+        cs.grant(5, root(None));
+        let h5 = CapHandle::new(5, 0);
+        let h6 = cs.mint(h5, 6, CapRights::SEND | CapRights::MINT, 0).unwrap();
+        let h7 = cs.mint(h6, 7, CapRights::SEND, 0).unwrap();
+        let h8 = cs.copy(h5, 8).unwrap();
+        cs.delete(h5).unwrap();
+        assert!(cs.get(h5).is_err(), "the source is gone");
+        assert!(cs.get(h6).is_ok(), "a derived capability is independent");
+        assert!(cs.get(h7).is_ok(), "and so is the one derived from that");
+        assert!(cs.get(h8).is_ok(), "and a copy");
+        // the holder gives up what it derived, by name
+        cs.delete(h6).unwrap();
+        cs.delete(h7).unwrap();
+        cs.delete(h8).unwrap();
+        assert!(cs.slots().iter().all(|s| !s.is_occupied()));
+    }
+
+    /// What ends a chain at once is the lease: the copy and the narrowed capability inherit the
+    /// binding of their source, so one `lease_revoke` reaches every one of them.
+    #[test]
+    fn a_derived_capability_and_a_copy_hang_on_the_lease_of_their_source() {
+        let lb = LeaseBinding {
+            lease_id: LeaseId::new(3, 1),
+            epoch_at_issue: LeaseEpoch(1),
+        };
+        let mut cs = CSpace::new();
+        cs.grant(5, root(Some(lb)));
+        let h5 = CapHandle::new(5, 0);
+        let h6 = cs.mint(h5, 6, CapRights::SEND | CapRights::MINT, 0).unwrap();
+        let h7 = cs.mint(h6, 7, CapRights::SEND, 0).unwrap();
+        let h8 = cs.copy(h5, 8).unwrap();
+        for h in [h5, h6, h7, h8] {
+            assert_eq!(cs.get(h).unwrap().lease, Some(lb), "{h:?}");
+        }
     }
 }
