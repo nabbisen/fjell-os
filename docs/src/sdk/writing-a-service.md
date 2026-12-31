@@ -99,8 +99,8 @@ cargo xtask build               # the kernel, which embeds those images
 cargo xtask qemu-test m8        # boot and check markers
 ```
 
-`cargo xtask qemu-negative <profile>` boots the kernel that is already built, so
-build it first, or the run is about the previous images.
+`cargo xtask qemu-negative <profile>` builds the services and the kernel first, so the
+run is about the images in the tree. (`--no-build` boots what is already built.)
 
 If you rebuilt the prebuilt service binaries, re-record the reproducibility
 baseline and commit both together:

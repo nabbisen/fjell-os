@@ -48,9 +48,9 @@ pub const SPECS: &[Spec] = &[
     spec("build-services", &[], 0),
     spec("build", &[], 0),
     spec("qemu", &[], 0),
-    spec("qemu-run", &[valued("--profile")], 1),
+    spec("qemu-run", &[valued("--profile"), flag("--no-build")], 1),
     spec("qemu-test", &[], 1),
-    spec("qemu-negative", &[], 1),
+    spec("qemu-negative", &[flag("--no-build")], 1),
     spec("list-negative-categories", &[], 0),
     spec("qemu-log-check", &[], 2),
     spec(
@@ -314,6 +314,29 @@ mod tests {
     /// The commands the dispatch has -- **read from the dispatch**, by the parser `xtask-help` holds the usage text equal to it with.
     fn dispatched() -> Vec<String> {
         fjell_consistency_check::xtask_help::dispatched(MAIN_RS)
+    }
+
+    /// Amendment 8, criterion 29: `--no-build` is an argument of the two commands that boot a profile, in either position, and of no other command that builds.
+    #[test]
+    fn no_build_is_admitted_by_the_two_commands_that_boot_a_profile_and_by_no_other() {
+        for ok in [
+            a(&["qemu-negative", "store", "--no-build"]),
+            a(&["qemu-negative", "--no-build", "store"]),
+            a(&["qemu-run", "--profile", "store", "--no-build"]),
+            a(&["qemu-run", "store", "--no-build"]),
+        ] {
+            assert!(matches!(admit(&ok, "u"), Admission::Run), "{ok:?}");
+        }
+        for refused in [
+            a(&["build", "--no-build"]),
+            a(&["qemu-test", "m8", "--no-build"]),
+            a(&["test-all", "--no-build"]),
+        ] {
+            assert!(
+                matches!(admit(&refused, "u"), Admission::Refuse(_)),
+                "{refused:?}"
+            );
+        }
     }
 
     #[test]

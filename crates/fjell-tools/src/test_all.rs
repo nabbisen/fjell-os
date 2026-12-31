@@ -88,6 +88,21 @@ fn smoke_tier_id(profile: &str) -> String {
 /// smoke verdicts by it (RFC-0.56-002 D4), so neither can drift from the other.
 pub const SMOKE_TIER_PREFIX: &str = "04-qemu-smoke-";
 
+/// The command a negative tier runs. **`--no-build`**: `qemu-negative` builds first unless told not to (Amendment 8, criterion 29), and `test-all` has just
+/// built once for all of its tiers -- it says so by this argument, not by a guess about file times.
+fn negative_argv(category: &str) -> Vec<String> {
+    [
+        "cargo",
+        "xtask",
+        "qemu-negative",
+        category,
+        qemu_run::NO_BUILD,
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect()
+}
+
 /// The id of the QEMU negative tier for the category `name` (see [`smoke_tier_id`]).
 fn negative_tier_id(name: &str) -> String {
     format!("05-qemu-neg-{name}")
@@ -338,11 +353,13 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
                 } else {
                     format!("QEMU negative: {}", cat.name)
                 };
-                let argv = ["cargo", "xtask", "qemu-negative", &cat.name];
+                let argv = negative_argv(&cat.name);
+                let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
+                let argv = argv.as_slice();
                 match &cat.not_gated_reason {
-                    None => results.push(run_tier(&run_dir, &id, &label, &argv)),
+                    None => results.push(run_tier(&run_dir, &id, &label, argv)),
                     Some(reason) => {
-                        results.push(run_tier_not_gated(&run_dir, &id, &label, &argv, reason))
+                        results.push(run_tier_not_gated(&run_dir, &id, &label, argv, reason))
                     }
                 }
             }
@@ -1002,6 +1019,21 @@ mod tests {
         assert_eq!(stated_tier_count("a 35-tier test suite"), Some(35));
         assert_eq!(stated_tier_count("no figure here"), None);
         assert_eq!(stated_tier_count("a -tier suite"), None);
+    }
+
+    /// Amendment 8, criterion 29: `qemu-negative` builds unless told not to, and `test-all` builds once and tells it not to, in the argument it passes.
+    #[test]
+    fn test_all_builds_once_and_says_so_to_every_negative_tier() {
+        let argv = negative_argv("store");
+        assert_eq!(
+            argv,
+            ["cargo", "xtask", "qemu-negative", "store", "--no-build"]
+        );
+        assert_eq!(argv.last().map(String::as_str), Some(qemu_run::NO_BUILD));
+        // the one build: `cmd_test_all` runs `cargo xtask build` once, before the smoke and negative tiers
+        let src = fs::read_to_string(workspace_root().join("crates/fjell-tools/src/test_all.rs"))
+            .unwrap();
+        assert_eq!(src.matches("&[\"cargo\", \"xtask\", \"build\"]").count(), 1);
     }
 
     #[test]

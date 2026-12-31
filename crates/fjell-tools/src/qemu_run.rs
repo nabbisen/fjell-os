@@ -674,12 +674,35 @@ fn run_id_now() -> String {
     )
 }
 
-/// Entry point: `cargo xtask qemu-run --profile <name>`.
-pub fn cmd_qemu_run(profile_name: Option<&str>) -> ExitCode {
+/// The argument that says **do not build before the boot** (RFC-0.57-002 Amendment 8, criterion 29). Without it `qemu-run` and `qemu-negative` build the
+/// kernel and the services first, as `qemu-test` does: a tier that boots whatever kernel was built last is a tier about the previous images, and it
+/// reported what the previous images did (a stale kernel gave `image-set digest MISMATCH` in `measurement` and `remote-diag`, 0.57). `test-all` builds once
+/// and then runs many tiers, and says so with this argument -- by an argument, not by a guess about file times.
+pub const NO_BUILD: &str = "--no-build";
+
+/// Read the arguments of `qemu-run` / `qemu-negative` (what follows the command): the profile or category -- `--profile NAME` or a bare `NAME` -- and
+/// whether to build first (`true` unless [`NO_BUILD`] is given).
+pub fn profile_and_build(args: &[String]) -> (Option<&str>, bool) {
+    let mut name = None;
+    let mut build = true;
+    let mut it = args.iter().map(String::as_str);
+    while let Some(a) = it.next() {
+        match a {
+            NO_BUILD => build = false,
+            "--profile" => name = it.next(),
+            other if !other.starts_with("--") && name.is_none() => name = Some(other),
+            _ => {}
+        }
+    }
+    (name, build)
+}
+
+/// Entry point: `cargo xtask qemu-run --profile <name> [--no-build]`.
+pub fn cmd_qemu_run(profile_name: Option<&str>, build: bool) -> ExitCode {
     let name = match profile_name {
         Some(n) => n,
         None => {
-            eprintln!("Usage: cargo xtask qemu-run --profile <name>");
+            eprintln!("Usage: cargo xtask qemu-run --profile <name> [--no-build]");
             return ExitCode::FAILURE;
         }
     };
@@ -690,6 +713,10 @@ pub fn cmd_qemu_run(profile_name: Option<&str>) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    if build {
+        // Builds the services and then the kernel, and ends the process if either fails: the boot is of what the tree says now.
+        let _ = build_all();
+    }
     run_profile(&profile)
 }
 
@@ -2199,6 +2226,56 @@ mod forbidden_tests {
         assert!(judge_init_finished("a\nTEST:M7:PASS\nb\n").is_ok());
         // the words it replaced are no longer what is looked for: a log with only the old marker is not one the new check reads
         assert!(judge_init_finished("TEST:M7:FAIL (init did not exit cleanly)").is_ok());
+    }
+}
+
+/// RFC-0.57-002 Amendment 8, criterion 29: `qemu-run` and `qemu-negative` build before the boot unless the argument says not to.
+#[cfg(test)]
+mod build_before_boot_tests {
+    use super::*;
+
+    fn a(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn the_default_is_to_build_and_only_the_argument_says_not_to() {
+        assert_eq!(profile_and_build(&a(&["store"])), (Some("store"), true));
+        assert_eq!(
+            profile_and_build(&a(&["--profile", "store"])),
+            (Some("store"), true)
+        );
+        assert_eq!(
+            profile_and_build(&a(&["store", "--no-build"])),
+            (Some("store"), false)
+        );
+        assert_eq!(
+            profile_and_build(&a(&["--no-build", "--profile", "store"])),
+            (Some("store"), false)
+        );
+        assert_eq!(
+            profile_and_build(&a(&["--profile", "store", "--no-build"])),
+            (Some("store"), false)
+        );
+        // nothing about the tree or its files decides it: no argument, builds
+        assert_eq!(profile_and_build(&a(&[])), (None, true));
+        assert_eq!(profile_and_build(&a(&["--no-build"])), (None, false));
+    }
+
+    #[test]
+    fn cmd_qemu_run_builds_in_the_one_place_and_only_when_asked_to() {
+        // The source says it: `build_all()` is called from `cmd_qemu_run` under `if build`, and nowhere on the path `--no-build` takes.
+        let src = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/qemu_run.rs"),
+        )
+        .unwrap();
+        let body = &src[src.find("pub fn cmd_qemu_run(").unwrap()..];
+        let body = &body[..body.find("\n}\n").unwrap()];
+        assert!(
+            body.contains("if build {") && body.contains("build_all()"),
+            "{body}"
+        );
+        assert!(body.find("if build {").unwrap() < body.find("run_profile(&profile)").unwrap());
     }
 }
 

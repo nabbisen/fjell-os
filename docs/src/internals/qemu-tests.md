@@ -41,7 +41,7 @@ cargo xtask qemu-negative user-copy    # UserPtr rejection
 cargo xtask qemu-negative bogus        # refused, with every category it does know
 ```
 
-A run for a single category fails if any expected marker is absent. It runs the kernel already built: `qemu-negative` builds only when there is no kernel at all, so run `cargo xtask build` after changing a service or the kernel. Which markers a profile expects is in its file, and this page does not count them.
+A run for a single category fails if any expected marker is absent. `qemu-negative` builds the services and the kernel first, as `qemu-test` does, so the boot is of what the tree says now; `--no-build` boots what is already built, which is what `test-all` says to every tier after it has built once. Which markers a profile expects is in its file, and this page does not count them.
 
 ### A machine that is meant to stop
 

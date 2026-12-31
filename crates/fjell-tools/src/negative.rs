@@ -21,12 +21,13 @@
 
 use std::process::ExitCode;
 
-/// Entry point: `cargo xtask qemu-negative <category>`.
-pub fn cmd_qemu_negative(category: Option<&str>) -> ExitCode {
+/// Entry point: `cargo xtask qemu-negative <category> [--no-build]`. It builds the kernel and the services first, as `qemu-test` does, unless it is told
+/// not to (RFC-0.57-002 Amendment 8, criterion 29; `qemu_run::NO_BUILD`).
+pub fn cmd_qemu_negative(category: Option<&str>, build: bool) -> ExitCode {
     let category = match category {
         Some(c) => c,
         None => {
-            eprintln!("Usage: cargo xtask qemu-negative <category>");
+            eprintln!("Usage: cargo xtask qemu-negative <category> [--no-build]");
             print_known_categories();
             return ExitCode::FAILURE;
         }
@@ -35,7 +36,7 @@ pub fn cmd_qemu_negative(category: Option<&str>) -> ExitCode {
     let profile_path = format!("tests/qemu/profiles/{category}.toml");
     if std::path::Path::new(&profile_path).exists() {
         // Delegate to the explicit loader via qemu_run::cmd_qemu_run.
-        return crate::qemu_run::cmd_qemu_run(Some(category));
+        return crate::qemu_run::cmd_qemu_run(Some(category), build);
     }
 
     eprintln!(

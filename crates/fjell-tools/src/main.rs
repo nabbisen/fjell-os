@@ -11,13 +11,13 @@
 //!                                        alone, as a record figure, never
 //!                                        a gate (RFC-0.37-002 R5)
 //!   qemu                               — build + launch QEMU interactively
-//!   qemu-test [m1..m8]                 — build + run smoke test, check
+//!   qemu-test [m7|m8]                  — build + run smoke test, check
 //!                                        TEST:M*:PASS  (RFC 025)
-//!   qemu-negative <category>           — run a profile-driven negative
-//!                                        test  (RFC 025, RFC 026, RFC 042)
+//!   qemu-negative <category> [--no-build] — build, then run a profile-driven
+//!                                        negative test  (RFC 025, RFC 026, RFC 042)
 //!   qemu-log-check <log-file> <marker> — substring-match a marker in a
 //!                                        captured log  (RFC 025)
-//!   qemu-run --profile <name>          — run an explicit profile from
+//!   qemu-run --profile <name> [--no-build] — build, then run an explicit profile from
 //!                                        tests/qemu/profiles/<name>.toml
 //!   boot-loop [--boots N] [--jobs J] [--drive-extra S] — boot to the M6 decision
 //!                                        many times, each on its own disk (RFC-0.41-006 R5)
@@ -112,7 +112,10 @@ fn main() -> ExitCode {
         Some("lint-allow-report") => lint_allow_report::cmd_lint_allow_report(),
         Some("qemu") => qemu::cmd_qemu(),
         Some("qemu-test") => smoke::cmd_qemu_test(args.get(1).map(String::as_str)),
-        Some("qemu-negative") => negative::cmd_qemu_negative(args.get(1).map(String::as_str)),
+        Some("qemu-negative") => {
+            let (category, build) = qemu_run::profile_and_build(&args[1..]);
+            negative::cmd_qemu_negative(category, build)
+        }
         Some("list-negative-categories") => negative::cmd_list_negative_categories(),
         Some("host-lib-tests") => cargo_metadata::cmd_host_lib_tests(),
         Some("host-check") => cargo_metadata::cmd_host_check(),
@@ -124,13 +127,9 @@ fn main() -> ExitCode {
         ),
         Some("boot-loop") => boot_loop::cmd_boot_loop(&args[1..]),
         Some("qemu-run") => {
-            // Accept either `qemu-run --profile NAME` or `qemu-run NAME`.
-            let profile = match args.get(1).map(String::as_str) {
-                Some("--profile") => args.get(2).map(String::as_str),
-                Some(other) => Some(other),
-                None => None,
-            };
-            qemu_run::cmd_qemu_run(profile)
+            // Accept either `qemu-run --profile NAME` or `qemu-run NAME`, with `--no-build` anywhere.
+            let (profile, build) = qemu_run::profile_and_build(&args[1..]);
+            qemu_run::cmd_qemu_run(profile, build)
         }
         Some("dev") => {
             if args.get(1).map(String::as_str) == Some("run") {
@@ -290,9 +289,9 @@ Build and boot:
   build-services
   build
   qemu
-  qemu-run --profile <name>
-  qemu-test [m1|m2|m3|m4|m5|m6|m7|m8]
-  qemu-negative <capability|ipc|mmio|dma|store|upgrade|...>
+  qemu-run --profile <name> [--no-build]   build the kernel and the services, then boot the profile; --no-build boots what is built
+  qemu-test [m7|m8]
+  qemu-negative <capability|ipc|mmio|dma|store|upgrade|...> [--no-build]   as qemu-run: builds first unless told not to
   list-negative-categories
   qemu-log-check <log-file> <marker>
   boot-loop [--boots N] [--jobs J] [--drive-extra STR] [--kernel PATH] [--out DIR]
