@@ -14,8 +14,8 @@
 
 pub use fjell_trust_provider::KeyPurpose;
 
-/// Domain separator embedded in every keyring digest so signatures cannot
-/// be cross-replayed against other Fjell domains.
+/// Domain separator at the head of the snapshot digest and of what
+/// `DevSignatureProvider` signs. Any other provider has to add it itself.
 pub const KEYRING_DOMAIN: &[u8] = b"FJELL-KEYRING-V1";
 
 /// Schema version for `KeyringSnapshot` serialisation.

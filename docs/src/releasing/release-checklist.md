@@ -86,7 +86,7 @@ Commit both files before the tag, so that the tag names them. The passphrase of 
 
 ## Step 5 — Make the archive
 
-**From the tag, and from nothing else:**
+**From the tag, and from nothing else.** The command packs every file that lies in the folder, also those that git ignores and `git status` does not show (Errata E-215). **So do it in a fresh clone of the tag,** until that is repaired:
 
 ```bash
 test "$(git rev-parse HEAD)" = "$(git rev-list -n1 1.0.0)" && test -z "$(git status --porcelain)" && echo "this is the tag's tree"

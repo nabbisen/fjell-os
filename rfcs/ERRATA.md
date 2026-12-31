@@ -12688,9 +12688,11 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
 - **Tree:** `cancel_blocked_ipc_for_lease` (`crates/fjell-kernel/src/cap/syscall.rs`) writes one `ipc.denied` record each time that a lease is revoked. It does so even when no message was waiting. In the recorded `smoke-m8` boot there are 284 revocations and 284 such records, and nothing was denied.
   The comment says *"closest existing kind for now"*.
-- **The other way round:** where a message really is refused, the record says `result: 0`. In every record of the trail 0 means that the operation succeeded. A send or a receive without the right capability leaves no record at all.
+- **The other way round:** where a message really is refused, the record says `result: 0`, and 0 means that the operation succeeded. A send or a receive without the right capability leaves no record at all.
+- **The same for calls on capabilities.** `cap_copy`, `cap_mint`, `cap_delete` and `cap_revoke` write their record after the call with a fixed 0, whether it worked or not. So a copy that was refused, because the slot was taken, stands in the trail as a copy that was made. In each recorded boot `neg-test` deletes twice, and the second time it is refused: both `cap.delete` records say 0.
+- **And one record has the name of another act.** Binding a capability to a lease is recorded as `cap.mint`. At least 10 of the 25 `cap.mint` records of the recorded `smoke-m8` boot are bindings. RFC-0.38-004 (R6) saw this and left it, because a new kind changes a published interface. RFC-v0.7.4-003 had specified a kind for it, `0x0603`, and RFC-0.46-003 notes that it is missing.
 - **Consequence:** the one kind of record that would show somebody trying what they may not do is useless: nearly all of them are noise, and the real ones look like the noise.
-- **To close:** record a cancelled message only when there was one, with its task; write the real error into `result`; and write one for a refused send and a refused receive, or say in row 11 that they are left out.
+- **To close:** record a cancelled message only when there was one, with its task; write the real error into `result`, for the calls on capabilities too; give the binding its own kind; and write a record for a refused send and a refused receive, or say in row 11 that they are left out.
 - **Status:** **OPEN**, tracked **RFC-0.57-012**.
 
 ## E-207 — the trust report does not hold what makes authority explainable
@@ -12805,6 +12807,20 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **How it came about:** a list of what must stay out has to know everything private that a folder can ever hold. In 0.38 somebody noticed that the archive held `.git-exclude/`, with the private papers of the project, and the list grew by one. The next such file was not noticed.
 - **Consequence:** none so far. No release has an archive attached: that step belongs to 1.0.0. There it would be signed, and published.
 - **To close:** the archive is made from the commit, by git. Then there is no list, and what is not in the commit cannot be in the archive.
+- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+
+## E-216 — the kernel answers with one number for the kind of a capability, and the library reads another kind in it
+
+- **RFC:** none
+- **Filed:** 2026-12-31, by the architect, at the audit of the documentation.
+- **Claim:** `cap_inspect` tells a program of which kind a capability is, as a number ([System Calls](../docs/src/api/syscalls.md)). `CapKind::from_u8` says of itself that it turns such a number back into the kind.
+- **Tree:** the kernel answers with the *place* of the kind in the source (`kind as usize`, `crates/fjell-kernel/src/cap/syscall.rs`, line 153). `from_u8` (`crates/fjell-cap/src/rights.rs`, line 344) has a table of its own. **For 22 of the 26 kinds the two differ.** Sixteen of these numbers read as another kind: a capability for the
+  registers of a device is answered as 6, and 6 reads as *DMA memory*. The other six read as nothing.
+- **How it came about:** a kind that is put between two others moves all those after it. That happened in 0.2.14, in 0.4.0 and in 0.42.0. The table was written in 0.2.14, for the number that a program then gave to `cap_install`, and changed twice in 0.7. Since 0.45 that call takes no such number, and the table has had no reader since. Nobody ever
+  compared the two.
+- **Why nobody saw it:** the programs that call `cap_inspect` use the rights that it returns, and leave the kind aside. The tests of `from_u8` compare it with numbers that stand in the test. The snapshot of the interfaces said in 0.42 that the list had changed, and did not say that four numbers had moved with it.
+- **Consequence:** none today. The first service that looks at what it was given is told something wrong, and no error says so. And the numbers move again with the next kind that is put in.
+- **To close:** each kind has one number, written beside its name. The kernel answers with it, and the call gives a program the kind, and not a number.
 - **Status:** **OPEN**, tracked **RFC-0.57-012**.
 
 ## Summary
@@ -13015,7 +13031,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
 | E-203 **`devmgr` holds every device region and uses none** | RFC-0.57-012 | OPEN |
 | E-204 **when nothing can run, the kernel returns to a task that cannot run** — QEMU never lets it happen, and the specification does | RFC-0.57-012 | OPEN |
 | E-205 **sixty-five RFCs say *Implemented*, and a part of each was never built** — mostly from 0.3 to 0.15: the format was built, and not the service that should use it | RFC-0.57-002 | CLOSED |
-| E-206 **the audit trail reports refusals that did not happen, and calls real ones a success** — one `ipc.denied` for each lease that is revoked, and `result: 0` in all of them | RFC-0.57-012 | OPEN |
+| E-206 **the audit trail reports refusals that did not happen, and calls real ones a success** — one `ipc.denied` for each lease that is revoked, `result: 0` in all of them and in each capability call that failed, and a lease binding under the name `cap.mint` | RFC-0.57-012 | OPEN |
 | E-207 **the trust report does not hold what makes authority explainable** — it counts words in the source where RFC 061 asks for the authority of each service | unscheduled | ACCEPTED (v1.0 limitation) |
 | E-208 **links to a `README.md` in the book lead nowhere on the published site** — the check asked only whether the file exists | RFC-0.57-002 | CLOSED |
 | E-209 **the model of the state store expects what the design forbids** — it wants the records after a damaged one to be used, and nothing compares it with the store | RFC-0.57-012 | OPEN |
@@ -13025,6 +13041,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
 | E-213 **whoever asks for audit records with a wrong address is told that there are none** — the answer of the check is thrown away, and two tests that RFC 039 asks for were never written | RFC-0.57-012 | OPEN |
 | E-214 **`cap_revoke` says that what was derived is gone, and leaves a part of it usable** — leases replaced it in 0.7.2, and nobody took it away | RFC-0.57-012 | OPEN |
 | E-215 **the archive of a release holds what lies in the folder, and not what the tag names** — also files that git ignores, which the check before it cannot see | RFC-0.57-012 | OPEN |
+| E-216 **the kernel answers with one number for the kind of a capability, and the library reads another kind in it** — 22 of 26 differ, and nothing compared them | RFC-0.57-012 | OPEN |
 
 **There is no E-124.** The number was kept in November 2026 for RFC-v0.7.3-001, which was marked *Implemented* while its network session always fails, and the entry was never filed. E-122 says what the network plane was, and E-205 re-marked that RFC.
 

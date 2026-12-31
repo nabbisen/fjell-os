@@ -45,7 +45,8 @@ repository. Until 2026-12-31 the repository held 44 of their 372 rules, and noth
 design document states one rule twice, the second number is in brackets after the first. Those documents also state things without a number. Such a rule says *design of
 M5*, or *founding architecture*, and got its number here.
 
-**From later decisions.** The other rules come from RFCs and ADRs, which each row names. The decisions of 0.10 to 0.57 were read one by one on 2026-12-31, and what they
-decided for good got a row here. Earlier RFCs also describe parts that nobody has built: [Designs That Were Not Built](../requirements/designs-not-built.md).
+**From later decisions.** The other rules come from RFCs and ADRs, which each row names. They were read for this on 2026-12-31, and what they decided for good got a row
+here. Those of 0.10 to 0.57 were read one by one, and the first sixty without their test plans and code. Of those of 0.3 to 0.9, which describe many parts that nobody has built, the goals, the security design and the open questions were read, and most of the rest was not.
+**Whoever builds such a part reads its RFC first:** [Designs That Were Not Built](../requirements/designs-not-built.md).
 
 A new rule gets the next free number of its family, here, in the same change as its decision.

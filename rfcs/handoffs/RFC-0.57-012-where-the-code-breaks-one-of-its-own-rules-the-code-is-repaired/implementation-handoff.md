@@ -16,7 +16,7 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 
 **One commit for each part, and one review request at the end.** A part that changes an image has the rebuilt prebuilts and the recorded digests in the same commit. The whole of `test-all` runs once, after the last part. Before that, run the tiers that a part touches.
 
-## Part 1 — the ten repairs
+## Part 1 — the eleven repairs
 
 ### 1. The model of the store goes (D6, E-209)
 
@@ -63,8 +63,10 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 
 - `cap/syscall.rs`: three places write `IpcDenied` with a result of 0 (lines 702, 805, 849), and `cancel_blocked_ipc_for_lease` writes one for every lease that is revoked (line 958). `refuse_cap_install` in the same file shows how the error is given as the result.
 - A refused receive leaves no record today, and neither does a refused try-receive.
+- In the same file `sys_cap_copy`, `sys_cap_mint` and `sys_cap_delete` end with a record whose result is a fixed 0, after both outcomes (lines 54, 83 and 107). Give it the error. The comment above `sys_cap_delete` says that it *audits every attempt including failures*: it did not say that it calls them a success.
+- `sys_cap_bind_lease` writes `CapMint` (line 637). The new kind `LeaseBound = 0x0603` goes into the kernel's list **and** into `fjell-audit-format` (number, name, decoder), or `auditd` prints it as *internal* (E-092). The ABI snapshot changes with it.
 - **The records take room.** A task that is refused again and again could push out others (AUD-013). Measure how many a boot writes before and after, and tell me.
-- *Pages:* AUD-005, `external-design/audit-observability.md`.
+- *Pages:* AUD-005, AUD-021, row 45 of Known Limitations, `external-design/audit-observability.md`.
 
 ### 8. The kernel waits in the kernel (D4, E-204)
 
@@ -81,7 +83,7 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 - **The look belongs beside the copy,** in `mm/user_copy.rs`, and the copy keeps its own: whoever adds a second caller must not have to remember.
 - The four addresses go into `neg-test`, next to `test_user_copy_kernel_addr`. For *once while no record waits*, drain first. The comments of the two tests that exist name `InvalidAddress`, and they expect `InvalidArg`.
 - **The registers of the serial port are in every program's table**, without the right for user mode (`internals/memory-model.md`). The address is below that of the kernel, so only this look refuses it.
-- *Pages:* MM-VM-010, INTERFACE-006, the row of `InvalidAddress` in `api/syscalls.md`, T26, CHECK-021, `internals/memory-model.md`.
+- *Pages:* MM-VM-010, AUD-020, INTERFACE-006, the row of `InvalidAddress` in `api/syscalls.md`, T26, CHECK-021, `internals/memory-model.md`.
 
 ### 10. One thing is called *revoke* (D10, E-214)
 
@@ -103,6 +105,17 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 - The test makes a repository of its own in a folder of its own. It must not depend on what lies in yours.
 - *Pages:* REL-008, KEY-015, step 5 of `releasing/release-checklist.md`, *The release archive* in `releasing/v0-release-cycle.md`.
 
+### 12. A kind has one number (D12, E-216)
+
+- **First, see it fail.** A test in `fjell-cap` that goes through every kind and reads its number back with `from_u8`: 22 of 26 come back as something else.
+- `CapKind` in `crates/fjell-cap/src/rights.rs`: write the number beside each name, 0 to 21 in the order of today. **What the kernel answers does not change.** The four names under *Backward-compatible aliases* go. A test holds 22 to 25 free, like `the_retired_number_stays_retired` in `fjell-abi`.
+- `from_u8` (line 344) is the second table. Make it from the same list, so that a new kind cannot be missing in it.
+- `every_source_kind_but_endpoint_is_permission_denied` (`install.rs`, line 268) finds the kinds with `from_u8`. **It has never seen five of them.** After the repair it sees all.
+- `fjell_syscall::sys_cap_inspect` returns names: a structure with `kind`, `rights` and `badge`, and not three numbers in a row. What it does with a number that it does not know is written at the call.
+- Its callers are `neg-test` and `proxy-text`. Both use the rights only.
+- The snapshot of the interfaces changes. Send me the line for `### Breaking`, together with that of part 10.
+- *Pages:* INTERFACE-003, INTERFACE-008, the row of `CapInspect` in `api/syscalls.md`.
+
 ## Part 2 — checks that can pass without looking
 
 No decision is needed for these: they break rules that exist, nearly all of them [Rules for Tests and Checks](../../../docs/src/contributing/tests-and-checks.md). Each repair is shown failing first (CHECK-001).
@@ -116,6 +129,8 @@ No decision is needed for these: they break rules that exist, nearly all of them
 | `cap-broker`, before `init` has started it | That it gives nothing then, and that nobody but `init` can start it, has no test. RFC 040 asks for the first one, and the comment of the marker `NEG:POLICY:BOOTSTRAP_GUARD` (`fjell-service-api/src/lib.rs:1385`) describes it. The test under that name shows something else: a second start is refused | BROKER-013, CHECK-021 |
 | `audit_drain`, `audit_wait` | That a program without the right can neither read the trail nor wait for it has no test. RFC 039 asks for one without the capability, and RFC 054 for one whose lease is revoked | AUD-019, CHECK-021 |
 | `sys_dma_alloc` | That two pages are refused has no test (RFC 036). And the rounding of the size wraps near the largest number (line 1789): a release kernel refuses it by luck, and a debug kernel stops. Use `checked_add`. **Nobody has tried a full table either** (RFC 052): the call says `NoMemory`, and the memory is unmapped and free again. That path was wrong until 0.39 (E-099), and no test found it | DMA-005, MM-PHY-008, CHECK-021 |
+| `sys_mmio_map` | That a mapping of several pages which fails at a later one takes the earlier ones back has no test (RFC-v0.7.4-002) | MM-VM-011, CHECK-021 |
+| `capability-topology` | Nobody counts who may restart the machine. `effective_right_holders` does it for `TASK_KILL`, and does it for `REBOOT` with one more call: `bootctl` and `neg-test`, and no other | BOOTCTL-014 |
 | `fjell-service-manager`, `main.rs:571` | Prints `NEG:SVC:UNAUTHORIZED_READY_REJECTED:PASS` whenever `neg-test` reports, whatever happened | CHECK-005 |
 | `neg-test`, `SVC_START_TIMEOUT` | The line says that somebody noticed a service that stays silent. `neg-test` prints it because its own silent service is still alive. The look that counts is in `service-manager` (line 591). It prints the same line, and in the last run of every profile it never did. Two lines, and a tier in which a service that is waited for stays silent | CHECK-005, CHECK-021 |
 | `fjell-sig-ed25519`, `wrong_algorithm_anchor_rejected` | It makes a key with the **right** algorithm, throws the answer away and asserts nothing. `supports_ed25519_only` asks only for the one that is supported. So nothing holds the look at the algorithm in `verify` | CHECK-001 |
@@ -186,7 +201,7 @@ For each criterion of the RFC, what shows it. For Part 2, the output of each che
 | | |
 |---|---|
 | **Repaired in the book** | What a page said wrongly, in all three of your rounds. Many pages were written again, and are shorter |
-| **In the errata register** | E-200 to E-215 |
+| **In the errata register** | E-200 to E-216 |
 | **In this work order** | What is wrong in the code, its tests and its comments |
 | **Found with yours as the starting point** | Requirements that had been reworded to match the code. 328 design rules, 117 threats and the changelog of 66 versions that no page held any more. They are back: see [How This Documentation Is Kept](../../../docs/src/assurance/documentation-audit.md) |
 | **Not taken over** | Records are not corrected: they say what was believed then. Where one could mislead, its first lines say what is current |

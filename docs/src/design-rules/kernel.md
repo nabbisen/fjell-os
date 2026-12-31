@@ -36,6 +36,9 @@ How the kernel works is explained in [Memory Model](../internals/memory-model.md
 | MM-VM-008 | No task can use up the table of device mappings for the others (RFC-0.51-002) | **Held** | `a_holder_at_its_share_is_refused_while_entries_remain_and_another_owner_still_maps`; `NEG:MMIO:PEER_COMPLETED_WHILE_OWNER_AT_QUOTA` |
 | MM-VM-009 | A task cannot reach device memory that it gave back. Device memory is never handed out as ordinary memory, and the mappings of a task that ended are taken back (RFC-0.49-002) | **Held** | `a_dead_tasks_entries_are_released_and_only_its_own`; `NEG:MMIO:UNMAPPED_VA_READ_ATTEMPTED` |
 | MM-VM-010 | The kernel writes to an address that a program gives only when each page is in that program's own table, with the right for user mode and the right to write (RFC 039) | **Unchecked** | `copy_to_user_bytes` looks at both. **The registers of the devices are in every table without the right for user mode, and only this keeps a program from having the kernel write to them.** No test tries it (**E-213**) |
+| MM-VM-011 | A mapping of several pages is made whole, or not at all. A size that runs over the largest number is refused (RFC-v0.7.4-002) | **Unchecked** | When one page fails, `mmio_map` takes back those before it and gives up its record. No test makes one fail, although the RFC asks for it |
+| MM-VM-012 | No page can be both written and executed, whether it belongs to the kernel, to a program or to a device (RFC 009, RFC 018, RFC 035) | **Unchecked** | The kernel's code, its constants and the rest are mapped apart, and the image of a program is not writable. The mapper would accept such a page (row 46), and no test looks for one |
+| MM-VM-013 | A program maps a device by a capability for its region and a place inside it, and never by a physical address. Ordinary memory is never given out in this way (RFC 005, RFC 035) | **Held** | `NEG:MMIO:BOUNDS_REJECTED`, `NEG:MMIO:RAM_GUARD_REJECTS` |
 
 ## DMA
 

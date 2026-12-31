@@ -19,7 +19,7 @@ These are the numbers of today, so that you can see whether your reader finds ev
 | Page | How a statement is numbered | How many |
 |---|---|---|
 | `requirements/requirements-definition.md` | A heading: `FR-…`, `NFR-…`, `C-…`, `AC-…`, or a section number | 60 and 43 |
-| `design-rules/*.md` | The first cell of a row | 457 on 8 pages |
+| `design-rules/*.md` | The first cell of a row | 476 on 8 pages |
 | `contributing/tests-and-checks.md` | The first cell of a row | 23 |
 | `identity/v1-direction.md` | `I1` to `I8`, `P1` to `P4`, `A1` to `A4`, in the first cell. **And each section, by its heading** (D2) | 16, and 7 sections |
 | `releasing/v1-non-goals.md` | `N1` to `N20`, `N24` and `N25` in a heading, `N21` to `N23` in a cell | 25 |

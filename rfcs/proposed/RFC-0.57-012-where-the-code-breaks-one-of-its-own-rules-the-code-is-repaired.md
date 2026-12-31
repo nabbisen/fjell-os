@@ -5,28 +5,29 @@
 **Ships in:** 0.57
 **Written:** 2026-12-31, at the audit of the documentation
 **Author:** architect
-**Tracks:** E-202, E-203, E-204, E-206, E-209, E-211, E-212, E-213, E-214, E-215
+**Tracks:** E-202, E-203, E-204, E-206, E-209, E-211, E-212, E-213, E-214, E-215, E-216
 
 ## The problem
 
-The audit compared the code with what the project once decided, and not only the pages with the code. In ten places the decision is right and the code does not keep it. Each has an entry in the [errata register](../ERRATA.md):
+The audit compared the code with what the project once decided, and not only the pages with the code. In eleven places the decision is right and the code does not keep it. Each has an entry in the [errata register](../ERRATA.md):
 
 | Erratum | The rule | What the code does |
 |---|---|---|
 | **E-202** | Only a publisher may write into the stream that tells a person how the node is | Every program that may read the stream may also write into it |
 | **E-203** | A program holds only what it uses | `devmgr` holds all five device regions, and uses none |
 | **E-204** | A task that has ended never runs again | When nothing is ready, the kernel goes back to the task that ran last, whatever has become of it |
-| **E-206** | The audit trail shows who tried what they may not do | It reports refusals that did not happen, and records the real ones as a success |
+| **E-206** | The audit trail shows who tried what they may not do | It reports refusals that did not happen, and records the real ones as a success. A capability call that failed stands there as done, and a lease binding as `cap.mint` |
 | **E-209** | Nothing after a damaged record is used | A model of the store, tested on every push, demands the opposite |
 | **E-211** | A manifest shows what authority a service has | It cannot name the clock, and accepts two rights that do not exist |
 | **E-212** | A node without a trusted key says so, and trusts nobody | It says so, holds a key of zeros, and advises a command that changes nothing |
 | **E-213** | A call that failed gives nothing that could be taken for an answer | A program that asks for audit records with an address that it may not use is told *Ok, no records* |
 | **E-214** | Authority ends when its holder drops it, and when its lease is revoked | A third call says that it takes back what was derived, and leaves a part of it usable |
 | **E-215** | The archive of a release is made from the tag, and holds no secret | It holds what lies in the folder, also files that git ignores. Nothing says so |
+| **E-216** | What the kernel and a program must agree on is written once | The kernel answers with one number for the kind of a capability, and the library reads another kind in it |
 
 None of them has harmed a node that anybody uses. Each of them is the kind of thing that harms one later: the next person builds on the rule, and the rule is not true.
 
-**Why now.** No release is made while an erratum is open. All ten repairs are small, and none needs a new idea. To carry them as accepted limitations would be to write down that the project knows of a rule that it breaks, and leaves it so.
+**Why now.** No release is made while an erratum is open. All eleven repairs are small, and none needs a new idea. To carry them as accepted limitations would be to write down that the project knows of a rule that it breaks, and leaves it so.
 
 ## The decisions
 
@@ -41,7 +42,8 @@ holders of the right for every endpoint, and fails for a second one. Three are n
 **D4 — the kernel waits in the kernel (E-204).** While no task is ready, the kernel stays where it is: it waits for an interrupt, takes it there, and looks again. It returns to user mode only with a task that it has just marked as running. The two other places that fall back to *the last task* choose again
 too.
 
-**D5 — a record says what happened (E-206).** A refused send, receive or call is recorded with the task, the slot that it used, and the error in `result`. When a lease is revoked, each task that is woken by it gets one record with *lease revoked*. If nobody waited, there is no record of a refusal.
+**D5 — a record says what happened (E-206).** A refused send, receive or call is recorded with the task, the slot that it used, and the error in `result`. When a lease is revoked, each task that is woken by it gets one record with *lease revoked*. If nobody waited, there is no record of a refusal. The calls that copy, narrow
+and delete a capability write their error, too, when they fail. Binding a capability to a lease gets the kind that RFC-v0.7.4-003 specified for it, `0x0603`, *lease.bound*. That adds a kind to a published list and changes no other.
 
 **D6 — the store itself is tested, and not a model of it (E-209).** `crates/fjell-store-model` is removed. The recovery that ships gets a property test: for any log with any damage, the records that are used are exactly those before the first damaged one, no sector is changed, and a disk that holds something
 may never be formatted. ADR-v0.6-002 gets a note that says so.
@@ -69,13 +71,18 @@ names the commit, and the tag that names it, or says that none does.
 
 *Why not add one more name to the list?* A list of what must stay out has to know about every private file that a folder can ever hold, and it says nothing when it does not. What a commit holds, everybody can look at, and whoever has the tag can compare it with the archive.
 
+**D12 — the kind of a capability has one number (E-216).** The number that the kernel answers today is written beside the name of each kind, in `fjell-cap`. The second table goes, or is made from the same list. `sys_cap_inspect` gives a program the kind and the rights by name, and no longer three bare numbers. A number that
+the library does not know is said to be unknown, and is never taken for a kind. Four names from 0.1 that were kept *for a transition* go: `DmaAlloc`, `AddressSpace`, `Frame` and `Task`. No capability has one of them, and their numbers stay free.
+
+*Why the numbers of the kernel, and not those of the table?* What a program is told today stays what it is. Only the table was wrong, and nothing reads it. **The wrapper returns something else than before, so it is a change of a stable interface,** like D10.
+
 ## What this does not do
 
 - It does not limit how much a publisher may send (**E-210**), and does not bring the timer back (**E-200**).
 - It does not make a call end when its receiver fails. That needs a decision of its own.
 - An action is still looked up in the *last* intent (ACTION-001). No action is carried out today.
 - Every program with an endpoint of its own still holds seven rights on it and needs one (row 58).
-- `cap_delete` and `cap_drop` still do the same, and give two different errors for an empty slot. One of them should go before the interfaces are fixed for 1.0.
+- `cap_delete` and `cap_drop` still do the same, and give two different errors for an empty slot. One of them should go before the interfaces are fixed for 1.0. [Interface Stability](../../docs/src/abi/policy.md#to-settle-before-the-freeze) lists what else has to be settled by then.
 
 ## Alternatives that were rejected
 
@@ -91,7 +98,7 @@ names the commit, and the tag that names it, or says that none does.
 3. `capability-topology` prints how many endpoints it counted. It fails, and names the program, when `driver-uart`, `sample-service` or `neg-test` gets the right to receive back, and when a named exception no longer exists.
 4. No device region is granted to `devmgr`, and no authority over leases to `init`.
 5. `schedule_next` has one way out, with a task whose state is `Running`. With `wfi` replaced by an instruction that does nothing, which the RISC-V specification allows, a boot and the tiers `ipc`, `uart-rx` and `task-lifecycle` still pass. The same replacement in the old code is run too, and what it shows is recorded.
-6. A test reads the audit records back: one for a refused send, one for a refused receive and one for a refused call, each with the task and the error; none for a lease that is revoked while nobody waits; one for each task that did wait.
+6. A test reads the audit records back: one for a refused send, one for a refused receive and one for a refused call, each with the task and the error; none for a lease that is revoked while nobody waits; one for each task that did wait. A `cap_copy` into a slot that is taken, a `cap_mint` that asks for more rights and a `cap_delete` of an empty slot leave a record with their error. A binding is *lease.bound*, and `auditd` prints that name.
 7. The property test of D6 fails when `recover` is changed to go on after a damaged record. No page, comment or manifest names the model as something that exists.
 8. A test goes through every kind and every right in `fjell-cap`, and the manifest accepts each. `NET_SEND`, `NET_RECV` and a key that is written twice are refused, each with its own message.
 9. No command, page or line of a boot offers a development key to a node. `verifyd` holds no keyring.
@@ -99,4 +106,5 @@ names the commit, and the tag that names it, or says that none does.
 the look at the right for user mode, or the one at the right to write, and the tier fails.
 11. A program that makes system call 13 is told `UnknownSyscall`, in a tier. No capability knows what it was derived from. The manifest refuses the right `REVOKE`. Where each number was, a line says that it is not to be used again.
 12. In a folder that also holds a file that git ignores, and one that it does not know, the archive has exactly the files that `git ls-tree -r --name-only HEAD` names, with the same content. With a tracked file changed, the command refuses and names it. The same fixture with the old command shows the two files in the archive.
-13. The rows of the design rules that name one of the ten say *Held*, or say what is still missing. The ten errata are closed, each with its evidence.
+13. A test goes through every kind: its number, read back, is the same kind. It fails when two numbers are exchanged in one place only. In a tier, `neg-test` asks for the kind of every sort of capability that it holds, and is told what it was given. What the kernel answers for a kind is the same number before and after.
+14. The rows of the design rules that name one of the eleven say *Held*, or say what is still missing. The eleven errata are closed, each with its evidence.

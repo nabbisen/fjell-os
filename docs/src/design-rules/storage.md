@@ -63,6 +63,8 @@ How it works is explained in [Storage](../external-design/storage.md) and [Boot 
 | BOOTCTL-010 | The machine restarts for a rollback only when the rollback is on the disk (RFC-0.57-005) | **Held** | `a_rollback_that_cannot_be_recorded_does_not_reset_the_machine` |
 | BOOTCTL-011 | `bootctl` decides with the block that is on the disk, or with none (RFC-0.55-001) | **Held** | `bootctl_decides_with_the_block_on_the_disk_or_with_none` |
 | BOOTCTL-012 | Every write raises the generation. When it cannot rise any more, nothing is written (RFC-0.55-003) | **Held** | `every_write_back_raises_the_generation_and_never_leaves_it_equal`, `an_exhausted_generation_writes_nothing` |
+| BOOTCTL-013 | A slot into which nothing was ever written is *empty*, and is never started (RFC 002) | **Held** | `boot_control_block_initial_slot_b_is_empty`, `an_empty_slot_cannot_be_booted` |
+| BOOTCTL-014 | Of the services, only `bootctl` can restart the machine. `init` cannot, so what starts the services does not also decide to go back (RFC 057) | **Unchecked** | The table in `task/spawn.rs` gives the right to `bootctl` and to the test program. No check counts who holds it |
 | POL-M6-002 | `storaged` never changes boot control on its own | **Held** | It writes what a caller sends, where `WRITE_POLICY` lets that caller write |
 | POL-M6-003 | `upgraded` changes boot control only through `bootctl` | **Held** | `WRITE_POLICY` does not name it |
 | POL-M6-004 | `bootctl` cannot write the whole device | **Held** | `WRITE_POLICY` gives it two sectors |

@@ -16,7 +16,7 @@ for a record of something a service decided waits for that**, or for another way
 | AUD-002 | A record of the kernel and a record of a service can be told apart | **Not built** | Only the kernel writes records |
 | AUD-003 | When records were lost, the export says how many | **Held** | `auditd` prints the count at the place where they are missing; `printed_plus_lost_equals_issued_passes` |
 | AUD-004 | A failure of `auditd` never stops the kernel | **Held** | It is an ordinary task (TRAP-003). When nobody reads the ring it fills, and then each new record is dropped and counted |
-| AUD-005 (AUD-INV-001, AUD-INV-002) | Every grant, refusal and revocation of a capability is recorded | **Partly held** | Grants and revocations while running are. The capabilities a task is created with are not (row 45). Most refusals are not (row 11). A refused message is, with `result: 0`, which means *it worked* everywhere else (E-206) |
+| AUD-005 (AUD-INV-001, AUD-INV-002) | Every grant, refusal and revocation of a capability is recorded | **Partly held** | Grants and revocations while running are. The capabilities a task is created with are not (row 45). Most refusals are not (row 11). A refused message is, with a result that says that it worked (AUD-021) |
 | AUD-006 (AUD-INV-003) | The end of start-up authority is recorded | **Held** | `init` gives it up by exiting, and the exit is recorded |
 | AUD-011 | Asking for records or for state is an interface of its own, and it can change nothing (founding architecture) | **Partly held** | `audit_drain` hands the records to one reader and takes them out of the ring. There is no other way to ask (row 51) |
 | AUD-012 | Each stored record holds the digest of the one before it, so that a change shows (founding architecture) | **Not built** | No record is stored (row 37). The format that waits for it has a checksum, which shows damage and not tampering (row 50) |
@@ -24,6 +24,8 @@ for a record of something a service decided waits for that**, or for another way
 | AUD-014 | `auditd` cannot sleep through a record (RFC-0.41-001) | **Held** | The `audit` test tier tries 120 moments at which it could |
 | AUD-015 | A reader can name every kind of record that the kernel writes (RFC-0.40-002) | **Unchecked** | The kernel and the format each have a list. They are equal, and nothing compares them |
 | AUD-019 | Only a program with the right to do so takes records out of the trail, or waits for them (RFC 054) | **Unchecked** | Both calls ask `require_cap` for it. No test tries them without the right, and RFC 039 and RFC 054 each ask for one |
+| AUD-020 | A record leaves the ring only when its reader has it. A reader that gives a wrong buffer destroys nothing (RFC 053) | **Unchecked** | `audit_drain` looks at a record, copies it, and then moves on by the number that it copied. No test breaks it off in the middle |
+| AUD-021 | A record says what happened: its kind names the act, and its result is 0 only when the act succeeded (RFC-0.38-004) | **Not held** | A refused message, and a capability call that failed, are recorded with 0. A lease binding is recorded as `cap.mint` (E-206) |
 
 ## What must be visible, and where
 

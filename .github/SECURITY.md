@@ -75,7 +75,7 @@ the reason before you report one.
 Also out of scope:
 
 - Findings that require already holding the root signing key, or root on the
-  machine that builds the release (OS1, OS7).
+  machine that builds the release (OS1, OS2, OS7).
 - Findings that depend on the operator misusing an option documented as
   dangerous — see also T19, which covers operator mistake *within* authorised
   scope and **is** in scope.

@@ -59,6 +59,7 @@ development key into one when they start, and nothing changes a key on a running
 | CRYPTO-001 | Cryptography comes from reviewed libraries. What is written here instead is for development, says so, and does not build by accident (decision SEC-04 of 0.21.2, RFC-v0.7.3-002) | **Partly held** | Signatures and key files use reviewed libraries. `fjell-sxt-crypto` builds only when a feature is named, and no program uses it. **But the SHA-256 of the measurement chain and of the attestation record is written here** |
 | CRYPTO-002 | A test value for cryptography is checked against an independent implementation when it is written, and the test says which one (RFC-v0.16-004) | **Partly held** | Those for Ed25519 and for the measurement of the service images say it. Those for AES-GCM, X25519 and HKDF name the standard only |
 | CRYPTO-003 | Where a page, a record or a line rests on development cryptography, it says so. This ends when hardware signs on a node that runs on it, and at no version (ADR-0.57-002) | **Held** | `attestd` says on every boot that its key is public. No test boot may print one of the claims in `FORBIDDEN_EVERYWHERE` |
+| CRYPTO-004 | A signature says what kind of thing it was made for, and with which algorithm. So it never counts for something else (RFC-v0.7-002, RFC-v0.7.2-002) | **Partly held** | The digest of each format begins with the name of its kind, such as `FJELL-ATTEST-V2`. The signature of a file covers the algorithm too: `the_domain_string_says_v2`, `a_wrong_length_magic_or_algorithm_is_refused`. **In the attestation record the algorithm stands beside the signature, and is not covered by it** |
 
 ## Releases, the system image and policies
 
@@ -72,6 +73,7 @@ development key into one when they start, and nothing changes a key on a running
 | REL-006 | A candidate slot holds a complete release | **Not built** | |
 | REL-007 | A signature covers the file itself, by its SHA-256, and names the key that made it (RFC-0.57-010) | **Held** | On the host: `the_digest_is_sha256`, `a_digest_changed_to_match_a_changed_file_is_refused_by_the_signature` |
 | REL-008 | The archive of a release holds what its tag names, and nothing else (RFC-v0.15-003) | **Not held** | `package-release` packs the folder, with files that git ignores (**E-215**). No archive was ever published |
+| REL-009 | **A valid signature gives no authority.** A signed program gets what the policy of the node allows, whatever its manifest asks for (RFC-v0.9-004) | **Not built** | No node takes in a program |
 | ROOTFS-001 (ROOTFS-INV-001, POL-M7-004) | `rootfsd` has no way to write | **Not built** | |
 | ROOTFS-002 (ROOTFS-INV-003, VERIFY-INV-005) | Every object of the system image can be checked by its digest, and is refused when it differs | **Not built** | |
 | ROOTFS-003 (ROOTFS-INV-002) | A service image is started only from a verified system image | **Not built** | The kernel measures the images it contains, and compares the result with nothing (row 14) |
@@ -81,6 +83,19 @@ development key into one when they start, and nothing changes a key on a running
 | POLICY-M7-003 | A policy that does not fit its schema is not loaded | **Not built** | As above |
 | POLICY-M7-004 | A policy denies what it does not name | **Held** | As BROKER-001 |
 | POLICY-M7-005 (VERIFY-INV-004) | A snapshot names the policy that was loaded | **Not built** | |
+
+### Not decided: when a node may run an older release again
+
+The decisions do not agree. **They have to before step 4** of the [plan](https://github.com/nabbisen/fjell-os/blob/main/ROADMAP.md), which says that a node can be updated and can go back.
+
+| What was decided | Where |
+|---|---|
+| An older release is refused, unless a policy allows it by name | REL-004, founding design |
+| There is no exception. Each confirmed release raises the lowest number that the node starts, *even if it was previously confirmed* | RFC-v0.3-003 |
+| An older version of a single service is allowed when somebody asks for it by name. It leaves a record | RFC-v0.9-004 |
+| A person, or a fleet, goes back to exactly such a release | REC-007, FLEET-005 |
+
+Taken together, **a fault that shows itself only after the confirmation has no way back.** RFC-v0.3-003 also has a second number, in which the author of a release names the oldest one that may still be installed. If only that number closed the door, a node could go back until somebody says that an older release is dangerous.
 
 ## Snapshots
 
@@ -99,6 +114,7 @@ development key into one when they start, and nothing changes a key on a running
 | SYNC-EXT-001 | A snapshot for one node and one for several nodes have the same core fields |
 | SYNC-EXT-002 | Anything added for several nodes is stated to be part of the digest |
 | SYNC-EXT-003 | Milestone 7 resolves no conflicts. **Replaced** by RFC-v0.7-004, which defines how conflicts are resolved |
+| SYNC-EXT-004 | What this node has confirmed about itself is never overwritten by what another one says. The record is marked as contested, and a person decides. A record with that mark is taken from nobody (RFC-v0.7-004, RFC-v0.7.2-002) |
 
 ## Freshness and provenance
 
@@ -179,10 +195,12 @@ No node has a network yet, so most of these wait for step 5 of the [plan](https:
 | REMOTE-006 | From outside, a node can be asked for a few named things, and each request is signed. **It cannot be given a command** (RFC-v0.8-004, [N5](../releasing/v1-non-goals.md)) | **Not built** | |
 | REMOTE-007 | What leaves a node is put together in one place, from a list of allowed fields of a fixed size. No text, no path and no memory leaves (ADR-v0.4-005) | **Partly held** | The list and its tests: `audit_allow_list_rejects_unknown_tags`, `builder_rejects_disallowed_audit_event`. Nothing leaves a node yet |
 | REMOTE-008 | **No program fetches or sends by itself.** A person, or a signed request, starts it (ADR-v0.4-004, ADR-v0.4-005) | **Not held** | `upgraded` asks for the list of updates at every start. Nothing comes, because there is no network (row 25) |
+| REMOTE-009 | **A node has one identity.** It is made at the first start, and is the same after every restart. Another board, or a newly written system, is a new node. A name that a person gives it is shown, and decides nothing. When the identity is damaged, the node says so, and does not take a new one by itself (RFC-v0.7-001, RFC-v0.7.2-001) | **Not built** | The format and its digest, tested on the host |
+| REMOTE-010 | A node has no list of certificate authorities. It talks only to a peer whose signer it was given, under the name that it was given (RFC-v0.4-003) | **Not built** | `secure-transportd` refuses every connection (row 25) |
 
 ## Several nodes
 
-No step of the plan asks for a [fleet](../architecture/fleet.md) yet. These were decided in RFC-v0.13-002 to -005, and hold if there is one. There are libraries for the records and for some of the rules. No service uses them, and they [do not keep all of what they should](../requirements/designs-not-built.md#the-libraries-that-wait). So all of these are **Not built**.
+No step of the plan asks for a [fleet](../architecture/fleet.md) yet. They were decided between 0.7 and 0.13, and hold if there is one. There are libraries for the records and for some of the rules. No service uses them, and they [do not keep all of what they should](../requirements/designs-not-built.md#the-libraries-that-wait). So all of these are **Not built**.
 
 | Rule | What must be true |
 |---|---|
@@ -193,3 +211,6 @@ No step of the plan asks for a [fleet](../architecture/fleet.md) yet. These were
 | FLEET-005 | Going back is bringing out the earlier release, with the same steps, the same checks and the same records (RFC-v0.13-004) |
 | FLEET-006 | A node that does not answer in time is not asked again by itself. The result names it, and a person decides (RFC-v0.13-004) |
 | FLEET-007 | What a node reports is kept as evidence and not believed when it contradicts what the node said before: a number that goes back, an older key epoch, a step that cannot follow the last one (RFC-v0.13-005) |
+| FLEET-008 | Who belongs to the fleet, and in which role, is what its signed list says, and not what a node says of itself. A node that cannot check the list refuses. An older list never replaces a newer one (RFC-v0.7.2-003, RFC-v0.8-001) |
+| FLEET-009 | Somebody who stands at a node can do there what the fleet may ask of it, without asking the fleet. Both leave the same record (RFC-v0.8-004) |
+| FLEET-010 | A node of a fleet takes a new release only when the signed plan says that it is its turn (RFC-v0.8-003) |

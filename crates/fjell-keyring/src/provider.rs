@@ -11,9 +11,9 @@ use crate::error::SigError;
 /// Provider that knows how to verify (and optionally produce) signatures
 /// for one or more `SignatureAlgorithm`s.
 ///
-/// Verification and signing both operate on a *raw payload*; the keyring
-/// is responsible for embedding the canonical domain separator
-/// `KEYRING_DOMAIN` before invoking the provider.
+/// Both get the *raw payload*: nobody has put a domain separator in front of
+/// it. So a provider adds its own, as `DevSignatureProvider` does. Without one,
+/// a signature that was made for one use would count for another (CRYPTO-004).
 pub trait SignatureProvider {
     /// True if this provider can verify signatures produced under `alg`.
     fn supports(&self, alg: SignatureAlgorithm) -> bool;

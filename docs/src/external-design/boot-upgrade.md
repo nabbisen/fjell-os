@@ -78,6 +78,8 @@ This is the design. **No step of it is built.**
 4. When it is healthy, it is confirmed. When it is not, the last confirmed system is started again.
 5. A failure at any point leaves the running system as it was, and leaves a record.
 
+**Not decided:** when a node may run an older release again. The decisions [do not agree](../design-rules/trust-and-recovery.md#not-decided-when-a-node-may-run-an-older-release-again).
+
 What exists towards it: signing and checking a bundle on the host, the rule that refuses an older release (`check_rollback`, run by host tests), and
 sections 2 and 3. `upgraded` asks for an update index, says that it got none, and exits.
 

@@ -27,7 +27,7 @@ The kernel writes every record, into a ring of 256 records in its own memory. No
 | `seq` | The number of the record. It rises by one and never repeats |
 | `kind` | What happened |
 | `arg0`, `arg1` | Details, by kind |
-| `result` | 0 when it succeeded, otherwise the negative value of the `SysError` |
+| `result` | 0 when it succeeded, otherwise the negative value of the `SysError`. **Some records say 0 for what was refused**, see below |
 | `task` | The slot of the task that was running, or `null` |
 | `tick` | How many traps the kernel had taken. **It orders the records, and it is not a time** |
 
@@ -38,7 +38,7 @@ The binary form that `audit_drain` hands out is `AuditRecordBin`, 32 bytes, in `
 | Subject | Recorded | Not recorded |
 |---|---|---|
 | Capabilities | Copying, minting, deleting, dropping, revoking. Installing, and a refused install | The capabilities that a task is created with (row 45) |
-| Leases | Revoking. A refused binding, and a refused revocation | Creating one, and binding one |
+| Leases | Revoking. Binding, under the name `cap.mint`. A refused binding, and a refused revocation | Creating one |
 | Messages | Send, receive, call and reply. Of what was refused: a call without the right capability, and a message that an endpoint could not take | A send or a receive without the right capability |
 | Tasks | The start of the kernel, exit and fault, and the creation of `init` | The creation of any other task |
 | Calls | An unknown call | Most refusals (row 11) |
@@ -47,8 +47,11 @@ The binary form that `audit_drain` hands out is `AuditRecordBin`, 32 bytes, in `
 The format also has kinds for a memory mapping, a page fault, a system call, a change of task, and a task that used up its time. The kernel writes none of these.
 A change of task is left out on purpose: there would be so many that they would push out what matters. **Messages are not left out, and they can do exactly that** (row 66).
 
-**Do not count `ipc.denied` as refusals** (row 45). The kernel writes one for a refused message, with `result` 0, which means *succeeded* in every other record. It also writes
+**Do not count `ipc.denied` as refusals** (row 45). The kernel writes one for a refused message, with `result` 0, as if it had succeeded. It also writes
 one each time that a lease is revoked, whether a message was waiting or not. In a normal boot nearly all of them are of the second kind.
+
+**Do not take a `cap.copy`, `cap.mint`, `cap.delete` or `cap.revoke` as proof that it was done.** These records say 0 also when the call failed, for example because the slot was taken. A `cap.mint`
+with a slot in `arg0` and the number of a lease in `arg1` is a binding, and no new capability. All of this is one defect (E-206).
 
 ## 3. Nothing is lost in silence
 
@@ -79,7 +82,7 @@ for the trail.
 |---|---|
 | No record survives a power cut | 37 |
 | Most refusals leave no record | 11 |
-| Several privileged operations that succeed leave no record. `ipc.denied` is written when nothing was denied | 45 |
+| Several privileged operations that succeed leave no record. Some records say what did not happen (E-206) | 45 |
 | A program that sends many messages can push important records out of the ring | 66 |
 | State cannot be asked for, and cannot be exported | 51 |
 | Anyone who can read the console can read the trail. No record is signed | 50 |

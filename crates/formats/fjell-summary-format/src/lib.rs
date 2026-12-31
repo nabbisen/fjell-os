@@ -1,7 +1,7 @@
 //! Measurement and release summary wire formats (RFC v0.7-003).
 //!
-//! Both summaries are signed via `attestd` and stored in the append-only log.
-//! They propagate across nodes via the snapshot-sync channel.
+//! Both are meant to be signed by `attestd`, kept in the append-only log, and
+//! sent to other nodes with a snapshot. No service does any of this yet.
 #![no_std]
 
 pub mod digest;

@@ -26,8 +26,6 @@ Which interfaces stay the same between versions, and what happens when one chang
 *The snapshot* is `cargo xtask abi-snapshot --verify`. *The frozen schema* is a file that a test compares with the encoder (by hand: `cargo xtask schema check`).
 Both run on every push.
 
-S7 names the labels that were written for 0.7. Most services use labels in other modules, and no decision says whether those will be stable.
-
 **Everything else can change at any time** (RFC 061 §9): what is inside the kernel, how a service is made, the policy of the broker, and what the nodes of a fleet send each other. The last two are to become stable some time after 1.0.
 
 ## The three tiers
@@ -51,6 +49,21 @@ After v1.0 none of these happens without a deprecation first. **Before v1.0 they
 be named under a `### Breaking` heading in `CHANGELOG.md`, which nothing checks.
 
 A new version of the semantic catalogue never uses an old tag for another meaning, and never changes an old schema in silence. **A bundle that was signed for version 1 stays valid.**
+
+## To settle before the freeze
+
+What is frozen stays, also when it was a mistake. These parts of the interface do nothing today, or exist twice, or say what is not so. Somebody who writes a service can be misled by each of them. **What becomes of them is not decided**, except where a row names an erratum.
+
+| What | Why it should not be frozen as it is |
+|---|---|
+| `cap_delete` and `cap_drop` | Two calls for one act. For an empty slot they answer with different errors |
+| `cap_revoke` and the right `REVOKE` | They leave a part of what they should end (**E-214**) |
+| The number of a capability's kind | The kernel and the library do not agree about it (**E-216**) |
+| The address and the stack that `task_start` takes | Every caller leaves them at 0. An address would start a program somewhere in its middle |
+| The badge of a capability | `cap_mint` writes it and `cap_inspect` shows it, and no receiver is ever told. Who sent a message, the kernel says |
+| Five errors and eight rights | No call returns these [errors](../api/syscalls.md#the-errors), and no call asks for these [rights](../external-design/capability-lease.md#2-kinds-and-rights) |
+| Five fields of `BootInfo` | Nobody has ever filled them |
+| The labels of messages outside S7 | S7 has the labels that were written for 0.7. Most services use others, and no decision says whether those will be stable |
 
 ## What the snapshot sees
 

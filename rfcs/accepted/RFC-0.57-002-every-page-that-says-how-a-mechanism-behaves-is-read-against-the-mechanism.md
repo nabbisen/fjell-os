@@ -369,6 +369,11 @@ already: `upgraded` asks for updates by itself at every start. **What a release 
 **A14 — what the dev team had seen in the sources was used, too.** Its lists name 516 places in the code. Every title was read, and in full the entries that say that the code or a test may be wrong, about 80. One is a defect of a release: `package-release` packs whatever lies in the folder, also files that git ignores
 (**E-215**, RFC-0.57-012 D11, **REL-008**). Others are in libraries that no service uses. Those were then read, and eight things were tried with a small program: **their tests pass, and the libraries do something else than their RFCs say.** A bundle is *verified* without a look at the program in it, and a node that was removed from a fleet stays a member. Eleven such differences stand on the page of the designs that were not built. One sentence of the architect was wrong, too: the fleet page said that a denial wins, after the name of a test. The finished work orders of 0.57 now say that they are finished, and the changelog says at its head and at its foot where the older sections are.
 
+**A15 — the RFCs that the architect had not read for lasting rules were read.** The index of the design rules said *the decisions of 0.10 to 0.57 were read*, which was true, and hid that the others were not. In the RFCs of 0.3 to 0.9 and in the first sixty stood nineteen rules that no page had. Some of them hold and are old: a capability is checked
+in one fixed order (**CAP-013**), a program names the capability that it uses (**CAP-014**), no page can be both written and executed (**MM-VM-012**). Others wait for their function: what the identity of a node is (**REMOTE-009**), and that a valid signature gives no authority (**REL-009**). **Three old decisions contradict each other**
+about when a node may run an older release again. That is written down where step 4 of the plan will need it, and is not decided here. While the rules were checked, two defects came to light: the kernel and the library number the kinds of capabilities differently (**E-216**, RFC-0.57-012 D12), and the audit trail records a capability call that failed as one that was done, and a lease binding under another name (**E-206** says so now). And
+the page on the stable interfaces now lists what should not be frozen as it is.
+
 **Acceptance criteria added:**
 
 34. Every RFC that asks for a function, a document or a command that does not exist is marked `Implemented-with-Errata`, and `docs/src/requirements/designs-not-built.md` names what is missing.
@@ -386,5 +391,6 @@ already: `upgraded` asks for updates by itself at every start. **What a release 
 46. `docs/src/design-rules/trust-and-recovery.md` says what may come from another computer and what may leave a node. `docs/src/releasing/release-handoff.md` says what a changelog may claim.
 47. The eight permanent invariants stand on `docs/src/identity/v1-direction.md` in the words of RFC 061, and every non-goal that RFC 061 and RFC-v0.15-005 decided is on `docs/src/releasing/v1-non-goals.md`, with what makes it tempting, why it is refused, and what to use instead.
 48. `docs/src/requirements/designs-not-built.md` says of the libraries that no service uses what they do otherwise than their RFCs say.
+49. `docs/src/design-rules/README.md` says which RFCs were read for lasting rules, and which of them in part. `docs/src/abi/policy.md` lists what has to be settled before the interface is frozen.
 
 *What this does not hold:* no program compares these pages with the RFCs. The search went by the names that an RFC introduces, and by reading. A design that never had a name of its own, and that I did not notice, is still missing.
