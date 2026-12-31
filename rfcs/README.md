@@ -565,7 +565,7 @@ What each release was about is in the [roadmap](../ROADMAP.md#what-has-been-rele
 
 ## Accepted (accepted/) — 9 RFCs
 
-They move to `done/` when 0.57.0 is released. The work of all nine is done and accepted. The audit of the documentation (2026-12-31) found ten more defects. RFC-0.57-012, below, would repair them, and no release is made while they are open.
+They move to `done/` when 0.57.0 is released. The work of all nine is done and accepted. The audit of the documentation (2026-12-31) found eleven more defects. RFC-0.57-012, below, would repair them, and no release is made while they are open.
 
 | RFC | Title | Ships in |
 |-----|-------|----------|

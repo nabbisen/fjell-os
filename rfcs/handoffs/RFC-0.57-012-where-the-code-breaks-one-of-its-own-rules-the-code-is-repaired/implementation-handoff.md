@@ -95,7 +95,7 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 - The head of `cspace.rs` (CAP-B) and the comment above `copy` describe the tree.
 - `Op::CapRevoke` in `fjell-proptest` does what revoking a **lease** does. Name it so.
 - The snapshot of the interfaces changes. Send me the line for `### Breaking` in the changelog.
-- *Pages:* CAP-012, `api/syscalls.md`, `external-design/capability-lease.md`, `external-design/kernel.md`.
+- *Pages:* CAP-012, `api/syscalls.md`, `external-design/capability-lease.md`, `external-design/kernel.md`, and the row of `cap_revoke` in `abi/policy.md` under *To settle before the freeze*.
 
 ### 11. The archive is the commit (D11, E-215)
 
@@ -114,7 +114,7 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 - `fjell_syscall::sys_cap_inspect` returns names: a structure with `kind`, `rights` and `badge`, and not three numbers in a row. What it does with a number that it does not know is written at the call.
 - Its callers are `neg-test` and `proxy-text`. Both use the rights only.
 - The snapshot of the interfaces changes. Send me the line for `### Breaking`, together with that of part 10.
-- *Pages:* INTERFACE-003, INTERFACE-008, the row of `CapInspect` in `api/syscalls.md`.
+- *Pages:* INTERFACE-003, INTERFACE-008, the row of `CapInspect` in `api/syscalls.md`, and the row on the number of a kind in `abi/policy.md`.
 
 ## Part 2 — checks that can pass without looking
 
