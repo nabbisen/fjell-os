@@ -12,7 +12,7 @@
 
 | Module | What it gives you | Stability |
 |---|---|---|
-| `service` | The loop of a service: `Listener`, `Message`, `answer` and `sys_ipc_reply4`. A line on the console, the end of the task, and the slot for telling that it is ready | Provisional |
+| `service` | The loop of a service: `Listener`, `Message` and `sys_ipc_reply4`. A line on the console, the end of the task, and the slot for telling that it is ready | Provisional |
 | `syscall` | The other calls: `sys_ipc_call`, `sys_ipc_send`, and copying, narrowing and dropping your own capabilities | Stable |
 | `cap` | `CapHandle`, `CapKind`, `CapRights`, `CapState`, `ObjectScope` | Stable |
 | `abi` | `SysError`, `SyscallNumber`, `ImageId`, `ServiceId`, `TaskLifecycle`, `LeaseId`, `LeaseEpoch` | Stable |

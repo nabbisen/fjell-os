@@ -97,31 +97,19 @@ const CAP_ATTESTD_EP: CapHandle = CapHandle(5);
 
 // ── IPC helpers ───────────────────────────────────────────────────────────────
 
-/// RFC-0.34-004 §C (closes E-034): `send_tag` no longer takes a data word.
-/// It never carried one — `IpcSend`'s `build_msg`
-/// (`crates/fjell-kernel/src/cap/syscall.rs`) only copies `tag.words` words,
-/// taken from bits 16-23 of the packed tag, and this call never set them —
-/// so removing the parameter changes no runtime behaviour. The
-/// `MAX_QUERY_RECORDS`/channel-id/max-count values this file's call sites
-/// used to pass were already inert.
-///
-/// **Updated 2026-10-14 (RFC-0.35-002 review).** This paragraph used to say,
-/// in the present tense, that `fjell-auditd` *never implements the
-/// `AUDIT_QUERY` protocol* and that the gap was *"not fixed here"*. There is
-/// no `AUDIT_QUERY` any more — RFC-0.35-002 retracted the sub-protocol and
-/// deleted its only caller — so the sentence described a protocol the tree
-/// no longer has. What remains true: `secure-transportd`'s receive loop
-/// serves one endpoint and never this service's, which is E-069's closure
-/// and `capability-topology`'s waiver for slot 2, not a pending fix.
-fn send_tag(ep: CapHandle, tag: u16) {
-    let _ = fjell_syscall::sys_ipc_send(ep.0, tag);
+/// Answer the call just received: a **reply** (RFC-0.57-012 D2). `fleetd` calls this service and gets its answer as the result of its call;
+/// this service holds `RECV` on that endpoint and no right to send on it. A reply carries no word here: the answers of this protocol have none.
+fn answer(tag: u16) {
+    let _ = fjell_syscall::sys_ipc_reply(tag);
 }
 
-/// Wait for one answer on `ep`: its label and first word. `None` is **no answer** -- the receive failed (the console says so, with the error) --
-/// which has no label and is not a wrong answer (RFC-0.57-008 F1: a caller used to read it as label 0).
-fn recv_answer(ep: CapHandle) -> Option<(u16, usize)> {
-    let msg = fjell_service_api::receive::answer("diagnosticsd", ep.0)?;
-    Some((msg.label, msg.words[0]))
+/// One request to `secure-transportd` and its answer: a **call**. `None` is **no answer** -- the call failed -- which has no label and is not
+/// a wrong answer (RFC-0.57-008 F1: a caller used to read it as label 0).
+fn call_sxt(tag: u16) -> Option<(u16, usize)> {
+    match fjell_syscall::sys_ipc_call4(CAP_SXT_EP.0, tag, [0; 4]) {
+        Ok((label, words)) => Some((label, words[0])),
+        Err(_) => None,
+    }
 }
 
 // ── Measurement head query ────────────────────────────────────────────────────
@@ -238,18 +226,16 @@ fn build_bundle(
 // ── Push via secure-transportd ────────────────────────────────────────────────
 
 fn push_bundle(_bundle: &fjell_diag_format::bundle::DiagnosticBundle) -> bool {
-    send_tag(CAP_SXT_EP, sxt::OPEN_CHANNEL);
-    let Some((reply, w0)) = recv_answer(CAP_SXT_EP) else {
+    let Some((reply, w0)) = call_sxt(sxt::OPEN_CHANNEL) else {
         return false;
     };
     if reply != sxt::OPENED {
         return false;
     }
     let _channel_id = w0;
-    send_tag(CAP_SXT_EP, sxt::DIAG_PUSH);
     // No answer is not the wrong answer; neither is an acknowledgement.
-    let acknowledged = matches!(recv_answer(CAP_SXT_EP), Some((sxt::DIAG_ACK, _)));
-    send_tag(CAP_SXT_EP, sxt::CLOSE);
+    let acknowledged = matches!(call_sxt(sxt::DIAG_PUSH), Some((sxt::DIAG_ACK, _)));
+    let _ = call_sxt(sxt::CLOSE);
     acknowledged
 }
 
@@ -376,8 +362,7 @@ pub extern "C" fn service_main() -> ! {
                 });
             }
             print_bool("audit_available", bundle.audit_available);
-            let _ = bundle.audit_event_count;
-            send_tag(CAP_TOOLS_EP, proto::BUNDLE_READY);
+            answer(proto::BUNDLE_READY);
         } else if tag == proto::PUSH {
             let (bundle, _attestation) = build_bundle(PROVIDER_ID, w0 as u64);
             let ok = push_bundle(&bundle);
@@ -386,7 +371,7 @@ pub extern "C" fn service_main() -> ! {
             } else {
                 proto::PUSH_FAULT
             };
-            send_tag(CAP_TOOLS_EP, reply);
+            answer(reply);
             sys_debug_writeln(if ok {
                 "diagnosticsd: bundle pushed"
             } else {
@@ -398,6 +383,8 @@ pub extern "C" fn service_main() -> ! {
             // it happens. Unlike the recv error, this is not an expected,
             // unchanging condition: it is an actual message arriving, rate
             // limited by whatever is sending it, not by this loop.
+            // A caller that nobody answers never comes back (RFC-0.57-012 D2): what this service does not know is refused.
+            answer(fjell_service_api::tags::REFUSED);
             sys_debug_writeln("diagnosticsd: unexpected tag on CAP_TOOLS_EP");
         }
     }

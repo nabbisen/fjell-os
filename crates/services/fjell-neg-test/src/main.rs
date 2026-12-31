@@ -50,7 +50,7 @@ const SLOT_LEASE_ADMIN: u32 = 4;
 const SLOT_TASK_CREATE: u32 = 5; // TaskCreate cap (used by sys_task_spawn)
 #[allow(dead_code)]
 const SLOT_TASK_CONTROL: u32 = 6; // TaskControl cap (used by sys_task_start/status)
-const SLOT_SAMPLE_EP: u32 = 7; // Endpoint cap to sample-service (object 6, RFC 042)
+const SLOT_SAMPLE_EP: u32 = 7; // Endpoint cap to sample-service (object 6, RFC 042): CALL and SEND, no receive (RFC-0.57-012 D2)
 const SLOT_REBOOT: u32 = 16; // Reboot cap, full rights (RFC-0.33-001 D15)
 // RFC-0.51-003 / E-129: four **non-endpoint** capabilities that carry `RECV` on purpose, so that the *kind* check is the only thing that can
 // refuse a receive on them. (The test used to use the four real management capabilities, which carried `RECV` only because their grants
@@ -460,8 +460,8 @@ fn test_cap_binding_is_set_once() {
 ///
 /// No service in the tree serves a *call* through the non-blocking receive, so
 /// this builds the smallest one. `sample-service` is asked to call us back on
-/// its dedicated endpoint (object 6, which we hold `RECV` on through
-/// `SLOT_SAMPLE_EP`); we drain that endpoint with `sys_ipc_try_recv` **only**
+/// **our own endpoint** (object 23, slot `SLOT_OWN_EP`, where we are the one
+/// receiver); we drain that endpoint with `sys_ipc_try_recv` **only**
 /// and reply. The reply is asserted by the caller, which prints
 /// `NEG:IPC:TRY_RECV_CALL_REPLIED:PASS` only if it receives the label sent here.
 /// Where `sys_ipc_try_recv` installs no reply edge, our `sys_ipc_reply` is refused
@@ -478,7 +478,7 @@ fn test_try_recv_serves_a_call() {
     }
     let mut arrived = false;
     for _ in 0..POLL_BUDGET {
-        match fjell_syscall::sys_ipc_try_recv(CapHandle(SLOT_SAMPLE_EP)) {
+        match fjell_syscall::sys_ipc_try_recv(CapHandle(SLOT_OWN_EP)) {
             Ok((label, _)) => {
                 arrived = label == tags::TRY_RECV_CALL_MSG;
                 break;
@@ -939,7 +939,7 @@ fn test_ipc_blocked_recv() {
     //    document). A sender-mismatch or wrong-tag reply here is a harness
     //    failure, not the thing under test: fail closed rather than
     //    guessing a TaskId and polling garbage.
-    let sample_tid = match sys_ipc_recv_msg(SLOT_SAMPLE_EP) {
+    let sample_tid = match sys_ipc_recv_msg(SLOT_OWN_EP) {
         Ok((label, _w0, _w1, _w2, _w3, sender)) if label == tags::IPC_TEST_ABOUT_TO_BLOCK => {
             ipc_sender_tid(sender)
         }
@@ -1075,10 +1075,10 @@ fn test_ipc_blocked_call_and_late_reply() {
 
     // 3. Receive sample-service's callback call.
     //    sample-service is blocked in ipc_call (waiting for our reply).
-    //    Its message is already in endpoint 0's sendq when we call recv.
-    // Receive the callback on sample-service's dedicated endpoint — the
-    // leased copy it calls on references object 6.
-    match sys_ipc_recv(SLOT_SAMPLE_EP) {
+    //    Its message is already in our endpoint's sendq when we call recv.
+    // Receive the callback on our own endpoint — the leased copy that sample-service
+    // calls on is a copy of its slot 2, which references object 23 (RFC-0.57-012 D2).
+    match sys_ipc_recv(SLOT_OWN_EP) {
         Ok(_) => {
             // Got the CALL_BACK_MSG from sample-service.
             // 4. Revoke the lease — this wakes sample-service (BLOCKED_CALL marker)

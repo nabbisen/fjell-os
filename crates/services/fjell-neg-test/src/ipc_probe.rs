@@ -4,7 +4,7 @@
 //! kernel must not depend on. A test that went through them would be testing the pair, and a defect in one would be covered by the other. The
 //! four blocks here are allowed **by name** in the callsite audit (`ALLOWED_RAW_SYSCALL_SITES`, `fjell-neg-test`), and for this reason only.
 //!
-//! The helper on the other end is `sample-service`, which calls this task back on its own endpoint (object 6) once for each probe and prints
+//! The helper on the other end is `sample-service`, which calls this task back on **this task's own endpoint** (object 23) once for each probe and prints
 //! what it received; this side serves the call and prints what *it* received. Each marker is printed by the task that read the value.
 
 use fjell_abi::error::SysError;
@@ -14,8 +14,10 @@ use fjell_service_api::ipc_probe::{
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{sys_debug_writeln, sys_yield};
 
-/// `neg-test`'s endpoint capability to `sample-service` (object 6): `CALL`, `SEND` and `RECV` all (the other scenarios drain it too).
+/// `neg-test`'s endpoint capability to `sample-service` (object 6): `CALL` and `SEND`. It does not receive there (RFC-0.57-012 D2).
 const SLOT_SAMPLE_EP: u32 = 7;
+/// `neg-test`'s own endpoint (object 23): where it receives what `sample-service` sends and calls (RFC-0.57-012 D2).
+const SLOT_OWN_EP: u32 = 0;
 /// Yields a side spends so that the other has certainly reached the syscall it is about to make.
 const SETTLE: u32 = 400;
 
@@ -162,7 +164,7 @@ fn setup_failed(what: &str) {
 
 /// Receive one probe and say which it was; `None` (with the setup failure said) if it was not the one expected.
 fn expect(label: u16, what: &str) -> Option<[usize; 4]> {
-    match recv_dirty(SLOT_SAMPLE_EP) {
+    match recv_dirty(SLOT_OWN_EP) {
         Ok((l, w)) if l == label => Some(w),
         _ => {
             setup_failed(what);

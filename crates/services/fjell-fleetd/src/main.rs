@@ -30,7 +30,7 @@ mod rt;
 
 use fjell_cap::CapHandle;
 use fjell_service_api::diagnosticsd as proto;
-use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_exit};
+use fjell_syscall::{sys_debug_writeln, sys_exit};
 
 #[panic_handler]
 fn panic(_: &core::panic::PanicInfo) -> ! {
@@ -43,8 +43,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 //   slot 1 — `diagnosticsd`'s CAP_TOOLS_EP, the one endpoint this line
 //            installs a capability to (RFC-0.37-001 R4, least privilege:
 //            the same argument RFC-0.35-001 R5 made for the update-path
-//            channel). SEND|RECV: both sides send a request and block on a
-//            reply, the same shape as that channel.
+//            channel). `CALL`: fleetd asks and the answer is the result of the
+//            call; it has no right to receive there (RFC-0.57-012 D2).
 //
 // The trigger-receive slot (`init` → `fleetd`) is not declared here as a
 // named `CapHandle` constant — see
@@ -106,34 +106,17 @@ fn run_event_loop() -> ! {
 /// RFC-0.37-001 R6: the instigator's own read, alongside `diagnosticsd`'s
 /// own output (printed by `diagnosticsd` itself) — the pattern
 /// RFC-0.34-004's `semantic-liar` tier established.
+///
+/// A **call** (RFC-0.57-012 D2): the answer is the result of the call, and this program holds `CALL` on the endpoint and no right to receive on it.
+/// The label is all it reads (the bundle holds no audit records, so there is no count to print).
 fn request_remote_diag() {
-    let _ = fjell_syscall::sys_ipc_send(CAP_DIAGNOSTICSD_EP.0, proto::BUILD_BUNDLE);
-    match fjell_service_api::receive::answer("fleetd", CAP_DIAGNOSTICSD_EP.0) {
-        Some(msg) if msg.label == proto::BUNDLE_READY => {
-            sys_debug_write("fleetd: bundle ready (audit_event_count=");
-            write_u64(msg.words[0] as u64);
-            sys_debug_writeln(")");
+    match fjell_syscall::sys_ipc_call(CAP_DIAGNOSTICSD_EP.0, proto::BUILD_BUNDLE) {
+        Ok(label) if label == proto::BUNDLE_READY => {
+            sys_debug_writeln("fleetd: bundle ready");
             sys_debug_writeln(fjell_service_api::negative_markers::REMOTE_DIAG_BUNDLE_READY);
         }
-        Some(_) => sys_debug_writeln("fleetd: unexpected reply from diagnosticsd"),
-        // No answer (the line above it says why).
-        None => sys_debug_writeln("fleetd: diagnosticsd gave no answer"),
+        Ok(_) => sys_debug_writeln("fleetd: unexpected reply from diagnosticsd"),
+        Err(_) => sys_debug_writeln("fleetd: diagnosticsd gave no answer: the call failed"),
     }
 }
 
-fn write_u64(mut n: u64) {
-    let mut buf = [0u8; 20];
-    let mut i = buf.len();
-    if n == 0 {
-        sys_debug_write("0");
-        return;
-    }
-    while n > 0 {
-        i -= 1;
-        buf[i] = b'0' + (n % 10) as u8;
-        n /= 10;
-    }
-    if let Ok(s) = core::str::from_utf8(&buf[i..]) {
-        sys_debug_write(s);
-    }
-}

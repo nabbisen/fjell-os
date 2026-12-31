@@ -63,7 +63,7 @@ expected_markers = [
     "diagnosticsd: last_attestation_available=true",
     "diagnosticsd: last_attestation sha256:",
     "diagnosticsd: audit_available=false",
-    "fleetd: bundle ready (audit_event_count=0)",
+    "fleetd: bundle ready",
     "NEG:REMOTE_DIAG:BUNDLE_READY:PASS",
 ]
 expect_chain_head = [

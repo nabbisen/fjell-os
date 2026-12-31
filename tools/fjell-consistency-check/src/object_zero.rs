@@ -35,13 +35,11 @@
 //! kernel half, and neither is sufficient alone.**
 //!
 //! **What this does not say, so a reader does not assume otherwise.**
-//! - It does **not** say "no two tasks receive on one object". That is not true of this
-//!   tree and is not meant to be: the update path's metadata channel
-//!   (`UPDATE_CHANNEL_EP_OBJECT`) and the `fleetd` <-> `diagnosticsd` tools channel are
-//!   deliberate bidirectional rendezvous, each side holding `SEND | RECV`; and several
-//!   one-way senders are installed with `ALL_NON_META`, which carries `RECV` they never
-//!   use. A structural "two holders of `RECV`" rule would fail on both. Object 0 is the
-//!   one object whose being shared was the defect.
+//! - It does **not** say "no two tasks receive on one object". That is a different check, and
+//!   it is `capability_use::endpoint_receivers` (RFC-0.57-012 D2, called from
+//!   `capability-topology`), which counts the programs that may receive on each endpoint and
+//!   has no exceptions. This one is about object 0, the one object whose being shared was the
+//!   defect, and the default arm.
 //! - It does not see capabilities created at runtime by `sys_cap_install` (RFC-0.45-002).
 //!   Since 0.45 exactly one task calls it -- `cap-broker`, the only holder of `CapInstall`
 //!   (`init`'s slot 27 was removed, RFC-0.45-002 R2) -- and what it installs is `Endpoint`

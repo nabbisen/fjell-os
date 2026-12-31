@@ -153,6 +153,20 @@ pub struct Grant {
     /// Names of the rights as written (`SEND`, ...); `?` is a rights expression the check cannot read.
     pub rights: Vec<String>,
     pub site: String,
+    /// For an `Endpoint`: the object it is a capability to (RFC-0.57-012 D2 counts who may receive on each).
+    pub object: Object,
+}
+
+/// The object an endpoint grant names, as far as the check can work it out.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Object {
+    /// Not an endpoint: the object is not what this is about.
+    NotAnEndpoint,
+    N(u32),
+    /// The grant of the broker's table (`BROKERED_ENDPOINTS`, one grant for each entry): read by [`endpoint_receivers`] from the table itself.
+    Brokered,
+    /// An object the check cannot work out: the text as written.
+    Unknown(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -772,6 +786,7 @@ fn grants_in(file: &str, src: &str, ctx: &Ctx, default_image: Option<&str>, out:
         // who: from the enclosing conditions
         let mut images: Option<Vec<String>> = default_image.map(|d| vec![d.to_string()]);
         let mut loop_slots: Option<Vec<u32>> = None;
+        let mut loop_objects: Vec<Option<u32>> = Vec::new();
         let mut rights_from_table = false;
         let mut regions_for: Option<&Vec<(String, Vec<u32>)>> = None;
         for h in enclosing_headers(src, at) {
@@ -794,10 +809,13 @@ fn grants_in(file: &str, src: &str, ctx: &Ctx, default_image: Option<&str>, out:
                     if let Some(e) = matching(&h, a) {
                         let mut v = Vec::new();
                         for t in split_top(&h[a + 1..e], ',') {
-                            let t = t.trim().trim_start_matches('(');
-                            let first = t.split(',').next().unwrap_or("");
+                            let t = t.trim().trim_start_matches('(').trim_end_matches(')');
+                            let mut parts = t.splitn(2, ',');
+                            let first = parts.next().unwrap_or("");
+                            let second = parts.next().unwrap_or("");
                             if let Some(n) = eval(first, ctx.consts, 0) {
                                 v.push(n);
+                                loop_objects.push(eval(second.trim(), ctx.consts, 0));
                             }
                         }
                         loop_slots = Some(v);
@@ -840,12 +858,47 @@ fn grants_in(file: &str, src: &str, ctx: &Ctx, default_image: Option<&str>, out:
                 slots.push(Slot::Unknown(expr.clone()));
             }
             for s in slots {
+                let object = if kind != "Endpoint" {
+                    Object::NotAnEndpoint
+                } else {
+                    // `object_id: X`, or the shorthand `object_id,` of a loop's variable
+                    let o = field(&cap, "object_id").map(|f| squash(&f)).unwrap_or_else(|| {
+                        if squash(&cap).contains("object_id,") { "object_id".to_string() } else { String::new() }
+                    });
+                    if o == "ep_obj" {
+                        // the table's own value for this image: `Some(6)`, `Some(NAME)`
+                        let v = ctx.ep_obj.iter().find(|(i, _)| i == image).map(|(_, v)| v.clone()).unwrap_or_default();
+                        let v = v.trim().trim_start_matches('{').trim_end_matches('}').trim().to_string();
+                        let inner = v.strip_prefix("Some(").and_then(|x| x.strip_suffix(')')).unwrap_or("");
+                        match eval(inner, ctx.consts, 0) {
+                            Some(n) => Object::N(n),
+                            None => Object::Unknown(format!("ep_obj arm `{v}`")),
+                        }
+                    } else if o == "e.object" {
+                        Object::Brokered
+                    } else if o == "object_id" && loop_slots.is_some() {
+                        let idx = match &s {
+                            Slot::N(n) => loop_slots.as_ref().and_then(|v| v.iter().position(|x| x == n)),
+                            Slot::Unknown(_) => None,
+                        };
+                        match idx.and_then(|i| loop_objects.get(i).copied().flatten()) {
+                            Some(n) => Object::N(n),
+                            None => Object::Unknown(o),
+                        }
+                    } else {
+                        match eval(&o, ctx.consts, 0) {
+                            Some(n) => Object::N(n),
+                            None => Object::Unknown(o),
+                        }
+                    }
+                };
                 out.push(Grant {
                     image: image.clone(),
                     slot: s,
                     kind: kind.clone(),
                     rights: rights.clone(),
                     site: site.clone(),
+                    object,
                 });
             }
         }
@@ -1675,6 +1728,116 @@ pub fn judge_with(tree: &Tree, images: &[String], kept: &[Kept]) -> Result<Repor
     }
 }
 
+/// RFC-0.57-012 D2 (E-202): what the count of receivers found.
+#[derive(Debug)]
+pub struct Receivers {
+    /// Endpoint objects that at least one grant names.
+    pub endpoints: usize,
+    /// Of those, the ones with exactly one program that may receive.
+    pub one_receiver: usize,
+    /// Of those, the ones nobody may receive on: their numbers (a send to what nothing serves, or a capability a program holds to object 0).
+    pub none: Vec<u32>,
+}
+
+/// **One receiver for each endpoint, with no exceptions.** For every `Endpoint` grant that carries `RECV`, the object it names is worked out
+/// (a number, a constant, the value of `ep_obj` for that program, the object of a loop's tuple, the entries of `BROKERED_ENDPOINTS`) and the
+/// programs that may receive there are counted. A second program fails the check, and the failure names both and the sites. An object it cannot
+/// work out, or rights it cannot read, fails and names the grant: a count that skips what it cannot read is a count of what it can read.
+///
+/// A program that holds `RECV` through two slots on the same object is one receiver. What it does not see are capabilities that
+/// `cap-broker` installs at run time (`sys_cap_install`): `BROKERED_ENDPOINTS` states those, and its entries are counted here as grants of the broker.
+pub fn endpoint_receivers(tree: &Tree, images: &[String]) -> Result<Receivers, Vec<String>> {
+    let grants = all_grants(tree, images)?;
+    let mut why = Vec::new();
+    // object -> (program, slot, site) for every grant of RECV
+    let mut holders: BTreeMap<u32, Vec<(String, String, String)>> = BTreeMap::new();
+    let mut named: BTreeSet<u32> = BTreeSet::new();
+    for g in &grants {
+        match &g.object {
+            Object::NotAnEndpoint => {}
+            Object::Unknown(t) => why.push(format!(
+                "{}: {} slot {}: an endpoint whose object this check cannot work out (`{t}`)",
+                g.site, g.image, g.slot
+            )),
+            Object::Brokered => {
+                for (object, rights) in brokered_entries(tree, &mut why) {
+                    named.insert(object);
+                    if rights.iter().any(|r| r == "RECV") {
+                        holders.entry(object).or_default().push((g.image.clone(), format!("{} (BROKERED_ENDPOINTS)", g.slot), g.site.clone()));
+                    }
+                }
+            }
+            Object::N(o) => {
+                named.insert(*o);
+                if g.rights.iter().any(|r| r == "?") {
+                    why.push(format!(
+                        "{}: {} slot {}: an endpoint grant whose rights this check cannot read: it cannot say whether it may receive on object {o}",
+                        g.site, g.image, g.slot
+                    ));
+                } else if g.rights.iter().any(|r| r == "RECV") {
+                    holders.entry(*o).or_default().push((g.image.clone(), g.slot.to_string(), g.site.clone()));
+                }
+            }
+        }
+    }
+    let mut one = 0;
+    for (object, hs) in &holders {
+        let programs: BTreeSet<&String> = hs.iter().map(|(i, _, _)| i).collect();
+        if programs.len() > 1 {
+            why.push(format!(
+                "endpoint object {object} has {} programs that may receive on it: {}",
+                programs.len(),
+                hs.iter().map(|(i, sl, site)| format!("{i} (slot {sl}, {site})")).collect::<Vec<_>>().join(", ")
+            ));
+        } else {
+            one += 1;
+        }
+    }
+    if !why.is_empty() {
+        return Err(why);
+    }
+    let none: Vec<u32> = named.iter().filter(|o| !holders.contains_key(o)).copied().collect();
+    Ok(Receivers { endpoints: named.len(), one_receiver: one, none })
+}
+
+/// The entries of `BROKERED_ENDPOINTS`: the object and the rights each is delegated with.
+fn brokered_entries(tree: &Tree, why: &mut Vec<String>) -> Vec<(u32, Vec<String>)> {
+    let decl: Vec<String> = tree.declarations.iter().map(|(_, s)| prepare(s)).collect();
+    let srcs: Vec<&str> = decl.iter().map(String::as_str).collect();
+    let consts = constants(&srcs);
+    let mut out = Vec::new();
+    let Some(src) = decl.iter().find(|d| d.contains("pub const BROKERED_ENDPOINTS")) else {
+        why.push("the declarations have no `BROKERED_ENDPOINTS`: the broker's grants cannot be counted".to_string());
+        return out;
+    };
+    let at = src.find("pub const BROKERED_ENDPOINTS").unwrap();
+    let Some(eq) = src[at..].find("= &[").map(|p| p + at + 3) else {
+        why.push("`BROKERED_ENDPOINTS` is not a `&[..]` list".to_string());
+        return out;
+    };
+    let Some(close) = matching(src, eq) else {
+        why.push("`BROKERED_ENDPOINTS` is not bracket-balanced".to_string());
+        return out;
+    };
+    for entry in split_top(&src[eq + 1..close], ',') {
+        if entry.trim().is_empty() {
+            continue;
+        }
+        let object = field(&entry, "object").and_then(|o| eval(&o, &consts, 0));
+        let rights = field(&entry, "rights").map(|r| {
+            // `RIGHT_SEND_BIT | RIGHT_RECV_BIT`: names between `RIGHT_` and `_BIT`
+            r.split('|')
+                .filter_map(|t| t.trim().strip_prefix("RIGHT_").and_then(|x| x.strip_suffix("_BIT")).map(str::to_string))
+                .collect::<Vec<_>>()
+        });
+        match (object, rights) {
+            (Some(o), Some(r)) if !r.is_empty() => out.push((o, r)),
+            _ => why.push(format!("`BROKERED_ENDPOINTS` has an entry that this check cannot read: `{}`", squash(&entry))),
+        }
+    }
+    out
+}
+
 /// For a person to read: every grant with the rights no call shows. (`CAPABILITY_USE_TABLE=1`.)
 pub fn table(tree: &Tree, images: &[String]) -> Vec<String> {
     let mut out = Vec::new();
@@ -1821,6 +1984,90 @@ mod tests {
         let kept = [Kept { image: "INIT", slot: Some(28), right: "TASK_CREATE", reason: "a reason that the call makes unnecessary" }];
         let why = judge_with(&t, &image_ids(&t), &kept).expect_err("a stale reason must fail");
         assert!(why.iter().any(|w| w.contains("no grant needs the reason any more")), "{why:#?}");
+    }
+
+    // ── RFC-0.57-012 D2 (E-202): one receiver for each endpoint ──
+
+    /// Replace the first `old` after `anchor` in `spawn.rs` with `new`: one more right on one grant, in the tree as it is.
+    fn grant_changed(t: &mut Tree, anchor: &str, old: &str, new: &str) {
+        let a = t.spawn.find(anchor).unwrap_or_else(|| panic!("the anchor `{anchor}` has moved"));
+        let o = t.spawn[a..].find(old).unwrap_or_else(|| panic!("`{old}` is not after `{anchor}`")) + a;
+        t.spawn.replace_range(o..o + old.len(), new);
+    }
+
+    fn receivers_real(t: &Tree) -> Result<Receivers, Vec<String>> {
+        endpoint_receivers(t, &image_ids(t))
+    }
+
+    fn expect_two_receivers(t: &Tree, object: u32, programs: [&str; 2]) {
+        let why = receivers_real(t).expect_err("a second receiver must fail");
+        let line = why
+            .iter()
+            .find(|w| w.contains(&format!("endpoint object {object} has 2 programs that may receive on it")))
+            .unwrap_or_else(|| panic!("it failed, but not on object {object}: {why:#?}"));
+        for p in programs {
+            assert!(line.contains(p), "the failure for object {object} does not name {p}: {line}");
+        }
+    }
+
+    #[test]
+    fn the_real_tree_has_one_receiver_for_each_endpoint_it_counts() {
+        let r = receivers_real(&real_tree()).unwrap_or_else(|why| panic!("{why:#?}"));
+        assert!(r.endpoints >= 20, "it counted {} endpoints; a count that reads nothing also passes", r.endpoints);
+        assert!(r.one_receiver >= 18, "only {} have a receiver", r.one_receiver);
+        assert_eq!(r.one_receiver + r.none.len(), r.endpoints);
+    }
+
+    #[test]
+    fn driver_uart_given_recv_on_the_serial_input_endpoint_fails_naming_it_and_init() {
+        let mut t = real_tree();
+        grant_changed(&mut t, "image_id == fjell_abi::service::ImageId::DRIVER_UART {", "rights: CapRights::SEND,", "rights: CapRights::SEND | CapRights::RECV,");
+        expect_two_receivers(&t, 9, ["DRIVER_UART", "INIT"]);
+    }
+
+    #[test]
+    fn sample_service_given_recv_on_neg_tests_endpoint_fails() {
+        let mut t = real_tree();
+        grant_changed(&mut t, "object_id: fjell_abi::service::NEG_TEST_OWN_EP_OBJECT,\n                        rights: CapRights::SEND | CapRights::CALL | CapRights::COPY", "CapRights::SEND | CapRights::CALL | CapRights::COPY", "CapRights::SEND | CapRights::CALL | CapRights::COPY | CapRights::RECV");
+        expect_two_receivers(&t, 23, ["SAMPLE_SERVICE", "NEG_TEST"]);
+    }
+
+    #[test]
+    fn neg_test_given_recv_on_sample_services_endpoint_fails() {
+        let mut t = real_tree();
+        grant_changed(&mut t, "// Slot 7: endpoint cap to sample-service", "rights: CapRights::SEND | CapRights::CALL,", "rights: CapRights::SEND | CapRights::RECV | CapRights::CALL,");
+        expect_two_receivers(&t, 6, ["NEG_TEST", "SAMPLE_SERVICE"]);
+    }
+
+    #[test]
+    fn upgraded_given_recv_on_the_update_channel_fails() {
+        let mut t = real_tree();
+        grant_changed(&mut t, "image_id == fjell_abi::service::ImageId::UPGRADED {", "rights: CapRights::CALL,", "rights: CapRights::CALL | CapRights::RECV,");
+        expect_two_receivers(&t, 17, ["UPGRADED", "SECURE_TRANSPORTD"]);
+    }
+
+    #[test]
+    fn fleetd_given_recv_on_diagnosticsds_endpoint_fails() {
+        let mut t = real_tree();
+        grant_changed(&mut t, "image_id == fjell_abi::service::ImageId::FLEETD {", "rights: CapRights::CALL,", "rights: CapRights::CALL | CapRights::RECV,");
+        expect_two_receivers(&t, 19, ["FLEETD", "DIAGNOSTICSD"]);
+    }
+
+    #[test]
+    fn a_receive_through_the_brokers_table_counts() {
+        let mut t = real_tree();
+        let old = "rights: RIGHT_SEND_BIT,";
+        let at = t.declarations.iter().position(|(_, s)| s.contains(old)).expect("the brokered entry has moved");
+        t.declarations[at].1 = t.declarations[at].1.replace(old, "rights: RIGHT_SEND_BIT | RIGHT_RECV_BIT,");
+        expect_two_receivers(&t, 23, ["CAP_BROKER", "NEG_TEST"]);
+    }
+
+    #[test]
+    fn an_endpoint_it_cannot_work_out_fails_and_does_not_count_as_one_receiver() {
+        let mut t = real_tree();
+        grant_changed(&mut t, "image_id == fjell_abi::service::ImageId::FLEETD {", "object_id: fjell_abi::service::DIAGNOSTICSD_TOOLS_EP_OBJECT,", "object_id: some_table[0],");
+        let why = receivers_real(&t).expect_err("an object it cannot read must fail");
+        assert!(why.iter().any(|w| w.contains("FLEETD slot 1") && w.contains("cannot work out")), "{why:#?}");
     }
 
     // ── what it reads, on small fixtures ──

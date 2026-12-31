@@ -1251,11 +1251,25 @@ pub fn check() -> ExitCode {
                     println!("{NAME}: use — {l}");
                 }
             }
+            // RFC-0.57-012 D2 (E-202): one receiver for each endpoint, no exceptions.
+            let receivers_note = match fjell_consistency_check::capability_use::endpoint_receivers(&tree, &images) {
+                Ok(r) => format!(
+                    "; {} endpoints counted, {} with one program that may receive and none with a second (no exceptions); nobody may receive on object(s) {:?}",
+                    r.endpoints, r.one_receiver, r.none
+                ),
+                Err(why) => {
+                    ok = false;
+                    for w in why {
+                        eprintln!("{NAME}: FAIL — {w}");
+                    }
+                    String::new()
+                }
+            };
             match fjell_consistency_check::capability_use::judge(&tree, &images) {
                 Ok(r) => format!(
                     "; {} rights of {} grants compared with calls: {} shown by a call through that slot, {} kept with a named reason",
                     r.compared, r.grants, r.by_call, r.kept
-                ),
+                ) + &receivers_note,
                 Err(why) => {
                     ok = false;
                     for w in why {

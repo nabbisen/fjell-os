@@ -56,15 +56,20 @@ const MEASUREDD_EP_OBJECT: u32 = 2;
 /// this function and fails if the list grows without a reason or an entry outlives its need).
 ///
 /// Slot 0 of the two services whose **job is to bind capabilities to leases they create** -- `neg-test` (the
-/// negative-test fixture) and `sample-service` (the blocked-IPC fixture). A capability binds **once**
+/// negative-test fixture) and `sample-service` (the blocked-IPC fixture) -- **and `sample-service`'s slot 2**. A capability binds **once**
 /// (RFC-0.38-004, E-090: a second bind is refused even to the same lease), so a source that boot had already bound could
 /// never be bound again, and the dozen lease scenarios (copy a capability, bind the copy, revoke, observe `LeaseRevoked`)
 /// would have nothing to copy. Slot 0 names only the fixture's own endpoint; it carries no authority the fixture does not
-/// hold in its bound slots. **Two capabilities of the 101 a boot installs**, both in fixtures that production does not
+/// hold in its bound slots. **Slot 2 of `sample-service` is `neg-test`'s endpoint** (RFC-0.57-012 D2): the blocked-call scenario
+/// copies *that* one, because the call back has to reach the one program that receives there, and a copy of a bound capability
+/// is bound (it is refused, `BadState`, when `sample-service` binds it to the lease it has just made). It is the same kind of
+/// capability as slot 0 -- a fixture's source for a copy -- and carries `SEND`, `CALL` and `COPY` on an endpoint that
+/// `neg-test` already holds `RECV` on. Three capabilities a boot installs, all in fixtures that production does not
 /// depend on; every other grant, including every capability of every service that does real work, is bound.
 fn unbound_fixture_slots(image_id: ImageId) -> &'static [usize] {
     match image_id {
-        ImageId::NEG_TEST | ImageId::SAMPLE_SERVICE => &[0],
+        ImageId::NEG_TEST => &[0],
+        ImageId::SAMPLE_SERVICE => &[0, 2],
         _ => &[],
     }
 }
@@ -390,9 +395,9 @@ fn spawn_with_lease(
                         | CapRights::MINT
                         | CapRights::INSPECT
                 }
-                fjell_abi::service::ImageId::SAMPLE_SERVICE => {
-                    CapRights::SEND | CapRights::RECV | CapRights::CALL | CapRights::COPY
-                }
+                // `sample-service` receives on its own endpoint, and copies it for the lease that its blocked-receive test
+                // binds (RFC-0.57-012 D3); what it sends and calls goes through slot 2, `neg-test`'s endpoint (D2).
+                fjell_abi::service::ImageId::SAMPLE_SERVICE => CapRights::RECV | CapRights::COPY,
                 _ => CapRights::RECV,
             };
             if let Some(ep_obj) = ep_obj {
@@ -773,18 +778,19 @@ fn spawn_with_lease(
                     },
                 );
             }
-            // Slot 7: endpoint cap to sample-service (object 6) for NEG_TEST —
-            // both legs of the RFC 042 IPC protocol run on this endpoint.
+            // Slot 7: endpoint cap to sample-service (object 6) for NEG_TEST — what
+            // `neg-test` asks it and sends it (RFC 042's IPC protocol). The answers and the
+            // calls back come to `neg-test`'s own endpoint (object 23), through
+            // `sample-service`'s slot 2.
             if image_id == fjell_abi::service::ImageId::NEG_TEST {
                 cs.grant(
                     7,
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: 6,
-                        // RFC-0.57-012 D3: what its tests do on this endpoint -- they send to it and call it, and receive on
-                        // it (RFC-0.57-012 D2 moves the receiving to `neg-test`'s own endpoint). Nothing copies, narrows or
-                        // inspects it.
-                        rights: CapRights::SEND | CapRights::RECV | CapRights::CALL,
+                        // RFC-0.57-012 D2/D3: `neg-test` sends to `sample-service` and calls it, and **does not receive on
+                        // its endpoint** (it receives on its own, slot 0). Nothing copies, narrows or inspects it.
+                        rights: CapRights::SEND | CapRights::CALL,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -831,6 +837,25 @@ fn spawn_with_lease(
                         rights: CapRights::LEASE_CREATE
                             | CapRights::LEASE_REVOKE
                             | CapRights::LEASE_BIND,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+            }
+            // Slot 2 for SAMPLE_SERVICE (RFC-0.57-012 D2): a capability to **`neg-test`'s own endpoint**
+            // (object 23, where `neg-test` receives), with `SEND` and `CALL` for what `sample-service` sends and
+            // asks it in the tests, and `COPY` for the copy that it binds to a lease (the blocked-receive and
+            // call-back scenarios). Before this, `sample-service` sent to its *own* endpoint (object 6) and
+            // `neg-test` received there too: two receivers for one endpoint. Now each side receives on its own.
+            if image_id == fjell_abi::service::ImageId::SAMPLE_SERVICE {
+                cs.grant(
+                    2,
+                    Capability {
+                        kind: CapKind::Endpoint,
+                        object_id: fjell_abi::service::NEG_TEST_OWN_EP_OBJECT,
+                        rights: CapRights::SEND | CapRights::CALL | CapRights::COPY,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -1310,18 +1335,15 @@ fn spawn_with_lease(
 
     // RFC-0.37-001 R4 (closes E-078, R2 closes E-083): the conversation
     // RFC-v0.8-005 specifies, made real within one node. `fleetd` (slot 1,
-    // its own declared name for this peer, `CAP_DIAGNOSTICSD_EP`) and
-    // `diagnosticsd` (slot 1, `CAP_TOOLS_EP`) each get a SEND|RECV
-    // capability to the SAME shared endpoint object — the same shape as the
-    // update-path channel below, not a one-way wake, because both sides
-    // both send a request and block waiting for a reply on this exact slot.
-    // Nothing else is installed for `fleetd`'s own slot 1: least privilege,
-    // the same argument RFC-0.35-001 R5 made for the update-path channel.
+    // its own declared name for this peer, `CAP_DIAGNOSTICSD_EP`) **calls**
+    // `diagnosticsd` and gets its answer as the result of the call: `CALL`
+    // and nothing else. `diagnosticsd` (slot 1, `CAP_TOOLS_EP`) **receives**
+    // there and answers with a reply: `RECV` and nothing else. One receiver
+    // for the endpoint (RFC-0.57-012 D2: before, both held `SEND | RECV` and
+    // each received what the other sent).
     {
         use fjell_cap::slot::Capability;
         use fjell_cap::{CapKind, CapRights, CapState, ObjectScope};
-        const DIAGNOSTICSD_TOOLS_RIGHTS: CapRights =
-            CapRights(CapRights::SEND.0 | CapRights::RECV.0);
         if image_id == fjell_abi::service::ImageId::FLEETD {
             // SAFETY: category=kernel-global-mutable single-hart; no concurrent access.
             let (_, _, ct, _) = unsafe { crate::get_kernel_state() };
@@ -1331,7 +1353,7 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: fjell_abi::service::DIAGNOSTICSD_TOOLS_EP_OBJECT,
-                        rights: DIAGNOSTICSD_TOOLS_RIGHTS,
+                        rights: CapRights::CALL,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -1366,7 +1388,7 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: fjell_abi::service::DIAGNOSTICSD_TOOLS_EP_OBJECT,
-                        rights: DIAGNOSTICSD_TOOLS_RIGHTS,
+                        rights: CapRights::RECV,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -1460,18 +1482,16 @@ fn spawn_with_lease(
 
     // RFC-0.35-001 R5 (closes E-072, E-070): the update path's metadata
     // channel. `secure-transportd` (slot 2, its own declared name for this
-    // peer) and `upgraded` (slot 6) each get a SEND|RECV capability to the
-    // SAME shared endpoint object — not a one-way wake like
-    // `semantic-stream`'s presentations, because both sides both send a
-    // request/reply and block waiting for one on this exact slot. Nothing
-    // else is installed for either service: the other nine slots E-072
+    // peer) **receives** there and answers with a reply: `RECV`. `upgraded`
+    // (slot 6) **calls** it and gets its answer as the result of the call:
+    // `CALL`. One receiver for the endpoint (RFC-0.57-012 D2: both used to
+    // hold `SEND | RECV`). Nothing else is installed for either service: the other nine slots E-072
     // named are RFC-0.35-002's decision, not this line's (least privilege —
     // installing authority a component does not exercise yet is the
     // violation this project exists to refuse).
     {
         use fjell_cap::slot::Capability;
         use fjell_cap::{CapKind, CapRights, CapState, ObjectScope};
-        const UPDATE_CHANNEL_RIGHTS: CapRights = CapRights(CapRights::SEND.0 | CapRights::RECV.0);
         if image_id == fjell_abi::service::ImageId::SECURE_TRANSPORTD {
             // SAFETY: category=kernel-global-mutable single-hart; no concurrent access.
             let (_, _, ct, _) = unsafe { crate::get_kernel_state() };
@@ -1481,7 +1501,7 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: fjell_abi::service::UPDATE_CHANNEL_EP_OBJECT,
-                        rights: UPDATE_CHANNEL_RIGHTS,
+                        rights: CapRights::RECV,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,
@@ -1499,7 +1519,7 @@ fn spawn_with_lease(
                     Capability {
                         kind: CapKind::Endpoint,
                         object_id: fjell_abi::service::UPDATE_CHANNEL_EP_OBJECT,
-                        rights: UPDATE_CHANNEL_RIGHTS,
+                        rights: CapRights::CALL,
                         badge: 0,
                         scope: ObjectScope::Any,
                         state: CapState::Active,

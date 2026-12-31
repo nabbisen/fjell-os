@@ -1117,8 +1117,8 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
         "SVC_PRESENTATION_LIAR_EP_OBJECT does not name the object just allocated"
     );
     // RFC-0.35-001 R5/R6 (closes E-072, E-070): the update path's metadata
-    // channel — the one shared object `secure-transportd` and `upgraded`
-    // both hold a SEND|RECV capability to.
+    // channel — the one object `secure-transportd` receives on (`RECV`) and
+    // `upgraded` calls (`CALL`; RFC-0.57-012 D2).
     let update_channel_ep_id = et.alloc().expect("alloc update-channel endpoint");
     assert_eq!(
         update_channel_ep_id,
@@ -1134,9 +1134,9 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
         fjell_abi::service::VERIFYD_EP_OBJECT,
         "VERIFYD_EP_OBJECT does not name the object just allocated"
     );
-    // RFC-0.37-001 R2/R4: the one shared object `fleetd` and `diagnosticsd`
-    // both hold a SEND|RECV capability to — the same shape as
-    // `update_channel_ep_id` above, not a one-way wake.
+    // RFC-0.37-001 R2/R4: the one object `diagnosticsd` receives on (`RECV`)
+    // and `fleetd` calls (`CALL`) — the same shape as `update_channel_ep_id`
+    // above (RFC-0.57-012 D2).
     let diagnosticsd_tools_ep_id = et.alloc().expect("alloc diagnosticsd-tools endpoint");
     assert_eq!(
         diagnosticsd_tools_ep_id,

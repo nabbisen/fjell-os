@@ -7,6 +7,7 @@
 #![no_main]
 mod rt;
 
+use core::fmt::Write as _;
 use fjell_syscall::{sys_debug_writeln, sys_exit};
 
 #[panic_handler]
@@ -65,22 +66,33 @@ use fjell_service_api::sxt::{
     UPDATE_METADATA_REPLY as SXT_UPDATE_METADATA_REPLY,
 };
 
-/// RFC-0.35-001 R6 (closes E-070): `send_sxt` carries a real data word
-/// again, via `sys_ipc_send_words`. RFC-0.34-004 §C dropped the parameter
-/// because nothing reached `secure-transportd` at all then (E-072: the
-/// capability did not exist); this is that fix's own named "its own line" —
-/// `spawn.rs` now installs `CAP_SXT_EP` (RFC-0.35-001 R5), so the channel
-/// id and channel kind this function's callers pass are facts the receiver
-/// can and does act on.
-fn send_sxt(tag: u16, w0: usize) {
-    let _ = fjell_syscall::sys_ipc_send_words(CAP_SXT_EP.0, tag, w0, 0);
+/// One request to `secure-transportd` and its answer: a **call** (RFC-0.57-012 D2). The answer is the result of the call, its label and its first
+/// word -- `upgraded` holds `CALL` on this endpoint and no right to receive on it, so nothing but the answer to a call can reach it. `None` is
+/// **no answer** (the call failed; the console says so, with the error), which is not a wrong answer and has no label (RFC-0.57-008 F1: it used to be
+/// `(0, 0)`).
+///
+/// History: `send_sxt` (RFC-0.35-001 R6, closes E-070) carried a real data word again, and `recv_sxt` waited for the answer on the same endpoint with
+/// `receive::answer`, so that both programs held `SEND | RECV` and each could receive what the other sent.
+fn call_sxt(tag: u16, w0: usize) -> Option<(u16, usize)> {
+    match fjell_syscall::sys_ipc_call4(CAP_SXT_EP.0, tag, [w0, 0, 0, 0]) {
+        Ok((label, words)) => Some((label, words[0])),
+        Err(error) => {
+            let _ = writeln!(
+                Console,
+                "upgraded: no answer from secure-transportd: the call failed: {error:?}; it is not tried again"
+            );
+            None
+        }
+    }
 }
 
-/// Wait for one answer from `secure-transportd`: its label and first word. `None` is **no answer** (the receive failed; the console says so,
-/// with the error), which is not a wrong answer and has no label (RFC-0.57-008 F1: it used to be `(0, 0)`).
-fn recv_sxt() -> Option<(u16, usize)> {
-    let msg = fjell_service_api::receive::answer("upgraded", CAP_SXT_EP.0)?;
-    Some((msg.label, msg.words[0]))
+struct Console;
+
+impl core::fmt::Write for Console {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        fjell_syscall::sys_debug_write(s);
+        Ok(())
+    }
 }
 
 /// Fetch the remote update index over a `secure-transportd` channel.
@@ -94,8 +106,7 @@ pub fn fetch_update_index() -> Option<u32> {
     // real now (RFC-0.35-001 R6), not the always-dropped word E-034 left it
     // as.
     const KIND_UPDATE_METADATA: usize = 0x01 << 24;
-    send_sxt(SXT_OPEN_CHANNEL, KIND_UPDATE_METADATA);
-    let (reply_tag, w0) = recv_sxt()?;
+    let (reply_tag, w0) = call_sxt(SXT_OPEN_CHANNEL, KIND_UPDATE_METADATA)?;
     if reply_tag != SXT_OPENED {
         return None;
     }
@@ -104,10 +115,12 @@ pub fn fetch_update_index() -> Option<u32> {
     // Issue metadata fetch on the established channel, carrying the real
     // channel id the `Opened` reply just gave — no longer looked up against
     // `0` on the receiving end (E-070).
-    send_sxt(SXT_UPDATE_METADATA_FETCH, channel_id as usize);
     // No answer is not an answer: the channel is closed either way.
-    if !matches!(recv_sxt(), Some((SXT_UPDATE_METADATA_REPLY, _))) {
-        send_sxt(SXT_CLOSE, channel_id as usize);
+    if !matches!(
+        call_sxt(SXT_UPDATE_METADATA_FETCH, channel_id as usize),
+        Some((SXT_UPDATE_METADATA_REPLY, _))
+    ) {
+        let _ = call_sxt(SXT_CLOSE, channel_id as usize);
         return None;
     }
 

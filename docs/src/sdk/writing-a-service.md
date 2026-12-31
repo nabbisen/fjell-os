@@ -41,8 +41,9 @@ Four rules that the compiler does not check:
   state in local variables.
 - **A receive that failed is not a message.** `Listener::recv` returns `None`: no
   label, no words, no sender. It has said so on the console, once, with the
-  error, and yielded; answer nobody and ask again. A client waiting for one
-  answer uses `fjell_sdk::service::answer`, where `None` means there was no answer.
+  error, and yielded; answer nobody and ask again. A client does not wait for an
+  answer with a receive: it **calls**, and the answer is the result of the call.
+  Only the program that serves an endpoint holds `RECV` on it.
 - **Answer every call before you receive again.** The kernel keeps one unanswered
   call for each service. If the next call comes first, the earlier caller waits
   for ever, and nothing reports it. Answer a request that you do not know with

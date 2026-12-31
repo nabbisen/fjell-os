@@ -82,7 +82,7 @@ pub const CLASSIFIED_UNBOUND_IMAGES: &[ClassifiedImage] = &[
     },
     ClassifiedImage {
         image: "SAMPLE_SERVICE",
-        reason: "the blocked-IPC fixture, which copies slot 0 and binds the copy to a lease it creates",
+        reason: "the blocked-IPC fixture, which copies slot 0 (its own endpoint) and slot 2 (neg-test's endpoint, where the call back must arrive: RFC-0.57-012 D2) and binds the copy to a lease it creates",
     },
 ];
 

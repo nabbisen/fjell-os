@@ -36,8 +36,12 @@ use fjell_syscall::{
 // Scratch CSpace slots for IPC tests.
 const SLOT_LEASED_EP: u32 = 5; // blocked-recv test (BIND_LEASE_FOR_IPC_TEST)
 const SLOT_CALL_EP: u32 = 6; // blocked-call test (BIND_LEASE_AND_CALL_BACK)
-// Own endpoint slot (pre-installed; object 6 — dedicated, RFC 042).
+// Own endpoint slot (pre-installed; object 6 — dedicated, RFC 042). `sample-service` receives here, and only here.
 const SLOT_OWN_EP: u32 = 0;
+// `neg-test`'s own endpoint (object 23, where `neg-test` receives; RFC-0.57-012 D2). Everything that `sample-service` sends to
+// `neg-test`, or asks it, goes through this slot: one receiver for each endpoint, so the two programs no longer both receive on
+// object 6 (this program used to send to its own endpoint and `neg-test` received there too).
+const SLOT_NEG_TEST_EP: u32 = 2;
 // LeaseAdmin capability (installed by spawn.rs; RFC 042, `LEASE_BIND` per RFC-0.42-001).
 const SLOT_LEASE_ADMIN: u32 = 1;
 
@@ -54,7 +58,7 @@ fn ipc_probes() {
     // RFC-0.57-008 R4: the caller sends **its own non-zero words** in all four registers. With zeros going in, a kernel that did not write
     // the registers a reply leaves unsent would hand back the caller's zeros, and the probe would read them as the zeros it was told to expect.
     // With these going in, such a register comes back as one of them, which no reply carries.
-    let call = |label: u16| fjell_syscall::sys_ipc_call4(SLOT_OWN_EP, label, CALLER_WORDS);
+    let call = |label: u16| fjell_syscall::sys_ipc_call4(SLOT_NEG_TEST_EP, label, CALLER_WORDS);
     // 1. neg-test replies with count zero and sentinels in all four registers: all four arrive zero.
     match call(tags::IPC_PROBE_REPLY_COUNT_ZERO) {
         Ok((l, w)) if l == tags::IPC_PROBE_REPLIED && w == [0; 4] => {
@@ -97,7 +101,7 @@ fn ipc_probes() {
         sys_yield();
     }
     let _ = fjell_syscall::sys_ipc_call_words(
-        SLOT_OWN_EP,
+        SLOT_NEG_TEST_EP,
         tags::IPC_PROBE_CALL_WAITING,
         HELPER_WORDS[0],
         HELPER_WORDS[1],
@@ -105,7 +109,7 @@ fn ipc_probes() {
     );
     // 6. ... and to a receiver that comes later: at once, while neg-test settles.
     let _ = fjell_syscall::sys_ipc_call_words(
-        SLOT_OWN_EP,
+        SLOT_NEG_TEST_EP,
         tags::IPC_PROBE_CALL_LATER,
         HELPER_WORDS[0],
         HELPER_WORDS[1],
@@ -116,21 +120,21 @@ fn ipc_probes() {
         sys_yield();
     }
     let _ = fjell_syscall::sys_ipc_send_words(
-        SLOT_OWN_EP,
+        SLOT_NEG_TEST_EP,
         tags::IPC_PROBE_SEND_WAITING,
         HELPER_WORDS[0],
         HELPER_WORDS[1],
     );
     // 8. ... and to a receiver that comes later.
     let _ = fjell_syscall::sys_ipc_send_words(
-        SLOT_OWN_EP,
+        SLOT_NEG_TEST_EP,
         tags::IPC_PROBE_SEND_LATER,
         HELPER_WORDS[0],
         HELPER_WORDS[1],
     );
 }
 
-/// Create a lease, copy our endpoint to `dst`, and bind the copy to the lease.
+/// Create a lease, copy the capability in slot `src` to `dst`, and bind the copy to the lease.
 ///
 /// RFC-0.42-001 R2: a task binds only leases it created, so the lease is made here,
 /// by the task that binds it. Returns the lease and the bound copy; on any failure
@@ -140,7 +144,7 @@ fn ipc_probes() {
 /// drop. Earlier revisions dropped via the raw slot constant, which failed the
 /// generation check after the first cycle and left the slot occupied (architect
 /// review v0.18 follow-up -- same defect class as the neg-test quartet).
-fn lease_and_bound_copy(dst: u32, what: &str) -> Option<(fjell_abi::lease::LeaseId, CapHandle)> {
+fn lease_and_bound_copy(src: u32, dst: u32, what: &str) -> Option<(fjell_abi::lease::LeaseId, CapHandle)> {
     let lease_id = match sys_lease_create(SLOT_LEASE_ADMIN, 0) {
         Ok(id) => id,
         Err(_) => {
@@ -148,7 +152,7 @@ fn lease_and_bound_copy(dst: u32, what: &str) -> Option<(fjell_abi::lease::Lease
             return None;
         }
     };
-    let h = match sys_cap_copy(CapHandle(SLOT_OWN_EP), dst) {
+    let h = match sys_cap_copy(CapHandle(src), dst) {
         Ok(h) => h,
         Err(_) => {
             sys_debug_writeln(what);
@@ -327,7 +331,7 @@ pub extern "C" fn service_main() -> ! {
             //
             // neg-test sends BIND_LEASE_FOR_IPC_TEST (RFC-0.42-001 R2: we create the
             // lease, because a task binds only leases it created):
-            //   1. Create a lease; copy slot 0 (Endpoint, obj 0) → SLOT_LEASED_EP;
+            //   1. Create a lease; copy slot 0 (our own endpoint, object 6) → SLOT_LEASED_EP;
             //      bind the lease to the copy.
             //   2. Reply `LEASE_REPLY`, with the lease id in word 0, so neg-test knows we're ready to
             //      block, and which lease to revoke (and to try, and fail, to bind).
@@ -336,7 +340,7 @@ pub extern "C" fn service_main() -> ! {
             //      - neg-test revokes the lease → kernel wakes us with LeaseRevoked.
             //   4. Print marker; drop scratch slot; loop continues.
             l if l == tags::BIND_LEASE_FOR_IPC_TEST => {
-                let leased = lease_and_bound_copy(SLOT_LEASED_EP, "sample: blocked_recv");
+                let leased = lease_and_bound_copy(SLOT_OWN_EP, SLOT_LEASED_EP, "sample: blocked_recv");
                 let Some((lease_id, leased_h)) = leased else {
                     let _ = sys_ipc_reply(tags::REFUSED); // setup failed
                     continue;
@@ -349,15 +353,14 @@ pub extern "C" fn service_main() -> ! {
                 // instead of assuming a cooperative-scheduling ordering
                 // that no longer holds (RFC-0.26-001 removed the priority
                 // asymmetry the old comment here relied on). One-way send
-                // on our own dedicated object (6) — neg-test already holds
-                // RECV rights on it via SLOT_SAMPLE_EP (the same object its
-                // existing BIND_LEASE_AND_CALL_BACK test already receives
-                // on), so it is safe: slot 0 is OUR OWN dedicated object (6), not
-                // a shared one, so no other service's receive loop can take this
-                // send (RFC-0.41-002: no service receives on a shared object).
+                // on **`neg-test`'s own endpoint** (object 23, slot 2): it is
+                // the one receiver there, and no other program's receive loop
+                // can take this send (RFC-0.57-012 D2: one receiver for each
+                // endpoint; this used to be a send to our own object 6, which
+                // `neg-test` received on as well).
                 // Carries no payload; the point is the delivery's kernel-
                 // attested sender identity, not anything self-reported.
-                let _ = fjell_syscall::sys_ipc_send(SLOT_OWN_EP, tags::IPC_TEST_ABOUT_TO_BLOCK);
+                let _ = fjell_syscall::sys_ipc_send(SLOT_NEG_TEST_EP, tags::IPC_TEST_ABOUT_TO_BLOCK);
 
                 // Block in ipc_recv with the leased cap.
                 // Woken by cancel_blocked_ipc_for_lease when neg-test revokes.
@@ -378,7 +381,7 @@ pub extern "C" fn service_main() -> ! {
             // ── RFC 042: IPC blocked-call + late-reply test protocol ─────────
             //
             // neg-test sends BIND_LEASE_AND_CALL_BACK (we create the lease; see above):
-            //   1. Create a lease; copy slot 0 → slot SLOT_CALL_EP; bind it to the copy.
+            //   1. Create a lease; copy slot 2 (neg-test's endpoint) → slot SLOT_CALL_EP; bind it to the copy.
             //   2. Reply `LEASE_REPLY`, with the lease id in word 0, so neg-test knows we're ready.
             //   3. Call neg-test back on the leased copy → blocks waiting reply.
             //   4. neg-test revokes lease → kernel wakes us with LeaseRevoked.
@@ -386,7 +389,7 @@ pub extern "C" fn service_main() -> ! {
             //   5. Drop SLOT_CALL_EP; continue.
             l if l == tags::BIND_LEASE_AND_CALL_BACK => {
                 let Some((lease_id, call_h)) =
-                    lease_and_bound_copy(SLOT_CALL_EP, "sample: blocked_call")
+                    lease_and_bound_copy(SLOT_NEG_TEST_EP, SLOT_CALL_EP, "sample: blocked_call")
                 else {
                     let _ = sys_ipc_reply(tags::REFUSED);
                     continue;
@@ -419,8 +422,8 @@ pub extern "C" fn service_main() -> ! {
             // ── RFC-0.38-003 R4: a call that is served through try_recv ──────
             //
             // neg-test sends TRY_RECV_CALL_TEST. We reply (so neg-test, blocked
-            // in its own call, goes on to drain this endpoint), then CALL our own
-            // dedicated endpoint (object 6) and block. neg-test dequeues that
+            // in its own call, goes on to drain this endpoint), then CALL neg-test's own
+            // endpoint (object 23, slot 2) and block. neg-test dequeues that
             // call with the non-blocking receive only and replies. The marker is
             // printed by the CALLER, on the reply label it was told to expect:
             // the property is "the caller got its reply", not "the server's
@@ -430,7 +433,7 @@ pub extern "C" fn service_main() -> ! {
                 // `sys_ipc_call_words` returns the reply label; `sys_ipc_call` returns
                 // only the status, which cannot tell a reply from another reply.
                 match fjell_syscall::sys_ipc_call_words(
-                    SLOT_OWN_EP,
+                    SLOT_NEG_TEST_EP,
                     tags::TRY_RECV_CALL_MSG,
                     0,
                     0,
@@ -449,7 +452,7 @@ pub extern "C" fn service_main() -> ! {
 
             // ── RFC-0.57-008: what a message carries ─────────────────────────
             //
-            // neg-test sends IPC_PROBE_TEST. We reply, then CALL (or SEND to) our own dedicated endpoint (object 6) once for each probe, and
+            // neg-test sends IPC_PROBE_TEST. We reply, then CALL (or SEND to) neg-test's own endpoint (object 23, slot 2) once for each probe, and
             // print what came back. neg-test serves each one with IPC syscalls it issues by hand (`neg-test`'s `ipc_probe.rs`); it prints
             // the markers for what *it* received.
             l if l == tags::IPC_PROBE_TEST => {

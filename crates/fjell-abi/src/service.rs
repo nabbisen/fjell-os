@@ -272,12 +272,9 @@ impl ImageId {
     pub const FLEETD: ImageId = ImageId(0x22); // 34
 }
 
-/// The one shared endpoint object `fjell-diagnosticsd` (slot 1,
-/// `CAP_TOOLS_EP`) and `fjell-fleetd` (slot 1, `CAP_DIAGNOSTICSD_EP`) both
-/// hold a SEND|RECV capability to — `fleetd` sends `BUILD_BUNDLE`/`PUSH` and
-/// blocks for a reply, `diagnosticsd` receives and replies on the same
-/// capability, the same shape as `UPDATE_CHANNEL_EP_OBJECT` above (not a
-/// one-way wake: both sides both send a request and block on a reply).
+/// `fjell-diagnosticsd`'s endpoint (slot 1, `CAP_TOOLS_EP`): it is the **one receiver** there (`RECV`), and answers with a reply.
+/// `fjell-fleetd` (slot 1, `CAP_DIAGNOSTICSD_EP`) holds `CALL` and no more: it calls with `BUILD_BUNDLE` and the answer is the result of
+/// the call (RFC-0.57-012 D2; the endpoint used to be one that both held `SEND | RECV` to).
 pub const DIAGNOSTICSD_TOOLS_EP_OBJECT: u32 = 19;
 
 /// The endpoint object `fleetd` receives its console-byte trigger on,
@@ -331,15 +328,14 @@ pub const INIT_NEG_TEST_SEND_SLOT: u32 = 9;
 // `secure-transportd` and `fjell-upgraded` each address the other through a
 // `CapHandle` their own source has always named — slot 2 on transportd's
 // side, slot 6 on upgraded's — and the kernel has never installed a
-// capability at either. Both sides both send and receive on their one slot
-// (a request, then a blocking wait for the reply, in both directions), so
-// this is one shared Endpoint object with a SEND|RECV capability in both
-// CSpaces, not a one-way wake pattern like `semantic-stream`'s presentations.
+// capability at either. `upgraded` asks and `secure-transportd` answers, so
+// this is one Endpoint object that `secure-transportd` receives on (`RECV`)
+// and `upgraded` calls (`CALL`): the answer is the result of the call
+// (RFC-0.57-012 D2; both used to hold `SEND | RECV`).
 
 /// The endpoint object the update path's metadata channel rendezvouses on.
-/// `secure-transportd` (CSpace slot 2) and `fjell-upgraded` (CSpace slot 6)
-/// each hold a SEND|RECV capability to it — see `spawn.rs`'s install, the
-/// only other place this object id appears.
+/// `secure-transportd` (CSpace slot 2) holds `RECV` to it and `fjell-upgraded` (CSpace slot 6) holds `CALL` —
+/// see `spawn.rs`'s install, the only other place this object id appears.
 pub const UPDATE_CHANNEL_EP_OBJECT: u32 = 17;
 
 /// `verifyd`'s own dedicated endpoint object (RFC-0.35-001 R7). Before this

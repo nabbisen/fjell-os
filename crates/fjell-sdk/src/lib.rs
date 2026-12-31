@@ -98,8 +98,7 @@ pub mod syscall {
 
 /// **Provisional.** What a service's own loop uses: the receive, the reply and the console line.
 ///
-/// The receive is [`Listener::recv`], which says `None` for a receive that failed (RFC-0.57-008 F1); [`answer`] is its
-/// one-answer form for a client. [`sys_ipc_reply4`] replies with a label and four words, [`sys_debug_write`] and
+/// The receive is [`Listener::recv`], which says `None` for a receive that failed (RFC-0.57-008 F1). [`sys_ipc_reply4`] replies with a label and four words, [`sys_debug_write`] and
 /// [`sys_debug_writeln`] put a line on the console, [`sys_exit`] ends the task, and [`SERVICE_READY_SEND_SLOT`] is the
 /// capability slot every image has for telling `service-manager` that it is ready.
 ///
@@ -108,7 +107,7 @@ pub mod syscall {
 /// service and by the guide.
 pub mod service {
     pub use fjell_service_api::ready::SERVICE_READY_SEND_SLOT;
-    pub use fjell_service_api::receive::{Listener, Message, answer};
+    pub use fjell_service_api::receive::{Listener, Message};
     pub use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_exit, sys_ipc_reply4};
 }
 

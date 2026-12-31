@@ -64,18 +64,10 @@ const CAP_UPGRAD_EP: CapHandle = CapHandle(2);
 
 // ── IPC helpers ───────────────────────────────────────────────────────────────
 
-/// RFC-0.35-001 R6 (closes E-070): `send_tag` carries a real data word
-/// again, via `sys_ipc_send_words` rather than the bare, zero-word
-/// `sys_ipc_send` RFC-0.34-004 left it with. That was correct when nothing
-/// reached this endpoint at all (E-072: the capability did not exist, so no
-/// word — carried or not — was ever going anywhere); now that
-/// `spawn.rs` installs `CAP_UPGRAD_EP`/`upgraded`'s `CAP_SXT_EP` to one
-/// shared object (RFC-0.35-001 R5), the channel id this function's callers
-/// pass is the fact that makes `UpdateMetadataFetch`/`Close` address the
-/// right channel instead of channel `0` (never valid — see
-/// `ChannelTable::find_mut`).
-fn send_tag(ep: CapHandle, tag: u16, w0: usize) {
-    let _ = fjell_syscall::sys_ipc_send_words(ep.0, tag, w0, 0);
+/// Answer the call just received: a **reply** (RFC-0.57-012 D2). `upgraded` calls this service and gets its answer as the result of its call;
+/// this service holds `RECV` on the endpoint and no right to send on it.
+fn answer(tag: u16, w0: usize) {
+    let _ = fjell_syscall::sys_ipc_reply4(tag, [w0, 0, 0, 0]);
 }
 
 // ── TLS handshake (RFC-v0.7.3-001) ───────────────────────────────────────────
@@ -133,7 +125,7 @@ pub extern "C" fn service_main() -> ! {
         match SxtTag::from_u16(tag) {
             Some(SxtTag::OpenChannel) => {
                 // RFC-0.35-001 R6 (closes E-070): `w0` is carried for real
-                // now (`send_tag`/`send_sxt` use `sys_ipc_send_words`), so
+                // now (the answer is a reply with a word), so
                 // this decode is no longer dead — encodes kind (high 8
                 // bits) | server_name_ptr (low 24 bits), exactly as always
                 // documented. `upgraded` is this channel's only wired
@@ -163,17 +155,17 @@ pub extern "C" fn service_main() -> ! {
                             // The channel id travels in the reply now — the
                             // fact `UpdateMetadataFetch`/`Close` need to
                             // address the right channel rather than `0`.
-                            send_tag(CAP_UPGRAD_EP, SxtTag::Opened as u16, channel_id as usize);
+                            answer(SxtTag::Opened as u16, channel_id as usize);
                             sys_debug_writeln("secure-transportd: channel opened");
                         }
                         Err(_) => {
                             channels.close(channel_id);
-                            send_tag(CAP_UPGRAD_EP, SxtTag::Faulted as u16, 0);
+                            answer(SxtTag::Faulted as u16, 0);
                             sys_debug_writeln("secure-transportd: handshake failed");
                         }
                     },
                     Err(_) => {
-                        send_tag(CAP_UPGRAD_EP, SxtTag::Faulted as u16, 0);
+                        answer(SxtTag::Faulted as u16, 0);
                         sys_debug_writeln("secure-transportd: channel table full");
                     }
                 }
@@ -185,28 +177,26 @@ pub extern "C" fn service_main() -> ! {
                 if let Some(ch) = channels.find_mut(channel_id) {
                     if ch.state == ChannelState::Established {
                         // Stub: in alpha.2 this sends an HTTP/1.1 GET over the TLS record.
-                        send_tag(
-                            CAP_UPGRAD_EP,
-                            SxtTag::UpdateMetadataReply as u16,
-                            channel_id as usize,
-                        );
+                        answer(SxtTag::UpdateMetadataReply as u16, channel_id as usize);
                     } else {
-                        send_tag(CAP_UPGRAD_EP, SxtTag::Faulted as u16, 0);
+                        answer(SxtTag::Faulted as u16, 0);
                     }
                 } else {
-                    send_tag(CAP_UPGRAD_EP, SxtTag::Faulted as u16, 0);
+                    answer(SxtTag::Faulted as u16, 0);
                 }
             }
             Some(SxtTag::Close) => {
                 let channel_id = w0 as u32;
                 channels.close(channel_id);
-                send_tag(CAP_UPGRAD_EP, SxtTag::Closed as u16, 0);
+                answer(SxtTag::Closed as u16, 0);
             }
             _ => {
                 // RFC-0.35-002 R5: a tag this service does not act on —
                 // either outside `SxtTag` entirely, or one of its own
                 // reply-only variants echoed back — disclosed, not
                 // silently dropped, every time it happens.
+                // A caller that nobody answers never comes back (RFC-0.57-012 D2): what this service does not know is refused.
+                answer(fjell_service_api::tags::REFUSED, 0);
                 sys_debug_writeln("secure-transportd: unexpected tag on CAP_UPGRAD_EP");
             }
         }

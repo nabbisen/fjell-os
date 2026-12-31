@@ -1,5 +1,5 @@
 [
-  {"count":812},
+  {"count":810},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"enum","name":"BootInfoError","sig":"4a2c8347a4d30690256f53a33222467680d6baa96a0b316cd21a11b48ed3a05f"},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"struct","name":"BootInfo","sig":"14db41142a409131c68ee61d28b99dc7e174afe59c31568757fb899c60b9b582"},
   {"crate":"fjell-abi","module":"boot","impl_type":"BootInfo","kind":"const","name":"ABSENT","sig":"7f37638f5da4358ffd48ed9ec33844d7aa67042e450ad6e58371b49fd19596b6"},
@@ -329,7 +329,6 @@
   {"crate":"fjell-sdk","module":"service","impl_type":"","kind":"use","name":"Listener","sig":"d521ed320ff65813d97a87bb9ba7c30f717fbe8897804d255835e2c49967530e"},
   {"crate":"fjell-sdk","module":"service","impl_type":"","kind":"use","name":"Message","sig":"6d783b5ad800976dfdeff0fecdf59255b6adf7acc5b2c03ccfd1482d3b56dd7f"},
   {"crate":"fjell-sdk","module":"service","impl_type":"","kind":"use","name":"SERVICE_READY_SEND_SLOT","sig":"f2323f2f4a2475cff4b0179ae39075babb09606a04aa97dbd4acafa3c4601f59"},
-  {"crate":"fjell-sdk","module":"service","impl_type":"","kind":"use","name":"answer","sig":"97f725c05b52224096a809cce109666baa49399f9af0af04d8b40fa293e6f329"},
   {"crate":"fjell-sdk","module":"service","impl_type":"","kind":"use","name":"sys_debug_write","sig":"ae6f7ce379edeaa8f68dfdbf181c6d0421c73e9f7300c64791acf17bb18b6877"},
   {"crate":"fjell-sdk","module":"service","impl_type":"","kind":"use","name":"sys_debug_writeln","sig":"ba698883cca21b94a371a69c5664ff1efe71c5cfd21a801636a6c26c7e432cd5"},
   {"crate":"fjell-sdk","module":"service","impl_type":"","kind":"use","name":"sys_exit","sig":"8ad5c5f424729de633469011d911960f99f22789b5c08698a11774a56f1688c4"},
@@ -607,7 +606,6 @@
   {"crate":"fjell-service-api","module":"ready","impl_type":"","kind":"use","name":"INIT_RELAY_SEND_SLOT","sig":"e180a20bf78cbea9ee57cb64b681399715e1a36a7e9f5196a55db1aa19dfb203"},
   {"crate":"fjell-service-api","module":"ready","impl_type":"","kind":"use","name":"SERVICE_MANAGER_EP_OBJECT","sig":"9132d3452aa66a478174f58dd13934a535a77b7bbb763b9bc1123df0740bdda8"},
   {"crate":"fjell-service-api","module":"ready","impl_type":"","kind":"use","name":"SERVICE_READY_SEND_SLOT","sig":"cce88102a2c8dfb55abf86ea7ba5101cc8af823c200c5008d29541474d4fdbf4"},
-  {"crate":"fjell-service-api","module":"receive","impl_type":"","kind":"fn","name":"answer","sig":"bd150ce6497695528bb6b5340beb30a55bbec8c27e9c9d45fce963d2c20de41c"},
   {"crate":"fjell-service-api","module":"receive","impl_type":"","kind":"struct","name":"Listener","sig":"9f0b56c8577b65c0925f8ec07a3554e706af899faa28de7591059074348c9b02"},
   {"crate":"fjell-service-api","module":"receive","impl_type":"","kind":"struct","name":"Message","sig":"2fd73857b5ab466f0f27cd487a4f485f1327a69055ffef942ab015df4248b796"},
   {"crate":"fjell-service-api","module":"receive","impl_type":"Listener","kind":"fn","name":"new","sig":"50b02a287f9a57ccdd604ed9d40c3b290b4baeb4154b7582c36d6dbaf17724fa"},

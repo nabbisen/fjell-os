@@ -1587,13 +1587,13 @@ pub mod diagnosticsd {
     pub const READY: u16 = 0x400;
     /// Operator requests a bundle be built (w0 = current_tick as u64).
     pub const BUILD_BUNDLE: u16 = 0x401;
-    /// Bundle is ready (w0 = audit_event_count).
+    /// Bundle is ready: the reply to `BUILD_BUNDLE` (no word; a bundle holds no audit records).
     pub const BUNDLE_READY: u16 = 0x402;
     /// Operator requests a push to the remote endpoint (w0 = current_tick).
     pub const PUSH: u16 = 0x403;
-    /// Push acknowledged (w0 = 0 on success).
+    /// Push acknowledged: the reply to `PUSH` (no word).
     pub const PUSH_ACK: u16 = 0x404;
-    /// Push failed (w0 = error code).
+    /// Push failed: the reply to `PUSH` (no word).
     pub const PUSH_FAULT: u16 = 0x40F;
     // RFC-0.35-002 (closes E-068): the auditd query sub-protocol that lived
     // here — AUDIT_QUERY/AUDIT_RECORD/AUDIT_STREAM_END — is retracted.
