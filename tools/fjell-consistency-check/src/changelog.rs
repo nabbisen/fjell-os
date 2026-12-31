@@ -40,16 +40,7 @@ pub fn date_and_subject(heading: &str) -> Option<(&str, &str)> {
         .strip_prefix(version)?
         .strip_prefix("] — ")?;
     let (date, subject) = rest.split_once(" — ")?;
-    let b = date.as_bytes();
-    let shaped = b.len() == 10
-        && b.iter().enumerate().all(|(i, c)| {
-            if i == 4 || i == 7 {
-                *c == b'-'
-            } else {
-                c.is_ascii_digit()
-            }
-        });
-    (shaped && !subject.trim().is_empty()).then_some((date, subject))
+    (crate::status::is_date(date) && !subject.trim().is_empty()).then_some((date, subject))
 }
 
 /// Every second-level block of `text`, in file order. Headings inside a fenced code block are not headings. Text before the first

@@ -22,6 +22,7 @@
 
 use crate::changelog::{blocks, date_and_subject};
 use crate::release_records::{record_version, version_key, workspace_version};
+use crate::status::is_date;
 
 /// The subcheck's name.
 pub const NAME: &str = "roadmap-currency";
@@ -74,19 +75,6 @@ pub struct Report {
     pub affirmed: String,
     pub affirmed_on: String,
     pub workspace: String,
-}
-
-/// `YYYY-MM-DD`, in shape (the changelog's own reading of a date).
-fn is_date(s: &str) -> bool {
-    let b = s.as_bytes();
-    b.len() == 10
-        && b.iter().enumerate().all(|(i, c)| {
-            if i == 4 || i == 7 {
-                *c == b'-'
-            } else {
-                c.is_ascii_digit()
-            }
-        })
 }
 
 /// The rows the table must hold, **newest first**: one per release record, each from its changelog heading. Every record that cannot be given a row is a

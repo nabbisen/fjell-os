@@ -26,6 +26,7 @@
 //!     day it was filed, and D2 is one commitment.
 
 use crate::read_file;
+use fjell_consistency_check::status::is_date;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::process::ExitCode;
@@ -189,16 +190,6 @@ fn parse_record_name(name: &str) -> Option<(u32, u32)> {
     Some((year.parse().ok()?, seq.parse().ok()?))
 }
 
-fn is_iso_date(s: &str) -> bool {
-    let b = s.as_bytes();
-    b.len() == 10
-        && b[4] == b'-'
-        && b[7] == b'-'
-        && b.iter()
-            .enumerate()
-            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
-}
-
 /// Core check, pure in its inputs.
 pub fn run_check(
     index_src: &str,
@@ -308,7 +299,7 @@ pub fn run_check(
         }
         for date_field in ["Reported", "Disclosed"] {
             if let Some(d) = seen.get(date_field) {
-                if !is_iso_date(d) {
+                if !is_date(d) {
                     problems.push(format!(
                         "{REGISTER_DIR}/{name}: `{date_field}` is `{d}`, not YYYY-MM-DD"
                     ));

@@ -58,3 +58,16 @@ after each step. The order the gates ask for must be one a person can follow.
 
 `.git-exclude/review-requests/review-request-0.57-001.md`: each criterion as amended with its evidence, the mutation table, the walked cut, and anything you are unsure of.
 Check each sentence against the tree before you send it. Do not push; I review first. Stop only processes you started, by id.
+
+## §7 Accepted 2026-12-31: this RFC's work is done
+
+Accepted: `1ac5624e`, `7338e83e`. All ten criteria are met. The walked cut answers the question that mattered: the affirmation can move before the record exists, the row is asked for only afterwards, and no step contradicts another gate.
+
+Your six points: 1, 3, 4 and 5 stay as you built them. On 2, escaping is right.
+
+**What I changed**
+
+- *"Every release is a row"* was false. The repository has tags older than `0.21.3`, and those releases have no record. The sentence now says which releases have a row.
+- The crate had three copies of the function that reads the shape of a date, and this work added a fourth inside `changelog.rs`. All callers now use `status::is_date`.
+
+**Next:** nothing to start yet. The 0.57.0 candidate begins when the owner authorises the cut, with its own handoff.

@@ -77,7 +77,7 @@ Without it there is no release. A check fails when that line is older than the l
 
 ## What has been released
 
-Every release is a row: its date and what it was about, from its heading in the changelog, and a link to its record.
+Every release that has a record is a row: its date and what it was about, from its heading in the changelog, and a link to the record. Releases older than the last row have no record.
 
 | Version | Date | What it was about |
 |---|---|---|
