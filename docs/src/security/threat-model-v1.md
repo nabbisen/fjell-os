@@ -158,7 +158,7 @@ does not mean to defend the people and the nodes that they are about.
 
 **Adversary:** C-NODE-EXEC  
 **Defence:** Only the kernel writes records, and only `auditd` reads them, with a capability (RFC 054). A record that is lost is counted, and the trail says so (RFC 053, RFC-0.41-001).  
-**Today:** Holds, for one boot. No record survives a power cycle (row 37), and some uses of authority leave none (rows 11, 45).  
+**Today:** Holds, for one boot. No record survives a power cycle (row 37), and some uses of authority leave none (rows 11, 45). Some records say that something was done that had been refused (row 45).  
 **Residual:** A program can fill the ring, so that other records are missing (T25). A kernel that was taken over can leave records out, and nothing would show it.
 
 ### T17 — IPC sender forgery

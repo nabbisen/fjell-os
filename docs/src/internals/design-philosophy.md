@@ -37,7 +37,7 @@ Every significant kernel transition — VM mapping, task switch, syscall, capabi
 can be flushed to JSON Lines and read by any tool without specialist knowledge.
 
 *Today:* the ring records task, capability, lease and message events, and `auditd` prints them as JSON Lines. It does not record a memory mapping,
-an ordinary system call, or several privileged operations (row 45). Nothing is stored (row 37).
+an ordinary system call, or several privileged operations, and some records say what did not happen (row 45). Nothing is stored (row 37).
 
 ## Semantic interface (ABDD)
 
