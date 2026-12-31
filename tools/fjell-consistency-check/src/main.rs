@@ -102,6 +102,7 @@ mod repo_scope; // 0.46 small item B (E-125): no tool answers 'what counts as th
 mod rfc_evidence_gate; // RFC-0.45-003: the subcheck's printing half (logic is in the lib)
 mod rfc_policy_gate; // RFC-0.47-002: the subcheck's file-reading half (logic is in the lib)
 mod rfc_status_folder;
+mod roadmap_currency_gate; // RFC-0.57-001: the roadmap's table of releases and the age of the owner's affirmation
 mod sdk_examples_gate; // RFC-0.57-002 Amendment 3 A1: the subcheck's file-reading half (logic is in the lib)
 mod security_advisories;
 mod service_table_gate; // RFC-0.50-002 D5: the subcheck's file-reading half (logic is in the lib)
@@ -219,6 +220,8 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     ("sdk-examples", sdk_examples_gate::check),
     // RFC-0.57-002 D5 (round 3): every page has a verdict, and every claim-bearing page the stamp that says it was read against the tree.
     ("page-stamps", page_stamps_gate::check),
+    // RFC-0.57-001: ROADMAP.md's table has a row for every release record, equal to its changelog heading, and the owner's affirmation is not older than the latest record.
+    ("roadmap-currency", roadmap_currency_gate::check),
 ];
 
 #[cfg(test)]

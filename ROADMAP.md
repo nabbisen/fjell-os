@@ -73,9 +73,50 @@ Real hardware stays at v2 or later.
 ## How this plan is kept
 
 At each release the owner is asked whether the plan still holds. The line at the top records that answer, and nobody else changes it.
-Without it there is no release.
+Without it there is no release. A check fails when that line is older than the latest release. It knows the plan's age. It does not know whether the plan is good, or who wrote the line.
 
 ## What has been released
+
+Every release is a row: its date and what it was about, from its heading in the changelog, and a link to its record.
+
+| Version | Date | What it was about |
+|---|---|---|
+| [0.56.0](releases/0.56.0.md) | 2026-12-27 | The boot-control block carries a change into the next boot, and an Implemented RFC's evidence is no longer something a later run can rewrite |
+| [0.55.0](releases/0.55.0.md) | 2026-12-07 | The boot reads the boot-control block before it writes one, and the cut stops being a thing the repository assigns |
+| [0.54.0](releases/0.54.0.md) | 2026-12-04 | The boot reads the store before it formats it, and three of the architect's requirements were wrong |
+| [0.53.0](releases/0.53.0.md) | 2026-12-03 | The store can be read back, and the seven documents that said it always could |
+| [0.52.0](releases/0.52.0.md) | 2026-12-01 | The guides, the figures, and two bounds removed |
+| [0.51.0](releases/0.51.0.md) | 2026-11-30 | A task the system can bring back |
+| [0.50.0](releases/0.50.0.md) | 2026-11-27 | The project's account of itself, checked against itself |
+| [0.49.0](releases/0.49.0.md) | 2026-11-26 | A task the system can stop, and an ABI that promises only what it does |
+| [0.48.0](releases/0.48.0.md) | 2026-11-25 | Authority that can be taken back, and an audit that can see |
+| [0.47.0](releases/0.47.0.md) | 2026-11-23 | The project stops claiming authority it does not enforce |
+| [0.46.0](releases/0.46.0.md) | 2026-11-21 | The kernel stops taking its most privileged client's word for it |
+| [0.45.0](releases/0.45.0.md) | 2026-11-19 | A status that says `Implemented` now has to show it |
+| [0.44.0](releases/0.44.0.md) | 2026-11-15 | What a declaration claims, something now compares |
+| [0.43.0](releases/0.43.0.md) | 2026-11-12 | The instruments check what they claim, and a driver stops claiming |
+| [0.42.0](releases/0.42.0.md) | 2026-11-11 | A clock, a sector, and a right — and four instruments that were not watching |
+| [0.41.0](releases/0.41.0.md) | 2026-11-09 | The audit trail reaches someone, and says when it did not |
+| [0.40.0](releases/0.40.0.md) | 2026-10-29 | The record stops asserting what never happened |
+| [0.39.0](releases/0.39.0.md) | 2026-10-28 | The chain says who, the head can be read, and two memory defects close |
+| [0.38.0](releases/0.38.0.md) | 2026-10-24 | The measurement chain measures something, and three authority gaps close |
+| [0.37.0](releases/0.37.0.md) | 2026-10-19 | A bundle gets asked for and produced |
+| [0.36.0](releases/0.36.0.md) | 2026-10-17 | A field must say what it is |
+| [0.35.0](releases/0.35.0.md) | 2026-10-15 | The capabilities the update path never had |
+| [0.34.0](releases/0.34.0.md) | 2026-10-13 | A word that claims an authority it does not carry |
+| [0.33.0](releases/0.33.0.md) | 2026-10-13 | A boot control that controls boot |
+| [0.32.0](releases/0.32.0.md) | 2026-09-16 | Things that claimed to exist |
+| [0.31.0](releases/0.31.0.md) | 2026-09-13 | The checks that had never run |
+| [0.30.0](releases/0.30.0.md) | 2026-09-10 | The instruments that decide whether a release may happen were themselves unchecked |
+| [0.29.0](releases/0.29.0.md) | 2026-09-09 | The checks start checking |
+| [0.28.0](releases/0.28.0.md) | 2026-09-08 | Five lines, and every one found something bigger than its own subject |
+| [0.27.0](releases/0.27.0.md) | 2026-09-05 | The documents start being checked |
+| [0.26.0](releases/0.26.0.md) | 2026-08-27 | One scheduler bug, and the three assumptions it was holding up |
+| [0.25.0](releases/0.25.0.md) | 2026-08-16 | The external interrupt plane; the project accepts input |
+| [0.24.0](releases/0.24.0.md) | 2026-08-03 | The instruments audited, and the ones that lied repaired |
+| [0.23.0](releases/0.23.0.md) | 2026-08-01 | Semantic plane live; milestone markers by identity |
+| [0.22.0](releases/0.22.0.md) | 2026-07-31 | Gate integrity |
+| [0.21.3](releases/0.21.3.md) | 2026-07-30 | Build restoration and as-built reconciliation |
 
 [`CHANGELOG.md`](CHANGELOG.md) has the latest releases, each with a link to its record. Older ones are in the
 [history pages](docs/src/history/). The [roadmap up to 0.27](docs/src/history/roadmap-to-0.27.md) is kept there too.

@@ -263,6 +263,9 @@ order once.
    a byte -- [the cycle document](./v0-release-cycle.md#the-changelog-holds-a-window-and-points-at-the-record)). A new page it
    creates must be listed in `docs/src/SUMMARY.md`. The new section's bracket needs its definition at the foot of
    `CHANGELOG.md` once the record exists (`[<version>]: releases/<version>.md`); the subcheck names it when it does not.
+   **The release's row goes into `ROADMAP.md`'s table when its record is written**: the version links the record, and the date and the subject are the
+   section's heading, unchanged. The `roadmap-currency` subcheck prints the row when it is missing or wrong. The same subcheck reads the line the owner
+   answers about the forward plan; [the cycle document](./v0-release-cycle.md#the-owner-is-asked-about-the-forward-plan-before-a-cut-starts) says whose it is.
 9. **Exit criteria 1-7**, capturing real command output for the record.
 10. **Regenerate and commit `trust-report.txt`** (§0.2). **From `0.56.0`, promote the
     run summary it cites first**, then regenerate, then

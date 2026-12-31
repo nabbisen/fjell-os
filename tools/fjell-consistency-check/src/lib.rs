@@ -38,6 +38,7 @@ pub mod required_evidence; // RFC-0.56-003 Item A: a release record from 0.56.0 
 pub mod rfc_evidence; // RFC-0.45-003: what an `Implemented` RFC cites, and whether it resolves
 pub mod rfc_policy; // RFC-0.47-002: the lifecycle policy's kept rules are written down, and a check can find them missing
 pub mod rights_census; // 0.52 small item C: the set of rights nothing checks, derived from the tree over grants and requests
+pub mod roadmap_currency; // RFC-0.57-001: the roadmap's table of releases is the changelog's, and the owner's affirmation is not older than the latest release
 pub mod sdk_examples; // RFC-0.57-002 Amendment 3 A1: an example in docs/src/sdk/ is a file the build compiles, and the page includes it
 pub mod service_table; // RFC-0.50-002 D5: the service table names every program in the tree, and only those
 pub mod ships_in; // RFC-0.55-004 (E-163): the one field that says which milestone an RFC ships in, and the one reader of it
@@ -102,4 +103,5 @@ pub const SUBCHECK_NAMES: &[&str] = &[
     "process-by-name",
     "sdk-examples",
     "page-stamps",
+    "roadmap-currency",
 ];
