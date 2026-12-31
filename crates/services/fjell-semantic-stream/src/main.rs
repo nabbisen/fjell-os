@@ -322,7 +322,6 @@ pub extern "C" fn service_main() -> ! {
     // kernel actually has — see `crates/fjell-syscall/src/lib.rs` and
     // `rfcs/answers/RFC-0.27-002-one-way-send-contract-answer.md`.
     sys_debug_writeln("M5: semantic-stream started");
-    sys_debug_writeln("M5: semantic policy loaded");
 
     // RFC-v0.23-001: chunked-receive state and the last published intent
     // (needed to look up an action's required_capability when proxy-text

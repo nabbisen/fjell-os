@@ -51,6 +51,7 @@ removed. The sentences about v0.11 go.
 done, fails and says why. `fleet-demo build-bundle` says what it did, which is to check a manifest.
 
 **D9 — `TEST:M7:PASS`, `TEST:M8:PASS` and `M6: persistent store and upgrade foundation ready` stay.** They mark how far a boot got, and many tiers wait for them. A comment where they are printed says that this is all they mean.
+*Changed 2026-12-31 by RFC-0.57-002 Amendment 8 (E-197, E-198): a comment in the source does not reach the person who reads the console. The `M6` line now says what the boot did, and that `bootctl` did not accept when it did not. `TEST:M8:PASS` is printed only after the attestation record was made and checked.*
 
 ## What this does not do
 

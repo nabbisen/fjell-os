@@ -12546,7 +12546,9 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Corrected 2026-12-31** (`c55d608a`, `baf7b7c1`): the lines above are gone, and so are the checks behind them that belonged to host tests. A service that does nothing says so. `attestd` no longer reports a record that it failed to make.
   **What keeps this open:** `init` prints four results that nothing checks, the kernel prints three more (E-198), and one line says that an upgrade foundation is ready on a node that cannot be updated.
 - **To close:** RFC-0.57-002 Amendment 7, criterion 24, and Amendment 8.
-- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+- **Closed 2026-12-31** by RFC-0.57-002 Amendment 8 (`0b18a3e3` and its review). `init`'s lines are gone, or say what `init` knows. The line that ends M6 has two forms, and one of them says that `bootctl` did not accept. At the review one more was removed:
+  `semantic-stream` printed `M5: semantic policy loaded`, and it loads nothing, because its policy is compiled in.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
 ## E-198 — the main smoke test passes without the services it is about
 
@@ -12561,7 +12563,10 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Why no gate caught it:** a test checks that each marker is printed by the kernel. None asks what has happened by then.
 - **Same family as:** E-197. A marker is a printed statement too.
 - **To close:** RFC-0.57-002 Amendment 8.
-- **Status:** **OPEN**, tracked **RFC-0.57-002**.
+- **Closed 2026-12-31** by RFC-0.57-002 Amendment 8 (`a1bf3c08`). The kernel prints no test marker, and a test fails if its source contains one. `init` prints `TEST:M8:PASS` only after `attestd` made a record and said that it checks out. The `m8` tier requires the chain, the check
+  and the marker in that order. It fails when `init` is stopped before the evidence services, and when `attestd` makes no record. The three other milestones are removed.
+- **`uart-rx-unbound` is not explained.** It passed ten times of ten before the change and ten of ten after it, on the development machine. The byte is now sent 11 or 12 lines before `driver-uart` is ready, where it was 75. Whether the failures on CI end is for CI to show.
+- **Status:** **CLOSED**, tracked **RFC-0.57-002**.
 
 ## Summary
 
@@ -12801,5 +12806,5 @@ live unresolved drift — the same distinction applied to E-004/E-011/E-012.
 | E-194 **the capability broker's policy names five services by the wrong number, and its tests read a copy** — no authority is misgiven today, because none of those rules installs anything | RFC-0.57-002 | CLOSED |
 | E-195 **`cargo xtask bench --check` compares nothing and reports no regression** — its reader looks for a word the baseline file does not contain | RFC-0.57-002 | CLOSED |
 | E-196 **several commands ignore an argument they do not know, and one of them then overwrites a release record** — `trust-report --help` writes the trust report | RFC-0.57-002 | CLOSED |
-| E-197 **services print results of checks that they do not make** — `syncd` says on every boot that property tests passed and that a signature separator was verified | RFC-0.57-002 | OPEN |
-| E-198 **the main smoke test passes without the services it is about** — the kernel prints `TEST:M8:PASS` before measurement, attestation and recovery start, and three more tiers pass when a service exits | RFC-0.57-002 | OPEN |
+| E-197 **services print results of checks that they do not make** — `syncd` says on every boot that property tests passed and that a signature separator was verified | RFC-0.57-002 | CLOSED |
+| E-198 **the main smoke test passes without the services it is about** — the kernel prints `TEST:M8:PASS` before measurement, attestation and recovery start, and three more tiers pass when a service exits | RFC-0.57-002 | CLOSED |

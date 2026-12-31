@@ -283,7 +283,9 @@ the tree on 2026-12-31; sentences that could mislead a reader about today were c
   the table's actual status cells (RFC-0.29-002 §7's shared parser). The
   negative harness's `FORBIDDEN` list used to match `"TEST:FAIL"`, not a
   substring of the real message `TEST:M7:FAIL (init did not exit cleanly)`
-  — fixed with a structural `TEST:<token>:FAIL` scan. `errata-limitations`
+  — fixed with a structural `TEST:<token>:FAIL` scan. *(Since 0.57 the kernel prints no test
+  marker. Its words are `kernel: init did not exit cleanly; the boot did not complete`, and every
+  tier forbids that line.)* `errata-limitations`
   used to require only that an erratum's bare *ID string* appear anywhere
   in this file — fixed to require the file's own established `**E-NNN**`
   bold-reference convention, so an incidental, unformatted mention no
@@ -895,8 +897,9 @@ the tree on 2026-12-31; sentences that could mislead a reader about today were c
 
 - **`qemu-test` used to accept six milestones nothing can pass** (Errata
   **E-040**, **CLOSED** by **RFC-0.31-001**). `cargo xtask qemu-test m1`…`m6`
-  were accepted by the harness, but the kernel emits a PASS marker for only
-  `m7`, `m8`, `v0.4-net`, `v0.5-platform` and `v0.7-sync`. Running one of the
+  were accepted by the harness, but the kernel emitted a PASS marker for only
+  `m7`, `m8`, `v0.4-net`, `v0.5-platform` and `v0.7-sync`. *(Since 0.57 the milestones are `m7` and
+  `m8`, and `init` prints both markers: E-198.)* Running one of the
   six booted QEMU, waited out the full 60-second timeout and reported `FAIL`,
   indistinguishable from a real regression, rather than saying the milestone
   is not implemented. Found 2026-09-10; E-015's closure had named only one

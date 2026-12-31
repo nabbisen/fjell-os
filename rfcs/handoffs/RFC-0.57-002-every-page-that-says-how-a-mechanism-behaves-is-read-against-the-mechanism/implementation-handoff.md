@@ -645,3 +645,17 @@ and not by a guess about file times.
 Run every tier whose profile names a line you changed. For item 2 that is most of the store and boot-control tiers. Re-record the baseline in the same commit as the images. **Run `cargo xtask abi-snapshot --verify` and `cargo xtask consistency-check --all` at your tip**: both pass now, and both must pass when you hand over.
 
 This is the last work in this RFC. After it comes RFC-0.57-001.
+
+## §27 Amendment 8 accepted: this RFC's work is done
+
+Accepted: `a1bf3c08`, `0b18a3e3`, `efed2fa7`, `511333ba`. Criteria 24 and 26 to 29 are met. **E-197 and E-198 are closed, and no erratum is open.** Both mutations are the right ones: the second also shows that the boot says *not reached* when `attestd` makes no record. You wrote that the ten runs of `uart-rx-unbound` settle nothing about CI, and that is what they show.
+
+**What I changed**
+
+- **`M5: semantic policy loaded` is removed from `semantic-stream`.** You reported it as a lead. Criterion 24 covers every service, and this one loads no policy: it is compiled in. Image and baseline are in the same commit.
+- The readiness row, both places in the limitations page, a note on D9 in RFC-0.57-007, and a comment in `ci.yml` that still said the kernel prints the markers.
+- The readiness row asked for *four profiles or more*. I did not keep the number and explain it away: the row now asks for a whole boot to the end of M8.
+
+**Leave as it is:** the fixture named `04-qemu-smoke-m9` in `trust_report.rs`.
+
+**Next: RFC-0.57-001.** Its handoff is [here](../RFC-0.57-001-the-roadmap-says-where-the-project-is-going-and-a-check-knows-when-it-stopped/implementation-handoff.md). I read it again today and it is current. It is the last work before the 0.57.0 candidate.

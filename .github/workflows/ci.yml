@@ -327,8 +327,8 @@ jobs:
       fail-fast: false
       matrix:
         # RFC-0.31-002 D5 / E-040: m1-m6 were deleted from
-        # crates/fjell-tools/src/smoke.rs by RFC-0.31-001 - the kernel
-        # prints no TEST:M1..M6:PASS marker, so nothing could ever have
+        # crates/fjell-tools/src/smoke.rs by RFC-0.31-001 - nothing
+        # prints a TEST:M1..M6:PASS marker, so nothing could ever have
         # passed them. Between that line and this one the six failed at
         # argument parsing (`unknown milestone`), which is what run
         # 34655244163 shows. m7/m8 going green in the same run as this

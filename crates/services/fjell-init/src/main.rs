@@ -573,7 +573,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     // init-CSpace bootstrap section.
     ctx.presentations_running.set(true);
     // (`M5: semantic policy loaded` and `M5: semantic operations ready` stood here, printed by `init` after it had spawned the stream and asked it
-    // nothing -- Amendment 8, criterion 28. `semantic-stream` prints its own line when it starts, and what it does is shown by what it dispatches.)
+    // nothing -- Amendment 8, criterion 28. `semantic-stream` prints one line when it starts, and what it does is shown by what it dispatches.)
 
     // ── M6: device / virtio / storaged / bootctl / upgraded ──────────────────
     ctx.spawn(ImageId::DEVMGR, "");
