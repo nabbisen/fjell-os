@@ -41,17 +41,20 @@ A fuzzer changes bytes until a decoder crashes. The targets are in `fuzz/fuzz_ta
 | `semantic_record_parse` | One entry of the semantic catalog | No |
 | `revocation_record_parse` | The revocation of a key | No |
 | `cap_manifest_parse` | A capability manifest | No, only in the tool on the host |
+| `store_recover` | The state store: both superblocks and the log (`recover`, which calls the superblock and record-header decoders) | **Yes**, in `init` at every boot |
+| `bootctl_block_decode` | The boot-control block, and the choice between two sectors (`select_bcb_sectors`) | **Yes**, in `init` at every boot |
+| `boot_handover_decode` | The message from `init` to `bootctl` at the start | **Yes**, in `bootctl` |
+| `boot_info_from_bytes` | The record from the kernel to `init` at the start | **Yes**, in `init` |
+| `chunked_reassembler` | What puts the parts of a long message together (`chunked::Reassembler`) | **Yes**, in each service that receives one |
 
 | When | What |
 |---|---|
 | Every push | Builds all targets, and tries every input in `fuzz/corpora/` once. **It looks for nothing new** |
 | Every Monday, and when somebody starts CI by hand | Each target runs for 300 seconds with new input. **So a new crash is found weekly, and not before a merge** |
 
-**What is not fuzzed, and should be** ([CHECK-022](../contributing/tests-and-checks.md)). These are ordinary libraries:
+**Where there is an encoder, the target asks more than that nothing crashes** (RFC-0.57-012, [CHECK-022](../contributing/tests-and-checks.md)): what a decoder accepts, the encoder must write back as the same bytes. `semantic_record_parse` used to end in `let _ = decode(..)` and asked nothing; asked now, it found that `decode` took a required field that was absent, which no encoder writes. The seeds for it are the catalogue at its smallest and largest, written by a test (`FJELL_WRITE_SEEDS=1 cargo test -p fjell-semantic-v1 the_fuzz_seeds`); they had been the same bytes twice.
 
-- **What reads the disk at every boot:** the state store and the boot-control block. Their tests damage every byte in turn, which is not the same as bytes that nobody thought of.
-- The two records that are handed over at the start, from the kernel to `init` and from `init` to `bootctl`.
-- What puts the parts of a long message together (`chunked::Reassembler`).
+**What notices the next decoder.** The list of decoders is worked out from the code by a test in `tools/fjell-consistency-check/src/fuzz_decoders.rs`: a `pub fn` of a library under `crates/` that takes bytes and returns a value or a refusal, that reads a `SectorSource`, or that hands bytes back to a decoder. Each must be called by a target, **or named with a reason** under `[package.metadata.not-fuzzed]` in `fuzz/Cargo.toml`. A decoder in neither place fails `cargo test -p fjell-consistency-check`, and so does a reason that is stale. It does not see a decoder that takes its bytes some other way (a `&str`, a `Read`), and it does not see what is inside a program.
 
 **What cannot be,** because it is inside a program and not in a library: the messages with words, and the registers of devices, in the services; the key files and the signed manifest, in `fjell-tools`.
 

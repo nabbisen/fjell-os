@@ -10,9 +10,9 @@
 //!
 //! ## What it does
 //!
-//! Watches a local configuration store, applies remote signed updates,
-//! and emits a `CONFIG.DIGEST_REPORTED` semantic record whenever the
-//! active configuration changes.
+//! Keeps the SHA-256 of the configuration blob it was last given, and counts the updates (`ConfigState::apply_update`). It answers two IPC messages
+//! (`handle_ipc`). **It does not check a signature** (nothing here is signed), **it watches no store**, and **it emits no semantic record**:
+//! `should_emit_report` and `should_emit_updated` are always `false`, because the catalog they ask about has no CONFIG tags (see below, and lesson L2).
 //!
 //! ## SDK surface exercised
 //!
@@ -82,12 +82,15 @@ impl ConfigState {
         digest
     }
 
-    /// Whether the service should emit `CONFIG.DIGEST_REPORTED` for this update.
+    /// Whether the service should emit `CONFIG.DIGEST_REPORTED` for this update. **Always `false` today**: the tag `0x0503` is not in the v1 catalog
+    /// (it stops at `0x017F`, and the catalog is frozen), so `is_known_tag` answers no. The test `the_service_cannot_emit_a_config_record_because_the_catalog_has_no_such_tag`
+    /// holds that answer, and fails the day the catalog gains the tag, so that this function is looked at then.
     pub fn should_emit_report(&self) -> bool {
         !self.active_digest.is_zero() && sdk_emit::is_known_tag(0x0503) // CONFIG.DIGEST_REPORTED
     }
 
-    /// Whether the service should emit `CONFIG.UPDATED` after applying a blob.
+    /// Whether the service should emit `CONFIG.UPDATED` after applying a blob. **Always `false` today**, for the reason given at `should_emit_report`
+    /// (the tag is `0x0501`).
     pub fn should_emit_updated(&self) -> bool {
         sdk_emit::is_known_tag(0x0501) // CONFIG.UPDATED
     }
@@ -139,7 +142,7 @@ pub fn handle_ipc(
 // ── Lessons learned log (RFC-v0.14-002 §8 obligation) ────────────────────────
 
 /// Captured lessons from authoring against the SDK (RFC-v0.14-002 §8).
-/// Each entry is a brief note; see `docs/sdk/lessons-from-v0.14.md`
+/// Each entry is a brief note; see `docs/src/history/lessons-from-v0.14.md`
 /// for the full record.
 pub const LESSONS: &[&str] = &[
     "L1 [manifest]: `intents` field requires pre-existing catalog tags — \
@@ -254,7 +257,20 @@ mod tests {
             sdk_emit::is_known_tag(0x0101),
             "UPDATE.STAGING_ADVANCED must be known"
         );
-        // CONFIG tags 0x0501+ are NOT in v1 catalog (allocated in v0.14)
-        // This test captures the lesson L2 above
+        // CONFIG tags 0x0501+ are NOT in v1 catalog (allocated in v0.14): lesson L2 above, held by the next test.
+    }
+
+    /// What `should_emit_*` answer is a fact about the catalog, and **this says it**. The functions were called in `tests/runtime_trial.rs` with the
+    /// answer thrown away (`let _ =`), and a function that can never be true passed for one that works (RFC-0.57-012 Part 2, CHECK-003).
+    /// The day the catalog has these tags, this fails, and the two functions are looked at.
+    #[test]
+    fn the_service_cannot_emit_a_config_record_because_the_catalog_has_no_such_tag() {
+        assert!(!sdk_emit::is_known_tag(0x0501));
+        assert!(!sdk_emit::is_known_tag(0x0503));
+        let mut s = ConfigState::new();
+        s.apply_update(b"a configuration");
+        assert!(!s.active_digest.is_zero(), "a configuration was applied");
+        assert!(!s.should_emit_updated());
+        assert!(!s.should_emit_report());
     }
 }

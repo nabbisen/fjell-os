@@ -34,34 +34,35 @@ checksum = "3e0f1c7c3a72c66fd80abe965175f7523475c0489a87d3ff9d6e8c87d87a9d2d"
 
 [[package]]
 name = "fjell-abi"
-version = "0.32.0"
+version = "0.56.0"
 
 [[package]]
 name = "fjell-audit-format"
-version = "0.32.0"
+version = "0.56.0"
 
 [[package]]
 name = "fjell-canon"
-version = "0.32.0"
+version = "0.56.0"
 
 [[package]]
 name = "fjell-cap"
-version = "0.32.0"
+version = "0.56.0"
 dependencies = [
  "fjell-abi",
 ]
 
 [[package]]
 name = "fjell-cap-manifest"
-version = "0.32.0"
+version = "0.56.0"
 dependencies = [
  "fjell-cap",
+ "fjell-measure-format",
  "fjell-semantic-v1",
 ]
 
 [[package]]
 name = "fjell-dtb-validate"
-version = "0.32.0"
+version = "0.56.0"
 dependencies = [
  "fjell-fdt-header",
  "fjell-measure-format",
@@ -70,12 +71,13 @@ dependencies = [
 
 [[package]]
 name = "fjell-fdt-header"
-version = "0.32.0"
+version = "0.56.0"
 
 [[package]]
 name = "fjell-fuzz"
 version = "0.0.0"
 dependencies = [
+ "fjell-abi",
  "fjell-audit-format",
  "fjell-cap-manifest",
  "fjell-dtb-validate",
@@ -84,12 +86,15 @@ dependencies = [
  "fjell-platform-format",
  "fjell-semantic-format",
  "fjell-semantic-v1",
+ "fjell-service-api",
+ "fjell-store-format",
+ "fjell-upgrade-format",
  "libfuzzer-sys",
 ]
 
 [[package]]
 name = "fjell-keyring"
-version = "0.32.0"
+version = "0.56.0"
 dependencies = [
  "fjell-canon",
  "fjell-measure-format",
@@ -98,11 +103,15 @@ dependencies = [
 
 [[package]]
 name = "fjell-measure-format"
-version = "0.32.0"
+version = "0.56.0"
+dependencies = [
+ "fjell-abi",
+ "fjell-canon",
+]
 
 [[package]]
 name = "fjell-platform-format"
-version = "0.32.0"
+version = "0.56.0"
 dependencies = [
  "fjell-canon",
  "fjell-measure-format",
@@ -110,20 +119,57 @@ dependencies = [
 
 [[package]]
 name = "fjell-semantic-format"
-version = "0.32.0"
-
-[[package]]
-name = "fjell-semantic-v1"
-version = "0.32.0"
+version = "0.56.0"
 dependencies = [
  "fjell-canon",
 ]
 
 [[package]]
+name = "fjell-semantic-v1"
+version = "0.56.0"
+dependencies = [
+ "fjell-canon",
+]
+
+[[package]]
+name = "fjell-service-api"
+version = "0.56.0"
+dependencies = [
+ "fjell-abi",
+ "fjell-cap",
+ "fjell-syscall",
+]
+
+[[package]]
+name = "fjell-store-format"
+version = "0.56.0"
+dependencies = [
+ "fjell-canon",
+]
+
+[[package]]
+name = "fjell-syscall"
+version = "0.56.0"
+dependencies = [
+ "fjell-abi",
+ "fjell-cap",
+]
+
+[[package]]
 name = "fjell-trust-provider"
-version = "0.32.0"
+version = "0.56.0"
 dependencies = [
  "fjell-measure-format",
+]
+
+[[package]]
+name = "fjell-upgrade-format"
+version = "0.56.0"
+dependencies = [
+ "fjell-canon",
+ "fjell-keyring",
+ "fjell-measure-format",
+ "fjell-trust-provider",
 ]
 
 [[package]]

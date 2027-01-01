@@ -552,5 +552,48 @@ pub fn decide_in(
     }
 }
 
+// ── The start (BROKER-013) ────────────────────────────────────────────────────
+
+/// Where the broker is: `Bootstrap` until `init` says the boot's grants are in place, and `Enforcing` after (RFC 040 §2.1). One way only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BrokerState {
+    Bootstrap,
+    Enforcing,
+}
+
+/// What the broker does with a message, **before it looks at what the message asks** (BROKER-013).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Admission {
+    /// `BOOTSTRAP_COMPLETE` from `init` while the broker is in `Bootstrap`: the broker starts enforcing.
+    Start,
+    /// `BOOTSTRAP_COMPLETE` from anybody else, or once the broker is already enforcing: refused, and nothing changes.
+    Refuse,
+    /// A `CAP_REQUEST` before the start is over: **nothing is given**, whoever asks (`init` included: its requests are the bootstrap's own, and
+    /// are not made through the broker).
+    Deny,
+    /// Not for this function to decide: the policy, or the revoke, or the shutdown, each of which has its own checks.
+    Proceed,
+}
+
+/// The decision of BROKER-013, on the message's label and the sender the kernel names (RFC 055), and not on anything in the payload. **The service
+/// calls this for every message**, so a host test of it is a test of what the boot runs.
+///
+/// * Only `init` ([`ImageId::INIT`]) can end the start, and only once.
+/// * Before it is ended, no `CAP_REQUEST` is granted.
+pub fn admit(state: BrokerState, label: u16, sender_image: u16) -> Admission {
+    use fjell_service_api::tags;
+    if label == tags::BOOTSTRAP_COMPLETE {
+        return if state == BrokerState::Bootstrap && sender_image == ImageId::INIT.0 {
+            Admission::Start
+        } else {
+            Admission::Refuse
+        };
+    }
+    if label == tags::CAP_REQUEST && state == BrokerState::Bootstrap {
+        return Admission::Deny;
+    }
+    Admission::Proceed
+}
+
 #[cfg(test)]
 mod tests;

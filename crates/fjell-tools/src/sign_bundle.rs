@@ -165,13 +165,16 @@ pub fn cmd_sign_bundle(args: &[String]) -> ExitCode {
         }
     };
 
-    let (secret_seed, pubkey) = match load_raw_key_with_args(&key_path, args) {
+    let (secret_seed, pubkey, plaintext) = match load_key(&key_path, args) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("sign-bundle: {}", e);
             return ExitCode::FAILURE;
         }
     };
+    if plaintext {
+        eprintln!("{}", plaintext_key_warning(&key_path));
+    }
     let key_id = key_id_from_pubkey(&pubkey);
 
     let digest = sha256(&bundle_bytes);
@@ -328,9 +331,12 @@ fn key_gen(args: &[String]) -> ExitCode {
     if let Some(parent) = Path::new(&out_path).parent() {
         fs::create_dir_all(parent).ok();
     }
-    match fs::write(&out_path, &key_file) {
+    match write_new_private_file(&out_path, &key_file) {
         Ok(_) => {
-            println!("key gen: wrote key to {}", out_path);
+            println!(
+                "key gen: wrote key to {} (mode 0600: only its owner can read it)",
+                out_path
+            );
             println!("key gen: public key = {}", hex(&pubkey));
             println!("key gen: key_id     = {}", hex(&key_id));
             if insecure {
@@ -340,11 +346,34 @@ fn key_gen(args: &[String]) -> ExitCode {
             }
             ExitCode::SUCCESS
         }
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            eprintln!(
+                "key gen: {out_path} already exists, and this command does not write over a key (a key that is gone cannot be made again, \
+                 and what was signed with it could no longer be checked). Choose another --out, or remove the file yourself if you mean to"
+            );
+            ExitCode::FAILURE
+        }
         Err(e) => {
             eprintln!("key gen: write error: {}", e);
             ExitCode::FAILURE
         }
     }
+}
+
+/// Write `bytes` to a file that **did not exist**, readable and writable by its owner alone. The refusal to overwrite and the mode are made by the
+/// same `open` (`O_CREAT | O_EXCL`, mode `0600`), so no other program can slip a file or a link in between a look and a write, and the key is never on
+/// disk under a wider mode, not even for an instant. A link at `path`, even a dangling one, counts as existing.
+fn write_new_private_file(path: &str, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(path)?;
+    file.write_all(bytes)
 }
 
 fn key_show(args: &[String]) -> ExitCode {
@@ -395,8 +424,10 @@ fn read_pubkey_only(path: &str) -> Result<[u8; 32], String> {
 ///
 /// The public key is stored in clear beside the secret, and nothing in either format binds the two. A file whose public key was exchanged
 /// would sign under another key's id, so the public key is made from the secret again and must be the one in the file.
-fn load_raw_key_with_args(path: &str, args: &[String]) -> Result<([u8; 32], [u8; 32]), String> {
-    let (seed, stored) = read_key_file(path, args)?;
+///
+/// Returns the secret, the public key, and whether the file holds the secret **unencrypted** (`FJKY`): the caller says so each time such a key signs.
+fn load_key(path: &str, args: &[String]) -> Result<([u8; 32], [u8; 32], bool), String> {
+    let (seed, stored, plaintext) = read_key_file(path, args)?;
     let made = ed25519_pubkey(&seed);
     if made != stored {
         return Err(format!(
@@ -405,17 +436,28 @@ fn load_raw_key_with_args(path: &str, args: &[String]) -> Result<([u8; 32], [u8;
             hex(&made)
         ));
     }
-    Ok((seed, made))
+    Ok((seed, made, plaintext))
 }
 
-/// The secret and the public key exactly as the file holds them, not checked against each other.
-fn read_key_file(path: &str, args: &[String]) -> Result<([u8; 32], [u8; 32]), String> {
+/// What `sign-bundle` says **every time** it signs with a key that is stored unencrypted (KEY-016). `key gen` makes one only when asked by name
+/// (`--insecure-plaintext`, for a test); a signature that a release leans on should not come from one.
+fn plaintext_key_warning(path: &str) -> String {
+    format!(
+        "sign-bundle: WARNING: {path} holds its secret key unencrypted (FJKY): anybody who can read the file can sign as this key. \
+         Fine for a test; a key that signs a release is stored encrypted (`cargo xtask key gen` without --insecure-plaintext)"
+    )
+}
+
+/// The secret and the public key exactly as the file holds them, not checked against each other; and whether the file holds the secret unencrypted.
+fn read_key_file(path: &str, args: &[String]) -> Result<([u8; 32], [u8; 32], bool), String> {
     let bytes = fs::read(path).map_err(|e| format!("cannot read key file: {}", e))?;
 
     if crate::key_crypto::is_encrypted(&bytes) {
         let pass = crate::key_crypto::resolve_passphrase(args)
             .ok_or_else(|| crate::key_crypto::KeyCryptoError::NoPassphrase.to_string())?;
-        return crate::key_crypto::decrypt_key(&bytes, &pass).map_err(|e| e.to_string());
+        return crate::key_crypto::decrypt_key(&bytes, &pass)
+            .map(|(seed, public)| (seed, public, false))
+            .map_err(|e| e.to_string());
     }
 
     // Legacy plaintext FJKY
@@ -424,7 +466,7 @@ fn read_key_file(path: &str, args: &[String]) -> Result<([u8; 32], [u8; 32]), St
     }
     let seed: [u8; 32] = bytes[4..36].try_into().unwrap();
     let pubkey: [u8; 32] = bytes[36..68].try_into().unwrap();
-    Ok((seed, pubkey))
+    Ok((seed, pubkey, true))
 }
 
 /// SHA-256 of `data`: the digest the signature covers, and the id of a key (RFC-0.57-010 D1, D3).
@@ -878,17 +920,17 @@ mod tests {
             crate::key_crypto::encrypt_key(&seed, public, b"a test passphrase", &[1; 16], &[2; 12])
                 .unwrap()
         };
-        for (good, changed) in [
-            (plain(&own), plain(&others)),
-            (sealed(&own), sealed(&others)),
+        for (good, changed, plaintext) in [
+            (plain(&own), plain(&others), true),
+            (sealed(&own), sealed(&others), false),
         ] {
             std::fs::write(&path, &good).unwrap();
             assert_eq!(
-                load_raw_key_with_args(path.to_str().unwrap(), &args),
-                Ok((seed, own))
+                load_key(path.to_str().unwrap(), &args),
+                Ok((seed, own, plaintext))
             );
             std::fs::write(&path, &changed).unwrap();
-            let e = load_raw_key_with_args(path.to_str().unwrap(), &args).unwrap_err();
+            let e = load_key(path.to_str().unwrap(), &args).unwrap_err();
             assert!(e.contains("damaged or was changed"), "{e}");
         }
         std::fs::remove_dir_all(&dir).ok();

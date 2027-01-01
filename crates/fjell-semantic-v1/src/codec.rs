@@ -180,6 +180,12 @@ pub fn decode(bytes: &[u8]) -> Result<DecodedIntent, SemanticError> {
             return Err(SemanticError::InvalidPresentByte);
         }
         if present == 0 {
+            // RFC-0.57-012 Part 2 (CHECK-022): `encode` refuses a required field that is absent, so bytes that leave one absent are bytes no encoder
+            // writes. `decode` used to accept them, and what it accepted could not be encoded again (the fuzz target that asks for the same bytes back
+            // found this). It refuses them now, with the error `encode` gives for the same thing.
+            if fd.required {
+                return Err(SemanticError::RequiredFieldMissing);
+            }
             fields[i] = FieldValue::Absent;
             continue;
         }

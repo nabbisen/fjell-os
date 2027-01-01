@@ -345,15 +345,24 @@ impl LeaseTable {
     /// Check that the lease `id` is still active with the given `bound_epoch`.
     ///
     /// Used by `check_lease` → `require_cap` step 7.
+    ///
+    /// **The yes-or-no is `fjell_abi::lease::lease_usable_in_incarnation`** -- the function that the Verus model proves and that
+    /// `fjell-cap/tests/lease_conformance.rs` tests -- and not a second comparison in other words (RFC-0.57-012 Part 2, CHECK-006). `get_bound` still
+    /// decides **which** error a binding that names nothing gets (`InvalidCap` for an empty slot or an id from the future, `LeaseRevoked` for an
+    /// earlier incarnation); a binding that names a live slot and is not usable is `LeaseRevoked`, as before.
     pub fn check_active(&self, id: LeaseId, bound_epoch: LeaseEpoch) -> Result<(), SysError> {
         let slot = self.get_bound(id)?;
-        if slot.state != LeaseState::Active {
-            return Err(SysError::LeaseRevoked);
+        if fjell_abi::lease::lease_usable_in_incarnation(
+            slot.state == LeaseState::Active,
+            slot.generation,
+            slot.epoch,
+            id.generation(),
+            bound_epoch.0,
+        ) {
+            Ok(())
+        } else {
+            Err(SysError::LeaseRevoked)
         }
-        if slot.epoch != bound_epoch.0 {
-            return Err(SysError::LeaseRevoked);
-        }
-        Ok(())
     }
 
     /// Lifecycle revoke: revoke leases owned by `task` (RFC 033 §2.10), up to [`BATCH`] at a time.

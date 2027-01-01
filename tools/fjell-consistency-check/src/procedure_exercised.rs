@@ -363,6 +363,15 @@ pub fn problems_at(
         .into_iter()
         .map(|r| r.id)
         .collect();
+    // RFC-0.57-012 Part 2 (CHECK-011): **a register that could not be read is not a register with no erratum.** With an empty `known` every row that cites
+    // an erratum is red and every row that cites none is green, so a register that was emptied, renamed or unparsable passed while the checklist named no
+    // erratum -- a check that could not run said PASS.
+    if known.is_empty() {
+        return vec![format!(
+            "the errata register has no row in its Summary table, so no erratum locator can be judged: the register is empty, or this check cannot read it (`{}` is where it looks)",
+            "rfcs/ERRATA.md"
+        )];
+    }
     let mut out = Vec::new();
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     for r in &rows {
@@ -540,6 +549,29 @@ mod tests {
 
     fn p(c: &str, files: &[(&str, &str)]) -> Vec<String> {
         problems(c, ERRATA, REPO, &tree(files))
+    }
+
+    /// CHECK-011: a register with no readable Summary row is refused, **even when the checklist cites no erratum** (then nothing else would have said so).
+    #[test]
+    fn a_register_that_cannot_be_read_is_refused_and_not_passed_over() {
+        let c = checklist("", ALL_NEVER);
+        assert!(
+            problems(&c, ERRATA, REPO, &tree(&[])).is_empty(),
+            "control: a readable register passes"
+        );
+        for broken in [
+            "",
+            "# Errata\n\nno table here\n",
+            "## Summary\n\n| Erratum | Tracking | Status |\n|---|---|---|\n",
+        ] {
+            let found = problems(&c, broken, REPO, &tree(&[]));
+            assert!(
+                found
+                    .iter()
+                    .any(|f| f.contains("no row in its Summary table")),
+                "{broken:?}: {found:?}"
+            );
+        }
     }
 
     #[test]

@@ -87,7 +87,7 @@ The broker is the one service that can give another service a capability.
 | BROKER-010 | One requester has at most four grants at a time (RFC-0.46-001) | **Held** | `NEG:POLICY:ABANDON_LOOP_BOUNDED` |
 | BROKER-011 | The broker revokes only what it granted itself, and only for the task that holds the grant or for `init` (RFC-0.45-002) | **Held** | `a_lease_the_broker_did_not_grant_is_never_revocable_by_anyone`; `NEG:POLICY:REVOKE_FOREIGN_LEASE_REFUSED` |
 | BROKER-012 | The broker goes from its start to enforcing its rules once, and there is no way back (RFC 040) | **Held** | `NEG:POLICY:BOOTSTRAP_GUARD`: a second start is refused |
-| BROKER-013 | Before that it gives nothing, and only `init` can end the start (RFC 040) | **Unchecked** | The broker looks at its own state, and at the sender that the kernel names. No test tries either |
+| BROKER-013 | Before that it gives nothing, and only `init` can end the start (RFC 040) | **Partly held** | One function, `admit`, decides from the state, the label and the sender the kernel names; three host tests try it (a request before the start is denied; only `init` ends the start; a second end is refused). **`main.rs` calling `admit` for every message is not tried**: a broker that skipped it would pass every test |
 
 ## Authority at start-up
 

@@ -9,8 +9,11 @@
 //! ```
 //!
 //! **Bootstrap state**: cap-broker is up but the policy engine is not
-//! enforcing.  Only `init` (ImageId 0) may communicate.  The bootstrap
-//! message carries no payload in v0.2 (policy is compiled in).
+//! enforcing (BROKER-013). A `CAP_REQUEST` is denied, whoever sends it; only `init`
+//! (ImageId 0) can end the start, with `BOOTSTRAP_COMPLETE`, and any other
+//! sender is refused. `fjell_cap_broker::admit` decides this, and the host tests
+//! of it are the test of this paragraph. The bootstrap message carries no payload
+//! in v0.2 (policy is compiled in).
 //!
 //! **Enforcing state**: all requests go through the three-phase evaluator
 //! (deny → allow → default deny).  Grants are lease-bound (BROKER-004); the lease is
@@ -63,7 +66,7 @@ mod rt;
 use fjell_abi::lease::LeaseId;
 use fjell_abi::service::ImageId;
 use fjell_cap::{CapHandle, CapRights};
-use fjell_cap_broker::{Decision, ResourceClass, decide};
+use fjell_cap_broker::{Admission, BrokerState, Decision, ResourceClass, admit, decide};
 use fjell_service_api::receive::{Listener, Message};
 use fjell_service_api::tags;
 use fjell_syscall::{
@@ -198,22 +201,8 @@ impl DelegationTree {
 }
 
 // ── Broker state machine ──────────────────────────────────────────────────────
-
-/// One-way typestate for the capability broker (RFC 040 §2.1).
-///
-/// ```text
-/// Bootstrap ──(BOOTSTRAP_COMPLETE from init)──► Enforcing
-/// ```
-///
-/// In `Bootstrap` state only `init` may send requests and the only accepted
-/// message label is `BOOTSTRAP_COMPLETE`.
-///
-/// In `Enforcing` state the full three-phase policy engine is active.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum BrokerState {
-    Bootstrap,
-    Enforcing,
-}
+//
+// `BrokerState` and the decision taken on it (`admit`) are in the library: `Bootstrap` ──(BOOTSTRAP_COMPLETE from init)──► `Enforcing`, one way.
 
 // ── Service entry point ───────────────────────────────────────────────────────
 
@@ -236,34 +225,31 @@ pub extern "C" fn service_main() -> ! {
                 words: [w0, w1, w2, _w3],
                 sender: sender_identity,
             }) => {
-                // ── Bootstrap handoff ────────────────────────────────────────
-                if tag == tags::BOOTSTRAP_COMPLETE {
-                    if state == BrokerState::Bootstrap {
-                        // RFC 055: verify sender is init (ImageId 0) via attested identity.
-                        let sender_image_id = fjell_syscall::ipc_sender_image_id(sender_identity);
-                        if sender_image_id != ImageId::INIT.0 {
-                            let _ = sys_ipc_reply(tags::REFUSED);
-                            continue;
-                        }
+                // ── The start (BROKER-013) ───────────────────────────────────
+                // RFC 055: the sender is the kernel-attested image id, never the payload.
+                let sender_image_id = fjell_syscall::ipc_sender_image_id(sender_identity);
+                match admit(state, tag, sender_image_id) {
+                    Admission::Start => {
                         state = BrokerState::Enforcing;
                         sys_debug_writeln("RFC040: cap-broker Enforcing");
                         // RFC-0.57-008 R2: the broker says *I now enforce* in a label of its own; `init` prints its line on this and nothing else.
                         let _ = sys_ipc_reply(tags::BOOTSTRAP_ENFORCING);
-                    } else {
-                        // Already enforcing — reject.
-                        let _ = sys_ipc_reply(tags::REFUSED);
+                        continue;
                     }
-                    continue;
+                    Admission::Refuse => {
+                        let _ = sys_ipc_reply(tags::REFUSED);
+                        continue;
+                    }
+                    Admission::Deny => {
+                        // Policy engine not yet active: nothing is given.
+                        let _ = sys_ipc_reply(tags::CAP_DENIED);
+                        continue;
+                    }
+                    Admission::Proceed => {}
                 }
 
                 // ── Capability request ───────────────────────────────────────
                 if tag == tags::CAP_REQUEST {
-                    // Reject in Bootstrap state: policy engine not yet active.
-                    if state == BrokerState::Bootstrap {
-                        let _ = sys_ipc_reply(tags::CAP_DENIED);
-                        continue;
-                    }
-
                     // RFC 055: use kernel-attested sender image_id (not payload w0).
                     let requester = ImageId(fjell_syscall::ipc_sender_image_id(sender_identity));
                     let resource_class = ResourceClass::from_u32(w0 as u32); // w0 is now resource (was requester)
@@ -369,7 +355,6 @@ pub extern "C" fn service_main() -> ! {
                     //  * the lease must be one **this broker granted** (it is in the table);
                     //  * and the sender must be that grant's grantee, or `init`.
                     let lid = w0 as u32;
-                    let sender_image_id = fjell_syscall::ipc_sender_image_id(sender_identity);
                     let authorised = fjell_service_api::cap_broker::revoke_authorised(
                         tree.grantee_of(lid),
                         sender_image_id,

@@ -75,3 +75,28 @@ fn the_unprovided_fields_say_so() {
     assert_eq!(i.cap_audit_drain, BootInfo::ABSENT);
     assert_eq!(i.cap_bootstrap_ep, BootInfo::ABSENT);
 }
+
+/// The seeds of `fuzz/corpora/boot_info_from_bytes` (RFC-0.57-012 Part 2, CHECK-022): the record as `to_bytes` writes it, and the same with bytes a later
+/// version appended (which `from_bytes` ignores). Written from the real encoder, so a change to the record fails here until they are written again:
+/// `FJELL_WRITE_SEEDS=1 cargo test -p fjell-abi the_fuzz_seeds`.
+#[test]
+fn the_fuzz_seeds_are_what_to_bytes_writes() {
+    extern crate std;
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fuzz/corpora/boot_info_from_bytes");
+    let record = sample().to_bytes();
+    let mut later = std::vec::Vec::from(record);
+    later.extend_from_slice(&[0xEE; 9]);
+    for (name, want) in [
+        ("version-2", std::vec::Vec::from(record)),
+        ("with-later-fields", later),
+    ] {
+        let path = dir.join(name);
+        if std::env::var_os("FJELL_WRITE_SEEDS").is_some() {
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(&path, &want).unwrap();
+        }
+        let got = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        assert_eq!(got, want, "{} is not what to_bytes writes", path.display());
+    }
+}

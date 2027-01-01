@@ -1,35 +1,55 @@
-// Fuzz target: semantic intent v1 encode/decode round-trip (RFC v0.6-003)
+// Fuzz target: semantic intent v1 decode and encode (RFC v0.6-003).
 // Exercises: magic mismatch, truncation, unknown tags, bad sentinels.
+//
+// RFC-0.57-012 Part 2 (CHECK-022). It said *must round-trip* and ended in `let _ = decode(..)`, which asks nothing. Now:
+//   1. whatever `decode` accepts, `encode` writes back as **the same bytes** (no byte of an accepted envelope is ignored, and nothing is accepted that
+//      no encoder makes -- a required field that is absent was, and is now refused);
+//   2. whatever `encode` writes, `decode` reads back as the same value.
 #![no_main]
+use fjell_semantic_v1::codec::{MAX_ENVELOPE_BYTES, MAX_FIELDS};
+use fjell_semantic_v1::schema::FieldKind;
+use fjell_semantic_v1::{FieldValue, decode, encode, lookup_tag};
 use libfuzzer_sys::fuzz_target;
+
 fuzz_target!(|data: &[u8]| {
-    // decode must never panic.
-    let _ = fjell_semantic_v1::decode(data);
-    // If we have a valid tag and fields, encode → decode must round-trip.
+    // 1. What is accepted comes out the same.
+    if let Ok(d) = decode(data) {
+        let mut out = [0u8; MAX_ENVELOPE_BYTES];
+        let n = encode(d.tag, d.created_tick, &d.fields[..d.field_count as usize], &mut out)
+            .expect("a decoded envelope must encode again");
+        assert_eq!(&out[..n], data, "decode accepted bytes that encode does not write back");
+    }
+    // 2. What is written is read back. The values come from the input, so they vary.
     if data.len() >= 2 {
         let tag = u16::from_le_bytes([data[0], data[1]]);
-        if let Some(entry) = fjell_semantic_v1::lookup_tag(tag) {
-            let mut fields =
-                [fjell_semantic_v1::FieldValue::Absent; fjell_semantic_v1::codec::MAX_FIELDS];
+        if let Some(entry) = lookup_tag(tag) {
+            let mut at = 2usize;
+            let mut take = |n: usize| -> Vec<u8> {
+                (0..n)
+                    .map(|_| {
+                        let b = data.get(at).copied().unwrap_or(0);
+                        at += 1;
+                        b
+                    })
+                    .collect()
+            };
+            let mut fields = [FieldValue::Absent; MAX_FIELDS];
             for (i, fd) in entry.schema.fields.iter().enumerate() {
-                use fjell_semantic_v1::schema::FieldKind;
                 fields[i] = match fd.kind {
-                    FieldKind::U8 => {
-                        fjell_semantic_v1::FieldValue::U8(data.get(2).copied().unwrap_or(0))
-                    }
-                    FieldKind::U16 => fjell_semantic_v1::FieldValue::U16(0),
-                    FieldKind::U32 => fjell_semantic_v1::FieldValue::U32(0),
-                    FieldKind::U64 => fjell_semantic_v1::FieldValue::U64(0),
-                    FieldKind::Bytes16 => fjell_semantic_v1::FieldValue::Bytes16([0u8; 16]),
-                    FieldKind::Bytes32 => fjell_semantic_v1::FieldValue::Bytes32([0u8; 32]),
+                    FieldKind::U8 => FieldValue::U8(take(1)[0]),
+                    FieldKind::U16 => FieldValue::U16(u16::from_le_bytes(take(2).try_into().unwrap())),
+                    FieldKind::U32 => FieldValue::U32(u32::from_le_bytes(take(4).try_into().unwrap())),
+                    FieldKind::U64 => FieldValue::U64(u64::from_le_bytes(take(8).try_into().unwrap())),
+                    FieldKind::Bytes16 => FieldValue::Bytes16(take(16).try_into().unwrap()),
+                    FieldKind::Bytes32 => FieldValue::Bytes32(take(32).try_into().unwrap()),
                 };
             }
-            let mut buf = [0u8; fjell_semantic_v1::codec::MAX_ENVELOPE_BYTES];
-            if let Ok(n) =
-                fjell_semantic_v1::encode(tag, 0, &fields[..entry.schema.fields.len()], &mut buf)
-            {
-                let _ = fjell_semantic_v1::decode(&buf[..n]);
-            }
+            let count = entry.schema.fields.len();
+            let mut buf = [0u8; MAX_ENVELOPE_BYTES];
+            let n = encode(tag, 7, &fields[..count], &mut buf).expect("every field is present");
+            let d = decode(&buf[..n]).expect("what encode wrote must decode");
+            assert_eq!((d.tag, d.created_tick), (tag, 7));
+            assert_eq!(&d.fields[..count], &fields[..count], "decode(encode(x)) is not x");
         }
     }
 });

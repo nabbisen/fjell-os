@@ -1,4 +1,6 @@
 auditd: started
+NEG:AUDIT:DRAIN_REFUSED:PASS
+NEG:AUDIT:WAIT_REFUSED:PASS
 neg-test: audit burst: count=600 base=
 neg-test: audit: revoked lease arg0= => "kind":"lease.revoked","arg0":{},    [echoed: every such line must be echoed by the trail, in time]
 neg-test: audit: refused bind lease arg0= => "kind":"lease.bind_rejected","arg0":{},    [echoed: every such line must be echoed by the trail, in time]

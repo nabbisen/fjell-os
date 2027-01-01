@@ -1776,9 +1776,46 @@ mod tests {
             e.contains("no promoted log") && e.contains("evidence promote"),
             "{e}"
         );
-        // and the real tree's world will not read outside tests/evidence
-        let fs = FsWorld::load(Path::new("."));
-        assert!(resolve(&ev("x"), &fs).is_err());
+    }
+
+    /// **The real tree's world reads a promoted log, and nothing outside `tests/evidence`** (what the line here used to say, and the code beneath it did not
+    /// test: it asked a world rooted at `.` -- the crate's own folder under `cargo test` -- for a log named `the-log`, which is nowhere, so it failed for *any*
+    /// reason). A folder is made with one promoted log, and a `.log` file beside `tests/evidence` and one above it; a path segment that climbs reaches neither.
+    #[test]
+    fn the_real_world_reads_a_promoted_log_and_nothing_outside_tests_evidence() {
+        let root = std::env::temp_dir().join(format!("fjell-rfc-promoted-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("tests/evidence/RFC-0.99-001")).unwrap();
+        std::fs::write(
+            root.join("tests/evidence/RFC-0.99-001/the-log.log"),
+            "inside\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("tests/secret.log"), "outside, one level up\n").unwrap();
+        std::fs::write(root.join("secret.log"), "outside, at the root\n").unwrap();
+        let fs = FsWorld {
+            root: root.clone(),
+            surface: Err("not read".into()),
+            owned: Err("not read".into()),
+        };
+        // the control: what is inside is read
+        assert_eq!(
+            fs.promoted_log("RFC-0.99-001", "the-log").as_deref(),
+            Some("inside\n")
+        );
+        // a segment that climbs, or holds a separator, reads nothing
+        for (rfc, name) in [
+            ("..", "secret"),
+            ("../..", "secret"),
+            ("RFC-0.99-001", "../../secret"),
+            ("RFC-0.99-001/..", "the-log"),
+            (".", "the-log"),
+            ("", "the-log"),
+            ("RFC-0.99-001", ""),
+        ] {
+            assert_eq!(fs.promoted_log(rfc, name), None, "{rfc:?} / {name:?}");
+        }
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// **Required demonstration 6, as a unit.** A mutation rewrites the live line `(generation 3)` to `(generation 4)` in the profile's

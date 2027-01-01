@@ -1073,6 +1073,19 @@ pub mod ready {
     /// Default start timeout in milliseconds (RFC 038 §"Service manifest").
     pub const START_TIMEOUT_MS: u64 = 1000;
 
+    /// **A claim that a `SERVICE_READY` is somebody else's** (RFC 058, RFC-0.57-012 Part 2). The message may carry, in word 0, the image a sender says it is
+    /// reporting for, as that image's id **plus one**: no sender that says nothing sends a word, and a message with no word has word 0 equal to 0, which is
+    /// no claim. The kernel names the sender (RFC 055); `service-manager` refuses a message whose claim is not that sender ([`claim_is_true`]).
+    pub const fn claim_of(image: u16) -> usize {
+        image as usize + 1
+    }
+
+    /// Whether a `SERVICE_READY` with word 0 equal to `w0`, sent by the image the kernel names `attested`, is what it says: it makes no claim, or its claim is
+    /// the sender itself.
+    pub const fn claim_is_true(w0: usize, attested: u16) -> bool {
+        w0 == 0 || w0 == attested as usize + 1
+    }
+
     /// Service fault notification from service-manager to auditd/semantic-stream.
     pub const FAULT_LABEL: u16 = 0x050;
 
@@ -1354,8 +1367,11 @@ pub mod negative_markers {
         "NEG:IPC:UNKNOWN_REQUEST_REFUSED:SAMPLE_SERVICE:PASS";
 
     // ── MMIO boundary (RFC 035) ───────────────────────────────────────────────
-    /// `sys_mmio_map` rejects a cap without `MMIO_MAP` right.
+    /// `sys_mmio_map` rejects a capability of the right kind that holds **no** `MMIO_MAP` right (`PermissionDenied`, from a rights-less `MmioRegion`). It said this
+    /// for an `Endpoint`, which is the *kind* check (RFC-0.57-012 Part 2, CHECK-013): see [`MMIO_WRONG_KIND`].
     pub const MMIO_RIGHTS: &str = "NEG:MMIO:RIGHTS_CHECK:PASS";
+    /// `sys_mmio_map` rejects a capability that is not an `MmioRegion` at all (`WrongType`, from an `Endpoint`).
+    pub const MMIO_WRONG_KIND: &str = "NEG:MMIO:WRONG_KIND_REFUSED:PASS";
     /// `sys_mmio_map` rejects an out-of-bounds offset+size.
     pub const MMIO_BOUNDS: &str = "NEG:MMIO:BOUNDS_REJECTED:PASS";
     /// `sys_mmio_map` rejects a request that would map into kernel RAM.
@@ -1369,8 +1385,20 @@ pub mod negative_markers {
     pub const DMA_ZEROIZE_ON_EXIT: &str = "NEG:DMA:ZEROIZE_ON_EXIT:PASS";
     /// `sys_dma_revoke` correctly zeroizes and frees the page.
     pub const DMA_REVOKE_EXPLICIT: &str = "NEG:DMA:REVOKE_EXPLICIT:PASS";
-    /// `sys_dma_alloc` rejects a cap without `DMA_ALLOC` right.
+    /// `sys_dma_alloc` rejects a capability of the right kind that holds **no** `DMA_ALLOC` right (`PermissionDenied`, from a rights-less `DmaRegion`).
     pub const DMA_RIGHTS: &str = "NEG:DMA:RIGHTS_CHECK:PASS";
+    /// `sys_dma_alloc` rejects a capability that is not a `DmaRegion` at all (`WrongType`, from an `Endpoint`).
+    pub const DMA_WRONG_KIND: &str = "NEG:DMA:WRONG_KIND_REFUSED:PASS";
+    /// `sys_dma_revoke` rejects a capability of the right kind that holds no `DMA_REVOKE` right.
+    pub const DMA_REVOKE_RIGHTS: &str = "NEG:DMA:REVOKE_RIGHTS_CHECK:PASS";
+    /// Two pages, and a length too large to round to pages, are refused `InvalidArg` by `sys_dma_alloc` (DMA-003, DMA-005); a full table is refused `NoMemory`
+    /// and the next allocation succeeds once a region has been revoked. The kernel's own line for the full table (`the DMA table is full for task N: the page at ... was
+    /// unmapped (verified) and freed, and the request refused`) is what the profile requires for *unmapped and free again*.
+    pub const DMA_ALLOC_LIMITS: &str = "NEG:DMA:ALLOC_LIMITS_REFUSED:PASS";
+    /// `sys_audit_drain` refuses an empty slot, a capability of another kind, and an `AuditDrain` capability holding no right.
+    pub const AUDIT_DRAIN_REFUSED: &str = "NEG:AUDIT:DRAIN_REFUSED:PASS";
+    /// `sys_audit_wait` refuses the same three.
+    pub const AUDIT_WAIT_REFUSED: &str = "NEG:AUDIT:WAIT_REFUSED:PASS";
     /// A "got here" marker, not a PASS (RFC-0.39-004 R4): printed immediately
     /// before the task reads through a DMA virtual address it has just revoked.
     /// **The assertion is the kernel's fault line for that read** -- the task
@@ -1382,7 +1410,7 @@ pub mod negative_markers {
     // ── cap-broker policy (RFC 040) ───────────────────────────────────────────
     /// An unknown service is denied by the default-deny policy.
     pub const POLICY_DEFAULT_DENY: &str = "NEG:POLICY:DEFAULT_DENY:PASS";
-    /// `CAP_REQUEST` sent before `BOOTSTRAP_COMPLETE` is rejected.
+    /// A second `BOOTSTRAP_COMPLETE`, to a broker already *Enforcing*, is refused (a request before the start: the host test of `admit`).
     pub const POLICY_BOOTSTRAP_GUARD: &str = "NEG:POLICY:BOOTSTRAP_GUARD:PASS";
     /// An explicit `Deny` rule takes precedence over an `Allow` rule.
     pub const POLICY_DENY_PRIORITY: &str = "NEG:POLICY:DENY_PRIORITY:PASS";
@@ -1669,6 +1697,87 @@ pub mod proxy_text {
     pub const RENDER_COMMIT: u16 = 0x513;
     pub const RENDER_OK: u16 = 0x514;
     pub const ERR: u16 = 0x51F;
+}
+
+/// **What `svc-fault` is told to try** (RFC-0.57-012 Part 2, MM-VM-001/003/004, T26). `svc-fault` is started at one of these entry points, prints
+/// what it is about to do, does it, and is ended by the kernel with a fault of its own. Entry 0 is the one that the image always had (read address 0).
+///
+/// The image puts a stub of [`ENTRY_STRIDE`] bytes for each attempt at the start of its code, so the attempt is chosen by the entry address that
+/// `sys_task_start` is given. **The kernel's own line names the attempt that ended**: `stval=` in `fault(..)` holds the address in [`Attempt::address`],
+/// which is different for each. A wrong offset would end a task with another address, and the profile would not see the line it waits for.
+pub mod svc_fault {
+    /// Where a service image is loaded (`link.ld`: `BASE_ADDRESS`).
+    pub const IMAGE_BASE: usize = 0x0004_0000;
+    /// The size of one entry stub in `fjell-svc-fault/src/rt.rs`.
+    pub const ENTRY_STRIDE: usize = 0x10;
+
+    /// What a program of user mode tries that it must not be able to do.
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    pub enum Attempt {
+        /// Read a page of the kernel (`RAM_BASE`, 0x8000_0000).
+        ReadKernel = 1,
+        /// Write a page of the kernel.
+        WriteKernel = 2,
+        /// Jump into the kernel.
+        RunKernel = 3,
+        /// Write the program's own code, which is mapped to be read and run, not written.
+        WriteOwnCode = 4,
+        /// Read the page below the program's stack, where nothing is mapped.
+        BelowStack = 5,
+    }
+
+    pub const ATTEMPTS: [Attempt; 5] = [
+        Attempt::ReadKernel,
+        Attempt::WriteKernel,
+        Attempt::RunKernel,
+        Attempt::WriteOwnCode,
+        Attempt::BelowStack,
+    ];
+
+    impl Attempt {
+        /// The entry address to start `svc-fault` at.
+        pub const fn entry(self) -> usize {
+            IMAGE_BASE + ENTRY_STRIDE * self as usize
+        }
+        /// The address it touches, **different for each**: the kernel's fault line shows it as `stval=0x..`.
+        pub const fn address(self) -> usize {
+            match self {
+                Attempt::ReadKernel => 0x8000_0000,
+                Attempt::WriteKernel => 0x8000_0008,
+                Attempt::RunKernel => 0x8000_0010,
+                Attempt::WriteOwnCode => IMAGE_BASE + 0x48,
+                Attempt::BelowStack => 0x0007_FFF8,
+            }
+        }
+        /// The kind of fault that the kernel names for it.
+        pub const fn fault(self) -> &'static str {
+            match self {
+                Attempt::ReadKernel | Attempt::BelowStack => "LoadPageFault",
+                Attempt::WriteKernel | Attempt::WriteOwnCode => "StorePageFault",
+                Attempt::RunKernel => "InstructionPageFault",
+            }
+        }
+        /// What `svc-fault` prints before it tries, and what the profile waits for.
+        pub const fn said(self) -> &'static str {
+            match self {
+                Attempt::ReadKernel => "svc-fault: reach: read a page of the kernel",
+                Attempt::WriteKernel => "svc-fault: reach: write a page of the kernel",
+                Attempt::RunKernel => "svc-fault: reach: jump into the kernel",
+                Attempt::WriteOwnCode => "svc-fault: reach: write its own code",
+                Attempt::BelowStack => "svc-fault: reach: read the page below its stack",
+            }
+        }
+        /// The marker `neg-test` prints when the task faulted and was destroyed.
+        pub const fn marker(self) -> &'static str {
+            match self {
+                Attempt::ReadKernel => "NEG:MEMORY:KERNEL_READ_FAULTS:PASS",
+                Attempt::WriteKernel => "NEG:MEMORY:KERNEL_WRITE_FAULTS:PASS",
+                Attempt::RunKernel => "NEG:MEMORY:KERNEL_JUMP_FAULTS:PASS",
+                Attempt::WriteOwnCode => "NEG:MEMORY:OWN_CODE_WRITE_FAULTS:PASS",
+                Attempt::BelowStack => "NEG:MEMORY:BELOW_STACK_FAULTS:PASS",
+            }
+        }
+    }
 }
 
 /// The one message `init` sends `neg-test` (RFC-0.33-001 D17): the console byte

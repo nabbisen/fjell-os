@@ -192,14 +192,23 @@ pub fn b1_never_confirm_unbooted(m: &BootModel, slot: Slot) -> Result<(), String
     Ok(())
 }
 
-/// B2: SetPending alone never sets confirmed=true on a previously-unconfirmed slot.
-pub fn b2_pending_not_confirmed(_m: &BootModel) -> Result<(), String> {
-    // Test on a fresh sub-model where B is not confirmed.
-    let mut fresh = BootModel::new();
-    // Carry over nothing from m — we want to test the single-step invariant.
-    fresh.set_pending(Slot::B);
-    if fresh.slot(Slot::B).confirmed {
-        return Err("B2: SetPending produced Confirmed slot on fresh model".into());
+/// B2: SetPending alone never sets confirmed=true on a previously-unconfirmed slot. **Asked of the state it is given** (RFC-0.57-012 Part 2, CHECK-003): it
+/// used to ignore `m`, and look only at a fresh model, where no slot has booted -- so a `SetPending` that confirms a slot that *has* booted was never seen.
+/// Every slot that `m` holds unconfirmed is staged, in a copy, and stays unconfirmed. A state in which both are confirmed has nothing for this to look at
+/// and passes; `b2_looks_at_a_slot_that_has_booted` keeps one fixed state in which a slot that has booted is there to be looked at.
+pub fn b2_pending_not_confirmed(m: &BootModel) -> Result<(), String> {
+    for slot in [Slot::A, Slot::B] {
+        if m.slot(slot).confirmed {
+            continue;
+        }
+        let mut test = m.clone();
+        test.set_pending(slot);
+        if test.slot(slot).confirmed {
+            return Err(format!(
+                "B2: SetPending({slot:?}) produced a Confirmed slot from {:?}",
+                m.slot(slot)
+            ));
+        }
     }
     Ok(())
 }
@@ -295,6 +304,17 @@ mod proptests {
 
     fn arb_boot_sequence() -> impl Strategy<Value = Vec<BootOp>> {
         prop::collection::vec(arb_boot_op(), 0..=32)
+    }
+
+    /// A slot that has **booted** and is not confirmed: staging it again must not confirm it. The model used to be asked nothing of such a state (B2 looked
+    /// only at a fresh model, where nothing has booted).
+    #[test]
+    fn b2_looks_at_a_slot_that_has_booted() {
+        let mut m = BootModel::new();
+        m.set_pending(Slot::B);
+        m.mark_booted(Slot::B);
+        assert!(m.slot(Slot::B).booted_once && !m.slot(Slot::B).confirmed);
+        assert_eq!(b2_pending_not_confirmed(&m), Ok(()));
     }
 
     proptest! {

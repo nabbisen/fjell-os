@@ -1018,6 +1018,49 @@ fn spawn_with_lease(
                     },
                 );
             }
+            // Slots 48, 49 and 51 (RFC-0.57-012 Part 2, CHECK-013, CHECK-021): **three capabilities for NEG_TEST that confer nothing** -- an `MmioRegion`, a
+            // `DmaRegion` and an `AuditDrain`, each with `CapRights::NONE`. The 0.44-item-C shape again (slot 15's rights-less `Clock`, slot 26's rights-less
+            // `CapInstall`): the kind is right and the right is absent, so the only thing that can refuse `sys_mmio_map`, `sys_dma_alloc`, `sys_dma_revoke`,
+            // `sys_audit_drain` or `sys_audit_wait` through one is the kernel's **rights** check. Without them the tests that said *RIGHTS_CHECK* used an
+            // `Endpoint`, and showed the **kind** check; weakening a right to `NONE` left every tier green. Slot 50 stays empty (`SLOT_NEVER_GRANTED`).
+            if image_id == fjell_abi::service::ImageId::NEG_TEST {
+                cs.grant(
+                    48,
+                    Capability {
+                        kind: CapKind::MmioRegion,
+                        object_id: 0,
+                        rights: CapRights::NONE,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    49,
+                    Capability {
+                        kind: CapKind::DmaRegion,
+                        object_id: 0,
+                        rights: CapRights::NONE,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    51,
+                    Capability {
+                        kind: CapKind::AuditDrain,
+                        object_id: 0,
+                        rights: CapRights::NONE,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+            }
             // Slots 44-47: four fixture capabilities for NEG_TEST's E-129 scenario (`test_recv_refuses_a_non_endpoint_capability`): one each of
             // `LeaseAdmin`, `TaskCreate`, `TaskControl` and `Reboot`, granted **`RECV` and nothing else**. The scenario asserts that a receive on
             // a non-`Endpoint` capability is refused `WrongType` -- the *kind* check -- and it can only show that if the right check passes first.

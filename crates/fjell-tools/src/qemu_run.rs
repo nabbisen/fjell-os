@@ -39,8 +39,8 @@ pub struct Profile {
     /// Hard timeout in seconds for the `timeout(1)` wrapper.
     pub timeout_secs: u32,
     /// Markers that must appear in the captured serial log for the run
-    /// to count as a pass.  An empty list is allowed for placeholder
-    /// profiles per RFC 025 §"chicken-and-egg" exemption.
+    /// to count as a pass. **A profile that expects nothing at all is refused** (RFC-0.57-012 Part 2, CHECK-009): the RFC 025
+    /// "placeholder" exemption ended with the negative tests it waited for, and a run that checks nothing must not say PASS.
     pub expected_markers: Vec<String>,
     /// Optional extra QEMU args beyond the defaults.
     pub extra_args: Vec<String>,
@@ -204,6 +204,27 @@ pub struct Profile {
 }
 
 impl Profile {
+    /// True when the profile asks for **nothing**: a run of it could not fail on what the node printed. Every field that asks for something is in the
+    /// list below, and a field added to [`Profile`] that asks for something has to be added here (`a_profile_that_asks_for_each_thing_is_not_empty`).
+    pub fn expects_nothing(&self) -> bool {
+        self.expected_markers.is_empty()
+            && self.once_markers.is_empty()
+            && self.expect_shutdown.is_none()
+            && self.expect_boots.is_none()
+            && self.expect_image_set_digest.is_empty()
+            && self.expect_chain_head.is_empty()
+            && self.expect_echoed.is_empty()
+            && self.expect_accounted.is_empty()
+            && self.expect_observed.is_empty()
+            && self.expect_between.is_empty()
+            && self.expect_scoped.is_empty()
+            && self.expect_equal.is_empty()
+            && self.expect_absent.is_empty()
+            && self.expect_steady.is_empty()
+            && self.expect_order.is_empty()
+            && self.expect_last.is_empty()
+    }
+
     /// Build the default smoke profile for one milestone (`m1`..`m8`).
     pub fn smoke(milestone: &str, marker: &str) -> Self {
         // Whether a smoke milestone is release-gated is a fact about `test-all`, not a default: `SMOKE_PROFILES` is the list it
@@ -420,6 +441,9 @@ pub const FORBIDDEN_EVERYWHERE: &[&str] = &[
     // warning exists, and no line of a boot may name either, or say that a key is waiting to be provisioned.
     "provision-dev",
     "unprovisioned dev trust anchor",
+    // RFC-0.57-012 Part 2 (MM-VM-001, MM-VM-003, MM-VM-004, T26): `svc-fault` prints this only if the kernel let it read, write or run a page that
+    // it must not reach. Each attempt ends in a fault of its own task; a line that says one did not is a kernel that protects nothing.
+    "svc-fault: reach: WENT THROUGH",
 ];
 
 /// Judge a whole log against [`FORBIDDEN_EVERYWHERE`]: the first line that carries any of them is the error.
@@ -1031,35 +1055,20 @@ pub fn run_profile(p: &Profile) -> ExitCode {
         let _ = fs::write(run_dir.join("staged-disk.txt"), record.as_bytes());
     }
 
-    // Empty marker list = placeholder profile (no cases registered) — unless
-    // it expects a particular ending or a number of boots, which is itself a case.
-    if p.expected_markers.is_empty()
-        && p.once_markers.is_empty()
-        && p.expect_shutdown.is_none()
-        && p.expect_boots.is_none()
-        && p.expect_image_set_digest.is_empty()
-        && p.expect_chain_head.is_empty()
-        && p.expect_echoed.is_empty()
-        && p.expect_accounted.is_empty()
-        && p.expect_observed.is_empty()
-        && p.expect_between.is_empty()
-        && p.expect_scoped.is_empty()
-        && p.expect_equal.is_empty()
-        && p.expect_absent.is_empty()
-        && p.expect_steady.is_empty()
-        && p.expect_order.is_empty()
-        && p.expect_last.is_empty()
-    {
+    // A profile that expects nothing -- no marker, no ending, no number of boots, nothing between lines -- checks nothing, and a run of it used to
+    // end with *PASS (placeholder)*. The RFC 025 exemption that allowed it ended with the tests it waited for (the head of `negative.rs` says so),
+    // and no profile is empty today. It is a failure now, and it says why.
+    if p.expects_nothing() {
         art.write_summary(
             "result-summary.txt",
-            b"PASS (placeholder; no expected markers)\n",
+            b"FAIL (this profile expects nothing, so nothing was checked)\n",
         );
-        println!(
-            "[xtask] profile `{}` is a placeholder — no markers \
-                  to check (RFC 025 §chicken-and-egg). PASS.",
+        eprintln!(
+            "[xtask] profile `{}` FAILS: it expects no marker, no ending and no order, so this run checked nothing. \
+             Give it what it is there to show, or remove it (RFC-0.57-012 Part 2, CHECK-009).",
             p.name
         );
-        return ExitCode::SUCCESS;
+        return ExitCode::FAILURE;
     }
 
     // Check every expected marker.
@@ -2609,6 +2618,75 @@ mod array_reader_tests {
 
     /// The committed profiles all still load, and `health-fail`'s marker is the
     /// printed line whole, comma and all — the workaround is gone.
+    /// RFC-0.57-012 Part 2 (CHECK-009): a profile that expects nothing is *nothing*, and every committed profile expects something. The runner used to
+    /// end such a run with `PASS (placeholder)`.
+    #[test]
+    fn a_profile_that_expects_nothing_is_recognised_and_no_committed_profile_is_one() {
+        let mut p = Profile::smoke("m1", "x");
+        assert!(
+            !p.expects_nothing(),
+            "the control: a smoke profile expects its marker"
+        );
+        p.expected_markers.clear();
+        p.expect_order.clear();
+        assert!(p.expects_nothing(), "no marker and no order");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut n = 0;
+        for e in fs::read_dir(root.join("tests/qemu/profiles"))
+            .unwrap()
+            .flatten()
+        {
+            let path = e.path();
+            if path.extension().and_then(|x| x.to_str()) != Some("toml") {
+                continue;
+            }
+            let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+            let prof = load_profile(&root, &name).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(!prof.expects_nothing(), "{name} expects nothing");
+            n += 1;
+        }
+        assert!(n > 20, "only {n} profiles were read");
+    }
+
+    /// Each thing a profile can ask for makes it not empty (so a run of it is judged on something).
+    #[test]
+    fn a_profile_that_asks_for_each_thing_is_not_empty() {
+        let empty = || {
+            let mut p = Profile::smoke("m1", "x");
+            p.expected_markers.clear();
+            p.expect_order.clear();
+            p
+        };
+        let s = || vec!["a".to_string()];
+        type Make = fn(&mut Profile, Vec<String>);
+        let each: [(&str, Make); 13] = [
+            ("expected_markers", |p, v| p.expected_markers = v),
+            ("once_markers", |p, v| p.once_markers = v),
+            ("expect_image_set_digest", |p, v| {
+                p.expect_image_set_digest = v
+            }),
+            ("expect_chain_head", |p, v| p.expect_chain_head = v),
+            ("expect_echoed", |p, v| p.expect_echoed = v),
+            ("expect_accounted", |p, v| p.expect_accounted = v),
+            ("expect_observed", |p, v| p.expect_observed = v),
+            ("expect_between", |p, v| p.expect_between = v),
+            ("expect_scoped", |p, v| p.expect_scoped = v),
+            ("expect_equal", |p, v| p.expect_equal = v),
+            ("expect_absent", |p, v| p.expect_absent = v),
+            ("expect_steady", |p, v| p.expect_steady = v),
+            ("expect_order", |p, v| p.expect_order = v),
+        ];
+        assert!(empty().expects_nothing());
+        for (name, set) in each {
+            let mut p = empty();
+            set(&mut p, s());
+            assert!(!p.expects_nothing(), "{name} is not counted");
+        }
+        let mut p = empty();
+        p.expect_last = vec!["a => b".to_string()];
+        assert!(!p.expects_nothing(), "expect_last is not counted");
+    }
+
     #[test]
     fn every_committed_profile_loads_and_health_fail_has_its_line_whole() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

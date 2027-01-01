@@ -576,3 +576,62 @@ fn the_wire_values_of_the_classes_are_the_discriminants() {
         assert_eq!(ResourceClass::from_u32(v) as u16 as u32, v);
     }
 }
+
+// ── BROKER-013: the start (RFC-0.57-012 Part 2) ──────────────────────────────
+//
+// `admit` is what `main.rs` asks about **every** message before it reads what the message wants. The emulator cannot try the broker before `init` has
+// started it (by the time any test program runs, `init` has); so the decision is tried here, on the function the service calls.
+
+use fjell_service_api::tags;
+
+const INIT: u16 = 0; // `ImageId::INIT.0`
+const OTHER: u16 = 20; // `ImageId::NEG_TEST.0`
+
+#[test]
+fn before_the_start_is_over_a_request_gets_nothing_whoever_asks() {
+    for sender in [INIT, OTHER, 0xFFFF] {
+        assert_eq!(
+            admit(BrokerState::Bootstrap, tags::CAP_REQUEST, sender),
+            Admission::Deny,
+            "sender {sender}"
+        );
+    }
+    // the control: once enforcing, a request goes on to the policy
+    assert_eq!(
+        admit(BrokerState::Enforcing, tags::CAP_REQUEST, OTHER),
+        Admission::Proceed
+    );
+}
+
+#[test]
+fn only_init_can_end_the_start_and_only_once() {
+    assert_eq!(
+        admit(BrokerState::Bootstrap, tags::BOOTSTRAP_COMPLETE, INIT),
+        Admission::Start
+    );
+    for sender in [OTHER, 1, 0xFFFF] {
+        assert_eq!(
+            admit(BrokerState::Bootstrap, tags::BOOTSTRAP_COMPLETE, sender),
+            Admission::Refuse,
+            "sender {sender} is not init"
+        );
+    }
+    // a second one, from `init` itself (the `NEG:POLICY:BOOTSTRAP_GUARD` case in the emulator, which sends it from neg-test)
+    for sender in [INIT, OTHER] {
+        assert_eq!(
+            admit(BrokerState::Enforcing, tags::BOOTSTRAP_COMPLETE, sender),
+            Admission::Refuse
+        );
+    }
+}
+
+/// Everything else is for the handlers, which have their own checks (`CAP_REVOKE` is refused for a lease that the broker did not grant, and
+/// a table with no grant in it holds none).
+#[test]
+fn other_messages_are_not_decided_here() {
+    for state in [BrokerState::Bootstrap, BrokerState::Enforcing] {
+        for label in [tags::CAP_REVOKE, tags::SERVICE_SHUTDOWN, 0x7777] {
+            assert_eq!(admit(state, label, OTHER), Admission::Proceed);
+        }
+    }
+}

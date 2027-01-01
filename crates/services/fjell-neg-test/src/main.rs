@@ -69,6 +69,9 @@ const SLOT_NEVER_GRANTED: u32 = 50;
 /// kind is right and the right is absent, so the only thing that can refuse a clock read through
 /// it is the rights check -- which is what the denial test could not otherwise reach.
 const SLOT_CLOCK_NO_RIGHT: u32 = 15;
+const SLOT_MMIO_NO_RIGHT: u32 = 48; // MmioRegion, no rights (RFC-0.57-012 Part 2)
+const SLOT_DMA_NO_RIGHT: u32 = 49; // DmaRegion, no rights
+const SLOT_AUDIT_NO_RIGHT: u32 = 51; // AuditDrain, no rights
 /// A `CapInstall`-kind capability holding **no rights** (RFC-0.45-002 R8; `spawn.rs` slot 26).
 /// The kind is right and `CAP_INSTALL` is absent, so the only thing that can refuse an install
 /// through it is the kernel's rights check. It confers nothing: only the broker holds the right.
@@ -712,25 +715,27 @@ fn test_dma_revoked_va_faults() {
     }
 }
 
-/// CAP / MMIO: use an Endpoint cap for sys_mmio_map.
+/// CAP / MMIO: `sys_mmio_map` refuses a capability of another kind, and one of the right kind that holds no right.
 ///
-/// `require_cap` step 3 (kind check) fires: CapKind::Endpoint ≠ MmioRegion.
-/// Emits both the capability wrong-kind marker and the MMIO rights marker
-/// (since the rights check lives in the same `require_cap` path).
+/// RFC-0.57-012 Part 2 (CHECK-013): this used to print `MMIO_RIGHTS` for an `Endpoint` -- the **kind** check -- so weakening `MMIO_MAP` to no right left it
+/// green. Now: an `Endpoint` is `WrongType` (`CAP_WRONG_KIND`, `MMIO_WRONG_KIND`), and `SLOT_MMIO_NO_RIGHT`, an `MmioRegion` with `CapRights::NONE`, is
+/// `PermissionDenied` (`MMIO_RIGHTS`): only the rights check can say that.
 fn test_cap_wrong_kind() {
     let result = sys_mmio_map(CapHandle(SLOT_OWN_EP), 0, 0x1000);
     // Canonical mapping (fjell-cap rights.rs::to_sys_error): WrongKind → WrongType.
-    // (A divergent local table in trap/syscall.rs maps WrongKind → InvalidCap for
-    // the cap-management syscalls; recorded as a follow-up finding.)
     check_err(
         result,
         fjell_abi::error::SysError::WrongType,
         M::CAP_WRONG_KIND,
     );
-    // Both markers from same call: kind mismatch refusal.
     check_err(
         result,
         fjell_abi::error::SysError::WrongType,
+        M::MMIO_WRONG_KIND,
+    );
+    check_err(
+        sys_mmio_map(CapHandle(SLOT_MMIO_NO_RIGHT), 0, 0x1000),
+        fjell_abi::error::SysError::PermissionDenied,
         M::MMIO_RIGHTS,
     );
 }
@@ -748,13 +753,114 @@ fn test_mmio_bounds() {
     );
 }
 
-/// DMA: use an Endpoint cap for sys_dma_alloc.
+/// DMA: `sys_dma_alloc` and `sys_dma_revoke` refuse a capability of another kind, and one of the right kind that holds no right.
 ///
-/// `require_cap` kind check fires: Endpoint ≠ DmaRegion/DmaAlloc.
+/// RFC-0.57-012 Part 2 (CHECK-013): an `Endpoint` is the **kind** check (`DMA_WRONG_KIND`); `SLOT_DMA_NO_RIGHT`, a `DmaRegion` with `CapRights::NONE`, is the
+/// rights check (`DMA_RIGHTS` for alloc, `DMA_REVOKE_RIGHTS` for revoke) -- `PermissionDenied`, which no other check gives.
 fn test_dma_rights() {
+    use fjell_abi::error::SysError;
     let result = sys_dma_alloc(SLOT_OWN_EP, 4096);
-    // Kind mismatch via require_cap → canonical WrongType (see test_cap_wrong_kind).
-    check_err(result, fjell_abi::error::SysError::WrongType, M::DMA_RIGHTS);
+    check_err(result, SysError::WrongType, M::DMA_WRONG_KIND);
+    check_err(
+        sys_dma_alloc(SLOT_DMA_NO_RIGHT, 4096),
+        SysError::PermissionDenied,
+        M::DMA_RIGHTS,
+    );
+    check_err(
+        sys_dma_revoke(CapHandle(SLOT_DMA_NO_RIGHT), 0x8800_0000),
+        SysError::PermissionDenied,
+        M::DMA_REVOKE_RIGHTS,
+    );
+}
+
+/// DMA-003, DMA-005 (RFC-0.57-012 Part 2): what `sys_dma_alloc` refuses for its **size**, and what a full table does.
+///
+///   * two pages (`8192`) and more -> `InvalidArg` (one page a region);
+///   * a size so large that rounding it to pages wraps (`usize::MAX`) -> `InvalidArg`, not a panic and not a wrapped size;
+///   * a size of 0 -> `InvalidArg`;
+///   * regions taken until the table says `NoMemory` (it holds 16, `storaged` has one); that refusal comes with the kernel's own line saying the page was
+///     **unmapped (verified) and freed**, which the profile requires; then every region is revoked and one more allocation **succeeds**, so the table and the
+///     frames are free again. Bounded: 20 tries; a table that never fills is a finding.
+fn test_dma_alloc_limits() {
+    use fjell_abi::error::SysError;
+    if sys_dma_alloc(SLOT_DMA, 8192) != Err(SysError::InvalidArg)
+        || sys_dma_alloc(SLOT_DMA, usize::MAX) != Err(SysError::InvalidArg)
+        || sys_dma_alloc(SLOT_DMA, 0) != Err(SysError::InvalidArg)
+    {
+        sys_debug_writeln("NEG:HARNESS:WRONG_ERROR");
+        return;
+    }
+    let mut held = [0usize; 20];
+    let mut n = 0usize;
+    let mut refused = None;
+    while n < held.len() {
+        match sys_dma_alloc(SLOT_DMA, 4096) {
+            Ok((_va, pa)) => {
+                held[n] = pa;
+                n += 1;
+            }
+            Err(e) => {
+                refused = Some(e);
+                break;
+            }
+        }
+    }
+    let table_said_full = refused == Some(SysError::NoMemory) && n > 0;
+    // Give every region back first: whatever happened, the scenarios after this one need their table.
+    let mut all_revoked = true;
+    for pa in held.iter().take(n) {
+        if sys_dma_revoke(CapHandle(SLOT_DMA), *pa).is_err() {
+            all_revoked = false;
+        }
+    }
+    let again = match sys_dma_alloc(SLOT_DMA, 4096) {
+        Ok((_va, pa)) => sys_dma_revoke(CapHandle(SLOT_DMA), pa).is_ok(),
+        Err(_) => false,
+    };
+    if table_said_full && all_revoked && again {
+        sys_debug_writeln(M::DMA_ALLOC_LIMITS);
+    } else {
+        sys_debug_writeln("NEG:HARNESS:WRONG_ERROR");
+    }
+}
+
+/// AUD-019 (RFC-0.57-012 Part 2): `sys_audit_drain` and `sys_audit_wait` ask the funnel for an `AuditDrain` capability with `AUDIT_DRAIN`.
+///
+/// Three refusals each, and the **three differ**: an empty slot (`SlotEmpty`), a capability of another kind -- an `Endpoint` (`WrongType`) -- and
+/// `SLOT_AUDIT_NO_RIGHT`, an `AuditDrain` holding no right, which only the rights check refuses (`PermissionDenied`). One marker each, printed only when all
+/// three are exactly that; any success is `NEG:HARNESS:UNEXPECTED_OK`. (A refusal through a **revoked lease** is not here: `neg-test`'s one drain capability
+/// has no `MINT` and a copy of it could not be made. The lease check is the same funnel call every other capability goes through -- `test_cap_lease_revoked`.)
+fn test_audit_drain_and_wait_refusals() {
+    use fjell_abi::error::SysError;
+    let mut buf = [0u8; 64];
+    let drain = (
+        fjell_syscall::sys_audit_drain(SLOT_NEVER_GRANTED, &mut buf),
+        fjell_syscall::sys_audit_drain(SLOT_OWN_EP, &mut buf),
+        fjell_syscall::sys_audit_drain(SLOT_AUDIT_NO_RIGHT, &mut buf),
+    );
+    match drain {
+        (Err(SysError::SlotEmpty), Err(SysError::WrongType), Err(SysError::PermissionDenied)) => {
+            sys_debug_writeln(M::AUDIT_DRAIN_REFUSED)
+        }
+        (Ok(_), _, _) | (_, Ok(_), _) | (_, _, Ok(_)) => {
+            sys_debug_writeln("NEG:HARNESS:UNEXPECTED_OK")
+        }
+        _ => sys_debug_writeln("NEG:HARNESS:WRONG_ERROR"),
+    }
+    let wait = (
+        fjell_syscall::sys_audit_wait(SLOT_NEVER_GRANTED),
+        fjell_syscall::sys_audit_wait(SLOT_OWN_EP),
+        fjell_syscall::sys_audit_wait(SLOT_AUDIT_NO_RIGHT),
+    );
+    match wait {
+        (Err(SysError::SlotEmpty), Err(SysError::WrongType), Err(SysError::PermissionDenied)) => {
+            sys_debug_writeln(M::AUDIT_WAIT_REFUSED)
+        }
+        (Ok(_), _, _) | (_, Ok(_), _) | (_, _, Ok(_)) => {
+            sys_debug_writeln("NEG:HARNESS:UNEXPECTED_OK")
+        }
+        _ => sys_debug_writeln("NEG:HARNESS:WRONG_ERROR"),
+    }
 }
 
 /// DMA: allocate a region and explicitly revoke it.
@@ -2147,8 +2253,13 @@ fn test_svc_start_timeout() {
                 || lc == TaskLifecycle::Runnable as u8
                 || lc == TaskLifecycle::Blocked as u8 =>
         {
-            // Service is still alive after the wait window — start timeout detected.
-            check(true, M::SVC_START_TIMEOUT);
+            // The service is alive and has said nothing. **That is the scenario's setup, and it is all this says**: nothing here detects a start
+            // timeout. This task used to print `NEG:SVC:START_TIMEOUT_DETECTED:PASS` on this, which is a service that was silent, seen by the
+            // task that started it. The line that means a start timeout was *noticed* is `service-manager`'s, and it did not print it in any run
+            // of any profile (RFC-0.57-012 Part 2, CHECK-005; see `docs/src/design-rules/services.md`).
+            sys_debug_writeln(
+                "neg-test: svc-timeout is alive and has sent no READY after the wait window (setup; nothing detected a timeout)",
+            );
         }
         _ => {} // already exited/faulted before timeout window — skip
     }
@@ -2632,6 +2743,50 @@ fn test_svc_fault_detected() {
     }
 }
 
+/// **MM-VM-001, MM-VM-003, MM-VM-004, T26 (RFC-0.57-012 Part 2): a program cannot reach the memory of the kernel, write its own code, or step below its stack.**
+///
+/// `svc-fault` is started five times, each at the entry address of one attempt (`fjell_service_api::svc_fault`): read a page of the kernel, write
+/// one, jump into one, write its own code (mapped to be read and run), and read the page below its stack (where nothing is mapped). Each
+/// prints what it is about to do and does it. What this test sees is that **the task ended `Faulted`**; what the kernel says of *why* is in its own
+/// line, `fault(<cause>) ... stval=<the address>`, and the profile requires that line for each address, in order, between what the program said and the
+/// marker below. A program that went through prints `WENT THROUGH`, which no boot may contain (`FORBIDDEN_EVERYWHERE`), and stays alive, so it is not
+/// `Faulted` either. Each task is destroyed after its verdict, so five attempts hold one task slot at a time.
+fn test_kernel_memory_unreachable() {
+    for attempt in fjell_service_api::svc_fault::ATTEMPTS {
+        let (handle, _) = match sys_task_spawn_leased(SLOT_TASK_CREATE, ImageId::SVC_FAULT) {
+            Ok(r) => r,
+            Err(_) => {
+                setup_failed("memory: spawn svc-fault");
+                return;
+            }
+        };
+        if sys_task_start(SLOT_TASK_CONTROL, handle, attempt.entry(), 0).is_err() {
+            setup_failed("memory: start svc-fault at an attempt's entry");
+            let _ = sys_task_kill(SLOT_TASK_CONTROL, handle);
+            continue;
+        }
+        let mut faulted = false;
+        for _ in 0..2000u32 {
+            sys_yield();
+            if matches!(
+                sys_task_status(SLOT_TASK_CONTROL, handle),
+                Ok(lc) if lc == TaskLifecycle::Faulted as u8
+            ) {
+                faulted = true;
+                break;
+            }
+        }
+        if faulted {
+            sys_debug_writeln(attempt.marker());
+        } else {
+            setup_failed("memory: an attempt on the kernel's memory did not end in a fault");
+        }
+        if sys_task_kill(SLOT_TASK_CONTROL, handle).is_err() {
+            setup_failed("memory: destroy the task that faulted");
+        }
+    }
+}
+
 // ── RFC 049: capability management rights tests ───────────────────────────────
 
 /// Setup helper: mint a cap with operational rights only (no COPY/MINT/INSPECT).
@@ -3020,6 +3175,15 @@ pub extern "C" fn service_main() -> ! {
         fjell_service_api::ready::SERVICE_READY_SEND_SLOT,
         fjell_service_api::tags::SERVICE_READY,
     );
+    // RFC 058 (RFC-0.57-012 Part 2, CHECK-005): **and a second one that claims to be `storaged`'s.** `service-manager` reads the sender from the kernel
+    // (RFC 055), finds it is `neg-test`, and refuses the claim; it prints `NEG:SVC:UNAUTHORIZED_READY_REJECTED:PASS` for that and for nothing else. This
+    // task prints no marker for it: the program that decides is the one that prints.
+    let _ = fjell_syscall::sys_ipc_send_words(
+        fjell_service_api::ready::SERVICE_READY_SEND_SLOT,
+        fjell_service_api::tags::SERVICE_READY,
+        fjell_service_api::ready::claim_of(ImageId::STORAGED.0),
+        0,
+    );
 
     // ── RFC 050: CSpace layout self-check (must run first) ────────────────────
     harness_cspace_check();
@@ -3049,6 +3213,8 @@ pub extern "C" fn service_main() -> ! {
 
     // ── DMA boundary (RFC 036) ────────────────────────────────────────────────
     test_dma_rights();
+    test_dma_alloc_limits();
+    test_audit_drain_and_wait_refusals();
     test_dma_revoke_explicit();
     test_dma_zeroize();
 
@@ -3075,6 +3241,7 @@ pub extern "C" fn service_main() -> ! {
     // ── Service lifecycle (RFC 038) ───────────────────────────────────────────
     test_svc_start_timeout();
     test_svc_fault_detected();
+    test_kernel_memory_unreachable();
 
     // ── The update path's rejection scenarios (RFC-0.35-001 R7) ──────────────
     test_upgrade_active_slot_write_rejected();

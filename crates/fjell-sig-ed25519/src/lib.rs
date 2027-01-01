@@ -289,7 +289,9 @@ impl Ed25519SigningKey {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use fjell_keyring::{AuthorityClass, KeyEpoch, KeyPurpose, algorithm::SignatureAlgorithm};
+    use fjell_keyring::{
+        AuthorityClass, KeyEpoch, KeyPurpose, SigError, algorithm::SignatureAlgorithm,
+    };
 
     // ── RFC 8032 §7.1 test vector 1 ──────────────────────────────────────────
     // SOURCE: https://www.rfc-editor.org/rfc/rfc8032#section-7.1
@@ -362,22 +364,38 @@ mod tests {
         assert!(p.supports(SignatureAlgorithm::Ed25519));
     }
 
+    /// RFC-0.57-012 Part 2 (CHECK-001): an anchor that names **another algorithm** is refused, **even with the key and the signature that verify**.
+    /// The test used to build an anchor of the right algorithm, throw away the answer and assert nothing, so nothing held the look at the algorithm
+    /// in `verify`. The control is the same call with the right algorithm: `Ok`. The anchors differ in the algorithm and in nothing else.
     #[test]
     fn wrong_algorithm_anchor_rejected() {
         let provider = Ed25519Provider::new();
-        // Build an anchor with wrong algorithm tag
-        let anchor = TrustAnchor::new(
-            KeyPurpose::ReleaseVerification,
-            SignatureAlgorithm::Ed25519, // will be overridden manually below
-            AuthorityClass::Standard,
-            KeyEpoch(1),
-            &TV1_PUBLIC,
-        )
-        .unwrap();
-        // Manually create with different algorithm — test internal check
-        let _ = provider.verify(&anchor, TV1_MESSAGE, &TV1_SIG);
-        // Primary check is that algorithm mismatch returns Err (tested implicitly
-        // by the next tests that mutate signature bytes)
+        let anchor = |alg| {
+            TrustAnchor::new(
+                KeyPurpose::ReleaseVerification,
+                alg,
+                AuthorityClass::Standard,
+                KeyEpoch(1),
+                &TV1_PUBLIC,
+            )
+            .unwrap()
+        };
+        assert_eq!(
+            provider.verify(&anchor(SignatureAlgorithm::Ed25519), TV1_MESSAGE, &TV1_SIG),
+            Ok(()),
+            "control: the right algorithm, key and signature verify"
+        );
+        for other in [
+            SignatureAlgorithm::EcdsaP256,
+            SignatureAlgorithm::DevDigest32,
+        ] {
+            assert!(!provider.supports(other), "{other:?}");
+            assert_eq!(
+                provider.verify(&anchor(other), TV1_MESSAGE, &TV1_SIG),
+                Err(SigError::Internal),
+                "an anchor of algorithm {other:?} with a key and signature that verify as Ed25519"
+            );
+        }
     }
 
     // ── Signing tests (require `sign` feature) ────────────────────────────────

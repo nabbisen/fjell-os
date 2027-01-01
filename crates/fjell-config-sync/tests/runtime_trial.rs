@@ -89,11 +89,17 @@ fn config_sync_runtime_lifecycle() {
     assert_eq!(count, 3);
 
     // ── Phase 6: semantic emit eligibility ────────────────────────────────────
-    // The service should be eligible to emit CONFIG.UPDATED after applying.
-    // (Whether the catalog tag is registered is the lesson L2/E-006 story;
-    // we assert the service's own gating logic is internally consistent.)
-    let _ = state.should_emit_updated(); // exercises the SDK is_known_tag path
-    let _ = state.should_emit_report();
+    // The service can NOT emit CONFIG.UPDATED or CONFIG.DIGEST_REPORTED: the v1 catalog has no such tags (lesson L2). The answer is asserted,
+    // where it was thrown away (`let _ =`): a gate that can never open passed for one that works.
+    assert!(state.update_count > 0 && !state.active_digest.is_zero());
+    assert!(
+        !state.should_emit_updated(),
+        "the catalog has no CONFIG tags"
+    );
+    assert!(
+        !state.should_emit_report(),
+        "the catalog has no CONFIG tags"
+    );
 
     // ── Phase 7: unknown message is rejected ──────────────────────────────────
     let bad = handle_ipc(0xFFFF, CapHandle(0), &mut state, &[]);

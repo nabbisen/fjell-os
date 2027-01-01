@@ -136,6 +136,26 @@ impl Default for MmioMappingTable {
     }
 }
 
+/// Map `pages` pages **all or none** (RFC-0.57-012 Part 2, MM-PHY-008): `map(i)` is asked for page `0`, `1`, ... in order; when one refuses, every page that was
+/// mapped before it is taken back with `unmap(j)` -- the ones that were, and not the one that was not -- and the refusal is the answer.
+///
+/// `sys_mmio_map` did this in a loop of its own, in the kernel, where nothing could run it with a page that fails. Here a host test does.
+pub fn map_all_or_none<E>(
+    pages: usize,
+    mut map: impl FnMut(usize) -> Result<(), E>,
+    mut unmap: impl FnMut(usize),
+) -> Result<(), E> {
+    for i in 0..pages {
+        if let Err(e) = map(i) {
+            for j in 0..i {
+                unmap(j);
+            }
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -349,5 +369,42 @@ mod tests {
             assert_eq!(t.release_task(me), 1);
         }
         assert_eq!(t.used(), 0);
+    }
+
+    #[test]
+    fn a_range_that_fails_on_page_k_leaves_none_of_the_pages_before_it() {
+        extern crate std;
+        use std::vec::Vec;
+        for fail_at in 0..5usize {
+            let mut mapped: Vec<usize> = Vec::new();
+            let mut unmapped: Vec<usize> = Vec::new();
+            let r = map_all_or_none(
+                5,
+                |i| {
+                    if i == fail_at {
+                        Err(i)
+                    } else {
+                        mapped.push(i);
+                        Ok(())
+                    }
+                },
+                |j| unmapped.push(j),
+            );
+            assert_eq!(r, Err(fail_at));
+            // exactly the pages that were mapped are the pages that were taken back, and the failed one is not among them
+            assert_eq!(mapped, unmapped, "fail_at={fail_at}");
+            assert_eq!(mapped.len(), fail_at);
+            assert!(!unmapped.contains(&fail_at));
+        }
+    }
+
+    #[test]
+    fn a_range_that_maps_is_not_taken_back() {
+        extern crate std;
+        use std::vec::Vec;
+        let mut unmapped: Vec<usize> = Vec::new();
+        let r: Result<(), ()> = map_all_or_none(4, |_| Ok(()), |j| unmapped.push(j));
+        assert_eq!(r, Ok(()));
+        assert!(unmapped.is_empty());
     }
 }

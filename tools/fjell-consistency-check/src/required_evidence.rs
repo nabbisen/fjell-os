@@ -930,12 +930,33 @@ mod tests {
             "{e:?}"
         );
         // stale: no such record, or below the floor, or no reason, or no items, or an item section 4 does not have
-        for (what, v, items, reason) in [
-            ("no such record", "0.77.0", &[9u32][..], "fixture"),
-            ("below the floor", "0.55.0", &[9][..], "fixture"),
-            ("no reason", "0.56.0", &[9][..], "  "),
-            ("no items", "0.56.0", &[][..], "fixture"),
-            ("an item the handoff lacks", "0.56.0", &[40][..], "fixture"),
+        //
+        // RFC-0.57-012 Part 2 (CHECK-002): each case has to be refused **for its own reason**. The test asked only for *an* error, and in four of the five
+        // the record that was there (it omits item 9, and the exemption may not cover it) was an error already.
+        for (what, v, items, reason, says) in [
+            (
+                "no such record",
+                "0.77.0",
+                &[9u32][..],
+                "fixture",
+                "there is no such release record",
+            ),
+            (
+                "below the floor",
+                "0.55.0",
+                &[9][..],
+                "fixture",
+                "it is below the floor",
+            ),
+            ("no reason", "0.56.0", &[9][..], "  ", "has no reason"),
+            ("no items", "0.56.0", &[][..], "fixture", "names no item"),
+            (
+                "an item the handoff lacks",
+                "0.56.0",
+                &[40][..],
+                "fixture",
+                "section 4 has no item 40",
+            ),
         ] {
             let recs = [
                 rec("0.55.0", "# r\n".into()),
@@ -951,7 +972,11 @@ mod tests {
                 }],
                 F,
             );
-            assert!(e.is_err(), "{what}");
+            let e = e.expect_err(what);
+            assert!(
+                e.iter().any(|p| p.contains(says)),
+                "{what}: none of the problems says {says:?}: {e:?}"
+            );
         }
     }
 

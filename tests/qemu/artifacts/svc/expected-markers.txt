@@ -1,5 +1,5 @@
 verifyd: holds no trusted key; verifies nothing; every request is refused
-NEG:SVC:START_TIMEOUT_DETECTED:PASS
+neg-test: svc-timeout is alive and has sent no READY after the wait window (setup; nothing detected a timeout)
 NEG:SVC:FAULT_DETECTED:PASS
 NEG:SVC:READY_ACCEPTED:PASS
 NEG:SVC:UNAUTHORIZED_READY_REJECTED:PASS
@@ -8,3 +8,23 @@ NEG:BOOTLEASE:OWNER_REVOKE_OK:PASS
 NEG:SVC:TIMEOUT_CHILD_IN_REUSED_SLOT:PASS
 NEG:BOOTLEASE:CHILD_SEND_REFUSED_LEASE_REVOKED:PASS
 NEG:BOOTLEASE:ENDS_WITH_SUBJECT_FAULT:PASS
+NEG:MEMORY:KERNEL_READ_FAULTS:PASS
+NEG:MEMORY:KERNEL_WRITE_FAULTS:PASS
+NEG:MEMORY:KERNEL_JUMP_FAULTS:PASS
+NEG:MEMORY:OWN_CODE_WRITE_FAULTS:PASS
+NEG:MEMORY:BELOW_STACK_FAULTS:PASS
+svc-fault: reach: read a page of the kernel    [order: number 1 of 15, on a line after the previous one]
+stval=0x80000000    [order: number 2 of 15, on a line after the previous one]
+NEG:MEMORY:KERNEL_READ_FAULTS:PASS    [order: number 3 of 15, on a line after the previous one]
+svc-fault: reach: write a page of the kernel    [order: number 4 of 15, on a line after the previous one]
+stval=0x80000008    [order: number 5 of 15, on a line after the previous one]
+NEG:MEMORY:KERNEL_WRITE_FAULTS:PASS    [order: number 6 of 15, on a line after the previous one]
+svc-fault: reach: jump into the kernel    [order: number 7 of 15, on a line after the previous one]
+stval=0x80000010    [order: number 8 of 15, on a line after the previous one]
+NEG:MEMORY:KERNEL_JUMP_FAULTS:PASS    [order: number 9 of 15, on a line after the previous one]
+svc-fault: reach: write its own code    [order: number 10 of 15, on a line after the previous one]
+stval=0x40048    [order: number 11 of 15, on a line after the previous one]
+NEG:MEMORY:OWN_CODE_WRITE_FAULTS:PASS    [order: number 12 of 15, on a line after the previous one]
+svc-fault: reach: read the page below its stack    [order: number 13 of 15, on a line after the previous one]
+stval=0x7fff8    [order: number 14 of 15, on a line after the previous one]
+NEG:MEMORY:BELOW_STACK_FAULTS:PASS    [order: number 15 of 15, on a line after the previous one]

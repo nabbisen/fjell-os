@@ -121,8 +121,8 @@ fn main() -> ExitCode {
         .unwrap_or("tests/abi/snapshot.json");
 
     match mode {
-        "--generate" => generate(snapshot_path),
-        "--verify" => verify(snapshot_path),
+        "--generate" => generate(Path::new("."), snapshot_path),
+        "--verify" => verify(Path::new("."), snapshot_path),
         "--dump-members" | "--dump-enums" => dump_members(),
         _ => {
             eprintln!(
@@ -158,8 +158,8 @@ fn dump_members() -> ExitCode {
 
 // ── Generate ─────────────────────────────────────────────────────────────────
 
-fn generate(out_path: &str) -> ExitCode {
-    let scan = scan_all();
+fn generate(root: &Path, out_path: &str) -> ExitCode {
+    let scan = scan_all_in(root);
     if refuse_unread(&scan) {
         return ExitCode::FAILURE;
     }
@@ -218,7 +218,7 @@ fn write_snapshot(items: &[AbiItem], path: &str) -> io::Result<usize> {
 
 // ── Verify ───────────────────────────────────────────────────────────────────
 
-fn verify(snapshot_path: &str) -> ExitCode {
+fn verify(root: &Path, snapshot_path: &str) -> ExitCode {
     let loaded = match load_snapshot(snapshot_path) {
         Ok(b) => b,
         Err(e) => {
@@ -259,7 +259,7 @@ fn verify(snapshot_path: &str) -> ExitCode {
     }
     let baseline = loaded.items;
 
-    let scan = scan_all();
+    let scan = scan_all_in(root);
     if refuse_unread(&scan) {
         println!("Result: FAIL");
         return ExitCode::from(1);
@@ -556,9 +556,19 @@ struct Scan {
 }
 
 fn scan_all() -> Scan {
+    scan_all_in(Path::new("."))
+}
+
+/// The scan of the stable crates under `root`. **A stable crate whose `lib.rs` is not there is a problem, and not a crate with nothing in it**
+/// (RFC-0.57-012 Part 2, CHECK-009): run in a folder without the code, this wrote a snapshot of 0 items and ended with success, and `--verify` of
+/// that file passed.
+fn scan_all_in(root: &Path) -> Scan {
     let mut items = Vec::new();
     let mut problems = Vec::new();
     for (crate_name, src_dir) in STABLE_CRATES {
+        let src_dir = root.join(src_dir);
+        let src_dir = src_dir.to_string_lossy().into_owned();
+        let src_dir = src_dir.as_str();
         // RFC-0.34-003 D8: read from the crate's own manifest, so it cannot rot the way a
         // hand-kept list of "crates that matter" would.
         let manifest = Path::new(src_dir).join("../Cargo.toml");
@@ -586,8 +596,15 @@ fn scan_crate(
     problems: &mut Vec<String>,
 ) {
     let lib_path = src_dir.join("lib.rs");
-    let Ok(content) = fs::read_to_string(&lib_path) else {
-        return;
+    let content = match fs::read_to_string(&lib_path) {
+        Ok(c) => c,
+        Err(e) => {
+            problems.push(format!(
+                "{crate_name}: cannot read {} ({e}); a stable crate that is not there has not shrunk to nothing",
+                lib_path.display()
+            ));
+            return;
+        }
     };
     scan_module_tree(
         &content, src_dir, crate_name, published, "", items, problems,
@@ -1915,21 +1932,73 @@ mod tests {
         assert_eq!(items[0].crate_name, "a");
     }
 
+    /// The repository root, from where this crate is: `cargo test` runs in the crate's own folder, where the relative paths of the scan are nothing.
+    /// The test used to take *either* branch, and from the crate's folder it always took the empty one: it passed having scanned nothing.
+    fn repo_root() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
     #[test]
     fn scan_produces_items_for_stable_crates() {
-        // scan_all uses relative paths; if run from within target/ (as the
-        // test binary is), the crates/ tree is not visible. Accept either
-        // a non-trivial count (workspace root) or zero (test-binary CWD).
-        let items = scan_all().items;
-        // If items are found, assert we got a reasonable surface count.
-        if !items.is_empty() {
-            assert!(
-                items.len() >= 10,
-                "scan_all found only {} items; expected ≥ 10",
-                items.len()
-            );
-        }
-        // Either way the function must not panic — reaching here is the pass.
+        let scan = scan_all_in(&repo_root());
+        assert!(scan.problems.is_empty(), "unread: {:?}", scan.problems);
+        assert!(
+            scan.items.len() >= 100,
+            "the stable crates gave only {} items",
+            scan.items.len()
+        );
+    }
+
+    /// A folder without the code is a scan that could read nothing, **not** a surface of 0 items: every stable crate is named, and `--generate`
+    /// and `--verify` both refuse.
+    #[test]
+    fn a_folder_without_the_code_is_refused_by_generate_and_verify() {
+        let empty = std::env::temp_dir().join(format!("fjell-abi-empty-{}", std::process::id()));
+        fs::create_dir_all(&empty).unwrap();
+        let scan = scan_all_in(&empty);
+        assert!(scan.items.is_empty());
+        assert_eq!(scan.problems.len(), STABLE_CRATES.len());
+        let out = empty.join("out.json");
+        let out = out.to_string_lossy().into_owned();
+        assert_ne!(
+            format!("{:?}", generate(&empty, &out)),
+            format!("{:?}", ExitCode::SUCCESS)
+        );
+        assert!(
+            !Path::new(&out).exists(),
+            "a refused --generate wrote a snapshot"
+        );
+        // A snapshot of 0 items, as the old --generate wrote it: --verify of it must not pass either.
+        fs::write(&out, "[\n  {\"count\":0},\n]\n").unwrap();
+        assert_ne!(
+            format!("{:?}", verify(&empty, &out)),
+            format!("{:?}", ExitCode::SUCCESS)
+        );
+        fs::remove_dir_all(&empty).unwrap();
+    }
+
+    /// `verify` itself, on the real tree and the committed snapshot: it passes, and it does not pass when the snapshot says something else.
+    /// No test called it.
+    #[test]
+    fn verify_passes_the_committed_snapshot_and_fails_a_changed_one() {
+        let root = repo_root();
+        let committed = root.join("tests/abi/snapshot.json");
+        let committed = committed.to_string_lossy().into_owned();
+        assert_eq!(
+            format!("{:?}", verify(&root, &committed)),
+            format!("{:?}", ExitCode::SUCCESS)
+        );
+        let text = fs::read_to_string(&committed).unwrap();
+        // one signature hash changed
+        let sig = text.find("\"sig\":\"").unwrap() + 7;
+        let mut changed = text.clone();
+        let c = if &text[sig..sig + 1] == "0" { "1" } else { "0" };
+        changed.replace_range(sig..sig + 1, c);
+        let path = write_temp("fjell-abi-snapshot-test-changed-sig.json", &changed);
+        assert_ne!(
+            format!("{:?}", verify(&root, &path)),
+            format!("{:?}", ExitCode::SUCCESS)
+        );
     }
 
     // ── RFC-0.24-002 Slice 5: a snapshot that does not parse completely ────

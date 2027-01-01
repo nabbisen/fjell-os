@@ -27,7 +27,8 @@ pub mod recovery;
 use fjell_canon::{BufSink, Canon};
 
 // ── CRC32 (RFC 008) ───────────────────────────────────────────────────────────
-/// Compute CRC32 (ISO 3309 / Castagnoli, poly 0xEDB88320).
+/// Compute CRC-32/ISO-HDLC: the CRC-32 of IEEE 802.3, zlib and PNG (polynomial 0x04C11DB7, reflected 0xEDB88320; check value `crc32(b"123456789") == 0xCBF43926`).
+/// **Not Castagnoli** (CRC-32C, reflected 0x82F63B78), which an earlier comment here said.
 pub fn crc32(data: &[u8]) -> u32 {
     let mut c = Crc32::new();
     c.update(data);
@@ -448,6 +449,91 @@ pub enum RecordFault {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The seeds of `fuzz/corpora/store_recover` (RFC-0.57-012 Part 2, CHECK-022), in the layout the target reads: superblock A, superblock B, then the log.
+    /// They are written from the real encoders, so a change to the format fails here until they are written again:
+    /// `FJELL_WRITE_SEEDS=1 cargo test -p fjell-store-format the_fuzz_seeds`.
+    #[test]
+    fn the_fuzz_seeds_are_a_store_that_recovers_a_store_with_a_damaged_record_and_a_blank_one() {
+        fn sector(bytes: &[u8]) -> std::vec::Vec<u8> {
+            let mut v = std::vec![0u8; SECTOR_BYTES];
+            v[..bytes.len()].copy_from_slice(bytes);
+            v
+        }
+        let mut log = std::vec::Vec::new();
+        for seq in 1..=3u64 {
+            let payload: std::vec::Vec<u8> = (0..40 + 20 * seq as usize)
+                .map(|i| (i as u8) ^ 0x5A)
+                .collect();
+            let mut h = RecordHeader::new(RecordKind::ServiceState, seq, payload.len());
+            h.seal(&payload);
+            log.extend_from_slice(&h.encode());
+            log.extend_from_slice(&payload);
+        }
+        log.resize(log.len().div_ceil(SECTOR_BYTES) * SECTOR_BYTES, 0);
+        let superblock = |generation: u64| {
+            let mut sb = StoreSuperblock::new(generation);
+            sb.log_tail_seq = 3;
+            sb.active_checkpoint_seq = 3;
+            sb.seal();
+            sector(&sb.encode())
+        };
+        let disk =
+            |a: std::vec::Vec<u8>, b: std::vec::Vec<u8>, log: &[u8]| [a, b, log.to_vec()].concat();
+        let clean = disk(superblock(2), superblock(2), &log);
+        let mut damaged_log = log.clone();
+        damaged_log[RECORD_HEADER_BYTES + 90] ^= 0x01; // inside the second record's payload
+        let damaged = disk(superblock(2), superblock(1), &damaged_log);
+        let blank = std::vec![0u8; 2 * SECTOR_BYTES];
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../fuzz/corpora/store_recover");
+        for (name, want) in [
+            ("clean-store", &clean),
+            ("damaged-record", &damaged),
+            ("blank-disk", &blank),
+        ] {
+            let path = dir.join(name);
+            if std::env::var_os("FJELL_WRITE_SEEDS").is_some() {
+                std::fs::create_dir_all(&dir).unwrap();
+                std::fs::write(&path, want).unwrap();
+            }
+            let got = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            assert_eq!(
+                &got,
+                want,
+                "{} is not what the encoders write",
+                path.display()
+            );
+        }
+        assert_ne!(clean, damaged);
+    }
+
+    /// RFC-0.57-012 Part 2 (CHECK-003): **values from outside.** Every other test of the checksum computes it with this same function, so a wrong
+    /// polynomial would seal and verify itself. These are the published CRC-32 check values (CRC-32/ISO-HDLC, the CRC of IEEE 802.3, zlib and PNG):
+    /// `crc32("123456789")` is `0xCBF43926` (the catalogue's check value). **This is not Castagnoli** (CRC-32C, polynomial 0x1EDC6F41, reflected 0x82F63B78):
+    /// two comments here called it so.
+    #[test]
+    fn crc32_gives_the_published_values() {
+        for (input, want) in [
+            (&b""[..], 0x0000_0000u32),
+            (b"a", 0xE8B7_BE43),
+            (b"abc", 0x3524_41C2),
+            (b"123456789", 0xCBF4_3926),
+            (b"The quick brown fox jumps over the lazy dog", 0x414F_A339),
+        ] {
+            assert_eq!(crc32(input), want, "{:?}", core::str::from_utf8(input));
+        }
+    }
+
+    /// The running state over pieces is the checksum over the whole (the record's header, then its payload sector by sector).
+    #[test]
+    fn crc32_in_pieces_is_crc32_of_the_whole() {
+        let mut c = Crc32::new();
+        c.update(b"1234");
+        c.update(b"");
+        c.update(b"56789");
+        assert_eq!(c.finish(), 0xCBF4_3926);
+    }
 
     /// §C, second test: a block sealed by this code validates under this code.
     #[test]

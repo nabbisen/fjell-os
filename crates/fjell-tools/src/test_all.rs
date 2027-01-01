@@ -433,12 +433,46 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
     println!();
     print!("{}", txt);
     println!("Logs: {}", run_dir.display());
-
-    if failed == 0 {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
+    // RFC-0.57-012 Part 2 (CHECK-011): **the last line says whether the run is complete**, and the exit status lets a script see it. A run that skipped
+    // tiers printed `SKIP` in the middle of a table and ended `0`, like a run of everything.
+    if let Some(line) = not_complete_line(skipped, results.len(), no_qemu) {
+        println!("{line}");
     }
+    ExitCode::from(exit_status(failed, skipped, no_qemu))
+}
+
+/// The exit status of a run: `1` when a tier failed; `3` when nothing failed **but a tier did not run** and the reader did not ask for that; `0` when
+/// everything that was meant to run passed.
+///
+/// `--no-qemu` is the reader asking for the host tiers alone, and its skips are what it says it does, so it still ends `0` (with the *NOT COMPLETE* line):
+/// `release-rehearsal` Gate 15 runs exactly `test-all --no-qemu` and reads success, and `.github/CONTRIBUTING.md` tells a contributor to. A QEMU that is not on the
+/// PATH is a skip that nobody asked for: `3`.
+pub fn exit_status(failed: usize, skipped: usize, asked_not_to_run_qemu: bool) -> u8 {
+    if failed > 0 {
+        1
+    } else if skipped > 0 && !asked_not_to_run_qemu {
+        3
+    } else {
+        0
+    }
+}
+
+/// The last line of a run that skipped a tier, or `None` when every tier ran.
+pub fn not_complete_line(
+    skipped: usize,
+    total: usize,
+    asked_not_to_run_qemu: bool,
+) -> Option<String> {
+    (skipped > 0).then(|| {
+        format!(
+            "test-all: NOT COMPLETE -- {skipped} of {total} tiers did not run ({}); a run with a SKIP is not a release run and shows nothing about the tiers it skipped",
+            if asked_not_to_run_qemu {
+                "--no-qemu was given"
+            } else {
+                "a tier could not run: QEMU is not on the PATH"
+            }
+        )
+    })
 }
 
 // ── Tier execution ────────────────────────────────────────────────────────────
@@ -931,6 +965,39 @@ mod tests {
             planned_tier_ids(&workspace_root()).unwrap()
         );
         assert!(written.planned.len() > written.rows.len());
+    }
+
+    /// CHECK-011: a run that skipped a tier says so on its last line, and a script can see it.
+    #[test]
+    fn a_run_that_skipped_a_tier_is_not_complete_and_says_so() {
+        assert_eq!(
+            not_complete_line(0, 50, false),
+            None,
+            "a complete run has no such line"
+        );
+        let l = not_complete_line(9, 50, true).unwrap();
+        assert!(
+            l.starts_with("test-all: NOT COMPLETE")
+                && l.contains("9 of 50")
+                && l.contains("--no-qemu was given"),
+            "{l}"
+        );
+        let m = not_complete_line(9, 50, false).unwrap();
+        assert!(m.contains("QEMU is not on the PATH"), "{m}");
+        // the status: 0 only when everything ran (or the reader asked for the host tiers alone), 3 for a skip nobody asked for, 1 for a failure first
+        assert_eq!(exit_status(0, 0, false), 0);
+        assert_eq!(
+            exit_status(0, 9, true),
+            0,
+            "--no-qemu: release-rehearsal Gate 15 reads success"
+        );
+        assert_eq!(
+            exit_status(0, 9, false),
+            3,
+            "QEMU missing: not complete, and not success"
+        );
+        assert_eq!(exit_status(2, 9, false), 1);
+        assert_eq!(exit_status(2, 0, true), 1);
     }
 
     /// A skipped tier is a row under **its own id**: the reader names the tier that did not run, which `"skip"` for all forty could not.

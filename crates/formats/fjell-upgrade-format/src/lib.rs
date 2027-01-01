@@ -19,9 +19,10 @@ pub use rollback_record::{
     RollbackRecord, advance_min_counter, check_rollback,
 };
 
-// ── CRC32 (ISO 3309 / Castagnoli) — no lookup table, no_std safe ─────────────
+// ── CRC-32/ISO-HDLC (IEEE 802.3, zlib) — no lookup table, no_std safe ────────
 
-/// Compute CRC32 over `data`.  Uses the standard 0xEDB88320 polynomial.
+/// Compute CRC-32/ISO-HDLC over `data`: the CRC-32 of IEEE 802.3, zlib and PNG (reflected polynomial 0xEDB88320; `crc32(b"123456789") == 0xCBF43926`).
+/// **Not Castagnoli** (CRC-32C, reflected 0x82F63B78), which an earlier comment here said.
 pub fn crc32(data: &[u8]) -> u32 {
     let mut crc: u32 = 0xFFFF_FFFF;
     for &b in data {
@@ -594,6 +595,23 @@ pub enum UpgradeState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// RFC-0.57-012 Part 2 (CHECK-003): **values from outside.** Every other test of the checksum computes it with this same function, so a wrong
+    /// polynomial would seal and verify itself. These are the published CRC-32 check values (CRC-32/ISO-HDLC, the CRC of IEEE 802.3, zlib and PNG):
+    /// `crc32("123456789")` is `0xCBF43926` (the catalogue's check value). **This is not Castagnoli** (CRC-32C, polynomial 0x1EDC6F41, reflected 0x82F63B78):
+    /// two comments here called it so.
+    #[test]
+    fn crc32_gives_the_published_values() {
+        for (input, want) in [
+            (&b""[..], 0x0000_0000u32),
+            (b"a", 0xE8B7_BE43),
+            (b"abc", 0x3524_41C2),
+            (b"123456789", 0xCBF4_3926),
+            (b"The quick brown fox jumps over the lazy dog", 0x414F_A339),
+        ] {
+            assert_eq!(crc32(input), want, "{:?}", core::str::from_utf8(input));
+        }
+    }
 
     #[test]
     fn boot_control_block_initial_slot_b_is_empty() {

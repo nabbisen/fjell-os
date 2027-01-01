@@ -67,6 +67,9 @@ name             = "audit"
 timeout_secs     = 90
 expected_markers = [
   "auditd: started",
+  # AUD-019 (RFC-0.57-012 Part 2): an empty slot, another kind, and an AuditDrain holding no right are each refused, by drain and by wait.
+  "NEG:AUDIT:DRAIN_REFUSED:PASS",
+  "NEG:AUDIT:WAIT_REFUSED:PASS",
   "neg-test: audit burst: count=600 base=",
 ]
 expect_echoed    = [

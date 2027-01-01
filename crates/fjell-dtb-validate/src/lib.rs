@@ -2,26 +2,23 @@
 //!
 //! DTB (Device Tree Blob) validation for Fjell boot handoff (RFC-v0.12-003).
 //!
-//! Validates the DTB handed to the kernel by firmware against the declared
-//! `BoardProfile`.
+//! **Nothing on a node calls this crate.** The kernel checks the tree's header on every boot through `fjell-fdt-header` (eight bytes; split out by
+//! RFC-0.33-005 D6 so the kernel does not link this validator, and RFC-0.33-001 D22 put the check in). `validate_dtb` has **no caller at all**
+//! except its fuzz target and its own tests. Boot-time wiring belongs with hardware bring-up (E-004).
 //!
-//! **What runs and what does not (E-048; corrected 2026-09-25).** The kernel does
-//! **not** call this crate: since RFC-0.33-001 D22 it checks the tree's header on
-//! every boot through `fjell-fdt-header` (eight bytes; split out by RFC-0.33-005 D6 so
-//! the kernel does not link this validator). `validate_dtb` below has **no caller at
-//! all** except its fuzz target and its own tests: the checks work — `validate_dtb`
-//! accepts QEMU's own `virt` tree against `BoardProfile::qemu_virt_default`, and a
-//! test in this crate says so — but nothing runs them at boot. Boot-time wiring
-//! belongs with hardware bring-up (E-004).
+//! **And it does less than the list below says** (RFC-0.57-012 Part 2, CHECK-003). What each check does today:
 //!
-//! ## Checks
+//! - R1: the header magic and version (at least 17) are read and compared. **Does what it says.**
+//! - R2: the structure block is walked, and a token it does not know, or a read past its end, is refused. **Does what it says.**
+//! - R3: **only whether a node named `memory...` has a `reg` of 16 bytes or more.** The base and the size are read and **compared with nothing**: not
+//!   with the board's RAM range, so `R3MemoryRangeMismatch` is **never returned**.
+//! - R4: each device of the board profile needs a node whose `compatible` holds the string of its class. **All `virtio,mmio` devices share one string,
+//!   so one such node satisfies every virtio device of the profile** (three, on QEMU `virt`); the devices' addresses are not read from the tree.
+//! - R5: overlap is looked for in **the board profile's own table**, not in the tree, and only in the first 4 KiB of each device.
+//! - R6: a node whose `compatible` holds `riscv,plic0` or `sifive,plic-1.0.0`. **No test requires it to answer** `R6NoInterruptController` (one accepts R4 or R6).
 //!
-//! - R1: DTB header magic and version.
-//! - R2: Structure block parses without out-of-bounds access.
-//! - R3: Memory node covers the board's declared RAM range.
-//! - R4: Each required device has a matching compatible node.
-//! - R5: No two required devices share overlapping MMIO ranges.
-//! - R6: Interrupt controller node present (PLIC).
+//! The checks work as far as described, and `validate_dtb` accepts QEMU's own `virt` tree against `BoardProfile::qemu_virt_default`
+//! (a test in this crate says so). Whoever wires it to a node needs R3 to compare, R4 to count, R5 to read the tree, and R6 to have a test that requires it.
 //!
 //! ## Output
 //!

@@ -28,6 +28,26 @@ fjell-dtb-validate    = { path = "../crates/fjell-dtb-validate" }
 fjell-platform-format = { path = "../crates/formats/fjell-platform-format" }
 fjell-cap-manifest    = { path = "../crates/fjell-cap-manifest" }
 fjell-semantic-format = { path = "../crates/formats/fjell-semantic-format" }
+fjell-store-format    = { path = "../crates/formats/fjell-store-format" }
+fjell-upgrade-format  = { path = "../crates/formats/fjell-upgrade-format" }
+fjell-abi             = { path = "../crates/fjell-abi" }
+fjell-service-api     = { path = "../crates/fjell-service-api" }
+
+# RFC-0.57-012 Part 2 (CHECK-022). Every decoder in a library under crates/ is called by a target above, **or is named here with the reason it is not**.
+# The list of decoders is worked out from the code by `tools/fjell-consistency-check/src/fuzz_decoders.rs` (a test there fails for a decoder that is in
+# neither place, and for a reason that is stale). The key is `"crate: Owner::name"`, or `"crate: name"` for a function.
+[package.metadata.not-fuzzed]
+"fjell-store-format: StoreSuperblock::decode" = "reached by `recover`, which the store_recover target calls with superblock sectors of any content"
+"fjell-store-format: RecordHeader::decode" = "reached by `recover` (it reads each record's header while it scans the log), which the store_recover target calls"
+"fjell-store-format: scan_log" = "reached by `recover`, which the store_recover target calls; it is not called on its own because it needs a superblock that recover has chosen"
+"fjell-bundle-format: build_bundle" = "an encoder: its byte argument is the program to pack; nothing in this tree reads a bundle's bytes back (`verify_bundle` takes the struct), so there is no decoder to fuzz"
+"fjell-config-sync: handle_ipc" = "the SDK trial's reference crate, which no program of the image set links (its own doc says real IPC marshalling is the kernel's); its blob is read by the SDK's types"
+"fjell-keyring: TrustAnchor::new" = "a constructor that refuses a key slice that is too long; it decodes nothing, and the record that carries a key is RevocationRecord, which a target calls"
+"fjell-service-api: send" = "the sending half of the framing (the receiving half, Reassembler::commit, is what a target calls); it writes bytes and reads none"
+"fjell-service-api: send_with" = "the sending half of the framing, over any four-word call; it writes bytes and reads none, and the chunked_reassembler target drives the receiving end"
+"fjell-sig-ed25519: Ed25519Provider::verify_raw" = "checks a signature over bytes it is given; it decodes no format of ours, and the key and signature are fixed-size arrays"
+"fjell-sxt-crypto: hkdf_expand" = "a key-derivation function over bytes it is given; it decodes no format, and its only refusal is an output that is too long"
+"fjell-sxt-crypto: HkdfRoundBuf::as_slice_if_fits" = "hands back a slice of a buffer the caller built a moment earlier; it reads nothing from outside"
 
 [[bin]]
 name = "semantic_record_parse"
@@ -67,6 +87,41 @@ bench = false
 [[bin]]
 name = "semantic_envelope_wire_decode"
 path = "fuzz_targets/semantic_envelope_wire_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "store_recover"
+path = "fuzz_targets/store_recover.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "bootctl_block_decode"
+path = "fuzz_targets/bootctl_block_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "boot_handover_decode"
+path = "fuzz_targets/boot_handover_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "boot_info_from_bytes"
+path = "fuzz_targets/boot_info_from_bytes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "chunked_reassembler"
+path = "fuzz_targets/chunked_reassembler.rs"
 test = false
 doc = false
 bench = false

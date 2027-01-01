@@ -492,7 +492,15 @@ pub extern "C" fn service_main() -> ! {
                     }
                 }
 
-                if tag == tags::SERVICE_READY {
+                // RFC 058: a `SERVICE_READY` may say whose readiness it reports (`ready::claim_of`). The kernel names the sender (RFC 055), so the claim is
+                // compared with it, and a message that claims to be another image's is **refused**: not relayed, not recorded, not counted. The marker
+                // is printed here and only here, and only for a message that was refused (it was printed for any message from `neg-test`).
+                let claim_refused = tag == tags::SERVICE_READY
+                    && !fjell_service_api::ready::claim_is_true(w0 as usize, sender_img);
+                if claim_refused {
+                    sys_debug_writeln(M::SVC_UNAUTHORIZED_READY);
+                }
+                if tag == tags::SERVICE_READY && !claim_refused {
                     // RFC-0.28-001: relay to init, if init is waiting on
                     // this specific service. One-way send, best-effort —
                     // if init is not yet at its own receive for this
@@ -555,23 +563,6 @@ pub extern "C" fn service_main() -> ! {
                     if !formerly_silent_ready_emitted && diag_ready && sxt_ready {
                         formerly_silent_ready_emitted = true;
                         sys_debug_writeln(M::SVC_FORMERLY_SILENT_READY_OBSERVED);
-                    }
-
-                    // RFC 058: check for unauthorized READY claim via spoofed identity.
-                    // If a service claims to be a well-known service but sender identity
-                    // does not match, we would reject — but RFC 055 makes this unforgeable,
-                    // so this is purely confirmatory for the test marker.
-                    // The test sends SERVICE_READY with the REAL sender identity (neg-test=20).
-                    // If neg-test claims to be STORAGED (10), the kernel attests it as 20.
-                    // We simply note that if sender_img != claimed image_id: reject.
-                    // For the test marker: neg-test sends SERVICE_READY — service-manager
-                    // records it with sender_img=20 (correct). The marker is emitted
-                    // if any service sent READY where the broker would have denied the
-                    // identity (this is handled in policy, not here).
-                    // Emit UNAUTHORIZED_READY if sender is NEG_TEST pretending to be early.
-                    if sender_img == 20 {
-                        // neg-test sent SERVICE_READY — this is the "unauthorized" test.
-                        sys_debug_writeln(M::SVC_UNAUTHORIZED_READY);
                     }
                 }
             }

@@ -22,7 +22,10 @@ expected_markers = [
   # RFC-0.57-012 D8 (E-212): `verifyd` holds no key, and says so. Before, it said that it held development anchors and then warned that they were
   # unprovisioned, with the name of a command that did not reach the build.
   "verifyd: holds no trusted key; verifies nothing; every request is refused",
-  "NEG:SVC:START_TIMEOUT_DETECTED:PASS",
+  # RFC-0.57-012 Part 2 (CHECK-005): `NEG:SVC:START_TIMEOUT_DETECTED:PASS` is NOT asked for any more. `neg-test` printed it because its own silent service was
+  # still alive, which is not a service noticed silent; the line that means that is `service-manager`'s, and it is never printed in a run: nothing registers `svc-timeout` with
+  # `service-manager` (only `init` may, and it registers `svc-fault` alone), so it has no entry to time out, and its loop counts the messages it receives and blocks between them (CHECK-005). What `neg-test` says now is setup.
+  "neg-test: svc-timeout is alive and has sent no READY after the wait window (setup; nothing detected a timeout)",
   "NEG:SVC:FAULT_DETECTED:PASS",
   "NEG:SVC:READY_ACCEPTED:PASS",
   "NEG:SVC:UNAUTHORIZED_READY_REJECTED:PASS",
@@ -36,5 +39,29 @@ expected_markers = [
   "NEG:BOOTLEASE:CHILD_SEND_REFUSED_LEASE_REVOKED:PASS",
   # ... and a boot lease the spawner never revoked ends when its subject faults (the kernel does it).
   "NEG:BOOTLEASE:ENDS_WITH_SUBJECT_FAULT:PASS",
+  # RFC-0.57-012 Part 2 (MM-VM-001, MM-VM-003, MM-VM-004, T26): what a program cannot reach. Each attempt is in `expect_order` below with the line the
+  # kernel prints when it ends the task (`stval=` is the address that the program touched), and all five markers are required here too.
+  "NEG:MEMORY:KERNEL_READ_FAULTS:PASS",
+  "NEG:MEMORY:KERNEL_WRITE_FAULTS:PASS",
+  "NEG:MEMORY:KERNEL_JUMP_FAULTS:PASS",
+  "NEG:MEMORY:OWN_CODE_WRITE_FAULTS:PASS",
+  "NEG:MEMORY:BELOW_STACK_FAULTS:PASS",
+]
+expect_order     = [
+  "svc-fault: reach: read a page of the kernel",
+  "stval=0x80000000",
+  "NEG:MEMORY:KERNEL_READ_FAULTS:PASS",
+  "svc-fault: reach: write a page of the kernel",
+  "stval=0x80000008",
+  "NEG:MEMORY:KERNEL_WRITE_FAULTS:PASS",
+  "svc-fault: reach: jump into the kernel",
+  "stval=0x80000010",
+  "NEG:MEMORY:KERNEL_JUMP_FAULTS:PASS",
+  "svc-fault: reach: write its own code",
+  "stval=0x40048",
+  "NEG:MEMORY:OWN_CODE_WRITE_FAULTS:PASS",
+  "svc-fault: reach: read the page below its stack",
+  "stval=0x7fff8",
+  "NEG:MEMORY:BELOW_STACK_FAULTS:PASS",
 ]
 extra_args       = []

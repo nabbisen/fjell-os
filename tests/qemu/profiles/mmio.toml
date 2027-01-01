@@ -16,6 +16,7 @@
 name             = "mmio"
 timeout_secs     = 60
 expected_markers = [
+  "NEG:MMIO:WRONG_KIND_REFUSED:PASS",
   "NEG:MMIO:RIGHTS_CHECK:PASS",
   "NEG:MMIO:BOUNDS_REJECTED:PASS",
   "NEG:MMIO:RAM_GUARD_REJECTS:PASS",

@@ -4,9 +4,10 @@
 //! the literal word `OPEN`. Every `OPEN` cell blocks the v1.0 release.
 //!
 //! Exit codes:
-//!   0 — zero OPEN cells (gate passes)
-//!   1 — one or more OPEN cells found
-//!   2 — matrix file not found or unreadable
+//!   0 — at least one status row, and zero OPEN cells (gate passes)
+//!   1 — one or more OPEN cells found. **A row that says OPEN is an OPEN row, whatever else it says** (a row with both DONE and OPEN is not done)
+//!   2 — matrix file not found or unreadable, **or it has no status row at all**: a page with nothing in it says nothing, and must not pass
+//!       (RFC-0.57-012 Part 2, CHECK-008, CHECK-009)
 
 use std::fs;
 use std::process::ExitCode;
@@ -26,7 +27,9 @@ fn main() -> ExitCode {
         Ok(c) => c,
         Err(e) => {
             eprintln!("readiness-check: cannot read {}: {}", path, e);
-            eprintln!("readiness-check: run `cargo xtask test-all` to generate first.");
+            eprintln!(
+                "readiness-check: the matrix is {MATRIX_PATH}, read from the current folder: run this from the repository root, or name the page with --matrix <path>."
+            );
             return ExitCode::from(2);
         }
     };
@@ -38,7 +41,12 @@ fn main() -> ExitCode {
     println!("  DEFERRED : {}", result.deferred);
     println!("  OPEN     : {}", result.open);
 
-    if result.open == 0 {
+    if result.rows() == 0 {
+        eprintln!(
+            "  Result   : FAIL — {path} has no status row (a line of a table that says **DONE**, **IN PROGRESS**, **DEFERRED** or **OPEN**): nothing was checked"
+        );
+        ExitCode::from(2)
+    } else if result.open == 0 {
         println!("  Result   : PASS — zero OPEN cells");
         ExitCode::SUCCESS
     } else {
@@ -61,6 +69,13 @@ struct MatrixResult {
     open_lines: Vec<String>,
 }
 
+impl MatrixResult {
+    /// The rows that were read as a status: a check that read none has checked nothing.
+    fn rows(&self) -> usize {
+        self.done + self.in_progress + self.deferred + self.open
+    }
+}
+
 fn check_matrix(content: &str) -> MatrixResult {
     let mut result = MatrixResult {
         done: 0,
@@ -76,19 +91,19 @@ fn check_matrix(content: &str) -> MatrixResult {
             continue;
         }
 
-        if line.contains("**DONE**") || line.contains("DONE (") {
+        // **OPEN is asked first.** A row that says DONE and OPEN is an open row: the order used to be DONE first, so it was counted as done and
+        // never blocked anything. Only bold **OPEN** counts: a bare "OPEN" in a summary table (`| OPEN | 0 |`) is not a cell.
+        if line.contains("**OPEN**") {
+            result.open += 1;
+            result
+                .open_lines
+                .push(format!("line {}: {}", lineno + 1, line.trim()));
+        } else if line.contains("**DONE**") || line.contains("DONE (") {
             result.done += 1;
         } else if line.contains("**IN PROGRESS**") || line.contains("IN_PROGRESS") {
             result.in_progress += 1;
         } else if line.contains("**DEFERRED**") {
             result.deferred += 1;
-        } else if line.contains("**OPEN**") {
-            // Only count rows with bold **OPEN** as blocking cells.
-            // Bare "OPEN" in summary count tables (e.g. "| OPEN | 0 |") is not a cell.
-            result.open += 1;
-            result
-                .open_lines
-                .push(format!("line {}: {}", lineno + 1, line.trim()));
         }
     }
     result
@@ -141,13 +156,35 @@ mod tests {
     }
 
     #[test]
+    fn a_row_that_says_both_done_and_open_is_open() {
+        let r = check_matrix("| a | **DONE** (0.1) and also **OPEN** |\n| b | **DONE** |\n");
+        assert_eq!((r.done, r.open), (1, 1));
+        assert!(r.open_lines[0].contains("line 1"));
+    }
+
+    #[test]
+    fn a_page_without_a_status_row_has_read_nothing() {
+        for page in [
+            "",
+            "# nothing\n\nno table\n",
+            "| a | b |\n|---|---|\n| c | d |\n",
+        ] {
+            assert_eq!(check_matrix(page).rows(), 0, "{page:?}");
+        }
+        assert_eq!(check_matrix(SAMPLE).rows(), 4);
+    }
+
+    #[test]
     fn current_matrix_has_no_open_cells() {
-        // When run from workspace root, check the actual matrix file.
-        // When run from target/ the file isn't accessible; skip gracefully.
-        let content = match std::fs::read_to_string("docs/src/releasing/v1-readiness.md") {
-            Ok(c) => c,
-            Err(_) => return,
-        };
+        // `cargo test` runs in this crate's folder, where the relative path in `MATRIX_PATH` is not a file: the test used to **return** there, and so
+        // never looked at the page. The page is named from where this crate is, and a page that is not there fails.
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../",
+            "docs/src/releasing/v1-readiness.md"
+        );
+        let content = std::fs::read_to_string(path)
+            .unwrap_or_else(|e| panic!("the readiness matrix is not at {path}: {e}"));
         let r = check_matrix(&content);
         assert_eq!(
             r.open, 0,

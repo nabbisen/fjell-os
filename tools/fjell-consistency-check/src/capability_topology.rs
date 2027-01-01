@@ -493,12 +493,11 @@ fn judge_slots(
                  and no waiver names it",
                 decl.image, decl.slot, decl.const_name, decl.service_dir
             )),
+            // RFC-0.57-012 Part 2 (CHECK-014): a waived slot that turns out to be installed **fails**. The waiver is not true of it any more, and a
+            // waiver that stays after its cause is gone is a name that the next declared-and-empty slot can be given. (It was a note.)
             (Some(w), Disposition::WaivedButInstalled) => {
-                v.waived += 1;
-                // A waived slot that turns out to be installed is not a failure -- it
-                // means the next line already landed -- but it is worth a plain line.
-                v.notes.push(format!(
-                    "note — {} slot {} ({}) is installed; waiver ({}) can be retired",
+                v.failures.push(format!(
+                    "{} slot {} ({}) is installed, so its waiver is stale and must be removed (it said: {})",
                     decl.image, decl.slot, w.purpose, w.reason
                 ));
             }
@@ -932,6 +931,9 @@ pub fn spawn_quota_images(spawn_rs: &str) -> Vec<String> {
     out
 }
 
+/// The images that may hold `REBOOT` (BOOTCTL-014): `bootctl`, which decides to go back, and the test program. Not `init`.
+const REBOOT_HOLDERS: [&str; 2] = ["BOOTCTL", "NEG_TEST"];
+
 /// Every site, in `spawn.rs` and `main.rs`, that grants a `kind` capability **conferring `right`**, attributed to the nearest preceding
 /// `ImageId::<X>` (`main.rs`'s `init` installs carry none and are `INIT`). `Err` lists every holder outside `allowed`, a `kind` grant whose
 /// rights this cannot evaluate (fail-closed -- an aggregate is one), and an absent right (a gate that counts zero holders counted nothing).
@@ -1187,7 +1189,29 @@ pub fn check() -> ExitCode {
                     String::new()
                 }
             };
-            format!("{findings}{fixtures}{kill}")
+            // RFC-0.57-012 Part 2 (BOOTCTL-014): who may restart the machine. Nobody counted it: `REBOOT` is conferred on a `Reboot` capability, and
+            // only `bootctl` (which decides to go back) and the test program hold one -- not `init`, which starts the services.
+            let reboot = match effective_right_holders(
+                &spawn_src,
+                m,
+                "REBOOT",
+                "Reboot",
+                &REBOOT_HOLDERS,
+            ) {
+                Ok(h) => format!(
+                    "; `REBOOT` is conferred on a `Reboot` capability at {} site(s) -- {} -- allowed {{BOOTCTL, NEG_TEST}}",
+                    h.len(),
+                    h.join(", ")
+                ),
+                Err(why) => {
+                    ok = false;
+                    for w in why {
+                        eprintln!("{NAME}: FAIL -- {w}");
+                    }
+                    String::new()
+                }
+            };
+            format!("{findings}{fixtures}{kill}{reboot}")
         }
         None => {
             ok = false;
@@ -1374,6 +1398,51 @@ mod tests {
             &["SERVICE_MANAGER", "STORAGED"],
         );
         assert!(ok.is_ok());
+    }
+
+    /// BOOTCTL-014: of the services only `bootctl` (and the test program) may restart the machine. A third holder -- `init`, say -- is named and refused,
+    /// and a tree in which nobody holds it is refused too (a count of zero counted nothing).
+    #[test]
+    fn a_third_holder_of_reboot_is_refused_and_named() {
+        let holder = |image: &str| {
+            format!(
+                "if image_id == fjell_abi::service::ImageId::{image} {{\n  cs.grant(Capability {{\n    kind: CapKind::Reboot,\n    rights: CapRights::REBOOT | CapRights::MINT,\n  }})\n}}\n"
+            )
+        };
+        let main = "// init\n";
+        let two = format!("{}{}", holder("BOOTCTL"), holder("NEG_TEST"));
+        let ok = effective_right_holders(&two, main, "REBOOT", "Reboot", &REBOOT_HOLDERS).unwrap();
+        assert_eq!(ok.len(), 2, "{ok:?}");
+        let three = format!("{two}{}", holder("STORAGED"));
+        let err =
+            effective_right_holders(&three, main, "REBOOT", "Reboot", &REBOOT_HOLDERS).unwrap_err();
+        assert!(
+            err.iter()
+                .any(|e| e.contains("STORAGED") && e.contains("REBOOT")),
+            "{err:?}"
+        );
+        let none =
+            effective_right_holders("fn nothing() {}", main, "REBOOT", "Reboot", &REBOOT_HOLDERS)
+                .unwrap_err();
+        assert!(
+            none.iter().any(|e| e.contains("counted nothing")),
+            "{none:?}"
+        );
+    }
+
+    /// The real tree: exactly the holders that BOOTCTL-014 names, counted from the code.
+    #[test]
+    fn on_the_real_tree_reboot_is_held_by_bootctl_and_the_test_program_only() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let spawn =
+            std::fs::read_to_string(root.join("crates/fjell-kernel/src/task/spawn.rs")).unwrap();
+        let main = std::fs::read_to_string(root.join("crates/fjell-kernel/src/main.rs")).unwrap();
+        let held =
+            effective_right_holders(&spawn, &main, "REBOOT", "Reboot", &REBOOT_HOLDERS).unwrap();
+        let mut who: Vec<&str> = held.iter().map(|h| h.split(" (").next().unwrap()).collect();
+        who.sort_unstable();
+        who.dedup();
+        assert_eq!(who, ["BOOTCTL", "NEG_TEST"], "{held:?}");
     }
 
     #[test]
@@ -1690,6 +1759,32 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
             slot,
             file: "f.rs".into(),
         }
+    }
+
+    /// CHECK-014: a slot that is **waived** (DIAGNOSTICSD slot 2: "spawn.rs installs nothing there") and that spawn.rs now **installs** is a failure naming the
+    /// stale waiver. It was a note, and a green run. The control is the same slot with nothing installed: accounted for, passing, and a note.
+    #[test]
+    fn a_waived_slot_that_is_installed_now_fails_as_a_stale_waiver() {
+        let v = judge_slots(&[slot("DIAGNOSTICSD", 2)], SPAWN, "").unwrap();
+        assert!(v.failures.is_empty(), "control: {:?}", v.failures);
+        assert_eq!(v.waived, 1);
+        assert!(
+            v.notes.iter().any(|n| n.contains("accounted for")),
+            "{:?}",
+            v.notes
+        );
+        let installed = format!(
+            "{SPAWN}if image_id == fjell_abi::service::ImageId::DIAGNOSTICSD {{\n    \
+            let _ = cs.install_raw(\n        2,\n        Capability {{}},\n    );\n}}\n"
+        );
+        let v = judge_slots(&[slot("DIAGNOSTICSD", 2)], &installed, "").unwrap();
+        assert!(
+            v.failures
+                .iter()
+                .any(|f| f.contains("its waiver is stale") && f.contains("DIAGNOSTICSD")),
+            "{:?}",
+            v.failures
+        );
     }
 
     /// The control on the new axis: declared slot 0, image with no arm -> a defect, not a skip.

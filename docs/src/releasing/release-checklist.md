@@ -39,13 +39,15 @@ Make it on that machine. The first line asks for a passphrase and does not show 
 read -rs FJELL_KEY_PASSPHRASE && export FJELL_KEY_PASSPHRASE
 
 cargo xtask key gen --out /path/to/v1.0-release.key
-# Expected: key gen: wrote key to /path/to/v1.0-release.key
+# Expected: key gen: wrote key to /path/to/v1.0-release.key (mode 0600: only its owner can read it)
 #           key gen: public key = <64 hex: publish this>
 #           key gen: key_id     = <32 hex: publish this, too>
 #           key gen: encrypted at rest (FJK2, Argon2id + AES-256-GCM)
 ```
 
 **If the last line says `plaintext key`, delete the file and begin again.**
+
+`key gen` stops with `already exists` when the path is taken: it does not write over a key. Choose another path, or remove the old file yourself if you are sure.
 
 ## Step 1 — Rehearse
 

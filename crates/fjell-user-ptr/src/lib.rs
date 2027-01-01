@@ -38,6 +38,17 @@
 /// `USER_ADDR_MAX == platform::qemu_virt::RAM_BASE`, so the kernel build fails if they ever disagree.
 pub const USER_ADDR_MAX: usize = 0x8000_0000;
 
+/// A length a user gave, rounded **up** to a whole number of 4 KiB pages, in bytes; `None` when the rounding does not fit a `usize`.
+///
+/// `sys_dma_alloc` wrote `(size + 0xFFF) & !0xFFF`, which wraps near the largest number: a release kernel got a size of 0 and refused it (the right answer, by
+/// luck), and a kernel built with overflow checks stopped (RFC-0.57-012 Part 2, DMA-005, MM-PHY-008). A length that cannot be rounded is not a length.
+pub const fn round_up_to_page(len: usize) -> Option<usize> {
+    match len.checked_add(0xFFF) {
+        Some(n) => Some(n & !0xFFF),
+        None => None,
+    }
+}
+
 /// Error type for all `copy_to_user` / `copy_from_user` failures.
 ///
 /// Maps to `SysError::InvalidArg` or `SysError::PermissionDenied` at the
@@ -141,6 +152,24 @@ impl UserPtr {
 
 #[cfg(test)]
 mod tests {
+    /// The rounding the DMA allocator asks for: a whole number of pages, and **no wrap**. `usize::MAX - 0xFFE` is the first length whose sum with `0xFFF` does
+    /// not fit: it was `0` after the wrap, and is `None` now.
+    #[test]
+    fn round_up_to_page_rounds_up_and_does_not_wrap() {
+        assert_eq!(round_up_to_page(0), Some(0));
+        assert_eq!(round_up_to_page(1), Some(0x1000));
+        assert_eq!(round_up_to_page(0x1000), Some(0x1000));
+        assert_eq!(round_up_to_page(0x1001), Some(0x2000));
+        assert_eq!(
+            round_up_to_page(usize::MAX - 0xFFF),
+            Some(usize::MAX - 0xFFF)
+        );
+        assert_eq!(round_up_to_page(usize::MAX - 0xFFE), None);
+        assert_eq!(round_up_to_page(usize::MAX), None);
+        // the wrapping form, for the record: what `(size + 0xFFF) & !0xFFF` gave
+        assert_eq!((usize::MAX.wrapping_add(0xFFF)) & !0xFFF, 0);
+    }
+
     use super::*;
 
     /// A stand-in for RAM_BASE in tests.  RFC 039 §"Fuzz corpus" cases:

@@ -29,6 +29,7 @@ pub mod cut_review; // RFC-0.55-005 Item D (E-166): a release record from 0.55.0
 pub mod dead_tests; // RFC-0.50-001 D6 (E-134): a bare-metal crate's binary contains no test
 pub mod errata;
 pub mod exit_criteria; // 0.51 small item B: a release record carries one evidenced row per exit criterion
+pub mod fuzz_decoders; // RFC-0.57-012 Part 2 (CHECK-022): every decoder in a library has a fuzz target or a reason; the list of decoders is the code's
 pub mod landing_page; // 0.48 small item A (E-130): the crates.io landing page's errata figures are derived from the register
 pub mod page_stamps; // RFC-0.57-002 D5: every page has a verdict, every claim-bearing page a stamp (in SUBCHECK_NAMES since round 3)
 pub mod process_by_name; // RFC-0.57-009 D5/A5: no tool finds a process by name or stops one it did not start

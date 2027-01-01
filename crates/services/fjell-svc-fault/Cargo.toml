@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 fjell-syscall = { path = "../../fjell-syscall" }
+fjell-service-api = { path = "../../fjell-service-api" }
 
 [package.metadata.fjell]
 service-id = "svc.fault-test"

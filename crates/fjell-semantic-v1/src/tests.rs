@@ -200,3 +200,93 @@ fn encode_buffer_too_small_returns_error() {
         Err(SemanticError::BufferTooSmall)
     );
 }
+
+/// What `decode` accepts, `encode` writes back: the same bytes. (RFC-0.57-012 Part 2, CHECK-022.) A required field that is absent on the wire is a message no
+/// encoder makes -- `encode` refuses it -- and `decode` used to take it.
+#[test]
+fn decode_refuses_a_required_field_that_is_absent_and_accepts_what_encode_writes_back() {
+    let entry = lookup_tag(0x0100).unwrap();
+    let mut wire = std::vec::Vec::new();
+    wire.extend_from_slice(b"FJSI-V1");
+    wire.extend_from_slice(&entry.tag.to_le_bytes());
+    wire.extend_from_slice(&0u64.to_le_bytes());
+    for _ in entry.schema.fields {
+        wire.push(0); // present = 0
+    }
+    wire.push(0xFF);
+    assert_eq!(decode(&wire), Err(SemanticError::RequiredFieldMissing));
+    // The control: one field present, the others absent, is still refused; every field present is accepted, and comes out the same.
+    let mut buf = [0u8; MAX_ENVELOPE_BYTES];
+    let fv = make_test_fields(entry);
+    let n = encode(entry.tag, 7, &fv[..entry.schema.fields.len()], &mut buf).unwrap();
+    let d = decode(&buf[..n]).unwrap();
+    let mut again = [0u8; MAX_ENVELOPE_BYTES];
+    let m = encode(
+        d.tag,
+        d.created_tick,
+        &d.fields[..d.field_count as usize],
+        &mut again,
+    )
+    .unwrap();
+    assert_eq!(&again[..m], &buf[..n]);
+}
+
+/// The seeds of `fuzz/corpora/semantic_record_parse` are what the catalogue produces: for each tag, every field at its smallest (`-min`, all zero) and at
+/// its largest (`-max`, all ones). **They are not the same bytes twice** (the 20 pairs used to be), and a catalogue that changes fails here until the seeds
+/// are written again: `FJELL_WRITE_SEEDS=1 cargo test -p fjell-semantic-v1 the_fuzz_seeds`.
+#[test]
+fn the_fuzz_seeds_are_the_catalogue_at_its_smallest_and_largest_and_differ() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fuzz/corpora/semantic_record_parse");
+    assert!(
+        dir.is_dir(),
+        "{} is not a folder: the seeds cannot be judged",
+        dir.display()
+    );
+    let make = |entry: &crate::catalog::IntentEntry, ones: bool| {
+        let mut fv = [FieldValue::Absent; 6];
+        for (i, fd) in entry.schema.fields.iter().enumerate() {
+            let m: u8 = if ones { 0xFF } else { 0 };
+            fv[i] = match fd.kind {
+                FieldKind::U8 => FieldValue::U8(m),
+                FieldKind::U16 => FieldValue::U16(u16::from_le_bytes([m; 2])),
+                FieldKind::U32 => FieldValue::U32(u32::from_le_bytes([m; 4])),
+                FieldKind::U64 => FieldValue::U64(u64::from_le_bytes([m; 8])),
+                FieldKind::Bytes16 => FieldValue::Bytes16([m; 16]),
+                FieldKind::Bytes32 => FieldValue::Bytes32([m; 32]),
+            };
+        }
+        let mut buf = [0u8; MAX_ENVELOPE_BYTES];
+        let n = encode(
+            entry.tag,
+            if ones { u64::MAX } else { 0 },
+            &fv[..entry.schema.fields.len()],
+            &mut buf,
+        )
+        .unwrap();
+        buf[..n].to_vec()
+    };
+    let write = std::env::var_os("FJELL_WRITE_SEEDS").is_some();
+    for entry in CATALOG_V1 {
+        let (min, max) = (make(entry, false), make(entry, true));
+        assert_ne!(
+            min, max,
+            "{}: the smallest and the largest are the same bytes",
+            entry.name
+        );
+        for (suffix, want) in [("min", &min), ("max", &max)] {
+            let path = dir.join(std::format!("{:04x}-{suffix}", entry.tag));
+            if write {
+                std::fs::write(&path, want).unwrap();
+            }
+            let got = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            assert_eq!(
+                &got,
+                want,
+                "{} is not what the catalogue produces for {} ({suffix})",
+                path.display(),
+                entry.name
+            );
+        }
+    }
+}

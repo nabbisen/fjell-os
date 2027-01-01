@@ -27,4 +27,7 @@ pub use schema::{FieldDef, FieldKind, IntentSchema};
 pub use version::{CATALOG_V1_VERSION, CatalogVersion};
 
 #[cfg(test)]
+extern crate std;
+
+#[cfg(test)]
 mod tests;

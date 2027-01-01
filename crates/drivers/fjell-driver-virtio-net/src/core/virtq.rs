@@ -243,9 +243,17 @@ mod virtq_tests {
             avail.post(i);
         }
         assert_eq!(avail.idx, QUEUE_SIZE);
-        // Wraps: post at slot 0 again
-        avail.post(0);
-        assert_eq!(avail.ring[0], 0);
+        // Wraps: the next post goes to slot 0 again. **The index posted is not the one that stood there** (slot 0 held 0, and the test posted 0 and
+        // looked for 0, so it held for a ring that never wrote): 7 is posted, and the other slots are as they were (RFC-0.57-012 Part 2, CHECK-001).
+        avail.post(7);
+        assert_eq!(avail.ring[0], 7);
+        assert_eq!(avail.idx, QUEUE_SIZE + 1);
+        for i in 1..QUEUE_SIZE {
+            assert_eq!(
+                avail.ring[i as usize], i,
+                "slot {i} was touched by the wrap"
+            );
+        }
     }
 
     #[test]
@@ -284,7 +292,13 @@ mod virtq_tests {
     #[test]
     fn virtqueue_pop_used_frees_descriptor() {
         let mut q = VirtQueue::new();
+        assert_eq!(q.alloc.available(), QUEUE_SIZE);
         let tx_idx = q.post_tx(0x2000, 64).unwrap();
+        assert_eq!(
+            q.alloc.available(),
+            QUEUE_SIZE - 1,
+            "posting takes one descriptor"
+        );
         // Simulate device completing the TX
         q.used.ring[0] = VirtqUsedElem {
             id: tx_idx as u32,
@@ -294,8 +308,13 @@ mod virtq_tests {
         let (ret_idx, len) = q.pop_used().unwrap();
         assert_eq!(ret_idx, tx_idx);
         assert_eq!(len, 64);
-        // Descriptor should be free again
-        assert!(q.alloc.available() > 0);
+        // The descriptor is free again: **all** of them are. (`> 0` held when nothing had been taken, so it held for a pop that freed nothing.)
+        assert_eq!(q.alloc.available(), QUEUE_SIZE);
+        assert_eq!(
+            q.post_tx(0x3000, 64),
+            Some(tx_idx),
+            "and it is the one that is used next"
+        );
     }
 
     #[test]

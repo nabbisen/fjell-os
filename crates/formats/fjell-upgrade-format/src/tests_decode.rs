@@ -1,5 +1,6 @@
 //! RFC-0.55-001 R1/R2 and D3-D5: the parse direction, and what two sectors mean.
 
+extern crate std;
 use crate::*;
 
 /// A block with every field distinct, so a field read from the wrong place shows.
@@ -368,4 +369,47 @@ fn the_reasons_are_carried_to_the_answer() {
             b: BcbSectorFault::Undecodable(BcbFault::Foreign(BcbForeign::Version { found: 4 }))
         }
     );
+}
+
+/// The seeds of `fuzz/corpora/bootctl_block_decode` and `fuzz/corpora/boot_handover_decode` (RFC-0.57-012 Part 2, CHECK-022). They are written from the
+/// real encoders, so a change to the format fails here until they are written again: `FJELL_WRITE_SEEDS=1 cargo test -p fjell-upgrade-format the_fuzz_seeds`.
+#[test]
+fn the_fuzz_seeds_are_what_the_encoders_write() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fuzz/corpora");
+    let write = std::env::var_os("FJELL_WRITE_SEEDS").is_some();
+    let check = |target: &str, name: &str, want: &[u8]| {
+        let dir = root.join(target);
+        let path = dir.join(name);
+        if write {
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(&path, want).unwrap();
+        }
+        let got = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        assert_eq!(
+            got,
+            want,
+            "{} is not what the encoders write",
+            path.display()
+        );
+    };
+    // The block: one, and two side by side (the target splits its input in half for `select_bcb_sectors`).
+    let (a, b) = (busy(9).encode(), busy(10).encode());
+    check("bootctl_block_decode", "one-block", &a);
+    check("bootctl_block_decode", "two-blocks", &[a, b].concat());
+    // The handover: one message for each outcome.
+    let created = BootHandover::Created(busy(1));
+    let selected = |mirror| BootHandover::Selected {
+        mirror,
+        block: busy(2),
+        other: OtherCopy::NotUnderstood,
+    };
+    for (name, h) in [
+        ("created", created),
+        ("selected-a", selected(BcbMirror::A)),
+        ("selected-b", selected(BcbMirror::B)),
+        ("no-usable-mirror", BootHandover::NoUsableMirror),
+    ] {
+        let (bytes, used) = h.encode();
+        check("boot_handover_decode", name, &bytes[..used]);
+    }
 }

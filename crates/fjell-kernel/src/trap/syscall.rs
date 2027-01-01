@@ -1316,15 +1316,16 @@ pub fn sys_mmio_map(tf: &mut TrapFrame) {
     // SAFETY: category=kernel-global-mutable
     //   fa_static_ptr is the physical frame allocator accessed single-threaded.
     let fa = unsafe { &mut *crate::fa_static_ptr() };
-    let mut pages_mapped: usize = 0;
-    let mut map_ok = true;
-    for i in 0..page_count {
-        let pa = phys_addr + i * 4096;
-        let va = device_va_base + i * 4096;
-        if let Ok(f) = crate::mm::frame_alloc::PhysFrame::from_pa(pa) {
+    // RFC-0.57-012 Part 2 (MM-PHY-008): all the pages or none, by `map_all_or_none`, which a host test runs with a page that fails.
+    let mapped = fjell_frame_alloc::mmio_mappings::map_all_or_none(
+        page_count,
+        |i| {
+            let pa = phys_addr + i * 4096;
+            let va = device_va_base + i * 4096;
+            let f = crate::mm::frame_alloc::PhysFrame::from_pa(pa).map_err(|_| ())?;
             // SAFETY: category=page-table-mutation
             //   root_pfn valid; va from task dev_vma bump allocator, never previously mapped.
-            let result = unsafe {
+            unsafe {
                 crate::mm::page_table::remap_page(
                     root_pfn << 12,
                     VirtAddr(va),
@@ -1334,26 +1335,18 @@ pub fn sys_mmio_map(tf: &mut TrapFrame) {
                     // RFC-0.51-001 D3: a task's tables **grow after spawn**, here -- tagged to the caller so `destroy` frees them.
                     crate::mm::frame_alloc::FrameOwner::UserPageTable { task: task_id },
                 )
-            };
-            if result.is_err() {
-                map_ok = false;
-                break;
             }
-            pages_mapped += 1;
-        } else {
-            map_ok = false;
-            break;
-        }
-    }
-
-    if !map_ok {
-        // Rollback: unmap all pages that were successfully mapped.
-        for i in 0..pages_mapped {
+            .map_err(|_| ())
+        },
+        |i| {
             let va = device_va_base + i * 4096;
             // SAFETY: category=page-table-mutation
-            //   We are unmapping pages we just mapped; root_pfn is still valid.
+            //   We are unmapping a page we just mapped; root_pfn is still valid.
             let _ = unsafe { crate::mm::page_table::unmap_page(root_pfn << 12, VirtAddr(va)) };
-        }
+        },
+    );
+
+    if mapped.is_err() {
         // SAFETY: category=csr-asm  sfence after rollback unmap.
         unsafe {
             crate::arch::riscv64::csr::sfence_vma();
@@ -1798,7 +1791,8 @@ pub fn sys_dma_alloc(tf: &mut TrapFrame) {
     use fjell_cap::{CapKind, CapRights};
 
     let cap_raw = tf.gpr[REG_A0] as u32;
-    let size_bytes = (tf.gpr[REG_A1] + 0xFFF) & !0xFFF;
+    // RFC-0.57-012 Part 2 (DMA-005): the rounding does not wrap (`round_up_to_page`); a length that cannot be rounded is refused below, after the capability.
+    let size_bytes = fjell_user_ptr::round_up_to_page(tf.gpr[REG_A1]);
     let cap_handle = fjell_cap::CapHandle(cap_raw);
 
     // RFC 036 + RFC 031 + RFC-0.47-001 R5: one funnel call -- kind `DmaRegion`, right `DMA_ALLOC`. This used
@@ -1824,6 +1818,10 @@ pub fn sys_dma_alloc(tf: &mut TrapFrame) {
     }
 
     // RFC 036: MAX 1 page — invariant DMA-003.
+    let Some(size_bytes) = size_bytes else {
+        tf.gpr[REG_A0] = SysError::InvalidArg as isize as usize;
+        return;
+    };
     let pages = size_bytes / 4096;
     if pages == 0 || pages > 1 {
         tf.gpr[REG_A0] = SysError::InvalidArg as isize as usize;
@@ -1897,6 +1895,12 @@ pub fn sys_dma_alloc(tf: &mut TrapFrame) {
         // `NoMemory` and does not know it is there. A leak, loudly, not a hole.
         if crate::unmap_dma_region_verified(task_id, user_va_start, first_pa, pages as u8) {
             let _released = crate::free_dma_frame(first_pa, task_id);
+            // RFC-0.57-012 Part 2 (DMA-005): said only on this path -- the page was unmapped (verified), zeroed and freed; the refusal leaves nothing behind.
+            crate::kprintln!(
+                "kernel: the DMA table is full for task {}: the page at {:#x} was unmapped (verified) and freed, and the request refused",
+                task_id.index,
+                user_va_start
+            );
         }
         tf.gpr[REG_A0] = SysError::NoMemory as isize as usize; // DMA table full (RFC 052)
         return;

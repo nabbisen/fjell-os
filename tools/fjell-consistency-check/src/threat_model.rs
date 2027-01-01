@@ -317,12 +317,14 @@ pub fn judge(
         let waiver = waivers.iter().find(|w| w.section == id);
         match (resolving > 0, waiver) {
             (true, None) => cited += 1,
+            // RFC-0.57-012 Part 2 (CHECK-014): an exception that is no longer needed **fails**. It used to print a note, so a waiver stayed in the code
+            // after the thing it waived was repaired, and the next uncited section could hide behind the same name.
             (true, Some(w)) => {
                 cited += 1;
-                println!(
-                    "{NAME}: note — {id} now cites a resolving RFC; its waiver ({}) can be retired",
+                why.push(format!(
+                    "{id} now cites a resolving RFC, so its waiver is stale and must be removed from `WAIVERS` (it said: {})",
                     w.reason
-                );
+                ));
             }
             (false, Some(w)) => {
                 if declares_no_defence(&s.body) {
@@ -649,6 +651,13 @@ mod tests {
         assert!(
             e.iter().any(|r| r.contains("no longer reads `None.`")),
             "{e:?}"
+        );
+        // ...and (CHECK-014) a waiver for a section that now cites a resolving RFC is stale, and **fails**: it used to print a note and pass
+        let d4 = d.replace("**Defence:** None.", "**Defence:** RFC-0.34-005 (`Done`).");
+        let e = judge(&d4, &done(), None, &t23).unwrap_err();
+        assert!(
+            e.iter().any(|r| r.contains("its waiver is stale")),
+            "a waiver that is no longer needed must fail: {e:?}"
         );
         // ...and a waiver for a section that is gone is itself a failure
         let d3 = d.replace("### T23 — t", "### Not a threat heading");

@@ -1162,6 +1162,7 @@ dependencies = [
 name = "fjell-svc-fault"
 version = "0.56.0"
 dependencies = [
+ "fjell-service-api",
  "fjell-syscall",
 ]
 
