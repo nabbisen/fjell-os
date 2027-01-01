@@ -129,7 +129,7 @@ pub unsafe extern "C" fn trap_dispatch(tf: *mut TrapFrame) -> *mut TrapFrame {
     }
 
     // Schedule the next task and return its TrapFrame pointer.
-    schedule_next(tf)
+    schedule_next()
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
@@ -285,7 +285,10 @@ fn deliver_audit_wake(
 /// Handles yield/exit/fault state transitions, then asks the scheduler for
 /// the next runnable task.  Updates the sscratch record so the trap entry
 /// points at the new task's TrapFrame.
-fn schedule_next(current_tf: *mut TrapFrame) -> *mut TrapFrame {
+///
+/// **It has one way out, with a task whose state it has just set to `Running`** (RFC-0.57-012 D4): it takes no frame from its caller, because
+/// there is none to fall back to that is safe to return to.
+fn schedule_next() -> *mut TrapFrame {
     // Access global kernel state.
     // SAFETY: category=kernel-global-mutable single-hart M2/M3; initialised in kmain before first trap.
     let (table, sched, _ct, _et) = unsafe { crate::get_kernel_state() };
@@ -382,35 +385,45 @@ fn schedule_next(current_tf: *mut TrapFrame) -> *mut TrapFrame {
         }
     }
 
-    // RFC-0.41-001 R3: let a parked `auditd` run if an append claimed it.
-    deliver_audit_wake(table, sched);
+    // RFC-0.57-012 D4 (E-204): **one way out, with a task that is `Running`.** While nothing is ready the kernel stays here: it waits for an
+    // interrupt, takes it, and chooses again. It used to wait once and then return `current_tf` -- the frame of the task that last trapped, which
+    // may be waiting for a message or may have ended -- and that is what the two `return current_tf` below did as well. The RISC-V specification
+    // lets `wfi` return for no reason, and then that task ran. Nothing is held across a round: `table` and `sched` are borrowed again in each,
+    // because `handle_external_interrupt` and `handle_timer` borrow the kernel state themselves.
+    let next_tf = loop {
+        // SAFETY: category=kernel-global-mutable single-hart; this round's borrow ends before the wait below, which takes its own.
+        let (table, sched, _ct, _et) = unsafe { crate::get_kernel_state() };
 
-    // Pick next task.
-    let next_id = sched.choose_next();
-    crate::task::scheduler::dispatch_to(sched, next_id);
+        // RFC-0.41-001 R3: let a parked `auditd` run if an append claimed it. In every round: what the interrupt taken below woke may have
+        // appended a record.
+        deliver_audit_wake(table, sched);
 
-    // Idle: wfi until next interrupt.
-    let is_idle = table
-        .get(next_id)
-        .map(|t| t.priority == PRIORITY_IDLE)
-        .unwrap_or(false);
-    if is_idle {
-        // SAFETY: category=csr-asm interrupts enabled after trap init.
-        #[cfg(target_arch = "riscv64")]
-        unsafe {
-            crate::arch::riscv64::asm::wfi()
+        // Pick next task.
+        let next_id = sched.choose_next();
+        crate::task::scheduler::dispatch_to(sched, next_id);
+
+        // Idle: nothing is ready. Wait here, take what arrives, and look again.
+        let is_idle = table
+            .get(next_id)
+            .map(|t| t.priority == PRIORITY_IDLE)
+            .unwrap_or(false);
+        if is_idle {
+            wait_for_an_interrupt_and_take_it();
+            continue;
+        }
+
+        // Mark next task as running and switch to its address space.
+        let Some(task) = table.get_mut(next_id) else {
+            // An id that names no task: choose again. (It used to fall back to `current_tf`.)
+            crate::kprintln!(
+                "[sched] BUG: chose task #{} which is not in the table",
+                next_id.index
+            );
+            continue;
         };
-        // After wfi returns (interrupt arrived), the trap entry will call
-        // trap_dispatch again.  Return current_tf as a placeholder (it will
-        // be overwritten by the next trap_dispatch call).
-        return current_tf;
-    }
-
-    // Mark next task as running and switch to its address space.
-    let next_tf = if let Some(task) = table.get_mut(next_id) {
         // Safety guard: Exited or Faulted tasks must never be dispatched.
         // If one ends up here it means something enqueued it incorrectly; skip
-        // it and fall back to current_tf so the kernel stays alive.
+        // it and choose again, so the kernel stays alive (it used to return `current_tf`).
         if matches!(task.state, TaskState::Exited(_) | TaskState::Faulted(_)) {
             crate::kprintln!(
                 "[sched] BUG: dispatched dead task #{} {} state={:?}",
@@ -418,7 +431,7 @@ fn schedule_next(current_tf: *mut TrapFrame) -> *mut TrapFrame {
                 task_label(next_id, task.image_id),
                 task.state
             );
-            return current_tf;
+            continue;
         }
         task.state = TaskState::Running;
         task.accounting.run_count += 1;
@@ -433,20 +446,19 @@ fn schedule_next(current_tf: *mut TrapFrame) -> *mut TrapFrame {
             unsafe { crate::arch::riscv64::satp::enable_sv39(task.satp_root_pfn) };
         }
 
-        &mut task.trap_frame as *mut TrapFrame
-    } else {
-        current_tf
+        break &mut task.trap_frame as *mut TrapFrame;
     };
 
     // Update TRAP_SCRATCH[1] to point at the next task's TrapFrame so the
     // trap entry stub saves/restores the correct registers next time.
     // TRAP_SCRATCH[0] (kernel sp) stays constant — always the boot stack top.
     //
-    // Also explicitly restore sscratch to &TRAP_SCRATCH[0].  The trap entry
-    // does `csrrw t6, sscratch, t6` (swap t6 and sscratch), which leaves
-    // sscratch = user's t6 after entry.  If we don't restore it here, the
-    // *next* trap would load scratch_addr=user_t6 (often 0) and fault on
-    // `ld sp, 0(t6)`.
+    // Also restore sscratch to &TRAP_SCRATCH[0]. The trap entry swaps `t6` and `sscratch`
+    // (step 1), which leaves sscratch = the user's t6, and **step 6 of `trap/entry.rs` writes
+    // it back** before the handler is called; this write is the same value, made where the
+    // frame to return to is set, so that the next trap finds the scratch record whichever
+    // path chose the task. (The comment that stood here described an entry stub that was
+    // changed long ago, in which this write was the only one.)
     //
     // SAFETY: category=kernel-global-mutable TRAP_SCRATCH is static and was initialised in kmain before any
     // trap fired.  Single-hart M3; no concurrent access.
@@ -458,6 +470,50 @@ fn schedule_next(current_tf: *mut TrapFrame) -> *mut TrapFrame {
     }
 
     next_tf
+}
+
+/// RFC-0.57-012 D4 (E-204): **the kernel waits in the kernel.** Wait until an interrupt is pending *and* enabled and one that the kernel takes
+/// (`fjell_task::interrupt_wait::awaited`), then take it here and return, and the caller chooses again.
+///
+/// * `wfi` is only a hint to stop the clock: it may return at once and for no reason, so it sits in a loop that reads `sip & sie` each
+///   time. **Replaced by an instruction that does nothing, this function still waits** (criterion 5).
+/// * **What is waited for is `sip & sie`, and not `sip`:** the console, for one, is pending without the kernel having asked for it.
+/// * Taking an interrupt is what the trap path does for it -- `note_trap` (the audit clock counts traps), then the handler of the source --
+///   and not a trap of its own: the kernel runs here with `sstatus.SIE` clear. `handle_external_interrupt` claims from the PLIC and wakes the
+///   bound task; it borrows the kernel state itself, so the caller holds none across this call.
+/// * **A tick of the timer taken here leaves two notes behind**, `TIMER_PREEMPTED` and `YIELD_REQUESTED` (`handle_timer`). Left, the next task
+///   that begins to wait would be marked as ready by `take_yield()`, and one would be counted as a preemption by `take_timer_preempted()`. Both
+///   are taken back before the caller chooses again. The timer is off today (E-200, `sie.STIE` is clear), so no test shows this one.
+fn wait_for_an_interrupt_and_take_it() {
+    #[cfg(target_arch = "riscv64")]
+    {
+        use fjell_task::interrupt_wait::{SEIP, STIP, awaited};
+        let bits = loop {
+            // SAFETY: category=csr-asm reads of `sip` and `sie`, valid in S-mode, no side effects.
+            let bits = unsafe {
+                awaited(
+                    crate::arch::riscv64::csr::read_sip(),
+                    crate::arch::riscv64::csr::read_sie(),
+                )
+            };
+            if bits != 0 {
+                break bits;
+            }
+            // SAFETY: category=csr-asm `wfi` waits and changes no memory; it may return at once, and the loop asks again.
+            unsafe { crate::arch::riscv64::asm::wfi() };
+        };
+        // An interrupt taken is a trap taken, for the audit clock.
+        AUDIT.note_trap();
+        if bits & SEIP != 0 {
+            handle_external_interrupt();
+        }
+        if bits & STIP != 0 {
+            handle_timer();
+            // Take back what `handle_timer` noted for a task that was running: none was.
+            let _ = take_timer_preempted();
+            let _ = super::syscall::take_yield();
+        }
+    }
 }
 
 /// A task's name for diagnostics, from what actually identifies it: its

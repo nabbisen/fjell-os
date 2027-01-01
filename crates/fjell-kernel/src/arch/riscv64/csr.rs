@@ -28,6 +28,26 @@ pub unsafe fn read_sstatus() -> usize {
     v
 }
 
+/// Read `sip` (supervisor interrupt-pending).
+#[inline]
+// SAFETY: category=csr-asm CSR access is valid in S-mode; register name is correct for riscv64gc.
+pub unsafe fn read_sip() -> usize {
+    let v: usize;
+    // SAFETY: category=csr-asm read-only CSR access, no side effects.
+    unsafe { core::arch::asm!("csrr {}, sip", out(reg) v) };
+    v
+}
+
+/// Read `sie` (supervisor interrupt-enable).
+#[inline]
+// SAFETY: category=csr-asm CSR access is valid in S-mode; register name is correct for riscv64gc.
+pub unsafe fn read_sie() -> usize {
+    let v: usize;
+    // SAFETY: category=csr-asm read-only CSR access, no side effects.
+    unsafe { core::arch::asm!("csrr {}, sie", out(reg) v) };
+    v
+}
+
 /// Write `sstatus`.
 ///
 /// # Safety

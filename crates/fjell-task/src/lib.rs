@@ -16,6 +16,7 @@
 #[cfg(test)]
 extern crate std;
 
+pub mod interrupt_wait;
 pub mod ready_queue;
 pub mod scheduler;
 pub mod tcb;

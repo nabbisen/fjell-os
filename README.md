@@ -72,7 +72,7 @@ This needs Rust from `rustup`, LLVM and QEMU. [Quick Start](docs/src/tutorials/q
 
 | | |
 |---|---|
-| Unsafe discipline | 359 classified sites in all crates. Each has a category and a written reason (`cargo run -p fjell-unsafe-audit` checks that) |
+| Unsafe discipline | 365 classified sites in all crates. Each has a category and a written reason (`cargo run -p fjell-unsafe-audit` checks that) |
 | MMIO discipline | 43 sites. Each access to a device is classified and explained |
 | Outside code | None on a node. Only the tools on the host use crates from outside this repository |
 | Proofs | The main rules for capabilities and leases, and the choice that the boot makes, are proved with Verus. [Proof Policy](docs/src/assurance/proofs/proof-gate-policy.md) says which proofs a release needs |
