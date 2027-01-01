@@ -1,0 +1,26 @@
+# RFC-0.57-012 correction 1 (E-204, criterion 5): **a byte typed while the kernel waits for an interrupt reaches the driver.**
+#
+# `uart-rx` types its bytes once `driver-uart: ready` has been printed, when the machine is still busy: the byte arrives while a task runs, and the
+# kernel's wait (`wait_for_an_interrupt_and_take_it`) is not what takes it. This tier types the byte **after the line the kernel prints at its first
+# wait** -- "nothing is ready to run; waiting for an interrupt" -- so the only way the byte can reach `driver-uart` is that the kernel, idle, takes the
+# interrupt, claims it from the PLIC, wakes the bound driver, and chooses again. With `wfi` replaced by a `nop` the wait still holds (it asks
+# `sip & sie` in a loop), and with the wait left as it was before RFC-0.57-012 the kernel returned to the frame of a task that was blocked.
+#
+# **What is asked of the tier is that the driver receives the byte**, and not that `init` takes it: by the time the kernel waits, `init`'s console window
+# has closed ("no uart byte received (informational)"), and the driver's send to it has no receiver. The byte is typed only after the line, so nothing
+# but the wait can have taken the interrupt.
+#
+# Reaching the wait at all needs that no program is ready for good: `svc-timeout` ends when its probe has an answer (it used to yield for ever, and
+# no tier reached the wait). The line is also what tells a tier that it tests the wait: `FORBIDDEN_EVERYWHERE` holds `auditd: audit wait error`.
+
+name                 = "uart-rx-idle"
+timeout_secs         = 60
+inject_after_marker  = "kernel: nothing is ready to run; waiting for an interrupt"
+inject_bytes         = "Q"
+expected_markers = [
+    "irq: external interrupt plane enabled",
+    "kernel: nothing is ready to run; waiting for an interrupt",
+    "[irq] external interrupt: source=10",
+    "driver-uart: byte received",
+]
+extra_args = []

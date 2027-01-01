@@ -10,14 +10,14 @@
 //! delivering anything**: a send whose tag claims 255 words is refused `MsgTooLong` *after* the funnel has accepted the
 //! capability, and refused `LeaseRevoked` *by* the funnel once the capability's lease is revoked. So a live probe never
 //! signals READY (this service must never), and the first `LeaseRevoked` is the moment `neg-test` -- which spawned this
-//! task and so owns its boot lease -- took the authority back. It prints one line when it sees that, and nothing else.
+//! task and so owns its boot lease -- took the authority back. It prints one line when it sees that, and then ends (RFC-0.57-012 correction 1).
 #![no_std]
 #![no_main]
 mod rt;
 
 use fjell_abi::error::SysError;
 use fjell_abi::service::SERVICE_READY_SEND_SLOT;
-use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_yield};
+use fjell_syscall::{sys_debug_write, sys_debug_writeln, sys_exit, sys_yield};
 
 /// `-NN` for a `SysError` code, without `core::fmt` (this image has none).
 fn put_code(code: isize) {
@@ -96,6 +96,12 @@ pub extern "C" fn service_main() -> ! {
                     reported = true;
                 }
             }
+        }
+        // RFC-0.57-012 correction 1 (E-204): **the probe has its answer, so the service ends.** It used to yield for ever, and it was the one task that was
+        // always ready: the kernel never had nothing to run, so no tier reached its wait for an interrupt, and `wfi` could have been a `nop` without anyone
+        // seeing it. (Until there is an answer it goes on as before: the `task-lifecycle` scenario needs one that runs.)
+        if reported {
+            sys_exit(0);
         }
         sys_yield();
     }

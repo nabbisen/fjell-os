@@ -1,0 +1,4 @@
+irq: external interrupt plane enabled
+kernel: nothing is ready to run; waiting for an interrupt
+[irq] external interrupt: source=10
+driver-uart: byte received

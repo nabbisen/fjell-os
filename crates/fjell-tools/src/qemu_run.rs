@@ -443,6 +443,10 @@ pub const FORBIDDEN_EVERYWHERE: &[&str] = &[
     "unprovisioned dev trust anchor",
     // RFC-0.57-012 Part 2 (MM-VM-001, MM-VM-003, MM-VM-004, T26): `svc-fault` prints this only if the kernel let it read, write or run a page that
     // it must not reach. Each attempt ends in a fault of its own task; a line that says one did not is a kernel that protects nothing.
+    // RFC-0.57-012 correction 1 (E-204): what `auditd` says when a wait or a drain is refused. With `wfi` a `nop` the old kernel returned to the frame of a task that was
+    // blocked, and `auditd` printed the first of these 962,024 times in one tier, which then passed. None of the logs held either before these lines, and the tier `uart-rx-idle` makes sure that a tier reaches the wait.
+    "auditd: audit wait error",
+    "auditd: drain error",
     "svc-fault: reach: WENT THROUGH",
 ];
 

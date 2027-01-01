@@ -238,6 +238,9 @@ fn handle_external_interrupt() {
 /// the scheduler can track per-task quantum violations.
 static TIMER_PREEMPTED: super::syscall::Flag = super::syscall::Flag::new();
 
+/// Set when the kernel has said that it waits for an interrupt (it says so once, at its first wait).
+static FIRST_WAIT_SAID: super::syscall::Flag = super::syscall::Flag::new();
+
 fn take_timer_preempted() -> bool {
     TIMER_PREEMPTED.take()
 }
@@ -488,6 +491,13 @@ fn wait_for_an_interrupt_and_take_it() {
     #[cfg(target_arch = "riscv64")]
     {
         use fjell_task::interrupt_wait::{SEIP, STIP, awaited};
+        // RFC-0.57-012 correction 1 (E-204): **say once that the kernel has nothing to run and waits.** A tier that reaches this line is a tier that
+        // tests the wait; without the line, a program that never rests (`svc-timeout` did not) takes that coverage away and nobody sees it -- it was
+        // lost this way, and `wfi` could have been a `nop`. `uart-rx-idle` types its byte after this line.
+        if !FIRST_WAIT_SAID.load() {
+            FIRST_WAIT_SAID.store(true);
+            crate::kprintln!("kernel: nothing is ready to run; waiting for an interrupt");
+        }
         let bits = loop {
             // SAFETY: category=csr-asm reads of `sip` and `sie`, valid in S-mode, no side effects.
             let bits = unsafe {

@@ -60,7 +60,7 @@ It is not for general-purpose servers, desktops, or programs written for POSIX.
 
 ## How it is checked
 
-A release needs mechanical gates to pass, a review by somebody who did not prepare it, and a 50-tier test suite. When a document and the code
+A release needs mechanical gates to pass, a review by somebody who did not prepare it, and a 51-tier test suite. When a document and the code
 turn out to differ, that is recorded in the errata register, and not corrected in silence. The register currently carries
 **10 accepted limitations and 1 open**.
 
