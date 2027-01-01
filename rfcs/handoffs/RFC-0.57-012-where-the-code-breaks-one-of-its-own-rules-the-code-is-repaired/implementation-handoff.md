@@ -5,7 +5,7 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
-**Reviewed on 2027-01-01: accepted, with two corrections.** They are in [the last section](#review-of-2027-01-01). The rest of this page is the order as it was given.
+**Reviewed on 2027-01-01: accepted, with three corrections.** They are in [the last section](#review-of-2027-01-01). The rest of this page is the order as it was given.
 
 **You can start.** The project owner accepted the RFC on 2026-12-31 and asked for a check against the project's philosophy. The check changed seven of its decisions, so read the RFC first, also if you know the proposal. [Its last section](../../accepted/RFC-0.57-012-where-the-code-breaks-one-of-its-own-rules-the-code-is-repaired.md#what-the-check-changed) says what is different and why.
 
@@ -314,6 +314,24 @@ So the old fault is easy to see, and no test looks. Please do this:
 The property test of `recover` stays green when the check of the sequence number is removed from `next_record`. A test in the library fails (`records_out_of_sequence_are_refused`), so nothing is open on a node. But the property says *any damage*, and its generator never
 puts a whole, valid record where another one belongs. Add that kind of damage, and show that the property then fails without the check.
 
+### Correction 3: the test of the wrong buffers fails now and then (D9)
+
+*Added on the same day, after the full CI run.* On your last commit the tiers `audit` and `boot-control` failed with `NEG:HARNESS:WRONG_ERROR`, and one run later, with the same program code, they passed. **The kernel is right; the test is not.** `test_user_copy_wrong_buffers` makes
+a hundred records and expects the newest to be in the ring. When `auditd` is behind, the ring is already full, and a full ring drops the **newest** record. So the record was never in it, and the test says *NOT kept*. Both logs show a loss just before (143 and 153 records).
+
+I made it happen each time, in a scratch copy, with 300 refused calls before the first case. Tier `audit`:
+
+| The test | Result |
+|---|---|
+| As it is | FAIL, with the same lines as in CI |
+| With `drain_until_empty` before the hundred probes | PASS |
+
+1. **Empty the ring before the probes, in each of the four cases.** Correct the comment above the test too: it says why the newest record is there, and that reason does not hold in a ring that is full.
+2. **The line for a failure must not hold the marker for a pass.** Today it prints `NEG:USER_COPY:UNMAPPED_PAGE_REJECTED:PASS: what the kernel answered …`. Name the case in another way.
+
+`miri` was red as well, and I have repaired that: two tests that compare the fuzz seeds read files, and Miri opens none. They are left out under Miri only. A push does not run `miri` and `fuzz-run`, so please start the full run on your branch before you send a request:
+`gh workflow run ci.yml --ref <branch>`.
+
 ### What you asked me
 
 | | |
@@ -330,6 +348,6 @@ puts a whole, valid record where another one belongs. Add that kind of damage, a
 **Not now.** These go to the plan of 0.58, so leave them: a program is woken at another priority than it runs at; nothing compares the slots 20 to 22 with the grants; `consistency-check --help` ends with 1; `trust_report.rs` holds numbers that somebody typed; the decoders inside programs.
 `cap_delete` still waits for the owner.
 
-**What I need back:** the two runs of step 5, the run without the check of correction 2, and one run of `test-all`. You do not have to wait for the review of these before you begin with the next order.
+**What I need back:** the two runs of step 5, the run without the check of correction 2, tier `audit` with a ring that is full (correction 3), one run of `test-all`, and the number of the full CI run. You do not have to wait for the review of these before you begin with the next order.
 
 **Next:** [RFC-0.57-011](../RFC-0.57-011-a-requirement-cannot-be-lost-or-reworded-unseen/implementation-handoff.md).

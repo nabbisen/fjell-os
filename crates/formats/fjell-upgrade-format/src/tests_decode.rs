@@ -374,6 +374,10 @@ fn the_reasons_are_carried_to_the_answer() {
 /// The seeds of `fuzz/corpora/bootctl_block_decode` and `fuzz/corpora/boot_handover_decode` (RFC-0.57-012 Part 2, CHECK-022). They are written from the
 /// real encoders, so a change to the format fails here until they are written again: `FJELL_WRITE_SEEDS=1 cargo test -p fjell-upgrade-format the_fuzz_seeds`.
 #[test]
+#[cfg_attr(
+    miri,
+    ignore = "reads the seed files, and Miri opens no file; every ordinary run does it"
+)]
 fn the_fuzz_seeds_are_what_the_encoders_write() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fuzz/corpora");
     let write = std::env::var_os("FJELL_WRITE_SEEDS").is_some();

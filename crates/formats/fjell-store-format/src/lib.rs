@@ -454,6 +454,10 @@ mod tests {
     /// They are written from the real encoders, so a change to the format fails here until they are written again:
     /// `FJELL_WRITE_SEEDS=1 cargo test -p fjell-store-format the_fuzz_seeds`.
     #[test]
+    #[cfg_attr(
+        miri,
+        ignore = "reads the seed files, and Miri opens no file; every ordinary run does it"
+    )]
     fn the_fuzz_seeds_are_a_store_that_recovers_a_store_with_a_damaged_record_and_a_blank_one() {
         fn sector(bytes: &[u8]) -> std::vec::Vec<u8> {
             let mut v = std::vec![0u8; SECTOR_BYTES];
