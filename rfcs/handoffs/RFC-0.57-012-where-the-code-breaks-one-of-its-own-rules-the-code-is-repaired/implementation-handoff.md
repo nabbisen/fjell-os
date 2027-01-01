@@ -5,7 +5,7 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
-**Reviewed on 2027-01-01: accepted, with three corrections.** They are in [the last section](#review-of-2027-01-01). The rest of this page is the order as it was given.
+**Reviewed on 2027-01-01: accepted, with three corrections, and repair 13 may now be done.** All of it is in [the last section](#review-of-2027-01-01). The rest of this page is the order as it was given.
 
 **You can start.** The project owner accepted the RFC on 2026-12-31 and asked for a check against the project's philosophy. The check changed seven of its decisions, so read the RFC first, also if you know the proposal. [Its last section](../../accepted/RFC-0.57-012-where-the-code-breaks-one-of-its-own-rules-the-code-is-repaired.md#what-the-check-changed) says what is different and why.
 
@@ -183,12 +183,25 @@ Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists 
 - **The kinds of an audit record have the same fault.** `AuditKindInternal` in `audit/ring.rs` goes, and the kernel uses `fjell_audit_format::AuditKind`. The number, the name and the way back from the number come from one list there. A test takes every kind through `from_u16` and `label`. Repair 7 then adds two kinds to it.
 - *Pages:* INTERFACE-003, INTERFACE-008, AUD-015, the row of `CapInspect` in `api/syscalls.md`, and the row on the number of a kind in `abi/policy.md`.
 
-### 13. `cap_delete`: wait
+### 13. One way to give a capability up (D13)
 
-**Do nothing about it until I tell you.** It does what `cap_drop` does, and I have asked the project owner whether it goes too (*A question that is open* in the RFC). If they say yes, it goes together with repair 10:
+*The owner allowed it on 2027-01-01. Until then this place said that you should wait.*
 
-- system call 12, which stays free; its wrapper in `fjell-syscall`; `sys_cap_delete`; both arms in `trap/syscall.rs`; `CSpace::delete`; audit kind 12, which stays free; its test in `neg-test` (line 2514); the comments that compare the two calls
-- *Pages:* `abi/policy.md`, `api/syscalls.md`, `external-design/capability-lease.md`, `external-design/kernel.md`, `external-design/audit-observability.md`
+**What goes:**
+
+- system call 12 and audit kind 12. Both numbers stay free, each with a line that says so, and `the_retired_number_stays_retired` in `fjell-abi` holds the first one
+- the wrapper in `fjell-syscall`, `sys_cap_delete` in the kernel, both arms in `trap/syscall.rs`, and `CSpace::delete`. The host tests and the property test that call it use `enforcement::cap_drop`
+- the comments that compare the two calls
+
+**What `cap_drop` does then that it does not do today:**
+
+- For an empty slot it answers `SlotEmpty`, as every other call does. `CapError::Dropped` has no other source, so it goes, and `CapError::EmptySlot` takes its place.
+- It ends in `conclude_cap`, like `cap_copy` and `cap_mint`. So a refusal leaves a *cap.drop* record with its error.
+
+**Tests:** in `neg-test`, a program that makes call 12 is told `UnknownSyscall`. The scenarios that used `sys_cap_delete` use `sys_cap_drop`: the capability whose lease is revoked, the empty slot, and the refusal in the audit trail. The marker that holds the name `CAP_DELETE` gets the right one. See each of them fail first.
+
+- *Pages:* `abi/policy.md` (the row goes), `api/syscalls.md`, `external-design/capability-lease.md`, `external-design/kernel.md`, `external-design/audit-observability.md`
+- The snapshot of the interfaces changes. Send me the line for `### Breaking`.
 
 ## Part 2 — checks that can pass without looking
 
@@ -346,8 +359,19 @@ I made it happen each time, in a scratch copy, with 300 refused calls before the
 | `test-all` ends with 3 after a skip that nobody asked for | Right |
 
 **Not now.** These go to the plan of 0.58, so leave them: a program is woken at another priority than it runs at; nothing compares the slots 20 to 22 with the grants; `consistency-check --help` ends with 1; `trust_report.rs` holds numbers that somebody typed; the decoders inside programs.
-`cap_delete` still waits for the owner.
 
-**What I need back:** the two runs of step 5, the run without the check of correction 2, tier `audit` with a ring that is full (correction 3), one run of `test-all`, and the number of the full CI run. You do not have to wait for the review of these before you begin with the next order.
+### New: `cap_delete` goes
+
+The owner has allowed it. [Repair 13](#13-one-way-to-give-a-capability-up-d13) says what to do, and it is not only a removal: `cap_drop` takes over what `cap_delete` did better.
+
+### The order
+
+**Correction 3 comes first, in a commit of its own, and is pushed when it is green.** Until then any tier that starts `neg-test` can fail by chance, and `main` is red: three of the last four CI runs were. Then corrections 1 and 2, then repair 13.
+
+### The folder `.git-exclude/tmp/`
+
+The owner allows you and me to delete files there. Delete what you made and no longer need. **Never empty the folder as a whole:** `logo-260828` holds the only originals of the logo, and the folders `cut-*`, `e*`, `m1` to `m3` and `verus` are evidence that records name.
+
+**What I need back:** the two runs of step 5, the run without the check of correction 2, tier `audit` with a ring that is full (correction 3), for repair 13 the tests failing first and the line for `### Breaking`, one run of `test-all`, and the number of the full CI run. You do not have to wait for the review of these before you begin with the next order.
 
 **Next:** [RFC-0.57-011](../RFC-0.57-011-a-requirement-cannot-be-lost-or-reworded-unseen/implementation-handoff.md).

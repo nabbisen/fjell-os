@@ -109,10 +109,11 @@ The kinds of an audit record have the same fault: the kernel has its own list, a
 
 *Why the numbers of the kernel, and not those of the table?* What a program is told today stays what it is. Only the table was wrong, and nothing reads it. **The wrapper returns something else than before, so it is a change of a stable interface,** like D10.
 
-## A question that is open
+**D13 — there is one way to give a capability up.** *Decided on 2027-01-01, when the project owner allowed it. Until then it was a question that this RFC left open.* `cap_delete` and `cap_drop` both give up a capability that the program holds, with the same code in the kernel, and only a test used `cap_delete`. What D10 says
+about two calls named *revoke* is true of these two as well. `cap_delete` is removed: the system call 12 and the audit kind 12, whose numbers stay free.
 
-**`cap_delete` does what `cap_drop` does.** Both give up a capability that the program holds, with the same code in the kernel. They differ in the error for an empty slot, and in when they leave a record. Only a test uses `cap_delete`. What D10 says about two calls named *revoke* is true of these two as well, so it should go, and its number should stay free. The project owner has not
-accepted that, because it was not in what they were asked. Until they decide, it stays, and D5 holds for it.
+**`cap_drop` takes over the two things that `cap_delete` did better.** For an empty slot it answers `SlotEmpty`, as every other call does, and no longer `InvalidCap`. When it is refused, it leaves a record with the error, like `cap_copy` and `cap_mint` (D5). To remove `cap_delete` and nothing else would have kept the worse one of the two:
+a program would be told less, and the trail would lose a refusal that it has today. **It is a change of a stable interface,** like D10 and D12.
 
 ## What this does not do
 
@@ -141,7 +142,7 @@ accepted that, because it was not in what they were asked. Until they decide, it
 4. The same check prints how many rights it compared with calls. It fails, and names program, slot and right, when `devmgr` or `init` gets an unused region back, `storaged` gets `DMA_REVOKE`, or `measuredd` gets `SEND` on its own endpoint although it does send through another one. It does **not** fail for the region of the virtio devices of `init`, whose call is in a
    library. A named reason that is no longer needed fails.
 5. `schedule_next` has one way out, with a task whose state is `Running`. With `wfi` replaced by an instruction that does nothing, which the RISC-V specification allows, a boot and the tiers `ipc`, `uart-rx` and `task-lifecycle` still pass. The same replacement in the old code is run too, and what it shows is recorded.
-6. A test reads the audit records back: one for a refused send, one for a refused receive, one for a refused try-receive and one for a refused call, each with the task, the slot, the call and the error; none for a lease that is revoked while nobody waits; one for each task that did wait. A `cap_copy` into a slot that is taken, a `cap_copy` without the right, a `cap_mint` that asks for more rights and a `cap_delete` of an empty slot leave a
+6. A test reads the audit records back: one for a refused send, one for a refused receive, one for a refused try-receive and one for a refused call, each with the task, the slot, the call and the error; none for a lease that is revoked while nobody waits; one for each task that did wait. A `cap_copy` into a slot that is taken, a `cap_copy` without the right, a `cap_mint` that asks for more rights and a `cap_drop` of an empty slot leave a
    record with their error. A binding is *lease.bound*, and `auditd` prints that name.
 7. **A thousand equal refusals leave ten records**, the last of which says 512. One that differs, in between, is written in full, and so is the first one of the next task that gets the same place in the task table. A host test shows it for the deciding function, and a tier for a program whose lease was revoked and that goes on receiving.
 8. The property test of D6 fails when `recover` is changed to go on after a damaged record. The ten properties run on the code that ships, and each fails for a fault of its own: tried by breaking the code that it is about. No page, comment or manifest names either model as something that exists.
@@ -154,6 +155,7 @@ accepted that, because it was not in what they were asked. Until they decide, it
     like a release.** Without a tag its name holds the hash, and with a tag of another version the command refuses.
 14. A test goes through every kind of a capability: its number, read back, is the same kind. It fails when two numbers are exchanged in one place only. In a tier, `neg-test` asks for the kind of every sort of capability that it holds, and is told what it was given. What the kernel answers for a kind is the same number before and after. The same test exists for the kinds of an audit record, and the kernel has no list of its own.
 15. The rows of the design rules that name one of the eleven say *Held*, or say what is still missing. The eleven errata are closed, each with its evidence.
+16. A program that makes system call 12 is told `UnknownSyscall`, in a tier. `cap_drop` of an empty slot answers `SlotEmpty` and leaves a *cap.drop* record with that error. `cap_drop` still gives up a capability whose lease is revoked. Where the two numbers were, a line says that they are not to be used again.
 
 ## What the check changed
 
