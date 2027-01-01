@@ -17,7 +17,7 @@
 //!
 //! **Enforcing state**: all requests go through the three-phase evaluator
 //! (deny → allow → default deny).  Grants are lease-bound (BROKER-004); the lease is
-//! recorded in the `DelegationRecord` tree.
+//! recorded in the `DelegationRecord` table.
 //!
 //! # Policy evaluation (BROKER-001 through BROKER-008)
 //!
@@ -56,7 +56,7 @@
 //!
 //! BOOTSTRAP_COMPLETE (label=0x100):
 //!   no payload
-//! Reply: 0 (ok) or -1 (already enforcing).
+//! Reply: `BOOTSTRAP_ENFORCING`, or `REFUSED` (already enforcing, or the sender is not `init`).
 //! ```
 
 #![no_std]
@@ -98,11 +98,11 @@ const MAX_GRANTS_PER_REQUESTER: usize = 4;
 
 /// One entry in the cap-broker delegation tree (RFC 040 §2.4).
 ///
-/// Tracks every lease-bound grant so that:
-/// - Revoke cascades to all children of a lease (cap-broker policy layer).
-/// - Audit records contain the full delegation path.
+/// Records every lease-bound grant, so that:
+/// - a `CAP_REVOKE` finds the lease's grantee (`grantee_of`) and drops its record (`revoke_lease`);
+/// - no tree is built (`parent_idx` is always 0) and no audit record is made from this table.
 #[derive(Clone, Copy)]
-#[allow(dead_code)] // fields written at grant time; read path lands with audit export
+#[allow(dead_code)] // fields written at grant time, some read by nothing (no audit export exists)
 struct DelegationRecord {
     /// 0 = root delegation (from cap-broker to a service).
     parent_idx: u8,
@@ -217,8 +217,8 @@ pub extern "C" fn service_main() -> ! {
     // RFC-0.57-008 F1: a receive that failed is `None`; the listener has said so once and yielded.
     let mut rx = Listener::new("cap-broker");
     loop {
-        // RFC 037 cooperative shape: blocking recv (try_recv not available
-        // in current fjell-syscall; replace when IpcTryRecv is exposed).
+        // RFC 037 cooperative shape: blocking recv (`sys_ipc_try_recv` exists in
+        // fjell-syscall; this loop does not use it).
         match rx.recv(0u32) {
             Some(Message {
                 label: tag,

@@ -9,7 +9,7 @@
 pub enum TrustProviderKind {
     /// Software-only provider used in QEMU/local tests.
     Development = 0x01,
-    /// Future TPM-backed provider (placeholder kind, no impl in v0.3.0-alpha).
+    /// Future TPM-backed provider (placeholder kind, no implementation).
     Tpm = 0x02,
     /// Future DICE-backed provider (placeholder kind).
     Dice = 0x03,
@@ -25,7 +25,7 @@ impl TrustProviderKind {
 
     /// True if this provider kind is permitted in a release-profile registry.
     ///
-    /// `Null` is never permitted.  `Development` is permitted in v0.3.0-alpha
+    /// `Null` is never permitted.  `Development` is permitted
     /// because the project is explicitly pre-production; once a hardware
     /// profile lands this should be tightened by an ADR.
     pub const fn permitted_in_release(self) -> bool {
@@ -106,9 +106,9 @@ impl TrustProviderState {
 #[repr(u8)]
 pub enum TrustProfile {
     FjellLocalV1 = 0x01,
-    /// Reserved for v0.3.x — TPM 2.0 attestation profile.
+    /// Reserved (never built) — TPM 2.0 attestation profile.
     FjellTpmV1 = 0x02,
-    /// Reserved for v0.3.x — DICE profile for embedded boards.
+    /// Reserved (never built) — DICE profile for embedded boards.
     FjellDiceV1 = 0x03,
 }
 

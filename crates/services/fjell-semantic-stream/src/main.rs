@@ -1,6 +1,6 @@
 //! Semantic Stream Service — M5.
 //!
-//! publish / subscribe / validate / action dispatch for semantic nodes.
+//! publish / validate / fan-out to presentations / action dispatch for semantic nodes (no subscribe).
 
 #![no_std]
 #![no_main]
@@ -12,7 +12,7 @@ use fjell_semantic_format::*;
 use fjell_service_api::presentation;
 use fjell_syscall::{ipc_sender_image_id, sys_debug_write, sys_debug_writeln};
 
-// ── Validation ────────────────────────────────────────────────────────────────
+// ── Validation (and why no ring of envelopes is kept) ─────────────────────────
 //
 // RFC-v0.23-001 finding: this file previously kept three 32-slot rings
 // (`INTENT_RING`/`STATE_RING`/`EVENT_RING`) as `static` `UnsafeCell`s,
@@ -31,7 +31,7 @@ use fjell_syscall::{ipc_sender_image_id, sys_debug_write, sys_debug_writeln};
 //    deliberately no `W`, since a page cannot be both writable and
 //    executable — so any write to `INTENT_RING` et al. faults
 //    (`StorePageFault`, confirmed live). This is the exact constraint the
-//    handoff's design decision #4 already documents for `proxy-text`'s
+//    handoff's design decision #4 (not in the repository) already documents for `proxy-text`'s
 //    `ProxyState` ("`static mut` is forbidden in services — BSS-write page
 //    faults in `no_std` RISC-V"); it applies equally to a `static
 //    UnsafeCell`, which was never exercised enough to be caught before.
@@ -56,7 +56,7 @@ pub fn validate_envelope(env: &SemanticEnvelope) -> bool {
 
 /// RFC-v0.23-001 Slice 3: real capability check, using the intent's own
 /// declared `required_capability` as the source of truth rather than a
-/// hardcoded rule (architect ruling, review-record-design-conflict.md §1).
+/// hardcoded rule (an architect ruling whose record is not in the repository).
 /// `granted_rights` is **not** a payload word a caller sent — this function
 /// does not read IPC at all. The caller (`service_main`'s `DISPATCH_ACTION`
 /// arm) looks it up from `PRESENTATIONS[presentation_of(sender)]
@@ -95,7 +95,7 @@ fn dispatch_action_checked(
     }
 }
 
-// ── IPC (recoveryd pattern, RFC-v0.23-001) ─────────────────────────────────────
+// ── IPC (RFC-v0.23-001; the receive loop is `fjell_service_api::receive::Listener`) ──
 
 use fjell_service_api::semantic_stream as proto;
 
@@ -294,8 +294,8 @@ fn write_u64(mut n: u64) {
 }
 
 /// Say, on the node's own output, what happened to a presentation. This is how
-/// an absent or slow presentation stays observable without stalling anything
-/// (RFC-0.34-001 D8): a line at the first drop and at each power of two.
+/// an absent or slow presentation stays observable (RFC-0.34-001 D8; one that
+/// never waits for its wake-up stalls the stream, and this does not show it: E-217): a line at the first drop and at each power of two.
 fn say(name: &str, report: Report) {
     sys_debug_write("semantic-stream: presentation ");
     sys_debug_write(name);
@@ -453,10 +453,10 @@ pub extern "C" fn service_main() -> ! {
                 frames.reset();
 
                 // Which presentations must be woken once the publisher has been
-                // answered. Sending a wake can block the stream for as long as
-                // the presentation takes to reach its `recv` (its own two
-                // instructions of glue), so it happens *after* the reply: the
-                // publisher never waits on a presentation, even for that.
+                // answered. A send blocks until its receiver takes the message, and a
+                // presentation that never waits for its wake-up stops the stream (E-217),
+                // so it happens *after* the reply: this publisher is answered first,
+                // but the next one waits for the stream.
                 let mut wake = [false; PRESENTATIONS.len()];
                 let ok = match decoded {
                     Some(envelope) if validate_envelope(&envelope) => {

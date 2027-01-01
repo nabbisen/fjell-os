@@ -32,8 +32,8 @@
 //!
 //! Three candidates were named in the RFC: `git tag`, `CHANGELOG.md`
 //! headings, or `releases/*.md`. **Chosen: release records.**
-//! Every other subcheck in this tool reads only committed files, never
-//! shells out to git — a syscall-surface or handoff-status run behaves
+//! This subcheck reads only committed files and never shells out to git (`evidence`, `security-advisories`, `release-records` and the
+//! tree-walking ones do ask git, the last through `fjell-repo-scope`) — so it behaves
 //! identically in a full clone, a shallow clone, or an exported tarball,
 //! and `git tag` would not (a shallow clone often has no tags at all).
 //! `CHANGELOG.md` was rejected too: its headings mix release entries with
@@ -80,7 +80,7 @@
 //! without", was compared and (correctly) failed until the register named
 //! it. So a bare-milestone tracking value can coexist with an accepted RFC
 //! that will close the erratum, unobjected. **What still protects the
-//! release** is not this heuristic: it is rule 1, which refuses an
+//! release** is not this heuristic: it is rule 2, which refuses an
 //! `ACCEPTED` erratum tracked to a milestone that has shipped, and which
 //! runs at the cut regardless of how any RFC phrases itself. Direction A
 //! (the one that catches a stale or nonexistent RFC reference) never
@@ -168,28 +168,6 @@ fn erratum_ids_in(src: &str) -> Vec<(usize, String)> {
     found
 }
 
-/// Direction B's heuristic: does `header` (conventionally the file's first
-/// ~20 lines) contain the stem `"clos"` in the same **clause**, within the
-/// same **paragraph**, as an occurrence of `id`?
-///
-/// Two scopes, because one alone was not enough — each was tried and each
-/// produced a live false positive against the current tree before the
-/// other was added:
-///
-/// - **Paragraph** (text between blank lines) first: `RFC-0.24-002`'s
-///   `**Relates to:**` paragraph ends `"...ERRATA E-013."`, and the very
-///   next paragraph (`## Summary`'s prose) happens to contain "close-out" —
-///   a clause-only search with no paragraph boundary walks straight past
-///   the sentence-ending period into unrelated prose and wrongly credits
-///   this RFC with closing E-013.
-/// - **Clause** (text between `,`/`;`) within that paragraph: this
-///   project's RFCs write `**Relates to:**` as a comma/semicolon-separated
-///   list, each item carrying its own parenthetical, e.g. *"ERRATA
-///   **E-019** (this RFC closes it), **E-010** (why IPC negative coverage
-///   going dark is not a small thing)"* — paragraph-scoping alone would
-///   still credit this one paragraph's "closes it" to **E-010**, which the
-///   sentence never claims to close; it is cited only as background for a
-///   *different* erratum's clause.
 /// `path`'s own RFC id (the `RFC-...` filename prefix, before the slug),
 /// so `header_claims_close` can tell "this RFC closes X" from a clause
 /// whose real grammatical subject is a *different*, explicitly-cited RFC.
@@ -231,6 +209,28 @@ fn own_rfc_id(path: &str) -> Option<String> {
     Some(format!("RFC-{}", &rest[..end]))
 }
 
+/// Direction B's heuristic: does `header` (conventionally the file's first
+/// ~20 lines) contain the stem `"clos"` in the same **clause**, within the
+/// same **paragraph**, as an occurrence of `id`?
+///
+/// Two scopes, because one alone was not enough — each was tried and each
+/// produced a live false positive against the current tree before the
+/// other was added:
+///
+/// - **Paragraph** (text between blank lines) first: `RFC-0.24-002`'s
+///   `**Relates to:**` paragraph ends `"...ERRATA E-013."`, and the very
+///   next paragraph (`## Summary`'s prose) happens to contain "close-out" —
+///   a clause-only search with no paragraph boundary walks straight past
+///   the sentence-ending period into unrelated prose and wrongly credits
+///   this RFC with closing E-013.
+/// - **Clause** (text between `,`/`;`) within that paragraph: this
+///   project's RFCs write `**Relates to:**` as a comma/semicolon-separated
+///   list, each item carrying its own parenthetical, e.g. *"ERRATA
+///   **E-019** (this RFC closes it), **E-010** (why IPC negative coverage
+///   going dark is not a small thing)"* — paragraph-scoping alone would
+///   still credit this one paragraph's "closes it" to **E-010**, which the
+///   sentence never claims to close; it is cited only as background for a
+///   *different* erratum's clause.
 fn header_claims_close(header: &str, id: &str, own_id: Option<&str>) -> bool {
     for (pos, found_id) in erratum_ids_in(header) {
         if found_id != id {

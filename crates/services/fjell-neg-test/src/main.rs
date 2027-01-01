@@ -3,11 +3,11 @@
 //! Exercises each negative-test scenario and prints the corresponding
 //! `NEG:*:PASS` marker when the kernel correctly rejects the invalid request.
 //!
-//! # CSpace layout (set up by `spawn.rs`)
+//! # CSpace layout (set up by `spawn.rs`; the slot constants below are the whole list)
 //!
 //! | Slot | Cap kind      | Rights           | Purpose                  |
 //! |------|---------------|-----------------|--------------------------|
-//! | 0    | Endpoint      | ALL              | Own endpoint             |
+//! | 0    | Endpoint      | ALL              | Own scratch endpoint (triggers: slot 8) |
 //! | 1    | AuditDrain    | AUDIT_DRAIN      | User-copy tests (RFC 039)|
 //! | 2    | DmaRegion     | DMA_ALLOC+USE+..| DMA revoke test (RFC 036)|
 //! | 9    | Interrupt     | IRQ_ACK only     | IRQ rights test (RFC-0.25-001)|
@@ -91,7 +91,7 @@ const SLOT_TRAIL_DST: u32 = 63;
 // Fixed in v0.2.9 (RB-06): scratch slots moved from 6-9 to 10-13 to avoid
 // collision with TaskControl (slot 6) and audit-overflow scratch (slot 8).
 #[allow(dead_code)]
-const SLOT_SCRATCH_D: u32 = 13; // scratch for ipc blocked-call recv
+const SLOT_SCRATCH_D: u32 = 13; // reserved scratch slot; nothing uses it
 const SLOT_NARROW_CAP: u32 = 14; // minted cap with no management rights (RFC 049 tests)
 //                       v0.2.8 layout (kept for clarity of fix):
 //                       SLOT_SCRATCH_A=6, SLOT_SCRATCH_B=7, _C=8, _D=9 ← collided with TaskControl(6).
@@ -152,14 +152,14 @@ fn check_err<T>(
 
 /// RFC 050: CSpace layout self-check.
 ///
-/// Verifies scratch slots 10-13 are empty before any destructive test runs.
+/// Verifies scratch slots 10-14 are empty before any destructive test runs.
 /// If any scratch slot is occupied, spawn.rs disagrees with neg-test's slot
 /// map and all subsequent results are unreliable.
 fn harness_cspace_check() {
     let scratch_slots = [10u32, 11, 12, 13, 14];
     let mut all_empty = true;
     for &slot in &scratch_slots {
-        // sys_cap_inspect returns Err(InvalidCap) for empty slots.
+        // sys_cap_inspect returns Err(SlotEmpty) for empty slots.
         // An Ok result means spawn.rs installed something there — collision.
         if fjell_syscall::sys_cap_inspect(fjell_cap::CapHandle(slot)).is_ok() {
             all_empty = false;
@@ -936,8 +936,8 @@ fn held_rights(slot: u32) -> Option<u64> {
         .map(|info| info.rights.0)
 }
 
-/// Print a SysError discriminant as a decimal line (no alloc, no fmt).
-/// Print `n` in decimal (no allocation).
+/// Print `n` in decimal (no allocation, no fmt).
+/// (`debug_err`, below, prints a SysError discriminant as a decimal line.)
 fn debug_dec(mut n: u64) {
     let mut buf = [0u8; 20];
     let mut i = buf.len();
@@ -1355,7 +1355,7 @@ fn test_ipc_blocked_call_and_late_reply() {
 /// POLICY: send CAP_REQUEST as unknown ImageId — default deny expected.
 ///
 /// RFC 040: cap-broker is in Enforcing state (init sent BOOTSTRAP_COMPLETE).
-/// ImageId 20 (NEG_TEST) is not in the policy table → default deny.
+/// ImageId 20 (NEG_TEST) is in the policy table, but no rule names resource class 2 (TaskControl) for it → default deny.
 fn test_policy_default_deny() {
     // Resource class 2 = TaskControl, ALL_RIGHTS requested.
     match sys_ipc_call_words(
@@ -1832,7 +1832,7 @@ fn test_policy_abandon_loop_bounded() {
 
 // ── Audit trail (RFC-0.41-001) ────────────────────────────────────────────────
 //
-// These three tests do not read the trail. They **cause** things, print what they
+// These tests do not read the trail. They **cause** things, print what they
 // caused, and the `audit` profile checks that `auditd` -- the one consumer that
 // renders the trail, and now a live one -- printed them. RFC-0.40-002 and RFC 041
 // asserted inside this service (draining the ring itself) because `auditd` could see
@@ -1844,7 +1844,7 @@ fn test_policy_abandon_loop_bounded() {
 /// cause at will, with a value it chooses, that no other task produces.
 const PROBE_BASE: usize = 0x4155_0000;
 
-/// Issue the probe `nr` and print which one it was.
+/// Issue the probe `nr` (the caller prints which one it was); say so if the kernel did not answer `UnknownSyscall`.
 fn audit_probe(nr: usize) {
     // A probe that the kernel did not answer `UnknownSyscall` caused no record: the trail the tests read would be short by one.
     if fjell_syscall::sys_probe_unknown(nr) != fjell_abi::error::SysError::UnknownSyscall {
@@ -2595,8 +2595,8 @@ fn test_task_lifecycle() {
         setup_failed("task_lifecycle: no cleanly exited boot task was found to destroy");
     }
 
-    // 3. Refusal of the idle task (slot 0). (The capability refusals -- no `TASK_KILL`, a revoked lease -- are
-    //    `test_task_kill_is_funnelled`, which runs early in the default sequence while the `LeaseAdmin` it needs still exists.)
+    // 3. Refusal of the idle task (slot 0). (The capability refusal -- no `TASK_KILL` -- is
+    //    `test_task_kill_is_funnelled`; a revoked lease is shown there by nobody: `fjell_cap::task_kill`'s host tests run it.)
     check_err(
         sys_task_kill(SLOT_TASK_CONTROL, 0),
         SysError::PermissionDenied,
@@ -2686,7 +2686,7 @@ const BOOT_REVOKE_WAIT_YIELDS: u32 = 200;
 
 /// SVC: spawn svc-fault; wait for it to fault; detect via task status.
 ///
-/// svc-fault yields once then dereferences NULL → page fault →
+/// svc-fault yields once, writes its console lines (RFC-0.34-002), then dereferences NULL → page fault →
 /// `TaskState::Faulted`.  neg-test detects this and emits the marker.
 fn test_svc_fault_detected() {
     let (handle, boot_lease) = match sys_task_spawn_leased(SLOT_TASK_CREATE, ImageId::SVC_FAULT) {
@@ -2790,7 +2790,7 @@ fn test_kernel_memory_unreachable() {
 // ── RFC 049: capability management rights tests ───────────────────────────────
 
 /// Setup helper: mint a cap with operational rights only (no COPY/MINT/INSPECT).
-/// Returns Ok(()) if the narrow cap was installed into SLOT_NARROW_CAP.
+/// Returns the handle if the narrow cap was installed into SLOT_NARROW_CAP, `None` if it could not be.
 fn install_narrow_cap() -> Option<fjell_cap::CapHandle> {
     // This cap's rights are SEND | RECV (the local `ep_rw` below) -- no management bits. NOT the
     // broker's `EP_RW` constant, which is five bits (SEND | RECV | CALL | REPLY | COPY).
@@ -3042,11 +3042,11 @@ fn test_release_checks_no_authority_and_the_map_is_one() {
     );
 }
 
-// ── Service entry point ───────────────────────────────────────────────────────
+// ── The reset and update-path scenarios (the service entry point, `service_main`, follows them) ──
 
 // ── RFC-0.33-001 D15: the reset mechanism, exercised on its own ──────────────
 //
-// `bootctl`'s health decision cannot reach a reset in this deployment (one
+// `bootctl` resets only on a rollback, and no committed tier reaches one (one
 // image, no slot switching — D14), so the mechanism it would use — the
 // `PlatformReboot` dispatch arm, its capability check, the MMIO write — is
 // exercised here instead, and the two are not joined. Two halves:
@@ -3160,13 +3160,13 @@ pub extern "C" fn service_main() -> ! {
 
     sys_debug_writeln("neg-test: starting v0.2 negative test scenarios");
 
-    // RFC 058: signal service-manager we are ready. Also NEG:SVC:
-    // UNAUTHORIZED_READY_REJECTED's own trigger — service-manager records
-    // this send with the kernel-attested sender identity (NEG_TEST=20),
-    // which is what the marker checks.
+    // RFC 058: signal service-manager we are ready. An ordinary READY,
+    // recorded with the kernel-attested sender identity (NEG_TEST=20);
+    // the trigger of NEG:SVC:UNAUTHORIZED_READY_REJECTED is the
+    // second send below.
     //
     // RFC-0.28-001: was slot 0 (this task's own identity endpoint,
-    // defaulting to the contested shared object 0 — also defaulted-to by
+    // defaulting to the then-shared object 0 (ended by RFC-0.41-002) — also defaulted-to by
     // auditd and bootctl, see rfcs/answers/
     // RFC-0.28-001-readiness-topology-answer.md §3). Every service now
     // gets an unconditional slot dedicated to reaching service-manager
@@ -3188,7 +3188,7 @@ pub extern "C" fn service_main() -> ! {
     // ── RFC 050: CSpace layout self-check (must run first) ────────────────────
     harness_cspace_check();
 
-    // ── RFC-0.49-001: TaskKill is funnelled (needs LeaseAdmin, which a later scenario gives up) ──
+    // ── RFC-0.49-001: TaskKill is funnelled (the capability's right is checked before its target) ──
     test_task_kill_is_funnelled();
 
     // ── Capability enforcement (RFC 031) ──────────────────────────────────────
@@ -3247,10 +3247,10 @@ pub extern "C" fn service_main() -> ! {
     test_upgrade_active_slot_write_rejected();
 
     // ── IPC blocked-recv revocation (RFC 034) ────────────────────────────────
-    // Deliberately LAST (architect review v0.19 follow-up): these scenarios
+    // Run after the policy/svc scenarios (architect review v0.19 follow-up): these scenarios
     // coordinate with sample-service across endpoint 6 and are the only ones
-    // with cross-service blocking steps. Running them last guarantees a
-    // coordination stall can never shadow the policy/audit/svc scenarios.
+    // with cross-service blocking steps. The audit, lease-slot and later scenarios
+    // below run after them, so a coordination stall here would shadow those.
     test_ipc_blocked_recv();
     test_ipc_blocked_call_and_late_reply();
     // RFC-0.38-003 R4: the one call in the tree served through try_recv.
@@ -3298,8 +3298,8 @@ pub extern "C" fn service_main() -> ! {
     sys_debug_writeln("neg-test: all scenarios complete");
 
     // RFC-0.33-001 D17: wait for `init`'s message on this task's own endpoint,
-    // sent when the console byte `R` is injected. In every profile that injects
-    // nothing (all but `reboot`) this task simply stays parked, as several
+    // sent when a console byte is injected (`R`, `V`, `K` or `M`, one for each scenario below). In every profile that injects
+    // nothing this task simply stays parked, as several
     // services do; nothing waits on its exit. Only `init` holds a capability
     // that can send here, and the capability check on `sys_reboot` is still
     // this task's own.

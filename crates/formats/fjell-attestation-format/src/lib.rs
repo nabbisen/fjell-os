@@ -13,7 +13,7 @@
 //! # Canonical digest
 //!
 //! The digest covers the canonical stream `AttestationRecordV2::write_canonical` writes. The signed form commits to this digest; export
-//! projections (JSON/TOML/PlainText) are unsigned and advisory.
+//! projections (JSON/TOML/PlainText) would be unsigned and advisory; only their profile tags exist, and nothing produces one.
 #![no_std]
 
 pub mod v2;
@@ -39,7 +39,7 @@ pub struct AttestationRecordId(pub [u8; 8]);
 pub enum AttestationProfile {
     /// Reserved: the version 1 binary record, removed in 0.57 (its tag is not reused).
     FjellLocalV1Binary = 0x01,
-    /// JSON projection (unsigned, advisory).
+    /// JSON projection (unsigned, advisory); only the tag exists, nothing produces one.
     FjellLocalV1Json = 0x02,
     /// TOML projection (unsigned, advisory).
     FjellLocalV1Toml = 0x03,

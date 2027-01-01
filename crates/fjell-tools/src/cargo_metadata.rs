@@ -1,11 +1,11 @@
-//! Minimal JSON reader for `cargo metadata`'s output, plus the one derived
-//! fact this project needs from it — RFC-0.29-001 R1/R4.
+//! Minimal JSON reader for `cargo metadata`'s output, plus the derived
+//! facts this project needs from it — RFC-0.29-001 R1/R4.
 //!
 //! Just enough of JSON to read `cargo metadata --format-version 1`'s
 //! `packages` array (objects, arrays, strings with the escapes `cargo`
 //! actually emits, numbers, booleans, null): not a general-purpose parser,
-//! and not meant to become one — this project avoids a JSON dependency
-//! here the same way `qemu_run.rs` avoids a TOML one for profiles.
+//! and not meant to become one — it uses no JSON dependency, though this
+//! crate has `serde_json` (RFC-0.56-001 D2) and reads its own files with it.
 
 use std::collections::BTreeMap;
 use std::process::Command;
@@ -286,8 +286,8 @@ pub fn bare_metal_crate_names() -> Result<Vec<String>, String> {
 
 /// The single `cargo test` invocation for every crate's **lib** tests
 /// (RFC-0.33-004 D1, E-049) — shared by `test_all`'s tier 1, by
-/// `cargo xtask host-lib-tests` (CI's `ci-test-lib` job) and by the release
-/// checklist's Gate 1 step, so the three cannot name different sets.
+/// `cargo xtask host-lib-tests` (CI's `ci-test-lib` job), by `release-rehearsal`'s
+/// Gate 1 and by the trust report, so they cannot name different sets.
 ///
 /// **The set is the workspace's**, not a list: a crate that gains a lib target is
 /// tested the day it is added, with no CI edit. (The hand-written `-p` lists this

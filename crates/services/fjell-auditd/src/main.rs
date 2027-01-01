@@ -25,12 +25,12 @@
 //! - a **record**, `{"seq":N,"kind":"label",...}`, is an audited event;
 //! - a **gap notice**, `{"gap":{"dropped":N,"after_seq":S}}`, is not an event: it
 //!   says the kernel's ring was full and dropped `N` records, which would have
-//!   followed the record numbered `S`. It has no `seq` and no `kind`, so a reader
+//!   followed the record numbered `S` (a loss with no record left to place it after has no `after_seq`). It has no `seq` and no `kind`, so a reader
 //!   cannot take it for an event, and a parser that expects a record fails on it
 //!   rather than miscounting it.
 //!
 //! # Capability layout
-//! - Slot 0: IPC endpoint (held by every service; **not used** by this one)
+//! - Slot 0: none (no endpoint is installed for this service, and it receives on none)
 //! - Slot 1: `CapKind::AuditDrain` — required to call `sys_audit_drain` and
 //!   `sys_audit_wait`
 

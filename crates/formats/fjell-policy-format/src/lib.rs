@@ -1,8 +1,8 @@
-//! Policy statement and bundle wire formats (RFC v0.8-006).
+//! Policy statement and bundle wire formats (policy RFC: v0.8-005; there is no v0.8-006).
 //!
-//! `PolicyBundle` is a signed set of `PolicyStatement`s that governs which
-//! capabilities may be installed and which fleet actions are permitted.
-//! It is verified by cap-broker on startup and reloaded on policy update.
+//! `PolicyBundle` is a set of `PolicyStatement`s meant to govern which capabilities
+//! may be installed and which fleet actions are permitted. Nothing uses this crate:
+//! cap-broker does not load it; a bundle has digest and signature fields, and nothing computes or checks them.
 #![no_std]
 
 use fjell_measure_format::Digest32;

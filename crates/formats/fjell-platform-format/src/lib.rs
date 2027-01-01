@@ -2,8 +2,8 @@
 //!
 //! RFC v0.5-001: externalises the hardware description that was previously
 //! hard-coded in `devmgr`.  Both profiles are content-addressable; their
-//! SHA-256 digests are bound into the measurement chain and the v0.3
-//! attestation record.
+//! SHA-256 digests are meant for the measurement chain (no appender exists) and
+//! `AttestationRecordV2` has no field for them.
 #![no_std]
 
 pub mod board;

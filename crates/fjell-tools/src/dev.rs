@@ -7,7 +7,7 @@
 use fjell_cap_manifest::{lint_manifest, parse_manifest};
 use std::process::ExitCode;
 
-/// The SDK API revision this tool was built against (RFC v0.9-001).
+/// The SDK API revision `dev lint` checks a manifest against (RFC v0.9-001): a second, hand-kept copy of `fjell_sdk::SDK_API_REV` (this crate does not depend on `fjell-sdk`, and no test compares the two).
 const HOST_SDK_API_REV: u32 = 1;
 
 /// Entry point for `cargo xtask dev <sub>`.
@@ -57,7 +57,7 @@ fn cmd_dev_lint(args: &[String]) -> ExitCode {
     }
 }
 
-/// What `dev lint` does to a manifest's text: parse it, lint it against the SDK API revision this tree builds. Returns the service
+/// What `dev lint` does to a manifest's text: parse it, lint it against `HOST_SDK_API_REV`. Returns the service
 /// name and revision, or the line `dev lint` prints on failure. **One function, so the host test that lints `examples/cap-manifest.toml`
 /// runs the command's own judgement and not a copy of it.**
 fn lint_text(content: &str) -> Result<(String, u32), String> {

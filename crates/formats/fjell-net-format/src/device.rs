@@ -1,7 +1,7 @@
 //! Network device descriptor — the capability-visible description of a
 //! virtio-mmio network interface (RFC v0.4-001 §6.3).
 
-/// Maximum transmission unit limit (driver-enforced).
+/// Maximum frame length, 14-byte Ethernet header + 1500 (no driver enforces it; the descriptor's `mtu` is 1500 by default).
 pub const NET_MAX_MTU: u16 = 1514;
 /// Minimum usable MTU (at least an Ethernet II header).
 pub const NET_MIN_MTU: u16 = 64;

@@ -95,8 +95,8 @@ impl AddressSpace {
 
     /// Map a single page into this address space.
     ///
-    /// Also registers a `VmRegion` covering the page (coalescing is not
-    /// performed — each `map_page` call adds one region entry).
+    /// Also registers a `VmRegion` covering the page, one entry per call (no coalescing), up to
+    /// `MAX_VM_REGIONS`; past that the page is mapped and not registered, and nothing says so.
     pub fn map_page(
         &mut self,
         va: VirtAddr,
@@ -165,7 +165,7 @@ impl AddressSpace {
         unsafe { page_table::translate(self.root.pa(), va) }
     }
 
-    /// Copy the kernel-half entries (VPN[2] >= 256) from `kernel_root`.
+    /// Copy the kernel entry (root entry 2, VA 0x8000_0000..0xBFFF_FFFF; not VPN[2] >= 256) from `kernel_root`.
     ///
     /// Invariant MM-VM-002: all address spaces share the same kernel half.
     pub fn clone_kernel_half(&mut self, kernel_root: PhysFrame) {

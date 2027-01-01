@@ -22,13 +22,13 @@ use fjell_abi::task::TaskId;
 // (without also fixing `sys_task_start`'s own separate hardcoded literal)
 // hung the M6 boot sequence, and why the two sites had to be fixed together.
 
-/// Spawn a new task from `image_id`.
-///
-/// Allocates frames for text + stack, maps them in a new address space,
-/// creates a TCB and inserts it into the task table.
-///
-/// Returns `(TaskId, task_handle_raw)`.  The task is in `Created` state
-/// and must be started with `sys_task_start`.
+// What `spawn_with_lease` (below) does for `image_id`; `spawn` adds the boot lease.
+//
+// Allocates frames for text + stack, maps them in a new address space,
+// creates a TCB and inserts it into the task table.
+//
+// Returns the new `TaskId`.  The task is in `Created` state
+// and must be started with `sys_task_start`.
 
 /// RFC-0.34-002 D11: `map_page`'s only two failure paths are "no frame for an
 /// intermediate page-table level" and "the page is already mapped" (see
@@ -182,8 +182,8 @@ fn spawn_with_lease(
     }
 
     // Map all 8 virtio-mmio slots (0x10001000..0x10008000) with R|W (no U).
-    // Supervisor-mode trap handlers (sys_platform_info_get, sys_mmio_map) can
-    // then scan/access them.  User-mode drivers call sys_mmio_map to get U+R+W.
+    // Supervisor-mode trap handlers (sys_mmio_map) can then access them.
+    // User-mode drivers call sys_mmio_map to get U+R+W.
     for i in 0..8usize {
         let mmio_pa = 0x1000_1000 + i * 0x1000;
         if let Ok(f) = PhysFrame::from_pa(mmio_pa) {
@@ -317,8 +317,8 @@ fn spawn_with_lease(
             //   4  = recoveryd (M8)
             //   9  = uart-rx (RFC-0.25-001 — driver-uart posts received bytes here)
             //   10 = service-manager's readiness endpoint (RFC-0.28-001) —
-            //        previously fell to the shared default (0), which is
-            //        also auditd's and bootctl's own default and raced
+            //        previously fell to the shared default (0), which
+            //        was also auditd's and bootctl's own default and raced
             //        against both; see rfcs/answers/
             //        RFC-0.28-001-readiness-topology-answer.md §3.
             let ep_obj: Option<u32> = match image_id {
@@ -515,8 +515,8 @@ fn spawn_with_lease(
             // STORAGED is here as a transitional exception: it still maps
             // virtio-mmio (region 3) directly to drive virtio-blk.  Full
             // decoupling (storaged → driver-virtio-blk via IPC) is the
-            // RFC-v0.7.4-003 follow-on, targeted for v0.8.x once driver-virtio-blk
-            // exposes a stable service-api endpoint.
+            // RFC-v0.7.4-003 follow-on, not done (it was targeted for v0.8.x):
+            // driver-virtio-blk is still a stub that maps nothing, so storaged keeps the mapping.
             let mmio_regions_for_service: Option<&[usize]> = match image_id {
                 fjell_abi::service::ImageId::STORAGED => {
                     // storaged maps region 3 (virtio-mmio) for virtio-blk I/O.
@@ -596,7 +596,7 @@ fn spawn_with_lease(
                     },
                 );
             }
-            // Slot 1: AuditDrain cap — granted to auditd only (RFC 020).
+            // Slot 1: AuditDrain cap — granted to auditd and neg-test (RFC 020).
             // Fixed in v0.2.9: was RECV (wrong right), now AUDIT_DRAIN per sys_audit_drain check.
             if image_id == fjell_abi::service::ImageId::AUDITD
                 || image_id == fjell_abi::service::ImageId::NEG_TEST
@@ -632,7 +632,7 @@ fn spawn_with_lease(
                     },
                 );
             }
-            // Slot 1: Reboot cap — granted to bootctl only (RFC-0.33-001 D8).
+            // Slot 1: Reboot cap — granted to bootctl (and slot 16 of neg-test, below) (RFC-0.33-001 D8).
             // Before this, no `CapKind::Reboot` capability was granted
             // anywhere: `bootctl`'s rollback arm called `sys_reboot` and was
             // refused every time by an empty slot, not by a real decision.
@@ -1191,7 +1191,7 @@ fn spawn_with_lease(
                     },
                 );
             }
-            // Slots 1-2 for SEMANTIC_STREAM (RFC-0.34-001 D8): the SEND
+            // Slots 1-3 for SEMANTIC_STREAM (RFC-0.34-001 D8): the SEND
             // capabilities it wakes presentations through — and nothing else
             // toward them. The stream never calls a presentation and never
             // sends one data; it answers their `NEXT` by reply, which needs no
@@ -1584,7 +1584,7 @@ fn spawn_with_lease(
         let (_, _, ct, _) = unsafe { crate::get_kernel_state() };
         // SAFETY: category=kernel-global-mutable as above.
         let lt = unsafe { crate::get_lease_table() };
-        // RFC-0.49-001 R2: **a grant that was refused fails the spawn.** The 55 grant sites used to discard `install_raw`'s
+        // RFC-0.49-001 R2: **a grant that was refused fails the spawn.** The grant sites used to discard `install_raw`'s
         // `Err`; on a reused CSpace that refusal is the whole story (the slot still holds the previous occupant's
         // capability), so it is checked here, once, after the last grant, and the half-built task is rolled back.
         if let Some(cs) = ct.cspace_mut(ins_id.index as usize) {

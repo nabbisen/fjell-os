@@ -1,16 +1,16 @@
 //! Monotonic bump allocator used only during kernel initialisation.
 #![allow(dead_code)]
 //!
-//! Provides memory for the frame-allocator bitmap, initial page tables,
-//! task table, scheduler queues, and audit ring — all of which have known
-//! sizes before the frame allocator becomes active.
+//! Meant to provide memory before the frame allocator is active. Today `kmain`
+//! builds one and allocates nothing from it: the frame bitmap, task table,
+//! scheduler and audit ring are statics, and the page tables come from the frame allocator.
 #![allow(dead_code)]
 //!
 //! # Invariants
 //! - `free` is not provided; allocations are permanent.
 //! - The allocator must not be used after `FrameAllocator` is initialised.
-//! - All regions allocated here are marked `FrameOwner::ReservedBoot` in the
-//!   frame allocator.
+//! - Regions allocated here were to be marked `FrameOwner::ReservedBoot` in the
+//!   frame allocator (nothing is allocated here today).
 #![allow(dead_code)]
 
 use super::error::MmError;

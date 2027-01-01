@@ -1,7 +1,7 @@
-//! secure-transportd -- the channel service for `upgraded` (RFC v0.4-003). **No channel opens: the handshake is not implemented and answers
-//! `HandshakeFailed` to every request** ("fails closed").
+//! secure-transportd -- the channel service for `upgraded` (RFC v0.4-003). **No channel opens: the handshake is not implemented and always
+//! fails (`HandshakeFailed`, answered `Faulted`)** ("fails closed").
 //!
-//! It receives `SXT_OPEN_CHANNEL` / `SXT_CLOSE` from `upgraded` -- its one served peer (RFC v0.4-003 §5.2) -- makes a channel-table entry for an open, asks
+//! It receives `SXT_OPEN_CHANNEL` / `SXT_CLOSE` / `SXT_UPDATE_METADATA_FETCH` from `upgraded` -- its one served peer (RFC v0.4-003 §5.2) -- makes a channel-table entry for an open, asks
 //! `perform_tls_handshake`, and on its failure closes the entry again and answers `Faulted`. There is no TLS in it: the crate does not depend on
 //! `fjell-sxt-crypto`, and the certificate check against a pinned anchor (RFC-v0.7.3-001) is not written. (E-197: this header said the handshake with
 //! `fjell-sxt-crypto` was wired. A simulated handshake behind a `simulated-transport` feature was removed with it: the feature named a crate that is not a
@@ -19,8 +19,8 @@
 // ever received on — a round-robin this file's own comment claimed, over
 // three client endpoints, when only one was ever served. Retracted: this
 // service declares only the one endpoint it uses. Real certificate
-// verification (`fjell-sxt-crypto`'s own doc comment) remains a separate,
-// already-documented stub.
+// verification is not written: this service does not use `fjell-sxt-crypto`
+// (see the head of this file).
 
 #![no_std]
 #![no_main]
@@ -41,8 +41,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
 // ── CSpace layout ─────────────────────────────────────────────────────────────
 //
-//   slot 0 — Session cap (from netd, via cap-broker)
-//   slot 1 — Endpoint to service-manager (ready signal)
+//   slot 0 — `CAP_SESSION`: a Session cap that netd would pass via cap-broker; none is delivered, and it is not used
+//   slot 1 — none (readiness goes out on `SERVICE_READY_SEND_SLOT`, below)
 //   slot 2 — Endpoint for upgraded requests
 //
 // RFC-0.35-002 (closes E-069): slots 3 and 4 — endpoints for `diagnosticsd`
@@ -54,8 +54,8 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 // failed and the error was discarded (see E-075). Readiness now goes out
 // via `fjell_service_api::ready::SERVICE_READY_SEND_SLOT`, the slot every
 // correctly-wired service uses, which needs no local constant.
-// RFC-0.37-002 (closes E-082): declared per the module doc's "Receives a
-// `Session` cap from `netd` via cap-broker", never read by name elsewhere —
+// RFC-0.37-002 (closes E-082): declared for the `Session` cap that `netd`
+// would pass via cap-broker, never read by name elsewhere —
 // the cap-broker wiring that would consume it is not yet live. Re-derived,
 // not inherited from the crate-level blanket this line removed.
 #[allow(dead_code)]
@@ -176,7 +176,7 @@ pub extern "C" fn service_main() -> ! {
                 let channel_id = w0 as u32;
                 if let Some(ch) = channels.find_mut(channel_id) {
                     if ch.state == ChannelState::Established {
-                        // Stub: in alpha.2 this sends an HTTP/1.1 GET over the TLS record.
+                        // Stub: it fetches nothing and answers with the channel id; no channel is ever Established, so it is not reached.
                         answer(SxtTag::UpdateMetadataReply as u16, channel_id as usize);
                     } else {
                         answer(SxtTag::Faulted as u16, 0);

@@ -1,6 +1,6 @@
 //! Host unit tests for the virtio-net driver core (RFC v0.4-001 §11.1).
 
-#[allow(unused_imports)] // v0.7: DRIVER_ACCEPTED_FEATURES used in feature negotiation tests
+#[allow(unused_imports)] // `DRIVER_ACCEPTED_FEATURES`: no test uses it
 use crate::features::{
     DRIVER_ACCEPTED_FEATURES, VIRTIO_F_EVENT_IDX, VIRTIO_NET_F_MAC, VIRTIO_NET_F_MRG_RXBUF,
     VIRTIO_NET_F_STATUS, VirtioFeatureFlags, negotiate_features,
@@ -8,7 +8,7 @@ use crate::features::{
 use crate::ring::{RING_SIZE, Ring, RingError, RingIndex, RingIndexCounter};
 use crate::state::{DriverState, DriverStateBlock, DriverStateError};
 #[allow(unused_imports)]
-// v0.7: ring count and payload size used in descriptor allocation tests
+// imported but no test uses them
 use fjell_net_format::{NET_DESCRIPTOR_PAYLOAD, NET_RING_DESCRIPTORS};
 
 // ── Feature negotiation ───────────────────────────────────────────────────────

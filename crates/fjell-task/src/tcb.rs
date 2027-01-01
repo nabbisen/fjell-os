@@ -307,8 +307,8 @@ impl TaskTable {
         Some(task)
     }
 
-    /// Iterate over every occupied slot (RFC-v0.23-002: milestone markers
-    /// scan by `image_id` rather than trusting a fixed table index).
+    /// Iterate over every occupied slot, in slot order (the milestone queries that scanned
+    /// by `image_id` are gone, RFC-0.57-002 Amendment 8).
     pub fn iter(&self) -> impl Iterator<Item = &Task> {
         self.slots.iter().filter_map(|s| s.task.as_ref())
     }

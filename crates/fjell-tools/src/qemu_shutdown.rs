@@ -65,8 +65,8 @@ pub struct QmpResult {
 }
 
 /// `"key": "value"` in a JSON line, without a JSON dependency — QMP lines are
-/// flat enough for this, and the xtask crate keeps its dependencies minimal
-/// (see `qemu_run`'s module note on the hand-rolled TOML reader).
+/// flat enough for this (the crate has `serde_json` for its own JSON files,
+/// and this reader does not use it).
 fn json_str_field(line: &str, key: &str) -> Option<String> {
     let pat = format!("\"{key}\"");
     let after = &line[line.find(&pat)? + pat.len()..];

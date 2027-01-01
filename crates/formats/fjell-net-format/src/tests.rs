@@ -8,7 +8,7 @@ use crate::device::{
 use crate::proto::{
     NET_DESCRIPTOR_PAYLOAD, NET_RING_DESCRIPTORS, NET_RING_SIZE_BYTES, NetDriverPacket, NetIpcTag,
 };
-#[allow(unused_imports)] // v0.7: ChannelId used in session lifecycle tests
+#[allow(unused_imports)] // `ChannelId`: no session lifecycle test uses it
 use crate::session::{
     ChannelId, ChannelKind, MAX_CHANNELS, MAX_SESSIONS, NetSession, SessionError, SessionId,
     SessionState,

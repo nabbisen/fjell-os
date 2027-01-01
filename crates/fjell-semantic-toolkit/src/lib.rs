@@ -5,15 +5,15 @@
 //! 1. **Typed emitter** — compile-time-checked emit API that wraps the
 //!    catalog v1 encode path. Each catalog entry becomes a structured
 //!    `emit_*` function; using the wrong fields is a type error.
-//!    (Code-generated variants land in v0.9.1; this crate ships the
-//!    infrastructure and one representative hand-written entry.)
+//!    (Nothing is generated: the emitters for every catalog entry are
+//!    written by hand, in [`emitters`]; this file holds one earlier copy of one.)
 //!
 //! 2. **Fixture generator** — produces a representative valid encoded
 //!    sample for every catalog entry, usable as test fixtures and fuzz
 //!    seed corpora.
 //!
-//! 3. **Doc renderer** — walks the catalog and generates Markdown for
-//!    `docs/src/semantic/catalog.md` with schema tables and owner info.
+//! 3. **Doc renderer** — walks the catalog and renders Markdown with schema tables
+//!    and owner info. The published page, `docs/src/api/semantic-catalog.md`, is written by hand, not from this.
 
 // Host-only: uses std.
 
@@ -124,7 +124,7 @@ pub fn verify_all_fixtures_round_trip() -> Vec<(u16, String)> {
 
 // ── Doc renderer ──────────────────────────────────────────────────────────────
 
-/// Render the v1 catalog to Markdown for `docs/src/semantic/catalog.md`.
+/// Render the v1 catalog to Markdown (a string; it is not written to the published page, which is kept by hand).
 ///
 /// The output is a self-contained Markdown document covering:
 /// - all catalog entries grouped by domain,
@@ -174,8 +174,8 @@ pub fn render_catalog_markdown() -> String {
 /// Typed arguments for `UPDATE.STAGING_ADVANCED` (tag `0x0101`).
 ///
 /// Fields match `SCHEMA_UPDATE_STAGING_ADVANCED` exactly. This is the
-/// first hand-written typed entry; code-generated structs for every
-/// catalog entry land in v0.9.1.
+/// first hand-written typed entry, and a second copy of the one in
+/// [`emitters`], which has one for every catalog entry.
 pub struct UpdateStagingAdvancedArgs {
     /// Upgrade candidate identifier.
     pub candidate_id: u32,

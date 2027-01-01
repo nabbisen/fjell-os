@@ -78,8 +78,8 @@ const LEN_PREFIX: usize = 2;
 /// delivered into an empty queue — and, typically, dozens of ordinary ones (a
 /// test, `the_bound_holds_the_widest_envelope`, checks that against
 /// `MAX_WIRE_BYTES` rather than trusting this comment). It does **not** hold
-/// two widest envelopes at once; a burst of those is what gets dropped. Two
-/// rings cost 16 KiB of the stream's 64 KiB stack, since a service image
+/// two widest envelopes at once; a burst of those is what gets dropped. The
+/// rings, one per presentation (four today: 32 KiB) sit on the stream's 128 KiB stack, since a service image
 /// cannot write to a static.
 pub const RING_BYTES: usize = 8192;
 

@@ -26,7 +26,7 @@ pub const VIRTIO_NET_F_MAC: u64 = 1 << 5;
 pub const VIRTIO_NET_F_STATUS: u64 = 1 << 16;
 /// Merge RX buffers (not supported in v0.4; always masked out).
 pub const VIRTIO_NET_F_MRG_RXBUF: u64 = 1 << 15;
-/// Checksum offload (not supported in v0.4; always masked out).
+/// Indirect descriptors, bit 28 (not supported in v0.4; always masked out).
 pub const VIRTIO_F_RING_INDIRECT: u64 = 1 << 28;
 /// Event suppression (not used; masked out for simplicity).
 pub const VIRTIO_F_EVENT_IDX: u64 = 1 << 29;
@@ -39,8 +39,8 @@ pub const DRIVER_ACCEPTED_FEATURES: u64 = VIRTIO_NET_F_MAC | VIRTIO_NET_F_STATUS
 ///
 /// Returns `(negotiated, legacy_mode)`.
 /// `legacy_mode` is `true` when the device does not offer
-/// `VIRTIO_F_VERSION_1` (bit 32), meaning the driver must use the
-/// legacy register layout.
+/// `VIRTIO_F_VERSION_1` (bit 32), meaning a legacy register layout would be
+/// needed; `mmio.rs` defines only the version 2 layout, so none exists here.
 pub fn negotiate_features(device_offered: VirtioFeatureFlags) -> (VirtioFeatureFlags, bool) {
     const VIRTIO_F_VERSION_1: u64 = 1 << 32;
     let legacy = !device_offered.contains(VIRTIO_F_VERSION_1);
@@ -61,7 +61,7 @@ pub enum FeatureError {
 /// Negotiate features, returning `Err(FeatureError::MissingRequired)` when
 /// the device doesn't offer the mandatory MAC and STATUS bits.
 ///
-/// RFC-v0.7.3-001: Replace simulated offered set with real negotiation.
+/// RFC-v0.7.3-001 asked for real negotiation; nothing calls this (the image negotiates no features).
 pub fn negotiate_features_checked(
     device_offered: VirtioFeatureFlags,
 ) -> Result<(VirtioFeatureFlags, bool), FeatureError> {

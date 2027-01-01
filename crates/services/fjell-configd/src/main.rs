@@ -1,8 +1,8 @@
-//! Config daemon for M4.
+//! Config daemon.
 //!
-//! Validates the embedded bootstrap manifest and serves config requests
-//! over its IPC endpoint.  In M4 the "manifest" is a compile-time constant
-//! (no filesystem); TOML parsing is deferred to M5.
+//! Validates the embedded bootstrap manifest at startup and serves config requests
+//! over its IPC endpoint.  The "manifest" is a constant in this file (no
+//! filesystem, no TOML is parsed); nothing reads its `restart` policy.
 
 #![no_std]
 #![no_main]
@@ -12,10 +12,10 @@ use fjell_service_api::receive::{Listener, Message};
 use fjell_service_api::tags;
 use fjell_syscall::{sys_exit, sys_ipc_reply, sys_ipc_reply4};
 
-/// Embedded bootstrap service manifest (validated at compile time).
+/// Embedded bootstrap service manifest (validated at startup by `validate_manifest`).
 ///
-/// Real TOML parsing is added in M5 once a filesystem exists.
-/// For M4 this is a statically validated Rust constant.
+/// No TOML is parsed and there is no filesystem to read one from:
+/// this is a Rust constant.
 struct ServiceManifest {
     name: &'static str,
     #[allow(dead_code)]
@@ -71,7 +71,7 @@ pub extern "C" fn service_main() -> ! {
     // Validate manifest on startup
     let valid = validate_manifest();
 
-    // Announce ready (CONFIG_VALIDATED or CONFIG_INVALID)
+    // Report the verdict (CONFIG_VALIDATED or CONFIG_INVALID) as a reply; no caller waits for it, and it is not the readiness signal
     if valid {
         let _ = sys_ipc_reply(tags::CONFIG_VALIDATED);
     } else {

@@ -161,7 +161,7 @@ fn local_link_targets(src: &str) -> Vec<String> {
 }
 
 /// A link into this repository's own tree written as a full URL — the shape
-/// `docs/src/release/v1-non-goals.md` uses, which a relative-path check
+/// `docs/src/releasing/v1-non-goals.md` uses, which a relative-path check
 /// cannot see. Returns the repository path it points at.
 fn repo_url_path(target: &str) -> Option<String> {
     let rest = target.strip_prefix("https://github.com/")?;
@@ -413,7 +413,7 @@ pub fn no_stub_pages() -> ExitCode {
 /// Both spellings of "outside" count: a relative path that climbs out of
 /// `docs/src`, and a full `https://github.com/owner/repo/blob/ref/path` URL
 /// into this repository's own tree. The second is not a theoretical case —
-/// it is how `docs/src/release/v1-non-goals.md` points at its real document,
+/// it is how `docs/src/releasing/v1-non-goals.md` points at its real document,
 /// and a relative-path-only rule reports that page as clean.
 pub fn run_stub_check(pages: &[(&Path, &str)]) -> ExitCode {
     let src = Path::new(BOOK_SRC);

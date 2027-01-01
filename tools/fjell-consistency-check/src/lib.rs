@@ -18,8 +18,8 @@
 /// reading this, so a change moves both or a test fails (RFC-0.33-004 D11).
 pub const UNDERIVED_TEST_PACKAGE: &str = "fjell-proptest";
 
-pub mod authority_funnel;
-pub mod bootstrap_leases; // RFC-0.48-001: every boot grant is bound to a lease, or classified with a reason // RFC-0.47-001: no authority check outside the funnel, and no false SAFETY claim about it
+pub mod authority_funnel; // RFC-0.47-001: no authority check outside the funnel, and no false SAFETY claim about it
+pub mod bootstrap_leases; // RFC-0.48-001: every boot grant is bound to a lease, or classified with a reason
 pub mod capability_use; // RFC-0.57-012 D3 (E-203): each right of each grant has a call that needs it, through that slot
 pub mod changelog; // RFC-0.57-004: the one reader of the changelog's sections, the window, and the retirement of a section
 pub mod ci_census; // 0.51 small item A: every ci.yml job is classified in the cycle document's census
@@ -60,7 +60,7 @@ pub mod xtask_help; // E-147: `cargo xtask --help` named 19 of 39 subcommands, o
 /// the same duplicate-list defect the dispatcher in this crate's `main.rs`
 /// had until RFC-0.30-002's review, one crate over. Gate 12 now renders
 /// this constant, and `main.rs` asserts its own `ALL_SUBCHECKS` agrees
-/// with it, so a twelfth subcheck cannot be added to one and not the
+/// with it, so a subcheck cannot be added to one and not the
 /// other.
 pub const SUBCHECK_NAMES: &[&str] = &[
     "syscall-surface",

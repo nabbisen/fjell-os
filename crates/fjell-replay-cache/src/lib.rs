@@ -1,6 +1,6 @@
 //! # `fjell-replay-cache`
 //!
-//! Implements RFC-v0.11-005: replay-attack defence for attestation records.
+//! RFC-v0.11-005's replay-attack defence for attestation records, as a library **no service uses**: what follows is the design, and the tables do less than it says (`docs/src/requirements/designs-not-built.md`).
 //!
 //! Two complementary mechanisms:
 //!
@@ -90,8 +90,8 @@ impl NonceTable {
         }
     }
 
-    /// Issue a new nonce challenge. Returns `None` if the table is full
-    /// (caller should evict expired entries first).
+    /// Issue a new nonce challenge. Returns `false` if no slot was free. A full table first evicts
+    /// one entry, a live (unexpired, unconsumed) challenge if none has expired.
     pub fn issue(&mut self, nonce: Nonce, now: Tick, window_ns: u64) -> bool {
         // Evict one expired/consumed entry if full
         if self.len >= NONCE_TABLE_CAP {

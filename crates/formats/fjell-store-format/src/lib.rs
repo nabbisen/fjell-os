@@ -10,14 +10,14 @@
 //!    given a reason to, and the capability model is meant to mean that the thing holding the device is not the thing deciding what the
 //!    bytes *say*. The validator therefore lives where the format lives, and `storaged` stays ignorant of it.
 //! 2. **Reading is not a new authority.** Whoever calls `storaged` already holds the one endpoint capability that lets it read a sector
-//!    (today that is `init`); validating the sectors it received is computation over bytes it already has. No grant is added.
+//!    (today `init`; `bootctl` holds one too, confined to the two boot-control sectors); validating the sectors it received is computation over bytes it already has. No grant is added.
 //! 3. **A recovery that cannot write cannot destroy.** The unrecoverable worst case -- discarding bytes that could not be parsed -- is
 //!    not *forbidden* here, it is *unexpressible*: the API returns where the usable prefix ends and where the rest begins, and the
 //!    only variant of [`recovery::Verdict`] that permits formatting is `NothingToKeep`: **no mirror valid or declaring another version
 //!    or layout, no read failed, and every byte of the log's first sector zero**. A damaged store with anything in that sector is
 //!    `Unrecoverable`, as is one written for another version or layout, and the caller is told so.
 //!
-//! The service that *drives* it (today the only client of `storaged` is `init`) is a later choice; this crate is the same either way.
+//! The service that *drives* it (today `init` and, for the boot-control sectors only, `bootctl` are its clients) is a later choice; this crate is the same either way.
 #![no_std]
 #[cfg(test)]
 extern crate std;

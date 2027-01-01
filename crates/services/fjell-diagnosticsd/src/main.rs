@@ -1,8 +1,8 @@
 //! diagnosticsd — Diagnostic bundle builder and remote push service.
 //!
-//! v0.4.0: assembles a `DiagnosticBundle` via `fjell-diag-format` and
-//! pushes it to a `secure-transportd` Diagnostics channel on operator
-//! request (RFC v0.4-005).  Push is operator-initiated only.
+//! Assembles a `DiagnosticBundle` via `fjell-diag-format` and, on `PUSH`, asks
+//! `secure-transportd` to open a channel and push it (RFC v0.4-005). No bytes of the
+//! bundle are sent and no channel opens (`secure-transportd`'s handshake always fails).
 //!
 //! RFC-0.35-002 (closes E-068): this used to also query `auditd` for
 //! recent audit records. `fjell-auditd` never implemented that protocol,
@@ -15,7 +15,7 @@
 //!
 //! RFC-0.37-001 (closes E-078, E-083): `CAP_TOOLS_EP` (slot 1) is installed
 //! now — `fleetd` is this service's first real caller, over a console-byte
-//! trigger (RFC-v0.8-005's conversation, made real within one node rather
+//! trigger (RFC-v0.8-004's conversation, made real within one node rather
 //! than over the network). The tag mismatch E-083 found
 //! (the head query addressing numbers `measuredd` never answered,
 //! two of which the shared API had already assigned to `recoveryd`) is
@@ -130,9 +130,9 @@ fn call_sxt(tag: u16) -> Option<(u16, usize)> {
 ///
 /// RFC-0.39-002: the head and the counts come from **two** calls, and an append
 /// between them would pair a head with the wrong counts. So the statistics are
-/// read before and after the head and must be identical; if they are not, the
-/// chain moved while it was being read and the query tries again, a few times,
-/// then reports `None` rather than a snapshot that never existed.
+/// read before and after the head and must be identical, else the read is tried
+/// again and then gives `None`: that is `measuredd::read_chain`'s (RFC-0.40-001),
+/// and this turns its answer into a `MeasurementReport`, or `None`.
 fn query_measurement() -> Option<MeasurementReport> {
     // RFC-0.40-001: the consistent head-plus-counts read moved to
     // `fjell_service_api::measuredd::read_chain`, shared with `attestd`.

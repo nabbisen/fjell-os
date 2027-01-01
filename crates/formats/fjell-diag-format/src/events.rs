@@ -1,4 +1,4 @@
-//! Allow-listed audit event kind tags (RFC v0.4-005 §6.1).
+//! Allow-listed audit event kind tags (RFC v0.4-005 §6.1): a numbering of its own, not `AuditKind`'s; only `fjell-schema` samples use it.
 
 /// Kernel boot banner emitted by the kernel on first tick.
 pub const AUDIT_KERNEL_BOOT_BANNER: u16 = 0x0010;

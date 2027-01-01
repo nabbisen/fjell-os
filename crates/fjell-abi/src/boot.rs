@@ -92,7 +92,7 @@ impl BootInfo {
     /// The value of a `u16` field the kernel does not provide.
     pub const ABSENT: u16 = 0xFFFF;
 
-    /// Bootstrap capability CSpace indices used by `fjell-init`.
+    /// Indices of an early bootstrap layout. Nothing reads them; `fjell-init` uses its own slot numbers.
     pub const SLOT_TASK_CREATE: u16 = 0;
     pub const SLOT_CAP_DERIVE: u16 = 1;
     pub const SLOT_AUDIT_DRAIN: u16 = 2;

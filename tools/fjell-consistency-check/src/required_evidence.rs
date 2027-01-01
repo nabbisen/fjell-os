@@ -33,8 +33,8 @@
 //!   record the item's evidence is (a heading, a header line, a table), or *why there is none* (item 7 is "if and only if"; "none -- no gate was
 //!   red" is an anchor, a bare `n/a` is not).
 //! * **The floor is written, not derived** (D3), and injected into [`evaluate`] so a test states what a constructed record contains. A floor
-//!   derived as "the first record to carry every anchor" is undefined until one does, and so is satisfied by none ever doing -- nothing
-//!   satisfies this requirement yet, which is exactly why deriving it would make it unsatisfiable. Records below it are not asked and not back-filled.
+//!   derived as "the first record to carry every anchor" is undefined until one does, and so is satisfied by none ever doing -- when the
+//!   floor was written nothing satisfied this requirement, which is exactly why deriving it would have made it unsatisfiable. Records below it are not asked and not back-filled.
 //! * **An omission is an exemption with a reason, and it goes stale** (D4): hand-written, one reason each, **naming the items** it covers (a
 //!   record exempt "as a whole" would also hide an item added to section 4 later), and red once it is no longer true -- the record now anchors
 //!   them, or is below the floor, or does not exist, or the exemption names an item the handoff does not have.
@@ -587,7 +587,7 @@ mod tests {
             ),
             (
                 "another numbering style",
-                // the LAST item, so the numbers read stay 1..=2 and only the `)` check can refuse it
+                // the LAST item, so the numbers read stay 1..=2; a `3) ` line at the margin is refused by the margin rule like any line that is not `N. `
                 handoff(3).replace("\n3. The", "\n3) The"),
             ),
             (

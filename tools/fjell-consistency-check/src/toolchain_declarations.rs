@@ -7,7 +7,7 @@
 //! `rust-toolchain.toml` via rustup"*. That premise was wrong in a way
 //! nobody could see from the workflow file: apt's `rust-src` ships the
 //! standard library's source without `library/Cargo.lock`, so
-//! `-Z build-std` — which `crates/fjell-tools/src/qemu.rs:63,107` passes on
+//! `-Z build-std` — which `crates/fjell-tools/src/qemu.rs` passes on
 //! every kernel build — could never work under it. The seventeen blocks
 //! were installing a toolchain that structurally could not compile this
 //! product, and had been since the first QEMU job (E-041).
@@ -20,7 +20,7 @@
 //! `rust-toolchain.toml`. The apt-era scan survives as the regression guard
 //! against the blocks coming back.
 //!
-//! **What this checks:**
+//! **What this checks** (besides these five: the mdBook version `docs/MDBOOK.lock` pins against the one `ci.yml` installs, the `cargo-audit` pin, and an apt-toolchain scan of the live instruction files; see the constants below):
 //!
 //! 1. **`ci.yml` names no `rustc-<v>`/`cargo-<v>` version at all.** Any such
 //!    mention fails, naming the line. This is the guard, not a comparison:

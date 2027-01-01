@@ -569,7 +569,7 @@ fn spawn_rs_spelling_the_sources_by_hand_is_seen() {
 
 #[test]
 fn the_wire_values_of_the_classes_are_the_discriminants() {
-    // `neg-test` names the classes it asks for by `ResourceClass`, not by a number it copied: this is the number on the wire.
+    // `neg-test` names `Endpoint` and `Semantic` by `ResourceClass`, not by a number it copied (it still writes 2, 4 and 6 for three others): this is the number on the wire.
     assert_eq!(ResourceClass::Endpoint as u16, 1);
     assert_eq!(ResourceClass::Semantic as u16, 7);
     for v in 0u32..=10 {

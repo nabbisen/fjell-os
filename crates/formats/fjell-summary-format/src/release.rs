@@ -39,7 +39,7 @@ pub struct ChannelSummary {
     pub last_advance_source: AdvanceSource,
 }
 
-/// Exported per-channel upgrade counters from `upgraded`.
+/// Per-channel upgrade counters (`upgraded` holds none, so nothing fills this yet).
 #[derive(Clone, Copy, Debug)]
 pub struct ReleaseSummary {
     pub schema_version: u16,

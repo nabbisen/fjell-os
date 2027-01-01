@@ -563,7 +563,7 @@ pub const CATALOG_RANGES: &[CatalogRangeOwner] = &[
     CatalogRangeOwner::new(0x0160, 0x016F, "PLATFORM", "fjell-devmgr", None),
     CatalogRangeOwner::new(0x0170, 0x017F, "HEALTH", "fjell-measuredd", None),
     CatalogRangeOwner::new(0x0180, 0x01FF, "SUMMARY", "fjell-syncd", None),
-    // Reserved ranges — populated in future versions
+    // Reserved ranges — nothing has populated them; the version labels are the releases once planned, long past
     CatalogRangeOwner::new(0x0200, 0x02FF, "FLEET", "fjell-syncd", Some("v0.8")),
     CatalogRangeOwner::new(0x0300, 0x03FF, "SDK", "fjell-sdk", Some("v0.9")),
     CatalogRangeOwner::new(

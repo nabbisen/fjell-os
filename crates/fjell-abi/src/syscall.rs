@@ -220,7 +220,7 @@ mod rfc_0_25_001_tests {
 impl SyscallNumber {
     // PlatformRegionResolve: resolve a symbolic RegionId to (pa, size).
     // Requires DeviceInventory capability with REGION_RESOLVE right.
-    // Reserved slot; implementation in v0.8.
+    // Reserved slot; the kernel has no handler, so the wrapper answers UnknownSyscall.
     pub const PLATFORM_REGION_RESOLVE: usize = 0x60;
 }
 

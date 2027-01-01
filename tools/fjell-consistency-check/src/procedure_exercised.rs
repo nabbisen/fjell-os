@@ -7,9 +7,9 @@
 //!
 //! **What it judges, and where each figure comes from -- none is typed here (D3, E-125):**
 //!
-//! * **The population is the checklist's own step headings.** A heading of level 2 or 3, outside a fenced block, whose text begins `Step `, is a
-//!   step; its id is what follows (`1`, `3a`, `7b`, `12b` -- *not* plain integers, so a derivation assuming `^## Step \d+$` would silently drop
-//!   five of them). A step added to the checklist adds a row with no answer, and the subcheck is **red until it is answered**. A step heading whose id
+//! * **The population is the checklist's own step headings.** A heading of any level (the checklist uses 2 and 3), outside a fenced block, whose text begins `Step `, is a
+//!   step; its id is what follows (`1`, `3a`, `7b`, `12b` -- *not* all plain integers, so a derivation assuming `^## Step \d+$` would silently drop
+//!   those with a letter). A step added to the checklist adds a row with no answer, and the subcheck is **red until it is answered**. A step heading whose id
 //!   cannot be read **refuses** rather than being left out, for the same reason a parse that finds nothing refuses: a checker of an empty
 //!   population passes.
 //! * **The table is found by its header cells** (`Step | Last exercised at | Locator | Note`), not by a heading or a sentence; none or two refuses.

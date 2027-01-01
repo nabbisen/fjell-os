@@ -3,8 +3,8 @@
 //!
 //! **In `ALL_SUBCHECKS` since round 3** (it was runnable by name only until the pages had been read: registered earlier it would have put `--all` and Gate 12
 //! red for every page, correctly, and stamping them to make it green would have been the failure it exists to expose). The pages were read in rounds 1 and 2
-//! and stamped as each was; the two the architect reads whole himself (`releasing/v1-limitations.md`, `releasing/v1-readiness.md`) are stamped at his review,
-//! and until then this subcheck names those two and nothing else.
+//! and stamped as each was; the two the architect reads whole himself (`releasing/v1-limitations.md`, `releasing/v1-readiness.md`) were stamped at his review.
+//! (Until then this subcheck named those two and nothing else.)
 
 use fjell_consistency_check::page_stamps::{VERDICT_LIST, evaluate};
 use fjell_consistency_check::release_records::{is_bare_tag, version_key};

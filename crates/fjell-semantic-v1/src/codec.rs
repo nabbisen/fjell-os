@@ -17,7 +17,7 @@ use fjell_canon::{Canon, SliceSink};
 
 /// Maximum number of fields per intent (catalog v1 never exceeds this).
 pub const MAX_FIELDS: usize = 6;
-/// Maximum encoded envelope size (prefix 18 B + 6 × 32 B fields + 1 sentinel).
+/// Maximum encoded envelope size (prefix 18 B + 6 × 33 B fields (32 B value + present byte) + 1 sentinel).
 pub const MAX_ENVELOPE_BYTES: usize = 18 + MAX_FIELDS * 33 + 1;
 
 const MAGIC: &[u8; 7] = b"FJSI-V1";

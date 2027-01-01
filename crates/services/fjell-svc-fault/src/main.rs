@@ -1,7 +1,7 @@
 //! RFC 042: svc-fault test service.
 //!
-//! Yields once (simulating startup work), then deliberately causes a RISC-V
-//! page fault by reading from virtual address 0.  The kernel marks this task
+//! Yields once (simulating startup work), writes two console lines (RFC-0.34-002 D6), then
+//! deliberately causes a RISC-V page fault by reading from virtual address 0.  The kernel marks this task
 //! as `TaskState::Faulted`; neg-test detects the fault via `sys_task_status`
 //! and emits `NEG:SVC:FAULT_DETECTED:PASS`.
 #![no_std]

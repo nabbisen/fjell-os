@@ -11,7 +11,7 @@ pub enum TrustMode {
     /// Any node in the fleet roster (pinned_roster must be set and validated).
     Fleet = 2,
     /// Accept any node with a valid signature (open federation).
-    /// Requires `trust-mode-open` feature flag (RFC-v0.7.2-003).
+    /// RFC-v0.7.2-003 names a `trust-mode-open` feature for this; none exists, and `permits` returns `AllowInsecure` either way.
     Open = 3,
 }
 
@@ -38,7 +38,7 @@ pub enum Decision {
     /// The policy permits this profile.
     Allow,
     /// `TrustMode::Open` — policy permits any profile, but this is insecure.
-    /// Requires the `trust-mode-open` feature; otherwise callers MUST reject.
+    /// No `trust-mode-open` feature exists (RFC-v0.7.2-003 names one); the caller alone decides whether to accept.
     AllowInsecure,
     /// `TrustMode::Fleet` — roster validation is required before accepting.
     NeedsRosterValidation(RosterRef),
@@ -60,7 +60,7 @@ pub enum PolicyError {
 #[derive(Clone, Copy, Debug)]
 pub struct NodeIdentityPolicy {
     pub mode: TrustMode,
-    pub allowed_profiles: [u8; 4], // trust_profile_tag allowlist (0 = any)
+    pub allowed_profiles: [u8; 4], // trust_profile_tag allowlist (`allowed_count == 0` = any)
     pub allowed_count: u8,
     /// Set in Fleet mode; reserved for v0.8 otherwise.
     pub pinned_roster: Option<RosterRef>,
@@ -68,7 +68,7 @@ pub struct NodeIdentityPolicy {
 }
 
 impl NodeIdentityPolicy {
-    /// Default single-node policy (SameFamily, no roster, no profile filter).
+    /// Default single-node policy (SameFamily, no roster, only `profile_tag` allowed).
     pub fn same_family_default(profile_tag: u8) -> Self {
         Self {
             mode: TrustMode::SameFamily,
@@ -128,12 +128,12 @@ impl NodeIdentityPolicy {
 
 /// Result of a roster membership check.
 ///
-/// v0.7.x: always returns `NotValidated` because roster signature verification
-/// requires fleet identity infrastructure not yet implemented.
-/// v0.8: will actually verify the roster digest against the keyring.
+/// `check_roster_membership` always returns `NotValidated`: nothing verifies a roster
+/// (roster signature verification needs fleet identity infrastructure that does not exist).
+/// A verifier against the keyring is a design, not code.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum RosterCheckResult {
-    /// Membership confirmed (v0.8 only; not reachable in v0.7.x).
+    /// Membership confirmed (never returned: nothing verifies a roster).
     Confirmed,
     /// Roster validation not yet implemented; treat as Deny.
     NotValidated,
@@ -143,7 +143,7 @@ pub enum RosterCheckResult {
 
 /// Check whether a remote node is a member of the fleet roster.
 ///
-/// v0.7.x stub: always returns `NotValidated`.
+/// A stub: always returns `NotValidated`.
 /// Callers MUST treat `NotValidated` as a denial (fail-closed).
 pub fn check_roster_membership(_roster_ref: RosterRef, _node_profile_tag: u8) -> RosterCheckResult {
     RosterCheckResult::NotValidated
@@ -177,7 +177,7 @@ mod fleet_stub_tests {
         // Callers treating NeedsRosterValidation as a pass-through check roster:
         if let Decision::NeedsRosterValidation(roster_ref) = d {
             let result = check_roster_membership(roster_ref, 0x01);
-            // In v0.7.x: always NotValidated = deny
+            // The stub: always NotValidated = deny
             assert_eq!(result, RosterCheckResult::NotValidated);
         }
     }

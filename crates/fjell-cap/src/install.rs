@@ -46,11 +46,11 @@ use fjell_abi::error::SysError;
 /// endpoint object 0", no longer rests on the broker's policy table; `RECV` is inside
 /// [`ENDPOINT_ENVELOPE`]) and it **names an allocated endpoint**.
 ///
-/// **It is still not the whole bound.** *Which* allocated endpoint a compromised broker may confer
-/// -- any of them, with the envelope's rights -- is bounded by the policy table alone: the
-/// installer **fabricates** a capability from an integer rather than deriving one it holds. That
-/// is the 0.46 RFC-level property the architect filed at RFC-0.45-002's review (2026-11-17):
-/// require the installer to hold a capability to that object carrying at least the rights conferred.
+/// **Which object, and with what rights, is bounded by what the installer holds (RFC-0.46-002).** The installer
+/// names a capability it holds (`src_cap`); the kernel takes the object from it and confers no more than that
+/// capability's rights, inside the envelope. It no longer **fabricates** a capability from an integer, so a
+/// compromised broker can confer only an endpoint it holds,
+/// and only with rights it holds.
 pub const INSTALLABLE_KINDS: [CapKind; 1] = [CapKind::Endpoint];
 
 /// The rights an `Endpoint` install may confer: exactly the union the broker's policy

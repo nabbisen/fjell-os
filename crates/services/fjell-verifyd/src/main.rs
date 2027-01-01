@@ -40,12 +40,12 @@ const EP_SLOT: u32 = 0;
 fn send_ready() {
     // RFC-0.28-001: sends to the dedicated, unconditionally-installed
     // readiness slot (service-manager's own object), not `EP_SLOT` — slot
-    // 0 is this service's own identity endpoint (the receive loop below), which
-    // happens to default to the same "shared" object 0 that auditd and
-    // bootctl also default to for their own, unrelated protocols. That
-    // collision is unrelated to readiness and is not addressed here (out
-    // of this RFC's scope); readiness itself no longer goes anywhere near
-    // it.
+    // 0 is this service's own identity endpoint (the receive loop below), a
+    // dedicated object (`VERIFYD_EP_OBJECT`). Before RFC-0.41-002 it defaulted
+    // to the same "shared" object 0 that auditd and bootctl also defaulted to
+    // for their own, unrelated protocols; that collision is gone, and
+    // readiness never went anywhere near it (it was out of the scope of
+    // RFC-0.28-001 either way).
     // RFC-0.28-002: was a hand-rolled asm block; now the audited wrapper.
     let _ = fjell_syscall::sys_ipc_send(
         fjell_service_api::ready::SERVICE_READY_SEND_SLOT,

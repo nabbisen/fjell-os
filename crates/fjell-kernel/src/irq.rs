@@ -10,7 +10,7 @@
 
 use fjell_abi::task::TaskId;
 
-/// Highest PLIC source number this table tracks. QEMU `virt` wires UART0 at
+/// Number of PLIC sources this table tracks (source numbers 1..MAX_IRQ-1; 0 is none). QEMU `virt` wires UART0 at
 /// IRQ 10; generous headroom for future sources without resizing.
 pub const MAX_IRQ: usize = 64;
 

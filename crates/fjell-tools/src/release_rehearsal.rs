@@ -1,7 +1,7 @@
 //! Release rehearsal — RFC-v0.16-008.
 //!
 //! Runs the mechanical v1.0 tag gates and prints a PASS/FAIL matrix: gates
-//! 1–8, 10, 11, and 12 (RFC-v0.22-001 added Gate 12), 13 (formatting) and 14 (the book builds). Gate 9 (release-notes
+//! 1–8, 10, 11, and 12 (RFC-v0.22-001 added Gate 12), 13 (formatting), 14 (the book builds) and 15 (every host tier: `test-all --no-qemu`). Gate 9 (release-notes
 //! limitations section) is a human checklist item and is reported as a
 //! manual reminder, not auto-checked.
 //!
@@ -361,7 +361,7 @@ pub fn cmd_release_rehearsal(args: &[String]) -> ExitCode {
             }
         }
         let detail = if ok {
-            "all 5 markers present".into()
+            "every marker present".into()
         } else {
             format!("missing: {}", missing.join(", "))
         };
@@ -397,8 +397,23 @@ pub fn cmd_release_rehearsal(args: &[String]) -> ExitCode {
     // (A double run of the host-lib, unsafe-audit and mmio-audit tiers that Gates 1-3 also run: accepted, because the alternative was a
     // criterion the runner printed as covered while it ran three of six tiers.)
     gates.push(run_gate("15", "Host tiers (test-all --no-qemu)", || {
-        let (ok, _out) = sh_status(&["cargo", "run", "-q", "-p", "fjell-tools", "--", "test-all", "--no-qemu"]);
-        (ok, "cargo xtask test-all --no-qemu (exit criterion 4: host-lib, host-bins, proptest, unsafe-audit, mmio-audit, repro-check)".into())
+        let (ok, _out) = sh_status(&[
+            "cargo",
+            "run",
+            "-q",
+            "-p",
+            "fjell-tools",
+            "--",
+            "test-all",
+            "--no-qemu",
+        ]);
+        (
+            ok,
+            format!(
+                "cargo xtask test-all --no-qemu (exit criterion 4: {})",
+                crate::test_all::FIXED_TIER_IDS.join(", ")
+            ),
+        )
     }));
 
     // ── Matrix ────────────────────────────────────────────────────────────────
@@ -568,7 +583,7 @@ fn sh(parts: &[&str]) -> String {
 /// Slice 1). `sh` alone lets a gate's verdict rest on a substring of
 /// captured text, which reads a compile error or a spawn failure as neither
 /// pass nor fail — silence that a text-only check cannot distinguish from
-/// success. Used by Gates 1 and 2 only; Gates 3–8's predicates are
+/// success. Used by Gates 1, 2, 5, 6, 13 and 15; the other gates' predicates are
 /// unchanged (RFC-0.24-001's deferred literal-matching family).
 fn sh_status(parts: &[&str]) -> (bool, String) {
     let out = Command::new(parts[0]).args(&parts[1..]).output();

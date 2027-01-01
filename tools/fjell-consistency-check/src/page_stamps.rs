@@ -27,8 +27,8 @@
 //!
 //! **Information, not failure (D6):** how many claim-bearing pages were last read before the newest release, and which is the oldest.
 //!
-//! **Not registered in `--all` until the pages have been read** (RFC-0.57-002 round 3). At the end of round 1 no page has been read, so
-//! the check cannot be green honestly, and a stamp written to make it green would be the failure it exists to expose. It is runnable by
+//! **Registered in `--all` since round 3** (RFC-0.57-002), not before the pages had been read. At the end of round 1 no page had been read, so
+//! the check could not have been green honestly, and a stamp written to make it green would have been the failure it exists to expose. It is also runnable by
 //! name (`consistency-check page-stamps`), and its tests run with the crate's.
 
 use crate::status_line::{Fault, HISTORICAL_WORDS, NORMATIVE_WORDS, STATUS_WITHIN_LINES};

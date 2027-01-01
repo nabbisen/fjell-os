@@ -5,7 +5,7 @@
 //! `kernel.md`'s group table therefore drifted for twenty milestones -- seven live syscalls missing from the first, eight from the
 //! second, a count of 26 against 35 -- with nothing reading them. This reads them.
 //!
-//! **Two tables, three directions each.**
+//! **Two syscall tables, three directions each** (the documented `SysError` tables are also held to the enum, further down).
 //!
 //! * `docs/src/api/syscalls.md` -- rows `| <number> | \`Name\` | <wrappers> | … |` of the table whose header begins with `#`. Fails on **a row
 //!   naming no variant**, **a variant no row names**, **a row whose number disagrees with the enum**, and a variant named twice. Scoped to

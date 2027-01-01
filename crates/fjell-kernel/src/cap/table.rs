@@ -99,7 +99,7 @@ impl CapTable {
 
     /// Install a reply edge for task `server_idx` pointing back to `caller_idx`.
     ///
-    /// Optionally carries the lease binding observed at call time (RFC 034).
+    /// Carries no lease binding; [`Self::set_reply_with_lease`] carries the one observed at call time (RFC 034).
     pub fn set_reply(&mut self, server_idx: usize, caller_idx: u16) {
         if let Some(r) = self.replies.get_mut(server_idx) {
             r.edge = Some(ReplyEdge::new(caller_idx));

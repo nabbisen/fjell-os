@@ -12,8 +12,8 @@
 //!
 //! What was found then goes to `bootctl` ([`handover`], [`tell`]; R7), which decides about slots and cannot read a disk.
 //!
-//! **What this does not do:** nothing here carries a change to the block back to disk. A try consumed or a slot confirmed after this
-//! point is not in the next boot's block.
+//! **What this does not do:** nothing here carries a change to the block back to disk. That is `bootctl`'s: a try consumed or a slot
+//! confirmed after this point is written back by it (`fjell-bootctl`'s `write_back`, RFC-0.55-003; RFC-0.57-005).
 
 use crate::store_boot::{Storaged, read_sector, write_sector};
 use core::fmt::Write;

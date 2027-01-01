@@ -1,14 +1,14 @@
 //! Fjell OS Keyring (`fjell-keyring`).
 //!
 //! Stable identifiers, signature-provider abstraction, and signed
-//! key-epoch model used by `verifyd`, `attestd`, and `upgraded`.
+//! key-epoch model. `attestd` uses the `Keyring`; `fjell-upgrade-format` uses `KeyEpoch`.
 //!
 //! Design source: RFC-v0.3-002 — *Keyring, Key-Purpose Signature Provider,
 //! and Key-Epoch Model*.
 //!
-//! This is the v0.3.0-alpha.1 skeleton landing.  The minimum surface is
-//! defined here; full anchor / snapshot / DevSignatureProvider work
-//! continues in `crates/fjell-keyring/src/*.rs`.
+//! Anchors, snapshots, epochs, the `DevSignatureProvider` and the revocation table are
+//! all implemented here.
+//! The revocation table is used by nothing but a fuzz target.
 #![no_std]
 #![deny(unsafe_code)]
 

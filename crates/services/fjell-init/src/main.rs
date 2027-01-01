@@ -1,8 +1,8 @@
-//! First user-space task — M7 (Verified Immutable System).
+//! First user-space task. It spawns the services, reads the persistent store and the boot-control block, hands
+//! what the boot found to `bootctl`, publishes the boot's status to semantic-stream, and relays console-byte triggers.
 //!
-//! All M7 logic is driven inline (no timer/preemption yet).
-//! Services are spawned as stubs; actual verification, snapshot, upgrade, and
-//! rollback scenarios run directly from service_main for the smoke test.
+//! It verifies nothing, and runs no snapshot, upgrade or rollback: the M7 scenarios that once stood here
+//! were removed (RFC-0.57-007 D1/D2/D5), and `verifyd`, `rootfsd` and `snapshotd` are started as stubs.
 #![no_std]
 #![no_main]
 mod rt;
@@ -143,8 +143,8 @@ fn wait_relay_all_m8_ready() {
 // instead, which forwards to proxy-text for rendering.
 
 // semantic-stream endpoint cap (object 7), slot 6 — already installed by
-// spawn.rs and already used to wait for semantic-stream's READY signal
-// (Slice 1); reused here as the emission target.
+// spawn.rs (init no longer waits for semantic-stream's READY: RFC-0.26-004);
+// it is the emission target here.
 const SEM_STREAM_EP: u32 = 6;
 
 fn emit_envelope(envelope: SemanticEnvelope) -> bool {
@@ -660,7 +660,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     sys_debug_writeln(boot_control::reached(accepted));
 
     // ═══════════════════════════════════════════════════════════════════════
-    //  M7: Verified Immutable System / Snapshot / Rollback Foundation
+    //  M7: verifyd, rootfsd, snapshotd started (stubs: nothing is verified, snapshotted or rolled back)
     // ═══════════════════════════════════════════════════════════════════════
 
     ctx.spawn(ImageId::VERIFYD, "M7: verifyd started");
@@ -704,7 +704,7 @@ pub extern "C" fn service_main(_a0: usize, boot_info_va: usize) -> ! {
     ctx.spawn(ImageId::DIAGNOSTICSD, "v0.4: diagnosticsd started");
 
     // v0.8: Fleet Operations Plane (RFC-0.37-001, closes E-078/E-081). The
-    // node-side endpoint of the conversation RFC-v0.8-005 specifies; asks
+    // node-side endpoint of the conversation RFC-v0.8-004 specifies; asks
     // `diagnosticsd` for a bundle only on the console byte `D` (below).
     ctx.spawn(ImageId::FLEETD, "v0.8: fleetd started");
 

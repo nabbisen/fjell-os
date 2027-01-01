@@ -52,8 +52,8 @@ pub struct CapManifest {
     /// owning Cargo crate's `name` field.
     pub service: String,
     /// `fjell_sdk::SDK_API_REV` the service was built against.
-    /// The bundle installer (RFC v0.9-004) refuses bundles whose
-    /// `sdk_api_rev` exceeds the running system's `SDK_API_REV`.
+    /// [`lint_manifest`] refuses a manifest whose `sdk_api_rev` exceeds the host's; no bundle
+    /// installer exists to check it again (`fjell-bundle-format` only records it).
     pub sdk_api_rev: u32,
     /// Capability kinds requested. Each entry is a string matching a
     /// `fjell_cap::CapKind` variant name. Unknown names fail the lint.
@@ -62,7 +62,7 @@ pub struct CapManifest {
     /// bit name (e.g. `"SEND"`, `"AUDIT_DRAIN"`).
     pub rights: Vec<String>,
     /// IPC tag globs or fully-qualified paths the service expects to
-    /// send / receive. Glob form is documented in §6.3 of RFC v0.9-002.
+    /// send / receive. Carried and digested, but never checked: no glob form is defined here.
     pub ipc_tags: Vec<String>,
     /// Semantic catalog tags (`u16`) the service intends to emit.
     /// Lint cross-checks each tag against the v1 catalog.
@@ -89,7 +89,7 @@ impl CapManifest {
 /// Errors a manifest can produce during parse or lint.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ManifestError {
-    /// TOML syntax violation. Carries line + column.
+    /// TOML syntax violation. Carries the line (there is no column).
     Syntax { line: usize, msg: String },
     /// A required field is missing.
     MissingField(&'static str),
@@ -276,8 +276,8 @@ fn parse_u16_array(s: &str, line: usize, field: &'static str) -> Result<Vec<u16>
 /// 5. Every tag in `intents` is present in the v1 semantic catalog.
 /// 6. No duplicates in `caps`, `rights`, or `intents`.
 ///
-/// Future v0.9.x patches will add fleet-policy cross-check (RFC v0.9-002 §3
-/// goal-line "fleet's CapBrokerPolicy").
+/// There is no cross-check against the fleet's `CapBrokerPolicy` (RFC v0.9-002 §3
+/// goal-line); `ipc_tags` are not checked either.
 pub fn lint_manifest(m: &CapManifest, host_sdk_api_rev: u32) -> Result<(), ManifestError> {
     if m.service.is_empty() {
         return Err(ManifestError::BadValue {

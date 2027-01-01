@@ -1,6 +1,6 @@
-//! User-space service SDK for Fjell OS.
+//! Service protocol constants and helpers for Fjell OS user-space services (the SDK is `fjell-sdk`).
 //!
-//! Provides helpers for IPC, debug output, and service protocol constants.
+//! Holds the IPC tags and marker constants, the receive loop (`receive`), the restart policy (`restart`), boot state, and helpers for IPC and debug output.
 
 #![no_std]
 
@@ -1058,19 +1058,19 @@ pub mod recoveryd {
 /// 2. Sends a `READY` message on its private endpoint.
 /// 3. Enters its cooperative service loop (RFC 037 shape).
 ///
-/// `service-manager` watches:
-/// - `READY` message within `START_TIMEOUT_MS` → service is up.
-/// - Timeout without `READY` → service start failed (audit event emitted).
-/// - Fault propagated from kernel → service-manager records as Failed.
+/// `service-manager` watches (what it does today is `READY_DEADLINE_YIELDS` in its own `main.rs`):
+/// - `READY` messages, counted: it says `READY_ACCEPTED` when [`ready::READY_ACCEPTED_THRESHOLD`] have come.
+/// - A service with no `READY` after a deadline counted in **yields**, not milliseconds, is marked timed out and the console says `SVC_START_TIMEOUT`; no audit event is emitted.
+/// - A fault reported by the kernel is not part of this protocol (nothing here uses `FAULT_LABEL`).
 pub mod ready {
     /// IPC message label for the service READY signal.
     ///
     /// ```text
-    /// ipc_send(service_control_ep, label=SERVICE_READY_LABEL, words=0)
+    /// ipc_send(service_control_ep, label=tags::SERVICE_READY, words=0)
     /// ```
     pub const LABEL: u16 = crate::tags::SERVICE_READY;
 
-    /// Default start timeout in milliseconds (RFC 038 §"Service manifest").
+    /// Default start timeout in ms (RFC 038 §"Service manifest"). Read only by `ServiceManifestEntry::new`; the manager counts yields.
     pub const START_TIMEOUT_MS: u64 = 1000;
 
     /// **A claim that a `SERVICE_READY` is somebody else's** (RFC 058, RFC-0.57-012 Part 2). The message may carry, in word 0, the image a sender says it is
@@ -1086,10 +1086,10 @@ pub mod ready {
         w0 == 0 || w0 == attested as usize + 1
     }
 
-    /// Service fault notification from service-manager to auditd/semantic-stream.
+    /// Service fault notification label (RFC 038). Nothing sends it or receives it.
     pub const FAULT_LABEL: u16 = 0x050;
 
-    /// Service start timeout notification.
+    /// Service start timeout notification label (RFC 038). Nothing sends it or receives it.
     pub const TIMEOUT_LABEL: u16 = 0x051;
 
     // RFC-0.28-001: readiness topology constants (dedicated endpoint
@@ -1111,7 +1111,7 @@ pub mod ready {
     pub const READY_ACCEPTED_THRESHOLD: u32 = 10;
 }
 
-/// Service lifecycle tracked by `fjell-service-manager` (RFC 038).
+/// Service lifecycle of RFC 038's design; `fjell-service-manager` does not use this type.
 ///
 /// Matches `fjell_abi::service::ServiceState` at the kernel level but adds
 /// the RFC 038-specific states for READY-protocol tracking.
@@ -1122,11 +1122,11 @@ pub enum SvcLifecycle {
     Empty = 0,
     /// Spawned; waiting for READY message.
     Spawned = 1,
-    /// READY received within `START_TIMEOUT_MS`.
+    /// READY received in time.
     Ready = 2,
     /// Running normally.
     Running = 3,
-    /// READY not received within the timeout — start failed.
+    /// READY not received before the deadline — start failed.
     StartFailed = 4,
     /// Service faulted after going Ready.
     Faulted = 5,
@@ -1135,7 +1135,7 @@ pub enum SvcLifecycle {
 /// Required extraction order for cooperative services (RFC 038 §"Required
 /// initial separation order").
 ///
-/// Each constant is the human-readable name used in manifest TOMLs and logs.
+/// Each entry is a service name. Nothing uses this list, and there are no manifest TOMLs.
 pub mod extraction_order {
     pub const ORDER: &[&str] = &[
         "storaged",
@@ -1149,7 +1149,7 @@ pub mod extraction_order {
 
 /// Manifest entry for a separated service (RFC 038 §"Service manifest").
 ///
-/// The TOML loader in `fjell-service-manager` populates these.
+/// Nothing populates these: there is no TOML loader (nothing but this file mentions the type).
 #[derive(Clone, Debug)]
 pub struct ServiceManifestEntry {
     pub name: [u8; 16], // ASCII null-padded
@@ -1178,11 +1178,11 @@ impl ServiceManifestEntry {
 //
 // Each constant is the exact string the relevant service or kernel prints to
 // the QEMU serial log when a negative-test scenario is confirmed to behave
-// correctly.  The `qemu-log-check` tool verifies these at CI time.
+// correctly.  The QEMU profiles (`tests/qemu/profiles/*.toml`) list which of them a run must print.
 //
-// Format: `NEG:<CATEGORY>:<DESCRIPTION>:PASS`
+// Format: `NEG:<CATEGORY>:<DESCRIPTION>:PASS` (a few differ, and say so in their own docs).
 //
-// Host tests that exercise the same logic at compile time are noted inline.
+// Host tests that exercise the same logic are noted inline where there is one.
 
 pub mod negative_markers {
     // ── capability enforcement ────────────────────────────────────────────────
@@ -1291,12 +1291,12 @@ pub mod negative_markers {
     pub const LEASE_REVOKE_NOT_OWNER_REFUSED: &str = "NEG:LEASE:REVOKE_NOT_OWNER_REFUSED:PASS";
 
     // ── lease slots (RFC-0.46-001) ────────────────────────────────────────────
-    /// More leases are created and revoked than the table has slots, and every create succeeds; a reused
-    /// `sys_lease_inspect` reports the lease's **epoch** in `a1` (status in `a0`), and revoking a lease moves it. Until 0.48 the kernel
+    /// The lease's **epoch**, as `sys_lease_inspect` returns it:
+    /// it is in `a1` (status in `a0`), and revoking a lease moves it. Until 0.48 the kernel
     /// wrote the epoch to `a0` and left `a1` alone, so the wrapper returned *the lease id it had passed in* as the epoch, and every
     /// scenario that compared a lease's epoch before and after something compared an id with itself.
     pub const LEASE_INSPECT_REPORTS_EPOCH: &str = "NEG:LEASE:INSPECT_REPORTS_EPOCH:PASS";
-    /// slot's `LeaseId` carries a generation above 0. (Before 0.46 the 33rd create failed.)
+    /// More leases are created and revoked than the table has slots, every create succeeds, and a reused slot's `LeaseId` carries a generation above 0. (Before 0.46 the 33rd create failed.)
     pub const LEASE_SLOTS_RECYCLED: &str = "NEG:LEASE:SLOTS_RECYCLED:PASS";
     /// A capability bound to a lease keeps answering `LeaseRevoked` after that lease's slot was reclaimed
     /// and reused -- it is never mistaken for the new incarnation (the ABA the generation exists to prevent).
@@ -1482,7 +1482,7 @@ pub mod negative_markers {
     /// -- the spawner -- never revoked it. Without it a lease owned by the spawner outlives its subject and every restart
     /// consumes a slot.
     pub const BOOTLEASE_ENDS_WITH_SUBJECT: &str = "NEG:BOOTLEASE:ENDS_WITH_SUBJECT_FAULT:PASS";
-    /// Service-manager detects a service fault after READY.
+    /// `SVC_READY_ACCEPTED`: `service-manager` counted `ready::READY_ACCEPTED_THRESHOLD` READYs. (`SVC_FAULT`, two below: it detected a fault after READY.)
     pub const SVC_READY_ACCEPTED: &str = "NEG:SVC:READY_ACCEPTED:PASS";
     pub const SVC_UNAUTHORIZED_READY: &str = "NEG:SVC:UNAUTHORIZED_READY_REJECTED:PASS";
     pub const SVC_FAULT: &str = "NEG:SVC:FAULT_DETECTED:PASS";
@@ -1564,9 +1564,9 @@ pub mod negative_markers {
     /// RFC-0.36-001 (closes E-075): `service-manager` observed `SERVICE_READY`
     /// from *both* `diagnosticsd` and `secure-transportd` — the two services
     /// whose readiness sends previously went nowhere `service-manager` could
-    /// see. `READY_ACCEPTED` alone does not show this: it fires once a fixed
-    /// threshold of *any* services have reported, and neither of these two
-    /// was ever one of the threshold's own eight before this line. A fix
+    /// see. `READY_ACCEPTED` alone does not show this: it fires once the
+    /// threshold's count of *any* services have reported, and neither of these two
+    /// was one of the eight the threshold counted then, before this line. A fix
     /// whose only evidence is that a send no longer targets an empty slot
     /// has not shown the message arriving.
     pub const SVC_FORMERLY_SILENT_READY_OBSERVED: &str =
@@ -1575,8 +1575,8 @@ pub mod negative_markers {
     // ── audit evidence (RFC 041) ──────────────────────────────────────────────
     // `AUDIT_EVIDENCE_GAP` and `AUDIT_LEASE_REVOCATION_DECODES` were here until
     // RFC-0.41-001. Both were asserted by `neg-test` draining the ring itself, because
-    // `auditd` could see nothing after boot; with a live consumer that competes for the
-    // same records, and the properties are now asserted where an operator reads them --
+    // `auditd` could see nothing after boot; that no longer works beside a live consumer that competes for the
+    // same records, so the properties are now asserted where an operator reads them --
     // in `auditd`'s own output, by the `audit` profile. A marker constant nothing emits
     // would be a claim nothing makes, so they are removed rather than left.
 
@@ -1594,7 +1594,7 @@ pub mod negative_markers {
     pub const CLOCK_READ_WITHOUT_RIGHT: &str = "NEG:CLOCK:READ_WITHOUT_RIGHT_REJECTED:PASS";
 
     // ── v0.2 release gate ─────────────────────────────────────────────────────
-    /// All v0.2 negative-test categories have been exercised.
+    /// Printed by nobody, read by no tool and in no profile: the one constant here that is not a marker (v0.2.14's gate, in the history pages).
     pub const V02_RELEASE_GATE: &str = "TEST:V02:PASS";
 
     // ── the update path (RFC-0.35-001 R7; E-072/E-070's sibling line) ─────────
@@ -1809,13 +1809,13 @@ pub mod neg_test {
 // five numbers under its own `SXT_*` names — two independently-kept copies
 // of one protocol, the shape RFC-0.36-001 already moved `verifyd`'s
 // request tags (since removed, RFC-0.57-002 Amendment 4) out of. Moved here, the single
-// declaration both sides now read: `SxtTag`'s five matching discriminants
+// declaration both sides now read: `SxtTag`'s eight matching discriminants (five when this was written)
 // reference these constants directly rather than repeating the literals,
 // and `diagnosticsd` reads the same declaration instead of a second,
-// independently hand-kept copy. The other seven `SxtTag` variants
-// (`UpdateMetadataFetch`, `UpdateMetadataReply`, `AttestPush`,
-// `AttestChallenge`, `FleetEnrollStep`, `Closed`, `Faulted`) have no second
-// copy anywhere and stay exactly where they are.
+// independently hand-kept copy. The other four `SxtTag` variants
+// (`AttestPush`, `AttestChallenge`, `FleetEnrollStep`, `Closed`)
+// have no second copy anywhere and stay exactly where they are
+// (`SxtTag` itself stays in `secure-transportd`'s `channel.rs`).
 pub mod sxt {
     pub const OPEN_CHANNEL: u16 = 0x0100;
     pub const OPENED: u16 = 0x0101;
@@ -1900,11 +1900,11 @@ pub mod machine {
 /// How a presentation gets its messages from `semantic-stream`
 /// (RFC-0.34-001 D8).
 ///
-/// **The stream never sends to a presentation.** The kernel has no
+/// **The stream sends to a presentation once, to wake it, and that send waits.** The kernel has no
 /// non-blocking send, a server holds one reply edge rather than several, and a
-/// dead receiver never releases a blocked sender, so a stream that pushed to a
+/// dead receiver never releases a blocked sender, so a stream that pushed messages to a
 /// presentation would be one fault away from stalling every publisher
-/// (E-058). The only IPC that never blocks its issuer is a *reply*, so:
+/// (E-058), and the one send it does make can (E-217). The only IPC that never blocks its issuer is a *reply*, so:
 ///
 /// * the presentation **asks** — [`ask`] is a call to the stream, and the
 ///   stream answers it at once, either with the next message of the oldest
@@ -1912,8 +1912,8 @@ pub mod machine {
 ///   its four words are that message's) or with [`EMPTY`];
 /// * after `EMPTY` the presentation blocks in `recv` on its **own** endpoint
 ///   and the stream sends it one [`WAKE`] when the next envelope arrives —
-///   the one send the stream makes, into a window that is the presentation's
-///   own two instructions of glue.
+///   the one send the stream makes. It blocks until the presentation takes it, so a
+///   presentation that does not wait for its wake-up stalls the stream (E-217, accepted).
 ///
 /// Who is asking is never taken from a word: the stream reads the
 /// kernel-attested sender identity of the call.
@@ -1976,19 +1976,18 @@ pub mod chunked {
     /// Bytes carried per chunk: 4 `usize` words at 8 bytes each (riscv64gc).
     pub const CHUNK_BYTES: usize = 32;
 
-    /// Raw 4-word blocking IPC call (`SyscallNumber::IpcCall` = 22).
-    /// `fjell-syscall::sys_ipc_call_words` only exposes 3 data words;
-    /// chunked transfer needs the full 4 the kernel's `build_msg` supports
-    /// (`.min(4)` in `crates/fjell-kernel/src/cap/syscall.rs`).
+    /// Blocking 4-word IPC call (`SyscallNumber::IpcCall` = 22), through
+    /// [`fjell_syscall::sys_ipc_call4`] (RFC-0.57-008 A7). Returns the reply's label only;
+    /// `sys_ipc_call4` returns the reply's four words too,
+    /// and this function drops them.
+    /// `None` is a call that failed and was not answered.
     ///
-    /// RFC-0.28-002 (E-032 audit, kept — escalated, not deleted; see the
-    /// governing RFC's answer document): `a2`-`a5` are declared `inlateout`
-    /// because `sys_ipc_reply` copies all four of the replier's words into
-    /// this caller's frame unconditionally on completion, regardless of
-    /// this call's own word count — the same register-contract defect as
-    /// Bug B, on the call side. Previously declared plain `in`, which told
-    /// the compiler these registers kept their *input* values after the
-    /// call.
+    /// Until RFC-0.57-008 A7 this was a hand-written `ecall` block, because
+    /// `sys_ipc_call_words` sends only 3 data words. RFC-0.28-002 (E-032) had declared
+    /// that block's `a2`-`a5` as `inlateout`, because `sys_ipc_reply` copies all four of
+    /// the replier's words into the caller's frame on completion, whatever this call's
+    /// own word count; that register contract is now `sys_ipc_call4`'s,
+    /// and no assembly is left in this function.
     pub fn ipc_call4(
         ep_slot: u32,
         tag: u16,
@@ -2157,8 +2156,8 @@ pub mod chunked {
     }
 }
 
-/// v0.7 distributed sync IPC tags (RFC-v0.7.2-001).
-///
+/// v0.7 distributed sync IPC tags (RFC-v0.7.2-001): numbers for `identityd` (no such service), `summaryd` and `syncd`
+/// (stubs that do nothing yet). No service uses them (`fjell-sdk` re-exports the module).
 /// IPC tags use u16 to fit in the standard packed message tag format.
 pub mod v0_7 {
     // identityd tags (0x0700–0x070F)

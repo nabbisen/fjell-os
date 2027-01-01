@@ -1,4 +1,4 @@
-//! `cargo xtask dev run [--trace] [--measure] [--gdb]`
+//! `cargo xtask dev run <--trace|--gdb>` (exactly one of the two; `--measure` does not exist, see below)
 //! Developer mode tooling for the Fjell service development loop.
 //! RFC-v0.14-005; RFC-0.57-009 D4/A3.
 //!

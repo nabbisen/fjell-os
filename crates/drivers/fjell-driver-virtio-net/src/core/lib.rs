@@ -1,7 +1,7 @@
 //! Host-testable driver core for virtio-mmio network devices.
 //!
-//! This library is pure logic with no MMIO side-effects; it operates on
-//! byte slices that the driver binary maps from real MMIO at runtime.
+//! This library is pure logic with no MMIO side-effects. The driver image uses only `scan`
+//! from it; the rest is **not linked into any image** and nothing calls it outside tests.
 //!
 //! RFC v0.4-001 §11.1 specifies the host-testable test targets.
 #![no_std]

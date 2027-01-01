@@ -7,8 +7,8 @@
 //! semantics, the development provider's deterministic signature/seal
 //! invariants, and the null provider's "always-rejects" contract.
 //!
-//! Every test name corresponds to a bullet in the RFC; deletions or renames
-//! here are a design-tracking signal.
+//! Every bullet of the RFC is a test name here, so deleting or renaming one is a design-tracking
+//! signal; the tests added later (RFC-v0.7.4-003, the `from_bytes` and error-code tests) are in no bullet.
 
 // Bring `alloc` in for the debug-format test and the Vec<descriptor> collect.
 // `no_std` crates may still use `extern crate alloc` under cfg(test).
@@ -556,8 +556,8 @@ fn trust_error_codes_are_stable() {
     assert_eq!(TrustError::Internal.code(), 0xFFFF);
 }
 
-// Bring `alloc` in for the debug-format test.  `no_std` crates may still use
-// `extern crate alloc` under cfg(test) on a hosted target.  (moved to top.)
+// (`extern crate alloc` for the debug-format test is at the top of this file.)
+//
 
 // ── RFC-v0.7.4-003: provider replace/remove policy gate ──────────────────────
 

@@ -6,7 +6,7 @@ use fjell_net_format::{NetDeviceState, NetMac};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub enum DriverState {
-    /// Initial state: waiting for capability install from devmgr.
+    /// Initial state: meant to wait for capabilities from devmgr (nothing runs this state machine).
     Boot = 0x00,
     /// Capabilities received; negotiating virtio features.
     Init = 0x01,
@@ -16,7 +16,7 @@ pub enum DriverState {
     HandleRx = 0x03,
     /// A fault has been detected; DMA cleanup in progress.
     Faulted = 0x04,
-    /// DMA regions have been revoked and zeroized; awaiting restart decision.
+    /// Meant for after DMA regions are revoked and zeroized (the image holds no DMA region); awaiting restart decision.
     Quiesced = 0x05,
     /// devmgr has decided not to restart; caps are withdrawn.
     Withdrawn = 0x06,
@@ -80,7 +80,7 @@ impl DriverStateBlock {
         }
     }
 
-    /// Transition to `Faulted` unconditionally (from any live state).
+    /// Transition to `Faulted` unconditionally (from any state, `Withdrawn` and `Quiesced` included; no transition table is consulted).
     pub fn fault(&mut self) {
         self.state = DriverState::Faulted;
     }
@@ -95,7 +95,7 @@ impl DriverStateBlock {
         }
     }
 
-    /// Whether a restart is permitted (not exceeded `MAX_RESTARTS`).
+    /// Whether the driver is `Faulted`, `Quiesced` or `Withdrawn` (`may_restart`: restarts so far are under `MAX_RESTARTS`).
     pub fn is_faulted(&self) -> bool {
         self.state == DriverState::Faulted
             || self.state == DriverState::Quiesced

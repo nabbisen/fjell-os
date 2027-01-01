@@ -40,8 +40,8 @@ pub const WIRE_VERSION: u16 = 1;
 ///
 /// Composed from the model's own capacity constants, one term per nested
 /// shape, so it cannot drift from them: raising `MAX_FACTS` or
-/// `MAX_TEXT_BYTES` moves this with it. `wire::tests` encodes the widest
-/// envelope the model can hold and asserts it fits.
+/// `MAX_TEXT_BYTES` moves this with it. `wire::tests` encodes the widest payload
+/// (a state node, with no correlation id, so 8 bytes under this) and expects it to fit.
 pub const MAX_WIRE_BYTES: usize =
     HEADER_WIRE + max3(MAX_INTENT_WIRE, MAX_STATE_WIRE, MAX_EVENT_WIRE);
 
@@ -828,7 +828,7 @@ mod tests {
         );
         assert_eq!(a.consequences.len(), b.consequences.len());
         assert_eq!(a.expires_at_tick, b.expires_at_tick);
-        // The size this costs on the wire, against 4936 bytes of struct memory.
+        // The size this costs on the wire: far under the 4936 bytes of struct memory, and the bound below is loose.
         assert!(n < 400, "encoded intent is {n} bytes");
     }
 
@@ -1004,8 +1004,8 @@ mod tests {
 
     #[test]
     fn a_zero_filled_buffer_is_refused() {
-        // The stale-buffer case (RFC-0.32-002 Finding 2): today this decodes
-        // into a well-formed, fabricated envelope. Here it is an error.
+        // The stale-buffer case (RFC-0.32-002 Finding 2): before that RFC this decoded
+        // into a well-formed, fabricated envelope. Now it is an error.
         let zero = [0u8; 4960];
         assert_eq!(decode_exact(&zero).unwrap_err(), WireError::BadMagic);
     }

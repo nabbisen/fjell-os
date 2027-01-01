@@ -170,8 +170,8 @@ fn run_event_loop(mut sessions: SessionTable) -> ! {
                 sys_debug_writeln("netd: link down");
             }
             Some(NetIpcTag::PacketRx) => {
-                // In alpha.2 this will demux to the correct session.
-                // For now, log and continue.
+                // Would demux to the correct session (not written); the loop is
+                // not run, and for now this does nothing.
                 let _ = (w0, link_up);
             }
             Some(NetIpcTag::DeviceRevoked) => {

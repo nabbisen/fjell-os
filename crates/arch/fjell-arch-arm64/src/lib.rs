@@ -2,7 +2,7 @@
 //! (RFC v0.5-003).
 //!
 //! This crate exists to prove the arch boundary compiles for a second
-//! target.  Functional ARM64 bring-up is planned for v0.6+.
+//! target.  Functional ARM64 bring-up was planned for v0.6+ and is not built.
 #![no_std]
 
 use fjell_arch::ArchIdentity;

@@ -9,9 +9,9 @@
 //!
 //! Each re-export carries one of three tiers (see [`tier`] module):
 //!
-//! - [`tier::Stable`] — covered by semver guarantees for the v0.x.y
-//!   minor-release range. Breaking change requires a major-version
-//!   bump and at least one deprecation cycle.
+//! - [`tier::Stable`] — the surface meant to stay. **No semver promise is held**
+//!   (the crate is `publish = false`); the ABI snapshot holds the names,
+//!   and a removal is a change that its gate refuses.
 //! - [`tier::Provisional`] — semantically frozen but signature may shift
 //!   on a v0.(x+1).0 boundary. Use is permitted; expect minor churn.
 //! - [`tier::Deprecated`] — superseded; will be removed in a future
@@ -36,8 +36,8 @@
 /// that is defined in one of the eight crates it covers, which `fjell-ipc` and
 /// `fjell-semantic-format` are not.
 pub mod tier {
-    /// Stable: covered by semver. Removal or signature change requires
-    /// a major-version bump and a deprecation cycle.
+    /// Stable: the surface meant to stay. No semver promise is held; the ABI
+    /// snapshot refuses a removed, renamed or re-pointed name.
     pub struct Stable;
     /// Provisional: usable; signature may shift on minor boundaries.
     pub struct Provisional;
@@ -65,8 +65,8 @@ pub mod prelude {
 
 // ── Stable re-exports ────────────────────────────────────────────────────────
 
-/// **Stable.** Syscall ABI types: error codes, syscall numbers, capability
-/// kinds. Mirrors `fjell-abi`'s public surface.
+/// **Stable.** Syscall ABI types: error codes, lease and service ids, syscall
+/// numbers. A subset of `fjell-abi`'s public surface.
 pub mod abi {
     pub use fjell_abi::error::SysError;
     pub use fjell_abi::lease::{LeaseEpoch, LeaseId};
@@ -128,25 +128,24 @@ pub mod semantic {
             CATALOG_V1, CATALOG_V1_VERSION, CatalogVersion, IntentEntry, catalog_len, lookup_tag,
         };
     }
-    /// **Provisional.** Untyped semantic format primitives. Prefer the
-    /// typed [`crate::sdk_emit`] API.
+    /// **Provisional.** Untyped semantic format primitives. [`crate::sdk_emit`]
+    /// only looks tags up; it has no typed emitters.
     pub use fjell_semantic_format::{EventKind, IntentNode, StateKind, StateNode};
 }
 
 // ── Audit ────────────────────────────────────────────────────────────────────
 
 /// **Provisional.** Audit record format. Kernel-side ring layout may
-/// shift between v0.9 minor releases as RFC 041 is hardened.
+/// shift between releases (RFC 041).
 pub mod audit {
     pub use fjell_audit_format::{AuditKind, AuditRecordBin};
 }
 
 // ── Typed emitter (RFC v0.9-003 foundation) ──────────────────────────────────
 
-/// **Provisional.** Typed semantic emitter helpers. The full code-generated
-/// per-tag structs from RFC v0.9-003 land in v0.9.1; this module establishes
-/// the API shape so service authors can opt in to compile-time validation
-/// today.
+/// **Provisional.** Semantic emitter helpers: `entry_for` and `is_known_tag` only.
+/// The typed per-tag emitters were written by hand in the host-only crate
+/// `fjell-semantic-toolkit` (`emitters.rs`), not generated here and not in this module.
 pub mod sdk_emit {
     use crate::semantic::v1::{IntentEntry, lookup_tag};
 
@@ -171,8 +170,8 @@ pub const SDK_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// SDK API revision integer. Increments only on intentional breaking
 /// surface changes. Allows runtime compatibility probes; the bundle
-/// builder (RFC v0.9-004) embeds this value to refuse mismatched
-/// bundles.
+/// builder (RFC v0.9-004) embeds this value in a bundle's header, and
+/// `dev lint` compares a manifest with a hand-kept copy of it.
 pub const SDK_API_REV: u32 = 1;
 
 #[cfg(test)]

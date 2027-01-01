@@ -20,8 +20,8 @@
 //!     |
 //!     v
 //! DevelopmentTrustProvider           <-- in this crate, software-only
-//! TpmTrustProvider (future, v0.3.x)
-//! DiceTrustProvider (future, v0.3.x)
+//! TpmTrustProvider (not built)
+//! DiceTrustProvider (not built)
 //! ```
 //!
 //! # Non-goals
@@ -30,7 +30,7 @@
 //! - No new ambient authority — providers are accessed via the
 //!   service plane and remain capability-gated by `verifyd`/`attestd`.
 //! - No remote attestation transport — that is v0.4+ scope.
-//! - No production-grade signature scheme is required for v0.3.0-alpha; the
+//! - No production-grade signature scheme is provided here; the
 //!   `DevelopmentTrustProvider` uses a deterministic test-only signature.
 //!
 //! # Crate layout

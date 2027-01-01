@@ -25,8 +25,8 @@
 //!
 //! **What this does not do:** it does not judge the sentence's *prose* (that the limitations are "found by
 //! auditing the verification tooling", the adjacent claim about hardware), only its two figures. The page's
-//! other hand-maintained claims -- *"eleven mechanical gates, one manual check"* -- are not gated here (see
-//! the 0.48 review request).
+//! other hand-maintained claims -- *"eleven mechanical gates, one manual check"* -- are not gated here: the page now
+//! states no gate count (see `landing_page_gate`).
 
 use crate::errata::{is_accepted, is_open, parse_summary_rows};
 

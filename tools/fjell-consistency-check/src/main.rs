@@ -17,7 +17,7 @@
 //!   - `handoff-status` — each handoff's inherited Status matches its
 //!     governing RFC (Slice 4)
 //!   - `standards-mapping` — the CRA/IEC standards mapping's row-level
-//!     contract: closed status vocabulary, `met`/`partial` rows cite a
+//!     contract: closed status vocabulary, `met`/`partial`/`unassessed` rows cite a
 //!     path, every cited path exists (RFC-0.27-003 R3)
 //!   - `evidence` — every `tests/evidence/` citation resolves with valid
 //!     provenance (direction A) and every promoted file is cited by
@@ -41,7 +41,7 @@
 //!     `rfcs/done/`; `Tn`/`OSn` numbering and the one count another document states
 //!     are derived from the document (0.44 small item A, E-027)
 //!   - `rfc-evidence` — an RFC from 0.45 on that says `Implemented` cites machine-checkable
-//!     evidence and every citation resolves; older RFCs are counted, not covered; three known-false
+//!     evidence and every citation resolves; older RFCs are counted, not covered; the known-false
 //!     statuses are reported by name (RFC-0.45-003)
 //!   - `syscall-doc` — the Syscall Reference's table and `kernel.md`'s group table agree with `SyscallNumber`: a row naming no variant,
 //!     a variant no row names, a wrong number, an alias that is not a wrapper or reaches another syscall (RFC-0.50-002)
@@ -63,8 +63,8 @@
 //!
 //! `ALL_SUBCHECKS` is the authoritative list; the by-name dispatch and the
 //! usage string are both derived from it. **This comment is not** — it is
-//! hand-maintained and had already gone stale (four of the ten were
-//! missing from it), which is why it says so rather than implying a
+//! hand-maintained and had already gone stale (four of the first ten were
+//! missing from it, and later subchecks are missing too), which is why it says so rather than implying a
 //! guarantee it does not have.
 //!
 //! Usage:
@@ -74,9 +74,9 @@
 use std::fs;
 use std::process::ExitCode;
 
-mod authority_funnel_gate;
+mod authority_funnel_gate; // RFC-0.47-001: the subcheck's file-reading half (logic is in the lib)
 mod book_structure;
-mod bootstrap_leases_gate; // RFC-0.48-001: the subcheck's file-reading half (logic is in the lib) // RFC-0.47-001: the subcheck's file-reading half (logic is in the lib)
+mod bootstrap_leases_gate; // RFC-0.48-001: the subcheck's file-reading half (logic is in the lib)
 mod capability_topology;
 mod changelog_gate; // RFC-0.57-004: the changelog's links to the record, and its window
 mod ci_census_gate; // 0.51 small item A: the subcheck's file-reading half (logic is in the lib)
@@ -126,7 +126,7 @@ fn main() -> ExitCode {
     }
     // RFC-0.30-002 D2, extended at review: the subcheck names were listed
     // three times — once per `match` arm, once in `ALL_SUBCHECKS`, and once
-    // in the usage string — so an eleventh subcheck could reach `--all` and
+    // in the usage string — so a further subcheck could reach `--all` and
     // Gate 12 while being unreachable by name, or vice versa, with nothing
     // noticing. `ALL_SUBCHECKS` is now the single list all three derive from.
     if let Some((name, check)) = ALL_SUBCHECKS.iter().find(|(n, _)| *n == sub) {
@@ -163,8 +163,8 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     (
         "historical-status-lines",
         book_structure::historical_status_lines,
-    ), // RFC-0.32-004 D3: the advisory register, valid while empty.
-    ("security-advisories", security_advisories::check),
+    ),
+    ("security-advisories", security_advisories::check), // RFC-0.32-004 D3: the advisory register, valid while empty.
     // RFC-0.33-004 D2: a CI test job may not hand-list packages.
     ("ci-test-jobs", ci_test_jobs::check),
     // RFC-0.35-001 R4: a service's declared CSpace slot and the kernel's
@@ -182,16 +182,16 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     // RFC-0.45-003: an `Implemented` RFC cites evidence that resolves -- and the line says
     // what it does NOT cover.
     ("rfc-evidence", rfc_evidence_gate::check),
-    // 0.46 small item C: the install envelope equals the union of the broker's Endpoint grants.
+    // (0.46 small item C's install-envelope check now runs as the broker's host tests: crates/services/fjell-cap-broker/src/tests.rs.)
     // 0.46 small item B (E-125): the scope of a scan is `fjell-repo-scope`'s, or classified.
     ("repo-scope", repo_scope::check),
     // RFC-0.47-002: the drift/errata rule is written down, the vocabulary is the policy's, and a marked RFC is in the register.
     ("rfc-policy", rfc_policy_gate::check),
     // RFC-0.47-001: no production authority check outside the funnel; no false SAFETY claim about it.
     ("authority-funnel", authority_funnel_gate::check),
-    // 0.48 small item A (E-130): the landing page's accepted/open figures equal the register's.
     // E-147: every dispatched subcommand is named in `--help`, and `--help` names no other.
     ("xtask-help", xtask_help_gate::check),
+    // 0.48 small item A (E-130): the landing page's accepted/open figures equal the register's.
     ("landing-page", landing_page_gate::check),
     // RFC-0.48-001: every boot capability is bound to a lease, or classified with a reason.
     ("bootstrap-leases", bootstrap_leases_gate::check),

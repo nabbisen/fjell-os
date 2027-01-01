@@ -106,7 +106,7 @@ pub fn render_event(n: &EventNode) {
     wln("");
 }
 
-/// Render an IntentNode and return the selected ActionId (SmokeScenario: always [1]).
+/// Render an IntentNode and return the first action's `ActionId` (`None` if it has none); the service ignores it and dispatches every action.
 pub fn render_intent(n: &IntentNode) -> Option<ActionId> {
     w("[INTENT][");
     w(sev(n.severity));

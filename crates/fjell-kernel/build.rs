@@ -1,8 +1,8 @@
 //! Build script for fjell-kernel.
 //!
 //! 1. Passes the linker script with an absolute path (works from any CWD).
-//! 2. Checks that `prebuilt/` contains the flat service binaries and prints
-//!    a helpful error if they are missing.
+//! 2. Checks that `prebuilt/` holds the flat binaries named in `SERVICES` (not all of them:
+//!    a missing other one is a compile error from `include_bytes!`); prints an error if not.
 //!
 //! To populate `prebuilt/` before building the kernel:
 //!   cargo xtask build-services

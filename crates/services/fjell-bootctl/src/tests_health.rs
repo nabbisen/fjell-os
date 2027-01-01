@@ -93,18 +93,18 @@ fn with_no_block_for_good_a_verdict_is_refused_and_a_held_one_is_refused_when_re
     );
 }
 
-/// The block's own refusal is carried: a confirmation of a slot that was never booted is refused by the block and reported as its reason.
+/// The block's own refusal is carried: a confirmation of a slot that has failed is refused by the block and reported as its reason.
 #[test]
 fn the_blocks_refusal_of_a_verdict_is_carried() {
     let mut owner = Owner::new();
-    // A block whose active slot has never been booted: not confirmed, no try spent -- but a boot began, so one try is spent by the handover;
-    // reach NotBooted by handing over a block whose slot is a candidate with its tries restored and then asking after the try is back.
+    // A freshly handed-over block: its active slot is confirmed first (`Decided`), and is then made `Failed` below.
+    // (`BootError::NotBooted`, a slot never booted, is not reached by this test.)
     told(&mut owner, BootHandover::Created(block(1)));
     assert_eq!(
         owner.health(true),
         Health::Decided(HealthVerdict::Confirmed)
     );
-    //  for a booted slot; the refusal case is a failed slot.
+    // The confirmation above is decided; the refusal case is a failed slot.
     let held = owner.block().unwrap();
     held.slot_a.state = SlotState::Failed;
     assert_eq!(

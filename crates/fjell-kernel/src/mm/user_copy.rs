@@ -17,7 +17,7 @@
 //!
 //! # Safety note
 //!
-//! Both `copy_to_user` and `copy_from_user` are `unsafe` because:
+//! Both `copy_to_user_bytes` and `copy_from_user_bytes` are `unsafe` because:
 //! - `root_pfn` must be the valid Sv39 root PFN for the target task.
 //! - The mapping must remain live for the duration of the call.
 //! - On RISC-V the caller must ensure `sfence.vma` is not needed around this
@@ -79,7 +79,7 @@ pub unsafe fn look_to_user(
 }
 
 /// Copy `src` bytes into the user address space described by `root_pfn`
-/// (RFC 039 §2.1 — `copy_to_user`).
+/// (RFC 039 §"Safe user copy" — `copy_to_user`).
 ///
 /// Equivalent to `copy_to_user(task, dst_user, src)` from the RFC; the
 /// caller resolves `task → root_pfn` before calling this function.
@@ -127,7 +127,7 @@ pub unsafe fn copy_to_user_bytes(
 }
 
 /// Copy `len` bytes from a user address into the kernel buffer `dst`
-/// (RFC 039 §2 — `copy_from_user`).
+/// (RFC 039 §"Safe user copy" — `copy_from_user`).
 ///
 /// The inverse of `copy_to_user_bytes`: reads from user space (validates R+U)
 /// and writes to a kernel-owned buffer.

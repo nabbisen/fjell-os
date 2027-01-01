@@ -143,9 +143,9 @@ pub const VIRTIO_MMIO_REGION_SIZE: usize = 0x110;
 
 /// Produce the sequence of STATUS register values to write during driver init.
 ///
-/// Returns `[ACKNOWLEDGE, DRIVER, FEATURES_OK, DRIVER_OK]`.
-/// The caller writes each value in turn, checking `FEATURES_OK` readback
-/// in between.
+/// Returns the four cumulative values (ACKNOWLEDGE; plus DRIVER; plus FEATURES_OK;
+/// plus DRIVER_OK). A caller would write each in turn, checking `FEATURES_OK`
+/// readback in between; none does.
 pub fn init_status_sequence() -> [u32; 4] {
     [
         VIRTIO_STATUS_ACKNOWLEDGE,

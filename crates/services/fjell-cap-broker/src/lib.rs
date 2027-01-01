@@ -140,7 +140,7 @@ pub struct PolicyRule {
 // ── Policy table ─────────────────────────────────────────────────────────────
 //
 // Evaluation order: first Deny wins → then first Allow wins → default Deny.
-// BROKER-001: default deny.  BROKER-002: deny > allow.
+// BROKER-001: default deny.  BROKER-002: deny > allow.  An `Allow` is what policy permits, not a grant that is delivered: only an `Endpoint` rule with an `object` can be installed (one rule), so the other rows below are permissions that nothing can deliver.
 
 pub const POLICY: &[PolicyRule] = &[
     // ── Explicit denies ───────────────────────────────────────────────────────
@@ -395,7 +395,7 @@ pub const POLICY: &[PolicyRule] = &[
         rights: SEND_RECV,
         object: None,
     },
-    // attestd: may request an SxtSession for attestation push (v0.4-005 §5.3).
+    // attestd: a rule left from the attestation push (v0.4-005 §5.3) that RFC-0.35-002 retracted; an SxtSession is not installable.
     PolicyRule {
         requester: Requester::Image(ImageId::ATTESTD),
         resource: ResourceClass::SxtSession,
@@ -434,7 +434,7 @@ pub fn evaluate_in(
     resource: ResourceClass,
     requested: CapRights,
 ) -> PolicyResult {
-    // The broker is a requester like any other image (E-197): it is granted what a rule gives it, and no rule names it. Until this line was removed,
+    // The broker is a requester like any other image (E-197): it is granted what a rule gives it, and no rule names it. Until a shortcut here was removed,
     // the evaluator granted it whatever it asked for **before it read any rule** -- a grant the table did not contain.
     // Phase 1: explicit deny.
     for rule in rules {

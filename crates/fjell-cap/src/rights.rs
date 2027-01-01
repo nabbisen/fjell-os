@@ -156,7 +156,7 @@ impl CapRights {
     pub const ALL: Self = Self::ALL_NON_META;
     /// All currently defined rights, including meta-rights CAP_INSTALL (bit 26)
     /// and the IRQ rights (bits 27-29, RFC-0.25-001), **except `LEASE_BIND`**
-    /// (bit 30, RFC-0.42-001) **and `CLOCK_READ`** (bit 31, RFC-0.42-002): those
+    /// (bit 30, RFC-0.42-001) **and `CLOCK_READ`** (bit 31, RFC-0.42-002), **and `LEASE_REVOKE_ANY`** (bit 32): those
     /// rights are granted by name only, so a blanket grant never carries them.
     /// Use only for cap-broker and trust-provider admin paths.
     pub const ALL_DEFINED: Self = CapRights(((1 << 30) - 1) & !Self::RETIRED_REVOKE_BIT);
@@ -343,7 +343,7 @@ capability_kinds! {
 
         // ── v0.4 (networking) ──────────────────────────────────────────────────
         /// A hardware interrupt line bound to a driver task (RFC v0.4-001).
-        /// Grants `IRQ_BIND | IRQ_UNBIND | IRQ_ACK` rights.
+        /// Grants `IRQ_BIND | IRQ_ACK` (`IRQ_UNBIND` is reserved and conferred on no one).
         Interrupt = 19,
         /// A network device owned by `driver-virtio-net` (RFC v0.4-001).
         /// No right of its own exists for it: nothing checks a `NetDevice` capability today.
@@ -362,10 +362,10 @@ capability_kinds! {
 /// Object-level scope that bounds what a capability can act on
 /// (RFC 031 §2.3).
 ///
-/// Initial v0.2 implementation supports `Any`, `Task`, `Endpoint`,
-/// `Lease`, `MmioRegion`, and `DmaRegion`.
-/// Other variants are accepted by the ABI but the scope check is a no-op
-/// until the relevant RFC lands.
+/// Every variant is checked the same way, by [`ObjectScope::is_satisfied_by`]:
+/// `Any` accepts everything, and any other scope accepts only an equal one.
+/// No variant's check is a no-op (the RFC this said it waited for never came; none is needed).
+/// The variants nothing uses today are `StoreNamespace` and `BootSlot`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ObjectScope {
     /// No scope restriction — capability acts on any object of its kind.

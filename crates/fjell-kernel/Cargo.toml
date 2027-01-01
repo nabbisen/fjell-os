@@ -11,8 +11,8 @@ name = "fjell-kernel"
 path = "src/main.rs"
 # RFC-0.50-001 D8 (E-134): the kernel has NO tests of its own and cannot compile any on the host -- it is a `no_std` binary
 # with its own `panic_handler`, and the host test harness links `std`, which already defines one (`cargo test -p fjell-kernel`
-# used to answer "could not compile ... due to 19 previous errors"). Its decidable logic is tested in three crates it depends on
-# (`fjell-user-ptr`, `fjell-lease`, `fjell-task`), and its boot behaviour by the QEMU tiers. `test = false` makes the command say
+# used to answer "could not compile ... due to 19 previous errors"). Its decidable logic is tested in the crates it depends on
+# (among them `fjell-user-ptr`, `fjell-lease`, `fjell-task`, `fjell-frame-alloc`), and its boot behaviour by the QEMU tiers. `test = false` makes the command say
 # "nothing to run" instead of an error that looks like breakage; the `dead-tests` subcheck is what makes "nothing" true -- it fails
 # the day a `#[test]` or `#[cfg(test)]` appears in this crate (which would otherwise sit here, uncompiled, reporting coverage it
 # has not got: E-134).

@@ -130,8 +130,8 @@ fn check_fault_and_report(e: &mut ServiceEntry, health_failed_sent: &mut bool) -
     if e.task_handle == 0 || e.fault_emitted {
         return false;
     }
-    // RFC-0.51-001 D7: a restart answers a **fault**, and only a fault. An exit is by design (drivers); a handle that names nothing
-    // that `service-manager` did not itself destroy means someone else ended the task *on purpose* -- recorded once and left.
+    // RFC-0.51-001 D7: a restart answers a **fault**, and only a fault. An exit is by design (drivers); a handle that names nothing,
+    // for a task that `service-manager` did not itself destroy, means someone else ended the task *on purpose* -- recorded once and left.
     // 0.53: the decision is `restart::respond`, a pure function with host tests (it had none while it sat here).
     match respond(
         task_verdict(sys_task_status(SLOT_TASK_CONTROL, e.task_handle)),
@@ -379,7 +379,7 @@ pub extern "C" fn service_main() -> ! {
     // RFC-0.36-001 (closes E-075): per-service observables for the two
     // readiness sends that previously went nowhere. `READY_ACCEPTED`
     // alone does not prove either arrived specifically — only that *some*
-    // ten reports did.
+    // `READY_ACCEPTED_THRESHOLD` reports did.
     let mut diag_ready = false;
     let mut sxt_ready = false;
     let mut formerly_silent_ready_emitted = false;
@@ -458,7 +458,7 @@ pub extern "C" fn service_main() -> ! {
                         // that faults again would sit unnoticed. So while the entry has a restart in flight (a new task to watch, or
                         // a retryable refusal to retry), the burst runs again, with a fresh budget per restart; it ends when the
                         // entry is healthy-so-far, abandoned, or not restartable. **Bounded**: a restart consumes the policy's
-                        // budget, so at most `budget + 1` rounds, each at most `REGISTER_POLL_BUDGET` yields.
+                        // budget, so at most `budget + 2` rounds, each at most `REGISTER_POLL_BUDGET` yields.
                         for _round in 0..=(POLICY.budget as usize + 1) {
                             for _ in 0..REGISTER_POLL_BUDGET {
                                 sys_yield();
@@ -544,7 +544,7 @@ pub extern "C" fn service_main() -> ! {
                         // if no required entry has already faulted — checked
                         // here because a fault can be detected before this
                         // threshold is reached (registration races ahead of
-                        // the 8 opportunistic READYs it does not depend on).
+                        // the opportunistic READYs it does not depend on).
                         if !health_ok_sent && !health_failed_sent {
                             health_ok_sent = true;
                             report_health(tags::BOOT_HEALTH_OK);

@@ -113,7 +113,7 @@ pub struct FleetRolloutPlan {
     pub candidate_id: u32,
     /// Digest of the release metadata being deployed.
     pub release_digest: Digest32,
-    /// Canonical digest (computed by `rollout_digest`).
+    /// Canonical digest of the plan; no function computes it yet (`digest.rs` has none), so it stays zero.
     pub plan_digest: Digest32,
     pub stage_count: u8,
     pub stages: [Option<RolloutStage>; MAX_ROLLOUT_STAGES],

@@ -7,12 +7,12 @@
 //!
 //! ## Six sections
 //!
-//! 1. **Capability inventory** — per-service cap-kinds declared in
-//!    CapManifests (RFC v0.9-002) and what the broker grants.
-//! 2. **Lease inventory** — lease kinds and revocation paths
-//!    asserted by the SDK (a structural survey: usage sites).
-//! 3. **Measurement chain** — bundle digests and anti-rollback
-//!    metadata for each service binary.
+//! 1. **Capability inventory** — the `service`, `caps` and `sdk_api_rev`
+//!    lines of each tracked CapManifest (RFC v0.9-002); not what the broker grants.
+//! 2. **Lease inventory** — a structural survey only: the number of usage
+//!    sites of `LeaseId` and `LeaseEpoch`; no revocation paths.
+//! 3. **Measurement chain** — the name and size of each service binary in
+//!    `prebuilt/`; no digest and no anti-rollback metadata.
 //! 4. **Semantic catalog binding** — catalog version and length read from the
 //!    catalog's own constants, the digest of its schema, and whether the committed
 //!    schema file is what the encoder writes. **A figure that cannot be read fails
@@ -1804,8 +1804,8 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// The committed report, as it stands: **it publishes no summary, so nothing is compared and this test says so** rather than reading as a
-    /// pass of the figures. It fails if the committed report cites a published copy that disagrees -- the day one does.
+    /// The committed report: if it cites a published summary, its figures are compared with that summary, and the test fails when one disagrees;
+    /// if it cites none, nothing is compared (`NothingPublished`) and this test passes without having compared anything.
     #[test]
     fn the_committed_report_does_not_disagree_with_the_summary_it_cites_if_it_cites_one() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

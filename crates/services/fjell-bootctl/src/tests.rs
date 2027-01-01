@@ -323,7 +323,7 @@ fn a_candidate_is_on_trial_until_a_pass_confirms_it() {
 }
 
 /// **A failure is final for the boot** (criterion 14): a pass that arrives after it does not clear it -- whether `service-manager` restarts and sends again,
-/// or anything else does. Both orders over each way a failure is decided.
+/// or anything else does. The failure comes first, over each of two ways a failure is decided.
 #[test]
 fn a_failed_verdict_followed_by_a_passed_one_is_still_failed() {
     // A candidate: the failure is a rollback (recorded, here: the disk answers nothing, so it is "not recorded" -- still a failure).

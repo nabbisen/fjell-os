@@ -15,7 +15,7 @@
 //!   `fjell-mmio-audit [--workspace <root>] [--check]`
 //!   `fjell-mmio-audit --help | -h`
 //!
-//!   `--check`: exit 1 if any site is missing its annotation.
+//!   `--check`: exit 1 if any site is missing its annotation or carries an invalid one.
 //!
 //! RFC-0.35-003 (E-071's sweep, R4): an unrecognised argument used to be
 //! silently ignored and the scan ran anyway — the same shape named for

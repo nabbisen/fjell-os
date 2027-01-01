@@ -7,7 +7,7 @@ use fjell_measure_format::Digest32;
 
 use crate::ids::KeyPurpose;
 
-/// Fixed signature size used in v0.3.0-alpha.
+/// Fixed signature size.
 ///
 /// Production providers (TPM/DICE) may return shorter signatures; the
 /// `Signature` type is sized to accept Ed25519 / production schemes that
@@ -29,9 +29,9 @@ impl Signature {
         len: 0,
     };
 
-    /// Build a signature from a slice; panics in debug if the slice is too
-    /// long (the function is `no_std` so we can't return a fancy error type
-    /// here without bloating the API).  Production callers should ensure the
+    /// Build a signature from a slice. A slice longer than `SIGNATURE_LEN` is **silently
+    /// truncated** to it (it does not panic, and a test holds that); the function is `no_std`
+    /// and returns no error type. Production callers should ensure the
     /// slice is `<= SIGNATURE_LEN`.
     pub const fn from_bytes(src: &[u8]) -> Self {
         // const-fn-friendly copy
@@ -87,7 +87,7 @@ pub type MeasurementHead = fjell_measure_format::MeasurementHead;
 
 /// Plain (not-yet-sealed) key material handed to `seal_key`.
 ///
-/// The caller owns the buffer.  v0.3.0-alpha caps key material at 64 bytes,
+/// The caller owns the buffer.  Key material is capped at 64 bytes,
 /// which is sufficient for 256-bit symmetric or Ed25519 secret keys.
 #[derive(Clone, Copy)]
 pub struct KeyMaterial {

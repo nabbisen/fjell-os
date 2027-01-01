@@ -1,4 +1,4 @@
-//! Safe user-pointer validation (RFC 039 §2.1) -- **moved to `fjell-user-ptr`** (RFC-0.50-001), with its nine tests, so that they run.
+//! Safe user-pointer validation (RFC 039 §"Safe user copy") -- **moved to `fjell-user-ptr`** (RFC-0.50-001), with its nine tests, so that they run.
 //!
 //! `copy_to_user` and `copy_from_user` are the highest-risk primitives in the kernel. Everything here is a re-export, so every
 //! use site (`user_copy.rs`, `trap/syscall.rs`) is unchanged.

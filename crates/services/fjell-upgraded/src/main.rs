@@ -1,6 +1,6 @@
 //! upgraded — the update service of Fjell OS.
 //!
-//! **What it does on a boot:** it asks `secure-transportd` to open a channel for the update index and says what came back. That is all. It never reads an index: `fetch_update_index` returns a channel id, and `secure-transportd` has no handler for the fetch (E-197: the line after a successful open said *update index fetched*). It holds no rollback record and
+//! **What it does on a boot:** it asks `secure-transportd` to open a channel for the update index and says what came back. That is all. It never reads an index: `fetch_update_index` returns a channel id, and no channel ever opens, so the fetch is never reached (E-197: the line after a successful open said *update index fetched*). It holds no rollback record and
 //! decides nothing about a release; the anti-rollback rule is `fjell_upgrade_format::check_rollback`, held by that crate's host tests (RFC-0.57-007
 //! Amendment 2 A5).
 #![no_std]
@@ -40,9 +40,9 @@ pub extern "C" fn service_main() -> ! {
             sys_debug_writeln("upgraded: the update source answered; no index is read from it");
         }
         None => {
-            // Expected today: `perform_tls_handshake`'s release path has no
-            // real certificate verification yet (`fjell-sxt-crypto`'s own
-            // doc comment) and fails closed by design — a different,
+            // Expected today: `secure-transportd`'s `perform_tls_handshake` has
+            // no TLS and no certificate verification (it does not use
+            // `fjell-sxt-crypto`) and fails closed by design — a different,
             // already-known limitation, not E-070's. The channel open/fault
             // round trip itself is what this line fixed.
             sys_debug_writeln("upgraded: update index fetch returned no index");
@@ -54,12 +54,12 @@ pub extern "C" fn service_main() -> ! {
 
 // ── Remote metadata fetch (RFC v0.4-004) ─────────────────────────────────────
 
-/// Cap slot for the secure-transportd endpoint.
+// Cap slot for the secure-transportd endpoint: `CAP_SXT_EP`, below.
 use fjell_cap::CapHandle;
 const CAP_SXT_EP: CapHandle = CapHandle(6);
 
-/// The SXT labels are `fjell_service_api::sxt`'s: one declaration, read by this service and by `secure-transportd` (RFC-0.57-008 R7; this
-/// file kept its own copy of five of them).
+// The SXT labels are `fjell_service_api::sxt`'s: one declaration, read by this service and by `secure-transportd` (RFC-0.57-008 R7; this
+// file kept its own copy of five of them).
 use fjell_service_api::sxt::{
     CLOSE as SXT_CLOSE, OPEN_CHANNEL as SXT_OPEN_CHANNEL, OPENED as SXT_OPENED,
     UPDATE_METADATA_FETCH as SXT_UPDATE_METADATA_FETCH,
@@ -97,8 +97,8 @@ impl core::fmt::Write for Console {
 
 /// Fetch the remote update index over a `secure-transportd` channel.
 ///
-/// Returns `Some(channel_id)` on success so the caller can issue the actual
-/// `UPDATE_METADATA_FETCH` IPC, or `None` on handshake failure.
+/// Opens the channel, issues the `UPDATE_METADATA_FETCH` call on it, and
+/// returns `Some(channel_id)` if it was answered, or `None` on a failed open or fetch.
 ///
 /// RFC v0.4-004 §5.1: channel kind = 0x01 (UpdateMetadata).
 pub fn fetch_update_index() -> Option<u32> {
@@ -124,7 +124,7 @@ pub fn fetch_update_index() -> Option<u32> {
         return None;
     }
 
-    // Caller would read the payload from a shared memory page; here we return
-    // the channel_id so the integration test can verify the round-trip.
+    // No payload is read: a caller would read it from a shared memory page,
+    // which nothing here sets up; we return the channel_id.
     Some(channel_id)
 }

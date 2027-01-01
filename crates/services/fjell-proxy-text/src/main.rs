@@ -45,7 +45,7 @@ fn dispatch_action(correlation_id: u64, action_id: ActionId) {
         Ok(info) => info.rights.0 as u32,
         Err(_) => 0,
     };
-    // DISPATCH_ACTION is a single 4-word call (correlation_id, action_id,
+    // DISPATCH_ACTION is a single call carrying three words (correlation_id, action_id,
     // granted_rights), not a chunked transfer — sent directly rather than
     // through fjell_service_api::chunked (which always does BEGIN/CHUNK/COMMIT).
     let result = ipc_call_action(
@@ -95,15 +95,15 @@ pub extern "C" fn service_main() -> ! {
 
     // RFC-0.34-001 D8/D9: this service ASKS the stream for its messages and is
     // answered by reply (`fjell_service_api::presentation`), instead of being
-    // called by it. The stream therefore never initiates a blocking IPC to a
-    // presentation: one that never starts, or faults, cannot stall a publisher
-    // (E-058). Until D9 a separate relay task asked on this service's behalf,
+    // called by it. The stream therefore initiates one blocking IPC to a
+    // presentation only, the wake: one that never starts, or faults, cannot stall
+    // a publisher (E-058), but one that does not wait for its wake does (E-217). Until D9 a separate relay task asked on this service's behalf,
     // because this loop answered a blocking protocol; that was a permanent shim
     // to avoid roughly ten lines here.
     //
     // Nothing between being told "parked" and reaching `recv` below can fault
     // but this one call: that window is the one place the stream can wait on a
-    // presentation (its wake), and it is a named survivor of E-058.
+    // presentation (its wake), and it is a named survivor of E-058 (a presentation that never reaches `recv` is E-217).
     // RFC-0.57-008 F1: a receive that failed is not a wake: the listener says so once, with the error, and yields; the loop asks again.
     let mut rx = fjell_service_api::receive::Listener::new("proxy-text");
     loop {
@@ -147,7 +147,7 @@ pub extern "C" fn service_main() -> ! {
                             // stream. It used to have to wait until this task had
                             // replied to the stream's blocked forward, or both
                             // deadlocked (confirmed live); the stream no longer
-                            // waits on this task at all.
+                            // calls this task for anything but the wake.
                             for action in n.actions.iter() {
                                 dispatch_action(correlation_id, action.action_id);
                             }

@@ -1,11 +1,11 @@
 //! `fjell-unsafe-audit` — unsafe boundary inventory scanner (RFC v0.6-004).
 //!
 //! Usage:
-//!   fjell-unsafe-audit [--root <path>] [--json] [--check]
+//!   fjell-unsafe-audit [--root <path>] [--json] [--check] [--print-exemptions]
 //!   fjell-unsafe-audit --help | -h
 //!
-//! Exits 0 if every unsafe site has its own `// SAFETY: category=<tag>` comment within 12 lines (`WINDOW`), and the other rules hold.
-//! Exits 1 if any unsafe site fails the check; exits 2 for a bad argument or a scan that cannot run.
+//! With `--check`: exits 0 if every unsafe site has its own `// SAFETY: category=<tag>` comment within 12 lines (`WINDOW`), and the other rules hold;
+//! exits 1 if any unsafe site fails the check. Without `--check` it prints the problems and exits 0. Exits 2 for a bad argument or a scan that cannot run.
 //! With `--json`, prints a JSON-lines inventory to stdout.
 //!
 //! RFC-0.35-003 (E-071's sweep, R4): an unrecognised argument used to be

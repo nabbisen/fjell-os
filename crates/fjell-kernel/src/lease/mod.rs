@@ -8,8 +8,8 @@
 //!
 //! # Design principles (RFC 033)
 //!
-//! 1. Revocation is O(1): `lease.epoch += 1`.
-//! 2. No capability table is walked on revoke.
+//! 1. The revocation itself is O(1): `lease.epoch += 1` (the wake that follows is not).
+//! 2. No capability slot (CSpace entry) is walked on revoke.
 //! 3. Capabilities fail on next use (lazy invalidation).
 //! 4. Recursive policy revoke belongs to cap-broker.
 
@@ -66,14 +66,14 @@ impl LeaseTable {
         self.0.check_active(id, bound_epoch)
     }
 
-    /// Revoke a lease (RFC 033 §2.4, LEASE-001) and **wake whoever was blocked on it** (RFC 034 hook). Returns the new epoch.
+    /// Revoke a lease (RFC 033 §"Lease revocation", LEASE-001) and **wake whoever was blocked on it** (RFC 034 hook). Returns the new epoch.
     pub fn revoke(&mut self, id: LeaseId) -> Result<LeaseEpoch, SysError> {
         let r = self.0.revoke(id)?;
         after_revoke(&r);
         Ok(r.epoch)
     }
 
-    /// Lifecycle revoke: revoke every lease `task` owns that is not a boot lease (RFC 033 §2.10), waking per lease.
+    /// Lifecycle revoke: revoke every lease `task` owns that is not a boot lease (RFC 033 §"Lifecycle revoke"), waking per lease.
     /// Called when a task exits, faults, is destroyed, or restarted.
     pub fn revoke_owned_by(&mut self, task: TaskId) {
         loop {
@@ -143,7 +143,7 @@ fn wake_revoked(
 /// lease epoch matches the revoked lease, then wakes the affected tasks.
 ///
 /// This is O(MAX_ENDPOINTS × queue_depth) — acceptable for the current
-/// MAX_ENDPOINTS=32 and QUEUE_DEPTH=8 (256 operations worst-case).
+/// MAX_ENDPOINTS=32 and QUEUE_DEPTH=32 (1024 operations worst-case).
 ///
 /// **The record of the revocation comes first, and then those of the tasks it woke** (RFC-0.57-012 D5).
 fn wake_or_cancel_blocked_ipc_for_lease(r: &Revoked) {

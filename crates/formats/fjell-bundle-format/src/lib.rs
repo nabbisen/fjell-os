@@ -1,16 +1,16 @@
 //! # `fjell-bundle-format` — Service bundle wire format and digest
 //!
-//! Implements RFC v0.9-004. A `ServiceBundle` is a signed, self-describing
-//! artefact that packages a Fjell service binary with:
+//! Implements the data of RFC v0.9-004. A `ServiceBundle` is a self-describing
+//! artefact (this crate holds no signature; none is made here) that packages a service binary with:
 //!
-//! - a `CapManifest` (RFC v0.9-002) declaring what the service requests;
+//! - the 16-byte digest of a `CapManifest` (RFC v0.9-002; the manifest itself is not carried);
 //! - SDK and catalog version assertions;
 //! - a canonical `bundle_digest` over all of the above.
 //!
-//! The kernel and the service-manager never load a bundle directly. The
-//! bundle builder (host-side `fjell-tools bundle build`) assembles it;
-//! the service-manager installer validates it before committing the
-//! binary to a staged slot.
+//! **Nothing builds or installs a bundle yet:** `fjell-tools` has no `bundle`
+//! command (E-205), the service-manager has no installer, and `build_bundle`
+//! and `verify_bundle` are called by tests and `fjell-schema` samples only.
+//! The kernel and the service-manager never load a bundle directly.
 //!
 //! ## Digest domain
 //!
@@ -24,14 +24,14 @@
 //!     || binary_hash_32)
 //! ```
 //!
-//! ## Installer lifecycle (RFC v0.9-004 §5.3)
+//! ## Installer lifecycle (modelled on RFC v0.9-004 §7.1; its `ServiceSlotState` has other states)
 //!
 //! ```text
 //! Fetched → Verified → Committed → Running → Confirmed | Rolled-back
 //! ```
 //!
-//! Each transition is governed by the service-manager (v0.9.1); this
-//! crate only defines the wire types.
+//! Nothing governs these transitions yet (the service-manager has no
+//! installer); this crate only defines the types.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -56,8 +56,8 @@ pub const SERVICE_NAME_MAX: usize = 64;
 
 /// The lifecycle state of an installed service bundle.
 ///
-/// Mirrors the RFC v0.9-004 §5.3 installer pipeline. The service-manager
-/// persists this state via storaged.
+/// Modelled on the RFC v0.9-004 §7.1 installer pipeline (its `ServiceSlotState`
+/// has other states). Nothing persists this state; no installer exists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum BundleLifecycle {
@@ -94,14 +94,14 @@ impl BundleLifecycle {
 
 /// The header portion of a `ServiceBundle` — all fields except the binary.
 ///
-/// The builder fills this; the installer validates it.
+/// `build_bundle` fills this; no installer exists to validate it.
 #[derive(Debug, Clone)]
 pub struct ServiceBundleHeader {
-    /// Schema version. Must equal [`BUNDLE_SCHEMA_VERSION`].
+    /// Schema version; `build_bundle` sets [`BUNDLE_SCHEMA_VERSION`], nothing checks it (it is not in the digest).
     pub schema_version: u16,
     /// Service crate name (max [`SERVICE_NAME_MAX`] bytes, UTF-8).
     pub service_name: String,
-    /// Monotonic bundle version. Installer refuses to downgrade.
+    /// Monotonic bundle version (an installer would refuse to downgrade; none exists).
     pub bundle_version: u32,
     /// `fjell_sdk::SDK_API_REV` the service was compiled against.
     pub sdk_api_rev: u32,
@@ -120,8 +120,8 @@ pub struct ServiceBundleHeader {
 pub struct ServiceBundle {
     /// Bundle header (all fields except the binary bytes).
     pub header: ServiceBundleHeader,
-    /// The service binary bytes. Empty until the bundle builder
-    /// populates it; callers must check `!binary.is_empty()` before use.
+    /// The service binary bytes. `build_bundle` refuses an empty binary;
+    /// `verify_bundle` never reads these bytes (it uses `header.binary_hash`).
     pub binary: Vec<u8>,
 }
 
@@ -153,8 +153,8 @@ impl core::fmt::Display for BundleError {
 /// Assemble and digest a `ServiceBundle` from its inputs.
 ///
 /// The `manifest_digest` comes from `fjell_cap_manifest::manifest_digest`.
-/// The `catalog_version` should be `fjell_semantic_v1::CATALOG_V1_VERSION.0`
-/// cast to `u32`.
+/// `catalog_version` is a plain `u32` the caller chooses; `fjell_semantic_v1`'s
+/// `CatalogVersion` is a `{ major, minor }` pair, and nothing converts it.
 pub fn build_bundle(
     service_name: &str,
     bundle_version: u32,
@@ -259,8 +259,8 @@ fn compute_bundle_digest(
 }
 
 /// Re-compute and verify the bundle digest. Returns `true` if the header's
-/// `bundle_digest` matches what would be computed from its other fields
-/// plus the provided binary.
+/// `bundle_digest` matches what is computed from its other header fields,
+/// `binary_hash` included. The binary itself is **not** hashed or read here.
 pub fn verify_bundle(bundle: &ServiceBundle) -> bool {
     let expected = compute_bundle_digest(
         bundle.header.service_name.as_bytes(),
@@ -276,7 +276,7 @@ pub fn verify_bundle(bundle: &ServiceBundle) -> bool {
 // ── Installer lifecycle check ─────────────────────────────────────────────────
 
 /// Returns `true` if transitioning from `current` to `next` is a valid
-/// lifecycle step per RFC v0.9-004 §5.3.
+/// lifecycle step of this crate's `BundleLifecycle` (not RFC v0.9-004 §7.1's states).
 pub fn is_valid_lifecycle_transition(current: BundleLifecycle, next: BundleLifecycle) -> bool {
     use BundleLifecycle::*;
     matches!(

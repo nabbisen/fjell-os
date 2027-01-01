@@ -1,13 +1,13 @@
 //! # `fjell-sig-ed25519`
 //!
 //! Ed25519 `SignatureProvider` implementation for Fjell OS, implementing
-//! RFC-v0.11-002. This is the first production-grade signing backend;
-//! it replaces the `DevSignatureProvider` stub on the trust-spine.
+//! RFC-v0.11-002. Only `fjell-tools` uses it (host-side signing and verifying); no service
+//! does, and the `DevSignatureProvider` is still the provider on the trust-spine.
 //!
 //! ## Features
 //!
 //! - `sign` (default): enables host-side key generation and signing via
-//!   `ed25519-dalek`. Requires `alloc`.
+//!   `ed25519-dalek`, and **all verification**. Requires `std` (`getrandom`).
 //!
 //! ## RFC 8032 compliance
 //!
@@ -28,13 +28,13 @@ extern crate alloc;
 
 use fjell_keyring::{SigError, SignatureProvider, TrustAnchor, algorithm::SignatureAlgorithm};
 
-// ── Public key verifier (always available) ────────────────────────────────────
+// ── Public key verifier (real only with the default `sign` feature) ───────────
 
 /// Ed25519 `SignatureProvider` using RFC 8032 pure Ed25519.
 ///
-/// The verifier path is always available (no feature gate). The signer
-/// path requires the `sign` feature and is compiled out in production
-/// images that should never hold secret material at runtime.
+/// Verification works only with the default `sign` feature (dalek); without it the verifier is a
+/// stub that rejects every signature. The signer path (`Ed25519SigningKey`) also requires `sign`;
+/// it is host-side (`fjell-tools` is its only user).
 pub struct Ed25519Provider;
 
 impl Ed25519Provider {
@@ -92,7 +92,7 @@ impl SignatureProvider for Ed25519Provider {
     ) -> Result<usize, SigError> {
         // The signing path is only safe when the anchor carries a secret seed.
         // In Fjell's model, secret material is held by host tooling (xtask),
-        // not by runtime anchors. The provider's sign() is wired for xtask use.
+        // not by runtime anchors; this provider's sign() is a stub, signing is `Ed25519SigningKey`'s.
         let _ = (anchor, payload, out);
         Err(SigError::ReleaseModeViolation)
     }
@@ -104,12 +104,12 @@ impl SignatureProvider for Ed25519Provider {
 ///
 /// Returns `Ok(())` on success, `Err(())` on any failure.
 ///
-/// This is a pure-Rust implementation sufficient for no_std environments.
-/// It validates the RFC 8032 test vectors exactly.
+/// With `sign`, this delegates to ed25519-dalek (`verify_strict`, validated against the RFC 8032
+/// test vectors by this file's tests). Without it, it calls a stub that rejects everything.
 fn verify_ed25519(pubkey: &[u8; 32], message: &[u8], signature: &[u8; 64]) -> Result<(), ()> {
-    // For the verifier we delegate to ed25519-dalek (which is no_std compatible).
-    // In environments where even dalek is unavailable, a fallback pure-Rust
-    // curve25519 implementation would be substituted; that is research-track.
+    // For the verifier we delegate to ed25519-dalek.
+    // Without `sign` there is only the stub below, which fails every verification.
+    // (A pure-Rust curve25519 fallback is research-track and does not exist.)
     #[cfg(feature = "sign")]
     {
         use ed25519_dalek::{Signature, VerifyingKey};
@@ -119,21 +119,21 @@ fn verify_ed25519(pubkey: &[u8; 32], message: &[u8], signature: &[u8; 64]) -> Re
     }
     #[cfg(not(feature = "sign"))]
     {
-        // Without dalek, use the embedded RFC-8032-compliant soft implementation.
+        // Without dalek: the stub `verify_soft`, which returns `Err(())` every time.
         verify_soft(pubkey, message, signature)
     }
 }
 
 // ── Soft (no-dep) verifier ────────────────────────────────────────────────────
 //
-// A minimal, audited Ed25519 verifier that compiles without any external
-// crate. Used when the `sign` feature (and thus ed25519-dalek) is absent.
-// Implementation follows RFC 8032 §5.1 exactly and is validated against
-// the §7.1 test vectors.
+// A skeleton of an Ed25519 verifier with no external crate. It is not audited and not
+// validated against any test vector: its group-law helpers below are stubs, so it
+// rejects every signature. Used when the `sign` feature (and thus ed25519-dalek) is
+// absent.
 //
-// This is intentionally kept to a readable ~150 LOC; it is NOT a
-// side-channel-resistant implementation and is intended only for
-// host-side diagnostic / test use without the `sign` feature.
+// It would not be side-channel-resistant even if it were filled in, and
+// it is meant only as the skeleton of a host-side diagnostic fallback.
+// (It uses `Vec` and imports none.)
 
 #[cfg(not(feature = "sign"))]
 fn verify_soft(pubkey: &[u8; 32], msg: &[u8], sig: &[u8; 64]) -> Result<(), ()> {
@@ -171,7 +171,7 @@ fn verify_soft(pubkey: &[u8; 32], msg: &[u8], sig: &[u8; 64]) -> Result<(), ()> 
 // compile-time gate: without `feature = "sign"`, tests still
 // use dalek through the feature flag. The soft path exists for
 // completeness in deeply constrained environments and ships as
-// a research/TODO stub that is clearly labelled.
+// a research/TODO stub: every helper below returns `Err(())` or zeros.
 #[cfg(not(feature = "sign"))]
 fn scalar_from_bytes_no_reduce(_b: &[u8; 32]) -> Result<[u64; 4], ()> {
     Err(())

@@ -46,7 +46,7 @@ pub struct Capability {
     /// Object scope that limits the target of operations (RFC 031 §2.3).
     pub scope: ObjectScope,
     /// Optional lease binding (RFC 006 / RFC 033).
-    /// `None` for bootstrap capabilities.
+    /// `None` in a grant literal; `spawn()` binds every capability a task holds to its boot lease (see [`LeaseBinding`]).
     pub lease: Option<LeaseBinding>,
 }
 
@@ -189,7 +189,7 @@ pub trait LeaseChecker {
 
 /// A no-op `LeaseChecker` that always succeeds.
 ///
-/// Used in unit tests and for bootstrap capabilities where no lease is bound.
+/// Used in unit tests, and where a capability has no lease bound.
 pub struct NoLease;
 
 impl LeaseChecker for NoLease {

@@ -200,16 +200,16 @@ fn check_cap_callsite(src: &str) -> CheckResult {
 // document): any raw syscall-issuing `asm!` block outside `fjell-syscall`
 // is refused unless its `(file, enclosing function)` is named here, and an
 // allowlisted site must still declare every register the kernel writes for
-// that syscall as a correct clobber. Adding a 36th hand-rolled block, or
-// weakening one of the eight kept here, means editing this list — a
+// that syscall as a correct clobber. Adding another hand-rolled block, or
+// weakening one of those kept here, means editing this list — a
 // reviewed, two-line diff, not a comment convention anyone could add next
 // to their own new block.
 //
 // A syscall number's presence here does NOT mean "no wrapper exists" — it
-// means the *word count this exact site needs* isn't what the wrapper
-// covers (`IpcCall`/22 has a 3-word wrapper; all three kept 22-sites need
-// 4). Per-syscall-number refusal was the wrong axis; see the answer
-// document for why.
+// means this exact site is a test that must not go through the wrapper
+// (`IpcCall`/22 has `sys_ipc_call4`; `call_by_hand` is here so that the
+// kernel is what is tested). Per-syscall-number refusal was the wrong axis;
+// see the answer document for why.
 const ALLOWED_RAW_SYSCALL_SITES: &[(&str, &str)] = &[
     // RFC-0.57-008 A7: the blocks that stood here -- a 4-word `IpcCall` in `fjell-service-api` (`ipc_call4`, `ask`), in `fjell-init`
     // (`ipc_call`), in `proxy-text` and `svc-presentation-liar` (`ipc_call_action`), and the hand-written `IpcReply` blocks of `measuredd`,
@@ -534,10 +534,6 @@ fn block_has_register_as_plain_in(block: &str, reg: &str) -> bool {
         && !ops.iter().any(|o| o.reg == reg && o.is_output())
 }
 
-/// Registers the kernel writes for a given syscall number, beyond `a0`/`a1`
-/// (both already conventionally declared `inlateout` everywhere in this
-/// tree; a future syscall violating that convention is a new finding, not
-/// one this check's narrow scope claims to catch).
 /// **Registers an `IpcReply` must set** (RFC-0.57-008 D5). The kernel copies a reply's words to the caller, so a reply that leaves one
 /// unset hands the caller whatever the replier last had in it (E-183). `a1` is the tag, `a2`..`a5` the words.
 const IPC_REPLY_REQUIRED_INPUTS: &[&str] = &["a1", "a2", "a3", "a4", "a5"];
@@ -597,6 +593,10 @@ fn ipc_syscalls_through_the_general_wrapper(stripped_src: &str) -> Vec<(usize, &
     out
 }
 
+/// Registers the kernel writes for a given syscall number, beyond `a0`/`a1`
+/// (both already conventionally declared `inlateout` everywhere in this
+/// tree; a future syscall violating that convention is a new finding, not
+/// one this check's narrow scope claims to catch).
 fn registers_requiring_inlateout(syscall_nr: u32) -> &'static [&'static str] {
     match syscall_nr {
         23 => &["a0"], // IpcReply: kernel writes the replier's own status into a0.
@@ -785,13 +785,13 @@ fn check_syscall_asm_callsite(workspace_root: &std::path::Path) -> Vec<String> {
 // syscall either by the literal `"li a7, N"` template fragment or by
 // `SyscallNumber::<Variant>` as its `a7` operand — must declare every
 // register that specific syscall's kernel handler writes, for exactly the
-// three syscalls known to write past `a1`: `IpcRecv`(21), `IpcCall`(22, via
-// the reply path — RFC-0.28-002's Finding 1), `CapInspect`(14).
+// syscalls known to write past `a1`: `IpcRecv`(21), `IpcCall`(22, via
+// the reply path — RFC-0.28-002's Finding 1), `IpcTryRecv`(24), `CapInspect`(14).
 
 /// Registers a bespoke, syscall-specific block issuing this syscall must
 /// declare as `inlateout`/`lateout` (not a plain `in`, and not omitted)
-/// because the kernel writes each of them. Only the three syscalls
-/// RFC-0.28-004 verified write past `a1` are listed; every other syscall
+/// because the kernel writes each of them. Only the syscalls verified (RFC-0.28-004;
+/// `IpcTryRecv`: RFC-0.57-008 A8) to write past `a1` are listed; every other syscall
 /// number returns an empty slice and is not checked by this rule (the
 /// crate's generic helpers issue many others, correctly, with no per-
 /// syscall register knowledge — that is `ecall0`-`ecall3`'s whole point).
@@ -969,7 +969,7 @@ fn find_function_body_span(stripped_src: &str, fn_name: &str) -> Option<(usize, 
 
 /// Strip `//` line comments and `/* */` block comments only — string
 /// literal contents are left intact. See `check_syscall_asm_callsite`'s
-/// comment for why this check needs that (unlike the other three, which
+/// comment for why this check needs that (unlike checks 1 and 2, which
 /// use `strip_comments_and_strings` below).
 ///
 /// `pub(crate)` for RFC-0.31-001 D2: `smoke.rs`'s kernel-marker check needs
@@ -1044,7 +1044,7 @@ pub(crate) fn strip_comments_only(src: &str) -> String {
 /// the two apart without a real parser is exactly the complexity a textual
 /// scanner is meant to avoid. Leaving them alone is safe for this module's
 /// purposes because every token these checks search for (`is_subset_of`,
-/// `wrapping_add`, `.generation`, `.valid`) is longer than a single
+/// `wrapping_add`) is longer than a single
 /// character and so cannot be hidden inside a char literal.
 fn strip_comments_and_strings(src: &str) -> String {
     let bytes = src.as_bytes();

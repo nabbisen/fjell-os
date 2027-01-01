@@ -1,4 +1,4 @@
-//! Allow-listed semantic intent tags (RFC v0.4-005 §6.2).
+//! Allow-listed semantic intent tags (RFC v0.4-005 §6.2); only `fjell-schema` samples use them (no service adds an intent).
 
 pub const INTENT_UPDATE_STAGING_STARTED: u16 = 0x0100;
 pub const INTENT_UPDATE_STAGING_ADVANCED: u16 = 0x0101;

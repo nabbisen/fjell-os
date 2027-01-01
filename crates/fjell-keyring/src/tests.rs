@@ -1,8 +1,8 @@
 //! Host unit tests for `fjell-keyring`.
 //!
-//! Source of truth: RFC-v0.3-002 §11.1.
-//!
-//! Each test maps to a bullet in the RFC's "Host unit tests" enumeration.
+//! Written against RFC-v0.3-002 §11.1, but **no test here carries the name of a bullet of the RFC's
+//! "Host unit tests" enumeration**; the two lists differ,
+//! and part of what the RFC lists is not implemented.
 
 extern crate alloc;
 

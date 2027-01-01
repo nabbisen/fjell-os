@@ -204,8 +204,8 @@ pub const INIT_RELAY_RECV_SLOT: u32 = 7;
 // ── RFC-0.33-001 D8: bootctl's own endpoint ───────────────────────────────────
 //
 // `bootctl` was one of the two extra receivers on object 0 the comment above
-// already named (the other, auditd's audit-drain trigger, was never fixed
-// either). A health report meant for `bootctl` could be received by whichever
+// already named (the other, auditd's audit-drain trigger, was not fixed by
+// this RFC; RFC-0.41-001 later gave auditd `AuditWait`). A health report meant for `bootctl` could be received by whichever
 // other shared-object-0 service reached `ipc_recv` first. Same fix as
 // RFC-0.28-001, one object pair, applied here.
 

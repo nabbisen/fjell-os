@@ -7,15 +7,15 @@
 //! ## Tier order
 //!
 //! 1. **host-lib**   — `cargo_metadata::host_lib_test_argv` (the workspace's lib tests)
+//! 1b. **host-bins** — `cargo_metadata::host_bin_test_argv` (`--bins --tests`, excluding `fjell-proptest`, which tier 2 runs;
+//!     RFC-0.29-001 R1: `--lib` alone leaves every crate with no lib target, the gate tools among them, untested)
 //! 1c. **host-check** — `cargo_metadata::host_check_argv` (`cargo check` over every crate the host can type-check; CI's `ci-check` runs the same)
 //! 1d. **sdk-examples** — `cargo xtask sdk-examples` (the services the SDK's pages include, built for RISC-V; not embedded)
-//! 1b. **host-bins** — `cargo test --workspace --bins --tests --exclude
-//!     fjell-proptest --exclude <bare-metal crates>` (RFC-0.29-001 R1:
-//!     `--lib` alone leaves every crate with no lib target — the gate
-//!     tools among them — untested by this runner)
 //! 2. **proptest**   — `cargo test -p fjell-proptest --release`
 //! 3. **unsafe-audit**— `cargo run -p fjell-unsafe-audit -- --root . --check`
-//! 4. **qemu-smoke** — `cargo xtask qemu-test <profile>` × 4 profiles
+//!    then 3c **mmio-audit** (`fjell-mmio-audit --check`) and 3b **repro-check**
+//!    (`fjell-repro-check --skip-build`); the ids are `FIXED_TIER_IDS`, below
+//! 4. **qemu-smoke** — `cargo xtask qemu-test <profile>`, once per profile in `SMOKE_PROFILES`
 //! 5. **qemu-neg**   — `cargo xtask qemu-negative <category>`, once per
 //!     category `qemu_run::discover_negative_categories` derives from
 //!     `tests/qemu/profiles/*.toml` (RFC-0.29-001 R3) — not a count fixed
@@ -30,7 +30,7 @@
 //!
 //! ```text
 //! tests/runs/
-//!   2026-05-24T12-34-56/
+//!   20260524-123456/          ← `YYYYMMDD-HHMMSS`
 //!     summary.txt        ← human-readable pass/fail table
 //!     summary.json       ← machine-readable for CI artefacts
 //!     01-host-lib.log
@@ -319,6 +319,8 @@ pub fn cmd_test_all(args: &[String]) -> ExitCode {
         println!("[test-all] building kernel + services …");
         let build_ok = run_silent(&["cargo", "xtask", "build"]);
         if !build_ok {
+            // The build's output is not captured (`run_silent`); the row names a log, so the log says what it can: that file existing and saying nothing was the defect.
+            fs::write(run_dir.join("04-qemu-build.log"), "`cargo xtask build` failed; its output was not captured. Run it by hand to see why.\n").ok();
             results.push(TierResult {
                 id: "04-qemu-build".into(),
                 label: "QEMU build (kernel + services)".into(),

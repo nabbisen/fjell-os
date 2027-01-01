@@ -11,7 +11,7 @@ pub const NET_DESCRIPTOR_PAYLOAD: usize = 240;
 
 // ── IPC tag constants (driver-virtio-net ↔ netd) ──────────────────────────────
 
-/// IPC tag constants used between `driver-virtio-net` and `netd`.
+/// IPC tag constants meant for `driver-virtio-net` and `netd`; the driver sends none and `netd` receives nothing.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u16)]
 pub enum NetIpcTag {
@@ -31,7 +31,7 @@ pub enum NetIpcTag {
     QueryState = 0x0016,
     /// Driver → netd: reply to a `QueryState` message.
     QueryReply = 0x0017,
-    /// Driver → service-manager: driver initialisation complete.
+    /// Driver → service-manager: driver initialisation complete (no driver sends it).
     DriverReady = 0x0018,
 }
 

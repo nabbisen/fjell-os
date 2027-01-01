@@ -4,7 +4,7 @@
 //! whose 32-byte Ed25519 seed is sealed under AES-256-GCM, with the key
 //! derived from an operator passphrase via Argon2id.
 //!
-//! ## `FJK2` wire format (113 bytes)
+//! ## `FJK2` wire format (114 bytes)
 //!
 //! ```text
 //! magic:      [u8; 4]   "FJK2"

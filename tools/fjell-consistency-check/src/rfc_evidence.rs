@@ -4,8 +4,8 @@
 //! RFC 000 gives `Implemented` a truth condition -- *the work has shipped* -- and nothing
 //! checked it. `rfc-status-folder` compares a status string with the **folder** it sits in; it has
 //! never compared a status with evidence, because there was no evidence to compare against. Three
-//! RFCs in `rfcs/done/` assert `Implemented` where the artefact does not run (056: `sys_cap_install`
-//! had no dispatch arm, E-123; `RFC-v0.7.3-001`: the handshake is an unconditional `Err`;
+//! RFCs in `rfcs/done/` asserted `Implemented` where the artefact does not run (056: `sys_cap_install`
+//! had no dispatch arm, E-123, since made real; `RFC-v0.7.3-001`: the handshake is an unconditional `Err`;
 //! `RFC-v0.7.3-002`: neither specified document exists, E-028), each found by a person reading.
 //!
 //! **The constraint that outranks the feature.** You cannot derive "the mechanism" from an RFC's
@@ -20,9 +20,9 @@
 //!    not *sufficient*, the pre-0.45 RFCs are not covered, and the count is broken down by kind so a
 //!    reader sees how much rests on `test:`, the weakest.
 //! 3. **Forward-only.** The field is required of RFCs from 0.45 on. Older RFCs are counted and
-//!    reported as declaring none -- never failed. Backfilling 229 is not this check's job.
+//!    reported as declaring none -- never failed. Backfilling them is not this check's job.
 //!
-//! # The five kinds, and what each resolves against
+//! # The kinds, and what each resolves against (`evidence:`, the fifth, is below)
 //!
 //! | Citation | Resolves when | Resolved against |
 //! |---|---|---|
@@ -59,9 +59,9 @@
 //! # Two lists, and why they are two
 //!
 //! [`KNOWN_FALSE`] holds the statuses known to be false whose disposition is **the owner's pending
-//! lifecycle decision** (RFC 000's five states offer nothing true for "shipped except for the
+//! lifecycle decision** (RFC 000's six states offer nothing true for "shipped except for the
 //! load-bearing part"). [`WAIVERS`] holds an **implementer's** judgement inside the gate. Provenance
-//! is the point: the output says who owes the resolution, and the three cannot be quietly
+//! is the point: the output says who owes the resolution, and the two cannot be quietly
 //! reclassified as ordinary waivers. Neither list touches a status line.
 
 use crate::status::extract_status_keyword;
@@ -89,7 +89,7 @@ pub struct KnownFalse {
 }
 
 /// An implementer's waiver: a `done/` RFC exempt from the requirement, with a reason, printed on
-/// every run. **Empty today, on purpose** -- the three known cases are not waivers (see module doc).
+/// every run. **Empty today, on purpose** -- the known-false cases are not waivers (see module doc).
 pub struct Waiver {
     pub id: &'static str,
     pub reason: &'static str,
@@ -2258,7 +2258,7 @@ mod tests {
 
     /// **Criterion 12 on the real tree, by citation:** every `evidence:` citation of every RFC the gate reads names a promoted log whose provenance profile
     /// the tree owns. The population is derived here from the RFCs themselves (never a typed figure), must be non-empty, and each is asked individually so a
-    /// failure names the citation.
+    /// failure names the citation. An RFC whose field does not parse is skipped here; the `rfc-evidence` subcheck itself fails on it.
     #[test]
     fn every_evidence_citation_in_the_real_tree_names_a_live_profile() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

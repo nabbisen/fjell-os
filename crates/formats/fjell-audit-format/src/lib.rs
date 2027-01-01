@@ -1,7 +1,7 @@
 //! Audit event schema for Fjell OS.
 //!
-//! Defines the canonical `AuditEvent` type used both inside the kernel's
-//! fixed-capacity ring and by the user-space `auditd` service.
+//! Defines the logical `AuditEvent` record and the binary records that `sys_audit_drain`
+//! copies out. The kernel ring keeps its own `AuditRecord`; nothing else uses `AuditEvent`.
 //!
 //! # Binary wire format
 //!
@@ -40,7 +40,7 @@ macro_rules! audit_kinds {
 audit_kinds! {
     /// Discriminant for each auditable kernel action.
     ///
-    /// **Stability**: values are assigned to match [`AuditKindBin`] in the wire
+    /// **Stability**: values are the ones [`AuditRecordBin`] carries in the wire
     /// format.  Do not reorder without bumping the format version.
     ///
     /// **The number of each kind is written here, beside its name, once.** The kernel
@@ -181,12 +181,12 @@ impl AuditKind {
 
 // ── Logical record (used inside fjell-audit-format consumers) ────────────────
 
-/// A single audit record stored in the kernel ring (logical view).
+/// A logical view of one audit record; the kernel ring stores its own `AuditRecord`, and nothing uses this type.
 #[derive(Clone, Copy, Debug)]
 pub struct AuditEvent {
     /// Monotonically increasing sequence number.
     pub seq: u64,
-    /// Kernel tick at which the event was recorded (currently 0 in M7).
+    /// Logical clock when the event was recorded: traps the kernel had taken (RFC-0.41-006 R1).
     pub tick: u64,
     /// Task index, if the event is task-scoped.
     pub task: Option<u16>,
@@ -271,10 +271,10 @@ impl AuditRecordBin {
 
 /// Size of one [`AuditPersistRecord`] in bytes (40 bytes).
 ///
-/// Extends `AuditRecordBin` (32 bytes) with 8 bytes of task identity.
+/// Extends `AuditRecordBin` (32 bytes) with `persist_seq` and a reserved word (8 bytes).
 pub const AUDIT_PERSIST_RECORD_SIZE: usize = 40;
 
-/// Binary record written to storaged by `auditd` (RFC 041 §"Persistence format").
+/// Binary record laid out for an `auditd`-to-storaged log (RFC 041); nothing writes it.
 ///
 /// Layout (C, little-endian):
 /// ```text
@@ -342,13 +342,13 @@ impl AuditPersistRecord {
     }
 }
 
-/// Magic bytes for an on-disk audit log segment header (RFC 041 §"Segment header").
+/// Magic bytes for an on-disk audit log segment header (RFC 041); nothing reads or writes it.
 pub const AUDIT_LOG_MAGIC: [u8; 8] = *b"FJLAUDIT";
 
 /// Schema version for the v0.2 audit log format.
 pub const AUDIT_LOG_SCHEMA_V2: u16 = 2;
 
-/// Header written at the start of each storaged audit log segment.
+/// Header laid out for the start of a storaged audit log segment; nothing writes it.
 ///
 /// Size: 32 bytes (matches `AUDIT_RECORD_BIN_SIZE` for alignment).
 #[derive(Clone, Copy)]
@@ -358,7 +358,7 @@ pub struct AuditLogHeader {
     pub magic: [u8; 8], // offset 0
     /// Sequence number of the first record in this segment.
     pub first_seq: u64, // offset 8
-    /// Total records dropped (global, from `sys_audit_drain.a2`) at segment open.
+    /// Records dropped, as `sys_audit_drain.a2` reports them (since the last drain), at segment open.
     pub dropped_at_open: u64, // offset 16
     /// Schema version (`AUDIT_LOG_SCHEMA_V2 = 2`).
     pub schema_version: u16, // offset 24

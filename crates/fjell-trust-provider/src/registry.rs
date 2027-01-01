@@ -47,19 +47,19 @@ pub enum RegistryError {
 
 /// Opaque policy-authorization token required for replace/remove in Enforcing mode.
 ///
-/// In v0.7.x the token is checked for non-emptiness only; full signature
-/// verification against the PolicyAdmin keyring anchor is v0.8.
+/// The token is checked for non-emptiness only; signature verification against the
+/// PolicyAdmin keyring anchor has not been written.
 /// See RFC-v0.7.4-003 §6 "Provider registry constraints".
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct PolicyAuth {
-    /// Non-zero = token present.  Full Ed25519 sig verification in v0.8.
+    /// Non-zero = token present.  No signature is verified.
     pub token: u32,
 }
 
 impl PolicyAuth {
     /// An empty (invalid) token — rejected in Enforcing mode.
     pub const EMPTY: Self = Self { token: 0 };
-    /// A non-empty token — accepted in v0.7.x as "policy authorised".
+    /// A non-empty token — accepted as "policy authorised".
     pub fn valid(token: u32) -> Self {
         Self { token }
     }
@@ -211,8 +211,8 @@ impl ProviderRegistry {
         Err(RegistryError::NotFound)
     }
 
-    /// Remove a provider slot.  After removal, any stale handle fails the
-    /// generation check.
+    /// Remove a provider slot.  After removal, a handle to it fails `lookup`
+    /// with `NotFound` (the slot is emptied; it keeps no generation).
     ///
     /// In `Enforcing` phase: requires a non-empty `PolicyAuth` token
     /// (RFC-v0.7.4-003 / W-H-06).

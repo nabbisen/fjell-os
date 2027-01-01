@@ -2,8 +2,8 @@
 //!
 //! The ring is a power-of-two circular buffer of fixed-size descriptors.
 //! All index arithmetic is wrapping; the driver tracks `avail` and `used`
-//! counters separately from the virtio-specified available/used rings to
-//! minimise DMA coherency requirements.
+//! counters separately from the virtio-specified available/used rings (nothing
+//! outside tests uses this ring, and no DMA buffer backs it).
 
 use fjell_net_format::{NET_DESCRIPTOR_PAYLOAD, NET_RING_DESCRIPTORS};
 

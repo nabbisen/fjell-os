@@ -14,7 +14,7 @@
 //!   5. `rfcs/README.md`: the row moves from the Accepted table to the Implemented table of this
 //!      milestone, with `<version>` in its `Shipped` column. A milestone that has no table yet
 //!      gets one at the end, under a heading of its own. The Accepted heading becomes `— none`
-//!      (with its fixed one-line text) when the folder empties, and the counts move.
+//!      (with its fixed two-line text) when the folder empties, and the counts move.
 //!
 //! **The design is the refusals.** This runs once per milestone, so it is cold every time and
 //! its author will not be the person running it.
@@ -1821,7 +1821,7 @@ mod tests {
 
     // ── pinned to the real README ───────────────────────────────────────────────
 
-    /// The count rules restated here must read the real README the way `doc-counts` does:
+    /// The count rules (`readme_counts::disagreements`, the same code `doc-counts` calls) must read the real README:
     /// the real tree's five counts agree with its folders under THIS code too.
     #[test]
     fn the_real_readme_agrees_with_the_real_folders() {

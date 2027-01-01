@@ -1190,7 +1190,7 @@ mod tests {
 
     #[test]
     fn a_mirror_never_written_is_a_note_and_not_damage() {
-        // `init` writes only mirror A today: this is the store as it really is.
+        // `init` writes mirror A, then B: a write cut between the two leaves exactly this store.
         let mut d = Disk::blank();
         d.put(LBA_SUPERBLOCK_A, &sb(2, 0).encode());
         let r = recover(&mut d);
@@ -1575,7 +1575,7 @@ mod tests {
 
     #[test]
     fn every_rejection_in_the_report_says_what_and_where() {
-        // A store with three separate things wrong: B rejected, record 3 corrupt (the rest after it kept).
+        // A store with two separate things wrong: B rejected, record 3 corrupt (the rest after it kept).
         let mut d = store(5);
         d.sectors[LBA_SUPERBLOCK_B as usize][20] ^= 0x10;
         d.poke(24 + 100 + 24 + 600 + 5, |b| !b);

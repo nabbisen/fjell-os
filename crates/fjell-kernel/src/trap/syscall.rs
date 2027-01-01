@@ -94,14 +94,14 @@ fn lease_checker() -> &'static dyn fjell_cap::slot::LeaseChecker {
     lt
 }
 
-/// Map the funnel's error to the ABI. **There is one map**: `CapError::to_sys_error` (RFC 031 §2.7). An
+/// Map the funnel's error to the ABI. **There is one map**: `CapError::to_sys_error` (RFC 031 §"Syscall-visible error mapping"). An
 /// earlier revision of this file carried a second table that collapsed invalid, stale and empty handles
 /// to `InvalidCap` and sent every error it did not name to `PermissionDenied`; it is deleted (E-126, F6).
 fn abi(e: fjell_cap::rights::CapError) -> SysError {
     e.to_sys_error()
 }
 
-/// Handle-based capability enforcement for an operation **about a kind of object** (RFC 048, RFC 031 §2.6):
+/// Handle-based capability enforcement for an operation **about a kind of object** (RFC 048, RFC 031 §"Proposed fix"):
 /// all seven checks through [`fjell_cap::enforcement::require_cap`].
 ///
 /// `required_scope = None` skips the scope check (used for creation ops where no target object exists yet).
@@ -156,13 +156,13 @@ pub(crate) fn require_held_on_ct(
 
 /// `sys_yield` — voluntarily relinquish the CPU.
 ///
-/// The actual task switch happens in the kernel main loop after
-/// `trap_dispatch` returns; this handler just marks the intent.
+/// The actual task switch happens in `schedule_next`, which `trap_dispatch`
+/// calls after this handler returns; this handler just marks the intent.
 fn sys_yield(tf: &mut TrapFrame) {
-    // Signal to the main loop that a yield was requested by setting a
-    // well-known sentinel in a caller-saved register (a0 = Ok).
+    // Signal to `schedule_next` that a yield was requested; a0 = Ok is the
+    // result handed back to the caller.
     tf.gpr[REG_A0] = SysError::Ok as usize;
-    // The kernel run-loop detects yield via CURRENT_TASK_YIELDED flag.
+    // `schedule_next` detects the yield through the YIELD_REQUESTED flag.
     YIELD_REQUESTED.store(true);
 }
 
@@ -174,9 +174,9 @@ fn sys_exit(tf: &mut TrapFrame) {
     EXIT_REQUESTED.store(true);
 }
 
-/// `sys_debug_write(a0=byte)` — write one byte to UART (smoke-test helper).
-///
-/// Used by `fjell_syscall::sys_debug_write_byte` in user-space services.
+// `sys_debug_write(a0=byte)` — write one byte to UART (smoke-test helper).
+//
+// Used by `fjell_syscall::sys_debug_write_byte` in user-space services.
 // ── Per-task debug-write line buffering ───────────────────────────────────────
 //
 // `sys_debug_write` is a per-byte syscall (one byte per ecall). Without
@@ -342,7 +342,7 @@ fn sys_debug_write(tf: &mut TrapFrame) {
     tf.gpr[REG_A0] = SysError::Ok as usize;
 }
 
-// ── Shared state between syscall handler and kernel run-loop ─────────────────
+// ── Shared state between syscall handler and `schedule_next` ─────────────────
 
 /// Simple non-atomic flag (single-hart M2; no concurrency).
 pub(crate) struct Flag(core::cell::Cell<bool>);
@@ -392,7 +392,7 @@ pub fn request_yield() {
 pub fn take_yield() -> bool {
     YIELD_REQUESTED.take()
 }
-/// Called by the kernel run-loop to check if the current task exited.
+/// Called by `schedule_next` to check if the current task exited.
 pub fn take_exit() -> Option<i32> {
     if EXIT_REQUESTED.take() {
         Some(EXIT_CODE.load())
@@ -411,8 +411,8 @@ fn dispatch_m3(tf: &mut TrapFrame, nr: usize) {
     // SAFETY: category=kernel-global-mutable single-hart; no concurrent access.
     let (table, sched, ct, et) = unsafe { crate::get_kernel_state() };
 
-    // Determine the calling task's index from sscratch → TrapFrame ptr.
-    // For M3 we derive task index from the scheduler's current().
+    // The calling task's index is the scheduler's current() task.
+    // (It is not read from sscratch → TrapFrame ptr.)
     let cur_id = crate::trap::dispatch::current_task_id();
     let tidx = cur_id.index as usize;
 
@@ -434,9 +434,9 @@ fn dispatch_m3(tf: &mut TrapFrame, nr: usize) {
 
 // ── M4 syscall handlers ───────────────────────────────────────────────────────
 
-/// `sys_task_spawn(a0=image_id) -> a0=task_handle_raw, a1=0`
+/// `sys_task_spawn(a0=cap_handle, a1=image_id) -> a0=status, a1=task_handle, a2=boot_lease`
 /// Requires `CapKind::TaskCreate` capability (RFC 004).
-/// `sys_task_spawn(a0=cap_handle, a1=image_id)` — RFC 048: handle-based ABI.
+/// RFC 048: handle-based ABI; a2 is the boot lease the spawner owns (RFC-0.48-001).
 pub fn sys_task_spawn(
     tf: &mut TrapFrame,
     table: &mut crate::task::tcb::TaskTable,
@@ -894,7 +894,7 @@ pub fn sys_audit_drain(tf: &mut TrapFrame) {
         return;
     }
 
-    // ── 3. Get caller page-table root for copy_to_user ───────────────────────
+    // ── 3a. Get caller page-table root for copy_to_user ──────────────────────
     let root_pfn = match table.get(cur_id) {
         Some(task) => task.satp_root_pfn,
         None => {
@@ -1111,20 +1111,20 @@ fn dispatch_lease_inspect(tf: &mut TrapFrame) {
 
 /// `sys_platform_info_get() -> a0=status, a1=virtio_blk_base_pa`
 ///
-/// Returns the physical base address of the first virtio-mmio block device
-/// found on the platform, scanning the static MMIO region table.
+/// Returns the physical base address of entry `MMIO_REGION_VIRTIO` (3) of the
+/// static MMIO region table, or `0x1000_1000` if the table is shorter. It scans
+/// nothing and looks at no device.
 ///
-/// RFC-v0.7.5-001 planned to return symbolic RegionIds here, but that
-/// requires all callers to be updated first.  `fjell-init` currently uses
-/// the returned value as `virtio_base = result.unwrap_or(0x1000_1000)` and
-/// checks `!= 0` only, so changing the return breaks no existing code.
-/// The symbolic-return path will be introduced as a separate syscall
-/// (`sys_platform_region_resolve`) alongside `DeviceInventory` capability
-/// support in v0.8.x.
+/// **Nobody calls it.** `fjell-init` did, with `unwrap_or(0x1000_1000)`, and no
+/// longer does (`crates/services/fjell-init/src/main.rs`); `storaged` scans for
+/// the device itself. `fjell-syscall` has the wrapper, and a stub for
+/// `sys_platform_region_resolve` that returns `UnknownSyscall`. RFC-v0.7.5-001
+/// planned symbolic RegionIds for the return value; they were never
+/// built.
 pub fn sys_platform_info_get(tf: &mut TrapFrame) {
     use crate::platform::qemu_virt::{MMIO_REGION_VIRTIO, mmio_region_table};
 
-    // Scan the MMIO region table for the virtio device region and return its PA.
+    // Take the virtio region from the MMIO region table (no scan) and return its PA.
     let table = mmio_region_table();
     let virtio_pa = if (MMIO_REGION_VIRTIO as usize) < table.len() {
         table[MMIO_REGION_VIRTIO as usize].base
@@ -1144,7 +1144,7 @@ pub fn sys_platform_info_get(tf: &mut TrapFrame) {
 ///   2. Slot-state check
 ///   3. Kind check      — must be `CapKind::MmioRegion`
 ///   4. Rights check    — must carry `CapRights::MMIO_MAP`
-///   5. Scope check     — (deferred; Any accepted)
+///   5. Scope check     — none asked for (`None` is passed); the scope is not compared
 ///   6. Lease check     — epoch must still match
 ///   7. Offset/size bounds within the static `MmioRegionTable` entry
 ///   8. Non-RAM (RFC 005 defense-in-depth)
@@ -1186,7 +1186,7 @@ pub fn sys_mmio_map(tf: &mut TrapFrame) {
         }
     };
 
-    // RFC 035 §2 + RFC 031: unified require_cap — kind=MmioRegion, right=MMIO_MAP.
+    // RFC 035 §"Kernel validation" + RFC 031: unified require_cap — kind=MmioRegion, right=MMIO_MAP.
     let region_idx = match fjell_cap::enforcement::require_cap(
         cs,
         cap_handle,
@@ -1508,17 +1508,17 @@ pub fn sys_mmio_unmap(tf: &mut TrapFrame) {
 
 // ── RFC-0.25-001: IRQ syscalls ──────────────────────────────────────────────
 
-/// `sys_irq_bind(a0=irq_cap) -> a0=status`
-///
-/// Records the calling task as the owner of the interrupt line described by
-/// `irq_cap`. Requires an `Interrupt` capability with `IRQ_BIND`. Does not
-/// touch the PLIC — the source's PLIC-level enable/priority is programmed
-/// once at boot (`plic::init` + `plic::enable`, `main.rs`); binding only
-/// records which task the trap handler should wake.
+// `sys_irq_bind(a0=irq_cap) -> a0=status`
+//
+// Records the calling task as the owner of the interrupt line described by
+// `irq_cap`. Requires an `Interrupt` capability with `IRQ_BIND`. Does not
+// touch the PLIC — the source's PLIC-level enable/priority is programmed
+// once at boot (`plic::init` + `plic::enable`, `main.rs`); binding only
+// records which task the trap handler should wake.
 /// `sys_reboot(a0=reboot_cap, a1=mode) -> a0=status`
 ///
 /// RFC-0.33-001 D8. Requires a `Reboot` capability with the `REBOOT` right —
-/// today only `bootctl` holds one (`spawn.rs` slot 1). `mode` is accepted and
+/// today `bootctl` (slot 1) and the `neg-test` fixture (slot 16) hold one. `mode` is accepted and
 /// ignored: this kernel has one reset mechanism and no distinct modes to
 /// choose between yet.
 ///
@@ -1640,8 +1640,8 @@ pub fn sys_irq_bind(tf: &mut TrapFrame) {
     // (masked) rather than storming on a persistently-asserted level
     // condition — see `trap/dispatch.rs::handle_external_interrupt`. Binding
     // now completes that outstanding claim so the source can re-arm for its
-    // new owner. Harmless if there was nothing outstanding (see
-    // `plic::complete`'s doc comment).
+    // new owner. With nothing outstanding this breaks `plic::complete`'s
+    // contract (the last `claim()` value), and is harmless on QEMU's model.
     // SAFETY: category=mmio-access `irq` came from a capability-checked
     // Interrupt cap.
     unsafe { crate::plic::complete(irq) };
@@ -1729,9 +1729,9 @@ pub fn sys_irq_wait(tf: &mut TrapFrame) {
 /// Re-arms the interrupt line after `sys_irq_wait` has returned. Requires an
 /// `Interrupt` capability with `IRQ_ACK`.
 ///
-/// The PLIC-level claim/complete pairing (R1) already happens synchronously
-/// in the trap handler (`trap/dispatch.rs::handle_external_interrupt`) at
-/// the moment the interrupt fires, not deferred to this call — so this is a
+/// The PLIC-level claim/complete pairing (R1) is split: the trap handler
+/// (`trap/dispatch.rs::handle_external_interrupt`) claims at the moment the
+/// interrupt fires and does not complete it; the complete is here — so this is a
 /// capability-checked protocol step for the driver ("I have finished
 /// handling the last interrupt") and, having verified that, completes the
 /// PLIC claim the trap handler deliberately left outstanding
@@ -1784,7 +1784,7 @@ pub fn sys_irq_ack(tf: &mut TrapFrame) {
 /// RFC 036 (v0.2.0): Allocate a DMA region.  Requires `CapKind::DmaRegion`
 /// with `CapRights::DMA_ALLOC` right (replaces v0.1.x kind-only check).
 ///
-/// Maximum 1 page (4 KiB) per DMA region — invariant DMA-003.
+/// Maximum 1 page (4 KiB) per DMA region — invariant DMA-005.
 pub fn sys_dma_alloc(tf: &mut TrapFrame) {
     use crate::mm::{address::VirtAddr, frame_alloc::FrameOwner, vspace::VmPerms};
     use crate::task::tcb::REG_A2;
@@ -1817,7 +1817,7 @@ pub fn sys_dma_alloc(tf: &mut TrapFrame) {
         }
     }
 
-    // RFC 036: MAX 1 page — invariant DMA-003.
+    // RFC 036: MAX 1 page — invariant DMA-005.
     let Some(size_bytes) = size_bytes else {
         tf.gpr[REG_A0] = SysError::InvalidArg as isize as usize;
         return;

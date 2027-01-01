@@ -199,5 +199,5 @@ impl ChannelTable {
 // No host test module: this crate is a `[[bin]]`-only `#![no_std]
 // #![no_main]` binary with its own `#[panic_handler]`, which collides with
 // `std`'s under `cargo test` (`E0152: duplicate lang item panic_impl`) —
-// confirmed live, not assumed. `ChannelTable`'s invariants are exercised by
-// the `upgrade` QEMU tier instead (RFC-0.35-001 R7).
+// confirmed live, not assumed. `ChannelTable`'s invariants are held by no test: no
+// channel opens in the `upgrade` QEMU tier, which this comment once named (RFC-0.35-001 R7).

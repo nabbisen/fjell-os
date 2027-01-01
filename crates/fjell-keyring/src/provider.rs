@@ -2,7 +2,7 @@
 //!
 //! Algorithm-agnostic verification (and, for some purposes, signing) over
 //! a `TrustAnchor` set.  Concrete providers live alongside the v0.3
-//! development trust provider; production providers will appear in v0.3.x.
+//! development trust provider; `fjell-sig-ed25519` provides an Ed25519 one.
 
 use crate::algorithm::SignatureAlgorithm;
 use crate::anchor::TrustAnchor;

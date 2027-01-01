@@ -687,10 +687,10 @@ fn bcb_corrupt_byte_fails_crc() {
     assert!(!bcb.is_valid(), "corrupted BCB must fail is_valid");
 }
 
-/// §C, first test, widened: every field in the serialisation is flipped in
-/// turn, so a field left out of `checksum_input` is a failure here rather
-/// than a silent hole. `version` above is one of these; the others, including
-/// both slots, were unchecked before RFC-0.32-002.
+/// §C, first test, widened: nine of the fifteen non-magic fields are flipped in
+/// turn (`tests_decode` flips every bit of the 49 bytes), so one of these left out of
+/// `checksum_input` is a failure here rather than a silent hole. `version` above is
+/// one of these; the others, including both slots, were unchecked before RFC-0.32-002.
 #[test]
 fn every_flipped_field_fails_the_crc() {
     let base = {
@@ -717,7 +717,7 @@ fn every_flipped_field_fails_the_crc() {
         assert!(!bcb.is_valid(), "flip {i} was not caught by the CRC");
     }
 
-    // The magic is rejected by its own check, not by the CRC.
+    // The magic is in the CRC input too, and is not re-sealed here: either check fails this block.
     let mut bcb = base;
     bcb.magic = [0u8; 8];
     assert!(!bcb.is_valid());

@@ -4,7 +4,7 @@
 //!   [0]   kernel sp  (boot stack top)
 //!   [8]   &TrapFrame (current task's trap frame)
 //!   [16]  temp user sp  save (written on entry, read back when saving gpr[2])
-//!   [24]  temp user t6  save (RFC 001: added to fix gpr[31] correctness)
+//!   [24]  temp user t6  save (RFC 001: gpr[31]); [32] temp user t5 save (gpr[30])
 
 use crate::arch::riscv64::csr::write_stvec;
 
@@ -22,7 +22,7 @@ pub unsafe fn init_trap() {
 /// Naked trap entry: save registers → call trap_dispatch → restore → sret.
 ///
 /// sscratch[0] = kernel sp, sscratch[8] = &TrapFrame,
-/// sscratch[16] = temp user sp, sscratch[24] = temp user t6.
+/// sscratch[16] = temp user sp, sscratch[24] = temp user t6, sscratch[32] = temp user t5.
 ///
 /// # Bug fix — x30 (t5) was saved AFTER csrr clobbered it with user_t6
 ///

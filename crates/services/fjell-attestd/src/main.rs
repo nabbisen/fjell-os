@@ -156,7 +156,7 @@ fn print_dec(mut n: u64) {
 /// RFC-0.40-001 R6: say what the record being signed CLAIMS, read out of the record
 /// itself with the same accessors the encoder uses, so a tier can compare it with
 /// what is true. (Nothing outside this service could read the record before:
-/// `GENERATE` returns only a digest and `EXPORT` is a stub.)
+/// `GENERATE` returns only a digest and there is no `EXPORT`.)
 ///
 /// **Every availability byte the record carries is printed**, derived from the same `Option` the encoder derives it from (RFC-0.57-002
 /// Amendment 5): a `0` is a value the record does not claim, and a line that left one out would be a claim nobody could read.
@@ -394,6 +394,6 @@ pub extern "C" fn service_main() -> ! {
 // onto an existing comment retrofits a design to a sentence, not the other
 // way around). Its own write to `CACHED_NONCE`, a `static mut`, would have
 // page-faulted the moment it ran: a service's image is mapped `R | X | U`,
-// never `W` (the constraint `fjell-semantic-stream`'s own module doc
-// documents) — a second, previously-latent defect in the code this
+// never `W` (the constraint the comment on the removed rings in
+// `fjell-semantic-stream`'s `main.rs` documents) — a second, previously-latent defect in the code this
 // deletion removes rather than fixes.

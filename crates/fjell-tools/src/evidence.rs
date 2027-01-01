@@ -7,7 +7,7 @@
 //! no default `--instrumented` answer, and no code path that reaches this
 //! from `test-all` or `release-rehearsal`.
 //!
-//! Two source shapes:
+//! Two source shapes for a log (a third, `--summary`, copies a `test-all` run's `summary.json` to `tests/evidence/test-all/<run-id>.summary.json`, RFC-0.56-002):
 //!
 //!   - `--run-dir <dir>` — a directory `qemu_run::run_profile` wrote (R3):
 //!     `run_id`, `profile`, `commit_sha` and `command` are read from its
@@ -21,7 +21,7 @@
 //!     `run-info.txt` to read. Nothing is inferred or defaulted here either;
 //!     a missing field is a refusal to promote, not a guess.
 //!
-//! `--instrumented <text>` is mandatory in both shapes. Write the literal
+//! `--instrumented <text>` is mandatory in every shape. Write the literal
 //! `none` for a clean build, or a description of what existed and that it
 //! is gone. There is no flag that promotes without answering this, and the
 //! command the trust report prints carries a placeholder the tool refuses

@@ -3,7 +3,7 @@
 //! # Invariants
 //!
 //! - IPC-A: a task cannot be in both sendq and recvq simultaneously.
-//! - IPC-B: payload and cap-transfer commit atomically.
+//! - IPC-B: the payload commits atomically (no capability is transferred: `IPC_CAPS` is 0, the cap fields stay zero).
 //! - IPC-D: sender_badge matches the endpoint capability badge at send time.
 //! - IPC-E (RFC 034): a blocked task whose lease is revoked is woken/cancelled.
 //!

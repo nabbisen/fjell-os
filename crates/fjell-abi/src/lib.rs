@@ -1,6 +1,6 @@
 //! Fjell OS — stable kernel / user-space ABI.
 //!
-//! Compiles in both `no_std` (kernel) and `std` (user-space tools) environments.
+//! Always `no_std`; usable from the kernel, user-space services and `std` host tools alike.
 
 #![no_std]
 

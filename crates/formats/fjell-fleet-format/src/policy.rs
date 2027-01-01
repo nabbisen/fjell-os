@@ -1,8 +1,8 @@
-//! Fleet policy wire format (RFC v0.8-002).
+//! Fleet policy wire format (RFC v0.8-005).
 //!
-//! A `FleetPolicy` is the signed set of rules governing what operations are
-//! permitted across the fleet. It is verified before any `FleetAction` is
-//! executed.
+//! A `FleetPolicy` is the set of rules governing what operations are
+//! permitted across the fleet. It has no signature field, and nothing signs,
+//! verifies or enforces it yet; no `FleetAction` is ever checked against it.
 
 use fjell_measure_format::Digest32;
 

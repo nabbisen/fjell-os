@@ -49,7 +49,7 @@ use std::process::{Command, ExitCode};
 use std::time::Instant;
 
 /// Default artefact glob patterns relative to workspace root.
-/// Extended as new services are added.
+/// A directory is scanned for `*.bin`, so a new service needs no entry here.
 const DEFAULT_TARGETS: &[&str] = &[
     "target/riscv64gc-unknown-none-elf/release/fjell-kernel",
     "crates/fjell-kernel/prebuilt", // directory: all *.bin inside
@@ -335,7 +335,7 @@ fn run_build(extra: &[&str]) -> bool {
 // ── Existing-digest check (fast, no rebuild) ─────────────────────────────────
 
 fn check_existing_digests(args: &[String]) -> ExitCode {
-    // In --skip-build mode: hash what is currently in target/ against a
+    // In --skip-build mode: hash the committed images (prebuilt/*.bin) against a
     // previously stored baseline (tests/repro/baseline-digests.txt).
     let baseline_path = args
         .windows(2)

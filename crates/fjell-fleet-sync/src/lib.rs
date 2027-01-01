@@ -2,13 +2,13 @@
 //!
 //! Fleet partition state machine and reconciliation types (RFC-v0.13).
 //!
-//! ## Three facilities
+//! ## What is here (types and checks; no runtime, no wire encoding, nothing signs or verifies)
 //!
 //! 1. **`FleetState`** — the partition FSM (§13-002):
 //!    `Healthy → Suspect → Partitioned → Reconciling → Healthy`
 //!
-//! 2. **`ReconcileManifest`** — signed artefact that the coordinator
-//!    produces after merging partitioned-side state (§13-002 §4).
+//! 2. **`ReconcileManifest`** — the shape of what a coordinator would produce
+//!    after merging partitioned-side state (§13-002 §4). It has a `signature` field; nothing encodes, signs or verifies it.
 //!
 //! 3. **`ReattestManifest`** — summary of a bulk re-attestation run
 //!    (§13-004 §2).
@@ -94,17 +94,17 @@ impl ReconcileDecision {
 /// Digest of a single record processed during reconciliation.
 #[derive(Clone)]
 pub struct ReconcileEntry {
-    /// SHA-256 of the canonical record bytes (first 32 bytes used as ID).
+    /// SHA-256 of the canonical record bytes (all 32 bytes).
     pub record_digest: [u8; 32],
     pub decision: ReconcileDecision,
     /// Reason code for `Rejected` entries.
     pub reason_code: u8,
 }
 
-/// The coordinator's signed reconciliation manifest (RFC-v0.13-002 §4).
+/// The coordinator's reconciliation manifest (RFC-v0.13-002 §4).
 ///
-/// Produced after merging a partitioned member's state.  Members apply
-/// the manifest after verifying the coordinator's signature.
+/// The design: produced after merging a partitioned member's state, and applied by
+/// members after verifying the coordinator's signature. Nothing here builds, applies or verifies one.
 pub struct ReconcileManifest {
     pub schema: u16,
     /// Monotonic per-coordinator reconciliation counter.
@@ -118,7 +118,7 @@ pub struct ReconcileManifest {
     /// Reconcile complete tick.
     pub reconcile_at: u64,
     pub entries: Vec<ReconcileEntry>,
-    /// Ed25519 signature over the canonical prefix.
+    /// Where an Ed25519 signature over the canonical prefix would go; nothing here fills or checks it.
     pub signature: [u8; 64],
 }
 
@@ -163,9 +163,9 @@ impl ReconcileManifest {
 
 // ── Coordinator promotion ─────────────────────────────────────────────────────
 
-/// Signed record promoting a member to coordinator (RFC-v0.13-005 §4).
+/// Record promoting a member to coordinator (RFC-v0.13-005 §4).
 ///
-/// Requires the `TrustAnchorRoot` signature.
+/// The design requires the `TrustAnchorRoot` signature; nothing here checks it.
 pub struct CoordinatorPromotion {
     pub schema: u16,
     /// Node being promoted.
@@ -175,7 +175,7 @@ pub struct CoordinatorPromotion {
     pub promoted_at_ns: u64,
     /// Fleet size at time of promotion.
     pub surviving_members: u16,
-    /// Signed by the `TrustAnchorRoot` key (RFC-v0.13-003 §5).
+    /// To be signed by the `TrustAnchorRoot` key (RFC-v0.13-003 §5); unchecked.
     pub signature: [u8; 64],
     pub signer_key_id: [u8; 16],
 }
@@ -299,7 +299,7 @@ pub fn check_summary_consistency(
         });
     }
 
-    // Temporal: boot count must not decrease (unless it IS a boot record)
+    // Temporal: boot count must not decrease (there is no exception for a boot record)
     if new_boot_count < prev_boot_count {
         errors.push(ConsistencyError::BootCountRegression {
             previous: prev_boot_count,
@@ -317,7 +317,7 @@ pub fn check_summary_consistency(
         });
     }
 
-    // Static: lifecycle transition must be valid per RFC-v0.9-004 FSM
+    // Static: lifecycle transition must be valid per `fjell_bundle_format::BundleLifecycle` (not RFC-v0.9-004 §7.1's states)
     // Valid transitions: 1→2, 2→3, 3→4, 4→5, 4→6; same state also allowed.
     let valid = prev_lifecycle == 0  // first summary
         || bundle_lifecycle == prev_lifecycle

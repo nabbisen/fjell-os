@@ -3,8 +3,8 @@
 //! Source of truth: RFC v0.3-003 §11.1.
 //!
 //! The `stable_record` helper and `TapMeta`/`TapRecord` builder traits
-//! are fixture utilities used by a subset of tests. Suppress dead_code
-//! lint: these will be exercised by future property-test expansion.
+//! are fixture utilities; no test calls `stable_record` or `tap_set_counter`.
+//! Suppress the dead_code lint for them.
 #![allow(dead_code)]
 
 extern crate alloc;

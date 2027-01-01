@@ -11,8 +11,8 @@
 //!
 //! 1. **Every `releases/<v>.md` has a `## [<v>] — ` CHANGELOG section.**
 //! 2. **Every CHANGELOG section for a version strictly below the workspace version, and at or above the *floor*, has a
-//!    non-empty record.** The floor is **derived** -- the lowest version that has a record -- never written: of 105 tags only
-//!    35 have a section and 27 a record, total from `0.21.3` on and absent before (the convention did not exist), and a
+//!    non-empty record.** The floor is **derived** -- the lowest version that has a record -- never written: only some of the tags have a section
+//!    and a record, total from a version on and absent before (the convention did not exist), and a
 //!    hand-written floor would fossilise today's history.
 //! 3. **`release.yml` triggers on exactly the bare three-component tag filter** ([`BARE_TAG_PATTERN`]), so a `v0.48.0` tag does
 //!    not publish -- silently, which is why the filter itself is judged.
@@ -23,7 +23,7 @@
 //!    dispatch are `ci` runs too); `publish` runs only if the verifying job's `ready` output is `'true'` (so a *deferred* run, which ends
 //!    green having published nothing, cannot publish); and no CI-wait constant is back.
 //!
-//! **What it does not do:** it does not show the workflow *runs*. The first real fire is the owner's.
+//! **What it does not do:** it does not show the workflow *runs*. The first real fire is the owner's. (The `release-records` subcheck also runs `criterion9`, `exit_criteria`, `closes_claims`, `cut_review` and `required_evidence`: each has its own module.)
 
 use std::collections::BTreeSet;
 

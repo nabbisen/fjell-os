@@ -11,7 +11,7 @@
 //!
 //! # Crate layout
 //!
-//! - `roster`  — `NodeRoster` (the signed set of fleet members).
+//! - `roster`  — `NodeRoster` (the set of fleet members; nothing signs or verifies it).
 //! - `policy`  — `FleetPolicy` (what operations are allowed and under what conditions).
 //! - `rollout` — `FleetRolloutPlan` (staged update delivery across nodes).
 //! - `action`  — `FleetAction` (typed capability-controlled remote operations).

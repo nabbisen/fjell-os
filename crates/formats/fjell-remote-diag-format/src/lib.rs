@@ -1,8 +1,8 @@
-//! Remote diagnostics request and response wire formats (RFC v0.8-005).
+//! Remote diagnostics request and response wire formats (RFC v0.8-004).
 //!
 //! Remote diagnostics is strictly one-directional: the fleet manager
 //! sends a `RemoteDiagRequest`; the node responds with a
-//! `RemoteDiagResponse` containing a signed `DiagBundle` snapshot.
+//! `RemoteDiagResponse` for a `DiagBundle` snapshot (the signature fields exist; nothing signs or checks them).
 //!
 //! No general remote execution. The node always controls what it exports.
 #![no_std]
@@ -98,7 +98,7 @@ pub struct RemoteDiagResponse {
     pub response_digest: Digest32,
     /// Ed25519 signature by the responding node's attestation key.
     pub node_signature: [u8; 64],
-    /// Inline payload (up to 512 bytes; larger payloads use chunked IPC).
+    /// Inline payload (up to 512 bytes; no chunked IPC exists for larger payloads).
     pub payload_len: u16,
     pub payload: [u8; 512],
 }

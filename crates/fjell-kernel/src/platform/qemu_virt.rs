@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 //! Hardcoded memory layout for the QEMU `virt` RISC-V machine.
 //!
-//! Full DTB parsing is deferred to a future milestone.  For M2, these
+//! Full DTB parsing is deferred to a future milestone; these
 //! constants are used directly.
 
 /// Physical address at which QEMU loads the kernel image.
@@ -61,7 +61,7 @@ pub fn qemu_virt_platform() -> PlatformInfo {
 
 // ── RFC 035: MmioRegionTable (v0.2.0 — static interim design) ────────────────
 
-/// Lifecycle state of an MMIO region object (RFC 035 §2.2).
+/// Lifecycle state of an MMIO region object (RFC 035 §"Region object").
 ///
 /// Static table entries are always `Active`.  If a region is revoked (future:
 /// via cap-broker lease revocation), it transitions to `Revoked` and all
@@ -74,7 +74,7 @@ pub enum MmioRegionState {
     Revoked,
 }
 
-/// A single bounded MMIO region (RFC 035 §2.2).
+/// A single bounded MMIO region (RFC 035 §"Region object").
 ///
 /// The static table (interim design) owns these.  In a future milestone the
 /// device manager populates the table from the DTB.
@@ -104,7 +104,7 @@ impl MmioRegionObject {
 /// Build the static MMIO region table.
 ///
 /// The interim design (RFC 035 §"Static region table") hard-codes the QEMU
-/// `virt` device layout.  DTB-driven discovery is deferred to v0.3.
+/// `virt` device layout.  DTB-driven discovery is not built.
 /// RFC 042: region 4 straddles RAM_BASE for the RAM-guard negative test.
 pub fn mmio_region_table() -> [MmioRegionObject; MMIO_REGION_COUNT] {
     let make = |id: u32, base: usize, size: usize, desc: &[u8]| {

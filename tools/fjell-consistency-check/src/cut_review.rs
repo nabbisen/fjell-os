@@ -574,8 +574,8 @@ mod tests {
         assert!(accepted_risk_statement("# t\n\n## Other\n").is_none());
     }
 
-    /// The real tree, at its tip: no record is at or above the written floor yet, so nothing is asked -- said here so the line the
-    /// subcheck prints ("0 asked") is not mistaken for a pass that looked at something.
+    /// The real tree: every record **below** the written floor carries no such field, which is why the floor exists. Records at or above it are asked
+    /// by the subcheck, and the line it prints says how many -- this test does not look at those.
     #[test]
     fn the_floor_is_a_literal_and_the_real_released_records_are_all_below_it() {
         assert_eq!(FLOOR, "0.55.0");

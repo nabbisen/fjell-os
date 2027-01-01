@@ -3,7 +3,7 @@
 //! This crate is free of arch and platform dependencies so the full capability
 //! state machine can be unit-tested on the host before integration into the kernel.
 //!
-//! # Key types (v0.2.0)
+//! # Key types
 //!
 //! - [`CapHandle`]     — generation-tagged slot reference
 //! - [`CapRights`]     — 64-bit permission bitmask (extended in RFC 031)

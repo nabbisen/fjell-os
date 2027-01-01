@@ -17,12 +17,12 @@ pub use fjell_abi::service::{SERVICE_BASE_VA, SERVICE_STACK_TOP};
 
 // ── Embedded flat binaries ────────────────────────────────────────────────────
 // Flat binaries are pre-built from the service crates and committed to
-// `crates/fjell-kernel/prebuilt/`.  They are automatically refreshed by
-// `cargo xtask build-services` or by the kernel's `build.rs`.
+// `crates/fjell-kernel/prebuilt/`.  They are refreshed by `cargo xtask build-services`;
+// the kernel's `build.rs` builds nothing, it only checks that some of them exist.
 //
 // To rebuild manually:
 //   cargo xtask build-services
-// or:
+// or (only these six packages; `build-services` builds every image):
 //   RUSTC_BOOTSTRAP=1 cargo build --release \
 //     --target riscv64gc-unknown-none-elf \
 //     -Z build-std=core,compiler_builtins \

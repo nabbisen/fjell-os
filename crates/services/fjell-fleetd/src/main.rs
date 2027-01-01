@@ -7,7 +7,7 @@
 //!   4. Validate incoming `FleetAction` requests against policy.
 //!   5. Process `RemoteDiagRequest` (cap-controlled; no arbitrary exec).
 //!
-//! Today it does the last of these only (and announces itself ready); the roster, policy, rollout and action rules are in `fjell-fleet-format`, held by that
+//! Today it does none of these: it announces itself ready and, on a console byte `init` relays, asks `diagnosticsd` for a bundle (not a `RemoteDiagRequest`; see below). The roster, policy, rollout and action rules are in `fjell-fleet-format`, held by that
 //! crate's host tests (RFC-0.57-007 Amendment 2 A5).
 //!
 //! RFC-0.37-001 (closes E-078, E-081): this service was never spawned at
@@ -19,7 +19,7 @@
 //! `sys_exit(0)`, naming a loop this file never wrote. This line gives it
 //! one: `service_main` now
 //! sends readiness and enters a real loop rather than exiting, becoming the
-//! node-side endpoint of the conversation RFC-v0.8-005 specifies — not a
+//! node-side endpoint of the conversation RFC-v0.8-004 specifies — not a
 //! real `RemoteDiagRequest` arriving over the network (that stays out of
 //! scope; the trigger is a console byte `init` relays, like
 //! `fjell_service_api::neg_test::RUN_REBOOT`), but a genuine IPC round trip

@@ -1,6 +1,6 @@
 //! The lease table -- RFC 033 lease epoch revocation (v0.2.0 Phase 2), extracted from the kernel (RFC-0.50-001).
 //!
-//! This was `crates/fjell-kernel/src/lease/mod.rs`. It moved, with its seven tests, because a test in a bare-metal crate is
+//! This was `crates/fjell-kernel/src/lease/mod.rs`. It moved, with its first seven tests (more have been added since), because a test in a bare-metal crate is
 //! never compiled (E-134) -- and because four of the seven could not have passed if it had been: `revoke` ended in a call that
 //! dereferences kernel globals (the task, scheduler, capability and endpoint tables) on every successful revoke. **The seam is
 //! that call.** This crate owns the table and **returns what must be woken** ([`Revoked`], [`RevokedBatch`]); the kernel does the

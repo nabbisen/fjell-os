@@ -29,7 +29,7 @@ pub struct SnapshotDigest {
     pub policy_hash: [u8; 8],
     pub store_seq: u64,
     /// Sequence number of the last audit record persisted before this snapshot
-    /// (RFC 041 §"Snapshot extension").  0 if no audit records have been
+    /// (RFC 041 §"Snapshot inclusion").  0 if no audit records have been
     /// persisted yet.
     pub audit_last_seq: u64,
     /// Total audit records dropped (kernel ring overflows) since boot, as
@@ -134,7 +134,7 @@ impl SystemSnapshot {
 // ── RFC 041: evidence continuity verification ─────────────────────────────────
 
 /// Error returned when audit evidence continuity cannot be confirmed
-/// at rollback or attestation time (RFC 041 §"Continuity check").
+/// at rollback or attestation time (RFC 041).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EvidenceGapError {
     /// Records were dropped before this snapshot was taken.
@@ -148,7 +148,7 @@ pub enum EvidenceGapError {
 
 impl SystemSnapshot {
     /// Verify that the snapshot's audit evidence is continuous relative to
-    /// `prev`, the immediately preceding snapshot (RFC 041 §"Continuity check").
+    /// `prev`, the immediately preceding snapshot (RFC 041).
     ///
     /// Returns `Ok(())` if evidence is continuous; `Err` if there is a gap.
     pub fn verify_evidence_continuity(
@@ -301,7 +301,7 @@ pub enum SnapshotImportError {
     ReplayDetected = 0x06,
 }
 
-/// Signed snapshot envelope (v1 or v2).
+/// Snapshot envelope (v1 or v2): no signature field; only `snapshot_digest`, and nothing signs or imports it.
 pub struct SnapshotEnvelope {
     pub schema_version: u16,
     pub source_identity_digest: Digest32,

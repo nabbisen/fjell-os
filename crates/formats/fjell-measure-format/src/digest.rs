@@ -211,7 +211,7 @@ mod tests {
 
     #[test]
     fn sha256_abc() {
-        // SHA-256("abc") = ba7816bf8f01cfea414140de5dae2ec73b00361bbef0469324984298824b5
+        // SHA-256("abc") = ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
         let d = Digest32::of(b"abc");
         assert_eq!(d.0[0], 0xba);
         assert_eq!(d.0[1], 0x78);
@@ -222,7 +222,7 @@ mod tests {
         // SHA-256 of 1000 'a's — verifies multi-block correctness
         let data = [b'a'; 1000];
         let d = Digest32::of(&data);
-        // First byte should be non-zero (deterministic)
+        // Only that the whole digest is not zero; no known answer for 1000 'a's is pinned here
         assert_ne!(d, Digest32::ZERO);
     }
 

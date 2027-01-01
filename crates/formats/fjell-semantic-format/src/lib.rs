@@ -454,7 +454,7 @@ pub struct StreamFilter {
     pub include_intent: bool,
     pub include_state: bool,
     pub include_event: bool,
-    pub min_severity: Severity,
+    pub min_severity: Severity, // not read by `matches`: this filter does not filter by severity
 }
 
 impl StreamFilter {
@@ -489,7 +489,7 @@ pub enum ExportFormat {
 /// Maximum number of rows in a `EvidenceMatrix` state node.
 pub const MAX_EVIDENCE_ROWS: usize = 16;
 
-/// One row in the evidence matrix (RFC 041 §"Evidence matrix").
+/// One row in the evidence matrix (RFC 041).
 ///
 /// Maps a security event kind to its audit coverage status.
 #[derive(Clone, Copy, Debug)]
@@ -526,7 +526,7 @@ impl EvidenceRow {
 // ── RFC 041: security audit state node ────────────────────────────────────────
 
 /// Build a `StateNode` reporting the current audit-trail health
-/// (RFC 041 §"SecurityAuditState").
+/// (RFC 041 §"Semantic publication of audit failure states").
 pub fn security_audit_state_node(
     audit_last_seq: u64,
     audit_dropped_count: u64,

@@ -1,14 +1,14 @@
 //! Virtio split-queue descriptor management (virtio spec 1.2 §2.7).
 //!
-//! Implements the host-testable queue descriptor logic for the real
-//! RX/TX path (RFC-v0.7.3-001).
+//! Implements the host-testable queue descriptor logic for an RX/TX path
+//! (RFC-v0.7.3-001) that no image runs: nothing outside tests calls it.
 //!
 //! The physical DMA buffers are owned by the driver binary and passed
 //! in as byte slices; this module tracks indices and metadata only.
 
 use fjell_net_format::NET_RING_DESCRIPTORS;
 
-/// Number of descriptors per virtqueue (power of 2, ≤ NET_RING_DESCRIPTORS).
+/// Number of descriptors per virtqueue (a power of 2, equal to NET_RING_DESCRIPTORS).
 pub const QUEUE_SIZE: u16 = NET_RING_DESCRIPTORS as u16;
 
 /// Virtio queue descriptor flags (spec §2.7.5).
@@ -32,7 +32,7 @@ pub struct VirtqDesc {
 }
 
 /// Available ring — driver → device.
-/// The driver writes descriptor indices here and bumps `avail_idx`.
+/// The driver writes descriptor indices here and bumps `idx`.
 #[derive(Debug)]
 pub struct AvailRing {
     pub flags: u16,
@@ -69,7 +69,7 @@ pub struct VirtqUsedElem {
 }
 
 /// Used ring — device → driver.
-/// The device writes `VirtqUsedElem`s and bumps `used_idx`.
+/// The device writes `VirtqUsedElem`s and bumps `idx`.
 #[derive(Debug)]
 pub struct UsedRing {
     pub flags: u16,

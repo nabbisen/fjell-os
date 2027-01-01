@@ -7,7 +7,7 @@
 use fjell_measure_format::Digest32;
 
 pub const NODE_IDENTITY_SCHEMA_VERSION: u16 = 1;
-/// `StoreRecordKind` tag for a committed `NodeIdentity` record (v0.7-001 §6.3).
+/// Tag the design (v0.7-001 §6.3) gives a committed `NodeIdentity` record; not a `fjell_store_format::RecordKind`, which the store refuses.
 pub const STORE_RECORD_KIND_IDENTITY: u16 = 0x0020;
 
 /// 16-byte opaque node identifier (random at first boot, persisted).

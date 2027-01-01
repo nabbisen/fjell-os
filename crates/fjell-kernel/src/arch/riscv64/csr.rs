@@ -145,7 +145,7 @@ pub unsafe fn write_sie(v: usize) {
     unsafe { core::arch::asm!("csrw sie, {}", in(reg) v) };
 }
 
-/// Enable supervisor external and timer interrupts.
+/// Enable supervisor external and timer interrupts. Nothing calls this: the kernel calls `enable_external_interrupt`.
 ///
 /// # Safety
 /// Must only be called after `stvec` is installed and the trap handler is ready.

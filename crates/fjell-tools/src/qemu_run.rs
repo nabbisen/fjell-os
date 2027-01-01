@@ -5,10 +5,10 @@
 //! smoke runner (`qemu-test`) and the negative runner (`qemu-negative`)
 //! are thin wrappers around `run_profile`.
 //!
-//! Profiles live under `tests/qemu/profiles/<name>.toml`.  v0.1.1 ships
-//! a minimal hand-parsed TOML reader to avoid pulling a heavy dep into
-//! the xtask crate.  The supported subset is enough for the v0.1.x
-//! profiles; v0.2 may switch to `toml` if profiles grow.
+//! Profiles live under `tests/qemu/profiles/<name>.toml`, read by a
+//! minimal hand-parsed TOML reader (`load_profile`), not by the `toml`
+//! crate.  It supports the subset the profiles use: the keys that
+//! `load_profile` names, as strings, numbers and arrays of strings.
 
 use std::fs;
 use std::io::{Read, Write};
@@ -131,7 +131,7 @@ pub struct Profile {
     pub expect_image_set_digest: Vec<String>,
     /// RFC-0.39-002 R5: the same discipline for the **measurement chain head**.
     /// For each prefix the run must print that prefix followed by the 64 hex
-    /// digits of the chain head after the four events a boot appends, as the
+    /// digits of the chain head after the one event a boot appends, as the
     /// host derives it (`chain_head::boot_chain_head`: external `sha2`, the
     /// preimage assembled by hand, the events written out in the module, the
     /// image-set digest recomputed from the prebuilt images). Equality, not
@@ -147,10 +147,10 @@ pub struct Profile {
     /// (a record `auditd` slept through is late, not absent). See
     /// `audit_trail::judge_echoes`. Empty for every other profile.
     pub expect_echoed: Vec<String>,
-    /// RFC-0.41-001: names the line a test prints after issuing a burst of probe
-    /// records (`count=<B> base=<N>`). The trail must **account** for the burst:
-    /// records printed plus the records the gap notices declare lost equals `B`, and
-    /// at least one was lost. See `audit_trail::judge_accounted`. Empty elsewhere.
+    /// RFC-0.41-001: `"<begin prefix> => <end prefix> => noise<=N"`, the lines a test prints around a burst
+    /// of probe records (the end line carries `count=<B> base=<N>`). The trail must **account** for the burst:
+    /// records printed plus the records the gap notices declare lost equals `B` (plus up to `N` unrelated
+    /// ones), and at least one was lost. See `audit_trail::judge_accounted`. Empty elsewhere.
     pub expect_accounted: Vec<String>,
     /// RFC-0.41-001 R11: `"<begin prefix> => <end prefix> => <required text>"`. At least
     /// one line containing the required text must fall between the first begin line and
@@ -225,7 +225,7 @@ impl Profile {
             && self.expect_last.is_empty()
     }
 
-    /// Build the default smoke profile for one milestone (`m1`..`m8`).
+    /// Build the default smoke profile for one milestone (`m7` or `m8`: `smoke::MILESTONES`).
     pub fn smoke(milestone: &str, marker: &str) -> Self {
         // Whether a smoke milestone is release-gated is a fact about `test-all`, not a default: `SMOKE_PROFILES` is the list it
         // runs, and `qemu-test` accepts more names than that (`m7`). A synthesised profile that said `true` for every name would
@@ -815,7 +815,7 @@ const FORBIDDEN: &[&str] = &[
 /// 3. Run QEMU with `timeout(N) qemu-system-riscv64 ...`.
 /// 4. Capture combined stdout + stderr to `serial.log`.
 /// 5. Write `qemu-command.txt` and `expected-markers.txt`.
-/// 6. Assert every expected marker via `qemu-log-check::log_check`.
+/// 6. Judge every expectation of the profile against the log, here in this function (not through `qemu-log-check`).
 /// 7. Write `result-summary.txt` and return the verdict.
 pub fn run_profile(p: &Profile) -> ExitCode {
     let art = ArtifactDir::for_run(&p.name, p.release_gated);
@@ -834,8 +834,8 @@ pub fn run_profile(p: &Profile) -> ExitCode {
         );
     }
 
-    // Build kernel if needed (smoke profiles always build_all; the
-    // arg `--profile` path assumes the kernel is already built).
+    // Build kernel only if it is missing here (`qemu-test` and `qemu-run` build before they get
+    // here: `qemu-run` unless `--no-build`).
     if !Path::new(&p.kernel).exists() {
         eprintln!("[xtask] kernel ELF missing — running build_all()");
         let _ = build_all();
@@ -936,7 +936,7 @@ pub fn run_profile(p: &Profile) -> ExitCode {
     }
     for prefix in &p.expect_chain_head {
         expected_text.push_str(&format!(
-            "\n{prefix}<64 hex: the measurement chain head after the four events a boot \
+            "\n{prefix}<64 hex: the measurement chain head after the one event a boot \
              appends, recomputed on the host (chain_head.rs)>    [equality]"
         ));
     }
@@ -1629,9 +1629,9 @@ pub(crate) fn profile_ends_by_machine_shutdown(root: &Path, name: &str) -> bool 
     load_profile(root, name).is_ok_and(|p| p.expect_shutdown.is_some())
 }
 
-/// Minimal TOML reader for the v0.1.x profile schema.
+/// Minimal TOML reader for the profile files.
 ///
-/// Supports:
+/// Supports, among others (the list is not complete; the keys the body below reads are):
 ///   name             = "string"
 ///   kernel           = "path"
 ///   disk             = "path"

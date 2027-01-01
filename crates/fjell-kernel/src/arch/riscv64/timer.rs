@@ -26,7 +26,7 @@ pub const TIMEBASE_HZ: u64 = 10_000_000;
 /// assertion below makes a build error rather than a silent rounding.
 pub const NS_PER_TICK: u64 = 1_000_000_000 / TIMEBASE_HZ;
 const _: () = assert!(1_000_000_000 % TIMEBASE_HZ == 0);
-// And it agrees with `TICKS_PER_MS` below: a millisecond is that many ticks.
+// And it agrees with `TICKS_PER_MS` above: a millisecond is that many ticks.
 const _: () = assert!(TIMEBASE_HZ / 1_000 == TICKS_PER_MS);
 
 /// A counter reading in nanoseconds. Saturates rather than wrapping (at ~584 years), so

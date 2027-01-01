@@ -11,9 +11,9 @@
 //! - Net domain:              `0x0140..=0x014F`
 //! - Recovery domain:         `0x0150..=0x015F`
 //! - Platform domain:         `0x0160..=0x016F`
-//! - Health domain:           `0x0170..=0x017F`
+//! - Health domain:           `0x0170..=0x017F` (SUMMARY, `0x0180..=0x01FF`, follows, with no entries)
 //! - FLEET domain (reserved): `0x0200..=0x02FF`
-//! - SDK domain (reserved):   `0x0300..=0x03FF`
+//! - SDK domain (reserved):   `0x0300..=0x03FF` (HEALTH-EXT, `0x0400..=0x04FF`, is reserved likewise)
 #![no_std]
 
 pub mod catalog;

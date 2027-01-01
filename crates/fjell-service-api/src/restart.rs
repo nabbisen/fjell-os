@@ -95,7 +95,7 @@ pub const DEFAULT_BUDGET: u32 = 3;
 /// enough to be observed inside a boot.
 pub const DEFAULT_COOLDOWN_NS: u64 = 10_000_000; // 10 ms
 /// A service that **stays up this long** is healthy again: its restart count and cooldown reset. Without it a service that crashes once a
-/// day is abandoned in a week.
+/// day is abandoned in a few days (`DEFAULT_BUDGET`).
 pub const DEFAULT_STABLE_RESET_NS: u64 = 30_000_000_000; // 30 s
 
 /// Why a restart did not happen -- **one enum, stable numeric values**, so the console line and `bootctl`'s report cannot disagree.

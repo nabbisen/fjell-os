@@ -172,7 +172,7 @@ mod tests {
         (p.to_string(), t.to_string())
     }
 
-    /// Samples are built from pieces, so that this file does not contain what it forbids anywhere else.
+    /// A sample's command name, as a `String`. The names are written out in full in this file, which `EXEMPT` excludes by path.
     fn cmd(name: &str) -> String {
         name.to_string()
     }

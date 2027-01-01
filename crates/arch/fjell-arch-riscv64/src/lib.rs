@@ -1,7 +1,7 @@
 //! RISC-V 64-bit `ArchIdentity` implementation (RFC v0.5-003).
 //!
-//! All RISC-V-specific code lives here; `fjell-arch` and the kernel
-//! import only the trait.
+//! Only the architecture tag and a few constants live here, and nothing uses this
+//! crate. The kernel's own RISC-V code is `crates/fjell-kernel/src/arch/riscv64/`.
 #![no_std]
 
 use fjell_arch::ArchIdentity;

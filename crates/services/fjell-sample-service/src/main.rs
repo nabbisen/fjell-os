@@ -1,7 +1,7 @@
 //! Sample user-space service.
 //!
 //! Serves heartbeat requests from service-manager and, for RFC 042 negative
-//! testing, handles the `BIND_LEASE_FOR_IPC_TEST` protocol:
+//! testing, handles the `BIND_LEASE_FOR_IPC_TEST` protocol below (and likewise `BIND_LEASE_AND_CALL_BACK`, `TRY_RECV_CALL_TEST` and the IPC probes; it emits one intent to semantic-stream):
 //!
 //! 1. neg-test sends `BIND_LEASE_FOR_IPC_TEST`.
 //! 2. sample-service **creates a lease** (RFC-0.42-001 R2: a task binds only
@@ -178,9 +178,9 @@ fn lease_and_bound_copy(
 // the SERVICE_READY signal is gone — every service now gets an
 // unconditional slot for this instead
 // (`fjell_service_api::ready::SERVICE_READY_SEND_SLOT`), routed to
-// service-manager's own dedicated object rather than the contested
-// shared object 0 (also defaulted-to by auditd and bootctl — see
-// rfcs/answers/RFC-0.28-001-readiness-topology-answer.md §3).
+// service-manager's own dedicated object rather than the then-shared
+// object 0 (also defaulted-to by auditd and bootctl — see
+// rfcs/answers/RFC-0.28-001-readiness-topology-answer.md §3; RFC-0.41-002 ended it).
 // semantic-stream endpoint cap (object 7), pre-installed by spawn.rs
 // (RFC-v0.23-001) so the SDK reference service can emit an intent node.
 const SEM_STREAM_EP: u32 = 3;

@@ -1,6 +1,6 @@
 //! **What a message carries, shown on the running kernel** (RFC-0.57-008, criteria 3, 4, 7, 8, 9).
 //!
-//! Every IPC syscall in this file is issued **by hand**: the library's wrappers add the word count and set every register, which is what the
+//! Every IPC syscall that carries a probe in this file is issued **by hand** (`unknown_requests_are_refused` and `run` call the library's wrappers, with nothing malformed): the library's wrappers add the word count and set every register, which is what the
 //! kernel must not depend on. A test that went through them would be testing the pair, and a defect in one would be covered by the other. The
 //! four blocks here are allowed **by name** in the callsite audit (`ALLOWED_RAW_SYSCALL_SITES`, `fjell-neg-test`), and for this reason only.
 //!
@@ -110,7 +110,7 @@ fn tag(label: u16, words: usize, caps: usize) -> usize {
     (label as usize) | (words << 16) | (caps << 24)
 }
 
-/// Criteria 4 and 9, from the sending side: nothing here reaches the helper, because the kernel refuses the tag before it queues anything.
+/// Criteria 4 and 9, from the sending side: no refused message here reaches the helper, because the kernel refuses the tag before it queues anything; the last call, a valid four-word one, does.
 fn refusals_and_the_four_word_message() {
     let five = [0xF1, 0xF2, 0xF3, 0xF4];
     // A tag naming five words, on a send and on a call.

@@ -16,7 +16,7 @@ impl TrustProviderId {
     /// provider.
     pub const UNSET: Self = Self(0);
 
-    /// Construct an id.  `id == 0` is normalised to `UNSET`.
+    /// Construct an id.  `0` is `UNSET` (nothing is normalised).
     pub const fn new(id: u32) -> Self {
         Self(id)
     }

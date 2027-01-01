@@ -23,9 +23,9 @@ pub enum MeasurementKind {
     ProvenanceSidecarChecked = 0x0D,
     VerificationFailed = 0x0E,
     FreshnessRejected = 0x0F,
-    /// PlatformProfile loaded and digest verified (RFC v0.5-001 §7.3).
+    /// PlatformProfile loaded and digest verified (RFC v0.5-001 §7.3); no service appends this kind yet.
     PlatformProfileLoaded = 0x10,
-    /// BoardProfile loaded, digest verified, and platform_ref matched (RFC v0.5-001 §7.3).
+    /// BoardProfile loaded, digest verified, platform_ref matched (RFC v0.5-001 §7.3); no service appends this kind yet.
     BoardProfileLoaded = 0x11,
 }
 
@@ -169,13 +169,13 @@ pub enum MeasurementError {
 
 /// One event in the append-only measurement chain.
 ///
-/// The `chain_digest` field is computed deterministically from all fields plus
-/// the previous event's chain_digest, making the full history tamper-evident.
+/// The `chain_digest` field is computed deterministically from every field except `tick`,
+/// plus the previous event's chain_digest, making the history tamper-evident.
 #[derive(Clone, Copy, Debug)]
 pub struct MeasurementEvent {
     /// Monotonically increasing sequence number (starts at 1).
     pub seq: u64,
-    /// Kernel tick at event creation.
+    /// Kernel tick at event creation (not written into `chain_digest`).
     pub tick: u64,
     /// Category of this measurement.
     pub kind: MeasurementKind,
@@ -428,7 +428,7 @@ mod tests {
         // stronger golden: not just "hashes the same" but "wrote the same
         // bytes". Reconstructed here exactly as compute_chain_digest's own
         // body does (`#![no_std]`, no `alloc`: a fixed array and a cursor),
-        // to capture it once before the encoder moves.
+        // to pin the bytes the encoder writes (the stream has no `tick`).
         let mut raw = [0u8; 130];
         let mut i = 0;
         let put = |raw: &mut [u8; 130], i: &mut usize, b: &[u8]| {

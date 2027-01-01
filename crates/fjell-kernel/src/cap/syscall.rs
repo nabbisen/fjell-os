@@ -489,7 +489,7 @@ fn refuse_bind_lease(tf: &mut TrapFrame, e: SysError, lease_id: u32, slot: usize
 ///    has one, is still live. Otherwise `PermissionDenied`. It is first so a caller
 ///    without authority learns nothing about the target or the lease. The syscall's
 ///    ABI carries no handle for the authority, so the caller's CSpace is scanned
-///    for one. Today `init`, `sample-service` and `neg-test` hold it.
+///    for one. Today `sample-service` and `neg-test` hold it (`task/spawn.rs`).
 /// 2. **The target** — `cap_handle` names an occupied slot of the caller's CSpace
 ///    (generation-checked), else `InvalidCap`; and it is **not already bound**,
 ///    else `BadState`. No existing `SysError` says "this capability already has a

@@ -175,7 +175,7 @@ pub struct PublishedSummary {
 
 /// **The published copy's own reader -- not [`crate::trust_report`]'s `read_run`, which is unchanged and still refuses a summary found
 /// under another directory's name.** That refusal is what closed the copied-directory case (RFC-0.56-001 D1), and a copy published as
-/// `tests/evidence/<rfc>/<name>.summary.json` is, by construction, not under its run's name.
+/// `tests/evidence/test-all/<run-id>.summary.json` (`evidence::SUMMARY_DIR`) is, by construction, not under its run's name.
 ///
 /// So the published copy's identity is attested the way the rest of `tests/evidence/` is: by the **provenance file beside it**, whose
 /// `run_id` the promotion tool read from the run's own `run-info.txt`. This reader requires that the summary's `run` equal that `run_id`,

@@ -22,8 +22,8 @@ use crate::{
 use fjell_abi::service::ImageId;
 
 // ── Shared kernel state accessed from trap_dispatch ───────────────────────────
-// These are the same KS statics defined in main.rs, accessed via extern.
-// For M2, we use a module-local accessor pattern.
+// The kernel state (the KS statics defined in main.rs) is reached through
+// `crate::get_kernel_state()` and `crate::get_lease_table()`.
 
 /// Transfer control to the first user task.
 ///
@@ -521,8 +521,8 @@ fn wait_for_an_interrupt_and_take_it() {
 /// own comment admitted that spawn order shifts — so every service added after
 /// the list was written was reported under another service's name (RFC-0.34-001
 /// found `proxy-text` faulting as `virtio-blk`). A fault report that names the
-/// wrong service is worse than one that names none. Nothing matches on these
-/// labels (no profile, tool or page does); they are for a person reading a log.
+/// wrong service is worse than one that names none. Only the `neg-test` fault line is matched
+/// (`tests/qemu/profiles/dma.toml`, `mmio-unmap.toml`); the labels are for a person reading a log.
 fn task_label(id: crate::task::TaskId, image_id: ImageId) -> &'static str {
     if id.index == 0 {
         return "idle";
@@ -590,7 +590,7 @@ pub const INIT_DID_NOT_EXIT_CLEANLY: &str =
 
 /// Return the index of the currently running task (used by M4 syscall dispatch).
 ///
-/// Returns 0 (idle) if no task is currently scheduled.
+/// [`current_task_idx`] is the same, with `None` turned into 0 (`task_label` reads 0 as idle).
 /// The running task's table index, or `None` when there is no current task.
 /// Unlike [`current_task_idx`] this does not report 0 for "none" (RFC-0.34-002 D4).
 pub fn current_task_index() -> Option<usize> {
@@ -605,7 +605,7 @@ pub fn current_task_id() -> crate::task::TaskId {
     let (_, sched, _, _) = unsafe { crate::get_kernel_state() };
     // RFC-0.49-001 D3: the running task's **real** id (index *and* generation), as the scheduler holds it. Every syscall
     // handler runs on behalf of `sched.current()`, so the fallback -- the idle task, which is never destroyed and whose
-    // generation is 0 -- is unreachable from a syscall; it exists so this is not an `Option` at forty call sites.
+    // generation is 0 -- is unreachable from a syscall; it exists so this is not an `Option` at every call site.
     sched.current().unwrap_or(crate::task::TaskId::new(0, 0))
 }
 

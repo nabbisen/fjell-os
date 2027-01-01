@@ -133,7 +133,7 @@ fn dev_signed_by() -> SignedByDescriptor {
 
 #[test]
 fn v2_digest_changes_when_any_field_changes() {
-    // Every claim of the full record, changed on its own. A claim the digest does not cover would not show here as a difference.
+    // Most claims of the full record, each changed on its own (not rootfs digest, policy verified, provider kind or profile tag). A claim the digest does not cover, and that is listed here, would show as no difference.
     let base = full_record();
     let mutations: &[(&str, fn(&mut AttestationRecordV2))] = &[
         ("profile", |r| {

@@ -189,8 +189,8 @@ fn cargo_cmd() -> Command {
 
 /// Try multiple objcopy tool names (LLVM and GNU variants).
 ///
-/// Priority: $FJELL_OBJCOPY > llvm-objcopy > riscv64-unknown-elf-objcopy >
-///           llvm-objcopy-{18,17,16}
+/// Candidates: $FJELL_OBJCOPY alone when it is set; otherwise the first found of llvm-objcopy,
+///           riscv64-unknown-elf-objcopy, llvm-objcopy-{18,17,16,15}
 fn run_objcopy(elf: &PathBuf, flat: &PathBuf) -> bool {
     let candidates: Vec<String> = if let Ok(v) = std::env::var("FJELL_OBJCOPY") {
         vec![v]
@@ -283,7 +283,7 @@ fn bss_end_page_aligned(elf: &PathBuf) -> Option<String> {
     // If BSS is empty and both symbols are the same, treat as no BSS.
     // Code accessing the address at bss_start still needs the page mapped
     // because the runtime may compute a pointer to __bss_start.
-    // So we proceed even for empty BSS if it starts at a new page.
+    // So we proceed even for an empty BSS: the page holding __bss_start is covered below, wherever it lies.
 
     // --- 2. Get highest ALLOC PROGBITS section end -------------------------
     let re_candidates = [
@@ -338,8 +338,8 @@ fn bss_end_page_aligned(elf: &PathBuf) -> Option<String> {
     // but bss_end far beyond (e.g. at 0x4a000) when static buffers are large.
     // Using bss_start for the check caused false-None returns in that case.
     let bss_cover_end = if bss_end <= bss_start {
-        // Empty BSS — if it sits exactly at a page boundary we still want
-        // that page mapped so runtime code using __bss_start doesn't fault.
+        // Empty BSS — the page holding __bss_start is still covered (wherever it lies)
+        // so runtime code using __bss_start doesn't fault.
         let bss_page_start = bss_start & !(PAGE - 1);
         bss_page_start + PAGE
     } else {

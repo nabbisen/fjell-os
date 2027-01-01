@@ -1,11 +1,11 @@
 //! Boot entry for Fjell OS on RISC-V 64.
 //!
 //! M2 adds an M-mode shim that:
-//!   1. Selects hart 0 (parks others).
+//!   1. Selects hart 0 (parks others), then clears `satp`.
 //!   2. Zeros BSS.
 //!   3. Sets the early stack pointer.
-//!   4. Configures trap delegation (all exceptions + timer/software interrupts
-//!      delegated to S-mode).
+//!   4. Configures trap delegation (`m_mode_setup`: all exceptions + the S-mode
+//!      software, timer and external interrupts delegated to S-mode).
 //!   5. Transfers control to S-mode via `mret`, calling `s_mode_entry`.
 //!
 //! S-mode receives `hart_id` (a0) and `dtb_pa` (a1) forwarded from firmware.

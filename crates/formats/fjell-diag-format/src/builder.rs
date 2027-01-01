@@ -158,7 +158,7 @@ impl BundleBuilder {
     ///        created_tick u64 LE ||
     ///        provider_id u32 LE ||
     ///        keyring_anchor_epoch_available u8 || keyring_anchor_epoch u32 LE ||
-    ///        measurement_head_available u8 || measurement_head 32 B ||
+    ///        measurement_head_available u8 || measurement_head 32 B || measurement_event_count u32 LE || measurement_events_kernel_digested u32 LE ||
     ///        last_attestation_available u8 || last_attestation 32 B ||
     ///        audit_available u8 ||
     ///        audit_event_count u8 ||

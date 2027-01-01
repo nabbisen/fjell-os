@@ -309,7 +309,7 @@ const EXIT_CRITERIA_EXEMPTIONS: &[TableExemption<'static>] = &[
 
 /// **Records at or above the written floor that do not anchor a §4 item, by version, items and reason** (RFC-0.56-003 D4). The shape of
 /// `CRITERION_9_EXEMPTIONS` -- hand-written, a reason each, a stale entry fails -- plus the items each one covers, so an exempt record cannot
-/// also hide an item added to §4 later. **Empty, and it stays empty to make today's tree green: the floor is above every released record, so
+/// also hide an item added to §4 later. **Empty: every released record at or above the floor anchors every item, so
 /// nothing needs one.** An entry is for a record at or above `0.56.0` that really omits an item and says why.
 const REQUIRED_EVIDENCE_EXEMPTIONS: &[AnchorExemption<'static>] = &[];
 

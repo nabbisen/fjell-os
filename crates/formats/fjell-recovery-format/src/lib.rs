@@ -6,8 +6,8 @@
 //! # Invariants
 //!
 //! - Manual rollback always requires `confirmed_by_operator: true`.
-//! - `proxy-text` must never hold `RECOVERY_SELECT_ROLLBACK` directly.
-//! - All recovery actions are recorded in audit, measurement, and semantic logs.
+//! - A rollback is chosen only by someone with a capability for it (REC-001, `docs/src/design-rules/trust-and-recovery.md`).
+//! - (Aim, not built:) recovery actions recorded in audit, measurement and semantic logs; `recoveryd` today answers every operation with an error.
 #![no_std]
 
 use fjell_measure_format::Digest32;
@@ -134,7 +134,7 @@ pub struct FailureSummary {
 
 // ── Export chunk ──────────────────────────────────────────────────────────────
 
-/// One chunk of a diagnostics export (max 256 bytes of payload).
+/// One chunk of a diagnostics export (max 128 bytes of payload).
 #[derive(Clone, Copy, Debug)]
 pub struct DiagnosticsChunk {
     pub chunk_index: u32,

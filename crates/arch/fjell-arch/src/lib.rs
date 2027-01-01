@@ -1,14 +1,14 @@
 //! Architecture-dependent primitives for Fjell OS.
 //!
-//! This crate isolates all CPU-specific code (CSR access, trap handling,
-//! page-table primitives, interrupt controller, timer) so that the rest of
-//! the kernel stays architecture-agnostic.
+//! It holds the `ArchIdentity` trait and a few types; its `riscv64` modules are empty
+//! stubs. The CPU-specific code (CSR access, traps, page tables, PLIC, timer) is in
+//! `crates/fjell-kernel/src/arch/riscv64/`; the kernel does not depend on this crate.
 //!
 //! Current target: `riscv64gc-unknown-none-elf` (RISC-V 64, QEMU `virt`).
 
 #![no_std]
 
-// Module stubs — filled in from M1/M2 onward.
+// Module stubs — they were to be filled in from M1/M2 onward, and are not.
 
 /// RISC-V 64 specific implementations.
 #[cfg(target_arch = "riscv64")]

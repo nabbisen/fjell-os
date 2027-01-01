@@ -2,8 +2,8 @@
 //!
 //! # Drain cursor
 //! `sys_audit_drain` uses `peek_at` + `advance` (RFC 053) — no drain cursor needed.
-//! space.  After draining, [`AuditRing::compact`] is called to reclaim slots
-//! from the front of the ring so the ring never gets permanently stuck when
+//! `advance` moves the ring head past the records copied out and so frees their
+//! slots (there is no `compact`): the ring does not get permanently stuck when
 //! full.
 
 use core::cell::Cell;
@@ -60,7 +60,7 @@ pub struct AuditRecord {
 /// The global audit ring.
 pub static AUDIT: AuditRing = AuditRing::new();
 
-/// Append-only fixed-capacity audit ring with drain cursor.
+/// Fixed-capacity audit ring: appended to at the tail, drained from the head (`peek_at` + `advance`).
 ///
 /// # Thread-safety
 /// Single-hart: `Cell` is used for interior mutability without locking.

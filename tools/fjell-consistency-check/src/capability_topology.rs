@@ -28,8 +28,8 @@
 //!   `crates/fjell-kernel/src/main.rs`, never through `spawn.rs`'s
 //!   per-image blocks this module reads (confirmed, RFC-0.35-001 R1's own
 //!   control: `init`'s CSpace install is a different site). Its declared
-//!   `UART_RX_EP` (slot 8) **is** installed -- `main.rs:1293`'s own
-//!   `install_raw(8, …)` inside `init`'s special-cased spawn path -- this
+//!   `UART_RX_EP` (slot 8) **is** installed -- that file's own
+//!   `cs.grant(8, …)` inside `init`'s special-cased spawn path -- this
 //!   module simply has no way to check it, and says so here rather than
 //!   mis-reporting it as waived-but-uninstalled or silently passing it.
 //!
@@ -51,7 +51,7 @@
 //!
 //! **What this checks, for each discovered slot:**
 //! 1. *Installed* — one of: `spawn.rs` contains an `install_raw(<slot>, …)`
-//!    call inside the brace-matched body of an `if image_id == … ImageId::<X>`
+//!    (or `grant(<slot>, …)`) call inside the brace-matched body of an `if image_id == … ImageId::<X>`
 //!    condition naming this slot's image (handling a `||`-joined condition, as
 //!    `PROXY_BRAILLE`/`SVC_PRESENTATION_FAULT` already share one); or the slot is
 //!    0 and the image's `ep_obj` arm grants an object; or the slot is
@@ -69,8 +69,8 @@
 //! **What discovery does not see, stated so a reader does not assume
 //! otherwise** (architect probes, 2026-10-14, each run against this module
 //! and each passing silently before the first was fixed):
-//! - ~~a slot declared outside `main.rs`~~ — **fixed**: every `.rs` under a
-//!   service's `src/`, recursively, is now scanned. The probe that found
+//! - ~~a slot declared outside `main.rs`~~ — **fixed**: every `.rs` anywhere
+//!   under `crates/` (service or driver), recursively, is now scanned. The probe that found
 //!   this planted `CapHandle(9)` in `secure-transportd`'s `channel.rs`.
 //! - **a slot whose number is a named constant** rather than a decimal
 //!   literal — `CapHandle(SOME_SLOT)` is not matched, because resolving it
@@ -2011,7 +2011,7 @@ if let Some(regions) = mmio_regions_for_service {\n    for &region_idx in region
                 "{dead}: {e:?}"
             );
         }
-        // a name that merely CONTAINS one is not one (`READ` vs `THREAD`-like names, `DMA_USE` vs `DMA_USER`)
+        // a name that merely STARTS WITH one (`READ`) is not one: `READ_ONLY_THING` is not `READ`
         assert_eq!(
             grant_findings(
                 &sites(&[("X", "Endpoint", "CapRights::READ_ONLY_THING")]),

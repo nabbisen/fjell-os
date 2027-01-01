@@ -12,8 +12,8 @@ use crate::{
 /// Handle a user-mode fault by marking the current task as faulted.
 ///
 /// Does not panic — the fault is contained within the faulted task.
-/// The kernel run-loop detects the `Faulted` state and switches to
-/// another task or idle.
+/// `schedule_next` (`trap/dispatch.rs`) takes the fault (`take_fault`), marks the
+/// task `Faulted` and switches to another task or idle.
 pub fn handle_user_fault(tf: &TrapFrame, cause: FaultCause) {
     // Verify the trap came from user mode (SPP bit in sstatus must be 0).
     // If SPP == 1 the fault came from S-mode — that is a kernel bug.
@@ -35,11 +35,11 @@ pub fn handle_user_fault(tf: &TrapFrame, cause: FaultCause) {
     // Record in audit ring.
     AUDIT.lock_free_append(AuditKind::TaskFault, tf.sepc, tf.stval, 0);
 
-    // Signal the run-loop to mark the current task Faulted.
+    // Signal `schedule_next` to mark the current task Faulted.
     FAULT_INFO.store(Some(info));
 }
 
-// ── Fault signal to run-loop ──────────────────────────────────────────────────
+// ── Fault signal to `schedule_next` ───────────────────────────────────────────
 
 pub(crate) struct FaultCell(core::cell::Cell<Option<FaultInfo>>);
 // SAFETY: category=kernel-global-mutable single-hart M2.
@@ -60,7 +60,7 @@ impl FaultCell {
 
 pub(crate) static FAULT_INFO: FaultCell = FaultCell::new();
 
-/// Called by the kernel run-loop after each trap to check for user faults.
+/// Called by `schedule_next` after each trap to check for user faults.
 pub fn take_fault() -> Option<FaultInfo> {
     FAULT_INFO.take()
 }

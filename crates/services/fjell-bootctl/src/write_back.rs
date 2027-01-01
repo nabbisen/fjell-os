@@ -1,7 +1,7 @@
 //! **A change to the block reaches the disk** (RFC-0.55-003 R3, D3, D4, D6, D7; **RFC-0.57-005**, which replaced D7's order).
 //!
 //! `bootctl` composes the whole block, raises its generation, seals it, and writes it to **both mirrors, at the new generation**, through the one
-//! capability it holds on `storaged` -- which refuses every sector but these two (D1). `storaged` learns nothing of the block's format (D6): this
+//! capability it holds on `storaged` -- which refuses a write to every sector but these two (D1). `storaged` learns nothing of the block's format (D6): this
 //! is the only place that does.
 //!
 //! **The rule is one sentence: a write never goes over a copy the node might need.** It has two parts.

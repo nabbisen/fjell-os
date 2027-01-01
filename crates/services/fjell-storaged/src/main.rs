@@ -74,7 +74,7 @@ const OFF_DATA: usize = 272; // sector data (512 bytes)
 const OFF_STATUS: usize = 784; // status byte (1 byte)
 
 // ── Cap slots in storaged's CSpace ───────────────────────────────────────────
-// Slot 0: IPC endpoint (object ID 1, private to init+storaged)
+// Slot 0: IPC endpoint (object ID 1; `init` and `bootctl` hold a CALL cap to it)
 // Slot 2: DmaRegion cap
 // Slot 34: MmioRegion cap for virtio-mmio region (base 0x1000_1000)
 const EP_SLOT: u32 = 0;
@@ -377,8 +377,8 @@ fn do_io(mmio: usize, va: usize, pa: usize, lba: u64, write: bool) -> bool {
         avail_push(va, 0);
         fence(Ordering::SeqCst);
 
-        // Ring doorbell. Write QueueNotify twice to ensure both the direct
-        // path (virtio_queue_notify) and the ioeventfd path are triggered.
+        // Ring doorbell: one QueueNotify write, on the direct synchronous path (DRIVER_OK is
+        // written before the queue is set up, see init); the poll loop below rings again.
         wr32(mmio, R_QUEUE_NOTIFY, 0);
         fence(Ordering::SeqCst);
 

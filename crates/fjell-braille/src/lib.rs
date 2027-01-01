@@ -128,8 +128,8 @@ fn punctuation(c: char) -> Option<([u8; 2], usize)> {
 }
 
 /// The most cells any text can become: every character at worst three cells
-/// (a capital never combines with a paren, so two is the real bound; three is
-/// slack), plus room for the labels this crate prepends.
+/// (a capital a–j straight after a digit run is three: grade-1 indicator, capital
+/// sign, letter -- so three is reached, not slack), plus room for the labels this crate prepends.
 const CELLS_CAP: usize = 3 * MAX_TEXT_BYTES + 64;
 
 /// Cells accumulated for one paragraph, before wrapping.

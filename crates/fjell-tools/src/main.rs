@@ -2,7 +2,7 @@
 //!
 //! Usage: `cargo xtask <subcommand>`
 //!
-//! Subcommands:
+//! Subcommands (some only; every one is in `USAGE` below, which `consistency-check xtask-help` holds equal to the dispatch):
 //!   build-services                     — build service crates → prebuilt/*.bin
 //!   build                              — build-services + fjell-kernel,
 //!                                        then the crate-level-allow census
@@ -21,7 +21,7 @@
 //!                                        tests/qemu/profiles/<name>.toml
 //!   boot-loop [--boots N] [--jobs J] [--drive-extra S] — boot to the M6 decision
 //!                                        many times, each on its own disk (RFC-0.41-006 R5)
-//!   release-rehearsal                  — run v1.0 tag gates (RFC-v0.16-008)
+//!   release-rehearsal                  — run the release gates; takes minutes, rewrites releases/trust-report.txt (RFC-v0.16-008)
 //!   consistency-check [<subcheck>|--all] — declared vs. actual state
 //!                                        checks  (RFC-v0.22-001, Gate 12)
 //!   host-lib-tests                     — every crate's lib tests, workspace-derived;

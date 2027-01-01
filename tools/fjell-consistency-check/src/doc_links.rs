@@ -5,9 +5,9 @@
 //! this RFC found 14 (E-016's own text anticipated the count moving). 12
 //! were mechanical (a renamed file, a missing `../`, a `.md` extension
 //! where the real artefact is `.txt`) and are fixed in this same change.
-//! The remaining 2 need a decision about where a superseded ADR's content
+//! The remaining 2 needed a decision about where a superseded ADR's content
 //! actually lives now (RFC 045's renumbering) — recorded in
-//! `tests/doc-links/known-broken.txt` with the reason, per the handoff's
+//! `tests/doc-links/known-broken.txt` with the reason (since repointed; it holds no entry), per the handoff's
 //! "fix what is mechanical, record what is not."
 //!
 //! ## Scope: git's answer, not a walk with a skip list

@@ -2,7 +2,7 @@
 //! Context switch between kernel execution contexts.
 //!
 //! The actual register save/restore is performed in assembly.  The Rust
-//! function defined here is the safe wrapper called by the scheduler.
+//! function defined here is `unsafe` and nothing calls it: a trap switches tasks.
 
 use super::tcb::KernelContext;
 

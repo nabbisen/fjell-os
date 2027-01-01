@@ -1,8 +1,8 @@
 //! `NullTrustProvider` — test-only provider that always fails.
 //!
-//! Required by the v0.3.0 acceptance criteria so that the negative test
-//! `NEG:TRUST:NULL_PROVIDER_FORBIDDEN_IN_RELEASE` has a real object to point
-//! at.  Must never be registered in a release-mode `ProviderRegistry`.
+//! Meant to give the negative test `NEG:TRUST:NULL_PROVIDER_FORBIDDEN_IN_RELEASE` a real object to point
+//! at; no test or QEMU profile carries that marker (the registry's host tests hold the property). Must never
+//! be registered in a release-mode `ProviderRegistry`.
 
 use crate::descriptor::TrustProviderDescriptor;
 use crate::error::TrustError;

@@ -8,10 +8,10 @@
 //! none cannot be cited by marker in its own RFC.
 //!
 //! **Three sets, not two** -- running the obvious two-set comparison (the categories `qemu-negative` lists against the recorded
-//! directories) fails on four `smoke-*` directories that look like orphans, which are owned by the smoke tier and not by a profile. The sets are:
+//! directories) fails on the `smoke-*` directories, which look like orphans, which are owned by the smoke tier and not by a profile. The sets are:
 //!
 //! 1. **the profile TOMLs** (`tests/qemu/profiles/*.toml`) -- every one is accounted for;
-//! 2. **the smoke tier** (`test_all::SMOKE_PROFILES`) -- four names that `qemu_run::Profile::smoke` turns into `smoke-<name>`
+//! 2. **the smoke tier** (`test_all::SMOKE_PROFILES`) -- names that `qemu_run::Profile::smoke` turns into `smoke-<name>`
 //!    directories with no TOML behind them: *owned*, not orphaned;
 //! 3. **the recorded directories** (tracked `tests/qemu/artifacts/<name>/expected-markers.txt`).
 //!
@@ -337,7 +337,7 @@ mod tests {
         );
     }
 
-    /// Direction 2: a record owned by nothing is an orphan -- and the four smoke directories are NOT orphans.
+    /// Direction 2: a record owned by nothing is an orphan -- and the smoke directories are NOT orphans.
     #[test]
     fn an_orphaned_record_fails_and_a_smoke_directory_is_not_one() {
         let (pr, sm, mut rec) = world();

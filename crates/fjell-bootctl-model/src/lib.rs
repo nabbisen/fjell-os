@@ -256,8 +256,8 @@ pub fn b5_lkg_advances_on_confirm(m: &BootModel) -> Result<(), String> {
     Ok(())
 }
 
-/// B6 (combined): After any sequence ending in Reboot, the active slot is
-/// always either last_known_good, the pending slot, or the previously-active slot.
+/// B6 (combined): after the given sequence of operations (it need not end in Reboot), the
+/// active slot is one that is installed. That is all this checks; it does not test which slot.
 pub fn b6_active_is_valid_slot(m: &BootModel, ops: &[BootOp]) -> Result<(), String> {
     let mut test = m.clone();
     for op in ops {

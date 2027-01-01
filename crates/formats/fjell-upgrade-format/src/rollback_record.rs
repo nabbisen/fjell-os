@@ -1,7 +1,7 @@
 //! `RollbackRecord` — append-only anti-rollback state per channel
 //! (RFC v0.3-003 §6.2).
 //!
-//! The *latest* record per `channel_id` in storaged's log is authoritative.
+//! The *latest* record per `channel_id` would be authoritative; no service keeps such a log yet.
 //! The record digest covers all fields so a tampered record is detectable.
 
 use fjell_canon::{BufSink, Canon};
@@ -22,7 +22,7 @@ const ROLLBACK_STREAM_BYTES: usize = 17 + 2 + 8 + 8 + 8 + 1 + 32;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
 pub enum AdvanceSource {
-    /// Confirmation by `upgraded` after a positive health probe.
+    /// Confirmation after a positive health probe (no service records it yet; `upgraded` holds no rollback record).
     UpgradedConfirmation = 0x01,
     /// Explicit reset via recovery flow; retains the existing counter.
     RecoveryReset = 0x02,
@@ -125,8 +125,8 @@ pub enum RollbackCheckResult {
 
 /// Enforce the rollback policy against a candidate release counter.
 ///
-/// Returns the new `min_counter` to persist on success; caller is responsible
-/// for the storaged append.
+/// Returns `Allowed`, `Rejected` (with the persisted floor) or `MetadataInconsistent`;
+/// the new floor comes from [`advance_min_counter`]. Nothing here writes anything.
 pub fn check_rollback(
     persisted_min: u64,
     candidate_counter: u64,

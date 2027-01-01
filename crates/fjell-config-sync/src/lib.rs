@@ -110,7 +110,7 @@ impl Default for ConfigState {
 pub enum ConfigIpcTag {
     /// Inbound: apply a new config blob.
     ConfigUpdate = 0xC001,
-    /// Inbound: query the current digest.
+    /// Inbound: query; the reply carries the number of updates applied (`ConfigState::update_count`).
     ConfigQuery = 0xC002,
     /// Outbound: report the active digest.
     DigestReport = 0xC003,
@@ -118,7 +118,7 @@ pub enum ConfigIpcTag {
 
 /// Handle one inbound IPC word from a `CONFIG_UPDATE` or `CONFIG_QUERY`.
 ///
-/// Returns the reply tag (high word) and a result/error code (low word).
+/// Returns the reply tag and a `u32`: the first digest byte for an update, the update count for a query.
 /// Real IPC marshalling is handled by the kernel IPC path; this skeleton
 /// demonstrates the handler logic using only `fjell_sdk` types.
 pub fn handle_ipc(

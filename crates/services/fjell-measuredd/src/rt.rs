@@ -1,4 +1,4 @@
-//! Bare-metal runtime for fjell-storaged (mirrors fjell-init/src/rt.rs).
+//! Bare-metal runtime for fjell-measuredd (mirrors fjell-init/src/rt.rs).
 use core::arch::global_asm;
 global_asm!(
     ".section .text.init",

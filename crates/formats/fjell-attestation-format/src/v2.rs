@@ -448,7 +448,7 @@ impl SignedAttestationRecordV2 {
         })
     }
 
-    /// Verify: recompute the digest and verify signature via the trust provider.
+    /// Verify: recompute the digest, then re-sign it with the provider and compare the signature.
     ///
     /// Uses the same development signing path for a round-trip check.
     pub fn verify<P: HardwareTrustProvider>(&self, provider: &P) -> bool {

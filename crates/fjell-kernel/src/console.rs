@@ -3,13 +3,13 @@
 //! Provides `print!` and `println!` macros for use before a proper locking
 //! mechanism is available.
 //!
-//! # Temporary design note (M1)
+//! # Design note
 //! `UART` is stored in a `static UnsafeCell` because `fmt::Write` requires
-//! `&mut self` and the kernel is strictly single-threaded at this stage.
+//! `&mut self` and the kernel runs on one hart.
 //! Edition 2024 denies mutable references to `static mut`, so we use
 //! `UnsafeCell` + raw pointer dereference instead — which has identical
 //! runtime semantics but makes the unsafety explicit at each call site.
-//! In M2+ this will be replaced by a spinlock-protected console object.
+//! There is no console lock: a spinlock is deferred with multi-hart support, and `_print` masks `SIE`.
 
 use crate::uart::Uart;
 use core::cell::UnsafeCell;
@@ -18,7 +18,7 @@ use core::fmt::{self, Write};
 /// Newtype wrapper so we can implement `Sync` for a `static UnsafeCell<Uart>`.
 ///
 /// # SAFETY
-/// `Uart` is only accessed from the single boot hart in M1.
+/// `Uart` is only accessed from the single boot hart.
 /// `Sync` is required to place the value in a `static`.
 struct SyncUnsafeCell(UnsafeCell<Uart>);
 
@@ -64,7 +64,7 @@ pub fn _print(args: fmt::Arguments) {
     // character-shredded by concurrent service output (architect review
     // v0.18 follow-up: marker atomicity). Single hart: an interrupt-masked
     // critical section is sufficient; a spinlock remains unnecessary
-    // (v1.0 single-hart design decision, see v1-non-goals). The previous
+    // (one hart; multi-hart is deferred, docs/src/adr/0001-minimal-microkernel.md). The previous
     // SIE state is restored, so calls from trap context (interrupts already
     // off) are unaffected.
     // SAFETY: category=csr-asm single hart; SIE masked for the

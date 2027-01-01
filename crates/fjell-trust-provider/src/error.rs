@@ -1,8 +1,8 @@
 //! Error type for `HardwareTrustProvider` operations.
 //!
-//! Every variant is mapped 1:1 to an audit-visible reason code so that
-//! security-relevant failures are observable in the semantic stream and
-//! audit log.
+//! Every variant has its own stable reason code (`code()`). Nothing yet projects a code into
+//! the semantic stream or the audit log, and four variants
+//! are never produced outside the tests.
 
 /// All failures observable from a `HardwareTrustProvider` operation.
 ///

@@ -137,7 +137,7 @@ impl CSpace {
     }
 
     /// Install a capability into the first available empty slot.
-    /// Returns the handle of the installed slot, or `Err(CSpaceFull)`.
+    /// Returns the handle of the installed slot, or `Err(SysError::NoMemory)` when no slot is empty.
     pub fn install_any(&mut self, cap: Capability) -> Result<CapHandle, SysError> {
         use fjell_abi::error::SysError;
         for (i, slot) in self.slots.iter_mut().enumerate() {

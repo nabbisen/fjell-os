@@ -1,8 +1,8 @@
-//! Node roster — the signed set of fleet members (RFC v0.8-001).
+//! Node roster — the set of fleet members (RFC v0.8-001).
 //!
-//! A `NodeRoster` is the authoritative list of nodes that belong to a fleet.
-//! It is signed by the fleet policy anchor and verified by every node before
-//! accepting snapshot imports from peers.
+//! A `NodeRoster` is the list of nodes that belong to a fleet. It has no
+//! signature field; nothing signs it with the fleet policy anchor, and no node
+//! verifies it (RFC v0.8-001 describes a signed roster, which is not built).
 
 use fjell_identity_format::NodeId;
 use fjell_measure_format::Digest32;
@@ -66,7 +66,7 @@ pub struct NodeRoster {
     pub schema_version: u16,
     pub fleet_id: [u8; 16],
     pub generation: u32,
-    /// Ed25519 public key of the fleet policy anchor (signs the roster).
+    /// Ed25519 public key of the fleet policy anchor (which would sign the roster; nothing does).
     pub anchor_pubkey: [u8; 32],
     /// Canonical digest of this roster (computed by `roster_digest`).
     pub roster_digest: Digest32,

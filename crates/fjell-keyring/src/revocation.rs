@@ -8,9 +8,9 @@
 //! Retired(N) ──revoke──► Revoked(N, reason)
 //! ```
 //!
-//! Revoked is terminal. A verifier receiving a bundle signed under a
-//! revoked key rejects it with `SigError::SignatureVerifyFailed`
-//! after checking the revocation table.
+//! Revoked is terminal. **No verifier consults this table today:** nothing outside this crate's tests and a fuzz target
+//! uses it. The design is that a verifier receiving a bundle signed under a revoked key
+//! rejects it with `SigError::SignatureVerifyFailed`, after checking this table.
 
 use crate::epoch::KeyEpoch;
 
@@ -21,7 +21,7 @@ pub enum AnchorState {
     /// Key is current. Grants may be issued. Wire value 0x01.
     Active = 0x01,
     /// Key has been superseded by a newer epoch. Bundles signed with it
-    /// are accepted within the `grace_window_secs` period. Wire 0x02.
+    /// are no longer current; the table keeps no grace period. Wire 0x02.
     Retired = 0x02,
     /// Key is permanently revoked. Wire 0x03.
     Revoked = 0x03,
@@ -71,7 +71,7 @@ impl RevocationReason {
 
 /// A signed revocation record (RFC-v0.11-004 §3).
 ///
-/// Wire layout (42 bytes without signature; 106 with):
+/// Wire layout (52 bytes without signature; 116 with):
 /// ```text
 /// magic:        [u8; 4]   "FREV"
 /// schema:       u16       = 1
@@ -80,7 +80,7 @@ impl RevocationReason {
 /// reason_code:  u16
 /// revoked_at:   u64       (wall-clock ns, advisory)
 /// signer_key:   [u8; 16]  (key-id of the revoking authority)
-/// signature:    [u8; 64]  (Ed25519 over the preceding 42 bytes)
+/// signature:    [u8; 64]  (Ed25519 over the preceding 52 bytes)
 /// ```
 #[derive(Clone)]
 pub struct RevocationRecord {
@@ -104,7 +104,7 @@ impl RevocationRecord {
     /// Total wire length: 4+2+16+4+2+8+16+64 = 116 bytes.
     pub const WIRE_LEN: usize = 116;
 
-    /// Serialize to a 106-byte buffer.
+    /// Serialize to a 116-byte buffer.
     pub fn to_bytes(&self) -> [u8; Self::WIRE_LEN] {
         let mut out = [0u8; Self::WIRE_LEN];
         out[0..4].copy_from_slice(Self::MAGIC);
@@ -159,8 +159,8 @@ pub const MAX_ANCHORS: usize = 64;
 
 /// In-memory table of anchor lifecycle states.
 ///
-/// Maintained by the keyring; verifiers consult this before accepting
-/// a bundle signature (RFC-v0.11-004 §4).
+/// Not maintained by the keyring and consulted by no verifier today; the design
+/// (RFC-v0.11-004 §4) is that verifiers consult it before accepting a bundle signature.
 pub struct RevocationTable {
     entries: [Option<RevocationEntry>; MAX_ANCHORS],
     len: usize,

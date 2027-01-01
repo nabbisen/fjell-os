@@ -1,4 +1,4 @@
-//! Tests for fjell-fleet-format (RFC v0.8-001..004).
+//! Tests for fjell-fleet-format (RFC v0.8-001, -003, -004 and -005).
 
 use crate::action::*;
 use crate::digest::*;

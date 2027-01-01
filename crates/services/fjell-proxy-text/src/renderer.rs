@@ -1,8 +1,8 @@
 //! `ProxyState` renderer for the v1 semantic catalog (RFC v0.5-005).
 //!
 //! Provides the scroll ring, pinned-critical region, rate-limit table,
-//! and an ASCII entry formatter.  No I/O — callers supply a `Write`-like
-//! callback.
+//! and an ASCII entry formatter.  No I/O — `ingest` returns the rendered entry;
+//! nothing is written (and the running service does not use this module).
 
 use fjell_semantic_v1::{
     catalog::lookup_tag,
@@ -124,7 +124,7 @@ impl ScrollRing {
     }
 }
 
-/// Banner state (refreshed on SECURITY.REGISTRY_ENFORCING, PLATFORM.PROFILES_READY).
+/// Banner state. Nothing in the service's run refreshes it (`devmgr` sends no `PLATFORM.PROFILES_READY`); only this module's tests use it.
 #[derive(Clone, Copy, Debug)]
 pub struct BannerInfo {
     pub phase: [u8; 16],
@@ -229,7 +229,7 @@ impl ProxyState {
                 return;
             }
         }
-        // Evict oldest (first slot, LRU-ish).
+        // Full: the first slot is replaced, whichever is oldest.
         self.pinned[0] = Some(e);
     }
 
@@ -295,7 +295,7 @@ impl ProxyState {
                 e
             }
             None => {
-                // Unknown tag.
+                // Unknown tag: not reached by an envelope that decodes (`decode` refuses one with `UnknownTag`).
                 let mut e = RenderedEntry::EMPTY;
                 e.tag = decoded.tag;
                 e.at_tick = decoded.created_tick;
@@ -487,8 +487,8 @@ mod proxy_tests {
         let mut ps = ProxyState::new();
         // Craft an envelope with a valid structure but tag not in catalog.
         // Use the raw FJSI-V1 magic with an unknown tag (e.g. 0x9999).
-        // Since decode() will fail (unknown tag), we test malformed path via
-        // a known-good tag but corruption.
+        // `decode()` refuses an unknown tag, so this runs the malformed path
+        // (`<<malformed>>`, with `unknown` set), not the unknown-tag arm.
         let fv = [FieldValue::U32(7), FieldValue::U32(0), FieldValue::U32(63)];
         let (mut buf, n) = encode_intent(0x0100, 0, &fv);
         // Corrupt tag to unknown.

@@ -1,4 +1,4 @@
-//! Fjell OS Kernel — v0.0.2 / M2: Memory and Task Isolation
+//! Fjell OS Kernel — RISC-V 64, one hart: memory and task isolation, capabilities, IPC
 //!
 //! Boot flow:
 //!   _start  (boot.rs, M-mode assembly)
@@ -228,7 +228,7 @@ fn revoke_entry(e: &mut DmaRegionEntry) -> Result<(), DmaRevokeError> {
 /// Under the first history neither check ever fires. Under the second the first
 /// fires *instead of* clobbering. A region of more than one page is refused:
 /// the entry records only the first frame, so the rest could not be verified, and
-/// `DMA-003` allows one page anyway.
+/// `DMA-005` allows one page anyway.
 pub(crate) fn unmap_dma_region_verified(
     owner: crate::task::TaskId,
     user_va: usize,
@@ -365,9 +365,9 @@ static EP_TABLE: KS<MaybeUninit<cap::table::EndpointTable>> =
 static LEASE_TABLE: KS<MaybeUninit<lease::LeaseTable>> = KS(UnsafeCell::new(MaybeUninit::uninit()));
 /// Kernel root page table frame — needed by sys_task_spawn to clone kernel half.
 static KERNEL_ROOT_PFN: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
-/// Per-hart trap scratch record. Layout: [0] = kernel sp, [1] = TrapFrame ptr.
-/// Must be static — sscratch holds a pointer to it across sret/trap boundaries.
 /// RFC 007: DMA virtual address base for per-task allocations.
+///
+/// The next address handed out is `DMA_VA_NEXT` (below), which starts here.
 ///
 /// DMA frames are mapped at user VA 0x6000_0000+ (VPN[2]=1), well below the
 /// kernel half (VPN[2]=2, 0x8000_0000+) and above user code (VPN[2]=0,
@@ -380,12 +380,12 @@ pub(crate) const DMA_USER_VA_BASE: usize = 0x6000_0000;
 /// Maximum concurrent DMA allocations across all tasks.
 const MAX_DMA_REGIONS: usize = 16;
 
-/// RFC 036 §2 — DmaRegion cleanup state machine.
+/// RFC 036 §"DmaRegion object" — DmaRegion cleanup state machine.
 ///
 /// Transitions:
 /// ```text
 /// Active → Revoked → Zeroized → Freed
-///        ↘ Quarantined → Zeroized → Freed   (uncertain device quiesce)
+///        ↘ Quarantined → Zeroized → Freed   (never taken: nothing enters `Quarantined`)
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DmaRegionState {
@@ -395,11 +395,11 @@ pub(crate) enum DmaRegionState {
     Revoked,
     /// Quarantined: device quiesce uncertain; await timeout.
     ///
-    /// RFC 036: in v0.2.0 the quarantine timeout is a DEFERRED stub —
-    /// the timer-callback path needed for real quarantine is planned for
-    /// the first device driver that requires it.  At v0.2 scale (virtio-blk
-    /// cooperative model), synchronous zeroize on revoke is sufficient.
-    #[allow(dead_code)] // RFC 036 deferred path — constructed when timer-callback lands
+    /// **Never entered.** Nothing builds this state: a revoked region is unmapped,
+    /// zeroed and freed at once, whether or not its device has stopped (DMA-002 is
+    /// not held: E-201, and `docs/src/design-rules/kernel.md`), so no timeout
+    /// is waited for.
+    #[allow(dead_code)] // never constructed: see above
     Quarantined,
     /// Physical page zeroed; safe to return to allocator.
     Zeroized,
@@ -408,22 +408,22 @@ pub(crate) enum DmaRegionState {
 }
 
 /// One entry in the per-kernel DMA region tracking table.
-/// Extended in RFC-v0.7.4-001: adds region_id, page_count, quarantine support.
+/// Extended in RFC-v0.7.4-001: adds `page_count` and a `Quarantined` state that nothing enters.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct DmaRegionEntry {
     /// Task that owns this DMA region (`index == 0xFFFF` = Freed/empty).
     pub owner: crate::task::TaskId,
     /// User VA where the frame is mapped in `owner`'s page table.
-    /// Stored at alloc time; read by `unmap_user_va_for` when the deferred
-    /// PTE-unmap path (RFC-v0.7.4-001 clause 1) is re-enabled in revoke_by_pa.
-    /// Currently bypassed due to page-table corruption under v0.8.x — see the
-    /// comment in `revoke_by_pa`.
+    /// Stored at alloc time; read by `revoke_entry`, which has
+    /// `unmap_dma_region_verified` unmap it and check that it is the
+    /// mapping recorded here (RFC-0.39-004). The history of the unmap is
+    /// in the comment of `revoke_by_pa`.
     #[allow(dead_code)]
     pub user_va: usize,
     /// Physical frame base address.
     pub frame_pa: usize,
     /// Number of consecutive 4 KiB pages (1 in current allocator).
-    /// Read by `unmap_user_va_for` when the deferred PTE-unmap path is re-enabled.
+    /// Read by `unmap_dma_region_verified`, which refuses any value but 1.
     #[allow(dead_code)]
     pub page_count: u8,
     /// Cleanup state.
@@ -532,13 +532,13 @@ impl DmaRegionTable {
     ///
     /// Called on task exit, fault, or restart.  Invariant DMA-004.
     ///
-    /// # Why this does not call `unmap_user_va_for`
+    /// # Why this does not unmap the region
     ///
     /// The exiting or faulting task is never scheduled again, so its mapping of
     /// the frame can no longer be used; there is nothing to unmap *for* it. (The
     /// older text here described a page-table teardown that "may already have
-    /// freed" the root. No such teardown exists -- nothing removes a task's
-    /// address space today -- so that account of the `sepc=0x40150` fault in `init`
+    /// freed" the root. None existed then; only `TaskKill` removes one now
+    /// (`task/destroy.rs`), after this has run -- so that account of the `sepc=0x40150` fault in `init`
     /// is unverified. RFC-0.39-003 found a different cause of frames being
     /// overwritten, E-097, that fits it equally well.)
     ///
@@ -609,7 +609,7 @@ pub(crate) static DMA_VA_NEXT: core::sync::atomic::AtomicUsize =
     core::sync::atomic::AtomicUsize::new(DMA_USER_VA_BASE);
 
 /// Kernel trap scratch: [0]=kernel_sp, [1]=TrapFrame_ptr, [2]=temp_user_sp_save,
-/// [3]=temp_user_t6_save  (RFC 001: slot added to fix t6 register save correctness)
+/// [3]=temp_user_t6_save (RFC 001), [4]=temp_user_t5_save (see `trap/entry.rs`)
 pub(crate) static TRAP_SCRATCH: KS<[usize; 5]> = KS(UnsafeCell::new([0usize; 5]));
 
 macro_rules! ks_init {
@@ -790,7 +790,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
         platform.ram_size / (1024 * 1024)
     );
 
-    // BootAllocator (watermark used to calculate kernel_end_pa only).
+    // BootAllocator: built here, and nothing is allocated from it (`kernel_end_pa` comes from `__bss_end`).
     // RFC-0.39-003: its window starts after the kernel STACK, not after BSS. It
     // used to start at `__bss_end`, which is where the stack begins, so it
     // silently covered the stack's lower half and made the upper half look free.
@@ -886,12 +886,12 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
     // Identity-map kernel + boot scratch + kernel stack.
     //
     // The identity map must reach __stack_top (linker symbol) because:
-    //  - the kernel stack lives between __stack_bottom and __stack_top,
-    //    which is 4 MiB above BSS end — well above boot_end (BSS+2MiB).
+    //  - the kernel stack lives between __stack_bottom and __stack_top
+    //    (4 MiB); the boot allocator's window starts above it (`boot_start`).
     //  - Sv39 is enabled before kmain returns, so any stack access after
     //    enable_sv39 must be covered by the page table.
     //
-    // boot_end (BSS + 2 MiB) is kept as the bump-allocator ceiling; the
+    // boot_end (stack top + 2 MiB) is kept as the bump-allocator ceiling; the
     // stack pages are additionally mapped here.
     // SAFETY: category=linker-symbol a linker-provided symbol; only its address is taken, it is never read or written.
     // stack_top computed for reference; map_end uses RAM_END instead
@@ -956,7 +956,7 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
     }
 
     // Map all 8 virtio-mmio slots (0x10001000..0x10009000) in the kernel
-    // page table so sys_platform_info_get can scan them from kernel mode.
+    // page table (nothing in the kernel reads them today; tasks map their own).
     for i in 0..8usize {
         let va_pa = 0x1000_1000 + i * 0x1000;
         if let Ok(f) = PhysFrame::from_pa(va_pa) {
@@ -1380,8 +1380,8 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
         AUDIT.lock_free_append(AuditKind::TaskCreate, 1, 0, 0);
 
         // RFC 004: Grant init task bootstrap capabilities so it can spawn
-        // services and manage leases.  Service-manager receives TaskCreate
-        // and TaskControl via cap_derive after init spawns it.
+        // services and manage leases.  Service-manager's TaskCreate and
+        // TaskControl are granted directly by `task/spawn.rs`, as it is spawned.
         {
             use fjell_cap::slot::Capability;
             use fjell_cap::{CapKind, CapRights, CapState, ObjectScope};
@@ -1541,8 +1541,8 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
             // `SERVICE_READY` to service-manager's own dedicated endpoint.
             // Nothing else ever sends on this object, so `init`'s wait here
             // can never collide with unrelated traffic (contrast object 0,
-            // which auditd and bootctl also default to and race
-            // service-manager for — see
+            // which auditd and bootctl defaulted to, and raced
+            // service-manager for, until RFC-0.41-002 removed it — see
             // rfcs/answers/RFC-0.28-001-readiness-topology-answer.md §3).
             cs.grant(
                 fjell_abi::service::INIT_RELAY_RECV_SLOT as usize,

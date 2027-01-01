@@ -22,7 +22,7 @@
 //!
 //! Between being told "parked" and reaching its `recv`, the only code that runs
 //! is one call. That window is the one place the stream can wait on a
-//! presentation; nothing here that can fault is in it.
+//! presentation; nothing here that can fault is in it. (One that never reaches its `recv` stops the stream: E-217.)
 
 #![no_std]
 #![no_main]
@@ -32,7 +32,7 @@ use fjell_semantic_format::wire;
 use fjell_service_api::{presentation, proxy_text as msg};
 use fjell_syscall::{sys_debug_write, sys_debug_writeln};
 
-/// This task's own endpoint (object 14): where the stream's wake arrives.
+/// This task's own endpoint (object 13, `PROXY_BRAILLE_EP_OBJECT`): where the stream's wake arrives.
 const EP_SLOT: u32 = 0;
 /// A CALL capability to `semantic-stream` (object 7).
 const STREAM_EP: u32 = 1;

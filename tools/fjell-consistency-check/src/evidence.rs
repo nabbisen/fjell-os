@@ -11,7 +11,7 @@
 //! `tests/qemu/artifacts/` is **not** — `.gitignore` ignores only
 //! `*/runs/` under it (plus `*.log` globally), and the per-profile
 //! `expected-markers.txt`, `qemu-command.txt` and `result-summary.txt` are
-//! tracked for all 18 gated profiles and, in `.gitignore`'s own words,
+//! tracked for every gated profile and, in `.gitignore`'s own words,
 //! "must stay tracked".*
 //! Direction A and B, same shape as `errata-tracking`'s two directions:
 //!
@@ -26,10 +26,10 @@
 //!     both are drift, and B is what stops this directory becoming the
 //!     landfill `tests/runs/` already is (handoff §3).
 //!
-//! ## The one place this tool shells out to git, and why
+//! ## This subcheck shells out to git, and why
 //!
-//! Every other subcheck in this crate reads only committed files — see
-//! `errata_tracking`'s design note on the same question — so behaviour is
+//! `errata_tracking` reads only committed files — see its design note on the
+//! same question — so its behaviour is
 //! identical in a full clone, a shallow clone, or an exported tarball.
 //! "Is this exact commit object an ancestor of `HEAD`" has no such
 //! git-free answer: unlike "has this version shipped" (which

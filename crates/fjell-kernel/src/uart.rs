@@ -7,7 +7,7 @@
 //! # Safety policy
 //! All MMIO register accesses use `write_volatile` / `read_volatile` to
 //! prevent the compiler from eliding or reordering hardware-visible writes.
-//! The driver is single-threaded in M1 (no locking needed yet).
+//! The driver is single-threaded: one hart, and no locking.
 
 use core::fmt;
 
@@ -37,7 +37,7 @@ const UART_LSR: usize = 5; // Line Status Register
 /// Handle to the UART peripheral.
 ///
 /// Constructed as a ZST — the hardware address is a compile-time constant.
-/// A `static mut` is used in `console.rs` only because `fmt::Write` requires
+/// A `static UnsafeCell` is used in `console.rs` only because `fmt::Write` requires
 /// `&mut self`; see the SAFETY note there.
 pub struct Uart;
 
@@ -102,7 +102,7 @@ impl Uart {
     ///
     /// # Safety
     /// Caller must ensure this runs exactly once, after `init`, before
-    /// `sie.SEIE` is enabled (`arch::riscv64::csr::enable_interrupts`).
+    /// `sie.SEIE` is enabled (`arch::riscv64::csr::enable_external_interrupt`).
     pub fn enable_rx_interrupt(&mut self) {
         let base = UART_BASE as *mut u8;
         // SAFETY: category=mmio-access UART_BASE is a valid MMIO address on

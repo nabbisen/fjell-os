@@ -656,7 +656,7 @@ mod tests {
         );
     }
 
-    /// `init` writes the five sectors it writes today, and no sector `bootctl` is not also barred from beyond them.
+    /// `init` writes the five sectors it writes today, and is refused the other sectors the test tries.
     #[test]
     fn init_writes_what_it_writes_today_and_no_more() {
         let mut d = Disk::new();
@@ -831,7 +831,7 @@ mod tests {
                 .count()
         };
         // The type already holds that nothing is staged without a consultation (`WritePermit`); this holds that there is one place that
-        // consults. `fn may_write(` is its definition, the `use` imports it, and exactly one other line calls it.
+        // consults. `fn may_write(` is its definition and exactly one other line calls it (the `use` that imports it has no `(`).
         assert_eq!(
             lines("may_write("),
             2,
@@ -872,7 +872,7 @@ mod tests {
             .collect()
     }
 
-    /// The opcodes the shared module declares -- **read from it**, so a fourteenth is covered the day it is added.
+    /// The opcodes the shared module declares -- **read from it**, so an opcode added later is covered the day it is added.
     fn shared_opcodes() -> Vec<(String, u64)> {
         let api = include_str!("../../../fjell-service-api/src/lib.rs");
         let from = api.find("pub mod storaged").expect("the shared module");

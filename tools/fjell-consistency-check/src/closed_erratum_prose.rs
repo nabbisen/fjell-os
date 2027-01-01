@@ -48,12 +48,12 @@
 //! - a *different* erratum's live status: `E-NNN (CLOSED); E-MMM (ACCEPTED)` -- a status
 //!   word attaches to the *nearest* id, not to every id in the segment.
 //!
-//! **Scope, and why.** Markdown under `docs/src/` (except `history/`, `audit/` and
-//! `assurance/`, which are dated records of what was true then); `README.md` and
+//! **Scope, and why.** Markdown under `docs/src/` (except `history/` and `audit/`, dated records of what was true then, and
+//! `assurance/`, skipped whole although most of its pages are claim-bearing: see `page-verdicts.md`); `README.md` and
 //! `crates/*/README.md`; and the `.rs` files under `crates/` and `tools/` (doc comments and
 //! code comments assert facts about the code). **Not in scope:** `rfcs/` (each RFC, handoff
 //! and answer is a dated document), `releases/`, `CHANGELOG.md`, `tests/evidence/`,
-//! `ROADMAP.md` (a chronological narrative whose sections are written at their milestone),
+//! `ROADMAP.md` (the forward plan, not read by this check),
 //! `.github/` and `.toml`, and `rfcs/ERRATA.md` itself, which is **read, never edited**:
 //! the register is the source of truth and the check consumes it. A stale claim in a dated
 //! document is a record of its time; a stale claim in a live one is the defect.
@@ -82,7 +82,7 @@ use std::process::ExitCode;
 const NAME: &str = "closed-erratum-prose";
 const ERRATA_PATH: &str = "rfcs/ERRATA.md";
 
-/// `docs/src/` subtrees that are dated records, not live statements of current state.
+/// `docs/src/` subtrees this check does not read: `history` and `audit` are dated records; `assurance` is skipped whole.
 const EXCLUDED_DOC_DIRS: &[&str] = &["history", "audit", "assurance"];
 
 /// A finding: the rule that fired, the file and line, the erratum, and its segment.

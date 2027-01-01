@@ -493,8 +493,8 @@ pub fn sys_ipc_send(ep_slot: u32, label: u16) -> Result<(), SysError> {
 
 /// One-way send carrying up to two data words. RFC-0.33-001 D9.
 ///
-/// `sys_ipc_send` cannot carry one: it passes the raw `label` with no word
-/// count set, and the kernel's `build_msg` reads the word count from bits
+/// `sys_ipc_send` cannot carry one: it sends `ipc_tag(label, 0)`, a word count of zero,
+/// and the kernel's `build_msg` reads the word count from bits
 /// 16-23 of that same word and copies only that many words from `a2..`. This
 /// packs `tag | (2 << 16)` into `a1` and the two words into `a2`/`a3`, the
 /// same convention `sys_ipc_call_words` uses for `IpcCall`.
@@ -812,7 +812,7 @@ pub fn sys_cap_delete(cap: CapHandle) -> Result<(), SysError> {
 /// RFC 052: cap-validated DMA revoke.
 ///
 /// `cap_handle` must be a `DmaRegion` cap with `DMA_REVOKE` right.
-/// `device_pa` identifies the specific region (object_id-based tracking deferred to v0.3).
+/// `device_pa` identifies the specific region.
 pub fn sys_dma_revoke(cap_handle: CapHandle, device_pa: usize) -> Result<(), SysError> {
     let (r0, _) = ecall2(
         SyscallNumber::DmaRevoke as usize,
@@ -844,9 +844,9 @@ pub unsafe fn sys_audit_drain_raw(ptr: usize, cap: u32) -> usize {
 
 /// `sys_ipc_call` with three data words (RFC 042 / cap-broker protocol).
 ///
-/// The cap-broker protocol passes:
-/// - `w0` = requester ImageId
-/// - `w1` = resource class discriminant
+/// The cap-broker's `CAP_REQUEST` passes (the requester is the kernel-attested sender, never a payload word):
+/// - `w0` = resource class discriminant
+/// - `w1` = unused
 /// - `w2` = requested rights mask
 ///
 /// Returns `Ok(reply_label)`. The reply's words are not returned here; [`sys_ipc_call4`] returns them.
@@ -1065,7 +1065,7 @@ pub fn sys_cap_inspect(cap: CapHandle) -> Result<CapInfo, SysError> {
 /// After binding, `require_cap` step 7 verifies the lease is still active
 /// before allowing the cap to be used.
 ///
-/// Requires: caller must hold a `LeaseAdmin` capability with `LEASE_CREATE`.
+/// Requires: an `Active` `LeaseAdmin` capability with `LEASE_CREATE | LEASE_BIND`, and ownership of an `Active` lease.
 pub fn sys_cap_bind_lease(
     cap: CapHandle,
     lease_id: fjell_abi::lease::LeaseId,
@@ -1123,8 +1123,8 @@ pub struct RegionId(pub u32);
 /// RFC-v0.7.5-001: resolves a symbolic `RegionId` to a physical address pair.
 /// Requires a `DeviceInventory` capability with `REGION_RESOLVE` right.
 ///
-/// v0.7.x: the kernel handler is not yet implemented; returns `SysError::UnknownSyscall`.
-/// Full implementation in v0.8 alongside `DeviceInventory` capability kind.
+/// The kernel has no handler for it; this wrapper sends nothing and returns `SysError::UnknownSyscall`.
+/// The `DeviceInventory` capability kind it names does not exist.
 pub fn sys_platform_region_resolve(
     region_id: RegionId,
     inspect_cap: CapHandle,

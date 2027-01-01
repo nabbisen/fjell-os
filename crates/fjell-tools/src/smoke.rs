@@ -44,7 +44,7 @@ use crate::qemu_run::{Profile, run_profile};
 /// keyed on.
 ///
 /// **The one list** (RFC-0.31-001 D3). The dispatch below, the `known:` line
-/// printed on an unknown name, and the kernel-agreement check in this
+/// printed on an unknown name, and the marker-agreement check in this
 /// module's tests all read it — there is no second copy to go stale, which
 /// is the defect RFC-0.30-002's review removed from `consistency-check`'s
 /// dispatcher one crate over.

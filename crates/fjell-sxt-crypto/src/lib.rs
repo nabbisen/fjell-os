@@ -1,4 +1,4 @@
-//! Crypto primitives for `secure-transportd` (RFC v0.4-003 §7.4).
+//! Crypto primitives written for `secure-transportd` (RFC v0.4-003 §7.4); the service does not link this crate.
 //!
 //! # Development Profile Notice (RFC-v0.7.3-002)
 //!
@@ -8,8 +8,8 @@
 //! cache-timing side channels. The `constant-time` claim in earlier docs
 //! was inaccurate and has been removed.
 //!
-//! **Do not use in production.** Migration to a vetted no_std crypto library
-//! is planned for v0.9. The disclosure is this notice (and `aes128.rs`'s header): development
+//! **Do not use in production.** No migration to a vetted no_std crypto library
+//! has been made. The disclosure is this notice (and `aes128.rs`'s header): development
 //! profile only, not for production, with the cache-timing leak above. RFC-v0.7.3-002 also
 //! specified `docs/src/security/crypto-profile.md` and `crypto-roadmap.md`; **those two
 //! documents do not exist** (E-028), so this notice is the whole of the write-up.

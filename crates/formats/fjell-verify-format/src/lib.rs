@@ -1,7 +1,7 @@
 //! Signature verification types for Fjell OS M7.
 //!
-//! Development-grade: uses a simple digest-based trust model.
-//! The "signature" is a 32-byte HMAC-SHA256 stand-in (simulated for smoke tests).
+//! Development-grade: no digest is computed or read. The "signature" is one fixed
+//! 32-byte constant (`DevSignature::VALID`), not an HMAC: `verify_dev` only compares it.
 #![no_std]
 
 /// A 32-byte development-grade signature (Ed25519 placeholder).

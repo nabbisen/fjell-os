@@ -25,7 +25,7 @@ use crate::arch::riscv64::pte::{PTE_R, PTE_U, PTE_W, PTE_X, Pte, sv39_decode_va}
 /// - `root_pa` must point to a valid, 4-KiB-aligned root page table.
 /// - `fa` must outlive the page table being modified.
 /// - Caller must execute `sfence.vma` after all map operations are done
-///   (invariant MM-VM-007).
+///   (this is not MM-VM-007, which is about `satp` writes).
 // SAFETY: category=page-table-mutation the caller guarantees the root; each table below it is a frame from the frame allocator, so it is aligned, in RAM, and mapped at its own address.
 pub unsafe fn map_page(
     root_pa: usize,
@@ -164,7 +164,7 @@ pub unsafe fn translate(root_pa: usize, va: VirtAddr) -> Result<(PhysFrame, VmPe
     }
 }
 
-/// Copy the top-level (VPN[2]) kernel entries from `kernel_root_pa` into
+/// Copy the top-level (VPN[2]) kernel entry (entry 2) from `kernel_root_pa` into
 /// `target_root_pa`.  This gives every user address space a shared view of
 /// the kernel half without duplicating pages.
 ///

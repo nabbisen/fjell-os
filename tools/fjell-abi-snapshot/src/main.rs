@@ -8,7 +8,7 @@
 //!
 //! Modes:
 //!   `--generate`   — emit snapshot.json from the current workspace.
-//!   `--verify`     — compare current workspace to snapshot.json (CI gate).
+//!   `--verify`     — compare current workspace to snapshot.json (CI gate); any difference, an addition too, fails.
 //!
 //! The snapshot format is intentionally line-oriented so `git diff`
 //! produces meaningful output.
@@ -19,7 +19,7 @@
 //! is the ideal but requires unstable toolchain features. This tool uses
 //! a pragmatic line-level scanner over the source: for each stable crate,
 //! it records all `pub` items (functions, structs, enums, traits, consts,
-//! type aliases) in the crate's `src/lib.rs` and immediate child modules.
+//! type aliases) in the crate's `src/lib.rs` and the modules it declares.
 //! This catches 95% of stability-relevant changes with zero nightly
 //! dependency.
 //!
@@ -59,9 +59,9 @@
 //! | a trait item's default body | **out** | behaviour, not surface; the signature before the `{` is in |
 //! | a tuple or unit struct's fields | in, on its declaration line | as before |
 //!
-//! Items added between snapshots are **not** a failure (additive change).
-//! Items *removed or renamed* between snapshots fail the `--verify` gate.
-//! Signature changes are flagged if the whole-line hash differs.
+//! Items added, *removed or renamed* between snapshots all fail the `--verify` gate: an addition is recorded with `--generate` (E-035).
+//! A signature counts as changed if its hash differs, and that fails it too.
+//!
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -2171,7 +2171,7 @@ mod tests {
 
     #[test]
     fn six_inline_modules_with_same_named_const_all_qualify_distinctly() {
-        // The worked example from the RFC: six inline `pub mod` blocks,
+        // A reduction of the RFC's worked example (six blocks there, two here): inline `pub mod` blocks,
         // each with its own `pub const READY`, previously all collapsed to
         // `module:""` because the old scanner derived `module` from the
         // file path only.
@@ -2815,7 +2815,7 @@ mod tests {
         assert_eq!(names(src), ["b", "d"]);
     }
 
-    /// Criterion 15, mutation 1: one name removed from a braced list is a removed item, named.
+    /// Criterion 15, mutation 1: one name removed from a braced list leaves the names that remain (the diff that names the removed one is `verify`'s).
     #[test]
     fn removing_one_name_from_a_braced_list_removes_that_item() {
         let before = names("pub use a::{b, c, d};\n");
@@ -2824,7 +2824,7 @@ mod tests {
         assert_eq!(after, ["b", "d"]);
     }
 
-    /// Criterion 15, mutation 2: `as` renames what a consumer writes, so the old name is gone.
+    /// Criterion 15, mutation 2: `as` renames what a consumer writes, so the old name is gone from the names read (the diff is `verify`'s).
     #[test]
     fn renaming_with_as_removes_the_old_name_and_adds_the_new() {
         assert_eq!(names("pub use a::{b, c};\n"), ["b", "c"]);
