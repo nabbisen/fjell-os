@@ -163,6 +163,53 @@ impl CapRights {
     /// No rights.
     pub const NONE: Self = CapRights(0);
 
+    /// **Every right, by the name it is written with**, and the bit it is. The one list that a program which reads a *name* -- the capability
+    /// manifest's lint -- asks (RFC-0.57-012 D7, E-211), so that no second list of names is kept anywhere. Bit 9 is not here: it was `REVOKE`,
+    /// and is retired ([`Self::RETIRED_REVOKE_BIT`]). **A right that is not in this list is refused by the lint, and a test
+    /// (`every_right_that_the_file_defines_has_a_name`) reads this file and fails for a `pub const X: Self = CapRights(1 << n)` that is not.**
+    pub const NAMED: &'static [(&'static str, CapRights)] = &[
+        ("READ", Self::READ),
+        ("WRITE", Self::WRITE),
+        ("EXECUTE", Self::EXECUTE),
+        ("SEND", Self::SEND),
+        ("RECV", Self::RECV),
+        ("CALL", Self::CALL),
+        ("REPLY", Self::REPLY),
+        ("COPY", Self::COPY),
+        ("MINT", Self::MINT),
+        ("INSPECT", Self::INSPECT),
+        ("DROP", Self::DROP),
+        ("TASK_CREATE", Self::TASK_CREATE),
+        ("TASK_START", Self::TASK_START),
+        ("TASK_STATUS", Self::TASK_STATUS),
+        ("TASK_KILL", Self::TASK_KILL),
+        ("LEASE_CREATE", Self::LEASE_CREATE),
+        ("LEASE_REVOKE", Self::LEASE_REVOKE),
+        ("LEASE_INSPECT", Self::LEASE_INSPECT),
+        ("MMIO_MAP", Self::MMIO_MAP),
+        ("DMA_ALLOC", Self::DMA_ALLOC),
+        ("DMA_USE", Self::DMA_USE),
+        ("DMA_REVOKE", Self::DMA_REVOKE),
+        ("AUDIT_DRAIN", Self::AUDIT_DRAIN),
+        ("BOOT_READ", Self::BOOT_READ),
+        ("REBOOT", Self::REBOOT),
+        ("CAP_INSTALL", Self::CAP_INSTALL),
+        ("IRQ_BIND", Self::IRQ_BIND),
+        ("IRQ_UNBIND", Self::IRQ_UNBIND),
+        ("IRQ_ACK", Self::IRQ_ACK),
+        ("LEASE_BIND", Self::LEASE_BIND),
+        ("CLOCK_READ", Self::CLOCK_READ),
+        ("LEASE_REVOKE_ANY", Self::LEASE_REVOKE_ANY),
+    ];
+
+    /// The right that is written `name`, or `None` for a name that is not one (the names of [`Self::NAMED`], spelled exactly).
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::NAMED
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, r)| *r)
+    }
+
     /// `proxy-text`'s demonstration capability (CSpace slot 2, installed by
     /// `spawn.rs`): `SEND | REPLY | INSPECT`, deliberately narrow — no
     /// `MMIO_MAP`, no `DMA_*`, no `TASK_*`. The **single** declaration of
@@ -299,7 +346,7 @@ capability_kinds! {
         /// Grants `IRQ_BIND | IRQ_UNBIND | IRQ_ACK` rights.
         Interrupt = 19,
         /// A network device owned by `driver-virtio-net` (RFC v0.4-001).
-        /// Grants `NET_SEND | NET_RECV` rights.
+        /// No right of its own exists for it: nothing checks a `NetDevice` capability today.
         NetDevice = 20,
 
         // ── v0.42 (time) ───────────────────────────────────────────────────────
@@ -362,6 +409,42 @@ impl ObjectScope {
 impl CapKind {
     /// Every kind, by its number (the order of [`CapKind`] is the order of its numbers).
     pub const ALL: &'static [CapKind] = ALL_KINDS;
+
+    /// The name that a kind is written with, in a capability manifest and in a page (RFC-0.57-012 D7, E-211).
+    ///
+    /// **A `match` with no catch-all arm**: a new kind does not compile until it has a name, and the manifest's lint asks this function, so
+    /// it cannot refuse a kind that a service can hold (it refused `Clock`).
+    pub const fn name(self) -> &'static str {
+        match self {
+            CapKind::Endpoint => "Endpoint",
+            CapKind::Reply => "Reply",
+            CapKind::TaskControl => "TaskControl",
+            CapKind::TaskCreate => "TaskCreate",
+            CapKind::TaskInspect => "TaskInspect",
+            CapKind::LeaseAdmin => "LeaseAdmin",
+            CapKind::MmioRegion => "MmioRegion",
+            CapKind::DmaRegion => "DmaRegion",
+            CapKind::AuditDrain => "AuditDrain",
+            CapKind::BootEvidence => "BootEvidence",
+            CapKind::Reboot => "Reboot",
+            CapKind::CapInstall => "CapInstall",
+            CapKind::PersistentStore => "PersistentStore",
+            CapKind::BootControl => "BootControl",
+            CapKind::UpgradeTransaction => "UpgradeTransaction",
+            CapKind::Verification => "Verification",
+            CapKind::RootfsRead => "RootfsRead",
+            CapKind::SnapshotCreate => "SnapshotCreate",
+            CapKind::SnapshotRead => "SnapshotRead",
+            CapKind::Interrupt => "Interrupt",
+            CapKind::NetDevice => "NetDevice",
+            CapKind::Clock => "Clock",
+        }
+    }
+
+    /// The kind that is written `name`, or `None` (the spelling of [`CapKind::name`], exactly).
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|k| k.name() == name)
+    }
 
     /// Convert a raw u8 discriminant to a `CapKind`.
     ///
@@ -538,6 +621,95 @@ mod rfc_v074_003_tests {
     #[test]
     fn cap_install_right_is_bit_26() {
         assert_eq!(CapRights::CAP_INSTALL.0, 1 << 26);
+    }
+}
+
+#[cfg(test)]
+mod rfc_0_57_012_d7_names_tests {
+    extern crate std;
+    use super::{CapKind, CapRights};
+    use std::format;
+    use std::string::{String, ToString};
+    use std::vec::Vec;
+
+    /// Every kind has a name, it reads back to the same kind, and the name is the one the type is written with (`{:?}`), so a name that is
+    /// mistyped in `CapKind::name` is found. No two kinds have one name.
+    #[test]
+    fn every_kind_has_its_own_name_and_reads_back() {
+        let mut seen = std::collections::BTreeSet::new();
+        for &k in CapKind::ALL {
+            assert_eq!(
+                k.name(),
+                format!("{k:?}"),
+                "the name of {k:?} is not its spelling"
+            );
+            assert_eq!(CapKind::from_name(k.name()), Some(k));
+            assert!(seen.insert(k.name()), "two kinds are called {}", k.name());
+        }
+        assert_eq!(CapKind::from_name("Clock"), Some(CapKind::Clock));
+        assert_eq!(
+            CapKind::from_name("clock"),
+            None,
+            "a name is spelled exactly"
+        );
+        assert_eq!(CapKind::from_name("Nothing"), None);
+    }
+
+    /// **Rights are bits, and no compiler counts them**: this test reads the file that defines them, takes every
+    /// `pub const NAME: Self = CapRights(1 << n);`, and requires that `CapRights::NAMED` holds exactly that name at exactly that bit --
+    /// and that every bit from 0 to the highest one is either named or the retired bit 9. A right added without a name fails here, and
+    /// so does a name that is on the wrong bit, or one for a right that is not defined.
+    #[test]
+    fn every_right_that_the_file_defines_has_a_name() {
+        let src = include_str!("rights.rs");
+        let mut defined: Vec<(String, u32)> = Vec::new();
+        for line in src.lines() {
+            let l = line.trim();
+            let Some(rest) = l.strip_prefix("pub const ") else {
+                continue;
+            };
+            let Some((name, tail)) = rest.split_once(": Self = CapRights(1 << ") else {
+                continue;
+            };
+            let Some(bit) = tail.strip_suffix(");") else {
+                continue;
+            };
+            defined.push((name.to_string(), bit.parse().expect("a bit number")));
+        }
+        assert!(
+            defined.len() >= 30,
+            "the scan found {} rights: it reads the wrong lines",
+            defined.len()
+        );
+        for (name, bit) in &defined {
+            let r = CapRights::from_name(name).unwrap_or_else(|| {
+                panic!("the right {name} (bit {bit}) has no name in CapRights::NAMED")
+            });
+            assert_eq!(
+                r.0,
+                1u64 << bit,
+                "CapRights::NAMED has {name} on another bit"
+            );
+        }
+        assert_eq!(
+            CapRights::NAMED.len(),
+            defined.len(),
+            "CapRights::NAMED names something that is not defined, or one twice"
+        );
+        let top = defined.iter().map(|(_, b)| *b).max().unwrap();
+        for bit in 0..=top {
+            let named = CapRights::NAMED.iter().any(|(_, r)| r.0 == 1u64 << bit);
+            let retired = 1u64 << bit == CapRights::RETIRED_REVOKE_BIT;
+            assert!(
+                named != retired,
+                "bit {bit}: a bit is named, or is the retired one, and not both and not neither"
+            );
+        }
+        assert_eq!(
+            CapRights::from_name("NET_SEND"),
+            None,
+            "no such right exists"
+        );
     }
 }
 

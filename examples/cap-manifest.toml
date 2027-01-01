@@ -7,7 +7,7 @@
 # run, so it cannot go stale without a test turning red.
 service     = "fjell-sample-service"
 sdk_api_rev = 1
-caps        = ["Endpoint", "AuditDrain"]
-rights      = ["SEND", "RECV", "AUDIT_DRAIN"]
+caps        = ["Endpoint", "AuditDrain", "Clock"]
+rights      = ["SEND", "RECV", "AUDIT_DRAIN", "CLOCK_READ"]
 ipc_tags    = ["tags::SERVICE_READY"]
 intents     = [0x0101]

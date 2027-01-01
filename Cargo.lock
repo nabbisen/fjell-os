@@ -580,6 +580,7 @@ dependencies = [
 name = "fjell-cap-manifest"
 version = "0.56.0"
 dependencies = [
+ "fjell-cap",
  "fjell-measure-format",
  "fjell-semantic-v1",
 ]

@@ -344,70 +344,16 @@ pub fn lint_manifest(m: &CapManifest, host_sdk_api_rev: u32) -> Result<(), Manif
     Ok(())
 }
 
-/// Return `true` if `name` is the textual name of a known `CapKind`.
+/// Return `true` if `name` is the textual name of a `CapKind`. **`fjell-cap` says it** (RFC-0.57-012 D7, E-211): this crate keeps no list of
+/// its own, so it cannot refuse a kind a service can hold (it refused `Clock`).
 fn known_cap_kind(name: &str) -> bool {
-    matches!(
-        name,
-        "Endpoint"
-            | "Reply"
-            | "TaskControl"
-            | "TaskCreate"
-            | "TaskInspect"
-            | "LeaseAdmin"
-            | "MmioRegion"
-            | "DmaRegion"
-            | "AuditDrain"
-            | "BootEvidence"
-            | "Reboot"
-            | "PersistentStore"
-            | "BootControl"
-            | "UpgradeTransaction"
-            | "Verification"
-            | "RootfsRead"
-            | "SnapshotCreate"
-            | "SnapshotRead"
-            | "CapInstall"
-            | "Interrupt"
-            | "NetDevice"
-    )
+    fjell_cap::CapKind::from_name(name).is_some()
 }
 
-/// Return `true` if `name` is a known `CapRights` bit constant.
+/// Return `true` if `name` is a `CapRights` bit constant, by `fjell-cap`'s own list (`CapRights::NAMED`). It refused `CLOCK_READ`,
+/// `LEASE_BIND` and `LEASE_REVOKE_ANY`, and accepted `NET_SEND` and `NET_RECV`, which no right is.
 fn known_right(name: &str) -> bool {
-    matches!(
-        name,
-        "READ"
-            | "WRITE"
-            | "EXECUTE"
-            | "SEND"
-            | "RECV"
-            | "CALL"
-            | "REPLY"
-            | "COPY"
-            | "MINT"
-            | "INSPECT"
-            | "DROP"
-            | "TASK_CREATE"
-            | "TASK_START"
-            | "TASK_STATUS"
-            | "TASK_KILL"
-            | "LEASE_CREATE"
-            | "LEASE_REVOKE"
-            | "LEASE_INSPECT"
-            | "MMIO_MAP"
-            | "DMA_ALLOC"
-            | "DMA_USE"
-            | "DMA_REVOKE"
-            | "AUDIT_DRAIN"
-            | "BOOT_READ"
-            | "REBOOT"
-            | "CAP_INSTALL"
-            | "IRQ_BIND"
-            | "IRQ_UNBIND"
-            | "IRQ_ACK"
-            | "NET_SEND"
-            | "NET_RECV"
-    )
+    fjell_cap::CapRights::from_name(name).is_some()
 }
 
 // ── Canonical digest ─────────────────────────────────────────────────────────
@@ -546,6 +492,30 @@ intents     = [0x0101, 0x0102]
                 host: 1
             }
         ));
+    }
+
+    /// RFC-0.57-012 D7 (E-211): **every kind and every right that `fjell-cap` names lints**, and nothing that it does not name. The lint refused
+    /// `Clock` and `CLOCK_READ`, `LEASE_BIND`, `LEASE_REVOKE_ANY`, and accepted `NET_SEND` and `NET_RECV`, which no right is.
+    #[test]
+    fn lint_agrees_with_fjell_cap_on_every_name() {
+        let mut m = parse_manifest(ok_input()).unwrap();
+        m.caps = fjell_cap::CapKind::ALL
+            .iter()
+            .map(|k| k.name().to_string())
+            .collect();
+        m.rights = fjell_cap::CapRights::NAMED
+            .iter()
+            .map(|(n, _)| n.to_string())
+            .collect();
+        lint_manifest(&m, 1).expect("each name that fjell-cap gives lints");
+        for bad in ["NET_SEND", "NET_RECV", "REVOKE", "CAP_REVOKE"] {
+            let mut m = parse_manifest(ok_input()).unwrap();
+            m.rights.push(bad.to_string());
+            assert!(
+                matches!(lint_manifest(&m, 1), Err(ManifestError::UnknownRight(_))),
+                "{bad} is not a right"
+            );
+        }
     }
 
     #[test]

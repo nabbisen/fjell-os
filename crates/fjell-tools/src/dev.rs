@@ -93,8 +93,8 @@ mod lint_tests {
         let text = example_text();
         // a duplicate capability, an SDK revision this tree does not build, and an empty service name
         let duplicated = text.replace(
-            "caps        = [\"Endpoint\", \"AuditDrain\"]",
-            "caps        = [\"Endpoint\", \"Endpoint\"]",
+            "caps        = [\"Endpoint\", \"AuditDrain\", \"Clock\"]",
+            "caps        = [\"Endpoint\", \"AuditDrain\", \"Clock\", \"Endpoint\"]",
         );
         assert_ne!(duplicated, text, "the mutation must change the file");
         assert!(

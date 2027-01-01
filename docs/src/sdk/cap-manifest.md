@@ -28,7 +28,7 @@ cargo xtask dev lint cap-manifest.toml
 
 Any other key is refused.
 
-**The names do not agree with the kernel everywhere** (Errata E-211). The lint refuses the kind `Clock` and the rights `CLOCK_READ`, `LEASE_BIND` and `LEASE_REVOKE_ANY`, although a service can hold them. It accepts `NET_SEND` and `NET_RECV`, although no such right exists.
+**The names are the kernel's own.** The lint asks `fjell-cap` for each kind (`CapKind::name`) and for each right (`CapRights::NAMED`), and keeps no list of its own, so it cannot refuse what a service can hold, or accept what does not exist. A test lints every name that `fjell-cap` gives, and the example above names the clock.
 
 ## How to write it
 
