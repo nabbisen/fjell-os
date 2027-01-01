@@ -1079,9 +1079,11 @@ fn drain_until_empty(look_for: u32) -> bool {
 /// not write, and for the registers of the serial port -- so a reader with a wrong buffer could not tell that from *nothing waits*, and was
 /// woken again at once, for ever. Four addresses, each in two states:
 ///
-/// * **while records wait** (a hundred probes come first: `auditd` prints a record in about a dozen traps, so it cannot take them as fast as
-///   they are made; the newest is still in the ring when the refused call is made): the refusal, and then -- **drained into a good buffer, the
-///   ring still holds the newest record**, so that nothing went out of the ring for a call that was refused;
+/// * **while records wait** (**the ring is emptied first**, then a hundred probes: `auditd` prints a record in about a dozen traps, so it cannot take
+///   them as fast as they are made, and a ring that has room keeps the newest; the newest is in the ring when the refused call is made): the
+///   refusal, and then -- **drained into a good buffer, the ring still holds the newest record**, so that nothing went out of the ring for a call
+///   that was refused. *(The ring was not emptied before, and when `auditd` was behind it was already full: a full ring drops the newest record, so
+///   the test said* NOT kept *for a kernel that was right, and failed now and then in CI -- 2027-01-01.)*;
 /// * **while none waits** (drained first): the same refusal. (It used to be the same answer as for a buffer that is fine.)
 ///
 /// `marker` is printed only if both hold. The registers of the serial port are below the address of the kernel, so the check of the bare
@@ -1119,7 +1121,9 @@ fn test_user_copy_wrong_buffers() {
             M::USER_COPY_PARTIAL_RANGE,
         ),
     ];
-    for (va, len, expected, marker) in cases {
+    for (case, (va, len, expected, marker)) in cases.into_iter().enumerate() {
+        // Room first: a full ring drops the newest record, and then "the newest is kept" cannot hold whatever the kernel does.
+        let _ = drain_until_empty(0);
         // While records wait.
         let mut newest = 0usize;
         for k in 0..100 {
@@ -1140,7 +1144,10 @@ fn test_user_copy_wrong_buffers() {
             sys_debug_writeln(marker);
         } else {
             sys_debug_writeln("NEG:HARNESS:WRONG_ERROR");
-            sys_debug_write(marker);
+            // The case is named by its number, not by its marker: a line that holds the marker of a pass is not a failure's line (and a reader that looks for
+            // the marker would find it).
+            sys_debug_write("neg-test: user_copy_wrong_buffers: case ");
+            debug_dec(case as u64);
             sys_debug_writeln(
                 ": what the kernel answered (while records wait, then while none does), and whether the newest record was kept:",
             );
