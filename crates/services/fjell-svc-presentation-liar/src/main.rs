@@ -57,7 +57,8 @@ pub extern "C" fn service_main() -> ! {
     }
     // RFC-0.57-012 D1: a publish. The stream asks who is publishing -- the sender that the kernel names -- and this program is not in its
     // table. What this program reads is only what it was told; the stream says whom it refused and prints the marker.
-    match fjell_syscall::sys_ipc_call(STREAM_EP, fjell_service_api::semantic_stream::PUBLISH_BEGIN) {
+    match fjell_syscall::sys_ipc_call(STREAM_EP, fjell_service_api::semantic_stream::PUBLISH_BEGIN)
+    {
         Ok(label) if label == fjell_service_api::semantic_stream::PUBLISH_ERR => {
             sys_debug_writeln("svc-presentation-liar: publish refused");
         }

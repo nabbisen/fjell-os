@@ -144,7 +144,11 @@ fn ipc_probes() {
 /// drop. Earlier revisions dropped via the raw slot constant, which failed the
 /// generation check after the first cycle and left the slot occupied (architect
 /// review v0.18 follow-up -- same defect class as the neg-test quartet).
-fn lease_and_bound_copy(src: u32, dst: u32, what: &str) -> Option<(fjell_abi::lease::LeaseId, CapHandle)> {
+fn lease_and_bound_copy(
+    src: u32,
+    dst: u32,
+    what: &str,
+) -> Option<(fjell_abi::lease::LeaseId, CapHandle)> {
     let lease_id = match sys_lease_create(SLOT_LEASE_ADMIN, 0) {
         Ok(id) => id,
         Err(_) => {
@@ -340,7 +344,8 @@ pub extern "C" fn service_main() -> ! {
             //      - neg-test revokes the lease → kernel wakes us with LeaseRevoked.
             //   4. Print marker; drop scratch slot; loop continues.
             l if l == tags::BIND_LEASE_FOR_IPC_TEST => {
-                let leased = lease_and_bound_copy(SLOT_OWN_EP, SLOT_LEASED_EP, "sample: blocked_recv");
+                let leased =
+                    lease_and_bound_copy(SLOT_OWN_EP, SLOT_LEASED_EP, "sample: blocked_recv");
                 let Some((lease_id, leased_h)) = leased else {
                     let _ = sys_ipc_reply(tags::REFUSED); // setup failed
                     continue;
@@ -360,7 +365,8 @@ pub extern "C" fn service_main() -> ! {
                 // `neg-test` received on as well).
                 // Carries no payload; the point is the delivery's kernel-
                 // attested sender identity, not anything self-reported.
-                let _ = fjell_syscall::sys_ipc_send(SLOT_NEG_TEST_EP, tags::IPC_TEST_ABOUT_TO_BLOCK);
+                let _ =
+                    fjell_syscall::sys_ipc_send(SLOT_NEG_TEST_EP, tags::IPC_TEST_ABOUT_TO_BLOCK);
 
                 // Block in ipc_recv with the leased cap.
                 // Woken by cancel_blocked_ipc_for_lease when neg-test revokes.

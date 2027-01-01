@@ -31,11 +31,11 @@ use fjell_cap::CapHandle;
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{
     ipc_sender_tid, sys_cap_bind_lease, sys_cap_copy, sys_cap_delete,
-    sys_cap_drop as _sys_cap_drop, sys_cap_inspect, sys_cap_install, sys_cap_mint,
-    sys_debug_write, sys_debug_writeln, sys_dma_alloc, sys_dma_revoke, sys_exit, sys_ipc_call,
-    sys_ipc_call_words, sys_ipc_recv, sys_ipc_recv_msg, sys_ipc_send, sys_ipc_try_recv,
-    sys_lease_create, sys_lease_inspect, sys_lease_revoke, sys_mmio_map, sys_mmio_unmap,
-    sys_reboot, sys_task_kill, sys_task_spawn_leased, sys_task_start, sys_task_status, sys_yield,
+    sys_cap_drop as _sys_cap_drop, sys_cap_inspect, sys_cap_install, sys_cap_mint, sys_debug_write,
+    sys_debug_writeln, sys_dma_alloc, sys_dma_revoke, sys_exit, sys_ipc_call, sys_ipc_call_words,
+    sys_ipc_recv, sys_ipc_recv_msg, sys_ipc_send, sys_ipc_try_recv, sys_lease_create,
+    sys_lease_inspect, sys_lease_revoke, sys_mmio_map, sys_mmio_unmap, sys_reboot, sys_task_kill,
+    sys_task_spawn_leased, sys_task_start, sys_task_status, sys_yield,
 };
 
 // ── CSpace slot constants for this service ────────────────────────────────────

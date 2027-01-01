@@ -134,13 +134,7 @@ impl AuditRing {
     }
 
     /// Append an event.  Drops silently (incrementing drop counters) when full.
-    pub fn lock_free_append(
-        &self,
-        kind: AuditKind,
-        arg0: usize,
-        arg1: usize,
-        result: isize,
-    ) {
+    pub fn lock_free_append(&self, kind: AuditKind, arg0: usize, arg1: usize, result: isize) {
         // R7: filtered at the append site, so a filtered record never takes a slot.
         if kind == AuditKind::TaskSwitch && !RECORD_TASK_SWITCH {
             return;

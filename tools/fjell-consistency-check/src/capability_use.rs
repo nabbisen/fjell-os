@@ -69,8 +69,11 @@ pub const ASM_NEEDS: &[(&str, &[&str])] = &[
 ];
 
 /// The calls whose authority is **held by kind**, not named by a handle: the kind, and the rights asked together.
-pub const HELD_BY_KIND: &[(&str, &str, &[&str])] =
-    &[("sys_cap_bind_lease", "LeaseAdmin", &["LEASE_CREATE", "LEASE_BIND"])];
+pub const HELD_BY_KIND: &[(&str, &str, &[&str])] = &[(
+    "sys_cap_bind_lease",
+    "LeaseAdmin",
+    &["LEASE_CREATE", "LEASE_BIND"],
+)];
 
 /// A right that stays although no call shows it, and why. `image == "*"` is every program, `slot == None` is every slot the image
 /// holds that grant on. **A reason that is no longer needed fails** (`judge`): the call is there, or the grant is gone.
@@ -205,14 +208,21 @@ pub const MAIN_PATH: &str = "crates/fjell-kernel/src/main.rs";
 
 /// `crates/services/fjell-neg-test` → `NEG_TEST`: the way `ImageId` names are derived everywhere in this tree.
 pub fn image_name_for(dir: &str) -> String {
-    dir.strip_prefix("fjell-").unwrap_or(dir).to_uppercase().replace('-', "_")
+    dir.strip_prefix("fjell-")
+        .unwrap_or(dir)
+        .to_uppercase()
+        .replace('-', "_")
 }
 
 /// Read the tree the way the other derivations do (`fjell_repo_scope`'s `Working`: tracked and untracked, not ignored).
 pub fn read_tree(root: &std::path::Path) -> std::io::Result<Tree> {
-    let files = fjell_repo_scope::files_with_extension(root, fjell_repo_scope::Scope::Working, "rs")?;
+    let files =
+        fjell_repo_scope::files_with_extension(root, fjell_repo_scope::Scope::Working, "rs")?;
     let rel = |p: &std::path::Path| -> String {
-        p.strip_prefix(root).unwrap_or(p).to_string_lossy().replace('\\', "/")
+        p.strip_prefix(root)
+            .unwrap_or(p)
+            .to_string_lossy()
+            .replace('\\', "/")
     };
     let (mut spawn, mut main) = (String::new(), String::new());
     let mut declarations = Vec::new();
@@ -246,7 +256,10 @@ pub fn read_tree(root: &std::path::Path) -> std::io::Result<Tree> {
             && (parts[1] == "services" || parts[1] == "drivers")
             && parts[3] == "src"
         {
-            programs.entry(image_name_for(parts[2])).or_default().push((path, src));
+            programs
+                .entry(image_name_for(parts[2]))
+                .or_default()
+                .push((path, src));
         } else if parts.len() > 3
             && parts[0] == "crates"
             && parts[1] != "fjell-kernel"
@@ -268,7 +281,10 @@ pub fn read_tree(root: &std::path::Path) -> std::io::Result<Tree> {
         spawn,
         main,
         declarations,
-        programs: programs.into_iter().map(|(image, files)| Program { image, files }).collect(),
+        programs: programs
+            .into_iter()
+            .map(|(image, files)| Program { image, files })
+            .collect(),
         libraries,
     })
 }
@@ -357,7 +373,11 @@ fn squash(s: &str) -> String {
 }
 
 fn line_of(src: &str, pos: usize) -> usize {
-    src[..pos.min(src.len())].bytes().filter(|c| *c == b'\n').count() + 1
+    src[..pos.min(src.len())]
+        .bytes()
+        .filter(|c| *c == b'\n')
+        .count()
+        + 1
 }
 
 /// Every call `name(` (also `name::<T>(`) in `s`: (start, qualifier, is_method, arguments).
@@ -411,8 +431,24 @@ fn calls_in(s: &str) -> Vec<Call> {
                 let name = &s[j..end];
                 // `fn name(` is a definition, not a call; keywords are not calls
                 let before = s[..j].trim_end();
-                let is_def = before.ends_with("fn") && (before.len() == 2 || !is_ident(before.as_bytes()[before.len() - 3]));
-                if !is_def && !matches!(name, "if" | "while" | "match" | "for" | "return" | "loop" | "in" | "as" | "Some" | "Ok" | "Err" | "None") {
+                let is_def = before.ends_with("fn")
+                    && (before.len() == 2 || !is_ident(before.as_bytes()[before.len() - 3]));
+                if !is_def
+                    && !matches!(
+                        name,
+                        "if" | "while"
+                            | "match"
+                            | "for"
+                            | "return"
+                            | "loop"
+                            | "in"
+                            | "as"
+                            | "Some"
+                            | "Ok"
+                            | "Err"
+                            | "None"
+                    )
+                {
                     let mut method = false;
                     let mut receiver = String::new();
                     if before.ends_with('.') {
@@ -427,7 +463,10 @@ fn calls_in(s: &str) -> Vec<Call> {
                     let mut qualifier = String::new();
                     if !method && before.ends_with("::") {
                         let mut k = before.len() - 2;
-                        while k > 0 && (is_ident(before.as_bytes()[k - 1]) || before.as_bytes()[k - 1] == b':') {
+                        while k > 0
+                            && (is_ident(before.as_bytes()[k - 1])
+                                || before.as_bytes()[k - 1] == b':')
+                        {
                             k -= 1;
                         }
                         qualifier = before[k..before.len() - 2].to_string();
@@ -464,16 +503,24 @@ fn constants(sources: &[&str]) -> BTreeMap<String, Option<String>> {
             if !boundary {
                 continue;
             }
-            let Some(colon) = after.find(':') else { continue };
+            let Some(colon) = after.find(':') else {
+                continue;
+            };
             let name = after[..colon].trim();
-            if name.is_empty() || !name.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_') {
+            if name.is_empty()
+                || !name
+                    .bytes()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
+            {
                 continue;
             }
             let Some(eq) = after.find('=') else { continue };
             if eq < colon {
                 continue;
             }
-            let Some(semi) = after[eq..].find(';') else { continue };
+            let Some(semi) = after[eq..].find(';') else {
+                continue;
+            };
             let expr = squash(&after[eq + 1..eq + semi]);
             match out.get(name) {
                 Some(Some(old)) if *old != expr => {
@@ -530,7 +577,12 @@ fn eval(expr: &str, consts: &BTreeMap<String, Option<String>>, depth: usize) -> 
         }
         e = t;
     }
-    for wrapper in ["fjell_cap::CapHandle::new(", "CapHandle::new(", "fjell_cap::CapHandle(", "CapHandle("] {
+    for wrapper in [
+        "fjell_cap::CapHandle::new(",
+        "CapHandle::new(",
+        "fjell_cap::CapHandle(",
+        "CapHandle(",
+    ] {
         if let Some(inner) = e.strip_prefix(wrapper) {
             if let Some(close) = matching(&format!("({inner}"), 0) {
                 let args = split_top(&inner[..close - 1], ',');
@@ -595,7 +647,9 @@ fn image_table(spawn: &str, name: &str) -> Option<(Vec<(Vec<String>, String)>, b
     let mut i = 0;
     let b = body.as_bytes();
     while i < b.len() {
-        let Some(arrow) = body[i..].find("=>") else { break };
+        let Some(arrow) = body[i..].find("=>") else {
+            break;
+        };
         let pat = &body[i..i + arrow];
         let mut j = i + arrow + 2;
         while j < b.len() && b[j] == b' ' || j < b.len() && b[j] == b'\n' {
@@ -621,18 +675,30 @@ fn image_table(spawn: &str, name: &str) -> Option<(Vec<(Vec<String>, String)>, b
         }
         let imgs: Vec<String> = pat
             .split('|')
-            .filter_map(|p| p.trim().rsplit("ImageId::").next().map(|x| x.trim().to_string()))
+            .filter_map(|p| {
+                p.trim()
+                    .rsplit("ImageId::")
+                    .next()
+                    .map(|x| x.trim().to_string())
+            })
             .filter(|x| !x.is_empty())
             .collect();
         let default = pat.trim() == "_";
-        arms.push((if default { vec!["_".to_string()] } else { imgs }, squash(&body[j..vend.min(b.len())])));
+        arms.push((
+            if default { vec!["_".to_string()] } else { imgs },
+            squash(&body[j..vend.min(b.len())]),
+        ));
         i = vend + 1;
     }
     Some((arms, true))
 }
 
 /// The images (names) an arm list gives a value other than `None` to; `_` arms are the default.
-fn table_images(arms: &[(Vec<String>, String)], all: &[String], none_pat: &str) -> Vec<(String, String)> {
+fn table_images(
+    arms: &[(Vec<String>, String)],
+    all: &[String],
+    none_pat: &str,
+) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let named: BTreeSet<&String> = arms.iter().flat_map(|(i, _)| i.iter()).collect();
     for (imgs, val) in arms {
@@ -655,12 +721,19 @@ fn table_images(arms: &[(Vec<String>, String)], all: &[String], none_pat: &str) 
     out
 }
 
-fn rights_named(expr: &str, consts: &BTreeMap<String, Option<String>>, depth: usize) -> Vec<String> {
+fn rights_named(
+    expr: &str,
+    consts: &BTreeMap<String, Option<String>>,
+    depth: usize,
+) -> Vec<String> {
     let mut out = Vec::new();
     let mut rest = expr;
     while let Some(i) = rest.find("CapRights::") {
         let after = &rest[i + "CapRights::".len()..];
-        let name: String = after.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        let name: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
         if !name.is_empty() && name != "NONE" {
             match consts.get(&name) {
                 // a named set of rights: `CapRights(Self::SEND.0 | Self::REPLY.0 | ..)`
@@ -669,7 +742,10 @@ fn rights_named(expr: &str, consts: &BTreeMap<String, Option<String>>, depth: us
                     let mut r2 = v.as_str();
                     while let Some(k) = r2.find("Self::") {
                         let a = &r2[k + 6..];
-                        let n: String = a.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+                        let n: String = a
+                            .chars()
+                            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                            .collect();
                         inner.push(format!("CapRights::{n}"));
                         r2 = &a[n.len()..];
                     }
@@ -684,7 +760,11 @@ fn rights_named(expr: &str, consts: &BTreeMap<String, Option<String>>, depth: us
         // an identifier that names a constant of rights
         let t = squash(expr);
         let last = t.rsplit("::").next().unwrap_or(&t).to_string();
-        if depth < 4 && last.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_') {
+        if depth < 4
+            && last
+                .bytes()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
+        {
             if let Some(Some(v)) = consts.get(&last) {
                 let inner = rights_named(v, consts, depth + 1);
                 if !inner.is_empty() {
@@ -753,7 +833,10 @@ fn images_in_condition(cond: &str, all: &[String]) -> Option<Vec<String>> {
     let mut rest = cond;
     while let Some(i) = rest.find("ImageId::") {
         let after = &rest[i + "ImageId::".len()..];
-        let name: String = after.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+        let name: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
         if all.contains(&name) {
             imgs.push(name.clone());
         }
@@ -763,13 +846,22 @@ fn images_in_condition(cond: &str, all: &[String]) -> Option<Vec<String>> {
 }
 
 /// Every grant of `src` (spawn.rs or main.rs), expanded to programs and slots.
-fn grants_in(file: &str, src: &str, ctx: &Ctx, default_image: Option<&str>, out: &mut Vec<Grant>, why: &mut Vec<String>) {
+fn grants_in(
+    file: &str,
+    src: &str,
+    ctx: &Ctx,
+    default_image: Option<&str>,
+    out: &mut Vec<Grant>,
+    why: &mut Vec<String>,
+) {
     let mut from = 0;
     while let Some(p) = src[from..].find("cs.grant(") {
         let at = from + p;
         from = at + 1;
         let open = at + "cs.grant".len();
-        let Some(close) = matching(src, open) else { continue };
+        let Some(close) = matching(src, open) else {
+            continue;
+        };
         let args = split_top(&src[open + 1..close], ',');
         if args.len() < 2 {
             continue;
@@ -777,7 +869,8 @@ fn grants_in(file: &str, src: &str, ctx: &Ctx, default_image: Option<&str>, out:
         let slot_expr = args[0].clone();
         let cap = args[1..].join(",");
         let site = format!("{file}:{}", line_of(src, at));
-        let kind = field(&cap, "kind").and_then(|k| k.strip_prefix("CapKind::").map(str::to_string));
+        let kind =
+            field(&cap, "kind").and_then(|k| k.strip_prefix("CapKind::").map(str::to_string));
         let Some(kind) = kind else {
             why.push(format!("{site}: a grant whose kind it cannot read"));
             continue;
@@ -824,11 +917,17 @@ fn grants_in(file: &str, src: &str, ctx: &Ctx, default_image: Option<&str>, out:
             }
         }
         let images = images.unwrap_or_else(|| ctx.all_images.to_vec());
-        let table_rights: BTreeMap<&str, &str> =
-            ctx.ep_rights.iter().map(|(i, v)| (i.as_str(), v.as_str())).collect();
+        let table_rights: BTreeMap<&str, &str> = ctx
+            .ep_rights
+            .iter()
+            .map(|(i, v)| (i.as_str(), v.as_str()))
+            .collect();
         for image in &images {
             let rights_text = if rights_from_table {
-                table_rights.get(image.as_str()).map(|s| s.to_string()).unwrap_or_default()
+                table_rights
+                    .get(image.as_str())
+                    .map(|s| s.to_string())
+                    .unwrap_or_default()
             } else {
                 rights_expr.clone()
             };
@@ -836,18 +935,24 @@ fn grants_in(file: &str, src: &str, ctx: &Ctx, default_image: Option<&str>, out:
             // slots
             let mut slots: Vec<Slot> = Vec::new();
             let expr = squash(&slot_expr);
-            let region_slots = regions_for.and_then(|r| {
-                r.iter().find(|(i, _)| i == image).map(|(_, v)| v.clone())
-            });
+            let region_slots = regions_for
+                .and_then(|r| r.iter().find(|(i, _)| i == image).map(|(_, v)| v.clone()));
             if expr == "31 + region_idx" {
                 match region_slots {
                     Some(v) => slots.extend(v.iter().map(|r| Slot::N(31 + r))),
                     None => slots.push(Slot::Unknown(expr.clone())),
                 }
             } else if expr.ends_with("+ i") && loop_slots.is_some() {
-                let base = expr.trim_end_matches("+ i").trim().trim_end_matches("as usize").trim().to_string();
+                let base = expr
+                    .trim_end_matches("+ i")
+                    .trim()
+                    .trim_end_matches("as usize")
+                    .trim()
+                    .to_string();
                 match eval(&base, ctx.consts, 0) {
-                    Some(b) => slots.extend(loop_slots.clone().unwrap().iter().map(|i| Slot::N(b + i))),
+                    Some(b) => {
+                        slots.extend(loop_slots.clone().unwrap().iter().map(|i| Slot::N(b + i)))
+                    }
                     None => slots.push(Slot::Unknown(expr.clone())),
                 }
             } else if expr == "slot" && loop_slots.is_some() {
@@ -862,14 +967,33 @@ fn grants_in(file: &str, src: &str, ctx: &Ctx, default_image: Option<&str>, out:
                     Object::NotAnEndpoint
                 } else {
                     // `object_id: X`, or the shorthand `object_id,` of a loop's variable
-                    let o = field(&cap, "object_id").map(|f| squash(&f)).unwrap_or_else(|| {
-                        if squash(&cap).contains("object_id,") { "object_id".to_string() } else { String::new() }
-                    });
+                    let o = field(&cap, "object_id")
+                        .map(|f| squash(&f))
+                        .unwrap_or_else(|| {
+                            if squash(&cap).contains("object_id,") {
+                                "object_id".to_string()
+                            } else {
+                                String::new()
+                            }
+                        });
                     if o == "ep_obj" {
                         // the table's own value for this image: `Some(6)`, `Some(NAME)`
-                        let v = ctx.ep_obj.iter().find(|(i, _)| i == image).map(|(_, v)| v.clone()).unwrap_or_default();
-                        let v = v.trim().trim_start_matches('{').trim_end_matches('}').trim().to_string();
-                        let inner = v.strip_prefix("Some(").and_then(|x| x.strip_suffix(')')).unwrap_or("");
+                        let v = ctx
+                            .ep_obj
+                            .iter()
+                            .find(|(i, _)| i == image)
+                            .map(|(_, v)| v.clone())
+                            .unwrap_or_default();
+                        let v = v
+                            .trim()
+                            .trim_start_matches('{')
+                            .trim_end_matches('}')
+                            .trim()
+                            .to_string();
+                        let inner = v
+                            .strip_prefix("Some(")
+                            .and_then(|x| x.strip_suffix(')'))
+                            .unwrap_or("");
                         match eval(inner, ctx.consts, 0) {
                             Some(n) => Object::N(n),
                             None => Object::Unknown(format!("ep_obj arm `{v}`")),
@@ -878,7 +1002,9 @@ fn grants_in(file: &str, src: &str, ctx: &Ctx, default_image: Option<&str>, out:
                         Object::Brokered
                     } else if o == "object_id" && loop_slots.is_some() {
                         let idx = match &s {
-                            Slot::N(n) => loop_slots.as_ref().and_then(|v| v.iter().position(|x| x == n)),
+                            Slot::N(n) => loop_slots
+                                .as_ref()
+                                .and_then(|v| v.iter().position(|x| x == n)),
                             Slot::Unknown(_) => None,
                         };
                         match idx.and_then(|i| loop_objects.get(i).copied().flatten()) {
@@ -982,7 +1108,14 @@ pub fn all_grants(tree: &Tree, images: &[String]) -> Result<Vec<Grant>, Vec<Stri
     if ep_obj.is_empty() {
         why.push("spawn.rs: the `ep_obj` table is not where the check reads it".to_string());
     }
-    let ctx = Ctx { all_images: images, consts: &consts, ep_obj, ep_rights, regions, restartable };
+    let ctx = Ctx {
+        all_images: images,
+        consts: &consts,
+        ep_obj,
+        ep_rights,
+        regions,
+        restartable,
+    };
     let mut out = Vec::new();
     grants_in("task/spawn.rs", &spawn, &ctx, None, &mut out, &mut why);
     grants_in("main.rs", &main, &ctx, Some("INIT"), &mut out, &mut why);
@@ -1000,7 +1133,10 @@ fn restartable_count(decls: &[(String, String)]) -> u32 {
                         if let Some(close) = matching(&code, start + open) {
                             // one entry per top-level `(`
                             let body = &code[start + open + 1..close];
-                            return split_top(body, ',').into_iter().filter(|e| e.starts_with('(')).count() as u32;
+                            return split_top(body, ',')
+                                .into_iter()
+                                .filter(|e| e.starts_with('('))
+                                .count() as u32;
                         }
                     }
                 }
@@ -1076,7 +1212,9 @@ fn functions_of(file: &str, src: &str, own: bool) -> Vec<FnDef> {
         if !code[j..].starts_with('(') {
             continue;
         }
-        let Some(pe) = matching(&code, j) else { continue };
+        let Some(pe) = matching(&code, j) else {
+            continue;
+        };
         let params_text = &code[j + 1..pe];
         // the body: the first `{` before a `;` after the parameters
         let mut k = pe + 1;
@@ -1096,7 +1234,9 @@ fn functions_of(file: &str, src: &str, own: bool) -> Vec<FnDef> {
             k += 1;
         }
         let Some(bo) = body_open else { continue };
-        let Some(bc) = matching(&code, bo) else { continue };
+        let Some(bc) = matching(&code, bo) else {
+            continue;
+        };
         let mut params = Vec::new();
         let mut has_self = false;
         for (n, p) in split_top(params_text, ',').into_iter().enumerate() {
@@ -1106,7 +1246,14 @@ fn functions_of(file: &str, src: &str, own: bool) -> Vec<FnDef> {
                 has_self = true;
                 continue;
             }
-            let nm = t.split(':').next().unwrap_or("").trim().trim_start_matches("mut ").trim().to_string();
+            let nm = t
+                .split(':')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .trim_start_matches("mut ")
+                .trim()
+                .to_string();
             params.push(nm);
         }
         out.push(FnDef {
@@ -1172,7 +1319,10 @@ fn locals(body: &str) -> BTreeMap<String, String> {
                 }
                 let w = &pattern[st..i];
                 let first = w.as_bytes()[0];
-                if !(first.is_ascii_uppercase() || first.is_ascii_digit() || matches!(w, "mut" | "ref" | "_")) {
+                if !(first.is_ascii_uppercase()
+                    || first.is_ascii_digit()
+                    || matches!(w, "mut" | "ref" | "_"))
+                {
                     names.push(w.to_string());
                 }
             } else {
@@ -1265,18 +1415,27 @@ fn resolve(
             _ => t,
         };
         let mut t2 = t.clone();
-        for w in ["fjell_cap::CapHandle::new(", "CapHandle::new(", "fjell_cap::CapHandle(", "CapHandle("] {
+        for w in [
+            "fjell_cap::CapHandle::new(",
+            "CapHandle::new(",
+            "fjell_cap::CapHandle(",
+            "CapHandle(",
+        ] {
             if let Some(inner) = t.strip_prefix(w) {
                 if let Some(close) = matching(&format!("({inner}"), 0) {
-                    t2 = split_top(&inner[..close - 1], ',').first().cloned().unwrap_or_default();
+                    t2 = split_top(&inner[..close - 1], ',')
+                        .first()
+                        .cloned()
+                        .unwrap_or_default();
                 }
             }
         }
-        let t3 = if t2.starts_with('(') && t2.ends_with(')') && matching(&t2, 0) == Some(t2.len() - 1) {
-            t2[1..t2.len() - 1].to_string()
-        } else {
-            t2
-        };
+        let t3 =
+            if t2.starts_with('(') && t2.ends_with(')') && matching(&t2, 0) == Some(t2.len() - 1) {
+                t2[1..t2.len() - 1].to_string()
+            } else {
+                t2
+            };
         if t3 == e {
             break;
         }
@@ -1294,7 +1453,9 @@ fn resolve(
         let first = head.rsplit("::").next().unwrap_or("");
         if !head.is_empty()
             && first.chars().next().is_some_and(|c| c.is_ascii_uppercase())
-            && !first.bytes().all(|c| c.is_ascii_uppercase() || c == b'_' || c.is_ascii_digit())
+            && !first
+                .bytes()
+                .all(|c| c.is_ascii_uppercase() || c == b'_' || c.is_ascii_digit())
             && matching(&e, open) == Some(e.len() - 1)
         {
             let args = split_top(&e[open + 1..e.len() - 1], ',');
@@ -1358,7 +1519,11 @@ fn resolve_init(
 
 /// Every value written to a field called `name` in `sources` (`name: 3,` / `name: SOME_CONST,`); `None` when one is not a number the
 /// check can read. A type annotation (`name: u32,`) is not a value.
-fn field_values(sources: &[String], name: &str, consts: &BTreeMap<String, Option<String>>) -> Option<Vec<u32>> {
+fn field_values(
+    sources: &[String],
+    name: &str,
+    consts: &BTreeMap<String, Option<String>>,
+) -> Option<Vec<u32>> {
     let key = format!("{name}:");
     let mut out = Vec::new();
     for src in sources {
@@ -1372,7 +1537,17 @@ fn field_values(sources: &[String], name: &str, consts: &BTreeMap<String, Option
             let rest = &src[at + key.len()..];
             let end = rest.find([',', '}', '\n', ';']).unwrap_or(rest.len());
             let v = rest[..end].trim();
-            if matches!(v, "u8" | "u16" | "u32" | "u64" | "usize" | "i32" | "bool" | "CapHandle" | "fjell_cap::CapHandle") {
+            if matches!(
+                v,
+                "u8" | "u16"
+                    | "u32"
+                    | "u64"
+                    | "usize"
+                    | "i32"
+                    | "bool"
+                    | "CapHandle"
+                    | "fjell_cap::CapHandle"
+            ) {
                 continue;
             }
             out.push(eval(v, consts, 0)?);
@@ -1388,12 +1563,23 @@ fn asm_calls(raw: &str) -> Vec<(u32, String)> {
     while let Some(p) = raw[from..].find("li a7,") {
         let at = from + p;
         from = at + 6;
-        let num: String = raw[at + 6..].trim_start().chars().take_while(|c| c.is_ascii_digit()).collect();
-        let Ok(num) = num.parse::<u32>() else { continue };
+        let num: String = raw[at + 6..]
+            .trim_start()
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        let Ok(num) = num.parse::<u32>() else {
+            continue;
+        };
         // the block's register list: `in("a0") EXPR`, `inlateout("a0") EXPR =>`, `inout("a0") EXPR`
-        let block_end = raw[at..].find("options(").map(|e| at + e).unwrap_or(raw.len());
+        let block_end = raw[at..]
+            .find("options(")
+            .map(|e| at + e)
+            .unwrap_or(raw.len());
         let block = &raw[at..block_end];
-        let Some(k) = block.find("(\"a0\")") else { continue };
+        let Some(k) = block.find("(\"a0\")") else {
+            continue;
+        };
         let rest = &block[k + 6..];
         let end = rest.find(['=', ',']).unwrap_or(rest.len());
         let e = rest[..end].trim();
@@ -1461,11 +1647,16 @@ pub fn uses(tree: &Tree) -> Uses {
     for (p, s) in &tree.libraries {
         lib_fns.extend(functions_of(p, s, false));
     }
-    let mut result = Uses { by_slot: BTreeMap::new(), by_kind: BTreeMap::new(), unresolved: BTreeMap::new() };
+    let mut result = Uses {
+        by_slot: BTreeMap::new(),
+        by_kind: BTreeMap::new(),
+        unresolved: BTreeMap::new(),
+    };
     for prog in &tree.programs {
         let own_prepared: Vec<String> = prog.files.iter().map(|(_, s)| prepare(s)).collect();
         // constants of this program come first
-        let mut own_consts = constants(&own_prepared.iter().map(String::as_str).collect::<Vec<_>>());
+        let mut own_consts =
+            constants(&own_prepared.iter().map(String::as_str).collect::<Vec<_>>());
         for (k, v) in &consts_all {
             own_consts.entry(k.clone()).or_insert_with(|| v.clone());
         }
@@ -1482,7 +1673,9 @@ pub fn uses(tree: &Tree) -> Uses {
         for (n, f) in all.iter().enumerate() {
             for c in &calls[n] {
                 if let Some((_, idx, rights)) = NEEDS.iter().find(|(name, _, _)| *name == c.name) {
-                    let Some(arg) = c.args.get(*idx) else { continue };
+                    let Some(arg) = c.args.get(*idx) else {
+                        continue;
+                    };
                     let t = resolve(arg, f, &locs[n], &own_consts, 0);
                     for r in *rights {
                         facts[n].insert((t.clone(), (*r).to_string()));
@@ -1495,7 +1688,9 @@ pub fn uses(tree: &Tree) -> Uses {
                             }
                         }
                     }
-                } else if let Some((_, kind, rights)) = HELD_BY_KIND.iter().find(|(name, _, _)| *name == c.name) {
+                } else if let Some((_, kind, rights)) =
+                    HELD_BY_KIND.iter().find(|(name, _, _)| *name == c.name)
+                {
                     for r in *rights {
                         facts[n].insert((Target::Kind((*kind).to_string()), (*r).to_string()));
                     }
@@ -1514,7 +1709,10 @@ pub fn uses(tree: &Tree) -> Uses {
                         }
                     }
                     None => {
-                        facts[n].insert((Target::Unresolved(format!("a system call by hand, number {num}")), "?".to_string()));
+                        facts[n].insert((
+                            Target::Unresolved(format!("a system call by hand, number {num}")),
+                            "?".to_string(),
+                        ));
                     }
                 }
             }
@@ -1524,7 +1722,11 @@ pub fn uses(tree: &Tree) -> Uses {
             let mut v: Vec<usize> = all
                 .iter()
                 .enumerate()
-                .filter(|(_, g)| g.name == c.name && (!c.method || g.has_self) && (c.method || !g.has_self || !c.qualifier.is_empty()))
+                .filter(|(_, g)| {
+                    g.name == c.name
+                        && (!c.method || g.has_self)
+                        && (c.method || !g.has_self || !c.qualifier.is_empty())
+                })
                 .map(|(i, _)| i)
                 .collect();
             if v.iter().any(|i| all[*i].own) && caller.own {
@@ -1547,7 +1749,11 @@ pub fn uses(tree: &Tree) -> Uses {
                         continue;
                     }
                     // `let answer = |tag| { .. };` in this function is a closure, not the library's `answer`
-                    if !c.method && locs[n].get(&c.name).is_some_and(|i| i.trim_start().starts_with('|')) {
+                    if !c.method
+                        && locs[n]
+                            .get(&c.name)
+                            .is_some_and(|i| i.trim_start().starts_with('|'))
+                    {
                         continue;
                     }
                     for g in lookup(c, f) {
@@ -1557,9 +1763,14 @@ pub fn uses(tree: &Tree) -> Uses {
                         let add: Vec<(Target, String)> = facts[g].iter().cloned().collect();
                         for (t, r) in add {
                             // `@mask:j`: the rights that the caller names in argument `j`
-                            if let Some(j) = r.strip_prefix("@mask:").and_then(|j| j.parse::<usize>().ok()) {
+                            if let Some(j) = r
+                                .strip_prefix("@mask:")
+                                .and_then(|j| j.parse::<usize>().ok())
+                            {
                                 let nt = match &t {
-                                    Target::Param(SELF) if c.method => resolve(&c.receiver, f, &locs[n], &own_consts, 0),
+                                    Target::Param(SELF) if c.method => {
+                                        resolve(&c.receiver, f, &locs[n], &own_consts, 0)
+                                    }
                                     Target::Param(k) if *k != SELF => match c.args.get(*k) {
                                         Some(a) => resolve(a, f, &locs[n], &own_consts, 0),
                                         None => continue,
@@ -1577,11 +1788,15 @@ pub fn uses(tree: &Tree) -> Uses {
                                 continue;
                             }
                             let nt = match t {
-                                Target::Param(SELF) if c.method => resolve(&c.receiver, f, &locs[n], &own_consts, 0),
+                                Target::Param(SELF) if c.method => {
+                                    resolve(&c.receiver, f, &locs[n], &own_consts, 0)
+                                }
                                 Target::Param(SELF) => continue,
                                 Target::Param(j) => match c.args.get(j) {
                                     Some(a) => resolve(a, f, &locs[n], &own_consts, 0),
-                                    None => Target::Unresolved(format!("argument {j} of `{}`", c.name)),
+                                    None => {
+                                        Target::Unresolved(format!("argument {j} of `{}`", c.name))
+                                    }
                                 },
                                 // what a callee cannot work out is reported where it is, once
                                 Target::Unresolved(_) => continue,
@@ -1606,27 +1821,37 @@ pub fn uses(tree: &Tree) -> Uses {
             for (t, r) in &facts[n] {
                 match t {
                     Target::Slot(s) => {
-                        result.by_slot.entry(prog.image.clone()).or_default().insert((*s, r.clone()));
+                        result
+                            .by_slot
+                            .entry(prog.image.clone())
+                            .or_default()
+                            .insert((*s, r.clone()));
                     }
                     Target::Kind(k) => {
-                        result.by_kind.entry(prog.image.clone()).or_default().insert((k.clone(), r.clone()));
+                        result
+                            .by_kind
+                            .entry(prog.image.clone())
+                            .or_default()
+                            .insert((k.clone(), r.clone()));
                     }
-                    Target::Field(name) => {
-                        match field_values(&own_prepared, name, &own_consts) {
-                            Some(vs) if !vs.is_empty() => {
-                                for v in vs {
-                                    result.by_slot.entry(prog.image.clone()).or_default().insert((v, r.clone()));
-                                }
-                            }
-                            _ => {
+                    Target::Field(name) => match field_values(&own_prepared, name, &own_consts) {
+                        Some(vs) if !vs.is_empty() => {
+                            for v in vs {
                                 result
-                                    .unresolved
+                                    .by_slot
                                     .entry(prog.image.clone())
                                     .or_default()
-                                    .insert((format!("{} ({})", f.name, r), format!("field `{name}`")));
+                                    .insert((v, r.clone()));
                             }
                         }
-                    }
+                        _ => {
+                            result
+                                .unresolved
+                                .entry(prog.image.clone())
+                                .or_default()
+                                .insert((format!("{} ({})", f.name, r), format!("field `{name}`")));
+                        }
+                    },
                     Target::Unresolved(text) => {
                         result
                             .unresolved
@@ -1699,7 +1924,9 @@ pub fn judge_with(tree: &Tree, images: &[String], kept: &[Kept]) -> Result<Repor
                         _ => {
                             let hints = u.unresolved.get(&g.image).map(|s| s.len()).unwrap_or(0);
                             if hints > 0 {
-                                format!("no call that needs it through that slot (the program also makes {hints} call(s) through a handle the check cannot work out)")
+                                format!(
+                                    "no call that needs it through that slot (the program also makes {hints} call(s) through a handle the check cannot work out)"
+                                )
                             } else {
                                 "no call that needs it through that slot".to_string()
                             }
@@ -1722,7 +1949,12 @@ pub fn judge_with(tree: &Tree, images: &[String], kept: &[Kept]) -> Result<Repor
         }
     }
     if problems.is_empty() {
-        Ok(Report { grants: grants.len(), compared, by_call, kept: used_kept.iter().sum() })
+        Ok(Report {
+            grants: grants.len(),
+            compared,
+            by_call,
+            kept: used_kept.iter().sum(),
+        })
     } else {
         Err(problems)
     }
@@ -1763,7 +1995,11 @@ pub fn endpoint_receivers(tree: &Tree, images: &[String]) -> Result<Receivers, V
                 for (object, rights) in brokered_entries(tree, &mut why) {
                     named.insert(object);
                     if rights.iter().any(|r| r == "RECV") {
-                        holders.entry(object).or_default().push((g.image.clone(), format!("{} (BROKERED_ENDPOINTS)", g.slot), g.site.clone()));
+                        holders.entry(object).or_default().push((
+                            g.image.clone(),
+                            format!("{} (BROKERED_ENDPOINTS)", g.slot),
+                            g.site.clone(),
+                        ));
                     }
                 }
             }
@@ -1775,7 +2011,11 @@ pub fn endpoint_receivers(tree: &Tree, images: &[String]) -> Result<Receivers, V
                         g.site, g.image, g.slot
                     ));
                 } else if g.rights.iter().any(|r| r == "RECV") {
-                    holders.entry(*o).or_default().push((g.image.clone(), g.slot.to_string(), g.site.clone()));
+                    holders.entry(*o).or_default().push((
+                        g.image.clone(),
+                        g.slot.to_string(),
+                        g.site.clone(),
+                    ));
                 }
             }
         }
@@ -1787,7 +2027,10 @@ pub fn endpoint_receivers(tree: &Tree, images: &[String]) -> Result<Receivers, V
             why.push(format!(
                 "endpoint object {object} has {} programs that may receive on it: {}",
                 programs.len(),
-                hs.iter().map(|(i, sl, site)| format!("{i} (slot {sl}, {site})")).collect::<Vec<_>>().join(", ")
+                hs.iter()
+                    .map(|(i, sl, site)| format!("{i} (slot {sl}, {site})"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ));
         } else {
             one += 1;
@@ -1796,8 +2039,16 @@ pub fn endpoint_receivers(tree: &Tree, images: &[String]) -> Result<Receivers, V
     if !why.is_empty() {
         return Err(why);
     }
-    let none: Vec<u32> = named.iter().filter(|o| !holders.contains_key(o)).copied().collect();
-    Ok(Receivers { endpoints: named.len(), one_receiver: one, none })
+    let none: Vec<u32> = named
+        .iter()
+        .filter(|o| !holders.contains_key(o))
+        .copied()
+        .collect();
+    Ok(Receivers {
+        endpoints: named.len(),
+        one_receiver: one,
+        none,
+    })
 }
 
 /// The entries of `BROKERED_ENDPOINTS`: the object and the rights each is delegated with.
@@ -1806,8 +2057,14 @@ fn brokered_entries(tree: &Tree, why: &mut Vec<String>) -> Vec<(u32, Vec<String>
     let srcs: Vec<&str> = decl.iter().map(String::as_str).collect();
     let consts = constants(&srcs);
     let mut out = Vec::new();
-    let Some(src) = decl.iter().find(|d| d.contains("pub const BROKERED_ENDPOINTS")) else {
-        why.push("the declarations have no `BROKERED_ENDPOINTS`: the broker's grants cannot be counted".to_string());
+    let Some(src) = decl
+        .iter()
+        .find(|d| d.contains("pub const BROKERED_ENDPOINTS"))
+    else {
+        why.push(
+            "the declarations have no `BROKERED_ENDPOINTS`: the broker's grants cannot be counted"
+                .to_string(),
+        );
         return out;
     };
     let at = src.find("pub const BROKERED_ENDPOINTS").unwrap();
@@ -1827,12 +2084,20 @@ fn brokered_entries(tree: &Tree, why: &mut Vec<String>) -> Vec<(u32, Vec<String>
         let rights = field(&entry, "rights").map(|r| {
             // `RIGHT_SEND_BIT | RIGHT_RECV_BIT`: names between `RIGHT_` and `_BIT`
             r.split('|')
-                .filter_map(|t| t.trim().strip_prefix("RIGHT_").and_then(|x| x.strip_suffix("_BIT")).map(str::to_string))
+                .filter_map(|t| {
+                    t.trim()
+                        .strip_prefix("RIGHT_")
+                        .and_then(|x| x.strip_suffix("_BIT"))
+                        .map(str::to_string)
+                })
                 .collect::<Vec<_>>()
         });
         match (object, rights) {
             (Some(o), Some(r)) if !r.is_empty() => out.push((o, r)),
-            _ => why.push(format!("`BROKERED_ENDPOINTS` has an entry that this check cannot read: `{}`", squash(&entry))),
+            _ => why.push(format!(
+                "`BROKERED_ENDPOINTS` has an entry that this check cannot read: `{}`",
+                squash(&entry)
+            )),
         }
     }
     out
@@ -1861,7 +2126,17 @@ pub fn table(tree: &Tree, images: &[String]) -> Vec<String> {
                     })
                     .collect();
                 if !missing.is_empty() {
-                    out.push(format!("{:<24} slot {:<6} {:<14} no call for: {}", g.image, g.slot.to_string(), g.kind, missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(" ")));
+                    out.push(format!(
+                        "{:<24} slot {:<6} {:<14} no call for: {}",
+                        g.image,
+                        g.slot.to_string(),
+                        g.kind,
+                        missing
+                            .iter()
+                            .map(|s| s.as_str())
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    ));
                 }
             }
             if let Ok(only) = std::env::var("CAPABILITY_USE_IMAGE") {
@@ -1923,14 +2198,23 @@ mod tests {
     fn the_real_tree_passes_and_compares_a_hundred_rights_or_more() {
         let t = real_tree();
         let r = judge_real(&t).unwrap_or_else(|why| panic!("the real tree fails: {why:#?}"));
-        assert!(r.compared >= 100, "it compared {} rights; a check that reads nothing also passes", r.compared);
-        assert!(r.by_call > 50, "only {} rights were shown by a call", r.by_call);
+        assert!(
+            r.compared >= 100,
+            "it compared {} rights; a check that reads nothing also passes",
+            r.compared
+        );
+        assert!(
+            r.by_call > 50,
+            "only {} rights were shown by a call",
+            r.by_call
+        );
     }
 
     fn expect_failure_naming(t: &Tree, image: &str, slot: &str, right: &str) {
         let why = judge_real(t).expect_err("the over-grant must fail");
         assert!(
-            why.iter().any(|w| w.contains(&format!("{image} holds `{right}` in slot {slot}"))),
+            why.iter()
+                .any(|w| w.contains(&format!("{image} holds `{right}` in slot {slot}"))),
             "it failed, but not naming {image}, slot {slot}, {right}: {why:#?}"
         );
     }
@@ -1939,7 +2223,10 @@ mod tests {
     fn devmgr_given_a_region_back_fails_naming_the_program_the_slot_and_the_right() {
         let mut t = real_tree();
         let old = "                fjell_abi::service::ImageId::STORAGED => {\n                    // storaged maps region 3";
-        assert!(t.spawn.contains(old), "the arm this test puts a program next to has moved");
+        assert!(
+            t.spawn.contains(old),
+            "the arm this test puts a program next to has moved"
+        );
         t.spawn = t.spawn.replace(
             old,
             "                fjell_abi::service::ImageId::DEVMGR => {\n                    static ALL: &[usize] = &[0, 1, 2, 3, 4];\n                    Some(ALL)\n                }\n                fjell_abi::service::ImageId::STORAGED => {\n                    // storaged maps region 3",
@@ -1950,10 +2237,16 @@ mod tests {
     #[test]
     fn init_given_an_unused_region_back_fails_but_its_virtio_region_does_not() {
         let t = real_tree();
-        assert!(judge_real(&t).is_ok(), "the region of the virtio devices, whose call is in a library, must not fail");
+        assert!(
+            judge_real(&t).is_ok(),
+            "the region of the virtio devices, whose call is in a library, must not fail"
+        );
         let mut m = real_tree();
         // `init` gets region 0 as well as region 3: one more grant of the same shape, in the slot of region 0
-        let at = m.main.find("cs.grant(\n                    31 + MMIO_REGION_VIRTIO as usize,").expect("init's region grant has moved");
+        let at = m
+            .main
+            .find("cs.grant(\n                    31 + MMIO_REGION_VIRTIO as usize,")
+            .expect("init's region grant has moved");
         let extra = "cs.grant(\n                    31,\n                    Capability {\n                        kind: CapKind::MmioRegion,\n                        object_id: 0,\n                        rights: CapRights::MMIO_MAP,\n                        badge: 0,\n                        scope: ObjectScope::Any,\n                        state: CapState::Active,\n                        lease: None,\n                    },\n                );\n                ";
         m.main.insert_str(at, extra);
         expect_failure_naming(&m, "INIT", "31", "MMIO_MAP");
@@ -1963,8 +2256,15 @@ mod tests {
     fn storaged_given_dma_revoke_fails() {
         let mut t = real_tree();
         let old = "                        rights: CapRights::DMA_ALLOC,\n";
-        assert_eq!(t.spawn.matches(old).count(), 1, "the one DMA_ALLOC-only grant has moved");
-        t.spawn = t.spawn.replace(old, "                        rights: CapRights::DMA_ALLOC | CapRights::DMA_REVOKE,\n");
+        assert_eq!(
+            t.spawn.matches(old).count(),
+            1,
+            "the one DMA_ALLOC-only grant has moved"
+        );
+        t.spawn = t.spawn.replace(
+            old,
+            "                        rights: CapRights::DMA_ALLOC | CapRights::DMA_REVOKE,\n",
+        );
         expect_failure_naming(&t, "STORAGED", "2", "DMA_REVOKE");
     }
 
@@ -1972,8 +2272,14 @@ mod tests {
     fn measuredd_given_send_on_its_own_endpoint_fails() {
         let mut t = real_tree();
         let old = "                _ => CapRights::RECV,\n            };";
-        assert!(t.spawn.contains(old), "the default of `ep_rights` has moved");
-        t.spawn = t.spawn.replace(old, "                _ => CapRights::RECV | CapRights::SEND,\n            };");
+        assert!(
+            t.spawn.contains(old),
+            "the default of `ep_rights` has moved"
+        );
+        t.spawn = t.spawn.replace(
+            old,
+            "                _ => CapRights::RECV | CapRights::SEND,\n            };",
+        );
         expect_failure_naming(&t, "MEASUREDD", "0", "SEND");
     }
 
@@ -1981,17 +2287,32 @@ mod tests {
     fn a_reason_that_is_no_longer_needed_fails() {
         let t = real_tree();
         // the same tree, with a reason for a right that every call already shows: `init` sends through slot 20
-        let kept = [Kept { image: "INIT", slot: Some(28), right: "TASK_CREATE", reason: "a reason that the call makes unnecessary" }];
+        let kept = [Kept {
+            image: "INIT",
+            slot: Some(28),
+            right: "TASK_CREATE",
+            reason: "a reason that the call makes unnecessary",
+        }];
         let why = judge_with(&t, &image_ids(&t), &kept).expect_err("a stale reason must fail");
-        assert!(why.iter().any(|w| w.contains("no grant needs the reason any more")), "{why:#?}");
+        assert!(
+            why.iter()
+                .any(|w| w.contains("no grant needs the reason any more")),
+            "{why:#?}"
+        );
     }
 
     // ── RFC-0.57-012 D2 (E-202): one receiver for each endpoint ──
 
     /// Replace the first `old` after `anchor` in `spawn.rs` with `new`: one more right on one grant, in the tree as it is.
     fn grant_changed(t: &mut Tree, anchor: &str, old: &str, new: &str) {
-        let a = t.spawn.find(anchor).unwrap_or_else(|| panic!("the anchor `{anchor}` has moved"));
-        let o = t.spawn[a..].find(old).unwrap_or_else(|| panic!("`{old}` is not after `{anchor}`")) + a;
+        let a = t
+            .spawn
+            .find(anchor)
+            .unwrap_or_else(|| panic!("the anchor `{anchor}` has moved"));
+        let o = t.spawn[a..]
+            .find(old)
+            .unwrap_or_else(|| panic!("`{old}` is not after `{anchor}`"))
+            + a;
         t.spawn.replace_range(o..o + old.len(), new);
     }
 
@@ -2003,53 +2324,93 @@ mod tests {
         let why = receivers_real(t).expect_err("a second receiver must fail");
         let line = why
             .iter()
-            .find(|w| w.contains(&format!("endpoint object {object} has 2 programs that may receive on it")))
+            .find(|w| {
+                w.contains(&format!(
+                    "endpoint object {object} has 2 programs that may receive on it"
+                ))
+            })
             .unwrap_or_else(|| panic!("it failed, but not on object {object}: {why:#?}"));
         for p in programs {
-            assert!(line.contains(p), "the failure for object {object} does not name {p}: {line}");
+            assert!(
+                line.contains(p),
+                "the failure for object {object} does not name {p}: {line}"
+            );
         }
     }
 
     #[test]
     fn the_real_tree_has_one_receiver_for_each_endpoint_it_counts() {
         let r = receivers_real(&real_tree()).unwrap_or_else(|why| panic!("{why:#?}"));
-        assert!(r.endpoints >= 20, "it counted {} endpoints; a count that reads nothing also passes", r.endpoints);
-        assert!(r.one_receiver >= 18, "only {} have a receiver", r.one_receiver);
+        assert!(
+            r.endpoints >= 20,
+            "it counted {} endpoints; a count that reads nothing also passes",
+            r.endpoints
+        );
+        assert!(
+            r.one_receiver >= 18,
+            "only {} have a receiver",
+            r.one_receiver
+        );
         assert_eq!(r.one_receiver + r.none.len(), r.endpoints);
     }
 
     #[test]
     fn driver_uart_given_recv_on_the_serial_input_endpoint_fails_naming_it_and_init() {
         let mut t = real_tree();
-        grant_changed(&mut t, "image_id == fjell_abi::service::ImageId::DRIVER_UART {", "rights: CapRights::SEND,", "rights: CapRights::SEND | CapRights::RECV,");
+        grant_changed(
+            &mut t,
+            "image_id == fjell_abi::service::ImageId::DRIVER_UART {",
+            "rights: CapRights::SEND,",
+            "rights: CapRights::SEND | CapRights::RECV,",
+        );
         expect_two_receivers(&t, 9, ["DRIVER_UART", "INIT"]);
     }
 
     #[test]
     fn sample_service_given_recv_on_neg_tests_endpoint_fails() {
         let mut t = real_tree();
-        grant_changed(&mut t, "object_id: fjell_abi::service::NEG_TEST_OWN_EP_OBJECT,\n                        rights: CapRights::SEND | CapRights::CALL | CapRights::COPY", "CapRights::SEND | CapRights::CALL | CapRights::COPY", "CapRights::SEND | CapRights::CALL | CapRights::COPY | CapRights::RECV");
+        grant_changed(
+            &mut t,
+            "object_id: fjell_abi::service::NEG_TEST_OWN_EP_OBJECT,\n                        rights: CapRights::SEND | CapRights::CALL | CapRights::COPY",
+            "CapRights::SEND | CapRights::CALL | CapRights::COPY",
+            "CapRights::SEND | CapRights::CALL | CapRights::COPY | CapRights::RECV",
+        );
         expect_two_receivers(&t, 23, ["SAMPLE_SERVICE", "NEG_TEST"]);
     }
 
     #[test]
     fn neg_test_given_recv_on_sample_services_endpoint_fails() {
         let mut t = real_tree();
-        grant_changed(&mut t, "// Slot 7: endpoint cap to sample-service", "rights: CapRights::SEND | CapRights::CALL,", "rights: CapRights::SEND | CapRights::RECV | CapRights::CALL,");
+        grant_changed(
+            &mut t,
+            "// Slot 7: endpoint cap to sample-service",
+            "rights: CapRights::SEND | CapRights::CALL,",
+            "rights: CapRights::SEND | CapRights::RECV | CapRights::CALL,",
+        );
         expect_two_receivers(&t, 6, ["NEG_TEST", "SAMPLE_SERVICE"]);
     }
 
     #[test]
     fn upgraded_given_recv_on_the_update_channel_fails() {
         let mut t = real_tree();
-        grant_changed(&mut t, "image_id == fjell_abi::service::ImageId::UPGRADED {", "rights: CapRights::CALL,", "rights: CapRights::CALL | CapRights::RECV,");
+        grant_changed(
+            &mut t,
+            "image_id == fjell_abi::service::ImageId::UPGRADED {",
+            "rights: CapRights::CALL,",
+            "rights: CapRights::CALL | CapRights::RECV,",
+        );
         expect_two_receivers(&t, 17, ["UPGRADED", "SECURE_TRANSPORTD"]);
     }
 
     #[test]
     fn fleetd_given_recv_on_diagnosticsds_endpoint_fails() {
         let mut t = real_tree();
-        grant_changed(&mut t, "image_id == fjell_abi::service::ImageId::FLEETD {", "rights: CapRights::CALL,", "rights: CapRights::CALL | CapRights::RECV,");
+        grant_changed(
+            &mut t,
+            "image_id == fjell_abi::service::ImageId::FLEETD {",
+            "rights: CapRights::CALL,",
+            "rights: CapRights::CALL | CapRights::RECV,",
+        );
         expect_two_receivers(&t, 19, ["FLEETD", "DIAGNOSTICSD"]);
     }
 
@@ -2057,17 +2418,32 @@ mod tests {
     fn a_receive_through_the_brokers_table_counts() {
         let mut t = real_tree();
         let old = "rights: RIGHT_SEND_BIT,";
-        let at = t.declarations.iter().position(|(_, s)| s.contains(old)).expect("the brokered entry has moved");
-        t.declarations[at].1 = t.declarations[at].1.replace(old, "rights: RIGHT_SEND_BIT | RIGHT_RECV_BIT,");
+        let at = t
+            .declarations
+            .iter()
+            .position(|(_, s)| s.contains(old))
+            .expect("the brokered entry has moved");
+        t.declarations[at].1 = t.declarations[at]
+            .1
+            .replace(old, "rights: RIGHT_SEND_BIT | RIGHT_RECV_BIT,");
         expect_two_receivers(&t, 23, ["CAP_BROKER", "NEG_TEST"]);
     }
 
     #[test]
     fn an_endpoint_it_cannot_work_out_fails_and_does_not_count_as_one_receiver() {
         let mut t = real_tree();
-        grant_changed(&mut t, "image_id == fjell_abi::service::ImageId::FLEETD {", "object_id: fjell_abi::service::DIAGNOSTICSD_TOOLS_EP_OBJECT,", "object_id: some_table[0],");
+        grant_changed(
+            &mut t,
+            "image_id == fjell_abi::service::ImageId::FLEETD {",
+            "object_id: fjell_abi::service::DIAGNOSTICSD_TOOLS_EP_OBJECT,",
+            "object_id: some_table[0],",
+        );
         let why = receivers_real(&t).expect_err("an object it cannot read must fail");
-        assert!(why.iter().any(|w| w.contains("FLEETD slot 1") && w.contains("cannot work out")), "{why:#?}");
+        assert!(
+            why.iter()
+                .any(|w| w.contains("FLEETD slot 1") && w.contains("cannot work out")),
+            "{why:#?}"
+        );
     }
 
     // ── what it reads, on small fixtures ──
@@ -2088,9 +2464,12 @@ mod tests {
 
     #[test]
     fn a_right_with_a_call_through_its_slot_is_shown_and_one_without_is_named() {
-        let both = tree_of("const EP_SLOT: u32 = 0;\nfn main() { let _ = sys_ipc_recv(EP_SLOT); let _ = sys_ipc_send(EP_SLOT, 1); }\n");
+        let both = tree_of(
+            "const EP_SLOT: u32 = 0;\nfn main() { let _ = sys_ipc_recv(EP_SLOT); let _ = sys_ipc_send(EP_SLOT, 1); }\n",
+        );
         assert_eq!(judge_fixture(&both).unwrap().by_call, 2);
-        let one = tree_of("const EP_SLOT: u32 = 0;\nfn main() { let _ = sys_ipc_recv(EP_SLOT); }\n");
+        let one =
+            tree_of("const EP_SLOT: u32 = 0;\nfn main() { let _ = sys_ipc_recv(EP_SLOT); }\n");
         let why = judge_fixture(&one).unwrap_err();
         assert_eq!(why.len(), 1, "{why:?}");
         assert!(why[0].contains("ALPHA holds `SEND` in slot 0"), "{why:?}");
@@ -2100,20 +2479,32 @@ mod tests {
     fn a_call_through_another_slot_does_not_show_the_right() {
         let t = tree_of("fn main() { let _ = sys_ipc_recv(0); let _ = sys_ipc_send(5, 1); }\n");
         let why = judge_fixture(&t).unwrap_err();
-        assert!(why.iter().any(|w| w.contains("`SEND` in slot 0")), "a send through slot 5 shows nothing about slot 0: {why:?}");
+        assert!(
+            why.iter().any(|w| w.contains("`SEND` in slot 0")),
+            "a send through slot 5 shows nothing about slot 0: {why:?}"
+        );
     }
 
     #[test]
     fn a_parameter_is_followed_to_the_call_that_gives_it_a_slot() {
-        let t = tree_of("fn go(h: u32) { let _ = sys_ipc_send(h, 1); }\nfn main() { let _ = sys_ipc_recv(0); go(0); }\n");
+        let t = tree_of(
+            "fn go(h: u32) { let _ = sys_ipc_send(h, 1); }\nfn main() { let _ = sys_ipc_recv(0); go(0); }\n",
+        );
         assert_eq!(judge_fixture(&t).unwrap().by_call, 2);
-        let wrong = tree_of("fn go(h: u32) { let _ = sys_ipc_send(h, 1); }\nfn main() { let _ = sys_ipc_recv(0); go(7); }\n");
-        assert!(judge_fixture(&wrong).is_err(), "`go` is called with slot 7, not slot 0");
+        let wrong = tree_of(
+            "fn go(h: u32) { let _ = sys_ipc_send(h, 1); }\nfn main() { let _ = sys_ipc_recv(0); go(7); }\n",
+        );
+        assert!(
+            judge_fixture(&wrong).is_err(),
+            "`go` is called with slot 7, not slot 0"
+        );
     }
 
     #[test]
     fn a_handle_made_by_a_copy_is_the_slot_it_was_copied_from() {
-        let t = tree_of("fn main() { let _ = sys_ipc_recv(0); let c = sys_cap_copy(CapHandle(0), 9).unwrap(); let _ = sys_ipc_send(c.0, 1); }\n");
+        let t = tree_of(
+            "fn main() { let _ = sys_ipc_recv(0); let c = sys_cap_copy(CapHandle(0), 9).unwrap(); let _ = sys_ipc_send(c.0, 1); }\n",
+        );
         let r = judge_fixture(&t);
         // SEND is shown through the copy; COPY is not granted in this fixture, so only the two rights are compared
         assert_eq!(r.unwrap().by_call, 2);
@@ -2121,20 +2512,35 @@ mod tests {
 
     #[test]
     fn a_call_in_a_test_module_shows_nothing() {
-        let t = tree_of("fn main() { let _ = sys_ipc_recv(0); }\n#[cfg(test)]\nmod tests {\n fn t() { let _ = sys_ipc_send(0, 1); }\n}\n");
-        assert!(judge_fixture(&t).is_err(), "a host test is not what the program does");
+        let t = tree_of(
+            "fn main() { let _ = sys_ipc_recv(0); }\n#[cfg(test)]\nmod tests {\n fn t() { let _ = sys_ipc_send(0, 1); }\n}\n",
+        );
+        assert!(
+            judge_fixture(&t).is_err(),
+            "a host test is not what the program does"
+        );
     }
 
     #[test]
     fn a_closure_named_like_a_library_function_is_not_that_function() {
-        let mut t = tree_of("fn main() { let _ = sys_ipc_recv(0); let answer = |tag: u16| { let _ = tag; }; answer(1); }\n");
-        t.libraries.push(("crates/lib/src/lib.rs".into(), "pub fn answer(who: &str, ep: u32) { let _ = sys_ipc_send(ep, 1); }\n".into()));
-        assert!(judge_fixture(&t).is_err(), "the closure must not borrow the library's `SEND`");
+        let mut t = tree_of(
+            "fn main() { let _ = sys_ipc_recv(0); let answer = |tag: u16| { let _ = tag; }; answer(1); }\n",
+        );
+        t.libraries.push((
+            "crates/lib/src/lib.rs".into(),
+            "pub fn answer(who: &str, ep: u32) { let _ = sys_ipc_send(ep, 1); }\n".into(),
+        ));
+        assert!(
+            judge_fixture(&t).is_err(),
+            "the closure must not borrow the library's `SEND`"
+        );
     }
 
     #[test]
     fn a_constant_or_a_number_is_a_slot_and_an_unknown_is_not() {
-        let c = constants(&["const A: u32 = 3;\nconst B: u32 = A;\nconst C: CapHandle = CapHandle(7);\n"]);
+        let c = constants(&[
+            "const A: u32 = 3;\nconst B: u32 = A;\nconst C: CapHandle = CapHandle(7);\n",
+        ]);
         assert_eq!(eval("B", &c, 0), Some(3));
         assert_eq!(eval("CapHandle(A)", &c, 0), Some(3));
         assert_eq!(eval("fjell_cap::CapHandle::new(9, 0)", &c, 0), Some(9));

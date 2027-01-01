@@ -566,7 +566,9 @@ mod e214_no_derivation_tree_tests {
         let mut cs = CSpace::new();
         cs.grant(5, root(None));
         let h5 = CapHandle::new(5, 0);
-        let h6 = cs.mint(h5, 6, CapRights::SEND | CapRights::MINT, 0).unwrap();
+        let h6 = cs
+            .mint(h5, 6, CapRights::SEND | CapRights::MINT, 0)
+            .unwrap();
         let h7 = cs.mint(h6, 7, CapRights::SEND, 0).unwrap();
         let h8 = cs.copy(h5, 8).unwrap();
         cs.delete(h5).unwrap();
@@ -592,7 +594,9 @@ mod e214_no_derivation_tree_tests {
         let mut cs = CSpace::new();
         cs.grant(5, root(Some(lb)));
         let h5 = CapHandle::new(5, 0);
-        let h6 = cs.mint(h5, 6, CapRights::SEND | CapRights::MINT, 0).unwrap();
+        let h6 = cs
+            .mint(h5, 6, CapRights::SEND | CapRights::MINT, 0)
+            .unwrap();
         let h7 = cs.mint(h6, 7, CapRights::SEND, 0).unwrap();
         let h8 = cs.copy(h5, 8).unwrap();
         for h in [h5, h6, h7, h8] {

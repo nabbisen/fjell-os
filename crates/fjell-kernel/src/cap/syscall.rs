@@ -336,12 +336,7 @@ pub fn sys_cap_install(
         Ok(h) => {
             ok(tf);
             tf.gpr[REG_A1] = h.0 as usize;
-            AUDIT.lock_free_append(
-                AuditKind::CapInstalled,
-                target_idx,
-                v.object_id as usize,
-                0,
-            );
+            AUDIT.lock_free_append(AuditKind::CapInstalled, target_idx, v.object_id as usize, 0);
         }
         Err(e) => refuse_cap_install(tf, e, Some(target_idx), Some(v.object_id)),
     }
@@ -889,12 +884,7 @@ pub fn sys_ipc_reply(
         }
     }
     ok(tf);
-    AUDIT.lock_free_append(
-        AuditKind::IpcReply,
-        tidx,
-        edge.caller_tid as usize,
-        0,
-    );
+    AUDIT.lock_free_append(AuditKind::IpcReply, tidx, edge.caller_tid as usize, 0);
 }
 
 /// RFC 034: Wake all tasks blocked in IPC whose lease binding matches

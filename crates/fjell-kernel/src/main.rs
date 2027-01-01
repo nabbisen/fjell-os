@@ -1645,7 +1645,9 @@ fn kmain(_hart_id: usize, dtb_pa: usize) -> ! {
             // start for the device that switches a test affordance (`fjell_service_api::machine::has_virtio_device`, row 62 of
             // `v1-limitations.md`). It used to hold all five regions (slots 31 to 35) and used one.
             let mmio_table = mmio_region_table();
-            if (MMIO_REGION_VIRTIO as usize) < MMIO_REGION_COUNT && mmio_table.get(MMIO_REGION_VIRTIO as usize).is_some() {
+            if (MMIO_REGION_VIRTIO as usize) < MMIO_REGION_COUNT
+                && mmio_table.get(MMIO_REGION_VIRTIO as usize).is_some()
+            {
                 cs.grant(
                     31 + MMIO_REGION_VIRTIO as usize,
                     Capability {

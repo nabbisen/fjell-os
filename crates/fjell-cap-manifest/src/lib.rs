@@ -520,7 +520,10 @@ intents     = [0x0101, 0x0102]
         let mut m = parse_manifest(ok_input()).unwrap();
         m.rights.push("REVOKE".to_string());
         let e = lint_manifest(&m, 1).unwrap_err();
-        assert!(matches!(&e, ManifestError::UnknownRight(r) if r == "REVOKE"), "{e:?}");
+        assert!(
+            matches!(&e, ManifestError::UnknownRight(r) if r == "REVOKE"),
+            "{e:?}"
+        );
     }
 
     #[test]

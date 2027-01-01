@@ -119,4 +119,3 @@ fn request_remote_diag() {
         Err(_) => sys_debug_writeln("fleetd: diagnosticsd gave no answer: the call failed"),
     }
 }
-

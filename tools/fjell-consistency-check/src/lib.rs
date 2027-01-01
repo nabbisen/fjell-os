@@ -19,8 +19,8 @@
 pub const UNDERIVED_TEST_PACKAGE: &str = "fjell-proptest";
 
 pub mod authority_funnel;
-pub mod capability_use; // RFC-0.57-012 D3 (E-203): each right of each grant has a call that needs it, through that slot
 pub mod bootstrap_leases; // RFC-0.48-001: every boot grant is bound to a lease, or classified with a reason // RFC-0.47-001: no authority check outside the funnel, and no false SAFETY claim about it
+pub mod capability_use; // RFC-0.57-012 D3 (E-203): each right of each grant has a call that needs it, through that slot
 pub mod changelog; // RFC-0.57-004: the one reader of the changelog's sections, the window, and the retirement of a section
 pub mod ci_census; // 0.51 small item A: every ci.yml job is classified in the cycle document's census
 pub mod closes_claims; // 0.52 small item A (E-142's remedy): a release record's `closes E-nnn` against the register

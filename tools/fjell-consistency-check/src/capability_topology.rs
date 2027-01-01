@@ -1239,7 +1239,9 @@ pub fn check() -> ExitCode {
     };
 
     // RFC-0.57-012 D3 (E-203): a program holds only what it uses -- each right of each grant has a call that needs it, through that slot.
-    let use_note = match fjell_consistency_check::capability_use::read_tree(std::path::Path::new(".")) {
+    let use_note = match fjell_consistency_check::capability_use::read_tree(std::path::Path::new(
+        ".",
+    )) {
         Err(e) => {
             ok = false;
             eprintln!("{NAME}: FAIL — cannot read the tree for the rights each program uses: {e}");
@@ -1252,7 +1254,9 @@ pub fn check() -> ExitCode {
                 }
             }
             // RFC-0.57-012 D2 (E-202): one receiver for each endpoint, no exceptions.
-            let receivers_note = match fjell_consistency_check::capability_use::endpoint_receivers(&tree, &images) {
+            let receivers_note = match fjell_consistency_check::capability_use::endpoint_receivers(
+                &tree, &images,
+            ) {
                 Ok(r) => format!(
                     "; {} endpoints counted, {} with one program that may receive and none with a second (no exceptions); nobody may receive on object(s) {:?}",
                     r.endpoints, r.one_receiver, r.none
@@ -1266,10 +1270,12 @@ pub fn check() -> ExitCode {
                 }
             };
             match fjell_consistency_check::capability_use::judge(&tree, &images) {
-                Ok(r) => format!(
-                    "; {} rights of {} grants compared with calls: {} shown by a call through that slot, {} kept with a named reason",
-                    r.compared, r.grants, r.by_call, r.kept
-                ) + &receivers_note,
+                Ok(r) => {
+                    format!(
+                        "; {} rights of {} grants compared with calls: {} shown by a call through that slot, {} kept with a named reason",
+                        r.compared, r.grants, r.by_call, r.kept
+                    ) + &receivers_note
+                }
                 Err(why) => {
                     ok = false;
                     for w in why {
