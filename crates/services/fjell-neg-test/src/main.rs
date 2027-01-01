@@ -69,6 +69,16 @@ const SLOT_NEVER_GRANTED: u32 = 50;
 /// kind is right and the right is absent, so the only thing that can refuse a clock read through
 /// it is the rights check -- which is what the denial test could not otherwise reach.
 const SLOT_CLOCK_NO_RIGHT: u32 = 15;
+// One witness of each kind, holding `INSPECT` only (RFC-0.57-012 criterion 14): the kernel is asked the number of the kind.
+const SLOT_KIND_AUDIT_DRAIN: u32 = 19;
+const SLOT_KIND_DMA_REGION: u32 = 23;
+const SLOT_KIND_MMIO_REGION: u32 = 24;
+const SLOT_KIND_CLOCK: u32 = 25;
+const SLOT_KIND_CAP_INSTALL: u32 = 52;
+const SLOT_KIND_TASK_CREATE: u32 = 53;
+const SLOT_KIND_TASK_CONTROL: u32 = 54;
+const SLOT_KIND_REBOOT: u32 = 55;
+const SLOT_KIND_INTERRUPT: u32 = 56;
 const SLOT_MMIO_NO_RIGHT: u32 = 48; // MmioRegion, no rights (RFC-0.57-012 Part 2)
 const SLOT_DMA_NO_RIGHT: u32 = 49; // DmaRegion, no rights
 const SLOT_AUDIT_NO_RIGHT: u32 = 51; // AuditDrain, no rights
@@ -712,6 +722,37 @@ fn test_dma_revoked_va_faults() {
             sys_debug_writeln("NEG:HARNESS:UNEXPECTED_OK");
         }
         Err(_) => setup_failed("dma_revoked_va: alloc"),
+    }
+}
+
+/// E-216, criterion 14 (RFC-0.57-012): **the kernel answers the kind of every sort of capability `neg-test` holds with the number that kind has always had.**
+///
+/// One slot of each kind, each holding `INSPECT`; the numbers are written out here, from before the kinds were numbered in one place, so a kernel that answered
+/// a different number for a kind -- two exchanged in one place -- is a failure of this test and not of a table it agrees with. `sys_cap_inspect` reads the
+/// number back into a `CapKind`; the comparison is on the number.
+fn test_kernel_answers_the_kind_numbers() {
+    // Each kind is asked through its own named slot (`capability-topology` reads the slot from the call, and a table of numbers it could not read).
+    // Endpoint 0, TaskControl 2, TaskCreate 3, LeaseAdmin 5, MmioRegion 6, DmaRegion 7, AuditDrain 8, Reboot 10, CapInstall 11, Interrupt 19, Clock 21.
+    let asked = [
+        (sys_cap_inspect(CapHandle(SLOT_OWN_EP)), 0u8),
+        (sys_cap_inspect(CapHandle(SLOT_KIND_TASK_CONTROL)), 2),
+        (sys_cap_inspect(CapHandle(SLOT_KIND_TASK_CREATE)), 3),
+        (sys_cap_inspect(CapHandle(SLOT_LEASE_ADMIN)), 5),
+        (sys_cap_inspect(CapHandle(SLOT_KIND_MMIO_REGION)), 6),
+        (sys_cap_inspect(CapHandle(SLOT_KIND_DMA_REGION)), 7),
+        (sys_cap_inspect(CapHandle(SLOT_KIND_AUDIT_DRAIN)), 8),
+        (sys_cap_inspect(CapHandle(SLOT_KIND_REBOOT)), 10),
+        (sys_cap_inspect(CapHandle(SLOT_KIND_CAP_INSTALL)), 11),
+        (sys_cap_inspect(CapHandle(SLOT_KIND_INTERRUPT)), 19),
+        (sys_cap_inspect(CapHandle(SLOT_KIND_CLOCK)), 21),
+    ];
+    let all = asked
+        .iter()
+        .all(|(got, number)| matches!(got, Ok(info) if info.kind as u8 == *number));
+    if all {
+        sys_debug_writeln(M::CAP_KIND_NUMBERS_READ_BACK);
+    } else {
+        sys_debug_writeln("NEG:HARNESS:WRONG_ERROR");
     }
 }
 
@@ -3198,6 +3239,7 @@ pub extern "C" fn service_main() -> ! {
     test_cap_rebind_after_revoke();
     test_cap_binding_is_set_once();
     test_cap_wrong_kind();
+    test_kernel_answers_the_kind_numbers();
     test_irq_bind_without_right();
     test_clock_read_without_right();
     // ── RFC 049: capability management rights ─────────────────────────────────

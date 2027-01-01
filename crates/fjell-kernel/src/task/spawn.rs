@@ -1018,6 +1018,120 @@ fn spawn_with_lease(
                     },
                 );
             }
+            // Slots 19, 23-25 and 52-56 (RFC-0.57-012 criterion 14, E-216): **one witness of each kind that `neg-test` holds and cannot inspect**, each holding
+            // `INSPECT` and nothing else. `neg-test` asks `sys_cap_inspect` for the kind of each and compares the number the kernel answers with the number the kind
+            // has always had (the list is written out in the test). They confer nothing any other call asks for, so they take nothing from the tests that use the
+            // real capabilities of these kinds, and no other image has one.
+            if image_id == fjell_abi::service::ImageId::NEG_TEST {
+                cs.grant(
+                    19,
+                    Capability {
+                        kind: CapKind::AuditDrain,
+                        object_id: 0,
+                        rights: CapRights::INSPECT,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    23,
+                    Capability {
+                        kind: CapKind::DmaRegion,
+                        object_id: 0,
+                        rights: CapRights::INSPECT,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    24,
+                    Capability {
+                        kind: CapKind::MmioRegion,
+                        object_id: 0,
+                        rights: CapRights::INSPECT,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    25,
+                    Capability {
+                        kind: CapKind::Clock,
+                        object_id: 0,
+                        rights: CapRights::INSPECT,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    52,
+                    Capability {
+                        kind: CapKind::CapInstall,
+                        object_id: 0,
+                        rights: CapRights::INSPECT,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    53,
+                    Capability {
+                        kind: CapKind::TaskCreate,
+                        object_id: 0,
+                        rights: CapRights::INSPECT,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    54,
+                    Capability {
+                        kind: CapKind::TaskControl,
+                        object_id: 0,
+                        rights: CapRights::INSPECT,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    55,
+                    Capability {
+                        kind: CapKind::Reboot,
+                        object_id: 0,
+                        rights: CapRights::INSPECT,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+                cs.grant(
+                    56,
+                    Capability {
+                        kind: CapKind::Interrupt,
+                        object_id: 0,
+                        rights: CapRights::INSPECT,
+                        badge: 0,
+                        scope: ObjectScope::Any,
+                        state: CapState::Active,
+                        lease: None,
+                    },
+                );
+            }
             // Slots 48, 49 and 51 (RFC-0.57-012 Part 2, CHECK-013, CHECK-021): **three capabilities for NEG_TEST that confer nothing** -- an `MmioRegion`, a
             // `DmaRegion` and an `AuditDrain`, each with `CapRights::NONE`. The 0.44-item-C shape again (slot 15's rights-less `Clock`, slot 26's rights-less
             // `CapInstall`): the kind is right and the right is absent, so the only thing that can refuse `sys_mmio_map`, `sys_dma_alloc`, `sys_dma_revoke`,

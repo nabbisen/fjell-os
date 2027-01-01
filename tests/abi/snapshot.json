@@ -1,5 +1,5 @@
 [
-  {"count":842},
+  {"count":843},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"enum","name":"BootInfoError","sig":"4a2c8347a4d30690256f53a33222467680d6baa96a0b316cd21a11b48ed3a05f"},
   {"crate":"fjell-abi","module":"boot","impl_type":"","kind":"struct","name":"BootInfo","sig":"14db41142a409131c68ee61d28b99dc7e174afe59c31568757fb899c60b9b582"},
   {"crate":"fjell-abi","module":"boot","impl_type":"BootInfo","kind":"const","name":"ABSENT","sig":"7f37638f5da4358ffd48ed9ec33844d7aa67042e450ad6e58371b49fd19596b6"},
@@ -485,6 +485,7 @@
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"CAP_INSTALL_EMPTY_SLOT","sig":"08b394dc89ff0dbd2e3e48fe45d6c358072d0a359e78504d27953b722e82d087"},
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"CAP_INSTALL_WITHOUT_AUTHORITY","sig":"9ab9413efe12c08aa6a57ed8fe04acce9361a9a0ed8052bdf0a7ae6adcb2b685"},
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"CAP_INSTALL_WITHOUT_RIGHT","sig":"740f68d94a29b5b981a64e74cc86c80752173d31c9f0370015368f0d9a8c9018"},
+  {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"CAP_KIND_NUMBERS_READ_BACK","sig":"dc83769b22f901a2d7d9f895049cd89bbf8dc9e8ef714e9bd00b27d420348c20"},
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"CAP_LEASE_REVOKED","sig":"737926d9c61c817cbcdbc2cb4abd4ccbad50bc5e7ef01b7ca2b6c4710fa76937"},
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"CAP_MINT_WITHOUT_RIGHT","sig":"7d2bd50b21ea039446077001c4f721b81bbdb0de8fe64d1b6b76e2b46eff31dd"},
   {"crate":"fjell-service-api","module":"negative_markers","impl_type":"","kind":"const","name":"CAP_ORIGINAL_LEASE_STILL_KILLS","sig":"5e8ec4cb725d49e43b4aba3e5d7f284bdd42fe6f336e1be38951dd83714d7837"},

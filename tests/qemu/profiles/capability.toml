@@ -37,6 +37,8 @@
 name             = "capability"
 timeout_secs     = 90
 expected_markers = [
+  # E-216, criterion 14: the number the kernel answers for each kind it holds, against the numbers written out in the test.
+  "NEG:CAP:KIND_NUMBERS_READ_BACK:PASS",
   "NEG:CAP:WRONG_KIND_REJECTED:PASS",
   "NEG:CAP:RIGHTS_DENIED:PASS",
   "NEG:CAP:LEASE_REVOKED:PASS",

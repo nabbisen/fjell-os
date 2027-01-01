@@ -1370,6 +1370,8 @@ pub mod negative_markers {
     /// `sys_mmio_map` rejects a capability of the right kind that holds **no** `MMIO_MAP` right (`PermissionDenied`, from a rights-less `MmioRegion`). It said this
     /// for an `Endpoint`, which is the *kind* check (RFC-0.57-012 Part 2, CHECK-013): see [`MMIO_WRONG_KIND`].
     pub const MMIO_RIGHTS: &str = "NEG:MMIO:RIGHTS_CHECK:PASS";
+    /// The kernel answers `sys_cap_inspect` with the kind number each kind has always had, for every kind `neg-test` holds (RFC-0.57-012 criterion 14, E-216).
+    pub const CAP_KIND_NUMBERS_READ_BACK: &str = "NEG:CAP:KIND_NUMBERS_READ_BACK:PASS";
     /// `sys_mmio_map` rejects a capability that is not an `MmioRegion` at all (`WrongType`, from an `Endpoint`).
     pub const MMIO_WRONG_KIND: &str = "NEG:MMIO:WRONG_KIND_REFUSED:PASS";
     /// `sys_mmio_map` rejects an out-of-bounds offset+size.
