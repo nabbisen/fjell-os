@@ -565,7 +565,7 @@ What each release was about is in the [roadmap](../ROADMAP.md#what-has-been-rele
 
 ## Accepted (accepted/) — 11 RFCs
 
-They move to `done/` when 0.57.0 is released. The work of the first nine is done and accepted. The audit of the documentation (2026-12-31) found eleven places where the code broke a rule. RFC-0.57-012 repaired them, and three corrections and one removal (`cap_delete`) are still to be made. RFC-0.57-011 comes after it. No release is made before that.
+They move to `done/` when 0.57.0 is released. The work of the first nine is done and accepted. The audit of the documentation (2026-12-31) found eleven places where the code broke a rule. RFC-0.57-012 repaired all of them and is accepted. One gate has to learn about calls that were retired. RFC-0.57-011 comes after that. No release is made before that.
 
 | RFC | Title | Ships in |
 |-----|-------|----------|

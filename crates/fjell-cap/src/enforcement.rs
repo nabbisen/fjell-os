@@ -511,7 +511,7 @@ mod tests {
     }
 
     #[test]
-    fn cap_drop_empty_slot_returns_dropped_error() {
+    fn a_second_drop_by_the_same_handle_is_a_generation_mismatch() {
         let (mut cs, h) = setup_endpoint(CapRights::SEND);
         cap_drop(&mut cs, h).unwrap(); // first drop: ok
         // Slot is now empty; re-drop must fail.

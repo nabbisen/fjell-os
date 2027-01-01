@@ -5,7 +5,7 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
-**Reviewed on 2027-01-01: accepted, with three corrections, and repair 13 may now be done.** All of it is in [the last section](#review-of-2027-01-01). The rest of this page is the order as it was given.
+**Finished, but for one gate: [Review of 2027-01-02](#review-of-2027-01-02).** The corrections it speaks of are in [Review of 2027-01-01](#review-of-2027-01-01). The rest of this page is the order as it was given.
 
 **You can start.** The project owner accepted the RFC on 2026-12-31 and asked for a check against the project's philosophy. The check changed seven of its decisions, so read the RFC first, also if you know the proposal. [Its last section](../../accepted/RFC-0.57-012-where-the-code-breaks-one-of-its-own-rules-the-code-is-repaired.md#what-the-check-changed) says what is different and why.
 
@@ -342,8 +342,8 @@ I made it happen each time, in a scratch copy, with 300 refused calls before the
 1. **Empty the ring before the probes, in each of the four cases.** Correct the comment above the test too: it says why the newest record is there, and that reason does not hold in a ring that is full.
 2. **The line for a failure must not hold the marker for a pass.** Today it prints `NEG:USER_COPY:UNMAPPED_PAGE_REJECTED:PASS: what the kernel answered …`. Name the case in another way.
 
-`miri` was red as well, and I have repaired that: two tests that compare the fuzz seeds read files, and Miri opens none. They are left out under Miri only. A push does not run `miri` and `fuzz-run`, so please start the full run on your branch before you send a request:
-`gh workflow run ci.yml --ref <branch>`.
+`miri` was red as well, and I have repaired that: two tests that compare the fuzz seeds read files, and Miri opens none. They are left out under Miri only. A push does not run `miri` and `fuzz-run`: only the full run does (`gh workflow run ci.yml --ref <branch>`).
+*Corrected on 2027-01-02: for work that is not reviewed yet I start it, because you push only what is approved.*
 
 ### What you asked me
 
@@ -375,3 +375,38 @@ The owner allows you and me to delete files there. Delete what you made and no l
 **What I need back:** the two runs of step 5, the run without the check of correction 2, tier `audit` with a ring that is full (correction 3), for repair 13 the tests failing first and the line for `### Breaking`, one run of `test-all`, and the number of the full CI run. You do not have to wait for the review of these before you begin with the next order.
 
 **Next:** [RFC-0.57-011](../RFC-0.57-011-a-requirement-cannot-be-lost-or-reworded-unseen/implementation-handoff.md).
+
+## Review of 2027-01-02
+
+**The three corrections and repair 13 are accepted.** E-204 is closed, and with it all eleven errata. I read the four commits, and the log of `uart-rx-idle`: the kernel waits at the end of the boot, and the byte is the next thing that happens. Your control with the old `dispatch.rs` and the real `wfi` was the most useful line of the request.
+
+### One thing to do first: a call that is gone may still be cited
+
+**The gate is wrong, and not the citation.** RFC-0.47-001 was released with `syscall:CapDelete`, and that was true. A released document is not edited because something changed later. But the gate must not simply let a missing name pass, because then a misspelled one passes too. So it has to know which calls are gone:
+
+1. `tests/syscall/expected.toml` gets a list: `retired = ["12 CapDelete", "13 CapRevoke", "111 DmaShare", "120 Reboot"]`. Its parser refuses an entry that is not a number and a name, and a number or a name that is there twice.
+2. **`syscall-surface` fails when a declared call has a number or a name from that list**, and says which. Until now this was a comment in the file, and one test for each number.
+3. **`rfc-evidence` accepts a retired name only in an RFC that says `Implemented`.** An RFC that is not finished cannot rest on a call that is gone. The PASS line names each such citation, so that a reader sees that this evidence speaks of the past.
+4. Show each of these failing: a retired number that is declared again, a retired name under another number, a citation of a name that is in neither list, and a citation of `CapDelete` in an `Accepted` RFC.
+
+`syscall:CapDelete` stays in RFC-0.47-001.
+
+### Then push
+
+When `consistency-check --all` is green, **push `main`, with this commit in it.** Everything on it is accepted. Then start the full run (`gh workflow run ci.yml --ref main`), read it to the end, and begin with [RFC-0.57-011](../RFC-0.57-011-a-requirement-cannot-be-lost-or-reworded-unseen/implementation-handoff.md). You do not have to wait for me in between. I review the gate together with that RFC.
+
+### What I changed
+
+| Where | What |
+|---|---|
+| **TASK-005** | *Partly held* again. You asked whether *Held* claims too much, and it does. I put your new line into the old `dispatch.rs` and left `wfi` as it is: **it passes all four tiers, `uart-rx-idle` too.** So nothing permanent would notice if the old way out came back. A tier with a kernel whose `wfi` returns at once would, and that goes to the plan of 0.58 |
+| `FORBIDDEN_EVERYWHERE` | The two new entries stood between the comment of `svc-fault` and its entry |
+| `cap_drop_empty_slot_returns_dropped_error` | Has a name that says what it tests. The error in the old one is gone |
+
+### What you asked me
+
+| | |
+|---|---|
+| `uart-rx-idle` ends at the driver, and not at `init` | Right, and the header of the profile says why |
+| The line for `### Breaking` | Taken. It goes into the changelog at the cut |
+| A branch for the full run | You were right not to push one: you push what is approved. For work that is not reviewed yet I push the branch myself, as I did for this one, so the full run is part of my review |
