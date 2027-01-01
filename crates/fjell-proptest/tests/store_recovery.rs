@@ -4,7 +4,10 @@
 //! which STORE-004 forbids and the code that ships does not do; nothing compared the model with the code, so it held. These are the properties that STORE-004
 //! and RFC-0.54-001 state, asked of `recover`:
 //!
-//! 1. **For any log with any damage, the records that are used are exactly those before the first damaged one**, and the report names that record.
+//! 1. **For any log with any damage, the records that are used are exactly those before the first damaged one**, and the report names that record. *Damage*
+//!    is a flipped byte **and a whole, valid record from another place** (a record that checks out on its own and whose sequence number is not the one
+//!    this place expects -- a transplant, a replay, a stale copy): the oracle counts it as damaged, and `next_record`'s check of the sequence number is what
+//!    refuses it. Without that kind, the generator never put one where another belongs, and the property held with the check removed (RFC-0.57-012, review).
 //! 2. **No sector is changed.**
 //! 3. **A disk that holds something may never be formatted**; and one that holds nothing may.
 //!
@@ -39,6 +42,13 @@ impl Disk {
     fn put(&mut self, lba: u64, bytes: &[u8]) {
         for (i, chunk) in bytes.chunks(SECTOR_BYTES).enumerate() {
             self.sectors[lba as usize + i][..chunk.len()].copy_from_slice(chunk);
+        }
+    }
+    /// Write bytes into the log at a byte offset (a record does not begin at a sector).
+    fn overwrite(&mut self, byte_in_log: usize, bytes: &[u8]) {
+        for (k, b) in bytes.iter().enumerate() {
+            let at = byte_in_log + k;
+            self.sectors[LBA_LOG_START as usize + at / SECTOR_BYTES][at % SECTOR_BYTES] = *b;
         }
     }
     fn flip(&mut self, byte_in_log: usize, mask: u8) {
@@ -108,16 +118,32 @@ proptest! {
     #[test]
     fn the_records_that_are_used_are_exactly_those_before_the_first_damaged_one(
         lens in arb_lens(),
-        damage in prop::collection::vec((any::<prop::sample::Index>(), 1u8..=255), 1..=4),
+        // Bytes flipped: none to four. (With a transplant below, none is allowed; without, at least one.)
+        damage in prop::collection::vec((any::<prop::sample::Index>(), 1u8..=255), 0..=4),
+        // A whole, valid record, with a sequence number that is not the one its place expects, written over the record of that place.
+        transplant in prop::option::of((any::<prop::sample::Index>(), prop_oneof![Just(0u64), 1u64..=12, Just(u64::MAX)])),
     ) {
+        prop_assume!(!damage.is_empty() || transplant.is_some());
         let (mut d, spans) = store(&lens);
         let total = spans.last().unwrap().1;
         let at: Vec<(usize, u8)> = damage.iter().map(|(ix, m)| (ix.index(total), *m)).collect();
         for (pos, mask) in &at {
             d.flip(*pos, *mask);
         }
-        // The plain search: the first record that holds a damaged byte.
-        let first = spans.iter().position(|&(a, b)| at.iter().any(|(p, _)| *p >= a && *p < b)).unwrap();
+        // The record that is written over: it keeps its length and its payload, so every other record stays where it was, and it checks out on its own.
+        let mut moved: Option<usize> = None;
+        if let Some((ix, seq)) = transplant {
+            let i = ix.index(lens.len());
+            prop_assume!(seq != i as u64 + 1);
+            d.overwrite(spans[i].0, &record(seq, &payload(i, lens[i])));
+            moved = Some(i);
+        }
+        // The plain search: the first record that holds a damaged byte, or that is not the record of its place.
+        let first = spans
+            .iter()
+            .enumerate()
+            .position(|(i, &(a, b))| moved == Some(i) || at.iter().any(|(p, _)| *p >= a && *p < b))
+            .unwrap();
         let r = recover(&mut d);
         prop_assert!(matches!(r.selection, Selection::Use { .. }), "the superblocks were not touched: {:?}", r.selection);
         let log = r.log.expect("a chosen superblock has a log scan");
