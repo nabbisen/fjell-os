@@ -276,9 +276,11 @@ A released record is never rewritten. What was forgotten in one is said in the n
 
 ## The release archive
 
-`cargo xtask package-release` writes `fjell-os-v{version}.tar.gz`. It holds one folder, `fjell-os-v{version}/`, so that unpacking it does not scatter files. The `v` belongs to the name of the archive, and not to the tag.
+`cargo xtask package-release` lets git write the archive from the commit that is checked out: the files that `git ls-tree -r --name-only HEAD` names, with the content of that commit, and nothing that only lies in the folder (E-215). It holds one folder, with the name of the archive, so that unpacking it does not scatter files. **A tracked file that is changed is refused** and named.
 
-**Do not publish one yet.** The command packs what lies in the folder, also files that git ignores (E-215). No release has an archive so far, and only 1.0.0 will need one.
+**Only a release is named like one.** With the tag of the version on the commit (`0.57.0`, without a `v`), the archive is `fjell-os-v{version}.tar.gz` and the last line names the commit and the tag. With no tag of a version, the name holds the short hash of the commit (`fjell-os-<12 hex>.tar.gz`) and the last line says *this is not a release*. With only the tag of another version, the command refuses and names that tag. The `v` belongs to the name of the archive, and not to the tag.
+
+No release has an archive so far, and only 1.0.0 will need one.
 
 ## What this procedure does not do
 

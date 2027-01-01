@@ -86,15 +86,17 @@ Commit both files before the tag, so that the tag names them. The passphrase of 
 
 ## Step 5 — Make the archive
 
-**From the tag, and from nothing else.** The command packs every file that lies in the folder, also those that git ignores and `git status` does not show (Errata E-215). **So do it in a fresh clone of the tag,** until that is repaired:
+**From the tag, and from nothing else.** Git writes the archive from the commit that is checked out, so a file that only lies in the folder cannot get in, and a tracked file that is changed makes the command refuse. Check out the tag first:
 
 ```bash
-test "$(git rev-parse HEAD)" = "$(git rev-list -n1 1.0.0)" && test -z "$(git status --porcelain)" && echo "this is the tag's tree"
-# Expected: this is the tag's tree
+git checkout 1.0.0
 
 cargo xtask package-release
 # Expected: package-release: wrote fjell-os-v1.0.0.tar.gz (<size>)
+#           package-release: commit <40 hex>, tag 1.0.0
 ```
+
+**If the last line says *this is not a release*, stop:** the commit has no tag `1.0.0`, and the archive is named with a hash so that nobody takes it for the release.
 
 ## Step 6 — Sign the archive, and attach it
 
