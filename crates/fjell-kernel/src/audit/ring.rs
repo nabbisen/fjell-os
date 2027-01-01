@@ -33,7 +33,7 @@ pub const RECORD_TASK_SWITCH: bool = false;
 
 /// The kinds of audit record are `fjell_audit_format::AuditKind`, **the published list**:
 /// the number, the name and the way back from the number are written once, there (E-216).
-/// The kernel had a list of its own, `AuditKind`, that was kept equal to it by hand,
+/// The kernel had a list of its own, `AuditKindInternal`, that was kept equal to it by hand,
 /// and once was not (E-092).
 pub use fjell_audit_format::AuditKind;
 

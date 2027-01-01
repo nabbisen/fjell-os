@@ -158,7 +158,7 @@ does not mean to defend the people and the nodes that they are about.
 
 **Adversary:** C-NODE-EXEC  
 **Defence:** Only the kernel writes records, and only `auditd` reads them, with a capability (RFC 054). A record that is lost is counted, and the trail says so (RFC 053, RFC-0.41-001).  
-**Today:** Holds, for one boot. No record survives a power cycle (row 37), and some uses of authority leave none (rows 11, 45). Some records say that something was done that had been refused (row 45).  
+**Today:** Holds, for one boot. No record survives a power cycle (row 37), and some uses of authority leave none (rows 11, 45).  
 **Residual:** A program can fill the ring, so that other records are missing (T25). A kernel that was taken over can leave records out, and nothing would show it.
 
 ### T17 — IPC sender forgery
@@ -173,7 +173,7 @@ does not mean to defend the people and the nodes that they are about.
 **Adversary:** C-NODE-EXEC  
 **Defence:** The kernel decides what each image receives, in one place in its source, and a service cannot ask it for more ([ADR-0.57-001](../adr/ADR-0.57-001-how-authority-is-given-named-and-ended.md)). Every one of these capabilities has a lease (RFC-0.48-001).  
 **Today:** Holds.  
-**Residual:** Images that receive more than they use (row 58). **And every image contains a test program with more authority than any real service** (row 62).
+**Residual:** Authority that is wider than its use (row 58). **And every image contains a test program with more authority than any real service** (row 62).
 
 ### T19 — Operator mistake within authorised scope
 
@@ -219,7 +219,7 @@ its own authentication, secrecy and protection against replay, and an entry of i
 
 **Adversary:** C-NODE-EXEC. The attacker is not new, and the victim is: a **person**, who reads the node through this presentation.  
 **Defence:** None.  
-**Today:** A presentation that is taken over can show anything. **It can also write into the stream, and so put false state on a second, honest presentation** (row 59).  
+**Today:** A presentation that is taken over can show anything. It cannot write into the stream: the stream takes a message only from the programs in its table of publishers, by the identity that the kernel gives (`NEG:SEMANTIC:PUBLISH_BY_UNLISTED_REFUSED`).  
 **Residual:** The person has no second source. The audit trail goes to the console and to no independent place.
 
 ## Threats to the running of the node

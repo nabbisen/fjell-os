@@ -23,7 +23,7 @@ A node says what is true, what happened, or what can be done. It never says how 
 | STATE-003 | A state that says *failed* says why | **Held** | `state_failed_requires_summary` |
 | STATE-004 | A power state that was not measured says *unknown* | **Not built** | No power state is published (row 48) |
 | EVENT-001 | An event that says an action was refused gives the reason | **Not built** | No such event is published: a refusal goes back to the caller |
-| EVENT-002 (AUD-SEM-INV-001) | An event that says a capability was refused names its audit record, if there is one | **Not built** | No such event is published, and most refusals have no record (row 11) |
+| EVENT-002 (AUD-SEM-INV-001) | An event that says a capability was refused names its audit record, if there is one | **Not built** | No such event is published, and many refusals have no record (row 11) |
 | EVENT-003 | An event for a failure or a timeout has at least normal severity | **Not held** | Nothing looks. The events that `init` publishes obey it |
 
 ## The stream

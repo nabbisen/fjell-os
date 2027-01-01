@@ -45,7 +45,7 @@ The development provider ends when a node's key is held by hardware that it can 
 
 | Check | What happens when it fails |
 |---|---|
-| A capability | The call is refused. Most refusals leave no record (row 11) |
+| A capability | The call is refused. Many refusals leave no record (row 11) |
 | A request to the broker | Refused, unless a rule allows it. A rule that denies wins |
 | The store or the boot-control block | What is not understood is never overwritten ([Storage](./storage.md)) |
 | The health of a boot | The slot is not confirmed ([Boot & Upgrade](./boot-upgrade.md)) |

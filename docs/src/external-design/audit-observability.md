@@ -41,7 +41,7 @@ The binary form that `audit_drain` hands out is `AuditRecordBin`, 32 bytes, in `
 | Leases | Revoking. Binding, as `lease.bound`. A refused binding, and a refused revocation | Creating one |
 | Messages | Send, receive, call and reply. **Every refusal**, as `ipc.denied`, with the slot, the number of the call and the error. A task that a revocation woke, with the slot and the call that it waited in | That nothing was waiting (`WouldBlock`), which is an answer and not a refusal |
 | Tasks | The start of the kernel, exit and fault, and the creation of `init` | The creation of any other task |
-| Calls | An unknown call | Most refusals (row 11) |
+| Calls | An unknown call. A refused message, and a refused change of a capability or a lease binding | Other refusals (row 11) |
 | Privileged operations | — | Mapping a device, DMA, binding an interrupt, restarting the machine (row 45) |
 
 The format also has kinds for a memory mapping, a page fault, a system call, a change of task, and a task that used up its time. The kernel writes none of these.

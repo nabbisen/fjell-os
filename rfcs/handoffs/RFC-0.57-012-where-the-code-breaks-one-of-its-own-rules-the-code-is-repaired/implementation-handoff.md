@@ -5,6 +5,8 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
+**Reviewed on 2027-01-01: accepted, with two corrections.** They are in [the last section](#review-of-2027-01-01). The rest of this page is the order as it was given.
+
 **You can start.** The project owner accepted the RFC on 2026-12-31 and asked for a check against the project's philosophy. The check changed seven of its decisions, so read the RFC first, also if you know the proposal. [Its last section](../../accepted/RFC-0.57-012-where-the-code-breaks-one-of-its-own-rules-the-code-is-repaired.md#what-the-check-changed) says what is different and why.
 
 Your audit of 2026-12-31 helped mine. I read both overviews, most of your lists about the documents, and every entry about a page that is still in use, and compared what they say with the code. Of your 516 entries about the sources I know the titles, and read those where the code or a test may be wrong, and not only a comment. [At the end](#what-became-of-your-audit) is what became of it.
@@ -280,3 +282,54 @@ For each criterion of the RFC, what shows it. For Part 2, the output of each che
 | **Not taken over** | Records are not corrected: they say what was believed then. Where one could mislead, its first lines say what is current |
 
 **Next:** RFC-0.57-011.
+
+## Review of 2027-01-01
+
+**Your sixteen commits are accepted and on `main`.** Ten of the eleven errata are closed. I read the code of every repair, gave eight rights back one at a time and saw the check name each, broke the shipped libraries in five places, and compared 191 files of Part 3
+without their comments: the code is the same, but for three files that the commit names. Your request said what was *not* shown, and that made the review possible.
+
+### Correction 1: the tests reach the wait (criterion 5, E-204)
+
+**`service-manager` is not what keeps the machine busy.** Its loop calls `sys_yield` once, and then `recv`, which blocks. The program that yields for ever is `svc-timeout`, which `neg-test` starts in every boot. I changed one line of it in a scratch copy, so that it exits after
+it has printed its result. Then `uart-rx`, `ipc` and `task-lifecycle` pass, and each of them reaches the wait, without any change to the kernel.
+
+With that line, and `nop` in place of `wfi` in `arch/riscv64/asm.rs`, tier `uart-rx`:
+
+| Kernel | Result of the tier | `auditd: audit wait error` in the log |
+|---|---|---|
+| Yours | PASS | 0 |
+| The old `dispatch.rs` (`81e735a2`) | **PASS** | **962,024** |
+
+So the old fault is easy to see, and no test looks. Please do this:
+
+1. **`svc-timeout` exits** when its probe has an answer that ends the test, the expected one or a wrong one. Until then it goes on as today: the `task-lifecycle` scenario needs one that runs, and its lease is not revoked there.
+2. **`auditd: audit wait error` and `auditd: drain error` go into `FORBIDDEN_EVERYWHERE`.** None of the 44 logs under `tests/qemu/artifacts` holds either.
+3. **The kernel says once, at its first wait, that nothing is ready and that it waits for an interrupt.** Without this line, the next program that never rests would take the coverage away again, and nobody would see it. That is how it was lost this time.
+4. **A tier `uart-rx-idle`,** as you had it for a moment: the byte is typed after that line, and the driver gets it. It shows that the kernel takes an interrupt while it waits. `crates/fjell-os/README.md` says how many tiers there are.
+5. **Run criterion 5 again,** with the old and the new `dispatch.rs`, and no change that parks a task. The old one has to fail, and by the line of step 2.
+6. `internals/task-model.md` and the *Today* cell of TASK-005 blame `service-manager`. Say what is so. TASK-005 is *Held* then, if you can name what would notice.
+
+### Correction 2: a record from another place (D6)
+
+The property test of `recover` stays green when the check of the sequence number is removed from `next_record`. A test in the library fails (`records_out_of_sequence_are_refused`), so nothing is open on a node. But the property says *any damage*, and its generator never
+puts a whole, valid record where another one belongs. Add that kind of damage, and show that the property then fails without the check.
+
+### What you asked me
+
+| | |
+|---|---|
+| **AUD-022** | Taken, as *Partly held*: a program that takes turns between two refusals is written in full each time. That is a limit of my D5, and belongs to the protection against floods in 0.58 |
+| **SEM-001, POLICY-M5-001** | They stay as they are, and *Partly held* is right. The rule is the better one. What we have is a table in a service |
+| **A start timeout** | You were right not to build it. It is row 69 of the limitations |
+| **`SERVICE_READY` with a claim** | Right: the rule stood in RFC 058, and the code printed a PASS for nothing. No answer is sent |
+| **`SEND` in slot 20 for everybody** | My order said so, and it stays for 0.57. Row 58 says it. 0.58 asks whether only those who report should hold it |
+| `arg0` is the slot in `ipc.denied`, and the handle in the capability records | Stays. A record that exists keeps its shape |
+| `0xFFFF` for a refused reply; `PermissionDenied` for the serial port; `InvalidArg` for null; `NotSupported` for an unknown kind; bit 9 outside `ALL_DEFINED`; the two entries more in `KEPT`; slot 2 of `sample-service` unbound; a refused publisher said once | All stay |
+| `test-all` ends with 3 after a skip that nobody asked for | Right |
+
+**Not now.** These go to the plan of 0.58, so leave them: a program is woken at another priority than it runs at; nothing compares the slots 20 to 22 with the grants; `consistency-check --help` ends with 1; `trust_report.rs` holds numbers that somebody typed; the decoders inside programs.
+`cap_delete` still waits for the owner.
+
+**What I need back:** the two runs of step 5, the run without the check of correction 2, and one run of `test-all`. You do not have to wait for the review of these before you begin with the next order.
+
+**Next:** [RFC-0.57-011](../RFC-0.57-011-a-requirement-cannot-be-lost-or-reworded-unseen/implementation-handoff.md).

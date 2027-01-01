@@ -475,8 +475,8 @@ fn refuse_bind_lease(tf: &mut TrapFrame, e: SysError, lease_id: u32, slot: usize
 /// **A binding is set once** (RFC-0.38-004): a capability that already carries
 /// one is never rebound, to a different lease *or the same one*. Cascading
 /// revocation — "revoke lease L and every capability bound to L dies" — is the
-/// the
-/// only revocation of what was derived (there is no link from a capability to its source, E-214), and it is
+/// only revocation of what was derived (the link from a capability to its
+/// source was removed at 0.57, RFC-0.57-012 D10), and it is
 /// only as strong as the binding's immutability. There is deliberately no unbind;
 /// to move a capability off its lease, drop it and copy again from an unbound
 /// source.

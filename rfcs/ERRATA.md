@@ -12643,8 +12643,9 @@ which is history removes the disagreement instead of detecting it, and needs no 
   only calls there, and on `sample-service`'s, where it does receive.
 - **Consequence:** the stream is what a person relies on to know the state of a node. A presentation that is taken over can show false state on a second, honest one. T23 says that a presentation can lie to its own reader. This is more.
 - **To close:** a table in `semantic-stream` of who may publish, by the identity that the kernel gives; one buffer for each publisher; `sample-service` holds `CALL` and nothing else on object 7, and `driver-uart` `SEND` and nothing else on object 9; and a check that no endpoint has a second receiver, unless it is named with a reason.
-- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Status:** **CLOSED**, tracked **RFC-0.57-012**.
 - **Added 2026-12-31:** the check of the RFC against the project's philosophy took away the exceptions. No endpoint has a second receiver after the repair: `upgraded` and `fleetd` make a call where they send and then receive today, and the two test programs receive on their own endpoints.
+- **Closed 2027-01-01** by RFC-0.57-012 (`75978288` and `2d316e4f`): `semantic-stream` takes a publish only from the programs in its table, by the identity that the kernel gives, and keeps a buffer for each of them. In the `semantic-liar` tier a presentation tries, and the stream refuses it; without the table it was accepted. Each endpoint has one receiver, and `capability-topology` fails for a second one, with no list of exceptions. At the review `driver-uart` was given the right back, and the check named it. **What stays:** SEM-001 and POLICY-M5-001 ask for two rights that the kernel knows, and this is a table in a service. Both rules say *Partly held*.
 
 ## E-203 — `devmgr` holds every device region and uses none
 
@@ -12655,13 +12656,14 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Same rule as:** RFC-0.43-003 R4, which removed such a grant from two drivers: *an image that exits immediately should hold nothing*.
 - **Also:** `init` holds authority over leases (slot 30), and never uses it.
 - **To close:** remove both grants. When one of them has work, it gets what the work needs.
-- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Status:** **CLOSED**, tracked **RFC-0.57-012**.
 - **Added 2026-12-31: this entry was too narrow.** When the repair was checked, every right in every grant was compared with the calls that the program makes. Nearly every program holds rights that it never uses:
   - `init` holds all five device regions too, and looks into one: the region of the virtio devices, for the device that makes it leave out the text presentation in two tests. It can also ask for the state of a task (`TASK_STATUS`), and never does.
   - `storaged` can take DMA memory back (`DMA_REVOKE`). Only `neg-test` ever does that.
   - Every service with an endpoint of its own holds seven rights on it, and uses one, to receive. `driver-uart` holds the same seven on the endpoint of `init`, and only sends.
   - `sample-service` holds rights on leases and on the stream that it does not use.
 - **To close, therefore:** all of these go, and `capability-topology` compares each right with the calls of the program from then on. A list that a person makes by looking was too short once.
+- **Closed 2027-01-01** by RFC-0.57-012 (`278073f6`): `devmgr` holds no device region and `init` one, with the one look that uses it. Every right in every grant at the start is compared with a call of the program through that slot, by `capability-topology` (`capability_use.rs`). At the review eight grants were widened, one at a time, and the check failed each time and named the program, the slot and the right. **What stays** is in row 58 of the limitations: among it the right to report readiness, which every program is given alike (RFC-0.28-001) and most do not use.
 
 ## E-204 — when nothing can run, the kernel returns to a task that cannot run
 
@@ -12672,6 +12674,7 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **What keeps it from happening:** under QEMU the wait ends when an interrupt is pending, and that interrupt is taken before the first instruction of the task. The RISC-V specification allows `wfi` to return for no reason. Then the task runs: with registers that hold no answer, or after its end.
 - **To close:** the kernel stays in the kernel while nothing is ready. It waits until an interrupt is pending (`sip & sie` is not 0), takes it there, and looks again. It returns to user mode only with a task that is ready.
 - **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Repaired 2027-01-01, and not closed** (`7c1a051e`): the kernel now waits in the kernel, and has one way out, with a task that it has just marked as running. **But no test would notice if the old way came back,** because no boot reaches the wait. The reason is the test program `svc-timeout`, which yields for ever, and not `service-manager`, which blocks. With `svc-timeout` ending after its test, and a `wfi` that returns at once, the old code ran a task that waits for a message, which printed the same error 962,024 times in one boot. The new code printed it never, **and the test tier passed both times.** It is closed when the tests reach the wait, and fail there with the old code.
 
 ## E-205 — sixty-five RFCs say *Implemented*, and a part of each was never built
 
@@ -12700,9 +12703,10 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **And one record has the name of another act.** Binding a capability to a lease is recorded as `cap.mint`. At least 10 of the 25 `cap.mint` records of the recorded `smoke-m8` boot are bindings. RFC-0.38-004 (R6) saw this and left it, because a new kind changes a published interface. RFC-v0.7.4-003 had specified a kind for it, `0x0603`, and RFC-0.46-003 notes that it is missing.
 - **Consequence:** the one kind of record that would show somebody trying what they may not do is useless: nearly all of them are noise, and the real ones look like the noise.
 - **To close:** record a cancelled message only when there was one, with its task; write the real error into `result`, for the calls on capabilities too; give the binding its own kind; and write a record for a refused send and a refused receive, or say in row 11 that they are left out.
-- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Status:** **CLOSED**, tracked **RFC-0.57-012**.
 - **Corrected 2026-12-31: *nothing was denied* was wrong.** The two numbers are equal by chance. Compared record by record, 283 of the 284 belong to a revocation. **The other one is a real refusal:** `neg-test` makes a call without the right. The record says 0, which means that it worked. It is the same in nearly every recorded boot: one true event among 283 that did not happen, and its record says the opposite.
 - **Where the false ones come from:** the kernel looks for waiting tasks twice when a lease is revoked by a call. The first time (`lease/mod.rs`) wakes them all. The second time finds nobody, and writes the record all the same.
+- **Closed 2027-01-01** by RFC-0.57-012 (`af0ba8da`): one function ends each message call, and one each copy, mint and delete. It writes the answer and the record from the same result, so they cannot differ. A binding is `lease.bound`. A revocation writes `ipc.denied` only for a task that waited. 283 such records in a boot, all with result 0, became 31, none with result 0. A refusal that repeats is counted (`refused.again`).
 
 ## E-207 — the trust report does not hold what makes authority explainable
 
@@ -12737,7 +12741,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
   contradicts the design has passed on every push since 0.6.0, and nobody could see it.
 - **Consequence:** none on a node. But a person who takes the model for the specification, as the ADR asks, would build a store that goes on after damage. The project has also counted these as property tests of the store's recovery, and they are about other code.
 - **To close:** remove the model. Give the shipped recovery a property test in its place: for any log with any damage, the records that are used are exactly those before the first damaged one, no sector is changed, and a disk that holds something may never be formatted.
-- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Status:** **CLOSED**, tracked **RFC-0.57-012**.
+- **Closed 2027-01-01** by RFC-0.57-012 (`4a50715d`): both models are gone. `recover`, the function that `init` calls, has property tests for any log with any damage, and the ten properties ask the code that ships. Each was seen to fail for a fault of its own.
 
 ## E-210 — a flood of messages can hide a critical one, and an accepted decision says that it cannot
 
@@ -12760,7 +12765,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Consequence:** a service that reads the clock cannot say so. Its author has to leave it out, and then the manifest passes: the tool that should make authority visible asks them to hide it.
 - **Found with it:** a key that is written twice is not refused. The last one counts, so a reader who stops at the first `rights` line reads the wrong rights.
 - **To close:** take the names from `fjell-cap`, with a test that goes through every kind and every right there; and refuse a key that is there twice.
-- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Status:** **CLOSED**, tracked **RFC-0.57-012**.
+- **Closed 2027-01-01** by RFC-0.57-012 (`1c68218b`): the names of kinds and rights come from `fjell-cap`, and a test goes through all of them. `NET_SEND`, `NET_RECV` and a key that is written twice are refused, each with its own message.
 
 ## E-212 — a node asks for a development key, and the command that makes one cannot give it to the node
 
@@ -12775,7 +12781,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **What a corrected path would do:** the key would be built into `crates/fjell-kernel/prebuilt/fjell-verifyd.bin`, a file that is in the repository, and `.gitignore` does not name the key file. So whoever follows the advice could commit the key, or build a release with it. And the
   warning would go away although nothing on the node had become safer.
 - **To close:** the command, the step of the build, the key of zeros and the warning are removed. They come back with the check that uses a key, and with a test that the one reaches the other. Until then `verifyd` says that it holds no trusted key. The records of §5 stay with row 6.
-- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Status:** **CLOSED**, tracked **RFC-0.57-012**.
+- **Closed 2027-01-01** by RFC-0.57-012 (`c95d1014`): the command, the step of the build, the key of zeros and the warning are removed. `verifyd` says that it holds no trusted key and verifies nothing. No line of a boot may offer a development key: every test tier fails on one. Row 6 of the limitations says what is missing.
 
 ## E-213 — whoever asks for audit records with a wrong address is told that there are none
 
@@ -12788,7 +12795,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Consequence:** no memory is touched that should not be. But a reader cannot tell *nothing happened* from *your buffer is wrong*. The records stay in the ring, nobody prints them, and the reader is woken again at once, for ever. And the look at each page, which is all that keeps a program from having the kernel write into the
   registers of a device, has never been tried by any test.
 - **To close:** the call looks at the part of the buffer that it may write before it takes a record, and the reason for a refusal is its answer. The missing tests are written.
-- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Status:** **CLOSED**, tracked **RFC-0.57-012**.
+- **Closed 2027-01-01** by RFC-0.57-012 (`d6a3534b`): the kernel looks at every page that it may write before it takes a record, and answers with the reason. The `user-copy` tier tries a page that is not there, the program's own code, the registers of the serial port, and a buffer that ends in a missing page, each with a record waiting and with none. The next good call gets every record.
 
 ## E-214 — `cap_revoke` says that what was derived is gone, and leaves a part of it usable
 
@@ -12803,7 +12811,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Why nobody saw it:** no program uses the call. All its tests are about the right to make it. The first design asked for a test, `cap_revoke_removes_descendants`, and named *a descendant that survives* as the risk. Nobody wrote it.
 - **Consequence:** none today. No capability leaves the table of its holder, so nobody else keeps anything. But a program that gives up authority in this way keeps a part of it, and is told that it does not.
 - **To close:** the call goes, and so do the link and the right. What ends authority is the lease.
-- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Status:** **CLOSED**, tracked **RFC-0.57-012**.
+- **Closed 2027-01-01** by RFC-0.57-012 (`819a77d8`): the call, the right and the link to the source are removed. Number 13 and bit 9 are retired, and a line at each says that they are not used again. A program that makes call 13 is told `UnknownSyscall`, in the `capability` tier.
 
 ## E-215 — the archive of a release holds what lies in the folder, and not what the tag names
 
@@ -12816,7 +12825,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **How it came about:** a list of what must stay out has to know everything private that a folder can ever hold. In 0.38 somebody noticed that the archive held `.git-exclude/`, with the private papers of the project, and the list grew by one. The next such file was not noticed.
 - **Consequence:** none so far. No release has an archive attached: that step belongs to 1.0.0. There it would be signed, and published.
 - **To close:** the archive is made from the commit, by git. Then there is no list, and what is not in the commit cannot be in the archive.
-- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Status:** **CLOSED**, tracked **RFC-0.57-012**.
+- **Closed 2027-01-01** by RFC-0.57-012 (`e88575b7`): git writes the archive from the commit that is checked out. A tracked file that is changed is refused and named, and only a commit with the tag of its version gives a file that is named like a release. Not yet tried on a tag of this repository, because no release has an archive before 1.0.0.
 
 ## E-216 — the kernel answers with one number for the kind of a capability, and the library reads another kind in it
 
@@ -12830,7 +12840,8 @@ which is history removes the disagreement instead of detecting it, and needs no 
 - **Why nobody saw it:** the programs that call `cap_inspect` use the rights that it returns, and leave the kind aside. The tests of `from_u8` compare it with numbers that stand in the test. The snapshot of the interfaces said in 0.42 that the list had changed, and did not say that four numbers had moved with it.
 - **Consequence:** none today. The first service that looks at what it was given is told something wrong, and no error says so. And the numbers move again with the next kind that is put in.
 - **To close:** each kind has one number, written beside its name. The kernel answers with it, and the call gives a program the kind, and not a number.
-- **Status:** **OPEN**, tracked **RFC-0.57-012**.
+- **Status:** **CLOSED**, tracked **RFC-0.57-012**.
+- **Closed 2027-01-01** by RFC-0.57-012 (`8e29c767` and `7080b122`): each kind has one number, beside its name, and the way back is made from the same list. Before, 22 of 26 were read back as another kind. `neg-test` asks for the kind of each sort of capability that it holds, and compares the answer with a number that is written in the test.
 
 ## E-217 — a presentation that does not wait for its wake-up stops the stream, and then everybody who publishes
 
@@ -13049,21 +13060,21 @@ which is history removes the disagreement instead of detecting it, and needs no 
 | E-199 **a requirement was rewritten to describe what the code does** — a page could only be compared with the code, so whatever differed was corrected to match it | RFC-0.57-002 | CLOSED |
 | E-200 **a service that never yields stops the node for ever** — the timer that RFC 037 relies on was never enabled | unscheduled | ACCEPTED (v1.0 limitation) |
 | E-201 **a DMA page is freed while the device may still write to it, and a device can reach any memory** — the quarantine of RFC 036 was put off as if it were about speed | unscheduled | ACCEPTED (v1.0 limitation) |
-| E-202 **whoever may ask the semantic stream for something may also write into it** — a presentation can show false state on another presentation | RFC-0.57-012 | OPEN |
-| E-203 **`devmgr` holds every device region and uses none** — and nearly every other program holds rights that it never uses | RFC-0.57-012 | OPEN |
+| E-202 **whoever may ask the semantic stream for something may also write into it** — a presentation can show false state on another presentation | RFC-0.57-012 | CLOSED |
+| E-203 **`devmgr` holds every device region and uses none** — and nearly every other program holds rights that it never uses | RFC-0.57-012 | CLOSED |
 | E-204 **when nothing can run, the kernel returns to a task that cannot run** — QEMU never lets it happen, and the specification does | RFC-0.57-012 | OPEN |
 | E-205 **sixty-five RFCs say *Implemented*, and a part of each was never built** — mostly from 0.3 to 0.15: the format was built, and not the service that should use it | RFC-0.57-002 | CLOSED |
-| E-206 **the audit trail reports refusals that did not happen, and calls real ones a success** — one `ipc.denied` for each lease that is revoked, `result: 0` in all of them and in each capability call that failed, and a lease binding under the name `cap.mint` | RFC-0.57-012 | OPEN |
+| E-206 **the audit trail reports refusals that did not happen, and calls real ones a success** — one `ipc.denied` for each lease that is revoked, `result: 0` in all of them and in each capability call that failed, and a lease binding under the name `cap.mint` | RFC-0.57-012 | CLOSED |
 | E-207 **the trust report does not hold what makes authority explainable** — it counts words in the source where RFC 061 asks for the authority of each service | unscheduled | ACCEPTED (v1.0 limitation) |
 | E-208 **links to a `README.md` in the book lead nowhere on the published site** — the check asked only whether the file exists | RFC-0.57-002 | CLOSED |
-| E-209 **the model of the state store expects what the design forbids** — it wants the records after a damaged one to be used, and nothing compares it with the store | RFC-0.57-012 | OPEN |
+| E-209 **the model of the state store expects what the design forbids** — it wants the records after a damaged one to be used, and nothing compares it with the store | RFC-0.57-012 | CLOSED |
 | E-210 **a flood of messages can hide a critical one, and an accepted decision says that it cannot** — the limit exists as code that nothing calls | unscheduled | ACCEPTED (v1.0 limitation) |
-| E-211 **a manifest cannot name the clock, and may name two rights that do not exist** — the lint compares with a list that nobody kept | RFC-0.57-012 | OPEN |
-| E-212 **a node asks for a development key, and the command that makes one cannot give it to the node** — the build looks in another folder since 0.21.0 | RFC-0.57-012 | OPEN |
-| E-213 **whoever asks for audit records with a wrong address is told that there are none** — the answer of the check is thrown away, and two tests that RFC 039 asks for were never written | RFC-0.57-012 | OPEN |
-| E-214 **`cap_revoke` says that what was derived is gone, and leaves a part of it usable** — leases replaced it in 0.7.2, and nobody took it away | RFC-0.57-012 | OPEN |
-| E-215 **the archive of a release holds what lies in the folder, and not what the tag names** — also files that git ignores, which the check before it cannot see | RFC-0.57-012 | OPEN |
-| E-216 **the kernel answers with one number for the kind of a capability, and the library reads another kind in it** — 22 of 26 differ, and nothing compared them | RFC-0.57-012 | OPEN |
+| E-211 **a manifest cannot name the clock, and may name two rights that do not exist** — the lint compares with a list that nobody kept | RFC-0.57-012 | CLOSED |
+| E-212 **a node asks for a development key, and the command that makes one cannot give it to the node** — the build looks in another folder since 0.21.0 | RFC-0.57-012 | CLOSED |
+| E-213 **whoever asks for audit records with a wrong address is told that there are none** — the answer of the check is thrown away, and two tests that RFC 039 asks for were never written | RFC-0.57-012 | CLOSED |
+| E-214 **`cap_revoke` says that what was derived is gone, and leaves a part of it usable** — leases replaced it in 0.7.2, and nobody took it away | RFC-0.57-012 | CLOSED |
+| E-215 **the archive of a release holds what lies in the folder, and not what the tag names** — also files that git ignores, which the check before it cannot see | RFC-0.57-012 | CLOSED |
+| E-216 **the kernel answers with one number for the kind of a capability, and the library reads another kind in it** — 22 of 26 differ, and nothing compared them | RFC-0.57-012 | CLOSED |
 | E-217 **a presentation that does not wait for its wake-up stops the stream, and then everybody who publishes** — an RFC and two pages said that no presentation can | 0.58 | ACCEPTED (v1.0 limitation) |
 
 **There is no E-124.** The number was kept in November 2026 for RFC-v0.7.3-001, which was marked *Implemented* while its network session always fails, and the entry was never filed. E-122 says what the network plane was, and E-205 re-marked that RFC.

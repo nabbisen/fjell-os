@@ -2935,7 +2935,7 @@ fn revoked_cap_with(rights: fjell_cap::CapRights, what: &str) -> Option<CapHandl
 /// A capability that lacks the right the syscall needs *and* carries a revoked lease must be refused with
 /// `PermissionDenied` -- never `LeaseRevoked`, which would tell a caller with no authority the state of an
 /// object it has no authority over. Before RFC-0.47-001 four syscalls (`cap_copy`, `_mint`, `cap_revoke`,
-/// `_inspect`; `cap_revoke` is gone, E-214) checked the lease first and answered `LeaseRevoked`: one input, two answers, by path.
+/// `_inspect`; `cap_revoke` was removed at 0.57, RFC-0.57-012 D10) checked the lease first and answered `LeaseRevoked`: one input, two answers, by path.
 ///
 /// Each case mints a capability with **every ordinary right except the one under test**, so the missing
 /// right is the only defect besides the lease. `ipc_recv` (which blocks if wrongly accepted) is covered by

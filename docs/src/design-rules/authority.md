@@ -60,7 +60,7 @@ meaning here. Three rules of the founding design had no place in it. They have t
 | LEASE-006 | A capability with another epoch than its lease is always refused | **Held** | `check_active_rejects_old_epoch`; proved |
 | LEASE-007 (LEASE-INV-003; founding LEASE-003) | A lease id with an old generation is invalid | **Held** | `stale_lease_id_rejected`; `NEG:LEASE:STALE_BINDING_STAYS_REVOKED` |
 | LEASE-008 (founding LEASE-004) | A capability without a lease exists only where the kernel starts a task, by a named exception | **Held** | The `bootstrap-leases` check. The exceptions are `init`, which starts everything else, and one capability each in `sample-service` and `neg-test` |
-| LEASE-009 (founding LEASE-005) | Only the broker can create leases, in principle | **Partly held** | `init` can too, and never does (row 58). So can two test services |
+| LEASE-009 (founding LEASE-005) | Only the broker can create leases, in principle | **Partly held** | Of the programs that are not tests, only the broker holds the right. Two test programs hold it too (row 62) |
 | LEASE-010 (founding LEASE-006) | Every revocation leaves an audit record | **Held** | `NEG:AUDIT:LEASE_REVOCATION_DECODES_AS_REVOKED` |
 | LEASE-011 | Binding a capability to a lease needs the right to bind, and an active lease of the caller's own. It is done once, and never changed (RFC-0.38-002, RFC-0.42-001) | **Held** | `NEG:CAP:BIND_LEASE_WITHOUT_RIGHT_REJECTED`, `NEG:CAP:SECOND_BIND_REFUSED` |
 | LEASE-012 | A lease is revoked by its owner and by nobody else. One right goes round that, `LEASE_REVOKE_ANY`, and only the test program may hold it (RFC-0.46-003) | **Held** | `NEG:LEASE:REVOKE_NOT_OWNER_REFUSED`; the `capability-topology` check counts who holds the right |
