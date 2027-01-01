@@ -12,18 +12,22 @@ Each test makes random input many times and checks that something always holds.
 |---|---|---|---|
 | `crates/fjell-proptest/tests/verus_lemma_properties.rs` | **The code that ships**: rights, leases, the boot-control decision and its encoding | What the [proofs](./proofs/proof-gate-policy.md) say of the same functions. A block that is written reads back the same, and one changed bit is refused | 256 |
 | `crates/fjell-bootctl-model/tests/refines.rs` | **The code that ships, beside a model** | After each step both say the same about both slots | 4,000 |
+| `crates/fjell-proptest/tests/harness.rs` | **The code that ships**: `fjell-cap`, `fjell-lease`, `fjell-ipc`. The test drives the real `CSpace`, `LeaseTable` and `Endpoint` and asks the answers of `require_cap`, `cap_drop`, `mint`, `copy` and `cancel_by_lease` | Ten properties: a taken-back handle is never accepted again; a narrower copy holds no more than its source; an ended lease refuses every capability under it, and no other; a task that ends ends its leases; a send needs the right; a receive gets what was sent, in order; a message that waits goes with its lease; a generation only goes up; the table holds 64 and no more | 1,000 |
+| `crates/fjell-proptest/tests/store_recovery.rs` | **The code that ships**: `fjell_store_format::recovery::recover`, the function that `init` calls | Of any damage anywhere in the log, the records that are used are exactly those before the first damaged one ([STORE-004](../design-rules/storage.md)); no sector is changed; a disk that holds something is never formatted | 1,000 and 2,000 |
 | `crates/fjell-bootctl-model/src/lib.rs` | That model | Six properties of a system with two slots | 1,000 |
-| `crates/fjell-proptest/tests/harness.rs` | **A model only** | Ten properties of capabilities, leases and messages: a right never grows, a revoked lease ends its capabilities, a message without the right to send is refused, and so on | 1,000 |
-| `crates/fjell-store-model/src/lib.rs` | **A model only, and it is wrong.** It uses the records after a damaged one, and the store must not ([STORE-004](../design-rules/storage.md); Errata E-209) | Six properties of a log | 1,000 |
 
 ```bash
-cargo test --release -p fjell-proptest -p fjell-bootctl-model -p fjell-store-model
+cargo test --release -p fjell-proptest -p fjell-bootctl-model
 ```
 
-`cargo xtask test-all` and CI run all of them. When one fails, `proptest` keeps the input in `proptest-regressions/` and tries it first the next time. An input that must never fail again is written as an ordinary test, as in `crates/fjell-proptest/tests/regressions.rs`.
+`cargo xtask test-all` and CI run all of them. When one fails, `proptest` keeps the input in a `*.proptest-regressions` file beside the test and tries it first the next time. Commit that file with the repair. An input that must never fail again is written as an ordinary test, as in `crates/fjell-proptest/tests/regressions.rs`.
+
+**One thing in the ten is not the kernel's own composition.** `sys_ipc_send` checks the capability and then calls `Endpoint::send`; it lives in `fjell-kernel` and does not run on the host. Property 6 makes the same two calls in the same order (`World::send_through` in `crates/fjell-proptest/src/world.rs`). The test shows that each call does what it is for. It does not show that the kernel calls them in that order, which [the emulator tests](../internals/qemu-tests.md) do.
+
+**There is no model in `fjell-proptest`, and none may be added** (RFC-0.57-012 D6). The two models that it held or stood beside until 0.56 said what the code *should* do, and nothing compared them with the code: one of them used the records after a damaged one, which [STORE-004](../design-rules/storage.md) forbids (Errata E-209). Each property now has been seen to fail on a fault put into the code that it is about.
 
 **Where the shipped kernel and store are tested:** the kernel, by its own unit tests and [in the emulator](../internals/qemu-tests.md). The recovery of the store, by the tests in `crates/formats/fjell-store-format/src/recovery.rs`, which damage a disk in ways
-that somebody chose.
+that somebody chose, and by `tests/store_recovery.rs` above, which damages it in ways that nobody chose.
 
 ## Fuzzing
 

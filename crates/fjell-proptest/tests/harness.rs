@@ -1,18 +1,24 @@
-//! Property-test harness (RFC v0.6-001) — 10 properties × 1000 cases.
+//! Property tests of the code that ships (RFC v0.6-001; RFC-0.57-012 D6) — 10 properties × 1000 cases, each **asked of `fjell-cap`, `fjell-lease` and
+//! `fjell-ipc`**, and not of a model of them.
 //!
 //! Run with: cargo test -p fjell-proptest
-//! A failing run is saved by proptest's default into `proptest-regressions/harness.txt` beside this crate and replayed from there; a sequence
+//! A failing run is saved by proptest's default into `tests/harness.proptest-regressions`, beside this file, and replayed from there; a sequence
 //! that must keep failing is written as an ordinary test in `tests/regressions.rs`.
 
-use fjell_proptest::{
-    generators::arb_op_sequence,
-    model::{CapId, CapKind, CapRights, LeaseId, ModelState, TaskId},
-    ops::{Op, execute},
-    properties,
-};
+use fjell_proptest::properties;
+use fjell_proptest::strategies::{arb_ep_run, arb_rights, arb_run, arb_small_rights};
+use fjell_proptest::world::World;
 use proptest::prelude::*;
 
 const CASES: u32 = 1_000;
+
+fn run(ops: &[fjell_proptest::world::Op]) -> World {
+    let mut w = World::new();
+    for op in ops {
+        w.apply(op);
+    }
+    w
+}
 
 proptest! {
     #![proptest_config(ProptestConfig {
@@ -20,119 +26,79 @@ proptest! {
         ..ProptestConfig::default()
     })]
 
-    // P1 — generation alias
+    // P1 — an old handle is never accepted again
     #[test]
-    fn p1_no_generation_alias(ops in arb_op_sequence()) {
-        let mut s = ModelState::new();
-        for op in &ops { execute(&mut s, op); }
-        for id in (0..12).map(CapId) {
-            properties::p1_no_generation_alias(&s, id).map_err(|e| TestCaseError::fail(e))?;
+    fn p1_no_generation_alias(ops in arb_run()) {
+        let w = run(&ops);
+        properties::p1_no_generation_alias(&w).map_err(TestCaseError::fail)?;
+    }
+
+    // P2 — a capability that was taken back is refused, and the others are as they were
+    #[test]
+    fn p2_taken_back_is_refused(ops in arb_run(), which in 0usize..64) {
+        let mut w = run(&ops);
+        properties::p2_taken_back_is_refused(&mut w, which).map_err(TestCaseError::fail)?;
+    }
+
+    // P3 — a narrower copy only
+    #[test]
+    fn p3_narrower_only(ops in arb_run(), which in 0usize..64, ask in arb_rights()) {
+        let mut w = run(&ops);
+        properties::p3_narrower_only(&mut w, which, ask).map_err(TestCaseError::fail)?;
+    }
+
+    // P4 — a lease that ends refuses its capabilities
+    #[test]
+    fn p4_lease_end_refuses_its_caps(ops in arb_run(), which in 0usize..8) {
+        let mut w = run(&ops);
+        properties::p4_lease_end_refuses_its_caps(&mut w, which).map_err(TestCaseError::fail)?;
+    }
+
+    // P5 — a task that ends ends its leases
+    #[test]
+    fn p5_task_end_ends_its_leases(ops in arb_run(), owner in 0u16..3) {
+        let mut w = run(&ops);
+        properties::p5_task_end_ends_its_leases(&mut w, owner).map_err(TestCaseError::fail)?;
+    }
+
+    // P6 — a send needs the right (and the kind)
+    #[test]
+    fn p6_send_needs_the_right(ops in arb_run(), rights in arb_small_rights(), as_endpoint in any::<bool>()) {
+        let mut w = run(&ops);
+        properties::p6_send_needs_the_right(&mut w, rights, as_endpoint).map_err(TestCaseError::fail)?;
+    }
+
+    // P7 — a receive gets what was sent, in order
+    #[test]
+    fn p7_receive_gets_what_was_sent(ops in arb_ep_run()) {
+        properties::p7_receive_gets_what_was_sent(&ops).map_err(TestCaseError::fail)?;
+    }
+
+    // P8 — a message that waits goes with its lease
+    #[test]
+    fn p8_a_waiting_message_goes_with_its_lease(
+        bindings in prop::collection::vec(prop::option::of(any::<bool>()), 1..=6),
+        end_first in any::<bool>(),
+    ) {
+        let mut w = World::new();
+        properties::p8_a_waiting_message_goes_with_its_lease(&mut w, &bindings, end_first).map_err(TestCaseError::fail)?;
+    }
+
+    // P9 — a generation only goes up, by one, when a capability is taken out
+    #[test]
+    fn p9_generation_only_goes_up(ops in arb_run()) {
+        let mut w = World::new();
+        for op in &ops {
+            let before = w.generations();
+            w.apply(op);
+            properties::p9_generation_only_goes_up(&before, &w.generations()).map_err(TestCaseError::fail)?;
         }
     }
 
-    // P2 — revoke invalidates
+    // P10 — the table is bounded
     #[test]
-    fn p2_revoke_invalidates(ops in arb_op_sequence(), cap_id in (0u32..12).prop_map(CapId)) {
-        let mut s = ModelState::new();
-        // Register cap so there's something to revoke.
-        execute(&mut s, &Op::CapRegister {
-            id: cap_id, kind: CapKind::Endpoint,
-            rights: CapRights::SEND, lease: LeaseId(0),
-        });
-        for op in &ops { execute(&mut s, op); }
-        properties::p2_revoke_invalidates(&mut s, cap_id).map_err(|e| TestCaseError::fail(e))?;
-    }
-
-    // P3 — delegate subrights subset
-    #[test]
-    fn p3_delegate_subrights(
-        src_rights in (0u64..=0xFF).prop_map(CapRights),
-        attempt    in (0u64..=0xFF).prop_map(CapRights),
-    ) {
-        let mut s = ModelState::new();
-        let src = CapId(0);
-        execute(&mut s, &Op::CapRegister {
-            id: src, kind: CapKind::Endpoint,
-            rights: src_rights, lease: LeaseId(0),
-        });
-        properties::p3_delegate_subrights(&mut s, src, CapId(1), attempt)
-            .map_err(|e| TestCaseError::fail(e))?;
-    }
-
-    // P4 — lease expiry revokes caps
-    #[test]
-    fn p4_lease_expiry_revokes_caps(ops in arb_op_sequence()) {
-        let mut s = ModelState::new();
-        for op in &ops { execute(&mut s, op); }
-        properties::p4_lease_expiry_revokes_caps(&mut s, LeaseId(0))
-            .map_err(|e| TestCaseError::fail(e))?;
-    }
-
-    // P5 — task fault revokes leases
-    #[test]
-    fn p5_task_fault_revokes_leases(ops in arb_op_sequence()) {
-        let mut s = ModelState::new();
-        for op in &ops { execute(&mut s, op); }
-        properties::p5_task_fault_revokes_leases(&mut s, TaskId(0))
-            .map_err(|e| TestCaseError::fail(e))?;
-    }
-
-    // P6 — send requires SEND right
-    #[test]
-    fn p6_send_requires_right(
-        rights  in (0u64..=0xFF).prop_map(CapRights),
-    ) {
-        let mut s = ModelState::new();
-        execute(&mut s, &Op::CapRegister {
-            id: CapId(0), kind: CapKind::Endpoint,
-            rights, lease: LeaseId(0),
-        });
-        properties::p6_send_requires_right(&mut s, CapId(0))
-            .map_err(|e| TestCaseError::fail(e))?;
-    }
-
-    // P7 — recv no panic
-    #[test]
-    fn p7_recv_no_panic(ops in arb_op_sequence()) {
-        let mut s = ModelState::new();
-        execute(&mut s, &Op::CapRegister {
-            id: CapId(0), kind: CapKind::Endpoint,
-            rights: CapRights::RECV, lease: LeaseId(0),
-        });
-        for op in &ops { execute(&mut s, op); }
-        properties::p7_recv_no_panic(&mut s, TaskId(0), CapId(0))
-            .map_err(|e| TestCaseError::fail(e))?;
-    }
-
-    // P8 — in-flight message dropped after revoke
-    #[test]
-    fn p8_inflight_dropped_after_revoke(ops in arb_op_sequence()) {
-        let mut s = ModelState::new();
-        execute(&mut s, &Op::CapRegister {
-            id: CapId(0), kind: CapKind::Endpoint,
-            rights: CapRights::SEND.intersect(CapRights::ALL),
-            lease: LeaseId(0),
-        });
-        for op in &ops { execute(&mut s, op); }
-        properties::p8_inflight_dropped_after_revoke(&mut s, CapId(0))
-            .map_err(|e| TestCaseError::fail(e))?;
-    }
-
-    // P9 — generation monotonic
-    #[test]
-    fn p9_generation_monotonic(ops in arb_op_sequence()) {
-        let mut s = ModelState::new();
-        for op in &ops { execute(&mut s, op); }
-        for id in (0..12).map(CapId) {
-            properties::p9_generation_monotonic(&s, id).map_err(|e| TestCaseError::fail(e))?;
-        }
-    }
-
-    // P10 — cap table capacity respected
-    #[test]
-    fn p10_no_capacity_underrun(ops in arb_op_sequence()) {
-        let mut s = ModelState::new();
-        for op in &ops { execute(&mut s, op); }
-        properties::p10_no_capacity_underrun(&s).map_err(|e| TestCaseError::fail(e))?;
+    fn p10_the_table_is_bounded(ops in arb_run()) {
+        let mut w = run(&ops);
+        properties::p10_the_table_is_bounded(&mut w).map_err(TestCaseError::fail)?;
     }
 }

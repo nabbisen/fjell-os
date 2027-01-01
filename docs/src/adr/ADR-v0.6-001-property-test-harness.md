@@ -7,8 +7,8 @@
 
 > **As built, 0.57**
 >
-> - **Holds:** ten properties over `ModelState`, 1000 cases each, run in under a second; the model validates the design, not the kernel code.
-> - **Changed since:** the committed seeds were read by nothing and are gone (0.57): the four sequences are ordinary tests in `crates/fjell-proptest/tests/regressions.rs`, and a failing run is saved by proptest's default to `proptest-regressions/`. The master seed `0x46656C6C` was never wired and its comment is removed.
+> - **Changed since (0.57, RFC-0.57-012 D6):** `ModelState` is gone. The ten properties are asked of the shipped `CSpace`, `LeaseTable`, `require_cap` and `Endpoint`, 1000 cases each, and each has been seen to fail on a fault put into that code. The decision below, *the model validates the design, not the code*, **no longer describes the crate**.
+> - **Changed since:** the committed seeds were read by nothing and are gone (0.57): the four sequences are ordinary tests in `crates/fjell-proptest/tests/regressions.rs`, and a failing run is saved by proptest's default to a `*.proptest-regressions` file beside the test. The master seed `0x46656C6C` was never wired and its comment is removed.
 > - **Current:** [property tests](../assurance/property-tests.md).
 
 ## Context
@@ -21,6 +21,7 @@ Manual code review is insufficient for the combinatorial space of revocation seq
 `fjell-proptest` implements 10 invariant properties against a pure in-process model
 (`ModelState`), driven by `proptest` with 1000 random operation sequences per property.
 The model is separate from the kernel runtime; it validates the *design*, not the code.
+*(Replaced in 0.57: the properties run on the shipped libraries and there is no model. See the note above.)*
 
 Discovered failures shrink to minimal sequences via proptest's built-in shrinker.
 Regression seeds are committed so the harness never regresses silently.
@@ -30,6 +31,6 @@ The master seed `0x46656C6C` ("Fell") ensures reproducibility across environment
 ## Consequences
 
 - Any future change to cap/IPC/lease semantics must first update `ModelState` and pass
-  all 10 properties before touching kernel code.
+  all 10 properties before touching kernel code. *(0.57: there is no `ModelState`; the change is made in the library and the ten properties run on it.)*
 - The harness runs in under 10 minutes, making it CI-friendly.
 - Property failures are human-readable sequences, not opaque binary diffs.

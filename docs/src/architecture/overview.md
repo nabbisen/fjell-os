@@ -97,7 +97,7 @@ limits what a device reaches (row 53). `init` can reach the same devices, and lo
 | Kernel logic that the host can test | `fjell-cap`, `fjell-ipc`, `fjell-lease`, `fjell-task`, `fjell-user-ptr`, `fjell-frame-alloc`, `fjell-fdt-header` |
 | Used by services | `fjell-keyring`, `fjell-trust-provider`, `fjell-semantic-v1`, `fjell-semantic-fanout`, `fjell-braille`, `fjell-canon` |
 | Used on the host only | `fjell-cap-manifest`, `fjell-sig-ed25519`, `fjell-semantic-toolkit` |
-| Models, test harnesses and an example for the SDK | `fjell-proptest`, `fjell-bootctl-model`, `fjell-store-model`, `fjell-schema`, `fjell-config-sync` |
+| Models, test harnesses and an example for the SDK | `fjell-proptest`, `fjell-bootctl-model`, `fjell-schema`, `fjell-config-sync` |
 | **Waiting for their function.** No node runs them, and [some of them are wrong](../requirements/designs-not-built.md#the-libraries-that-wait) | `fjell-dtb-validate`, `fjell-replay-cache`, `fjell-fleet-sync`, `fjell-sxt-crypto`. In `crates/formats/`: block, bundle, config, device, fleet, identity, policy, remote-diag, rootfs, snapshot, summary, verify |
 | The project's own commands | `fjell-tools` (`cargo xtask`), `fjell-os` (the crate that names the project) |
 

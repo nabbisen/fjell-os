@@ -1,6 +1,6 @@
 [package]
 name = "fjell-proptest"
-description = "Capability, IPC, and lease property-test harness for Fjell OS (RFC v0.6-001)."
+description = "Property tests of the capability, lease, message and store-recovery code that ships (RFC v0.6-001; RFC-0.57-012 D6)."
 version.workspace = true
 edition.workspace = true
 authors.workspace = true
@@ -11,10 +11,16 @@ publish = false
 name = "fjell_proptest"
 path = "src/lib.rs"
 
+# **Every property here is tried on the code that the kernel and the services use** (RFC-0.57-012 D6, E-209): `fjell-cap`, `fjell-lease`, `fjell-ipc`
+# and `fjell-store-format`. There is no model in this crate, and none may be added: two models (`fjell-store-model`, and the one that used to be in
+# this crate's `src/`) held their ten and six properties for 0.6 to 0.57 while the code that ships did otherwise (E-209, E-214).
 [dependencies]
-proptest   = "1.6"
+proptest = "1.6"
+fjell-abi = { path = "../fjell-abi" }
+fjell-cap = { path = "../fjell-cap" }
+fjell-lease = { path = "../fjell-lease" }
+fjell-ipc = { path = "../fjell-ipc" }
 
 [dev-dependencies]
-fjell-cap  = { path = "../fjell-cap" }
+fjell-store-format = { path = "../formats/fjell-store-format" }
 fjell-upgrade-format = { path = "../formats/fjell-upgrade-format" }
-fjell-abi  = { path = "../fjell-abi" }

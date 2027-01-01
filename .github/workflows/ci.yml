@@ -393,11 +393,13 @@ jobs:
       - name: Install toolchain
         uses: ./.github/actions/toolchain
       - name: Property tests
-        # RFC-0.24-002 Slice 6: fjell-proptest's 24 proptest! cases all live
-        # in tests/ (harness.rs, verus_lemma_properties.rs), not src/ — with
-        # --lib this job ran 0 tests and reported green (RFC-0.24-001 Pass
-        # 4). fjell-store-model and fjell-bootctl-model hold their cases in
-        # src/ and are covered by ci-test-lib's workspace-derived --lib run
+        # RFC-0.24-002 Slice 6: fjell-proptest's proptest! cases all live
+        # in tests/ (harness.rs, store_recovery.rs, verus_lemma_properties.rs),
+        # not src/ — with --lib this job ran 0 tests and reported green
+        # (RFC-0.24-001 Pass 4). They are run on the shipped libraries
+        # (fjell-cap, fjell-lease, fjell-ipc, fjell-store-format); there is no
+        # model in that crate (RFC-0.57-012 D6). fjell-bootctl-model holds its
+        # cases in src/ and is covered by ci-test-lib's workspace-derived --lib run
         # (RFC-0.33-004; the two `--lib` lines that used to sit here went with
         # the hand lists). `-p fjell-proptest` is the one named package: the
         # derived runs exclude it because it has its own tier and job.

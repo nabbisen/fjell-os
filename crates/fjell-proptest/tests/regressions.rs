@@ -1,100 +1,85 @@
-//! The four sequences that were kept as `regressions/seed_*.txt`, as **ordinary tests** (RFC-0.57-002 Amendment 6, criterion 23; ADR-v0.6-001).
+//! The four sequences that were kept as `regressions/seed_*.txt` (RFC-0.57-002 Amendment 6, criterion 23; ADR-v0.6-001), **as ordinary tests, tried on the code that
+//! ships** (RFC-0.57-012 D6). A sequence that must keep failing is a test that says its steps and what it expects.
 //!
-//! The files were read by nothing: `FileFailurePersistence::WithSource("regressions")` makes proptest read and write
-//! `tests/harness.regressions`, which never existed, and each `seed_*.txt` held only a comment and a line that did not encode the sequence the comment
-//! described. A sequence that must keep failing is a test that says its steps and what it expects; these are those four.
-//!
-//! Each runs the step by step result *and* the property the sequence belongs to, so a harness that stopped looking would fail here as well.
+//! The files were read by nothing, and each held only a comment and a line that did not encode the sequence the comment described. Each test here
+//! runs the steps against the real `CSpace`, `LeaseTable` and `require_cap`, *and* the property that the sequence belongs to.
 
-use fjell_proptest::{
-    model::{CapId, CapKind, CapRights, LeaseId, MAX_CAP_TABLE, ModelState, TaskId},
-    ops::{Op, OpResult, execute},
-    properties,
-};
+use fjell_cap::{CSPACE_SLOTS, CapError, CapKind, CapRights};
+use fjell_proptest::properties;
+use fjell_proptest::world::{Op, World};
 
-fn register(id: u32, rights: CapRights) -> Op {
-    Op::CapRegister {
-        id: CapId(id),
-        kind: CapKind::Endpoint,
-        rights,
-        lease: LeaseId(0),
-    }
+const SEND: CapRights = CapRights::SEND;
+
+/// P2: a capability that was taken back is refused, and the handle is not accepted again.
+#[test]
+fn p2_a_handle_that_was_dropped_is_refused() {
+    let mut w = World::new();
+    let n = w.install(SEND, CapKind::Endpoint, None).unwrap();
+    let h = w.issued[n].handle;
+    assert_eq!(w.answer(h, SEND), Ok(()));
+    w.apply(&Op::Drop { which: 0 });
+    assert!(w.issued[n].gone);
+    assert_eq!(w.answer(h, SEND), Err(CapError::GenerationMismatch));
+    let mut fresh = World::new();
+    fresh.install(SEND, CapKind::Endpoint, None).unwrap();
+    assert_eq!(properties::p2_taken_back_is_refused(&mut fresh, 0), Ok(()));
 }
 
-/// P2: a send through a revoked capability is refused with `LeaseRevoked`.
+/// P3: a narrower copy may not carry rights the source does not hold (`SEND` held; `SEND|RECV|MINT` asked).
 #[test]
-fn p2_a_send_through_a_revoked_capability_is_refused() {
-    let mut s = ModelState::new();
-    assert_eq!(execute(&mut s, &register(5, CapRights::SEND)), OpResult::Ok);
+fn p3_a_mint_cannot_exceed_the_rights_of_its_source() {
+    let mut w = World::new();
+    let n = w.install(SEND, CapKind::Endpoint, None).unwrap();
+    let asked = CapRights(SEND.0 | CapRights::RECV.0 | CapRights::MINT.0);
+    let slot = w.free_slot().unwrap();
     assert_eq!(
-        execute(&mut s, &Op::CapRevoke { id: CapId(5) }),
-        OpResult::Ok
+        w.cs.mint(w.issued[n].handle, slot, asked, 0),
+        Err(fjell_abi::error::SysError::RightsExceed)
     );
-    let send = Op::IpcSend {
-        from: TaskId(0),
-        cap_id: CapId(5),
-        tag: 0,
-        payload: 0,
-    };
-    assert_eq!(execute(&mut s, &send), OpResult::LeaseRevoked);
-    assert_eq!(properties::p2_revoke_invalidates(&mut s, CapId(5)), Ok(()));
+    assert_eq!(w.occupied(), 1, "the refused mint left a capability");
+    let mut fresh = World::new();
+    fresh.install(SEND, CapKind::Endpoint, None).unwrap();
+    assert_eq!(properties::p3_narrower_only(&mut fresh, 0, asked.0), Ok(()));
 }
 
-/// P3: a delegation may not carry rights the source does not hold (`SEND` held; `SEND|RECV|MINT` = 0x23 asked).
+/// P4: the end of a lease refuses every capability under it, in one step, and the one that is not under it is unchanged.
 #[test]
-fn p3_a_delegation_cannot_exceed_the_rights_of_its_source() {
-    let mut s = ModelState::new();
-    assert_eq!(execute(&mut s, &register(0, CapRights::SEND)), OpResult::Ok);
-    let asked = CapRights(CapRights::SEND.0 | CapRights::RECV.0 | CapRights::MINT.0);
-    assert_eq!(asked.0, 0x23);
-    let delegate = Op::CapDelegate {
-        src: CapId(0),
-        new_id: CapId(1),
-        dst_task: TaskId(1),
-        sub_rights: asked,
-    };
-    assert_eq!(execute(&mut s, &delegate), OpResult::RightsDenied);
-    assert!(
-        s.active_cap(CapId(1)).is_none(),
-        "the refused delegation left a capability"
-    );
-    let mut fresh = ModelState::new();
-    execute(&mut fresh, &register(0, CapRights::SEND));
+fn p4_the_end_of_a_lease_refuses_every_capability_under_it() {
+    let mut w = World::new();
+    let lease = w.create_lease(0).unwrap();
+    let a = w.install(SEND, CapKind::Endpoint, Some(lease)).unwrap();
+    let b = w
+        .install(CapRights::RECV, CapKind::Endpoint, Some(lease))
+        .unwrap();
+    let free = w.install(SEND, CapKind::Endpoint, None).unwrap();
+    assert_eq!(w.answer(w.issued[a].handle, SEND), Ok(()));
+    assert_eq!(properties::p4_lease_end_refuses_its_caps(&mut w, 0), Ok(()));
+    // p4 drops the first capability under the ended lease as LEASE-005 asks; the second is still there and refused.
     assert_eq!(
-        properties::p3_delegate_subrights(&mut fresh, CapId(0), CapId(1), asked),
-        Ok(())
+        w.answer(w.issued[b].handle, NOTHING),
+        Err(CapError::LeaseRevoked)
     );
+    assert_eq!(w.answer(w.issued[free].handle, SEND), Ok(()));
 }
 
-/// P4: the expiry of a lease revokes every capability under it, in one step.
-#[test]
-fn p4_the_expiry_of_a_lease_revokes_every_capability_under_it() {
-    let mut s = ModelState::new();
-    assert_eq!(execute(&mut s, &register(2, CapRights::SEND)), OpResult::Ok);
-    assert_eq!(execute(&mut s, &register(3, CapRights::RECV)), OpResult::Ok);
-    assert_eq!(
-        properties::p4_lease_expiry_revokes_caps(&mut s, LeaseId(0)),
-        Ok(())
-    );
-    assert!(s.active_cap(CapId(2)).is_none());
-    assert!(s.active_cap(CapId(3)).is_none());
-    assert_eq!(s.live_cap_count(), 0);
-}
+const NOTHING: CapRights = CapRights::NONE;
 
-/// P10: the table holds `MAX_CAP_TABLE` live capabilities; the next registration is `CapacityExhausted` and the count does not move.
+/// P10: the table holds `CSPACE_SLOTS` capabilities; the next install is refused and the count does not move.
 #[test]
-fn p10_the_capability_table_refuses_the_one_past_its_capacity() {
-    let mut s = ModelState::new();
-    for i in 0..MAX_CAP_TABLE as u32 {
-        assert_eq!(
-            execute(&mut s, &register(i, CapRights::SEND)),
-            OpResult::Ok,
-            "registration {i}"
+fn p10_the_table_refuses_the_one_past_its_capacity() {
+    let mut w = World::new();
+    for i in 0..CSPACE_SLOTS {
+        assert!(
+            w.install(SEND, CapKind::Endpoint, None).is_ok(),
+            "install {i}"
         );
     }
-    assert_eq!(s.live_cap_count(), MAX_CAP_TABLE);
-    let one_more = register(MAX_CAP_TABLE as u32, CapRights::SEND);
-    assert_eq!(execute(&mut s, &one_more), OpResult::CapacityExhausted);
-    assert_eq!(s.live_cap_count(), MAX_CAP_TABLE);
-    assert_eq!(properties::p10_no_capacity_underrun(&s), Ok(()));
+    assert_eq!(w.occupied(), CSPACE_SLOTS);
+    assert_eq!(
+        w.install(SEND, CapKind::Endpoint, None),
+        Err(fjell_abi::error::SysError::NoMemory)
+    );
+    assert_eq!(w.occupied(), CSPACE_SLOTS);
+    let mut full = World::new();
+    assert_eq!(properties::p10_the_table_is_bounded(&mut full), Ok(()));
 }

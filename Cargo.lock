@@ -879,6 +879,9 @@ version = "0.56.0"
 dependencies = [
  "fjell-abi",
  "fjell-cap",
+ "fjell-ipc",
+ "fjell-lease",
+ "fjell-store-format",
  "fjell-upgrade-format",
  "proptest",
 ]
@@ -1130,13 +1133,6 @@ name = "fjell-store-format"
 version = "0.56.0"
 dependencies = [
  "fjell-canon",
-]
-
-[[package]]
-name = "fjell-store-model"
-version = "0.56.0"
-dependencies = [
- "proptest",
 ]
 
 [[package]]
