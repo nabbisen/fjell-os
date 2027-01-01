@@ -157,8 +157,9 @@ Build:
 
     #[test]
     fn the_last_entry_abutting_the_string_terminator_is_still_read() {
-        // Regression: the real help's final line is `  provision-dev"`, and reading the quote as part
-        // of the name reported the tool as denying a command it lists.
+        // Regression: a help whose final line abuts the closing quote (`  name"`), and reading the quote as part
+        // of the name reported the tool as denying a command it lists. The text is this module's own; it does not
+        // depend on which command the real help ends with.
         let s = FAKE.replace(
             "  dev run --svc <name>  |  dev lint <m.toml>\"",
             "  dev run --svc <name>\n  sample-cmd\"",

@@ -415,6 +415,11 @@ pub const FORBIDDEN_EVERYWHERE: &[&str] = &[
     "Slot A in use, confirmed",
     "Slot B in use, confirmed",
     "bootctl confirmed slot",
+    // RFC-0.57-012 D8 (E-212): no line of a boot offers a development key to a node. `verifyd` printed a warning that told a person to run `cargo xtask
+    // provision-dev`; the command wrote a key that the build never found, and the warning came back at every start. Neither the command nor the
+    // warning exists, and no line of a boot may name either, or say that a key is waiting to be provisioned.
+    "provision-dev",
+    "unprovisioned dev trust anchor",
 ];
 
 /// Judge a whole log against [`FORBIDDEN_EVERYWHERE`]: the first line that carries any of them is the error.

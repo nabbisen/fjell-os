@@ -62,7 +62,6 @@ mod key_crypto; // RFC-v0.16-006 encrypted key storage
 mod lint_allow_report; // RFC-0.37-002 R5: crate-level #![allow(...)] census
 mod negative;
 mod package_release;
-mod provision;
 mod qemu;
 mod qemu_log_check;
 mod qemu_run;
@@ -243,7 +242,6 @@ fn main() -> ExitCode {
         Some("trust-report") => trust_report::cmd_trust_report(&args[1..]),
         Some("callsite-audit") => callsite_audit::cmd_callsite_audit(),
         Some("package-release") => package_release::cmd_package_release(),
-        Some("provision-dev") => provision::cmd_provision_dev(&args[1..]),
         Some("verus-check") => verus_check::cmd_verus_check(&args[1..]),
         Some("verus-count") => verus_check::cmd_verus_count(&args[1..]),
         Some("rfc") => rfc_promote::cmd_rfc(&args[1..]),
@@ -332,5 +330,4 @@ Release:
   package-release
   trust-report [--dry-run]       RFC 061 §6 six-section trust report; `--verify [--require-published]` reads the committed report against the run summary it cites (RFC-0.56-002)
   evidence promote ...           promote a QEMU log, or with `--summary` a test-all run's summary.json, into tests/evidence/ (RFC-0.27-004, RFC-0.56-002)
-  provision-dev
 ";

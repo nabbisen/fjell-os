@@ -1300,11 +1300,8 @@ name = "fjell-verifyd"
 version = "0.56.0"
 dependencies = [
  "fjell-abi",
- "fjell-keyring",
- "fjell-measure-format",
  "fjell-service-api",
  "fjell-syscall",
- "fjell-trust-provider",
 ]
 
 [[package]]

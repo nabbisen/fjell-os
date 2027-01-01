@@ -198,15 +198,6 @@ pub const SPECS: &[Spec] = &[
         ],
         1,
     ),
-    spec(
-        "provision-dev",
-        &[
-            flag("--allow-tofu-provision"),
-            flag("--generate"),
-            valued("--key"),
-        ],
-        0,
-    ),
 ];
 
 /// What `main` does with a command line.

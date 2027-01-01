@@ -19,6 +19,9 @@
 name             = "svc"
 timeout_secs     = 90
 expected_markers = [
+  # RFC-0.57-012 D8 (E-212): `verifyd` holds no key, and says so. Before, it said that it held development anchors and then warned that they were
+  # unprovisioned, with the name of a command that did not reach the build.
+  "verifyd: holds no trusted key; verifies nothing; every request is refused",
   "NEG:SVC:START_TIMEOUT_DETECTED:PASS",
   "NEG:SVC:FAULT_DETECTED:PASS",
   "NEG:SVC:READY_ACCEPTED:PASS",

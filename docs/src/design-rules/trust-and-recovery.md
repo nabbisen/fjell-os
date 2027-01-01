@@ -28,8 +28,8 @@ them is **Not built**.
 
 ## Keys
 
-These come from RFC v0.3-002 and RFC-v0.11-004, and KEY-011 to KEY-014, about the first key of a node, from RFC-v0.17-001. The keyring is a library with host tests. `verifyd` and `attestd` each put a
-development key into one when they start, and nothing changes a key on a running node.
+These come from RFC v0.3-002 and RFC-v0.11-004, and KEY-011 to KEY-014, about the first key of a node, from RFC-v0.17-001. The keyring is a library with host tests. `attestd` puts a
+development key into one when it starts, `verifyd` holds none (RFC-0.57-012 D8), and nothing changes a key on a running node.
 
 | Rule | What must be true | Today | Held by, or what is missing |
 |---|---|---|---|
@@ -43,9 +43,9 @@ development key into one when they start, and nothing changes a key on a running
 | KEY-008 | Only an active key with the right to revoke can revoke another | **Not built** | The table of revoked keys takes a record without looking at its signature |
 | KEY-009 | An older list of revoked keys never replaces a newer one | **Not built** | |
 | KEY-010 | Installing, retiring and revoking a key is recorded | **Not built** | |
-| KEY-011 | **How a node gets its first trusted key depends on where it will stand.** In development: it accepts the first one that it is given. In the field: a station in the factory gives it one, and keeps a list of which node has which. Where much depends on it: hardware holds it | **Not built** | There is a command for the first, and the build does not find its key (E-212) |
-| KEY-012 | **No node accepts a first key silently.** Somebody has to ask for it by name | **Held** | `provision-dev` refuses without `--allow-tofu-provision` |
-| KEY-013 | A node without a first key says so, and trusts nobody | **Partly held** | `verifyd` says it at every start. It puts a key of zeros into its keyring, which nothing reads |
+| KEY-011 | **How a node gets its first trusted key depends on where it will stand.** In development: it accepts the first one that it is given. In the field: a station in the factory gives it one, and keeps a list of which node has which. Where much depends on it: hardware holds it | **Not built** | Nothing gives a node a first key. The command for a development key (`provision-dev`) and the step of the build that embedded it were removed (RFC-0.57-012 D8, **E-212**): the build looked in a folder that had not existed since 0.21.0, and a corrected path would have put the key into `crates/fjell-kernel/prebuilt/fjell-verifyd.bin`, a tracked file. They come back with the check that uses a key, and a test that the one reaches the other |
+| KEY-012 | **No node accepts a first key silently.** Somebody has to ask for it by name | **Partly held** | No node is given a first key at all today, so none accepts one silently. A line of a boot that offers one (`provision-dev`, `unprovisioned dev trust anchor`) fails every tier (`FORBIDDEN_EVERYWHERE`). **Nothing would notice a new command that puts a key into a node:** the rule has nothing to hold until the check that uses a key is built |
+| KEY-013 | A node without a first key says so, and trusts nobody | **Partly held** | `verifyd` says *holds no trusted key; verifies nothing; every request is refused* at every start (the `svc` tier requires the line), and holds no keyring, no provider and no key. Every request is answered `REFUSED`, and no test asks it one |
 | KEY-014 | A node has one first key, and can prove which. Giving it, and failing to, leaves a record | **Not built** | |
 | KEY-015 | No secret key stands in the repository, or in an archive of a release, in plain text (decision SEC-06 of 0.21.2) | **Partly held** | The archive takes what lies in the folder, except for a list with `provision/` in it (**E-215**). Nothing looks at what is committed, and `.gitignore` does not name that folder. The keys that do stand in the source are for development, and public on purpose (CRYPTO-003) |
 | KEY-016 | A key that signs is encrypted where it is stored. One that is not is made only when somebody asks for it by name, for a test (RFC-v0.11-003, RFC-v0.16-006) | **Partly held** | `cargo xtask key gen` encrypts unless it gets `--insecure-plaintext`: `encrypt_decrypt_round_trip`, `wrong_passphrase_fails`. **But the tools sign with a key that is not encrypted, and do not say so.** And `key gen` writes over a key that is already there |

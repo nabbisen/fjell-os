@@ -1,3 +1,4 @@
+verifyd: holds no trusted key; verifies nothing; every request is refused
 NEG:SVC:START_TIMEOUT_DETECTED:PASS
 NEG:SVC:FAULT_DETECTED:PASS
 NEG:SVC:READY_ACCEPTED:PASS
