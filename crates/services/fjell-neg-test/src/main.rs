@@ -869,7 +869,7 @@ fn debug_err(e: fjell_abi::error::SysError) {
 /// `UserPtr::new(0, 4096)` → NullPointer → SysError::InvalidArg.
 fn test_user_copy_null() {
     // SAFETY: category=raw-pointer-deref we intentionally pass 0 (null) to test the kernel's rejection.
-    // RFC 050: pass null pointer — kernel UserPtr check rejects with InvalidAddress.
+    // RFC 050: pass null pointer — the kernel's check of the bare numbers (`UserPtr`) rejects with `InvalidArg`.
     let result = unsafe { fjell_syscall::sys_audit_drain_ptr(0, 4096, SLOT_AUDIT) };
     // Canonical mapping (mm/user_ptr.rs): NullPointer → InvalidArg.
     check_err(
@@ -884,7 +884,7 @@ fn test_user_copy_null() {
 /// `UserPtr::new(RAM_BASE, 4096)` → KernelAddress → SysError::InvalidArg.
 fn test_user_copy_kernel_addr() {
     // SAFETY: category=raw-pointer-deref we intentionally pass a kernel address to test rejection.
-    // RFC 050: pass a kernel-space address — UserPtr rejects with InvalidAddress.
+    // RFC 050: pass a kernel-space address — the kernel's check of the bare numbers (`UserPtr`) rejects with `InvalidArg`.
     let result = unsafe { fjell_syscall::sys_audit_drain_ptr(RAM_BASE, 4096, SLOT_AUDIT) };
     // Canonical mapping (mm/user_ptr.rs): KernelAddress → InvalidArg.
     check_err(
@@ -892,6 +892,120 @@ fn test_user_copy_kernel_addr() {
         fjell_abi::error::SysError::InvalidArg,
         M::USER_COPY_KERNEL_ADDR,
     );
+}
+
+/// The probes of `test_user_copy_wrong_buffers`: unknown system calls, each of which leaves one record in the ring. Not `PROBE_BASE`'s range:
+/// the `audit` profile accounts for those.
+const USER_COPY_PROBE_BASE: usize = 0x4157_0000;
+
+/// Drain the ring into a good buffer until it says *no records*, and say whether a record whose `arg0` is `look_for` went by. Competes with
+/// `auditd` for the records: what this takes, `auditd` does not print. (`arg0` of a record is bytes 20..24 of `fjell_audit_format::AuditRecordBin`.)
+fn drain_until_empty(look_for: u32) -> bool {
+    let mut buf = [0u8; 2048];
+    let mut seen = false;
+    for _ in 0..64 {
+        match fjell_syscall::sys_audit_drain(SLOT_AUDIT, &mut buf) {
+            Ok((0, _)) => return seen,
+            Ok((n, _)) => {
+                seen |= (0..n).any(|i| {
+                    u32::from_le_bytes([
+                        buf[i * 32 + 20],
+                        buf[i * 32 + 21],
+                        buf[i * 32 + 22],
+                        buf[i * 32 + 23],
+                    ]) == look_for
+                });
+            }
+            Err(_) => {
+                setup_failed("user_copy_wrong_buffers: a drain into a good buffer was refused");
+                return false;
+            }
+        }
+    }
+    seen
+}
+
+/// RFC-0.57-012 D9 (E-213): **a wrong address is refused, with the reason, whether or not a record is waiting -- and a refused call takes
+/// nothing out of the ring.**
+///
+/// `audit_drain` threw the answer of its copy away and returned *Ok, 0 records* for a page that is not there, for a page that the program may
+/// not write, and for the registers of the serial port -- so a reader with a wrong buffer could not tell that from *nothing waits*, and was
+/// woken again at once, for ever. Four addresses, each in two states:
+///
+/// * **while records wait** (a hundred probes come first: `auditd` prints a record in about a dozen traps, so it cannot take them as fast as
+///   they are made; the newest is still in the ring when the refused call is made): the refusal, and then -- **drained into a good buffer, the
+///   ring still holds the newest record**, so that nothing went out of the ring for a call that was refused;
+/// * **while none waits** (drained first): the same refusal. (It used to be the same answer as for a buffer that is fine.)
+///
+/// `marker` is printed only if both hold. The registers of the serial port are below the address of the kernel, so the check of the bare
+/// numbers does not refuse them; only the look at each page does (`InvalidArg` for those is the other two tests above).
+fn test_user_copy_wrong_buffers() {
+    use fjell_abi::error::SysError as E;
+    let_the_system_settle();
+    let cases: [(usize, usize, E, &str); 4] = [
+        // A page that is not there: nothing is mapped between the image and the stack, or above the stack.
+        (
+            0x0200_0000,
+            4096,
+            E::InvalidAddress,
+            M::USER_COPY_UNMAPPED_PAGE,
+        ),
+        // A page of this program's own code: mapped, readable, executable, for the program -- and not writable.
+        (
+            test_user_copy_wrong_buffers as *const () as usize,
+            4096,
+            E::PermissionDenied,
+            M::USER_COPY_NON_WRITABLE,
+        ),
+        // The registers of the serial port: in every program's table, without the right for user mode.
+        (
+            0x1000_0000,
+            4096,
+            E::PermissionDenied,
+            M::USER_COPY_DEVICE_REGISTERS,
+        ),
+        // Begins in the last page of the stack and ends in the page above it, which is a gap. **The first record would have fitted.**
+        (
+            fjell_abi::service::SERVICE_STACK_TOP - 32,
+            64,
+            E::InvalidAddress,
+            M::USER_COPY_PARTIAL_RANGE,
+        ),
+    ];
+    for (va, len, expected, marker) in cases {
+        // While records wait.
+        let mut newest = 0usize;
+        for k in 0..100 {
+            newest = USER_COPY_PROBE_BASE + k;
+            if fjell_syscall::sys_probe_unknown(newest) != E::UnknownSyscall {
+                setup_failed("user_copy_wrong_buffers: a probe was not answered UnknownSyscall");
+                return;
+            }
+        }
+        // SAFETY: category=raw-pointer-deref we intentionally pass an address that the kernel must refuse; nothing is written through it.
+        let while_waiting = unsafe { fjell_syscall::sys_audit_drain_ptr(va, len, SLOT_AUDIT) };
+        // Everything that is still in the ring, taken now and looked through: **the newest probe is there**, so nothing went out for a call that was refused.
+        let newest_kept = drain_until_empty(newest as u32);
+        // While none waits: the ring was emptied just above.
+        // SAFETY: category=raw-pointer-deref as above.
+        let while_empty = unsafe { fjell_syscall::sys_audit_drain_ptr(va, len, SLOT_AUDIT) };
+        if while_waiting == Err(expected) && newest_kept && while_empty == Err(expected) {
+            sys_debug_writeln(marker);
+        } else {
+            sys_debug_writeln("NEG:HARNESS:WRONG_ERROR");
+            sys_debug_write(marker);
+            sys_debug_writeln(
+                ": what the kernel answered (while records wait, then while none does), and whether the newest record was kept:",
+            );
+            for r in [while_waiting.map(|_| ()), while_empty.map(|_| ())] {
+                match r {
+                    Err(e) => debug_err(e),
+                    Ok(()) => sys_debug_writeln("Ok"),
+                }
+            }
+            sys_debug_writeln(if newest_kept { "kept" } else { "NOT kept" });
+        }
+    }
 }
 
 /// Bound on the `sys_task_status` poll in `test_ipc_blocked_recv` (D3: the
@@ -2941,6 +3055,7 @@ pub extern "C" fn service_main() -> ! {
     // ── Safe user copy (RFC 039) ──────────────────────────────────────────────
     test_user_copy_null();
     test_user_copy_kernel_addr();
+    test_user_copy_wrong_buffers();
 
     // ── Cap-broker policy (RFC 040) ───────────────────────────────────────────
     // Additional yields so the system is fully settled before IPC.

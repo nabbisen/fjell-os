@@ -549,10 +549,9 @@ pub fn sys_lease_inspect(cap_handle: u32, lease_id: LeaseId) -> Result<LeaseEpoc
 
 // ── M4 audit syscalls ─────────────────────────────────────────────────────────
 
-/// Drain up to `buf.len()` bytes of serialized audit records into `buf`.
-/// Returns the number of bytes written.
+/// Drain kernel audit records into `buf`: at most 64, and at most `buf.len() / 32`.
+/// A buffer that the kernel may not write is refused, with the reason, before it takes one (E-213).
 #[inline]
-/// Drain kernel audit records into `buf`.
 ///
 /// `cap` is the `CapKind::AuditDrain` capability handle (slot 1 for auditd).
 ///

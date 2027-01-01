@@ -842,7 +842,7 @@ pub fn sys_lease_inspect(
 ///   `a2` = n_dropped_since_last_drain (per RFC 053; resets on each drain)
 pub fn sys_audit_drain(tf: &mut TrapFrame) {
     use crate::audit::ring::AUDIT;
-    use crate::mm::user_copy::copy_to_user_bytes;
+    use crate::mm::user_copy::{copy_to_user_bytes, look_to_user};
     use fjell_audit_format::{AUDIT_RECORD_BIN_SIZE, AuditRecordBin};
     use fjell_cap::{CapKind, CapRights};
 
@@ -879,7 +879,7 @@ pub fn sys_audit_drain(tf: &mut TrapFrame) {
     // Discovered by the real QEMU negative tests (architect review v0.18
     // follow-up): the drain loop's per-record copy failure only broke the
     // loop, so a null or kernel-space buffer returned Ok with 0 records —
-    // observably violating the UserPtr contract (null → InvalidAddress)
+    // observably violating the UserPtr contract (null → InvalidArg)
     // whenever the ring was empty. Validate before any short-circuit.
     if let Err(e) = crate::mm::user_copy::UserPtr::new(buf_va, buf_len) {
         tf.gpr[REG_A0] = SysError::from(e) as isize as usize;
@@ -903,13 +903,29 @@ pub fn sys_audit_drain(tf: &mut TrapFrame) {
         }
     };
 
+    let max_records = (buf_len / AUDIT_RECORD_BIN_SIZE).min(64);
+
+    // ── 3b. RFC-0.57-012 D9 (E-213): look at what may be written, **before a record is read** ──────────────
+    //
+    // The bare numbers above are not enough: a page that is not there, a page of the program's own code, and the registers of the serial port
+    // (in every program's table, without the right for user mode, and below the address of the kernel) all pass them. Each used to end the loop
+    // below at the first record, and the call answered *Ok, 0 records* -- the same as *nothing waits*, whatever was in the ring -- so a reader
+    // with a wrong buffer was woken again at once, for ever, and nobody could tell. The look is the **same** one the copy makes
+    // (`mm/user_copy.rs`: `writable_frame`), over the part of the buffer that this call may write: at most 64 records, 2 KiB.
+    // The answer is the reason (`InvalidAddress`, `PermissionDenied`), **whether or not a record is waiting**, and a call that is refused has
+    // taken nothing out of the ring.
+    // SAFETY: category=page-table-mutation `root_pfn` is the caller's own root table, read above from the task table; the look only reads it.
+    if let Err(e) = unsafe { look_to_user(root_pfn, buf_va, max_records * AUDIT_RECORD_BIN_SIZE) } {
+        tf.gpr[REG_A0] = SysError::from(e) as isize as usize;
+        return;
+    }
+
     // ── 4. RFC 053: peek-copy-advance ─────────────────────────────────────────
     //
     // Records are peeked (non-consuming) and copied to user space.
     // Only AFTER each successful copy is the cursor advanced.
     // If copy fails at record i, records 0..i have already been copied and
     // committed; records i..n remain in the ring for the next drain call.
-    let max_records = (buf_len / AUDIT_RECORD_BIN_SIZE).min(64);
     let mut n_copied = 0usize;
 
     'drain: for i in 0..max_records {
@@ -940,7 +956,12 @@ pub fn sys_audit_drain(tf: &mut TrapFrame) {
         // SAFETY: category=page-table-mutation all user-supplied pointers are checked against the task address space before dereferencing.
         match unsafe { copy_to_user_bytes(root_pfn, dst, bytes) } {
             Ok(_) => n_copied += 1,
-            Err(_) => break 'drain,
+            // The look above has seen every page of this range, so this is not a wrong address: it is the kernel's own inconsistency. It is
+            // said, and **nothing is advanced**: a record leaves the ring only when its reader has it (AUD-020), and this reader was told no.
+            Err(_) => {
+                tf.gpr[REG_A0] = SysError::InternalError as isize as usize;
+                return;
+            }
         }
     }
 

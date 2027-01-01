@@ -89,7 +89,7 @@ A capability is checked in a fixed order: the slot, its generation, whether it s
 | -30 | `NoMemory` | There is no free memory frame |
 | -31 | `AlreadyMapped` | The address is mapped already |
 | -32 | `NotMapped` | Not used: the kernel never returns it |
-| -33 | `InvalidAddress` | Not used today: the kernel never returns it. Meant for an address that the task may not use, where `audit_drain` says *Ok, no records* (E-213) |
+| -33 | `InvalidAddress` | A page of the buffer is not in the task's table. `audit_drain` says it before it takes a record, whether one waits or not (E-213). A page that is there and that the task may not write is `PermissionDenied` |
 | -34 | `NotSupported` | Not used: the kernel never returns it |
 | -35 | `TaskTableFull` | There is no room for another task |
 | -40 | `LeaseRevoked` | The lease of the capability was revoked |

@@ -1424,6 +1424,17 @@ pub mod negative_markers {
     pub const USER_COPY_NULL: &str = "NEG:USER_COPY:NULL_REJECTED:PASS";
     /// `copy_to_user` rejects a kernel-space destination address.
     pub const USER_COPY_KERNEL_ADDR: &str = "NEG:USER_COPY:KERNEL_ADDR_REJECTED:PASS";
+    /// RFC-0.57-012 D9 (E-213): `audit_drain` into a page that is not there is refused `InvalidAddress`, **once while a record waits and once
+    /// while none does**, and the records are still in the ring afterwards.
+    pub const USER_COPY_UNMAPPED_PAGE: &str = "NEG:USER_COPY:UNMAPPED_PAGE_REJECTED:PASS";
+    /// ... into a page of the program's own code (mapped, and not writable) is refused `PermissionDenied`, in the same two states.
+    pub const USER_COPY_NON_WRITABLE: &str = "NEG:USER_COPY:NON_WRITABLE_REJECTED:PASS";
+    /// ... into the registers of the serial port (in every program's table, kept from it by the missing right for user mode alone) is refused
+    /// `PermissionDenied`, in the same two states.
+    pub const USER_COPY_DEVICE_REGISTERS: &str = "NEG:USER_COPY:DEVICE_REGISTERS_REJECTED:PASS";
+    /// ... into a buffer that begins in a good page and ends in one that is not there is refused `InvalidAddress`, in the same two states, and
+    /// **no record is taken**: the first record would have fitted.
+    pub const USER_COPY_PARTIAL_RANGE: &str = "NEG:USER_COPY:PARTIAL_RANGE_REJECTED:PASS";
 
     // ── service separation (RFC 038) ──────────────────────────────────────────
     /// Service-manager detects a service that failed to send READY in time.

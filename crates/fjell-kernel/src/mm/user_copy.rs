@@ -26,6 +26,58 @@
 pub use super::user_ptr::{UserCopyError, UserPtr};
 use super::{address::VirtAddr, page_table, vspace::VmPerms};
 
+/// The one look at **a page that a program is to be written into** (RFC-0.57-012 D9): mapped, writable, and the program's own (`PTE_U`).
+/// [`copy_to_user_bytes`] makes it before it writes, and [`look_to_user`] makes it without writing, **so the two cannot
+/// differ**: a second caller of either has nothing to remember.
+///
+/// # Safety
+/// `root_pa` is the live root table of the task; `translate` only reads it.
+// SAFETY: category=page-table-mutation the caller guarantees the root; `translate` only reads the tables below it.
+unsafe fn writable_frame(
+    root_pa: usize,
+    page_va: usize,
+) -> Result<super::address::PhysFrame, UserCopyError> {
+    // SAFETY: category=page-table-mutation `root_pa` is the root table that the caller guarantees; `translate` only reads it.
+    let (frame, perms) = unsafe {
+        page_table::translate(root_pa, VirtAddr(page_va)).map_err(|_| UserCopyError::NotMapped)?
+    };
+    if !perms.contains(VmPerms::W) || !perms.contains(VmPerms::U) {
+        return Err(UserCopyError::PermissionDenied);
+    }
+    Ok(frame)
+}
+
+/// **Look, and write nothing**: is every page of `dst_va .. dst_va + len` one that [`copy_to_user_bytes`] would write into? A page that is
+/// not there is `NotMapped` (answered `InvalidAddress`); one that the program may not write is `PermissionDenied`, which is also what the
+/// registers of the serial port are -- in every program's table, and kept from it by the missing right for user mode alone. The bare
+/// numbers (null, the kernel, wrap-around) are refused first, by [`UserPtr`].
+///
+/// This is for a call that takes something **out of** the kernel as it copies (`audit_drain` takes a record out of the ring): it looks before
+/// it takes, so that a call that is refused has taken nothing (RFC-0.57-012 D9, E-213).
+///
+/// # Safety
+/// See module-level safety note.
+// SAFETY: category=page-table-mutation the caller guarantees that `root_pfn` is the live root table of the task; the address is checked below.
+pub unsafe fn look_to_user(
+    root_pfn: usize,
+    dst_va: usize,
+    len: usize,
+) -> Result<(), UserCopyError> {
+    let dst = UserPtr::new(dst_va, len)?;
+    if dst.is_empty() {
+        return Ok(());
+    }
+    let root_pa = root_pfn << 12;
+    let mut done = 0usize;
+    while done < len {
+        let va = dst.addr() + done;
+        // SAFETY: category=page-table-mutation `root_pa` is the root table that the caller guarantees.
+        unsafe { writable_frame(root_pa, va & !0xFFF)? };
+        done += (0x1000 - (va & 0xFFF)).min(len - done);
+    }
+    Ok(())
+}
+
 /// Copy `src` bytes into the user address space described by `root_pfn`
 /// (RFC 039 §2.1 — `copy_to_user`).
 ///
@@ -60,15 +112,8 @@ pub unsafe fn copy_to_user_bytes(
         let offset = va & 0xFFF;
         let remain = (0x1000 - offset).min(src.len() - done);
 
-        // SAFETY: category=page-table-mutation `root_pa` is the root table that the caller guarantees; `translate` only reads it.
-        let (frame, perms) = unsafe {
-            page_table::translate(root_pa, VirtAddr(page_va))
-                .map_err(|_| UserCopyError::NotMapped)?
-        };
-
-        if !perms.contains(VmPerms::W) || !perms.contains(VmPerms::U) {
-            return Err(UserCopyError::PermissionDenied);
-        }
+        // SAFETY: category=page-table-mutation `root_pa` is the root table that the caller guarantees; `writable_frame` only reads it.
+        let frame = unsafe { writable_frame(root_pa, page_va)? };
 
         let pa = frame.pa() + offset;
         // SAFETY: category=raw-pointer-deref `UserPtr` has checked the range, the page is mapped with the rights checked above, and `remain` stays inside it.

@@ -1,10 +1,20 @@
 # RFC 039 (v0.2): UserPtr arithmetic validation.
 # NEG_TEST service calls sys_audit_drain_raw with invalid pointers.
+#
+# RFC-0.57-012 D9 (E-213): the look at each page. `audit_drain` into four wrong buffers -- a page that is not there (`InvalidAddress`), a page of
+# the program's own code (`PermissionDenied`), the registers of the serial port (`PermissionDenied`), and a buffer that begins in a good page and
+# ends in one that is not there (`InvalidAddress`) -- is refused with its own error, once while records wait and once while none does, and the
+# next drain into a good buffer still holds the newest record. Each marker is printed only if all three hold. Before, each of the four answered
+# *Ok, 0 records* (the fourth, *Ok, 1 record*).
 
 name             = "user-copy"
 timeout_secs     = 60
 expected_markers = [
   "NEG:USER_COPY:NULL_REJECTED:PASS",
   "NEG:USER_COPY:KERNEL_ADDR_REJECTED:PASS",
+  "NEG:USER_COPY:UNMAPPED_PAGE_REJECTED:PASS",
+  "NEG:USER_COPY:NON_WRITABLE_REJECTED:PASS",
+  "NEG:USER_COPY:DEVICE_REGISTERS_REJECTED:PASS",
+  "NEG:USER_COPY:PARTIAL_RANGE_REJECTED:PASS",
 ]
 extra_args       = []

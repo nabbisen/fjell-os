@@ -49,7 +49,7 @@ There is no upper-half kernel mapping. The kernel is identity-mapped, and a task
 
 Two parts of this are checked only in a debug build, because they are a `debug_assert!`: that no kernel page can be reached from user mode, and that
 user code is not writable. **No test tries either from a program.** The device pages in the table above are kept from a program by the missing right for user mode alone. The kernel looks at that right as well before it writes to an address that a
-program gave it (`copy_to_user_bytes`), and no test tries that either (rule [MM-VM-010](../design-rules/kernel.md#virtual-memory)).
+program gave it (`copy_to_user_bytes`), and the `user-copy` tier tries it with the registers of the serial port (rule [MM-VM-010](../design-rules/kernel.md#virtual-memory)). `audit_drain` makes the same look (`look_to_user`) **before it takes a record**, so a wrong buffer is refused with its reason and nothing leaves the ring.
 
 ## The rules
 

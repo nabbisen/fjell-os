@@ -244,7 +244,7 @@ its own authentication, secrecy and protection against replay, and an entry of i
 
 **Adversary:** C-NODE-EXEC  
 **Defence:** Each task has a page table of its own. The kernel's pages are in it without the right for user mode, and none of them is both writable and executable (RFC 009). The kernel copies from or to an address that a program gives only after it has checked each page in the table of that program (RFC 039).  
-**Today:** Built, and hardly tested. **No test tries to read, to write or to run a page of the kernel from a program.** The two rules about it are checked in a debug build only (MM-VM-001, MM-VM-003). Of the wrong addresses, the tests give the kernel a null one and one of its own. **None gives it a page that is not there, that is read-only, or that belongs to a device** (MM-VM-010).  
+**Today:** Built, and hardly tested. **No test tries to read, to write or to run a page of the kernel from a program.** The two rules about it are checked in a debug build only (MM-VM-001, MM-VM-003). Of the wrong addresses, the tests give the kernel a null one, one of its own, a page that is not there, a page of the program's own code, the registers of the serial port, and a buffer that ends in a page that is not there (MM-VM-010).  
 **Residual:** One wrong flag in the mapping of the kernel would open all of it to every program. A device is not held back by these tables at all (T5).
 
 ## Threats of functions that do not exist yet
