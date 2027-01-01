@@ -57,9 +57,9 @@ number of the kind that was refused (24 for `ipc.denied`), `arg1` how many times
 A program that asks a thousand times after its lease is gone leaves ten records, the last of them saying 512: the trail does not say 1000, because the next record would be the 1024th.
 What is kept is for each place in the task table, and it is cleared when the place is freed.
 
-**A `cap.copy`, `cap.mint` or `cap.delete` says whether it was done.** `result` is 0 when it was, and the error when it was not (the slot was taken, the right was missing, the source had less
-than was asked for). `arg0` is the handle of the source with its generation, and `arg1` the destination slot. A binding is `lease.bound`: the lease in `arg0` and the slot in `arg1`. A refused install, binding and revocation (`cap.install_rejected`,
-`lease.bind_rejected`, `lease.revoke_rejected`) are counted in the same way. The numbers: `refused.again` is `25` and `lease.bound` is `0x0603`.
+**A `cap.copy`, `cap.mint` or `cap.drop` says whether it was done.** `result` is 0 when it was, and the error when it was not (the slot was taken, the right was missing, the source had less
+than was asked for). `arg0` is the handle of the source with its generation, and `arg1` the destination slot (for `cap.drop`, the handle that was dropped and `0`). A binding is `lease.bound`: the lease in `arg0` and the slot in `arg1`. A refused install, binding and revocation (`cap.install_rejected`,
+`lease.bind_rejected`, `lease.revoke_rejected`) are counted in the same way. The numbers: `refused.again` is `25` and `lease.bound` is `0x0603`; `12` was `cap.delete` (removed with the call, RFC-0.57-012 D13) and is not used again, as `13` is not.
 
 ## 3. Nothing is lost in silence
 

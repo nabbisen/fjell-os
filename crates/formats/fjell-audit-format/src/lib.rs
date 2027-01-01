@@ -62,7 +62,7 @@ audit_kinds! {
         // M3 capability / IPC events
         CapCopy = 10,
         CapMint = 11,
-        CapDelete = 12,
+        // 12 was `CapDelete` (RFC-0.57-012 D13): the call is removed, and the number is not used again.
         // 13 was `CapRevoke` (E-214, RFC-0.57-012 D10): the call is removed, and the number is not used again.
         // v0.2 capability events (RFC 031–036)
         /// RFC 032 (v0.2.0): explicit slot drop via `sys_cap_drop`.
@@ -159,7 +159,6 @@ impl AuditKind {
             Self::UnknownSyscall => "unknown_syscall",
             Self::CapCopy => "cap.copy",
             Self::CapMint => "cap.mint",
-            Self::CapDelete => "cap.delete",
             Self::CapDrop => "cap.drop",
             Self::LeaseRevoked => "lease.revoked",
             Self::IpcSend => "ipc.send",
@@ -497,7 +496,6 @@ mod e216_one_number_per_kind_tests {
         (AuditKind::UnknownSyscall, 8),
         (AuditKind::CapCopy, 10),
         (AuditKind::CapMint, 11),
-        (AuditKind::CapDelete, 12),
         (AuditKind::CapDrop, 15),
         (AuditKind::LeaseRevoked, 16),
         (AuditKind::IpcSend, 20),
@@ -552,7 +550,9 @@ mod e216_one_number_per_kind_tests {
     /// A number that is no kind is `Internal`: shown as unknown, never as another kind.
     #[test]
     fn a_number_that_is_no_kind_is_internal() {
-        for n in [9u16, 13, 14, 17, 40, 41, 0x0605, 0x0607, 254, 256, 0xFFFF] {
+        for n in [
+            9u16, 12, 13, 14, 17, 40, 41, 0x0605, 0x0607, 254, 256, 0xFFFF,
+        ] {
             assert!(
                 AuditKind::ALL.iter().all(|&k| k as u16 != n),
                 "{n} is a kind: this list of free numbers is stale"

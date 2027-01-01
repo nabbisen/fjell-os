@@ -28,7 +28,7 @@ does and what it needs, and [IPC Register Layout](../abi/ipc-register-layout.md)
 |---|---|
 | Scheduler / lifecycle | `yield`, `exit` |
 | IPC | `ipc_call`, `ipc_recv`, `ipc_reply`, `ipc_send`, `ipc_try_recv` |
-| Capability | `cap_copy`, `cap_mint`, `cap_delete`, `cap_drop`, `cap_inspect`, `cap_bind_lease`, `cap_install` |
+| Capability | `cap_copy`, `cap_mint`, `cap_drop`, `cap_inspect`, `cap_bind_lease`, `cap_install` |
 | Lease | `lease_create`, `lease_revoke`, `lease_inspect` |
 | Task | `task_spawn`, `task_start`, `task_status`, `task_kill` |
 | Hardware | `mmio_map`, `mmio_unmap`, `dma_alloc`, `dma_revoke`, `irq_bind`, `irq_ack`, `irq_wait` |
@@ -37,7 +37,7 @@ does and what it needs, and [IPC Register Layout](../abi/ipc-register-layout.md)
 | Debug (no capability; in every build, and the console path of every service) | `debug_write` |
 
 **A call that reaches a resource needs a capability.** A reply needs none, because the call it answers is its authority. These also need none:
-`yield`, `exit`, `cap_delete` and `cap_drop`, which reach nothing beyond the caller, and `platform_info_get` and `debug_write`, which do (row 54 of
+`yield`, `exit` and `cap_drop`, which reach nothing beyond the caller, and `platform_info_get` and `debug_write`, which do (row 54 of
 [Known Limitations](../releasing/v1-limitations.md)).
 
 **Every call that is declared is answered, or it is retired** (RFC-0.49-002). The `syscall-surface` check fails on one that is neither. The numbers of

@@ -38,7 +38,7 @@
 //!
 //! ## What is outside the funnel, and why (each is a reasoned exemption, not an omission)
 //!
-//! * **Releasing a capability** (`cap_drop`, `cap_delete`): releasing authority you hold can only *reduce* it,
+//! * **Releasing a capability** (`cap_drop`): releasing authority you hold can only *reduce* it,
 //!   so a task must always be able to release a dead slot -- steps 1-3 only. `CapRights::DROP` is therefore
 //!   **reserved**: the bit is retained for the ABI, nothing may require it, and it confers nothing.
 //! * **`sys_ipc_reply`**: its authority is a pending reply edge (the call being served), not a capability.
@@ -178,8 +178,8 @@ pub fn require_held<'cs>(
         .ok_or(CapError::MissingRight)
 }
 
-/// Explicit capability slot drop (RFC 032 §2.4) -- **and the one implementation of releasing a capability**:
-/// `sys_cap_delete` calls this too (RFC-0.47-001 D5).
+/// Explicit capability slot drop (RFC 032 §2.4) -- **the one way to give a capability up** (RFC-0.57-012 D13: `cap_delete` is gone, and what it
+/// did better is done here).
 ///
 /// Releases the capability in `handle`'s slot so the slot can be reused.
 ///
@@ -189,15 +189,12 @@ pub fn require_held<'cs>(
 /// *reduce* authority, so a task must always be able to release a dead slot, **including one whose lease was
 /// revoked**. `CapRights::DROP` is reserved and is not required.
 ///
-/// # Where `cap_drop` and `cap_delete` differ (the two true differences)
-/// - the error for an **empty slot**: `cap_drop` answers `Dropped` (`InvalidCap`), `cap_delete` answers
-///   `SlotEmpty`;
-/// - **audit**: `cap_delete` records `CapDelete` on every attempt including failures, `cap_drop` records
-///   `CapDrop` on success only.
+/// # An empty slot, and the record of a refusal
+/// - an **empty slot** is answered `EmptySlot` (`SlotEmpty`), as every other call answers one. (It used to be `Dropped`, a kind of error this
+///   function alone produced, and `InvalidCap`: the same answer as for a handle that names nothing.)
+/// - the kernel ends the call in `conclude_cap`, as `cap_copy` and `cap_mint` do: a refusal leaves a `cap.drop` record **with its error**.
 ///
-/// They do **not** differ in authority or in what happens to a revoked-lease capability: both succeed. An
-/// earlier doc comment here said otherwise -- *"unlike `cap_delete`, succeeds even when the lease is
-/// revoked"* -- which described a difference that did not exist.
+/// A revoked-lease capability is released too: the check of the lease is not made.
 ///
 /// # Errors
 ///
@@ -205,7 +202,7 @@ pub fn require_held<'cs>(
 /// |----------------------|------------------------------------------------|
 /// | `InvalidHandle`      | handle is null or index out of range          |
 /// | `GenerationMismatch` | handle.generation != slot.generation          |
-/// | `Dropped`            | slot is already Empty or Dropped              |
+/// | `EmptySlot`          | slot is Empty (already dropped, or never used) |
 pub fn cap_drop(cspace: &mut CSpace, handle: CapHandle) -> Result<(), CapError> {
     // Step 1: null check
     if handle.is_null() {
@@ -215,12 +212,12 @@ pub fn cap_drop(cspace: &mut CSpace, handle: CapHandle) -> Result<(), CapError> 
     // Step 2: bounds check and generation check
     let slot = cspace.slot_by_handle_mut(handle)?;
 
-    // Step 3: slot must be Active — Empty or Dropped → return Dropped error.
+    // Step 3: slot must be Active — an empty (or dropped) slot is `EmptySlot`.
     //
     // Note: no lease check.  A revoked-lease cap (lease epoch mismatch) is
     // still Active at the slot level; it may always be dropped.
     if slot.state != CapSlotState::Active {
-        return Err(CapError::Dropped);
+        return Err(CapError::EmptySlot);
     }
 
     // Transition: Active → Empty, generation++.
@@ -284,7 +281,7 @@ mod tests {
     #[test]
     fn require_cap_stale_generation_rejected() {
         let (mut cs, h) = setup_endpoint(CapRights::SEND);
-        cs.delete(h).unwrap(); // bumps generation
+        cap_drop(&mut cs, h).unwrap(); // bumps generation
         let err =
             require_cap(&cs, h, CapKind::Endpoint, CapRights::SEND, None, &NoLease).unwrap_err();
         assert_eq!(err, CapError::GenerationMismatch);
@@ -502,6 +499,17 @@ mod tests {
         cap_drop(&mut cs, h).unwrap(); // succeeds despite AlwaysRevoked
     }
 
+    /// An empty slot is `EmptySlot` -> `SlotEmpty`, as every other call answers one (RFC-0.57-012 D13). It used to be `Dropped` -> `InvalidCap`, which is
+    /// what a handle that names nothing is answered too.
+    #[test]
+    fn cap_drop_of_a_slot_that_holds_nothing_is_empty_slot() {
+        let mut cs = CSpace::new();
+        // Slot 3, generation 0: a slot that was never used. The handle is not stale, and it is not null.
+        let err = cap_drop(&mut cs, CapHandle::new(3, 0)).unwrap_err();
+        assert_eq!(err, CapError::EmptySlot);
+        assert_eq!(err.to_sys_error(), fjell_abi::error::SysError::SlotEmpty);
+    }
+
     #[test]
     fn cap_drop_empty_slot_returns_dropped_error() {
         let (mut cs, h) = setup_endpoint(CapRights::SEND);
@@ -698,7 +706,7 @@ mod tests {
                 require_cap_any_kind(&cs, handle, CapRights::SEND, None, &NoLease).map(|_| ())
             );
         }
-        cs.delete(h).unwrap(); // generation bumps: h is now stale
+        cap_drop(&mut cs, h).unwrap(); // generation bumps: h is now stale
         let a = require_cap(&cs, h, CapKind::Endpoint, CapRights::SEND, None, &NoLease).map(|_| ());
         let b = require_cap_any_kind(&cs, h, CapRights::SEND, None, &NoLease).map(|_| ());
         assert_eq!(a, b);

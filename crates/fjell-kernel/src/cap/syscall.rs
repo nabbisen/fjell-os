@@ -28,7 +28,7 @@ fn err(tf: &mut TrapFrame, e: SysError) {
 
 // ── Capability syscalls ───────────────────────────────────────────────────────
 
-/// **One place answers the program and writes the record** (RFC-0.57-012 D5, E-206). The work of `cap_copy`, `cap_mint` and `cap_delete`
+/// **One place answers the program and writes the record** (RFC-0.57-012 D5, E-206). The work of `cap_copy`, `cap_mint` and `cap_drop`
 /// ends in a result; this turns it into the answer in the registers and into the record, so that the two cannot differ. A call that
 /// failed leaves its record **with its error**, also when it failed for want of a right (it used to return before it wrote one, and
 /// wrote a result of `0` when it did write). A refusal goes through [`AuditRing::refused`], so one that repeats is counted.
@@ -78,26 +78,6 @@ pub fn sys_cap_mint(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
         cs.mint(src, dst, rights, badge).map(Some)
     })();
     conclude_cap(tf, AuditKind::CapMint, src.0 as usize, dst, result);
-}
-
-/// `sys_cap_delete(a0=cap_handle) -> a0=status` -- releases the capability, **by the same implementation as
-/// `sys_cap_drop`** (`fjell_cap::enforcement::cap_drop`; RFC-0.47-001 D5).
-///
-/// No authority is checked, and a revoked lease does not stop it: releasing what you hold can only reduce
-/// authority. It differs from `cap_drop` in exactly two ways, both true: an **empty slot** answers
-/// `SlotEmpty` (`cap_drop`: `InvalidCap`), and it **audits every attempt** including failures, with the error
-/// (`cap_drop` audits successes).
-pub fn sys_cap_delete(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
-    let h = CapHandle(tf.gpr[10] as u32);
-    let result = (|| {
-        let cs = ct.cspace_mut(tidx).ok_or(SysError::InternalError)?;
-        match fjell_cap::enforcement::cap_drop(cs, h) {
-            Ok(()) => Ok(None),
-            Err(fjell_cap::rights::CapError::Dropped) => Err(SysError::SlotEmpty),
-            Err(e) => Err(e.into()),
-        }
-    })();
-    conclude_cap(tf, AuditKind::CapDelete, h.0 as usize, 0, result);
 }
 
 pub fn sys_cap_inspect(tf: &mut TrapFrame, tidx: usize, ct: &CapTable) {
@@ -431,26 +411,19 @@ fn require_endpoint(
 /// `sys_cap_drop(a0=cap_handle) -> a0=status`
 ///
 /// RFC 032 (v0.2.0): Explicitly drop a capability slot so it can be reused. No authority is checked and a
-/// revoked lease does not stop it -- **and the same is true of `cap_delete`**: the two share one implementation
-/// (`fjell_cap::enforcement::cap_drop`) and differ only in the error for an empty slot and in auditing
-/// failures (RFC-0.47-001 D5). An earlier comment here said `cap_delete` could not release a revoked-lease
-/// capability; it could.
+/// revoked lease does not stop it. **The one way to give a capability up** (RFC-0.57-012 D13: `cap_delete` is gone).
+///
+/// An empty slot is `SlotEmpty`, and the call ends in [`conclude_cap`], as `cap_copy` and `cap_mint` do: a refusal leaves a
+/// `cap.drop` record with its error (`arg0` = the handle, `arg1` = 0, `result` = the error).
 pub fn sys_cap_drop(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
     let h = CapHandle(tf.gpr[10] as u32);
-    let cs = match ct.cspace_mut(tidx) {
-        Some(c) => c,
-        None => {
-            err(tf, SysError::InternalError);
-            return;
-        }
-    };
-    match fjell_cap::enforcement::cap_drop(cs, h) {
-        Ok(()) => {
-            ok(tf);
-            AUDIT.lock_free_append(AuditKind::CapDrop, h.0 as usize, 0, 0);
-        }
-        Err(e) => err(tf, e.into()),
-    }
+    let result = (|| {
+        let cs = ct.cspace_mut(tidx).ok_or(SysError::InternalError)?;
+        fjell_cap::enforcement::cap_drop(cs, h)
+            .map(|()| None)
+            .map_err(SysError::from)
+    })();
+    conclude_cap(tf, AuditKind::CapDrop, h.0 as usize, 0, result);
 }
 
 /// Refuse a `sys_cap_bind_lease` with `e` and put the refusal in the audit trail

@@ -21,8 +21,7 @@ pub fn arb_op() -> impl Strategy<Value = Op> {
         30 => (arb_rights(), prop::option::weighted(0.7, 0usize..8)).prop_map(|(rights, lease)| Op::Install { rights, lease }),
         15 => (0usize..64, arb_rights()).prop_map(|(src, rights)| Op::Mint { src, rights }),
         8 => (0usize..64).prop_map(|src| Op::Copy { src }),
-        10 => (0usize..64).prop_map(|which| Op::Drop { which }),
-        5 => (0usize..64).prop_map(|which| Op::Delete { which }),
+        15 => (0usize..64).prop_map(|which| Op::Drop { which }),
         5 => (0usize..8).prop_map(|which| Op::RevokeLease { which }),
         3 => (0..TASKS).prop_map(|owner| Op::TaskEnds { owner }),
     ]

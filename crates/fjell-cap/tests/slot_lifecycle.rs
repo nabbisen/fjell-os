@@ -136,7 +136,7 @@ fn within_an_incarnation_a_released_slots_old_handle_is_still_stale() {
     let mut table = TaskTable::new();
     let mut cs = CSpace::new();
     let _id = spawn(&mut table, &mut cs);
-    cs.delete(raw(5)).expect("release the capability");
+    fjell_cap::cap_drop(&mut cs, raw(5)).expect("release the capability");
     grant_one(&mut cs, 5);
     assert!(
         !can_send(&cs, raw(5)),

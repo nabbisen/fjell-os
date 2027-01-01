@@ -775,8 +775,8 @@ pub fn sys_mmio_map(mmio_cap: CapHandle, offset: usize, size: usize) -> Result<u
 /// RFC 032 (v0.2.0): Explicitly drop a capability slot so it can be reused.
 ///
 /// Succeeds even when the capability's lease has been revoked — a task must always be
-/// able to release a dead slot. So does `sys_cap_delete`: the two share one kernel
-/// implementation (RFC-0.47-001 D5); see [`sys_cap_delete`] for the two differences.
+/// able to release a dead slot. **The one way to give a capability up** (RFC-0.57-012 D13: `sys_cap_delete` is gone, and the number `12`
+/// answers `UnknownSyscall`). An empty slot is `SlotEmpty`, and a refusal is recorded with its error.
 ///
 /// # ABI
 /// ```text
@@ -786,25 +786,6 @@ pub fn sys_mmio_map(mmio_cap: CapHandle, offset: usize, size: usize) -> Result<u
 /// ```
 pub fn sys_cap_drop(cap: CapHandle) -> Result<(), SysError> {
     let r0 = ecall1(SyscallNumber::CapDrop as usize, cap.0 as usize);
-    to_result(r0).map(|_| ())
-}
-
-/// `sys_cap_delete(cap_handle) -> Ok(()) | Err`
-///
-/// Releases the capability in `cap`'s slot, **by the same kernel implementation as `sys_cap_drop`**
-/// (RFC-0.47-001 D5): no authority is checked and a revoked lease does not stop it, because releasing what you
-/// hold can only reduce authority. It differs in exactly two ways: an **empty slot** answers `SlotEmpty`
-/// (`sys_cap_drop`: `InvalidCap`), and the kernel **audits every attempt**, failures included (`sys_cap_drop`
-/// audits successes). Until 0.47 this had no wrapper, so no service could reach the syscall.
-///
-/// # ABI
-/// ```text
-/// a7 = SyscallNumber::CapDelete (12)
-/// a0 = cap_handle (u32)
-/// → a0 = SysError (0 = Ok)
-/// ```
-pub fn sys_cap_delete(cap: CapHandle) -> Result<(), SysError> {
-    let r0 = ecall1(SyscallNumber::CapDelete as usize, cap.0 as usize);
     to_result(r0).map(|_| ())
 }
 

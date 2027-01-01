@@ -55,7 +55,7 @@ lease that the broker owns. The kernel records every installation and every refu
 
 | Act | Effect |
 |---|---|
-| `cap_drop`, `cap_delete` | The holder gives the capability up |
+| `cap_drop` | The holder gives the capability up. It is the one way to do so: `cap_delete` was removed at 0.57 (RFC-0.57-012 D13) |
 | `lease_revoke` | Every capability bound to the lease stops working, in every task. Only the owner of the lease can do it. One right, `LEASE_REVOKE_ANY`, goes round that, and only a test service holds it |
 | A task ends | The kernel revokes its boot lease. **If the owner ends first, the lease stays**, so `init` can exit without taking authority from the services it started |
 

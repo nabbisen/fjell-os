@@ -22,7 +22,6 @@ pub fn handle_syscall(tf: &mut TrapFrame) {
         // M3 capability syscalls
         Some(SyscallNumber::CapCopy) |
         Some(SyscallNumber::CapMint) |
-        Some(SyscallNumber::CapDelete) |
         Some(SyscallNumber::CapInspect) |
         Some(SyscallNumber::CapDrop)    |
         Some(SyscallNumber::CapBindLease) |
@@ -419,7 +418,6 @@ fn dispatch_m3(tf: &mut TrapFrame, nr: usize) {
     match SyscallNumber::from_usize(nr) {
         Some(SyscallNumber::CapCopy) => sys_cap_copy(tf, tidx, ct),
         Some(SyscallNumber::CapMint) => sys_cap_mint(tf, tidx, ct),
-        Some(SyscallNumber::CapDelete) => sys_cap_delete(tf, tidx, ct),
         Some(SyscallNumber::CapInspect) => sys_cap_inspect(tf, tidx, ct),
         Some(SyscallNumber::CapDrop) => sys_cap_drop(tf, tidx, ct),
         Some(SyscallNumber::CapBindLease) => sys_cap_bind_lease(tf, tidx, ct),

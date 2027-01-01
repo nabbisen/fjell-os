@@ -44,7 +44,7 @@ pub fn p1_no_generation_alias(w: &World) -> PropResult {
                     it.handle
                 ));
             }
-            Err(CapError::GenerationMismatch | CapError::EmptySlot | CapError::Dropped) => {}
+            Err(CapError::GenerationMismatch | CapError::EmptySlot) => {}
             Err(e) => {
                 return fail(format!(
                     "P1: the handle #{n} was refused, but with {e:?}, which is not about the handle being old"
@@ -87,9 +87,6 @@ pub fn p2_taken_back_is_refused(w: &mut World, which: usize) -> PropResult {
     }
     if cap_drop(&mut w.cs, h).is_ok() {
         return fail("P2: the same handle was dropped twice");
-    }
-    if w.cs.delete(h).is_ok() {
-        return fail("P2: the handle that was dropped was deleted");
     }
     for (n, (it, b)) in w.issued.iter().zip(before).enumerate() {
         if n != i && w.answer(it.handle, NOTHING) != b {

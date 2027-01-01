@@ -190,7 +190,7 @@ impl CSpace {
         Ok(&mut self.slots[idx])
     }
 
-    // ── Legacy resolve helpers (used by copy / mint / delete / revoke) ────
+    // ── Legacy resolve helpers (used by copy / mint) ────
 
     fn resolve(&self, h: CapHandle) -> Result<(usize, &CapSlot), SysError> {
         let idx = h.slot() as usize;
@@ -199,17 +199,6 @@ impl CSpace {
             return Err(SysError::InvalidCap);
         }
         Ok((idx, slot))
-    }
-
-    fn resolve_mut(&mut self, h: CapHandle) -> Result<(usize, &mut CapSlot), SysError> {
-        let idx = h.slot() as usize;
-        if idx >= CSPACE_SLOTS {
-            return Err(SysError::InvalidCap);
-        }
-        if self.slots[idx].generation != h.generation() {
-            return Err(SysError::InvalidCap);
-        }
-        Ok((idx, &mut self.slots[idx]))
     }
 
     // ── Public API ────────────────────────────────────────────────────────
@@ -342,19 +331,6 @@ impl CSpace {
         Ok(self.handle_for(dst_slot))
     }
 
-    /// `cap_delete`: remove the capability in slot `h`.
-    ///
-    /// The slot is cleared and the generation bumped.  The kernel object is
-    /// not destroyed (other CSpace references may exist).
-    pub fn delete(&mut self, h: CapHandle) -> Result<(), SysError> {
-        let (idx, _) = self.resolve_mut(h)?;
-        if self.slots[idx].state != CapSlotState::Active {
-            return Err(SysError::SlotEmpty);
-        }
-        self.slots[idx].clear();
-        Ok(())
-    }
-
     /// `cap_inspect`: return basic information about a capability slot.
     pub fn inspect(&self, h: CapHandle) -> Result<(CapKind, CapRights, u64), SysError> {
         let cap = self.get(h)?;
@@ -464,7 +440,7 @@ mod grant_tests {
     /// state the images' raw slot numbers are valid for. The predecessor's handles cannot be used by anyone (it is dead; a handle is
     /// meaningful only in its own CSpace; the kernel's per-index structures are purged by `destroy`), so what the bump protected
     /// between incarnations was nothing a live task could exercise. Within an incarnation the generation still moves on every
-    /// `cap_delete`/`cap_drop`, so a stale handle from *this* task's own earlier use of a slot is still refused.
+    /// `cap_drop`, so a stale handle from *this* task's own earlier use of a slot is still refused.
     #[test]
     fn a_new_incarnations_grants_are_addressable_by_the_raw_slot_numbers_its_image_uses() {
         // the defect, as the kernel stood: reset (bump), then grant -> the raw gen-0 handle does not reach it
@@ -489,7 +465,7 @@ mod grant_tests {
             "the raw slot number reaches the capability the kernel just granted into it"
         );
         // ...and within this incarnation, deleting and re-installing still moves the generation: the old handle is stale again
-        cs.delete(CapHandle::new(5, 0)).unwrap();
+        crate::enforcement::cap_drop(&mut cs, CapHandle::new(5, 0)).unwrap();
         cs.grant(5, cap());
         assert!(cs.slot_by_handle(CapHandle::new(5, 0)).is_err());
     }
@@ -571,15 +547,15 @@ mod e214_no_derivation_tree_tests {
             .unwrap();
         let h7 = cs.mint(h6, 7, CapRights::SEND, 0).unwrap();
         let h8 = cs.copy(h5, 8).unwrap();
-        cs.delete(h5).unwrap();
+        crate::enforcement::cap_drop(&mut cs, h5).unwrap();
         assert!(cs.get(h5).is_err(), "the source is gone");
         assert!(cs.get(h6).is_ok(), "a derived capability is independent");
         assert!(cs.get(h7).is_ok(), "and so is the one derived from that");
         assert!(cs.get(h8).is_ok(), "and a copy");
         // the holder gives up what it derived, by name
-        cs.delete(h6).unwrap();
-        cs.delete(h7).unwrap();
-        cs.delete(h8).unwrap();
+        crate::enforcement::cap_drop(&mut cs, h6).unwrap();
+        crate::enforcement::cap_drop(&mut cs, h7).unwrap();
+        crate::enforcement::cap_drop(&mut cs, h8).unwrap();
         assert!(cs.slots().iter().all(|s| !s.is_occupied()));
     }
 

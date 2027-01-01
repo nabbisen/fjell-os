@@ -49,7 +49,7 @@
 #       - `expect_echoed`: each refusal `neg-test` causes is recorded with what was refused and the error. `ipc.denied`: `arg0` is the slot of the
 #         handle (0xFFFF for a reply, which names none), `arg1` the number of the system call (send 20, receive 21, call 22, reply 23, try-receive 24), `result` the error (-3 the right is
 #         missing, -12 the slot holds nothing). `cap.copy`/`cap.mint` carry the source handle and the destination slot, and the error (-13
-#         taken, -14 asks for more than the source has, -3 no COPY right); `cap.delete` the handle and -12. Before, a call that failed for
+#         taken, -14 asks for more than the source has, -3 no COPY right); `cap.drop` the handle and -12 (D13: `cap_delete` is gone; `cap_drop` takes its place). Before, a call that failed for
 #         want of a right left no record at all, and the ones that did leave one wrote `result` 0.
 #       - `expect_observed`: a task **woken** because its lease was revoked has a record of its own, naming the slot and the call it waited in
 #         (slot 5, receive 21, for `sample-service`'s blocked receive; slot 6, call 22, for its blocked call) and `LeaseRevoked` (-40).
@@ -100,7 +100,7 @@ expect_echoed    = [
   "neg-test: audit: refused copy into a taken slot arg0= => \"kind\":\"cap.copy\",\"arg0\":{},\"arg1\":63,\"result\":-13,",
   "neg-test: audit: refused mint of more rights arg0= => \"kind\":\"cap.mint\",\"arg0\":{},\"arg1\":50,\"result\":-14,",
   "neg-test: audit: refused copy without right arg0= => \"kind\":\"cap.copy\",\"arg0\":{},\"arg1\":63,\"result\":-3,",
-  "neg-test: audit: refused delete of an empty slot arg0= => \"kind\":\"cap.delete\",\"arg0\":{},\"arg1\":0,\"result\":-12,",
+  "neg-test: audit: refused drop of an empty slot arg0= => \"kind\":\"cap.drop\",\"arg0\":{},\"arg1\":0,\"result\":-12,",
   "neg-test: audit: refused late reply arg0= => \"kind\":\"ipc.denied\",\"arg0\":{},\"arg1\":23,\"result\":-4,",
   "neg-test: audit probe nr= => \"kind\":\"unknown_syscall\",\"arg0\":{}, => neg-test: audit settled",
 ]

@@ -494,8 +494,6 @@ pub enum CapError {
     GenerationMismatch,
     /// The slot is empty (no capability installed).
     EmptySlot,
-    /// The capability has been explicitly dropped.
-    Dropped,
     /// The capability has been revoked.
     Revoked,
     // ── enforcement errors ──────────────────────────────────────────────────
@@ -526,7 +524,6 @@ impl CapError {
             CapError::InvalidHandle => SysError::InvalidCap,
             CapError::GenerationMismatch => SysError::GenerationMismatch,
             CapError::EmptySlot => SysError::SlotEmpty,
-            CapError::Dropped => SysError::InvalidCap,
             CapError::Revoked => SysError::InvalidCap,
             CapError::WrongKind => SysError::WrongType,
             CapError::MissingRight => SysError::PermissionDenied,

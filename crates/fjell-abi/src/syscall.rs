@@ -24,19 +24,19 @@ pub enum SyscallNumber {
     CapCopy = 10,
     /// Copy with rights attenuation and/or badge assignment.
     CapMint = 11,
-    /// Delete a capability slot (slot becomes empty; object may survive).
-    CapDelete = 12,
+    // 12 was `CapDelete`, a second way to release a capability: the same work as `CapDrop`, with another error for an empty slot and a record of
+    // every attempt. Two names for one act (RFC-0.57-012 D13). Removed at 0.57. **The number is not used again**: a program built for the old ABI
+    // is told `UnknownSyscall`, and never gets another function. A capability is given up with `CapDrop`.
     // 13 was `CapRevoke`, which said that it took back what a capability had been derived into, and left a part of it usable
     // (E-214, RFC-0.57-012 D10). Removed at 0.57 with the right `REVOKE` and the link from a capability to its source. **The number
     // is not used again**: a program built for the old ABI is told `UnknownSyscall`, and never gets another function. Authority ends
     // when its holder drops it (`CapDrop`), and when its lease is revoked (`LeaseRevoke`).
     /// Inspect a capability slot (debug / introspection).
     CapInspect = 14,
-    /// Explicitly drop a capability slot, freeing it for reuse (RFC 032 / v0.2).
+    /// Explicitly drop a capability slot, freeing it for reuse (RFC 032 / v0.2). **The one way to give a capability up** (RFC-0.57-012 D13).
     ///
-    /// Succeeds even when the capability's lease has been revoked -- and so does
-    /// `CapDelete`: they share one implementation (RFC-0.47-001 D5) and differ only in
-    /// the error for an empty slot and in auditing failures.  Existence check applies.
+    /// Succeeds even when the capability's lease has been revoked. An empty slot is answered `SlotEmpty`, and a
+    /// refusal is recorded with its error (`cap.drop`), as for `CapCopy` and `CapMint`.
     CapDrop = 15,
     /// Bind a lease to an existing capability (RFC 006 `LeaseBinding`).
     ///
@@ -128,7 +128,6 @@ impl SyscallNumber {
             2 => Some(Self::DebugWrite),
             10 => Some(Self::CapCopy),
             11 => Some(Self::CapMint),
-            12 => Some(Self::CapDelete),
             14 => Some(Self::CapInspect),
             15 => Some(Self::CapDrop),
             16 => Some(Self::CapBindLease),
@@ -249,8 +248,19 @@ mod rfc_0_42_002_tests {
     fn cap_revoke_13_stays_retired() {
         assert_eq!(SyscallNumber::from_usize(13), None);
         // The numbers either side are untouched.
-        assert_eq!(SyscallNumber::CapDelete as usize, 12);
+        assert_eq!(SyscallNumber::CapMint as usize, 11);
         assert_eq!(SyscallNumber::CapInspect as usize, 14);
+    }
+
+    /// `12` was `CapDelete` (RFC-0.57-012 D13): the same work as `CapDrop`, removed; its number is not used again, so a program built for the old ABI is
+    /// told `UnknownSyscall` and never gets another function.
+    #[test]
+    fn cap_delete_12_stays_retired() {
+        assert_eq!(SyscallNumber::from_usize(12), None);
+        // The numbers either side are untouched.
+        assert_eq!(SyscallNumber::CapMint as usize, 11);
+        assert_eq!(SyscallNumber::CapInspect as usize, 14);
+        assert_eq!(SyscallNumber::CapDrop as usize, 15);
     }
 
     /// `111` was `DmaShare` (RFC-0.49-002 D6): declared, never dispatched, mis-specified; reviving it would make old and new

@@ -34,8 +34,6 @@ pub enum Op {
     Copy { src: usize },
     /// `fjell_cap::cap_drop` of the `which`-th handle given out.
     Drop { which: usize },
-    /// `CSpace::delete` of the `which`-th handle given out.
-    Delete { which: usize },
     /// `LeaseTable::revoke` of the `which`-th created lease.
     RevokeLease { which: usize },
     /// `LeaseTable::revoke_owned_by` for task `owner`, until nothing more is left to revoke (the batch bound).
@@ -223,17 +221,6 @@ impl World {
                 }
                 Applied::Drop(r)
             }
-            Op::Delete { which } => {
-                let live = self.live();
-                let Some(i) = Self::pick(&live, which) else {
-                    return Applied::Nothing;
-                };
-                let r = self.cs.delete(self.issued[i].handle);
-                if r.is_ok() {
-                    self.issued[i].gone = true;
-                }
-                Applied::Delete(r)
-            }
             Op::RevokeLease { which } => {
                 let ids: Vec<LeaseId> = self.made.iter().map(|m| m.0).collect();
                 let Some(id) = Self::pick(&ids, which) else {
@@ -318,7 +305,6 @@ pub enum Applied {
     Mint(Result<(), SysError>),
     Copy(Result<(), SysError>),
     Drop(Result<(), CapError>),
-    Delete(Result<(), SysError>),
     Revoke(Result<(), SysError>),
 }
 

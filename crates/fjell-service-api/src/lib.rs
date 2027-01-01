@@ -1212,14 +1212,13 @@ pub mod negative_markers {
     /// `TaskCreate`, a `TaskControl`, a `Reboot` -- all `object_id` 0 with the `RECV` bit) with `WrongType`
     /// instead of treating its `object_id` as an endpoint (E-129).
     pub const CAP_RECV_REFUSES_NON_ENDPOINT: &str = "NEG:CAP:RECV_REFUSES_NON_ENDPOINT:PASS";
-    /// `cap_delete` releases a capability whose lease is revoked (it checks no authority, like `cap_drop`).
-    pub const CAP_DELETE_RELEASES_REVOKED_LEASE: &str =
-        "NEG:CAP:DELETE_RELEASES_REVOKED_LEASE:PASS";
+    /// `cap_drop` releases a capability whose lease is revoked (it checks no authority).
+    pub const CAP_DROP_RELEASES_REVOKED_LEASE: &str = "NEG:CAP:DROP_RELEASES_REVOKED_LEASE:PASS";
     /// A stale handle is `GenerationMismatch` through the funnel (the one canonical error map).
     pub const CAP_STALE_HANDLE_GENERATION_MISMATCH: &str =
         "NEG:CAP:STALE_HANDLE_GENERATION_MISMATCH:PASS";
-    /// Releasing an empty slot: `cap_delete` says `SlotEmpty`, `cap_drop` says `InvalidCap` -- the true
-    /// difference between them, asserted.
+    /// Releasing an empty slot: `cap_drop` says `SlotEmpty`, as every other call does (RFC-0.57-012 D13; it said `InvalidCap`, the answer for a
+    /// handle that names nothing, and `cap_delete` said `SlotEmpty`).
     pub const CAP_RELEASE_EMPTY_SLOT_ERRORS: &str = "NEG:CAP:RELEASE_EMPTY_SLOT_ERRORS:PASS";
     // ── RFC 050: harness self-check ───────────────────────────────────────────
     pub const HARNESS_CSPACE_LAYOUT_VALID: &str = "NEG:HARNESS:CSpace_LAYOUT_VALID:PASS";
@@ -1230,6 +1229,9 @@ pub mod negative_markers {
     /// E-214: system call 13 was `cap_revoke`, removed at 0.57 and never given another function. A call
     /// with that number is `UnknownSyscall`.
     pub const CAP_REVOKE_NUMBER_RETIRED: &str = "NEG:CAP:REVOKE_NUMBER_RETIRED:PASS";
+    /// RFC-0.57-012 D13: system call 12 was `cap_delete`, removed at 0.57 (it did what `cap_drop` does), and its number is not given to another
+    /// function. A call with that number is `UnknownSyscall`.
+    pub const CAP_DELETE_NUMBER_RETIRED: &str = "NEG:CAP:DELETE_NUMBER_RETIRED:PASS";
     pub const CAP_INSPECT_WITHOUT_RIGHT: &str = "NEG:CAP:INSPECT_WITHOUT_RIGHT_REJECTED:PASS";
 
     // ── RFC-0.38-002: binding a lease needs the authority it claims (E-088) ───

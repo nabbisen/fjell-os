@@ -161,7 +161,7 @@ impl CapSlot {
         Ok(CapHandle::new(slot_idx, self.generation))
     }
 
-    /// Clear the slot, bumping the generation.  Used by `cap_delete` and `cap_drop`.
+    /// Clear the slot, bumping the generation.  Used by `cap_drop`.
     ///
     /// Transitions: Active → Empty, generation++.
     pub fn clear(&mut self) {

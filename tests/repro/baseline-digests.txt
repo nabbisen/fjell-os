@@ -1,7 +1,7 @@
 # algo: sha256 (64 hex chars per entry)
 # toolchain: 1.100.0 / 0ef1bc386059596dada8fb65b50425aab2ea637a / x86_64-unknown-linux-gnu / LLVM 23.1.5
 b19c765c309a227490879828b8a4644349e14e61447d4b9e697c473702163c67 crates/fjell-kernel/prebuilt/fjell-attestd.bin
-b5f2c7fffeacf495e9eba3830296f1bd29516a98beda00d1bd23a388f70cc870 crates/fjell-kernel/prebuilt/fjell-auditd.bin
+cb6ebce05f81418bf7de586434888cfeba986a7fcde7e0ba7a5cce156cc50f87 crates/fjell-kernel/prebuilt/fjell-auditd.bin
 0b5f2f86a1964c0e2eace0378ba50d091209c435fa6d8980ecda42b24ea1ac0a crates/fjell-kernel/prebuilt/fjell-bootctl.bin
 a885ac901b96d9abe887dc936821e48350ce4c5e2976fb38072cc1d51107afa0 crates/fjell-kernel/prebuilt/fjell-cap-broker.bin
 44b58002c42766a8d8622962aef10a2c62f0f072e53d918068d9889a62395b70 crates/fjell-kernel/prebuilt/fjell-configd.bin
@@ -13,7 +13,7 @@ d735520374bd4265772b893b57e12d3c9be501170aa1882ba5440b6c89a7bfe1 crates/fjell-ke
 3841e3211217b264004a0eeadabca469473b3a499958431ed70a3df6d0d15d2c crates/fjell-kernel/prebuilt/fjell-fleetd.bin
 e18268b562b2acef1dfb9fd03a58e35f205190e5069a7c44eed12d07f5140977 crates/fjell-kernel/prebuilt/fjell-init.bin
 4734571a76b69d71a8832b8156648f9aecdc2c4ff677859763c51b3170c9bc0d crates/fjell-kernel/prebuilt/fjell-measuredd.bin
-2a7a2b0693cfa779ea42e9de03ddff57c167552d9790ce1555fa3031cccc9b36 crates/fjell-kernel/prebuilt/fjell-neg-test.bin
+81bfc048df865d6e309da05da859b0763aaf0eb7fb9a6b03565e076a8d30acba crates/fjell-kernel/prebuilt/fjell-neg-test.bin
 9c9b7c8a518cafa6f341fcc88ac26781799c21b4a28eefc0c88e55789a282e58 crates/fjell-kernel/prebuilt/fjell-netd.bin
 f9ad8973bd60da97d62df955b469c546a2b72ca68ed397b65e1b3e9ac4d99492 crates/fjell-kernel/prebuilt/fjell-powerd.bin
 024e44f1efbd279563f29710ab1a5980e518182a6d1306db2c4506c82c4cd91e crates/fjell-kernel/prebuilt/fjell-proxy-braille.bin

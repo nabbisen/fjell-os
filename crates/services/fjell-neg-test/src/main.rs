@@ -30,11 +30,11 @@ use fjell_abi::service::{ImageId, TaskLifecycle};
 use fjell_cap::CapHandle;
 use fjell_service_api::{negative_markers as M, tags};
 use fjell_syscall::{
-    ipc_sender_tid, sys_cap_bind_lease, sys_cap_copy, sys_cap_delete,
-    sys_cap_drop as _sys_cap_drop, sys_cap_inspect, sys_cap_install, sys_cap_mint, sys_debug_write,
-    sys_debug_writeln, sys_dma_alloc, sys_dma_revoke, sys_exit, sys_ipc_call, sys_ipc_call_words,
-    sys_ipc_recv, sys_ipc_recv_msg, sys_ipc_send, sys_ipc_try_recv, sys_lease_create,
-    sys_lease_inspect, sys_lease_revoke, sys_mmio_map, sys_mmio_unmap, sys_reboot, sys_task_kill,
+    ipc_sender_tid, sys_cap_bind_lease, sys_cap_copy, sys_cap_drop as _sys_cap_drop,
+    sys_cap_inspect, sys_cap_install, sys_cap_mint, sys_debug_write, sys_debug_writeln,
+    sys_dma_alloc, sys_dma_revoke, sys_exit, sys_ipc_call, sys_ipc_call_words, sys_ipc_recv,
+    sys_ipc_recv_msg, sys_ipc_send, sys_ipc_try_recv, sys_lease_create, sys_lease_inspect,
+    sys_lease_revoke, sys_mmio_map, sys_mmio_unmap, sys_reboot, sys_task_kill,
     sys_task_spawn_leased, sys_task_start, sys_task_status, sys_yield,
 };
 
@@ -2027,7 +2027,7 @@ fn said_refused(
 /// Each case causes one refusal the kernel used to leave no record of (the right was missing, the slot was empty) or to record with a
 /// result of `0` (the error was not written), and prints its slot; the `audit` profile requires `auditd`'s own output to show it with the
 /// number of the system call and the error. `ipc.denied`: `arg0` = the slot of the handle, `arg1` = the number of the system call,
-/// `result` = the error. `cap.copy`/`cap.mint`: `arg0` = the source slot, `arg1` = the destination slot. `cap.delete`: `arg0` = the slot.
+/// `result` = the error. `cap.copy`/`cap.mint`: `arg0` = the source slot, `arg1` = the destination slot. `cap.drop`: `arg0` = the slot.
 fn test_audit_refusals_say_what_happened() {
     use fjell_abi::error::SysError as E;
     use fjell_cap::CapRights as R;
@@ -2113,10 +2113,10 @@ fn test_audit_refusals_say_what_happened() {
         );
         let _ = _sys_cap_drop(h);
     }
-    // A delete of a slot that holds nothing.
-    let got = sys_cap_delete(CapHandle(SLOT_NEVER_GRANTED));
+    // A drop of a slot that holds nothing (D13: `cap_drop` records a refusal, and answers `SlotEmpty` for an empty slot).
+    let got = _sys_cap_drop(CapHandle(SLOT_NEVER_GRANTED));
     said_refused(
-        "refused delete of an empty slot",
+        "refused drop of an empty slot",
         SLOT_NEVER_GRANTED as u64,
         got,
         E::SlotEmpty,
@@ -2902,6 +2902,21 @@ fn test_cap_revoke_number_is_retired() {
     );
 }
 
+/// RFC-0.57-012 D13: system call **12** was `cap_delete`: the same work as `cap_drop`, removed. Its number is not given to another function, so a
+/// program built for the old interface is told `UnknownSyscall`. This makes that call and reads the kernel's answer.
+fn test_cap_delete_number_is_retired() {
+    /// The number `cap_delete` had.
+    const RETIRED_CAP_DELETE: usize = 12;
+    check_err(
+        match fjell_syscall::sys_probe_unknown(RETIRED_CAP_DELETE) {
+            fjell_abi::error::SysError::Ok => Ok(()),
+            e => Err(e),
+        },
+        fjell_abi::error::SysError::UnknownSyscall,
+        M::CAP_DELETE_NUMBER_RETIRED,
+    );
+}
+
 /// RFC 049: INSPECT right is required for sys_cap_inspect.
 fn test_cap_inspect_without_right() {
     let Some(h) = install_narrow_cap() else {
@@ -3039,11 +3054,10 @@ fn test_recv_refuses_a_non_endpoint_capability() {
 
 /// CAP: releasing a capability checks no authority, and one error map answers a stale handle.
 ///
-/// * `cap_delete` releases a capability **whose lease is revoked** (`cap_drop` always could; the doc comment
-///   that said `cap_delete` could not described a difference that did not exist);
+/// * `cap_drop` releases a capability **whose lease is revoked** (it checks no authority; `cap_delete`, which did the same, is gone);
 /// * the handle is then stale, and a funnel syscall says `GenerationMismatch` -- not `InvalidCap`, which an
 ///   earlier local error table collapsed it into;
-/// * on an empty slot `cap_delete` says `SlotEmpty` and `cap_drop` says `InvalidCap`: their true difference.
+/// * on an empty slot `cap_drop` says `SlotEmpty` (D13: it said `InvalidCap`, and `cap_delete` said `SlotEmpty`).
 fn test_release_checks_no_authority_and_the_map_is_one() {
     use fjell_abi::error::SysError;
     // Free, *not* necessarily never-used: the scenario before this one used and dropped these slots, so a raw
@@ -3064,10 +3078,7 @@ fn test_release_checks_no_authority_and_the_map_is_one() {
     ) else {
         return;
     };
-    check(
-        sys_cap_delete(h).is_ok(),
-        M::CAP_DELETE_RELEASES_REVOKED_LEASE,
-    );
+    check(_sys_cap_drop(h).is_ok(), M::CAP_DROP_RELEASES_REVOKED_LEASE);
     let stale = (
         sys_cap_inspect(h).map(|_| ()),
         sys_ipc_try_recv(h).map(|_| ()),
@@ -3084,8 +3095,7 @@ fn test_release_checks_no_authority_and_the_map_is_one() {
     }
     let empty = CapHandle(SLOT_NEVER_GRANTED);
     check(
-        sys_cap_delete(empty) == Err(SysError::SlotEmpty)
-            && _sys_cap_drop(empty) == Err(SysError::InvalidCap),
+        _sys_cap_drop(empty) == Err(SysError::SlotEmpty),
         M::CAP_RELEASE_EMPTY_SLOT_ERRORS,
     );
 }
@@ -3253,6 +3263,7 @@ pub extern "C" fn service_main() -> ! {
     test_cap_copy_without_right();
     test_cap_mint_without_right();
     test_cap_revoke_number_is_retired();
+    test_cap_delete_number_is_retired();
     test_cap_inspect_without_right();
 
     // ── MMIO boundary (RFC 035) ───────────────────────────────────────────────
