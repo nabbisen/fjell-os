@@ -45,6 +45,18 @@
 #     this window in some runs (found by printing every non-probe record the ring
 #     dropped), in others nothing was. It is a bound, not a licence: a count too LOW is
 #     refused outright and a wrong quantity is off by hundreds.
+#   * RFC-0.57-012 D5 (E-206), **a record says what happened**:
+#       - `expect_echoed`: each refusal `neg-test` causes is recorded with what was refused and the error. `ipc.denied`: `arg0` is the slot of the
+#         handle (0xFFFF for a reply, which names none), `arg1` the number of the system call (send 20, receive 21, call 22, reply 23, try-receive 24), `result` the error (-3 the right is
+#         missing, -12 the slot holds nothing). `cap.copy`/`cap.mint` carry the source handle and the destination slot, and the error (-13
+#         taken, -14 asks for more than the source has, -3 no COPY right); `cap.delete` the handle and -12. Before, a call that failed for
+#         want of a right left no record at all, and the ones that did leave one wrote `result` 0.
+#       - `expect_observed`: a task **woken** because its lease was revoked has a record of its own, naming the slot and the call it waited in
+#         (slot 5, receive 21, for `sample-service`'s blocked receive; slot 6, call 22, for its blocked call) and `LeaseRevoked` (-40).
+#       - `expect_between` (1): a revocation that nobody waited on leaves `lease.revoked` and **no `ipc.denied`**. It used to leave one
+#         beside every revocation: 283 of the 284 in a boot.
+#       - `expect_between` (2): a thousand refused receives leave ten records, the last of which (`refused.again`, `arg0` 24 for `ipc.denied`,
+#         `arg1` the count) says 512, and **no `{"gap":...}` notice** -- a thousand records would have overflowed the ring.
 #
 # The two markers `NEG:AUDIT:EVIDENCE_GAP_DETECTED:PASS` and
 # `NEG:AUDIT:LEASE_REVOCATION_DECODES_AS_REVOKED:PASS` that used to be here are gone
@@ -76,10 +88,30 @@ expect_echoed    = [
   # RFC-0.46-003: a refused revocation reaches the trail under its own name (`0x0606`, known to the
   # published decoder -- not `internal`).
   "neg-test: audit: refused revoke lease arg0= => \"kind\":\"lease.revoke_rejected\",\"arg0\":{},",
+  # RFC-0.57-012 D5: what a refusal says. The slot is the one the handle was made with (62 = `SLOT_TRAIL_SUBJECT`, 50 = a slot never granted).
+  "neg-test: audit: refused send without right arg0= => \"kind\":\"ipc.denied\",\"arg0\":{},\"arg1\":20,\"result\":-3,",
+  "neg-test: audit: refused receive without right arg0= => \"kind\":\"ipc.denied\",\"arg0\":{},\"arg1\":21,\"result\":-3,",
+  "neg-test: audit: refused try_receive without right arg0= => \"kind\":\"ipc.denied\",\"arg0\":{},\"arg1\":24,\"result\":-3,",
+  "neg-test: audit: refused call without right arg0= => \"kind\":\"ipc.denied\",\"arg0\":{},\"arg1\":22,\"result\":-3,",
+  "neg-test: audit: refused send on an empty slot arg0= => \"kind\":\"ipc.denied\",\"arg0\":{},\"arg1\":20,\"result\":-12,",
+  "neg-test: audit: refused copy into a taken slot arg0= => \"kind\":\"cap.copy\",\"arg0\":{},\"arg1\":63,\"result\":-13,",
+  "neg-test: audit: refused mint of more rights arg0= => \"kind\":\"cap.mint\",\"arg0\":{},\"arg1\":50,\"result\":-14,",
+  "neg-test: audit: refused copy without right arg0= => \"kind\":\"cap.copy\",\"arg0\":{},\"arg1\":63,\"result\":-3,",
+  "neg-test: audit: refused delete of an empty slot arg0= => \"kind\":\"cap.delete\",\"arg0\":{},\"arg1\":0,\"result\":-12,",
+  "neg-test: audit: refused late reply arg0= => \"kind\":\"ipc.denied\",\"arg0\":{},\"arg1\":23,\"result\":-4,",
   "neg-test: audit probe nr= => \"kind\":\"unknown_syscall\",\"arg0\":{}, => neg-test: audit settled",
 ]
 expect_observed  = [
+  # RFC-0.57-012 D5: a task woken by a revocation has a record of its own: the slot and the call it waited in, and the error.
+  "neg-test: audit: wake of a blocked receive begins => neg-test: audit: wake of a blocked receive ends => \"kind\":\"ipc.denied\",\"arg0\":5,\"arg1\":21,\"result\":-40,",
+  "neg-test: audit: wake of a blocked call begins => neg-test: audit: wake of a blocked call ends => \"kind\":\"ipc.denied\",\"arg0\":6,\"arg1\":22,\"result\":-40,",
+  # ... and the first of a thousand equal refusals is written in full.
+  "neg-test: audit: a thousand refusals begin => neg-test: audit: a thousand refusals end => \"kind\":\"ipc.denied\",\"arg0\":62,\"arg1\":24,\"result\":-40,",
   "neg-test: audit sweep begins => neg-test: audit sweep ends => auditd: wait did not park",
+]
+expect_between   = [
+  "neg-test: audit: quiet revocation begins => neg-test: audit: quiet revocation ends => \"kind\":\"lease.revoked\" => \"kind\":\"ipc.denied\"",
+  "neg-test: audit: a thousand refusals begin => neg-test: audit: a thousand refusals end => \"kind\":\"refused.again\",\"arg0\":24,\"arg1\":512,\"result\":-40, => \"gap\":",
 ]
 expect_scoped    = [
   "\"kind\":\"unknown_syscall\" => number",

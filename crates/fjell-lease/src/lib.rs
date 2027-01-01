@@ -109,6 +109,10 @@ pub struct Revoked {
     pub id: LeaseId,
     /// The epoch **after** the revocation.
     pub epoch: LeaseEpoch,
+    /// The epoch that **ended**: the one that every capability and waiter bound to this lease carries. It is *not* `epoch - 1`: a slot
+    /// at `u32::MAX` is retired and its epoch does not move, so there the two are the same number, and a caller that computed the old
+    /// one as *new minus 1* looked for waiters under an epoch nobody carries (RFC-0.57-012 D5, E-206).
+    pub ended: LeaseEpoch,
     /// The slot's epoch is at `u32::MAX`: it is retired for good (retire-before-wrap) and its epoch did not advance.
     pub retired: bool,
 }
@@ -131,6 +135,7 @@ impl RevokedBatch {
             items: [Revoked {
                 id: LeaseId(0),
                 epoch: LeaseEpoch(0),
+                ended: LeaseEpoch(0),
                 retired: false,
             }; BATCH],
             len: 0,
@@ -318,6 +323,7 @@ impl LeaseTable {
         // incremented -- and it was removed on 2026-10-21 rather than left propping up the argument.
         // Since RFC-0.46-001 it is TRUE: `create` reclaims a revoked slot and bumps the generation, and
         // the Verus model proves it independently of the epoch (LEASE-VERUS-008).
+        let ended = LeaseEpoch(slot.epoch);
         let retired = match fjell_abi::lease::lease_revoke(slot.epoch) {
             fjell_abi::lease::RevokeOutcome::Advanced(e) => {
                 slot.epoch = e;
@@ -331,6 +337,7 @@ impl LeaseTable {
         Ok(Revoked {
             id,
             epoch: LeaseEpoch(slot.epoch),
+            ended,
             retired,
         })
     }
@@ -576,12 +583,24 @@ mod tests {
         let id = lt.create(TaskId::new(1, 0), 0).unwrap();
         let r = lt.revoke(id).unwrap();
         assert_eq!((r.id, r.epoch, r.retired), (id, LeaseEpoch(2), false));
+        assert_eq!(
+            r.ended,
+            LeaseEpoch(1),
+            "the epoch that ended is the one before"
+        );
         // an epoch at u32::MAX retires rather than wrapping, and says so
         let id2 = lt.create(TaskId::new(1, 0), 0).unwrap();
         lt.slots[id2.index() as usize].epoch = u32::MAX;
         let r = lt.revoke(id2).unwrap();
         assert!(r.retired);
         assert_eq!(r.epoch, LeaseEpoch(u32::MAX), "the epoch did not wrap");
+        // RFC-0.57-012 D5: and the epoch that ended is the same number, which *new minus 1* is not
+        assert_eq!(
+            r.ended,
+            LeaseEpoch(u32::MAX),
+            "the epoch that ended at the last epoch is that epoch, not the one before it"
+        );
+        assert_ne!(r.ended.0, r.epoch.0.wrapping_sub(1));
     }
 
     /// An owner's whole quota fits one batch, and a larger set is reported as `more`, never silently truncated.

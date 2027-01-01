@@ -158,6 +158,10 @@ pub struct Profile {
     /// exists to test -- it asserts that the test still tests, not a kernel property.
     /// See `audit_trail::judge_observed`. Empty elsewhere.
     pub expect_observed: Vec<String>,
+    /// RFC-0.57-012 D5: `"<begin prefix> => <end prefix> => <present text> => <absent text>"`. Between the first begin line and the first
+    /// end line after it, at least one line contains the present text and **none contains the absent text**: how a tier asks for
+    /// *nothing*, next to a presence that shows the window saw the trail. See `audit_trail::judge_between`. Empty elsewhere.
+    pub expect_between: Vec<String>,
     /// RFC-0.41-006 R1: `"<line substring> => <number|null>"`. Every record line
     /// containing the substring must carry a `"task"` that is a number (or `null`) and
     /// a `"tick"`. See `audit_trail::judge_scoped`. Empty elsewhere.
@@ -237,6 +241,7 @@ impl Profile {
             expect_echoed: vec![],
             expect_accounted: vec![],
             expect_observed: vec![],
+            expect_between: vec![],
             expect_scoped: vec![],
             expect_equal: vec![],
             expect_absent: vec![],
@@ -921,6 +926,11 @@ pub fn run_profile(p: &Profile) -> ExitCode {
             "\n{spec}    [observed: the required line occurs between the begin and end lines]"
         ));
     }
+    for spec in &p.expect_between {
+        expected_text.push_str(&format!(
+            "\n{spec}    [between: the present text occurs between the begin and end lines, and the absent text does not]"
+        ));
+    }
     for spec in &p.expect_equal {
         expected_text.push_str(&format!(
             "\n{spec}    [equal: every B digest equals the most recent A digest before it; both present, 64 hex, non-zero]"
@@ -1027,6 +1037,7 @@ pub fn run_profile(p: &Profile) -> ExitCode {
         && p.expect_echoed.is_empty()
         && p.expect_accounted.is_empty()
         && p.expect_observed.is_empty()
+        && p.expect_between.is_empty()
         && p.expect_scoped.is_empty()
         && p.expect_equal.is_empty()
         && p.expect_absent.is_empty()
@@ -1333,6 +1344,7 @@ pub fn run_profile(p: &Profile) -> ExitCode {
     if !p.expect_echoed.is_empty()
         || !p.expect_accounted.is_empty()
         || !p.expect_observed.is_empty()
+        || !p.expect_between.is_empty()
         || !p.expect_scoped.is_empty()
     {
         let text = String::from_utf8_lossy(&combined);
@@ -1372,6 +1384,19 @@ pub fn run_profile(p: &Profile) -> ExitCode {
                 Err(why) => {
                     eprintln!("[xtask] observation check FAILED — {why}");
                     record.push_str(&format!("observed: {spec}: FAILED {why}\n"));
+                    all_ok = false;
+                }
+            }
+        }
+        for spec in &p.expect_between {
+            match crate::audit_trail::judge_between(&text, spec) {
+                Ok(note) => {
+                    println!("[xtask] `{spec}` — {note} ✓");
+                    record.push_str(&format!("between: {spec}: {note}\n"));
+                }
+                Err(why) => {
+                    eprintln!("[xtask] between check FAILED — {why}");
+                    record.push_str(&format!("between: {spec}: FAILED {why}\n"));
                     all_ok = false;
                 }
             }
@@ -1634,6 +1659,7 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
     let mut expect_echoed_v: Vec<String> = Vec::new();
     let mut expect_accounted_v: Vec<String> = Vec::new();
     let mut expect_observed_v: Vec<String> = Vec::new();
+    let mut expect_between_v: Vec<String> = Vec::new();
     let mut expect_scoped_v: Vec<String> = Vec::new();
     let mut expect_equal_v: Vec<String> = Vec::new();
     let mut expect_absent_v: Vec<String> = Vec::new();
@@ -1729,6 +1755,7 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
             "expect_echoed" => expect_echoed_v = array_items(&path, k, idx, v)?,
             "expect_accounted" => expect_accounted_v = array_items(&path, k, idx, v)?,
             "expect_observed" => expect_observed_v = array_items(&path, k, idx, v)?,
+            "expect_between" => expect_between_v = array_items(&path, k, idx, v)?,
             "expect_scoped" => expect_scoped_v = array_items(&path, k, idx, v)?,
             "expect_equal" => expect_equal_v = array_items(&path, k, idx, v)?,
             "expect_absent" => expect_absent_v = array_items(&path, k, idx, v)?,
@@ -1839,6 +1866,7 @@ pub(crate) fn load_profile(root: &Path, name: &str) -> Result<Profile, String> {
         expect_echoed: expect_echoed_v,
         expect_accounted: expect_accounted_v,
         expect_observed: expect_observed_v,
+        expect_between: expect_between_v,
         expect_scoped: expect_scoped_v,
         expect_equal: expect_equal_v,
         expect_absent: expect_absent_v,
@@ -2879,6 +2907,19 @@ mod discover_tests {
         assert_eq!(
             load_profile(&r, "p").unwrap().expect_observed,
             ["b => e => w"]
+        );
+    }
+
+    #[test]
+    fn expect_between_is_opt_in_and_loads_a_list() {
+        assert!(Profile::smoke("m1", "x").expect_between.is_empty());
+        let r = scratch_root(
+            "eb1",
+            "name = \"p\"\nexpect_between = [\"b => e => p => a\"]\n",
+        );
+        assert_eq!(
+            load_profile(&r, "p").unwrap().expect_between,
+            ["b => e => p => a"]
         );
     }
 

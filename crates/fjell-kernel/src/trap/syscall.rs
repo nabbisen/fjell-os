@@ -64,8 +64,8 @@ pub fn handle_syscall(tf: &mut TrapFrame) {
         Some(_) | None => {
             // TRAP-002: unknown syscall is not a kernel panic.
             tf.gpr[REG_A0] = SysError::UnknownSyscall as isize as usize;
-            // Record in audit ring if available.
-            crate::audit::ring::AUDIT.lock_free_append(
+            // Record in audit ring if available. A refusal: one that repeats is counted (RFC-0.57-012 D5).
+            crate::audit::ring::AUDIT.refused(
                 crate::audit::ring::AuditKind::UnknownSyscall,
                 nr,
                 0,
@@ -767,7 +767,7 @@ pub fn sys_lease_revoke(
         .unwrap_or(fjell_cap::CapRights::NONE);
     if let Err(e) = fjell_cap::lease_revoke::revoke_permitted(caller_owns, rights) {
         tf.gpr[REG_A0] = e as isize as usize;
-        crate::audit::ring::AUDIT.lock_free_append(
+        crate::audit::ring::AUDIT.refused(
             crate::audit::ring::AuditKind::LeaseRevokeRejected,
             id.0 as usize,
             owner.index as usize,
@@ -1066,22 +1066,15 @@ fn dispatch_lease_create(tf: &mut TrapFrame) {
 }
 
 fn dispatch_lease_revoke(tf: &mut TrapFrame) {
-    use crate::cap::syscall::cancel_blocked_ipc_for_lease;
     // SAFETY: category=kernel-global-mutable lease table single-threaded.
     let lt = unsafe { crate::get_lease_table() };
     // SAFETY: category=kernel-global-mutable single-hart; no concurrent access.
-    let (table, sched, ct, et) = unsafe { crate::get_kernel_state() };
+    let (_, _, ct, _) = unsafe { crate::get_kernel_state() };
     let tidx = crate::trap::dispatch::current_task_idx();
-    use fjell_abi::lease::LeaseId;
-    // RFC 048: lease_id is now in a1 (a0 is cap_handle).
-    let id = LeaseId(tf.gpr[REG_A1] as u32);
-    let old_epoch_result = lt.current_epoch(id).map(|ep| ep.0);
+    // `LeaseTable::revoke` wakes everybody who waits on the lease, and writes what it did (RFC-0.57-012 D5). This used to look the lease up
+    // a second time afterwards, with the epoch worked out before, and cancel what the first had cancelled: it found nobody, and wrote its
+    // record all the same -- 283 of the 284 `ipc.denied` of a boot. It is gone.
     sys_lease_revoke(tf, lt, ct, tidx);
-    if tf.gpr[REG_A0] == 0 {
-        if let Ok(old_epoch) = old_epoch_result {
-            cancel_blocked_ipc_for_lease(id, old_epoch, ct, et, table, sched);
-        }
-    }
 }
 
 fn dispatch_lease_inspect(tf: &mut TrapFrame) {

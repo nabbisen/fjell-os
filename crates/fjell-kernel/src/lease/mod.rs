@@ -89,7 +89,7 @@ impl LeaseTable {
 }
 
 /// What follows a revocation, and what `fjell_lease` could not do: say so if the slot was retired, then wake or cancel the
-/// tasks blocked on it. `wake_or_cancel_blocked_ipc_for_lease` receives the epoch directly, so it has no reason to call
+/// tasks blocked on it. `wake_or_cancel_blocked_ipc_for_lease` receives what it needs from `r`, so it has no reason to call
 /// `get_lease_table()` and alias the `&mut self` the caller holds (RFC-v0.7.4-003).
 fn after_revoke(r: &Revoked) {
     if r.retired {
@@ -97,12 +97,46 @@ fn after_revoke(r: &Revoked) {
         // unreachable in any deployment lifetime; logged for observability (architect follow-up, v0.18 review §6.5 / §8.2.4).
         crate::kprintln!("lease: slot {} retired before wrap (epoch=MAX)", r.id.0);
     }
-    wake_or_cancel_blocked_ipc_for_lease(r.id, r.epoch.0);
+    wake_or_cancel_blocked_ipc_for_lease(r);
 }
 
 // ── RFC-v0.7.4-003 / W-H-02: unified lease-revocation IPC wake ────────────────
 
-/// Wake or cancel any tasks blocked in IPC that are bound to `lease_id`.
+/// A task that is **woken because the lease it waited on was revoked** gets one record (RFC-0.57-012 D5, E-206): `ipc.denied`, about
+/// *that* task, with the slot and the call that it waited in (`BlockReason::Ipc`) and the error it is woken with, `LeaseRevoked`. One for
+/// each task that did wait, and none if nobody did. Never re-enqueues a task that has exited or faulted: those are not `Blocked`.
+fn wake_revoked(
+    tasks: &mut crate::task::tcb::TaskTable,
+    sched: &mut crate::task::scheduler::Scheduler,
+    tid: u16,
+) {
+    use crate::audit::ring::{AUDIT, AuditKind};
+    use crate::task::tcb::{BlockReason, REG_A0, TaskState};
+    // `tid` is an index from a queue or a reply edge, and destroying a task removes every entry that names its slot
+    // (RFC-0.49-001 D3, D5), so an index in a live structure names the current occupant.
+    let Some(task) = tasks.get_by_index_mut(tid) else {
+        return;
+    };
+    let (slot, call) = match &task.state {
+        TaskState::Blocked(BlockReason::Ipc { call, slot }) => (*slot as usize, *call as usize),
+        // Blocked in something that is not an IPC call cannot be on an endpoint queue; said as what it is if it ever is.
+        TaskState::Blocked(_) => (0xFFFF, 0),
+        _ => return,
+    };
+    task.trap_frame.gpr[REG_A0] = fjell_abi::error::SysError::LeaseRevoked as isize as usize;
+    task.state = TaskState::Runnable;
+    let id = task.id;
+    AUDIT.append_for(
+        tid,
+        AuditKind::IpcDenied,
+        slot,
+        call,
+        fjell_abi::error::SysError::LeaseRevoked as isize,
+    );
+    sched.enqueue_runnable(id, 128);
+}
+
+/// Wake or cancel any tasks blocked in IPC that are bound to the lease `r` revoked.
 ///
 /// RFC-v0.7.4-003 (closes W-H-02): implements the RFC 034 hook properly.
 /// Walks every endpoint, cancels sender/receiver queue entries whose
@@ -110,16 +144,26 @@ fn after_revoke(r: &Revoked) {
 ///
 /// This is O(MAX_ENDPOINTS × queue_depth) — acceptable for the current
 /// MAX_ENDPOINTS=32 and QUEUE_DEPTH=8 (256 operations worst-case).
-fn wake_or_cancel_blocked_ipc_for_lease(id: LeaseId, new_epoch: u32) {
+///
+/// **The record of the revocation comes first, and then those of the tasks it woke** (RFC-0.57-012 D5).
+fn wake_or_cancel_blocked_ipc_for_lease(r: &Revoked) {
+    let id = r.id;
     // SAFETY: category=kernel-global-mutable
     //   Single-hart kernel; all global pointers are exclusively owned in this call.
     let (tasks, sched, ct, et) = unsafe { crate::get_kernel_state() };
 
-    // new_epoch was passed in by revoke() immediately after the wrapping_add.
-    // old_epoch is the epoch that in-flight IPC waiters stored at issue time.
-    // No second get_lease_table() call — that would alias the &mut self held by
-    // the revoke() caller (RFC-v0.7.4-003 implementation note).
-    let old_epoch: u32 = new_epoch.wrapping_sub(1);
+    // The epoch that *ended* is the one that in-flight IPC waiters stored at issue time. It is what `fjell_lease` says it was, and it is not
+    // worked out as *new minus 1*: a slot at the last epoch is retired and its epoch does not move, so there the two are the same number
+    // and only the epoch that ended finds the waiting tasks. No second get_lease_table() call — that would alias the &mut self held by the
+    // revoke() caller (RFC-v0.7.4-003 implementation note).
+    let old_epoch: u32 = r.ended.0;
+
+    crate::audit::ring::AUDIT.lock_free_append(
+        crate::audit::ring::AuditKind::LeaseRevoked,
+        id.0 as usize,
+        r.epoch.0 as usize,
+        0,
+    );
 
     // RFC 050 / architect review v0.19 (recorded finding, fixed v0.20):
     // a lease revocation must also cancel server-side reply edges whose
@@ -131,21 +175,7 @@ fn wake_or_cancel_blocked_ipc_for_lease(id: LeaseId, new_epoch: u32) {
     {
         let (cancelled_callers, n_cancelled) = ct.cancel_replies_for_lease(id, old_epoch);
         for &tid in cancelled_callers.iter().take(n_cancelled) {
-            // RFC-0.49-001 D3: `tid` is an index from a reply edge, and destroying a task removes every edge that names its
-            // slot, so an index in a live edge always names the current occupant.
-            // Same terminal-state guard as the endpoint-queue wakes below: never re-enqueue Exited/Faulted tasks.
-            let task_is_wakeable = matches!(
-                tasks.get_by_index(tid).map(|t| &t.state),
-                Some(crate::task::tcb::TaskState::Blocked(_))
-            );
-            if task_is_wakeable {
-                if let Some(task) = tasks.get_by_index_mut(tid) {
-                    task.trap_frame.gpr[crate::task::tcb::REG_A0] =
-                        fjell_abi::error::SysError::LeaseRevoked as isize as usize;
-                    task.state = crate::task::tcb::TaskState::Runnable;
-                    sched.enqueue_runnable(task.id, 128);
-                }
-            }
+            wake_revoked(tasks, sched, tid);
         }
     }
 
@@ -171,55 +201,15 @@ fn wake_or_cancel_blocked_ipc_for_lease(id: LeaseId, new_epoch: u32) {
         };
         let cancelled = ep.cancel_by_lease(id, old_epoch);
 
-        // Wake cancelled senders.
+        // `CancelledSet` holds raw u16 indices (no generation). **That is sound because destroying a task purges every endpoint queue
+        // entry that names its slot** (RFC-0.49-001 D5), so an index in a live queue names the current occupant.
         for i in 0..cancelled.n_senders {
-            let tid = cancelled.sender_tids[i];
-            // `CancelledSet` holds raw u16 indices (no generation). **That is sound because destroying a task purges every
-            // endpoint queue entry that names its slot** (RFC-0.49-001 D5), so an index in a live queue names the current
-            // occupant. (This used to be sound for the opposite reason -- a `TaskId::new(tid, 0)` lookup *missed* a replaced
-            // slot -- which stopped being true the moment a slot could be reused at all.)
-            //
-            // Only wake a task if it is in a terminal-safe state. Exited and Faulted tasks must never be re-enqueued -- they
-            // would resume from a stale PC into BSS (zeros), causing LoadPageFault.
-            let task_is_wakeable = matches!(
-                tasks.get_by_index(tid).map(|t| &t.state),
-                Some(crate::task::tcb::TaskState::Blocked(_))
-            );
-            if task_is_wakeable {
-                if let Some(task) = tasks.get_by_index_mut(tid) {
-                    task.trap_frame.gpr[crate::task::tcb::REG_A0] =
-                        fjell_abi::error::SysError::LeaseRevoked as isize as usize;
-                    task.state = crate::task::tcb::TaskState::Runnable;
-                    sched.enqueue_runnable(task.id, 128);
-                }
-            }
+            wake_revoked(tasks, sched, cancelled.sender_tids[i]);
         }
-        // Wake cancelled receivers.
         for i in 0..cancelled.n_receivers {
-            let tid = cancelled.receiver_tids[i];
-            let task_is_wakeable = matches!(
-                tasks.get_by_index(tid).map(|t| &t.state),
-                Some(crate::task::tcb::TaskState::Blocked(_))
-            );
-            if task_is_wakeable {
-                if let Some(task) = tasks.get_by_index_mut(tid) {
-                    task.trap_frame.gpr[crate::task::tcb::REG_A0] =
-                        fjell_abi::error::SysError::LeaseRevoked as isize as usize;
-                    task.state = crate::task::tcb::TaskState::Runnable;
-                    sched.enqueue_runnable(task.id, 128);
-                }
-            }
+            wake_revoked(tasks, sched, cancelled.receiver_tids[i]);
         }
     }
-
-    // Emit a pinned-critical audit event for every revoke that affects waiters.
-    // (The audit call is best-effort; failure here must not abort the revoke.)
-    crate::audit::ring::AUDIT.lock_free_append(
-        crate::audit::ring::AuditKind::LeaseRevoked,
-        id.0 as usize,
-        new_epoch as usize,
-        0,
-    );
 }
 
 // ── RFC 006 + RFC 033: implement LeaseChecker for the kernel lease table ──────

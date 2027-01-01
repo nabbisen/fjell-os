@@ -82,6 +82,9 @@ const SLOT_LEASE_ADMIN_ANY: u32 = 27;
 /// `test_right_is_checked_before_the_lease` confirms both are empty before it relies on them.
 const SLOT_RIGHTS_SUBJECT: u32 = 60;
 const SLOT_RIGHTS_DST: u32 = 61;
+// The `audit` scenarios of RFC-0.57-012 D5 use their own two slots: the two above must still be *never used* when `test_right_is_checked_before_the_lease` runs.
+const SLOT_TRAIL_SUBJECT: u32 = 62;
+const SLOT_TRAIL_DST: u32 = 63;
 // Fixed in v0.2.9 (RB-06): scratch slots moved from 6-9 to 10-13 to avoid
 // collision with TaskControl (slot 6) and audit-overflow scratch (slot 8).
 #[allow(dead_code)]
@@ -899,7 +902,7 @@ const BLOCKED_RECV_POLL_BOUND: u32 = 500;
 /// IPC: send BIND_LEASE_FOR_IPC_TEST to sample-service; it blocks in ipc_recv
 /// with a lease-bound cap; neg-test revokes the lease → sample-service woken.
 ///
-/// RFC 034 §2: `cancel_blocked_ipc_for_lease` removes RecvWaiter entries
+/// RFC 034 §2: `wake_or_cancel_blocked_ipc_for_lease` removes RecvWaiter entries
 /// whose `LeaseBinding` matches the revoked (lease_id, epoch).
 ///
 /// RFC-0.28-003: the revoke used to be issued after one defensive
@@ -977,9 +980,13 @@ fn test_ipc_blocked_recv() {
     //    it is not ours to bind to. Refused, and the refusal reaches the trail.
     test_audit_refused_bind_reaches_the_trail(lease_id);
 
-    // 5. Revoke the lease — this triggers cancel_blocked_ipc_for_lease in
-    //    the kernel which wakes sample-service with LeaseRevoked.
+    // 5. Revoke the lease — the kernel wakes sample-service with LeaseRevoked, and writes **one `ipc.denied` about it**: the slot it
+    //    waited in and the call it waited in (RFC-0.57-012 D5). The window lines let the `audit` profile ask for exactly that record
+    //    (`expect_observed`), after the system has settled so that `auditd` has printed it.
+    sys_debug_writeln("neg-test: audit: wake of a blocked receive begins");
     let _ = sys_lease_revoke(SLOT_LEASE_ADMIN_ANY, lease_id);
+    let_the_system_settle();
+    sys_debug_writeln("neg-test: audit: wake of a blocked receive ends");
     // (marker emitted by sample-service asynchronously)
 }
 
@@ -1082,8 +1089,11 @@ fn test_ipc_blocked_call_and_late_reply() {
         Ok(_) => {
             // Got the CALL_BACK_MSG from sample-service.
             // 4. Revoke the lease — this wakes sample-service (BLOCKED_CALL marker)
-            //    and cancels our reply edge.
+            //    and cancels our reply edge. **The record says which call it was woken from** (RFC-0.57-012 D5).
+            sys_debug_writeln("neg-test: audit: wake of a blocked call begins");
             let _ = sys_lease_revoke(SLOT_LEASE_ADMIN_ANY, lease_id);
+            let_the_system_settle();
+            sys_debug_writeln("neg-test: audit: wake of a blocked call ends");
 
             // 5. Try to reply — the edge is gone (cancelled by revoke above).
             // Fail-closed (RB-01): the marker is emitted ONLY on the two
@@ -1096,7 +1106,14 @@ fn test_ipc_blocked_call_and_late_reply() {
                     if e == fjell_abi::error::SysError::BadState
                         || e == fjell_abi::error::SysError::LeaseRevoked =>
                 {
-                    check(true, M::IPC_LATE_REPLY)
+                    check(true, M::IPC_LATE_REPLY);
+                    // RFC-0.57-012 D5: the refused reply is recorded, and **with no handle to name** (`arg0` = 0xFFFF): a reply's authority is
+                    // the reply edge, and the edge was cancelled, which is `BadState`. Said only for that answer.
+                    if e == fjell_abi::error::SysError::BadState {
+                        sys_debug_write("neg-test: audit: refused late reply arg0=");
+                        debug_dec(0xFFFF);
+                        sys_debug_writeln("");
+                    }
                 }
                 Err(e) => {
                     sys_debug_writeln("NEG:HARNESS:WRONG_ERROR");
@@ -1701,6 +1718,201 @@ fn test_audit_install_reaches_the_trail() {
     // were still being printed when the sweep began, and its first probe was "echoed too
     // late" (the first run of this scenario showed exactly that).
     let_the_system_settle();
+}
+
+// ── RFC-0.57-012 D5 (E-206): a record says what happened ────────────────────────────────────────────
+
+/// A capability minted from `SLOT_OWN_EP` into `SLOT_TRAIL_SUBJECT` with exactly `rights`, not bound to any lease.
+fn minted_for_the_trail(rights: fjell_cap::CapRights, what: &str) -> Option<CapHandle> {
+    match sys_cap_mint(CapHandle(SLOT_OWN_EP), SLOT_TRAIL_SUBJECT, rights.0) {
+        Ok(h) => Some(h),
+        Err(_) => {
+            setup_failed(what);
+            None
+        }
+    }
+}
+
+/// Say that `got` is what the scenario expected and the first number of its record (`arg0`), for the `audit` profile to find echoed
+/// (`neg-test: audit: <what> arg0=<slot>`). A different answer is a harness failure, not a result: the record is about what the
+/// kernel did, and it is only looked for if the kernel did the thing.
+fn said_refused(
+    what: &str,
+    arg0: u64,
+    got: Result<(), fjell_abi::error::SysError>,
+    expected: fjell_abi::error::SysError,
+) {
+    if got == Err(expected) {
+        sys_debug_write("neg-test: audit: ");
+        sys_debug_write(what);
+        sys_debug_write(" arg0=");
+        debug_dec(arg0);
+        sys_debug_writeln("");
+    } else {
+        sys_debug_writeln("NEG:HARNESS:WRONG_ERROR");
+        sys_debug_writeln(what);
+    }
+}
+
+/// RFC-0.57-012 D5: **a refusal is recorded with what was refused and why**, and a success is not recorded as a refusal.
+///
+/// Each case causes one refusal the kernel used to leave no record of (the right was missing, the slot was empty) or to record with a
+/// result of `0` (the error was not written), and prints its slot; the `audit` profile requires `auditd`'s own output to show it with the
+/// number of the system call and the error. `ipc.denied`: `arg0` = the slot of the handle, `arg1` = the number of the system call,
+/// `result` = the error. `cap.copy`/`cap.mint`: `arg0` = the source slot, `arg1` = the destination slot. `cap.delete`: `arg0` = the slot.
+fn test_audit_refusals_say_what_happened() {
+    use fjell_abi::error::SysError as E;
+    use fjell_cap::CapRights as R;
+    // IPC with a right missing: one handle each, with every ordinary right except the one the call needs.
+    if let Some(h) = minted_for_the_trail(R::RECV | R::COPY, "audit_refusals: send") {
+        let got = fjell_syscall::sys_ipc_send(h.0, tags::REFUSED);
+        said_refused(
+            "refused send without right",
+            SLOT_TRAIL_SUBJECT as u64,
+            got,
+            E::PermissionDenied,
+        );
+        let _ = _sys_cap_drop(h);
+    }
+    if let Some(h) = minted_for_the_trail(R::SEND | R::COPY, "audit_refusals: receive") {
+        let got = fjell_syscall::sys_ipc_recv(h.0).map(|_| ());
+        said_refused(
+            "refused receive without right",
+            SLOT_TRAIL_SUBJECT as u64,
+            got,
+            E::PermissionDenied,
+        );
+        let got = fjell_syscall::sys_ipc_try_recv(h).map(|_| ());
+        said_refused(
+            "refused try_receive without right",
+            SLOT_TRAIL_SUBJECT as u64,
+            got,
+            E::PermissionDenied,
+        );
+        let _ = _sys_cap_drop(h);
+    }
+    if let Some(h) = minted_for_the_trail(R::SEND | R::RECV | R::COPY, "audit_refusals: call") {
+        let got = fjell_syscall::sys_ipc_call(h.0, tags::REFUSED).map(|_| ());
+        said_refused(
+            "refused call without right",
+            SLOT_TRAIL_SUBJECT as u64,
+            got,
+            E::PermissionDenied,
+        );
+        let _ = _sys_cap_drop(h);
+    }
+    // A slot that holds nothing.
+    let got = fjell_syscall::sys_ipc_send(SLOT_NEVER_GRANTED, tags::REFUSED);
+    said_refused(
+        "refused send on an empty slot",
+        SLOT_NEVER_GRANTED as u64,
+        got,
+        E::SlotEmpty,
+    );
+
+    // A copy into a slot that is taken, and one without the COPY right.
+    if let Some(h) = minted_for_the_trail(R::SEND | R::COPY | R::MINT, "audit_refusals: copy") {
+        match sys_cap_copy(h, SLOT_TRAIL_DST) {
+            Ok(d) => {
+                let got = sys_cap_copy(h, SLOT_TRAIL_DST).map(|_| ());
+                said_refused(
+                    "refused copy into a taken slot",
+                    h.0 as u64,
+                    got,
+                    E::SlotOccupied,
+                );
+                // A mint that asks for a right the source does not have.
+                let got = sys_cap_mint(h, SLOT_NEVER_GRANTED, R::RECV.0).map(|_| ());
+                said_refused(
+                    "refused mint of more rights",
+                    h.0 as u64,
+                    got,
+                    E::RightsExceed,
+                );
+                let _ = _sys_cap_drop(d);
+            }
+            Err(_) => setup_failed("audit_refusals: copy setup"),
+        }
+        let _ = _sys_cap_drop(h);
+    }
+    if let Some(h) = minted_for_the_trail(R::SEND | R::MINT, "audit_refusals: copy without right") {
+        let got = sys_cap_copy(h, SLOT_TRAIL_DST).map(|_| ());
+        said_refused(
+            "refused copy without right",
+            h.0 as u64,
+            got,
+            E::PermissionDenied,
+        );
+        let _ = _sys_cap_drop(h);
+    }
+    // A delete of a slot that holds nothing.
+    let got = sys_cap_delete(CapHandle(SLOT_NEVER_GRANTED));
+    said_refused(
+        "refused delete of an empty slot",
+        SLOT_NEVER_GRANTED as u64,
+        got,
+        E::SlotEmpty,
+    );
+    let_the_system_settle();
+}
+
+/// RFC-0.57-012 D5: **a revocation that nobody waited on leaves `lease.revoked` and no `ipc.denied`.** It used to leave one beside every
+/// revocation -- 283 of the 284 in a boot -- with the lease and the epoch where a slot and a call belong, and a result of `0`.
+fn test_audit_revocation_alone_is_not_a_denial() {
+    sys_debug_writeln("neg-test: audit: quiet revocation begins");
+    let lease_id = match sys_lease_create(SLOT_LEASE_ADMIN, 0) {
+        Ok(id) => id,
+        Err(_) => {
+            setup_failed("audit_quiet_revocation: lease_create");
+            return;
+        }
+    };
+    if sys_lease_revoke(SLOT_LEASE_ADMIN, lease_id).is_err() {
+        setup_failed("audit_quiet_revocation: revoke");
+        return;
+    }
+    sys_debug_write("neg-test: audit: quiet revoked lease arg0=");
+    debug_dec(lease_id.0 as u64);
+    sys_debug_writeln("");
+    let_the_system_settle();
+    sys_debug_writeln("neg-test: audit: quiet revocation ends");
+}
+
+/// RFC-0.57-012 D5: **a program that goes on asking after its lease is gone cannot fill the trail.** A copy of the endpoint is bound to a
+/// lease, the lease is revoked, and the program asks to receive on it a thousand times: every one is refused with `LeaseRevoked`. The
+/// first is recorded in full, and then the 2nd, 4th, 8th and so on as `refused.again` with how many there have been -- ten records, the
+/// last saying 512 -- and **no gap notice**: a thousand records would have overflowed the 256-slot ring (nothing runs `auditd` while this
+/// loops). The profile requires the last of them and forbids `{"gap"` between the two window lines.
+fn test_audit_refusing_again_is_counted() {
+    use fjell_cap::CapRights as R;
+    let Some(h) = minted_for_the_trail(R::RECV | R::COPY, "audit_refusing_again: mint") else {
+        return;
+    };
+    let revoked = sys_lease_create(SLOT_LEASE_ADMIN, 0).ok().filter(|lease| {
+        sys_cap_bind_lease(h, *lease).is_ok() && sys_lease_revoke(SLOT_LEASE_ADMIN, *lease).is_ok()
+    });
+    if revoked.is_none() {
+        setup_failed("audit_refusing_again: lease");
+        let _ = _sys_cap_drop(h);
+        return;
+    }
+    sys_debug_writeln("neg-test: audit: a thousand refusals begin");
+    let mut refused = 0u32;
+    for _ in 0..1000 {
+        if fjell_syscall::sys_ipc_try_recv(h) == Err(fjell_abi::error::SysError::LeaseRevoked) {
+            refused += 1;
+        }
+    }
+    if refused == 1000 {
+        sys_debug_write("neg-test: audit: refused again count=");
+        debug_dec(refused as u64);
+        sys_debug_writeln("");
+    } else {
+        sys_debug_writeln("NEG:HARNESS:WRONG_ERROR");
+    }
+    let _ = _sys_cap_drop(h);
+    let_the_system_settle();
+    sys_debug_writeln("neg-test: audit: a thousand refusals end");
 }
 
 /// R4: the lost wakeup, really run.
@@ -2775,6 +2987,9 @@ pub extern "C" fn service_main() -> ! {
     test_audit_settle();
     test_audit_revocation_reaches_the_trail();
     test_audit_install_reaches_the_trail();
+    test_audit_refusals_say_what_happened();
+    test_audit_revocation_alone_is_not_a_denial();
+    test_audit_refusing_again_is_counted();
     test_audit_wake_is_not_lost();
     test_audit_overflow_is_reported();
 

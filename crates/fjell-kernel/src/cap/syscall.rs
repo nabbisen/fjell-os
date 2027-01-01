@@ -12,6 +12,7 @@ use crate::{
     },
 };
 use fjell_abi::error::SysError;
+use fjell_abi::syscall::SyscallNumber;
 use fjell_cap::{CapHandle, CapKind, CapRights};
 use fjell_ipc::endpoint::{PendingMessage, RecvResult, SendResult};
 use fjell_ipc::message::{IPC_WORDS, MessageTag};
@@ -27,60 +28,56 @@ fn err(tf: &mut TrapFrame, e: SysError) {
 
 // ── Capability syscalls ───────────────────────────────────────────────────────
 
+/// **One place answers the program and writes the record** (RFC-0.57-012 D5, E-206). The work of `cap_copy`, `cap_mint` and `cap_delete`
+/// ends in a result; this turns it into the answer in the registers and into the record, so that the two cannot differ. A call that
+/// failed leaves its record **with its error**, also when it failed for want of a right (it used to return before it wrote one, and
+/// wrote a result of `0` when it did write). A refusal goes through [`AuditRing::refused`], so one that repeats is counted.
+fn conclude_cap(
+    tf: &mut TrapFrame,
+    kind: AuditKind,
+    arg0: usize,
+    arg1: usize,
+    result: Result<Option<CapHandle>, SysError>,
+) {
+    match result {
+        Ok(handle) => {
+            ok(tf);
+            if let Some(h) = handle {
+                tf.gpr[REG_A1] = h.0 as usize;
+            }
+            AUDIT.lock_free_append(kind, arg0, arg1, 0);
+        }
+        Err(e) => {
+            err(tf, e);
+            AUDIT.refused(kind, arg0, arg1, e as isize);
+        }
+    }
+}
+
 pub fn sys_cap_copy(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
     let src = CapHandle(tf.gpr[10] as u32);
     let dst = tf.gpr[11];
-    // RFC 049 / RFC-0.47-001: COPY, through the one funnel (kind-agnostic: a copy is of a slot-object).
-    if let Err(e) =
-        crate::trap::syscall::require_cap_any_kind_on_ct(&*ct, tidx, src, CapRights::COPY)
-    {
-        err(tf, e);
-        return;
-    }
-    let cs = match ct.cspace_mut(tidx) {
-        Some(c) => c,
-        None => {
-            err(tf, SysError::InternalError);
-            return;
-        }
-    };
-    match cs.copy(src, dst) {
-        Ok(h) => {
-            ok(tf);
-            tf.gpr[REG_A1] = h.0 as usize;
-        }
-        Err(e) => err(tf, e),
-    }
-    AUDIT.lock_free_append(AuditKind::CapCopy, src.0 as usize, dst, 0);
+    let result = (|| {
+        // RFC 049 / RFC-0.47-001: COPY, through the one funnel (kind-agnostic: a copy is of a slot-object).
+        crate::trap::syscall::require_cap_any_kind_on_ct(&*ct, tidx, src, CapRights::COPY)?;
+        let cs = ct.cspace_mut(tidx).ok_or(SysError::InternalError)?;
+        cs.copy(src, dst).map(Some)
+    })();
+    conclude_cap(tf, AuditKind::CapCopy, src.0 as usize, dst, result);
 }
 
 pub fn sys_cap_mint(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
     let src = CapHandle(tf.gpr[10] as u32);
     let dst = tf.gpr[11];
     let rights = CapRights(tf.gpr[12] as u64); // v0.2: CapRights is u64
-    // RFC 049 / RFC-0.47-001: MINT, through the one funnel.
-    if let Err(e) =
-        crate::trap::syscall::require_cap_any_kind_on_ct(&*ct, tidx, src, CapRights::MINT)
-    {
-        err(tf, e);
-        return;
-    }
     let badge = tf.gpr[13] as u64;
-    let cs = match ct.cspace_mut(tidx) {
-        Some(c) => c,
-        None => {
-            err(tf, SysError::InternalError);
-            return;
-        }
-    };
-    match cs.mint(src, dst, rights, badge) {
-        Ok(h) => {
-            ok(tf);
-            tf.gpr[REG_A1] = h.0 as usize;
-        }
-        Err(e) => err(tf, e),
-    }
-    AUDIT.lock_free_append(AuditKind::CapMint, src.0 as usize, dst, 0);
+    let result = (|| {
+        // RFC 049 / RFC-0.47-001: MINT, through the one funnel.
+        crate::trap::syscall::require_cap_any_kind_on_ct(&*ct, tidx, src, CapRights::MINT)?;
+        let cs = ct.cspace_mut(tidx).ok_or(SysError::InternalError)?;
+        cs.mint(src, dst, rights, badge).map(Some)
+    })();
+    conclude_cap(tf, AuditKind::CapMint, src.0 as usize, dst, result);
 }
 
 /// `sys_cap_delete(a0=cap_handle) -> a0=status` -- releases the capability, **by the same implementation as
@@ -88,23 +85,19 @@ pub fn sys_cap_mint(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
 ///
 /// No authority is checked, and a revoked lease does not stop it: releasing what you hold can only reduce
 /// authority. It differs from `cap_drop` in exactly two ways, both true: an **empty slot** answers
-/// `SlotEmpty` (`cap_drop`: `InvalidCap`), and it **audits every attempt** including failures (`cap_drop`
-/// audits successes).
+/// `SlotEmpty` (`cap_drop`: `InvalidCap`), and it **audits every attempt** including failures, with the error
+/// (`cap_drop` audits successes).
 pub fn sys_cap_delete(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
     let h = CapHandle(tf.gpr[10] as u32);
-    let cs = match ct.cspace_mut(tidx) {
-        Some(c) => c,
-        None => {
-            err(tf, SysError::InternalError);
-            return;
+    let result = (|| {
+        let cs = ct.cspace_mut(tidx).ok_or(SysError::InternalError)?;
+        match fjell_cap::enforcement::cap_drop(cs, h) {
+            Ok(()) => Ok(None),
+            Err(fjell_cap::rights::CapError::Dropped) => Err(SysError::SlotEmpty),
+            Err(e) => Err(e.into()),
         }
-    };
-    match fjell_cap::enforcement::cap_drop(cs, h) {
-        Ok(()) => ok(tf),
-        Err(fjell_cap::rights::CapError::Dropped) => err(tf, SysError::SlotEmpty),
-        Err(e) => err(tf, e.into()),
-    }
-    AUDIT.lock_free_append(AuditKind::CapDelete, h.0 as usize, 0, 0);
+    })();
+    conclude_cap(tf, AuditKind::CapDelete, h.0 as usize, 0, result);
 }
 
 pub fn sys_cap_inspect(tf: &mut TrapFrame, tidx: usize, ct: &CapTable) {
@@ -146,7 +139,7 @@ fn refuse_cap_install(
     object_id: Option<u32>,
 ) {
     err(tf, e);
-    AUDIT.lock_free_append(
+    AUDIT.refused(
         AuditKind::CapInstallRejected,
         target.unwrap_or(0xFFFF),
         object_id.map_or(0xFFFF, |o| o as usize),
@@ -465,7 +458,7 @@ pub fn sys_cap_drop(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
 /// asked for, `arg1` = the capability slot, `result` = the error.
 fn refuse_bind_lease(tf: &mut TrapFrame, e: SysError, lease_id: u32, slot: usize) {
     err(tf, e);
-    AUDIT.lock_free_append(
+    AUDIT.refused(
         AuditKind::LeaseBindRejected,
         lease_id as usize,
         slot,
@@ -606,7 +599,9 @@ pub fn sys_cap_bind_lease(tf: &mut TrapFrame, tidx: usize, ct: &mut CapTable) {
         epoch_at_issue: epoch,
     });
     ok(tf);
-    AUDIT.lock_free_append(AuditKind::CapMint, slot, lease_id.0 as usize, 0);
+    // RFC-0.57-012 D5: a binding is `lease.bound` (`0x0603`), the lease first and then the slot, as in `lease.bind_rejected`. It was written as
+    // `cap.mint` with the two the other way round.
+    AUDIT.lock_free_append(AuditKind::LeaseBound, lease_id.0 as usize, slot, 0);
 }
 
 /// Deliver a PendingMessage into the current task's TrapFrame (for recv/call).
@@ -624,6 +619,32 @@ fn deliver(tf: &mut TrapFrame, msg: &PendingMessage) {
     tf.gpr[16] = (msg.sender_tid as usize) | ((msg.sender_image_id as usize) << 16);
 }
 
+/// Turn the result of an IPC system call into the answer and the record (RFC-0.57-012 D5, E-206). **The one place** for a send, a
+/// receive, a try-receive and a call: the work ends in a result, and the program's answer and the record of a refusal come from it
+/// together, so that a branch cannot write one and forget the other (they stood beside each other, and many branches had only one).
+///
+/// An error other than `WouldBlock` is `ipc.denied`: `arg0` = the slot of the handle, `arg1` = the number of the system call,
+/// `result` = the error -- a malformed tag and a full queue among them. **That nothing is waiting is an answer, and not a refusal.**
+/// The record goes through [`AuditRing::refused`], so a refusal that repeats is counted.
+fn conclude_ipc(tf: &mut TrapFrame, call: SyscallNumber, slot: u32, result: Result<(), SysError>) {
+    if let Err(e) = result {
+        err(tf, e);
+        if e != SysError::WouldBlock {
+            AUDIT.refused(
+                AuditKind::IpcDenied,
+                slot as usize,
+                call as usize,
+                e as isize,
+            );
+        }
+    }
+}
+
+/// The slot of the handle a system call was made with (`a0`), read **before** anything overwrites the register.
+fn handle_slot(tf: &TrapFrame) -> u32 {
+    CapHandle(tf.gpr[REG_A0] as u32).slot() as u32
+}
+
 pub fn sys_ipc_send(
     tf: &mut TrapFrame,
     tidx: usize,
@@ -633,26 +654,27 @@ pub fn sys_ipc_send(
     sched: &mut Scheduler,
     cur_id: TaskId,
 ) {
+    let slot = handle_slot(tf);
+    let result = ipc_send(tf, tidx, ct, et, tasks, sched, cur_id, slot);
+    conclude_ipc(tf, SyscallNumber::IpcSend, slot, result);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ipc_send(
+    tf: &mut TrapFrame,
+    tidx: usize,
+    ct: &mut CapTable,
+    et: &mut EndpointTable,
+    tasks: &mut TaskTable,
+    sched: &mut Scheduler,
+    cur_id: TaskId,
+    slot: u32,
+) -> Result<(), SysError> {
     // RFC-v0.7.4-003 / C-M-07: debug UART writes removed from production IPC path.
     // IPC events are recorded in the audit ring via AuditKind::IpcSend.
-    if let Err(e) = require_endpoint(tf, tidx, ct, CapRights::SEND) {
-        err(tf, e);
-        return;
-    }
-    let (ep_id, msg) = match build_msg(tf, tidx, ct, tasks, false) {
-        Ok(x) => x,
-        Err(e) => {
-            err(tf, e);
-            return;
-        }
-    };
-    let ep = match et.get_mut(ep_id) {
-        Some(e) => e,
-        None => {
-            err(tf, SysError::InvalidCap);
-            return;
-        }
-    };
+    require_endpoint(tf, tidx, ct, CapRights::SEND)?;
+    let (ep_id, msg) = build_msg(tf, tidx, ct, tasks, false)?;
+    let ep = et.get_mut(ep_id).ok_or(SysError::InvalidCap)?;
 
     match ep.send(msg.clone()) {
         Ok(SendResult::Delivered { receiver_tid }) => {
@@ -664,15 +686,13 @@ pub fn sys_ipc_send(
             AUDIT.lock_free_append(AuditKind::IpcSend, tidx, receiver_tid as usize, 0);
         }
         Ok(SendResult::Queued) => {
-            block(tasks, sched, cur_id);
+            block(tasks, sched, cur_id, SyscallNumber::IpcSend, slot);
             ok(tf);
             AUDIT.lock_free_append(AuditKind::IpcSend, tidx, 0, 0);
         }
-        Err(e) => {
-            err(tf, e.into());
-            AUDIT.lock_free_append(AuditKind::IpcDenied, tidx, 0, 0);
-        }
+        Err(e) => return Err(e.into()),
     }
+    Ok(())
 }
 
 /// What a receiver does with a message it has just taken off an endpoint's
@@ -718,34 +738,30 @@ pub fn sys_ipc_recv(
     sched: &mut Scheduler,
     cur_id: TaskId,
 ) {
-    if let Err(e) = require_endpoint(tf, tidx, ct, CapRights::RECV) {
-        err(tf, e);
-        return;
-    }
+    let slot = handle_slot(tf);
+    let result = ipc_recv(tf, tidx, ct, et, tasks, sched, cur_id, slot);
+    conclude_ipc(tf, SyscallNumber::IpcRecv, slot, result);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ipc_recv(
+    tf: &mut TrapFrame,
+    tidx: usize,
+    ct: &mut CapTable,
+    et: &mut EndpointTable,
+    tasks: &mut TaskTable,
+    sched: &mut Scheduler,
+    cur_id: TaskId,
+    slot: u32,
+) -> Result<(), SysError> {
+    require_endpoint(tf, tidx, ct, CapRights::RECV)?;
     let ep_h = CapHandle(tf.gpr[10] as u32);
     let (ep_id, recv_lease) = {
-        let cs = match ct.cspace(tidx) {
-            Some(c) => c,
-            None => {
-                err(tf, SysError::InternalError);
-                return;
-            }
-        };
-        match cs.get(ep_h) {
-            Ok(c) => (c.object_id, c.lease),
-            Err(e) => {
-                err(tf, e);
-                return;
-            }
-        }
+        let cs = ct.cspace(tidx).ok_or(SysError::InternalError)?;
+        let c = cs.get(ep_h)?;
+        (c.object_id, c.lease)
     };
-    let ep = match et.get_mut(ep_id) {
-        Some(e) => e,
-        None => {
-            err(tf, SysError::InvalidCap);
-            return;
-        }
-    };
+    let ep = et.get_mut(ep_id).ok_or(SysError::InvalidCap)?;
     let waiter = match recv_lease {
         Some(lb) => fjell_ipc::endpoint::RecvWaiter::with_lease(tidx as u16, lb),
         None => fjell_ipc::endpoint::RecvWaiter::no_lease(tidx as u16),
@@ -755,11 +771,12 @@ pub fn sys_ipc_recv(
             complete_receive(tf, tidx, ct, tasks, sched, &msg);
         }
         Ok(RecvResult::Queued) => {
-            block(tasks, sched, cur_id);
+            block(tasks, sched, cur_id, SyscallNumber::IpcRecv, slot);
             AUDIT.lock_free_append(AuditKind::IpcRecv, tidx, 0, 0);
         }
-        Err(e) => err(tf, e.into()),
+        Err(e) => return Err(e.into()),
     }
+    Ok(())
 }
 
 pub fn sys_ipc_call(
@@ -771,25 +788,25 @@ pub fn sys_ipc_call(
     sched: &mut Scheduler,
     cur_id: TaskId,
 ) {
-    if let Err(e) = require_endpoint(tf, tidx, ct, CapRights::CALL) {
-        err(tf, e);
-        AUDIT.lock_free_append(AuditKind::IpcDenied, tidx, 0, 0);
-        return;
-    }
-    let (ep_id, msg) = match build_msg(tf, tidx, ct, tasks, true) {
-        Ok(x) => x,
-        Err(e) => {
-            err(tf, e);
-            return;
-        }
-    };
-    let ep = match et.get_mut(ep_id) {
-        Some(e) => e,
-        None => {
-            err(tf, SysError::InvalidCap);
-            return;
-        }
-    };
+    let slot = handle_slot(tf);
+    let result = ipc_call(tf, tidx, ct, et, tasks, sched, cur_id, slot);
+    conclude_ipc(tf, SyscallNumber::IpcCall, slot, result);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ipc_call(
+    tf: &mut TrapFrame,
+    tidx: usize,
+    ct: &mut CapTable,
+    et: &mut EndpointTable,
+    tasks: &mut TaskTable,
+    sched: &mut Scheduler,
+    cur_id: TaskId,
+    slot: u32,
+) -> Result<(), SysError> {
+    require_endpoint(tf, tidx, ct, CapRights::CALL)?;
+    let (ep_id, msg) = build_msg(tf, tidx, ct, tasks, true)?;
+    let ep = et.get_mut(ep_id).ok_or(SysError::InvalidCap)?;
 
     match ep.send(msg.clone()) {
         Ok(SendResult::Delivered { receiver_tid }) => {
@@ -804,23 +821,25 @@ pub fn sys_ipc_call(
                 ct.set_reply(receiver_tid as usize, tidx as u16);
             }
             wake(tasks, sched, receiver_tid);
-            block(tasks, sched, cur_id);
+            block(tasks, sched, cur_id, SyscallNumber::IpcCall, slot);
             ok(tf);
             AUDIT.lock_free_append(AuditKind::IpcCall, tidx, receiver_tid as usize, 0);
         }
         Ok(SendResult::Queued) => {
             // No receiver yet — message queued; block caller until server recvs
             // and then replies.
-            block(tasks, sched, cur_id);
+            block(tasks, sched, cur_id, SyscallNumber::IpcCall, slot);
             ok(tf);
             AUDIT.lock_free_append(AuditKind::IpcCall, tidx, 0, 0);
         }
-        Err(e) => {
-            err(tf, e.into());
-            AUDIT.lock_free_append(AuditKind::IpcDenied, tidx, 0, 0);
-        }
+        Err(e) => return Err(e.into()),
     }
+    Ok(())
 }
+
+/// A reply has **no handle to name**: its authority is the pending reply edge (below), and `a0` is ignored. A refused one is recorded with
+/// `arg0` = `0xFFFF`, *no slot*, as `cap.install_rejected` says *no object determined* (RFC-0.57-012 D5).
+const NO_SLOT: u32 = 0xFFFF;
 
 pub fn sys_ipc_reply(
     tf: &mut TrapFrame,
@@ -829,24 +848,23 @@ pub fn sys_ipc_reply(
     tasks: &mut TaskTable,
     sched: &mut Scheduler,
 ) {
+    let result = ipc_reply(tf, tidx, ct, tasks, sched);
+    conclude_ipc(tf, SyscallNumber::IpcReply, NO_SLOT, result);
+}
+
+fn ipc_reply(
+    tf: &mut TrapFrame,
+    tidx: usize,
+    ct: &mut CapTable,
+    tasks: &mut TaskTable,
+    sched: &mut Scheduler,
+) -> Result<(), SysError> {
     // RFC-0.57-008 A1, A2: a reply's tag says how many words it carries, as a send's does, and the kernel holds that boundary -- it
     // copies that many words and writes zero in the rest, whatever the replier's library did. A tag that cannot be valid is refused
     // **before the reply edge is taken**, so the server is still the one who can answer: refusing after would leave the caller waiting
     // for ever.
-    let tag = match parse_tag(tf.gpr[REG_A1] as u64) {
-        Ok(t) => t,
-        Err(e) => {
-            err(tf, e);
-            return;
-        }
-    };
-    let edge = match ct.take_reply(tidx) {
-        Ok(e) => e,
-        Err(e) => {
-            err(tf, e);
-            return;
-        }
-    };
+    let tag = parse_tag(tf.gpr[REG_A1] as u64)?;
+    let edge = ct.take_reply(tidx)?;
 
     // RFC 034: if the call's lease was revoked while the caller was blocked,
     // the reply edge was already cancelled by wake_or_cancel_blocked_ipc_for_lease
@@ -862,8 +880,7 @@ pub fn sys_ipc_reply(
         if lt.check_active(lb.lease_id, lb.epoch_at_issue).is_err() {
             // Lease revoked: drop the reply silently.  The caller is already
             // either woken (by wake_or_cancel) or will fail on next use.
-            err(tf, SysError::LeaseRevoked);
-            return;
+            return Err(SysError::LeaseRevoked);
         }
     }
 
@@ -885,49 +902,7 @@ pub fn sys_ipc_reply(
     }
     ok(tf);
     AUDIT.lock_free_append(AuditKind::IpcReply, tidx, edge.caller_tid as usize, 0);
-}
-
-/// RFC 034: Wake all tasks blocked in IPC whose lease binding matches
-/// `(lease_id, old_epoch)`.
-///
-/// Called by `dispatch_lease_revoke` after `lt.revoke()` returns the new
-/// epoch.  `old_epoch = new_epoch - 1` (or the last epoch before revocation).
-///
-/// Walks all endpoints once (O(MAX_ENDPOINTS × QUEUE_DEPTH)) and the reply
-/// table once (O(MAX_TASKS)).  Wakes each cancelled task with `LeaseRevoked`.
-pub fn cancel_blocked_ipc_for_lease(
-    lease_id: fjell_abi::lease::LeaseId,
-    old_epoch: u32,
-    ct: &mut CapTable,
-    et: &mut EndpointTable,
-    tasks: &mut TaskTable,
-    sched: &mut Scheduler,
-) {
-    // 1. Cancel blocked senders/receivers across all endpoints.
-    for ep_id in 0..super::table::MAX_ENDPOINTS as u32 {
-        if let Some(ep) = et.get_mut(ep_id) {
-            let cancelled = ep.cancel_by_lease(lease_id, old_epoch);
-            // Wake each cancelled sender.
-            for &tid in cancelled.senders() {
-                wake_with_error(tasks, sched, tid, SysError::LeaseRevoked);
-            }
-            // Wake each cancelled receiver.
-            for &tid in cancelled.receivers() {
-                wake_with_error(tasks, sched, tid, SysError::LeaseRevoked);
-            }
-        }
-    }
-    // 2. Cancel reply edges (blocked callers waiting for a reply).
-    let (caller_tids, n) = ct.cancel_replies_for_lease(lease_id, old_epoch);
-    for tid in &caller_tids[..n] {
-        wake_with_error(tasks, sched, *tid, SysError::LeaseRevoked);
-    }
-    AUDIT.lock_free_append(
-        AuditKind::IpcDenied, // closest existing kind for now
-        lease_id.0 as usize,
-        old_epoch as usize,
-        0,
-    );
+    Ok(())
 }
 
 /// `sys_ipc_try_recv(a0=ep_handle) -> a0=status [, a1..=message]`
@@ -951,43 +926,39 @@ pub fn sys_ipc_try_recv(
     tasks: &mut TaskTable,
     sched: &mut Scheduler,
 ) {
+    let slot = handle_slot(tf);
+    let result = ipc_try_recv(tf, tidx, ct, et, tasks, sched);
+    conclude_ipc(tf, SyscallNumber::IpcTryRecv, slot, result);
+}
+
+fn ipc_try_recv(
+    tf: &mut TrapFrame,
+    tidx: usize,
+    ct: &mut CapTable,
+    et: &mut EndpointTable,
+    tasks: &mut TaskTable,
+    sched: &mut Scheduler,
+) -> Result<(), SysError> {
     // Validate endpoint cap (including lease).
-    if let Err(e) = require_endpoint(tf, tidx, ct, CapRights::RECV) {
-        err(tf, e);
-        return;
-    }
+    require_endpoint(tf, tidx, ct, CapRights::RECV)?;
     let ep_h = CapHandle(tf.gpr[10] as u32);
     // Resolve the endpoint id in a scope of its own: the shared borrow of `ct`
     // ends here, before `complete_receive` takes it mutably.
     let ep_id = {
-        let cs = match ct.cspace(tidx) {
-            Some(c) => c,
-            None => {
-                err(tf, SysError::InternalError);
-                return;
-            }
-        };
-        match cs.get(ep_h) {
-            Ok(cap) => cap.object_id,
-            Err(e) => {
-                err(tf, e);
-                return;
-            }
-        }
+        let cs = ct.cspace(tidx).ok_or(SysError::InternalError)?;
+        cs.get(ep_h)?.object_id
     };
-    let ep = match et.get_mut(ep_id) {
-        Some(e) => e,
-        None => {
-            err(tf, SysError::InvalidCap);
-            return;
-        }
-    };
+    let ep = et.get_mut(ep_id).ok_or(SysError::InvalidCap)?;
 
     use fjell_ipc::endpoint::EndpointError;
     match ep.try_recv() {
-        Ok(msg) => complete_receive(tf, tidx, ct, tasks, sched, &msg),
-        Err(EndpointError::WouldBlock) => err(tf, SysError::WouldBlock),
-        Err(_) => err(tf, SysError::InternalError),
+        Ok(msg) => {
+            complete_receive(tf, tidx, ct, tasks, sched, &msg);
+            Ok(())
+        }
+        // Nothing waiting is an answer and not a refusal: `conclude_ipc` does not record it.
+        Err(EndpointError::WouldBlock) => Err(SysError::WouldBlock),
+        Err(_) => Err(SysError::InternalError),
     }
 }
 
@@ -1013,9 +984,14 @@ pub(crate) fn wake_with_error(tasks: &mut TaskTable, sched: &mut Scheduler, tid:
     }
 }
 
-fn block(tasks: &mut TaskTable, sched: &mut Scheduler, id: TaskId) {
+/// Block the running task in an IPC call, and **say which call and which slot** (`BlockReason::Ipc`): when a lease revocation wakes it,
+/// its record names what it waited in (RFC-0.57-012 D5).
+fn block(tasks: &mut TaskTable, sched: &mut Scheduler, id: TaskId, call: SyscallNumber, slot: u32) {
     if let Some(t) = tasks.get_mut(id) {
-        t.state = TaskState::Blocked(BlockReason::ReservedForIpc);
+        t.state = TaskState::Blocked(BlockReason::Ipc {
+            call: call as u16,
+            slot,
+        });
     }
     // Suspend the current slot without dequeuing the next task.
     // schedule_next in the trap dispatcher calls choose_next() after this

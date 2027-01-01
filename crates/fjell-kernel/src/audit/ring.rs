@@ -9,6 +9,8 @@
 use core::cell::Cell;
 
 use fjell_abi::task::TaskId;
+use fjell_audit_format::refusal::{Refusal, Repeat, Verdict};
+use fjell_task::tcb::MAX_TASKS;
 
 /// Maximum number of events stored in the kernel ring. Defined once, in
 /// `fjell-audit-format`, because `auditd` needs it to say where a loss happened.
@@ -89,6 +91,9 @@ pub struct AuditRing {
     running: Cell<u16>,
     /// RFC-0.41-006 R1: traps taken so far, stamped onto every record.
     ticks: Cell<u64>,
+    /// RFC-0.57-012 D5: for each place in the task table, the last refusal and how often it came (what decides is
+    /// `fjell_audit_format::refusal::Repeat`, which knows nothing of this ring). Cleared when the place is freed.
+    refusals: [Cell<Repeat>; MAX_TASKS],
 }
 
 /// What `sys_audit_wait` should do, decided by [`AuditRing::park`].
@@ -119,6 +124,7 @@ impl AuditRing {
             wake: Cell::new(None),
             running: Cell::new(0xFFFF),
             ticks: Cell::new(0),
+            refusals: [const { Cell::new(Repeat::new()) }; MAX_TASKS],
         }
     }
 
@@ -133,8 +139,54 @@ impl AuditRing {
         self.ticks.set(self.ticks.get() + 1);
     }
 
-    /// Append an event.  Drops silently (incrementing drop counters) when full.
+    /// Append an event about the task that is running.  Drops silently (incrementing drop counters) when full.
     pub fn lock_free_append(&self, kind: AuditKind, arg0: usize, arg1: usize, result: isize) {
+        self.append_for(self.running.get(), kind, arg0, arg1, result);
+    }
+
+    /// Write **a refusal** (RFC-0.57-012 D5): what the running task was told no to. The first is written in full; the same one
+    /// again only the 2nd, 4th, 8th time and so on, as `refused.again`; a different one is always written in full. **Every refusal
+    /// the kernel records goes through here**, so that a program whose capability is gone, and that tries again for ever, cannot push
+    /// everything else out of the trail. A success does not (it is not a refusal).
+    pub fn refused(&self, kind: AuditKind, arg0: usize, arg1: usize, result: isize) {
+        let place = self.running.get() as usize;
+        let verdict = match self.refusals.get(place) {
+            Some(cell) => {
+                let mut memory = cell.get();
+                let verdict = memory.refused(Refusal {
+                    kind: kind as u16,
+                    arg0,
+                    arg1,
+                    result,
+                });
+                cell.set(memory);
+                verdict
+            }
+            // No task is running (before the first is scheduled): nothing to remember it against.
+            None => Verdict::Write,
+        };
+        match verdict {
+            Verdict::Write => self.lock_free_append(kind, arg0, arg1, result),
+            Verdict::WriteAgain { times } => self.lock_free_append(
+                AuditKind::RefusedAgain,
+                kind as usize,
+                times as usize,
+                result,
+            ),
+            Verdict::Skip => {}
+        }
+    }
+
+    /// The task in `place` is gone: the next one to get it starts with nothing remembered, so its first refusal is written in full.
+    pub fn forget_refusals(&self, place: u16) {
+        if let Some(cell) = self.refusals.get(place as usize) {
+            cell.set(Repeat::new());
+        }
+    }
+
+    /// Append an event about the task in slot `task`, which need not be the one that is running: a task that is **woken** by a
+    /// lease revocation is the subject of its own record (RFC-0.57-012 D5).
+    pub fn append_for(&self, task: u16, kind: AuditKind, arg0: usize, arg1: usize, result: isize) {
         // R7: filtered at the append site, so a filtered record never takes a slot.
         if kind == AuditKind::TaskSwitch && !RECORD_TASK_SWITCH {
             return;
@@ -151,7 +203,7 @@ impl AuditRing {
         self.records[idx].set(Some(AuditRecord {
             seq,
             tick: self.ticks.get(),
-            task: self.running.get(),
+            task,
             kind,
             arg0,
             arg1,

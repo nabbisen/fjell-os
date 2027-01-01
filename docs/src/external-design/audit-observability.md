@@ -27,7 +27,7 @@ The kernel writes every record, into a ring of 256 records in its own memory. No
 | `seq` | The number of the record. It rises by one and never repeats |
 | `kind` | What happened |
 | `arg0`, `arg1` | Details, by kind |
-| `result` | 0 when it succeeded, otherwise the negative value of the `SysError`. **Some records say 0 for what was refused**, see below |
+| `result` | 0 when it succeeded, otherwise the negative value of the `SysError` |
 | `task` | The slot of the task that was running, or `null` |
 | `tick` | How many traps the kernel had taken. **It orders the records, and it is not a time** |
 
@@ -38,8 +38,8 @@ The binary form that `audit_drain` hands out is `AuditRecordBin`, 32 bytes, in `
 | Subject | Recorded | Not recorded |
 |---|---|---|
 | Capabilities | Copying, minting, deleting, dropping, revoking. Installing, and a refused install | The capabilities that a task is created with (row 45) |
-| Leases | Revoking. Binding, under the name `cap.mint`. A refused binding, and a refused revocation | Creating one |
-| Messages | Send, receive, call and reply. Of what was refused: a call without the right capability, and a message that an endpoint could not take | A send or a receive without the right capability |
+| Leases | Revoking. Binding, as `lease.bound`. A refused binding, and a refused revocation | Creating one |
+| Messages | Send, receive, call and reply. **Every refusal**, as `ipc.denied`, with the slot, the number of the call and the error. A task that a revocation woke, with the slot and the call that it waited in | That nothing was waiting (`WouldBlock`), which is an answer and not a refusal |
 | Tasks | The start of the kernel, exit and fault, and the creation of `init` | The creation of any other task |
 | Calls | An unknown call | Most refusals (row 11) |
 | Privileged operations | — | Mapping a device, DMA, binding an interrupt, restarting the machine (row 45) |
@@ -47,11 +47,19 @@ The binary form that `audit_drain` hands out is `AuditRecordBin`, 32 bytes, in `
 The format also has kinds for a memory mapping, a page fault, a system call, a change of task, and a task that used up its time. The kernel writes none of these.
 A change of task is left out on purpose: there would be so many that they would push out what matters. **Messages are not left out, and they can do exactly that** (row 66).
 
-**Do not count `ipc.denied` as refusals** (row 45). The kernel writes one for a refused message, with `result` 0, as if it had succeeded. It also writes
-one each time that a lease is revoked, whether a message was waiting or not. In a normal boot nearly all of them are of the second kind.
+**What an `ipc.denied` says.** `arg0` is the slot of the handle the call was made with (`0xFFFF` for a reply, which names none), `arg1` is the number of the call (send 20,
+receive 21, call 22, reply 23, try-receive 24), and `result` is the error. A task that was **woken** because its lease was revoked has a record of its own,
+about that task, with the slot and the call that it waited in and `LeaseRevoked`. A revocation that nobody waited on leaves `lease.revoked` and nothing else.
+(Before 0.57 the kernel wrote an `ipc.denied` beside every revocation, with the lease and the epoch where the slot and the call belong and a `result` of 0: 283 of the 284 in a boot.)
 
-**Do not take a `cap.copy`, `cap.mint`, `cap.delete` or `cap.revoke` as proof that it was done.** These records say 0 also when the call failed, for example because the slot was taken. A `cap.mint`
-with a slot in `arg0` and the number of a lease in `arg1` is a binding, and no new capability. All of this is one defect (E-206).
+**A refusal that repeats is counted.** The first is written in full. The same one again, by the same task, is written the 2nd, 4th, 8th time and so on, as `refused.again`: `arg0` is the
+number of the kind that was refused (24 for `ipc.denied`), `arg1` how many times it has been refused, `result` the error. A different refusal in between starts the count again.
+A program that asks a thousand times after its lease is gone leaves ten records, the last of them saying 512: the trail does not say 1000, because the next record would be the 1024th.
+What is kept is for each place in the task table, and it is cleared when the place is freed.
+
+**A `cap.copy`, `cap.mint` or `cap.delete` says whether it was done.** `result` is 0 when it was, and the error when it was not (the slot was taken, the right was missing, the source had less
+than was asked for). `arg0` is the handle of the source with its generation, and `arg1` the destination slot. A binding is `lease.bound`: the lease in `arg0` and the slot in `arg1`. A refused install, binding and revocation (`cap.install_rejected`,
+`lease.bind_rejected`, `lease.revoke_rejected`) are counted in the same way. The numbers: `refused.again` is `25` and `lease.bound` is `0x0603`.
 
 ## 3. Nothing is lost in silence
 
@@ -82,7 +90,7 @@ for the trail.
 |---|---|
 | No record survives a power cut | 37 |
 | Most refusals leave no record | 11 |
-| Several privileged operations that succeed leave no record. Some records say what did not happen (E-206) | 45 |
+| Several privileged operations that succeed leave no record | 45 |
 | A program that sends many messages can push important records out of the ring | 66 |
 | State cannot be asked for, and cannot be exported | 51 |
 | Anyone who can read the console can read the trail. No record is signed | 50 |

@@ -127,8 +127,14 @@ impl TaskState {
 pub enum BlockReason {
     Yield,
     Sleep,
-    /// Placeholder for M3 IPC blocking.
-    ReservedForIpc,
+    /// Blocked in an IPC system call, and **which one, through which handle**: `call` is the number of the system call
+    /// (`SyscallNumber` as `u16`: send, receive or call) and `slot` is the slot of the handle it was made with. A task that is
+    /// woken because a lease was revoked is recorded with exactly these (RFC-0.57-012 D5, E-206). They cannot be read from the
+    /// task's registers afterwards: for a sender and a caller the handle register is overwritten when it begins to wait.
+    Ipc {
+        call: u16,
+        slot: u32,
+    },
     /// Blocked in `sys_irq_wait` on the given PLIC source (RFC-0.25-001).
     Irq(u32),
     /// Blocked in `sys_audit_wait` until the audit ring is non-empty

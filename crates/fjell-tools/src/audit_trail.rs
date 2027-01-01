@@ -152,6 +152,69 @@ pub fn judge_observed(text: &str, spec: &str) -> Result<String, String> {
     ))
 }
 
+/// `spec` is `"<begin prefix> => <end prefix> => <present text> => <absent text>"` (RFC-0.57-012 D5): between the first line containing
+/// `<begin prefix>` and the first line containing `<end prefix>` after it, **at least one line contains `<present text>` and no line
+/// contains `<absent text>`**. Returns how many lines there were between.
+///
+/// This is how the `audit` tier asks for *nothing*: a lease that is revoked while nobody waits on it leaves `lease.revoked` and **no
+/// `ipc.denied`** (it used to leave one, with the lease and the epoch where a slot and a call belong, beside every revocation). An absence
+/// is only worth asking for next to a presence that proves the window saw the trail: a run that printed nothing between the two lines would
+/// pass "no `ipc.denied` there" too, so `<present text>` is required, and a missing begin or end line is an error.
+pub fn judge_between(text: &str, spec: &str) -> Result<String, String> {
+    let parts: Vec<&str> = spec.split(" => ").collect();
+    if parts.len() != 4 {
+        return Err(format!(
+            "bad expect_between `{spec}`: want `<begin prefix> => <end prefix> => <present text> => <absent text>`"
+        ));
+    }
+    let (begin, end, present, absent) = (parts[0], parts[1], parts[2], parts[3]);
+    if present.is_empty() || absent.is_empty() {
+        return Err(format!(
+            "bad expect_between `{spec}`: the present and the absent text must not be empty"
+        ));
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    let Some(b) = lines.iter().position(|l| l.contains(begin)) else {
+        return Err(format!(
+            "no line contains the begin marker `{begin}`; nothing was checked"
+        ));
+    };
+    let Some(e) = lines
+        .iter()
+        .skip(b + 1)
+        .position(|l| l.contains(end))
+        .map(|j| b + 1 + j)
+    else {
+        return Err(format!(
+            "no line containing the end marker `{end}` follows the begin marker (line {})",
+            b + 1
+        ));
+    };
+    let between = &lines[b + 1..e];
+    if let Some(j) = between.iter().position(|l| l.contains(absent)) {
+        return Err(format!(
+            "line {} contains `{absent}`, between `{begin}` (line {}) and `{end}` (line {}): {}",
+            b + 2 + j,
+            b + 1,
+            e + 1,
+            between[j]
+        ));
+    }
+    if !between.iter().any(|l| l.contains(present)) {
+        return Err(format!(
+            "no line containing `{present}` between `{begin}` (line {}) and `{end}` (line {}): the window saw nothing, and an absence in it proves nothing",
+            b + 1,
+            e + 1
+        ));
+    }
+    Ok(format!(
+        "`{present}` present and `{absent}` absent in the {} lines between lines {} and {}",
+        between.len(),
+        b + 1,
+        e + 1
+    ))
+}
+
 /// `spec` is `"<line substring> => <number|null>"` (RFC-0.41-006 R1): every record line
 /// containing the substring must carry `"task":` followed by a decimal number (`number`) or
 /// by `null` (`null`), and by a `"tick":` number. At least one line must match.
@@ -756,5 +819,46 @@ mod scoped_tests {
         assert!(judge_scoped("x\n", r#""kind":"boot" => null"#).is_err());
         assert!(judge_scoped("x", "a => b").is_err());
         assert!(judge_scoped("x", "only").is_err());
+    }
+}
+
+#[cfg(test)]
+mod between_tests {
+    use super::*;
+
+    const SPEC: &str = "quiet begins => quiet ends => lease.revoked => ipc.denied";
+
+    #[test]
+    fn a_window_with_the_presence_and_without_the_absence_passes() {
+        let log = "x\nquiet begins\nkind lease.revoked\nquiet ends\nkind ipc.denied\n";
+        assert!(
+            judge_between(log, SPEC).is_ok(),
+            "an ipc.denied outside the window does not count"
+        );
+    }
+
+    #[test]
+    fn the_absent_text_inside_the_window_fails_and_says_which_line() {
+        let log = "quiet begins\nkind lease.revoked\nkind ipc.denied arg0 3\nquiet ends\n";
+        let e = judge_between(log, SPEC).unwrap_err();
+        assert!(e.contains("line 3") && e.contains("ipc.denied"), "{e}");
+    }
+
+    #[test]
+    fn an_empty_window_proves_nothing_and_is_refused() {
+        let log = "quiet begins\nquiet ends\n";
+        assert!(
+            judge_between(log, SPEC)
+                .unwrap_err()
+                .contains("proves nothing")
+        );
+    }
+
+    #[test]
+    fn a_missing_begin_or_end_or_a_malformed_spec_is_refused() {
+        assert!(judge_between("lease.revoked\nquiet ends\n", SPEC).is_err());
+        assert!(judge_between("quiet begins\nlease.revoked\n", SPEC).is_err());
+        assert!(judge_between("x", "a => b => c").is_err());
+        assert!(judge_between("x", "a => b => => d").is_err());
     }
 }

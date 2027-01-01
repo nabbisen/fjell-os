@@ -29,7 +29,7 @@ Empty → Created → Runnable ⇄ Running → Exited(i32)
 | `Created → Runnable` | `sys_task_start` (`TaskStart`), which enqueues the task |
 | `Runnable → Running` | Scheduler picks this task |
 | `Running → Runnable` | `sys_yield`. Nothing else: the timer interrupt is off (below) |
-| `Running → Blocked` | IPC wait (`BlockReason::ReservedForIpc`, set in `cap/syscall.rs`), `sys_irq_wait` (`Irq`), `sys_audit_wait` (`AuditRing`) |
+| `Running → Blocked` | IPC wait (`BlockReason::Ipc { call, slot }`, set in `cap/syscall.rs`: the call and the slot it waits in), `sys_irq_wait` (`Irq`), `sys_audit_wait` (`AuditRing`) |
 | `Running → Faulted` | A user page fault, an illegal instruction, or any other trap cause from user mode. **An unknown syscall number does not fault the task**: it returns `UnknownSyscall` |
 | `Running → Exited` | `sys_exit` |
 | `Blocked → Runnable` | The IPC delivered, the interrupt arrived, the audit ring received a record |

@@ -369,7 +369,7 @@ pub extern "C" fn service_main() -> ! {
                     fjell_syscall::sys_ipc_send(SLOT_NEG_TEST_EP, tags::IPC_TEST_ABOUT_TO_BLOCK);
 
                 // Block in ipc_recv with the leased cap.
-                // Woken by cancel_blocked_ipc_for_lease when neg-test revokes.
+                // Woken by wake_or_cancel_blocked_ipc_for_lease when neg-test revokes.
                 match sys_ipc_recv(leased_h.0) {
                     Err(_) => {
                         // LeaseRevoked (or other error) — the RFC 034 revoke path works.

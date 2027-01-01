@@ -49,8 +49,8 @@ pub struct Classified {
 pub const CLASSIFIED: &[Classified] = &[
     Classified {
         file: "cap/syscall.rs",
-        func: "sys_ipc_reply",
-        reason: "its authority is the pending reply edge (the call being served), not a capability handle, so \
+        func: "ipc_reply",
+        reason: "the body of `sys_ipc_reply` (which only turns its result into the answer and the record, RFC-0.57-012 D5): its authority is the pending reply edge (the call being served), not a capability handle, so \
                  the funnel has nothing to authorise; the lease check here is on the edge's own binding",
     },
     Classified {

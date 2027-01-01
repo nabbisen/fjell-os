@@ -12,6 +12,8 @@
 
 #![no_std]
 
+pub mod refusal;
+
 // ── Kind discriminant ────────────────────────────────────────────────────────
 
 /// Declares [`AuditKind`] and the one list that [`AuditKind::from_u16`] reads, from the
@@ -73,7 +75,18 @@ audit_kinds! {
         IpcRecv = 21,
         IpcCall = 22,
         IpcReply = 23,
+        /// A send, a receive, a try-receive or a call that ended in an error other than `WouldBlock`, or a task that was woken
+        /// because the lease it waited on was revoked (RFC-0.57-012 D5, E-206).
+        ///
+        /// `arg0` = the slot of the handle, `arg1` = the number of the system call, `result` = the error (`SysError`). For a task
+        /// woken by a revocation the record's `task` is the one that was woken, `arg0` and `arg1` are the slot and the call that it
+        /// waited in, and `result` is `LeaseRevoked`.
         IpcDenied = 24,
+        /// A refusal that repeats (RFC-0.57-012 D5, E-206): the same task was refused the same thing, with the same error, again.
+        /// Only the 2nd, 4th, 8th time and so on is written ([`refusal::Repeat`]).
+        ///
+        /// `arg0` = the kind of the refusal (`AuditKind` as `u16`), `arg1` = how many times so far, `result` = the error.
+        RefusedAgain = 25,
         // v0.2 scheduler events (RFC 037)
         /// RFC 037 (v0.2.0): task consumed its quantum without voluntary yield.
         TaskQuantumExceeded = 30,
@@ -83,6 +96,11 @@ audit_kinds! {
         /// `arg0` = the lease id asked for, `arg1` = the capability slot, `result` = the
         /// refusal (`SysError`).
         LeaseBindRejected = 0x0604,
+        /// A capability was bound to a lease (RFC-0.57-012 D5, E-206): **`0x0603`**, the code RFC-v0.7.4-003 specified
+        /// (`AUDIT_LEASE_BOUND`). Before, a binding was written as `cap.mint` with the two arguments the other way round.
+        ///
+        /// `arg0` = the lease id, `arg1` = the capability slot (as in `lease.bind_rejected`), `result` = 0.
+        LeaseBound = 0x0603,
         /// RFC-0.45-002 R4 (ruling 4): a `sys_cap_install` that succeeded. **`0x0601`**, the
         /// code RFC-v0.7.4-003 specified (`AUDIT_CAP_INSTALLED`).
         ///
@@ -149,8 +167,10 @@ impl AuditKind {
             Self::IpcCall => "ipc.call",
             Self::IpcReply => "ipc.reply",
             Self::IpcDenied => "ipc.denied",
+            Self::RefusedAgain => "refused.again",
             Self::TaskQuantumExceeded => "task.quantum_exceeded",
             Self::LeaseBindRejected => "lease.bind_rejected",
+            Self::LeaseBound => "lease.bound",
             Self::CapInstalled => "cap.installed",
             Self::CapInstallRejected => "cap.install_rejected",
             Self::LeaseRevokeRejected => "lease.revoke_rejected",
@@ -485,8 +505,10 @@ mod e216_one_number_per_kind_tests {
         (AuditKind::IpcCall, 22),
         (AuditKind::IpcReply, 23),
         (AuditKind::IpcDenied, 24),
+        (AuditKind::RefusedAgain, 25),
         (AuditKind::TaskQuantumExceeded, 30),
         (AuditKind::LeaseBindRejected, 0x0604),
+        (AuditKind::LeaseBound, 0x0603),
         (AuditKind::CapInstalled, 0x0601),
         (AuditKind::CapInstallRejected, 0x0602),
         (AuditKind::LeaseRevokeRejected, 0x0606),

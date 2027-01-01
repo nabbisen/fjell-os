@@ -112,6 +112,8 @@ fn destroy_inner(target: TaskId, caller: Option<TaskId>) -> Result<u64, SysError
         crate::cap::syscall::wake_with_error(table, sched, caller_idx, SysError::Canceled);
     }
     crate::audit::ring::AUDIT.forget(target);
+    // RFC-0.57-012 D5: the next task in this place starts with no refusal remembered against it.
+    crate::audit::ring::AUDIT.forget_refusals(index as u16);
     crate::irq_table().release_task(target);
     sched.forget(target);
 
