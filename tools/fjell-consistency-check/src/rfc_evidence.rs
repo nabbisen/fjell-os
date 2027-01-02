@@ -26,7 +26,7 @@
 //!
 //! | Citation | Resolves when | Resolved against |
 //! |---|---|---|
-//! | `syscall:<Name>` | `SyscallNumber::<Name>` is declared **and not in `undispatched`** | `tests/syscall/expected.toml` (the file `syscall-surface` holds equal to the source) and the ABI enum, **through the same two parsers** (`syscall_table`) -- one rule, not a second parser |
+//! | `syscall:<Name>` | `SyscallNumber::<Name>` is declared **and not in `undispatched`**; or, **in an `Implemented` RFC only**, `<Name>` is in the `retired` list (the call is gone, and the evidence says what was true when the RFC was released: the PASS line names each) | `tests/syscall/expected.toml` (the file `syscall-surface` holds equal to the source) and the ABI enum, **through the same two parsers** (`syscall_table`) -- one rule, not a second parser |
 //! | `marker:<profile>:<MARKER>` | the marker is a line of that profile's rendering | `tests/qemu/artifacts/<profile>/expected-markers.txt`, the tracked, derived rendering (a profile with none has no gated markers) |
 //! | `file:<path>` | the path is a non-empty file | the working tree |
 //! | `test:<path>::<name>` | `<path>` holds `fn <name>(` preceded by `#[test]` | the file's text. **The weakest kind**, named so |
@@ -371,6 +371,9 @@ pub enum SyscallState {
     Dispatched,
     Undispatched,
     Undeclared,
+    /// Not declared, and **named in `tests/syscall/expected.toml`'s `retired` list**: the call is gone. What a released RFC said about it was true
+    /// when it was released; what an RFC that is not finished says about it is not (RFC-0.57-012, the review of 2027-01-02).
+    Retired,
     /// The two committed facts could not be read; the reason.
     Unknown(String),
 }
@@ -486,7 +489,11 @@ impl World for FsWorld {
             Err(e) => SyscallState::Unknown(e.clone()),
             Ok((declared, expected)) => {
                 if !declared.iter().any(|d| d == name) {
-                    SyscallState::Undeclared
+                    if expected.retired.iter().any(|(_, r)| r == name) {
+                        SyscallState::Retired
+                    } else {
+                        SyscallState::Undeclared
+                    }
                 } else if expected.undispatched.iter().any(|u| u == name) {
                     SyscallState::Undispatched
                 } else {
@@ -607,7 +614,12 @@ pub fn resolve(c: &Citation, w: &dyn World) -> Result<(), String> {
                 c.render()
             )),
             SyscallState::Undeclared => Err(format!(
-                "`{}`: no `SyscallNumber::{name}` is declared in {ABI_SYSCALL_PATH}",
+                "`{}`: no `SyscallNumber::{name}` is declared in {ABI_SYSCALL_PATH}, and `{name}` is not in the `retired` list of {EXPECTED_PATH} either",
+                c.render()
+            )),
+            SyscallState::Retired => Err(format!(
+                "`{}`: `{name}` is a retired call (the `retired` list of {EXPECTED_PATH}): it is gone, and only an RFC that says `Implemented` may cite it, as a \
+                 statement about the past. An RFC that is not finished cannot rest on a call that does not exist",
                 c.render()
             )),
             SyscallState::Unknown(why) => Err(format!(
@@ -724,6 +736,8 @@ pub struct Examination {
     /// Whether any `**Evidence:**` line was declared at all.
     pub declared: bool,
     pub problems: Vec<String>,
+    /// The `syscall:` citations, in an `Implemented` RFC, of a call that is retired: accepted, and said so (the evidence speaks of the past).
+    pub retired: Vec<String>,
 }
 
 impl Examination {
@@ -772,6 +786,15 @@ pub fn examine(
                         if shipped && let Citation::Marker { profile, marker } = c {
                             ex.problems
                                 .push(marker_refusal(&rfc_id(file_name), profile, marker));
+                            continue;
+                        }
+                        // A retired call is accepted **only** in an RFC that says `Implemented`: when that one was released the call existed. Any other RFC
+                        // gets the refusal of `resolve`, which says the same.
+                        if shipped
+                            && let Citation::Syscall(n) = c
+                            && w.syscall(n) == SyscallState::Retired
+                        {
+                            ex.retired.push(c.render());
                             continue;
                         }
                         if let Err(why) = resolve(c, w) {
@@ -824,6 +847,8 @@ pub struct Report {
     pub uncovered_pre: usize,
     pub known_false: Vec<String>,
     pub waived: Vec<String>,
+    /// Citations of a retired call, each as `<RFC id> <citation>`: accepted in an `Implemented` RFC, and named in the PASS line.
+    pub retired: Vec<String>,
 }
 
 fn kind_index(k: Kind) -> usize {
@@ -871,6 +896,9 @@ pub fn judge(
             report.evidenced += 1;
             for c in &ex.citations {
                 report.by_kind[kind_index(c.kind())] += 1;
+            }
+            for c in &ex.retired {
+                report.retired.push(format!("{id} {c}"));
             }
         }
         // A listed RFC's *missing* evidence is exempt (its false status is what is being kept
@@ -968,6 +996,15 @@ pub fn render_pass(r: &Report) -> String {
             r.known_false.join(", ")
         )
     };
+    let retired = if r.retired.is_empty() {
+        "0 citations of a retired call".to_string()
+    } else {
+        format!(
+            "{} citation(s) of a call that is retired -- accepted, because an `Implemented` RFC may say what was true when it was released, and this evidence speaks of the past: {}",
+            r.retired.len(),
+            r.retired.join(", ")
+        )
+    };
     let wv = if r.waived.is_empty() {
         "0 waivers".to_string()
     } else {
@@ -976,7 +1013,7 @@ pub fn render_pass(r: &Report) -> String {
     format!(
         "{NAME}: PASS ({} RFC(s) evidenced -- their citations RESOLVE ({kinds}), which is not a \
          guarantee the mechanism is sufficient; {required}; {} done RFC(s) from before 0.45 declare \
-         no evidence and are NOT covered by this check; {kf}; {wv})",
+         no evidence and are NOT covered by this check; {retired}; {kf}; {wv})",
         r.evidenced, r.uncovered_pre
     )
 }
@@ -990,6 +1027,8 @@ mod tests {
     struct Fake {
         declared: Vec<&'static str>,
         undispatched: Vec<&'static str>,
+        /// The names of the calls that are gone (the `retired` list).
+        retired: Vec<&'static str>,
         markers: BTreeMap<&'static str, &'static str>,
         files: BTreeMap<&'static str, &'static str>,
         /// `(rfc, name) -> the promoted log's text` (RFC-0.56-002 D6).
@@ -1023,7 +1062,11 @@ mod tests {
         }
         fn syscall(&self, name: &str) -> SyscallState {
             if !self.declared.contains(&name) {
-                SyscallState::Undeclared
+                if self.retired.contains(&name) {
+                    SyscallState::Retired
+                } else {
+                    SyscallState::Undeclared
+                }
             } else if self.undispatched.contains(&name) {
                 SyscallState::Undispatched
             } else {
@@ -1427,6 +1470,94 @@ mod tests {
         assert!(!ex.evidenced());
         assert!(
             ex.problems[0].contains("undispatched"),
+            "{:#?}",
+            ex.problems
+        );
+    }
+
+    /// A call that is gone (RFC-0.57-012, the review of 2027-01-02): `CapDelete` is in the `retired` list and not declared.
+    fn world_with_a_retired_call() -> Fake {
+        let mut w = world();
+        w.retired = vec!["CapDelete"];
+        w
+    }
+
+    /// The released RFC that cites `syscall:CapDelete` (RFC-0.47-001 is one) is accepted -- and said so in the PASS line.
+    #[test]
+    fn an_implemented_rfc_may_cite_a_retired_call_and_the_line_says_so() {
+        let w = world_with_a_retired_call();
+        let text = rfc(
+            "Implemented",
+            "**Evidence:** syscall:CapDelete, syscall:CapMint",
+        );
+        let ex = examine(
+            Folder::Done,
+            "RFC-0.47-001-x.md",
+            &text,
+            Some("Implemented"),
+            &w,
+        );
+        assert!(ex.evidenced(), "{:#?}", ex.problems);
+        assert_eq!(ex.retired, vec!["syscall:CapDelete".to_string()]);
+        let mut t = BTreeMap::new();
+        t.insert("RFC-0.47-001-x.md", text);
+        let line = render_pass(&judge(&files_of(&t), &w, &[], &[]).unwrap());
+        assert!(
+            line.contains("1 citation(s) of a call that is retired")
+                && line.contains("RFC-0.47-001 syscall:CapDelete")
+                && line.contains("speaks of the past"),
+            "{line}"
+        );
+        // And a tree with none says that, so the clause is never silently absent.
+        let mut t = BTreeMap::new();
+        t.insert(
+            "RFC-0.47-001-x.md",
+            rfc("Implemented", "**Evidence:** syscall:CapMint"),
+        );
+        let line = render_pass(&judge(&files_of(&t), &w, &[], &[]).unwrap());
+        assert!(line.contains("0 citations of a retired call"), "{line}");
+    }
+
+    /// An RFC that is not finished cannot rest on a call that is gone.
+    #[test]
+    fn an_accepted_rfc_may_not_cite_a_retired_call() {
+        let w = world_with_a_retired_call();
+        let text = rfc("Accepted", "**Evidence:** syscall:CapDelete");
+        let ex = examine(
+            Folder::Accepted,
+            "RFC-0.57-001-x.md",
+            &text,
+            Some("Accepted"),
+            &w,
+        );
+        assert_eq!(ex.problems.len(), 1, "{:#?}", ex.problems);
+        assert!(
+            ex.problems[0].contains("`CapDelete` is a retired call")
+                && ex.problems[0].contains("only an RFC that says `Implemented`"),
+            "{:#?}",
+            ex.problems
+        );
+        assert!(ex.retired.is_empty());
+        // Promotion asks the same question as the gate, with the status it will have: `Implemented` accepts it.
+        assert!(promotion_problems("RFC-0.57-002-x.md", &text, &w).is_empty());
+    }
+
+    /// A name that is in neither list is refused, for an `Implemented` RFC too: a misspelled name must not pass because retired ones do.
+    #[test]
+    fn a_name_in_neither_list_is_still_refused() {
+        let w = world_with_a_retired_call();
+        let text = rfc("Implemented", "**Evidence:** syscall:CapDelet");
+        let ex = examine(
+            Folder::Done,
+            "RFC-0.47-002-x.md",
+            &text,
+            Some("Implemented"),
+            &w,
+        );
+        assert!(!ex.evidenced());
+        assert!(
+            ex.problems[0].contains("no `SyscallNumber::CapDelet` is declared")
+                && ex.problems[0].contains("not in the `retired` list"),
             "{:#?}",
             ex.problems
         );

@@ -14,6 +14,10 @@
 //!      shape `unsafe-audit`'s seeded exemptions have: it fails when its syscall is no longer undispatched (stale), when it has
 //!      no reason or no expiry, and **when the workspace version has moved past `held_until`**.
 //!   4. The declared and dispatched counts stay as a drift guard against the committed file.
+//!   5. **A number or a name that was retired is not declared again** (RFC-0.57-012, the review of 2027-01-02). `expected.toml`'s
+//!      `retired = ["12 CapDelete", ..]` lists the calls that are gone, each with the number it had; a declared call with a number from
+//!      that list, or with a name from it, fails, and the failure says which. Until then the rule was a comment in the file and one
+//!      test for each number in `fjell-abi`; a retired name under a new number, or a new name under a retired number, passed both.
 //!
 //! The old `undispatched` key is **retired** and `parse_expected` refuses it, so the record cannot come back by an edit.
 
@@ -114,6 +118,23 @@ pub fn judge(
                  dispatched or it is retired: dispatch it, or retire it (remove the variant, leave a comment that its number is not \
                  reused -- `Reboot = 120` is the precedent). This check does not record an undispatched syscall"
             ));
+        }
+    }
+    // A retired number, and a retired name, stay retired: each declared call is compared with the list.
+    for (name, number) in &declared {
+        for (r_num, r_name) in &expected.retired {
+            if number == r_num {
+                problems.push(format!(
+                    "`{name} = {number}` is declared, and the number {r_num} is retired (it was `{r_name}`): a retired number is never used again, \
+                     so that a program built for the old interface is told `UnknownSyscall` and never gets another function. Use a new number"
+                ));
+            }
+            if name == r_name {
+                problems.push(format!(
+                    "`{name} = {number}` is declared, and the name `{r_name}` is retired (it was number {r_num}): a retired name is not \
+                     given to another call, or the citations of the old one would speak of the new. Use a new name"
+                ));
+            }
         }
     }
     // A hold is a dated exception: stale, reasonless, undated and expired holds all fail.
@@ -254,6 +275,7 @@ match SyscallNumber::from_usize(nr) {
             undispatched: vec![],
             held_until: None,
             held_reason: None,
+            retired: vec![(12, "CapDelete".into()), (13, "CapRevoke".into())],
         }
     }
 
@@ -272,6 +294,7 @@ match SyscallNumber::from_usize(nr) {
             undispatched: vec!["CapInstall".into()],
             held_until: Some("0.49.0".into()),
             held_reason: Some("awaiting the owner's ruling".into()),
+            retired: vec![],
         }
     }
 
@@ -364,6 +387,105 @@ match SyscallNumber::from_usize(nr) {
                 .any(|p| p.contains("stale hold `RetiredSyscall`")),
             "{err:?}"
         );
+    }
+
+    /// A retired number declared again, under another name.
+    #[test]
+    fn a_retired_number_declared_again_fails_and_says_which() {
+        let abi = ABI_FIXTURE.replace(
+            "    CapCopy = 10,\n",
+            "    CapCopy = 10,\n    CapClone = 12,\n",
+        );
+        let d = DISPATCH_FIXTURE.replace(
+            "    Some(SyscallNumber::CapCopy) => dispatch_cap(tf),\n",
+            "    Some(SyscallNumber::CapCopy) => dispatch_cap(tf),\n    Some(SyscallNumber::CapClone) => dispatch_cap(tf),\n",
+        );
+        let mut e = ok_expected();
+        e.declared_count = 5;
+        e.dispatched_count = 5;
+        let err = judge(&abi, &d, &e, Some("0.57.0")).unwrap_err();
+        assert!(
+            err.iter().any(|p| p.contains("`CapClone = 12`")
+                && p.contains("the number 12 is retired")
+                && p.contains("it was `CapDelete`")),
+            "{err:?}"
+        );
+        assert_eq!(err.len(), 1, "only the number is wrong: {err:?}");
+    }
+
+    /// A retired name declared again, under a new number.
+    #[test]
+    fn a_retired_name_under_another_number_fails_and_says_which() {
+        let abi = ABI_FIXTURE.replace(
+            "    CapCopy = 10,\n",
+            "    CapCopy = 10,\n    CapDelete = 19,\n",
+        );
+        let d = DISPATCH_FIXTURE.replace(
+            "    Some(SyscallNumber::CapCopy) => dispatch_cap(tf),\n",
+            "    Some(SyscallNumber::CapCopy) => dispatch_cap(tf),\n    Some(SyscallNumber::CapDelete) => dispatch_cap(tf),\n",
+        );
+        let mut e = ok_expected();
+        e.declared_count = 5;
+        e.dispatched_count = 5;
+        let err = judge(&abi, &d, &e, Some("0.57.0")).unwrap_err();
+        assert!(
+            err.iter().any(|p| p.contains("`CapDelete = 19`")
+                && p.contains("the name `CapDelete` is retired")
+                && p.contains("it was number 12")),
+            "{err:?}"
+        );
+        assert_eq!(err.len(), 1, "only the name is wrong: {err:?}");
+    }
+
+    #[test]
+    fn parse_expected_reads_the_retired_list_inline_and_multiline() {
+        let head = "declared_count = 33\ndispatched_count = 33\n";
+        let inline = format!("{head}retired = [\"12 CapDelete\", \"13 CapRevoke\"]\n");
+        assert_eq!(
+            parse_expected(&inline).unwrap().retired,
+            vec![(12, "CapDelete".to_string()), (13, "CapRevoke".to_string())]
+        );
+        let multi = format!(
+            "{head}retired = [\n    \"12 CapDelete\",\n    \"111 DmaShare\", # a comment\n]\n"
+        );
+        assert_eq!(
+            parse_expected(&multi).unwrap().retired,
+            vec![(12, "CapDelete".to_string()), (111, "DmaShare".to_string())]
+        );
+        assert!(parse_expected(head).unwrap().retired.is_empty());
+    }
+
+    /// The parser refuses what is not a number and a name, and what is there twice.
+    #[test]
+    fn the_retired_list_refuses_a_malformed_entry_and_a_repeat() {
+        let head = "declared_count = 33\ndispatched_count = 33\n";
+        for (entry, word) in [
+            ("CapDelete", "a number and a name"),
+            ("12", "a number and a name"),
+            ("twelve CapDelete", "a number and a name"),
+            ("12 capDelete", "a number and a name"),
+            ("12 Cap Delete", "a number and a name"),
+        ] {
+            let err = parse_expected(&format!("{head}retired = [\"{entry}\"]\n")).unwrap_err();
+            assert!(
+                err.contains(word) && err.contains(entry),
+                "{entry:?}: {err}"
+            );
+        }
+        let err = parse_expected(&format!(
+            "{head}retired = [\"12 CapDelete\", \"12 CapErase\"]\n"
+        ))
+        .unwrap_err();
+        assert!(err.contains("the number 12 twice"), "{err}");
+        let err = parse_expected(&format!(
+            "{head}retired = [\"12 CapDelete\", \"14 CapDelete\"]\n"
+        ))
+        .unwrap_err();
+        assert!(err.contains("`CapDelete` twice"), "{err}");
+        let err = parse_expected(&format!("{head}retired = \"12 CapDelete\"\n")).unwrap_err();
+        assert!(err.contains("is a list"), "{err}");
+        let err = parse_expected(&format!("{head}retired = [\n  \"12 CapDelete\",\n")).unwrap_err();
+        assert!(err.contains("never closed"), "{err}");
     }
 
     #[test]

@@ -20,6 +20,29 @@ pub struct Expected {
     pub held_until: Option<String>,
     /// `held_reason = "..."`: why the syscall is held, in one sentence. A hold without one is a failure.
     pub held_reason: Option<String>,
+    /// The calls that are **gone**, each as its number and the name it had (`retired = ["12 CapDelete", ..]`), so that a number and a name are
+    /// known to be taken for good (RFC-0.57-012, the review of 2027-01-02). `syscall-surface` fails when a declared call has a number or a name
+    /// from here; `rfc-evidence` lets an `Implemented` RFC cite one of these names, because when it was released the call existed, and it lets nothing
+    /// else pass: a misspelled name is in neither list.
+    pub retired: Vec<(u32, String)>,
+}
+
+/// One entry of `retired`: a number, one space, and a name that looks like a variant (`12 CapDelete`).
+fn parse_retired_entry(item: &str) -> Result<(u32, String), String> {
+    let bad = || {
+        format!(
+            "`retired` entry {item:?}: an entry is a number and a name, as `12 CapDelete` (the number the call had, and its name)"
+        )
+    };
+    let (num, name) = item.split_once(' ').ok_or_else(bad)?;
+    let num: u32 = num.parse().map_err(|_| bad())?;
+    let name = name.trim();
+    let looks_like_variant = name.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+        && name.chars().all(|c| c.is_ascii_alphanumeric());
+    if !looks_like_variant {
+        return Err(bad());
+    }
+    Ok((num, name.to_string()))
 }
 
 /// Parse `Name = number,` variant lines inside `pub enum SyscallNumber { ... }`.
@@ -69,7 +92,9 @@ pub fn parse_expected(src: &str) -> Result<Expected, String> {
     let mut undispatched = Vec::new();
     let mut held_until = None;
     let mut held_reason = None;
-    let mut in_array = false;
+    let mut retired_items: Vec<String> = Vec::new();
+    // Which array a multi-line list is being read into: `held` or `retired`.
+    let mut in_array: Option<&'static str> = None;
 
     for raw_line in src.lines() {
         let line = match raw_line.find('#') {
@@ -79,14 +104,18 @@ pub fn parse_expected(src: &str) -> Result<Expected, String> {
         if line.is_empty() {
             continue;
         }
-        if in_array {
+        if let Some(which) = in_array {
             if line.starts_with(']') {
-                in_array = false;
+                in_array = None;
                 continue;
             }
             let item = line.trim_end_matches(',').trim().trim_matches('"');
             if !item.is_empty() {
-                undispatched.push(item.to_string());
+                if which == "retired" {
+                    retired_items.push(item.to_string());
+                } else {
+                    undispatched.push(item.to_string());
+                }
             }
             continue;
         }
@@ -130,12 +159,55 @@ pub fn parse_expected(src: &str) -> Result<Expected, String> {
                             }
                         }
                     } else {
-                        in_array = true;
+                        in_array = Some("held");
+                    }
+                }
+            }
+            "retired" => {
+                let Some(after) = value.strip_prefix('[') else {
+                    return Err(
+                        "`retired` is a list: `retired = [\"12 CapDelete\", ..]`".to_string()
+                    );
+                };
+                if let Some(end) = after.find(']') {
+                    for item in after[..end].split(',') {
+                        let item = item.trim().trim_matches('"');
+                        if !item.is_empty() {
+                            retired_items.push(item.to_string());
+                        }
+                    }
+                } else {
+                    in_array = Some("retired");
+                    // Anything written after the bracket on the same line is an item too.
+                    for item in after.split(',') {
+                        let item = item.trim().trim_matches('"');
+                        if !item.is_empty() {
+                            retired_items.push(item.to_string());
+                        }
                     }
                 }
             }
             _ => {}
         }
+    }
+
+    if in_array.is_some() {
+        return Err("a list is opened with `[` and never closed with `]`".to_string());
+    }
+    let mut retired: Vec<(u32, String)> = Vec::new();
+    for item in &retired_items {
+        let (n, name) = parse_retired_entry(item)?;
+        if let Some((_, other)) = retired.iter().find(|(m, _)| *m == n) {
+            return Err(format!(
+                "`retired` names the number {n} twice (`{other}` and `{name}`): a number is retired once"
+            ));
+        }
+        if let Some((m, _)) = retired.iter().find(|(_, o)| *o == name) {
+            return Err(format!(
+                "`retired` names `{name}` twice (numbers {m} and {n}): a name is retired once"
+            ));
+        }
+        retired.push((n, name));
     }
 
     Ok(Expected {
@@ -144,5 +216,6 @@ pub fn parse_expected(src: &str) -> Result<Expected, String> {
         undispatched,
         held_until,
         held_reason,
+        retired,
     })
 }
