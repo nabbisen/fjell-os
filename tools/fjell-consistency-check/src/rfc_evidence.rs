@@ -822,9 +822,17 @@ fn marker_refusal(rfc: &str, profile: &str, marker: &str) -> String {
 }
 
 /// What `rfc promote` asks of an RFC about to become `Implemented` in `done/`: the problems, empty
-/// when it may move. Calls [`examine`] -- the gate's own function.
+/// when it may move. Calls [`examine`] -- the gate's own function -- and is **stricter in one thing**: a call that is retired today is
+/// evidence for an RFC that was released while the call existed, and not for one that becomes `Implemented` now.
 pub fn promotion_problems(file_name: &str, text: &str, w: &dyn World) -> Vec<String> {
-    examine(Folder::Done, file_name, text, Some("Implemented"), w).problems
+    let mut ex = examine(Folder::Done, file_name, text, Some("Implemented"), w);
+    for c in &ex.retired {
+        ex.problems.push(format!(
+            "`{c}`: this call is retired (the `retired` list of {EXPECTED_PATH}), so it is no evidence for an RFC that becomes `Implemented` now. Only \
+             an RFC that was released while the call existed keeps such a citation"
+        ));
+    }
+    ex.problems
 }
 
 // ── The whole tree ────────────────────────────────────────────────────────────
@@ -1538,8 +1546,13 @@ mod tests {
             ex.problems
         );
         assert!(ex.retired.is_empty());
-        // Promotion asks the same question as the gate, with the status it will have: `Implemented` accepts it.
-        assert!(promotion_problems("RFC-0.57-002-x.md", &text, &w).is_empty());
+        // And it cannot become `Implemented` with it: the call is gone before the RFC is released.
+        let p = promotion_problems("RFC-0.57-002-x.md", &text, &w);
+        assert_eq!(p.len(), 1, "{p:#?}");
+        assert!(
+            p[0].contains("`syscall:CapDelete`: this call is retired"),
+            "{p:#?}"
+        );
     }
 
     /// A name that is in neither list is refused, for an `Implemented` RFC too: a misspelled name must not pass because retired ones do.

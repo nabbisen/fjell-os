@@ -5,7 +5,7 @@
 **Status:** inherited from the governing RFC (Accepted, 0.57)
 **Audience:** implementation model
 
-**Finished, but for one gate: [Review of 2027-01-02](#review-of-2027-01-02).** The corrections it speaks of are in [Review of 2027-01-01](#review-of-2027-01-01). The rest of this page is the order as it was given.
+**Finished.** The last review is [Review of 2027-01-02](#review-of-2027-01-02). The corrections it speaks of are in [Review of 2027-01-01](#review-of-2027-01-01). The rest of this page is the order as it was given.
 
 **You can start.** The project owner accepted the RFC on 2026-12-31 and asked for a check against the project's philosophy. The check changed seven of its decisions, so read the RFC first, also if you know the proposal. [Its last section](../../accepted/RFC-0.57-012-where-the-code-breaks-one-of-its-own-rules-the-code-is-repaired.md#what-the-check-changed) says what is different and why.
 
@@ -410,3 +410,8 @@ When `consistency-check --all` is green, **push `main`, with this commit in it.*
 | `uart-rx-idle` ends at the driver, and not at `init` | Right, and the header of the profile says why |
 | The line for `### Breaking` | Taken. It goes into the changelog at the cut |
 | A branch for the full run | You were right not to push one: you push what is approved. For work that is not reviewed yet I push the branch myself, as I did for this one, so the full run is part of my review |
+
+### The gate is accepted (`42557a22`)
+
+*Added later on 2027-01-02.* All four refusals are there, and each has a test that fails for its own reason. I closed one gap myself: `rfc promote` asked with the status that the RFC *will* have, so an RFC could still become `Implemented` today with a call that is already gone. Now it refuses, and only an RFC that was released while the call existed keeps
+such a citation. **Nothing is left to do here. RFC-0.57-011 is next.**
