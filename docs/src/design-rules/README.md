@@ -25,7 +25,7 @@ inside it for that to work. Each rule has a permanent number, and code comments,
 The rules that a *test or a check* must follow, so that a green result means something, are in
 [Rules for Tests and Checks](../contributing/tests-and-checks.md).
 
-## The *Today* column
+## What the status words mean
 
 | Word | Meaning |
 |---|---|

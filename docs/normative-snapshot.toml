@@ -11,7 +11,7 @@
 # The words of a row are what its first cell says after the number, and each cell of a column that is not about *today*, with the title of its column.
 # White space, line breaks, emphasis and the target of a link are not words. Strike-through is.
 
-seal = "c9837089511bd84d3f530b2a174fcf3918306d2b063c39278193beab85f03e78"
+seal = "d65e7ec8d9d49fc8c6785aadf6ac5fed572836c0a381d56b7c9fc265c8455a44"
 
 [entries]
 A1 = { digest = "b083b2fd27cd588cffa563d3e19cd80bd98f3140ed38cef57a34c34d38ba8fca", decision = "RFC-061", first = true }
@@ -638,6 +638,7 @@ VERIFYD-005 = { digest = "ad4a49eba92c52c7078d42ca2b832a09b95532c12d6cf95b483aa0
 "design-philosophy § What Fjell OS deliberately is not" = { digest = "c951372579132aad035be4b312fbd52f8f1b19fd22deb2dd94270bb0ad6dccf0", decision = "founding", first = true }
 "design-rules/README § Design Rules" = { digest = "d50e97ee2ad6c99ce7cebb7f1f8a72c2c68093017801c53a6bf55ae5defaedaf", decision = "founding", first = true }
 "design-rules/README § The pages" = { digest = "20a09ad23a535b71393ce1b8388bdae26b49040bbe148468a9fdcc9ea0a513a1", decision = "founding", first = true }
+"design-rules/README § What the status words mean" = { digest = "f36766d339ad1ece229f47b7c92fab13e081cdc2e6bcd3f7e2575ac6a15a4414", decision = "RFC-0.57-011" }
 "design-rules/README § Where the rules come from" = { digest = "f54686ca8ca12f55e092f85d923b2b1f8d0791c582e166d53c09b6f38789b603", decision = "founding", first = true }
 "ipc-register-layout § How stable it is" = { digest = "0d98f52e611a8ad2541d88736965161c906af19aaacb25ce31b1dc54d8621efb", decision = "founding", first = true }
 "ipc-register-layout § IPC Register Layout" = { digest = "1397a40a828f1c248a5bfb379bca591beb42e09ea56b148a994afead8f443f9d", decision = "founding", first = true }

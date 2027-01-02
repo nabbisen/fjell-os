@@ -106,3 +106,9 @@ Requirement 1 says that a statement cannot leave the book, or change its words, 
 **What the seal is:** it shows that a file was changed by hand. Whoever wants to get round it can, and then the difference shows the seal too.
 
 **What is still open, and stays with the review:** a sentence above a table of rules, and a row without a number. The check prints how many such lines each page has.
+
+## Amendment 2 — 2027-01-02, by the architect, at the review of the corrections
+
+**What *Held* means could be changed without being seen.** The dev team found it: the table that says what the status words mean stood in `design-rules/README.md` under the heading *The Today column*, and a section whose heading says *today* is free. The meaning of a status word is no news of today. It is what every row of the rules rests on.
+
+So the section has a heading of its own, *What the status words mean*, and is an entry of the page `design-rules/README` like the others. The rule about headings stays as it is. *What is proved today*, in the Proof Policy, stays free: it is the list of what exists, and what has to be proved before a release is in the other sections.

@@ -107,3 +107,15 @@ One sentence of your request is not so: the column *By* of the semantic tables *
 - A test for each of the six points, and for each one the mutation that makes it fail.
 
 **Next:** the release candidate of 0.57.0. I send the work order when this is accepted.
+
+---
+
+# Review of `8085e99a`, 2027-01-02: accepted
+
+All six points are done. I ran my own cases again on the corrected work, with nine new ones: each way from the amendment's table fails now, with the number or the line, and a changed link target and a changed *Today:* paragraph pass. The first file holds the same 674 identifiers, and 34 decisions changed, those of my table.
+
+**Your two questions.** The meaning of the status words must not be free: you were right to ask. I gave the section a heading of its own (Amendment 2) and recorded it with your command, as the first entry after the first file. *What is proved today* stays free.
+
+Your readings (a decision names the page and the heading in one paragraph; a `README` is named by its path; an autolink in angle brackets is refused) are accepted.
+
+**Next:** the release candidate of 0.57.0. The work order is a file of its own.
