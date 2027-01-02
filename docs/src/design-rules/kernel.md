@@ -83,7 +83,7 @@ From RFC 036. A device writes to memory without asking the page table.
 | Rule | What must be true | Today | Held by, or what is missing |
 |---|---|---|---|
 | TRAP-001 | After a system call the task continues at the next instruction | **Held** | `handle_syscall`; every boot depends on it |
-| TRAP-002 | An unknown system call never stops the kernel | **Held** | It returns `UnknownSyscall` and is recorded |
+| TRAP-002 | An unknown system call never stops the kernel | **Held** | It returns `UnknownSyscall` and is recorded. The `capability` test tier makes two calls whose numbers are retired, gets that answer, and goes on (`NEG:CAP:REVOKE_NUMBER_RETIRED:PASS`, `NEG:CAP:DELETE_NUMBER_RETIRED:PASS`) |
 | TRAP-003 | A page fault in user mode ends the task and nothing else | **Held** | `NEG:SVC:FAULT_DETECTED` |
 | TRAP-004 | A page fault in the kernel may stop the kernel | **Held** | `handle_unhandled` panics |
 | TRAP-005 | The user program counter is checked before every return to user mode | **Not held** | No code checks it. An address outside the range faults in user mode, so the effect is contained |

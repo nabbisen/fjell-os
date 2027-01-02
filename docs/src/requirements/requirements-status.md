@@ -120,7 +120,7 @@ How far the system meets each [requirement](./requirements-definition.md) today.
 |---|---|---|---|---|
 | [NFR-VER-001](./requirements-definition.md#nfr-ver-001-limited-verification-scope) Limited Verification Scope | **Met** | The proofs cover the kernel's authority rules and the boot decision, and stop there (`verification/verus`; [Proof Policy](../assurance/proofs/proof-gate-policy.md)) | — | — |
 | [NFR-VER-002](./requirements-definition.md#nfr-ver-002-traceability-between-specification-and-implementation) Traceability Between Specification and Implementation | **Met** | Each proof names the shipped code it stands for, its obligations, and the tests that tie the two. A tool (`verus-check`) refuses a name that no longer exists. The proofs are of a model of the code, not of the code itself | — | — |
-| [NFR-VER-003](./requirements-definition.md#nfr-ver-003-simple-state-transitions) Simple State Transitions | **Met** | Capability, lease, message and boot states are explicit types with few transitions (`CapKind`, `LeaseState`, `TaskState`, `BootControlBlock`) | — | — |
+| [NFR-VER-003](./requirements-definition.md#nfr-ver-003-simple-state-transitions) Simple State Transitions | **Partly met** | The states are explicit types: a slot for a capability (`CapSlotState`), a lease (`LeaseState`), a task and what it waits for (`TaskState`, `BlockReason`), and the two boot slots (`SlotState`). Which slot boots is decided by one function, and that is proved | The state of a task is set at 19 places in seven files of the kernel. No place says which change is allowed, and nothing would refuse a wrong one | no step yet |
 
 ### Maintainability
 

@@ -87,3 +87,22 @@ For each decision I asked what it keeps that should not be kept, and what a pers
 | D1 | The decision must be a file that exists | Any file would have done |
 | D1 | *Gone* was the same as *never there* | A number that is used again gives an old reference a new meaning |
 | D3 | Where all rules of a table have the same status, it stands in a paragraph above it | An exception, made for six tables of my own. The first of these rules that is built would have needed a new table. They have the two columns now |
+
+## Amendment 1 — 2027-01-02, by the architect, at the review of the work
+
+Requirement 1 says that a statement cannot leave the book, or change its words, unseen. The first version of the check did what D1 and D2 say, and a statement could still do both. Each of these passed when I tried it. **The first two are my own exceptions, in this RFC and in its handoff.**
+
+| What I did | Why the check was silent | Now |
+|---|---|---|
+| Took the longest line out of `internals/design-philosophy.md`, the page with the six principles | D2 let a page without numbers be excused by name, with a reason | **No page is excused.** On a page of the verdict `normative` without numbers, each section is an entry under its heading, as on the direction page. A paragraph that begins with *Today:*, and a section whose heading says *today*, are free, as the columns are |
+| Wrote `CAP-003 (withdrawn, optional)` in the first cell | The handoff said that the text of a rule is only the cell *What must be true* | What stands in the first cell after the number is words. So are the older names of the rule |
+| Changed the column title *What must be true* to *What would be good* | The titles of columns were not read | The title of a guarded column is part of the words of each of its rows |
+| Put a rule in `<del>`, or a whole table in an HTML comment | HTML was taken off before the words were compared | On a normative page only `<a id="…">`, `</a>` and `<br>` are allowed outside code. Anything else in HTML fails |
+| Changed a rule, and wrote its new digest into the file by hand, still as `founding` | The seal covered the numbers and not the digests | The seal covers each entry as a whole |
+| Took the line of a retired rule out of the file by hand | The seal did not cover it | The same |
+| Added an entry by hand as `founding`, and then accepted another rule with the command | The command wrote a new seal without looking at the old one | The command refuses a file whose seal is not right |
+| Wrote *Held* beside one word in code font that names nothing | A plain word that is not found was not judged, and nobody asked whether anything else was | A row says what holds it when **at least one** of its names is found. `TRAP-002` was a real row of this kind |
+
+**What the seal is:** it shows that a file was changed by hand. Whoever wants to get round it can, and then the difference shows the seal too.
+
+**What is still open, and stays with the review:** a sentence above a table of rules, and a row without a number. The check prints how many such lines each page has.

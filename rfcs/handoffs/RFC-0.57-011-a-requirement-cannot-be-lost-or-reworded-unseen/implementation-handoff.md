@@ -64,3 +64,46 @@ These are the numbers of today, so that you can see whether your reader finds ev
 For each criterion, the output that shows it. The numbers of the table above as your reader counts them, and an explanation for each difference. And the list of rows that the check refused at first, with what was wrong in each.
 
 **Next:** the release candidate of 0.57.0. The project owner has allowed you to prepare it. I send you the work order when I have accepted both RFCs.
+
+---
+
+# Review of `ef258fea`, 2027-01-02: one round of corrections
+
+**The work does what the RFC and this handoff asked, and the links to sections are accepted as they are.** I then looked for a way to lose a requirement in spite of it, and found eight. Two of them come from what I had written. [Amendment 1](../../accepted/RFC-0.57-011-a-requirement-cannot-be-lost-or-reworded-unseen.md#amendment-1--2027-01-02-by-the-architect-at-the-review-of-the-work) has each of them, with what I did and what the check has to do instead.
+
+## What to change
+
+1. **Every normative page is guarded.** `[pages-without-identifiers]` goes, in the file and in the code. `SECTIONED` is no list any more: a page is read by its sections when it is the direction page or when it has no number. Free there: a paragraph that begins with `*Today:*`, and a section whose heading has the word *today*. A normative page with neither a number nor a section fails.
+   A decision that changes such a section has to name **the page and the heading**. *The contract* alone can stand in any text.
+2. **The words of a row** are: what its first cell says after the number, and each guarded cell with the title of its column.
+3. **HTML on a normative page,** outside code: `<a id="…">`, `</a>` and `<br>` are allowed. Any other tag, and a comment, fails with the page and the line. It is a list of what is allowed, and not of what is refused.
+4. **The seal covers every entry with all its fields,** also the retired ones. It is called `seal`. The check and the command both refuse a file whose seal is not right, and the command writes nothing then.
+5. ***Held* and *Met* need at least one name that is found.** `resolved_here` is counted in `resolve` and thrown away; it is the number to ask for. I have repaired the one real row, `TRAP-002`.
+6. **A row with a number of the long kind (`X-001`) stands in a table whose first title is `Rule` and that has a column *Today*.** If not, it fails. Today a table with another first title gives its rows no status, and the check says nothing about it.
+
+**The first file is written once more.** That is allowed because it has not reached `main` on GitHub. Show that only what has to change did: the same identifiers as in `ef258fea`, the same decisions except those that the table below changes, plus the new sections, compared by a parser and not by eye. The new sections are `founding` in `internals/design-philosophy.md`; on the other three pages they rest on the decision that the status line of the page names, and are `founding` where it names none.
+
+`assurance/documentation-audit.md` and the head of the file say what is true afterwards.
+
+## Your questions
+
+| Question | Answer |
+|---|---|
+| `CHECK-003`, `CHECK-006`, `CHECK-015` | `founding` is right. I wrote them down from the practice of the project, and no decision made them. The word says only that the rule is older than the file |
+| 34 rules that name several decisions | Keep the list. Each of them is named in the words of the rule, so the list claims nothing that the page does not |
+| Seven rules whose decision stands in another cell | Keep `founding`, except where the last row of this table gives a decision (`LEASE-001`, `KEY-011`). That cell says who changed or replaced the rule, and not who made it |
+| The decisions of whole pages, and the 113 requirements | As you have them |
+| *Met* rows with weak evidence | `NFR-VER-003` is now *Partly met*: the states are types, and a task's state is set at 19 places with nothing that says which change is allowed. `CapKind` was no state. `NFR-MNT-004` stays *Met*: the requirement asks for documents that explain the decisions, and not that they came first. `NFR-COMP-001` stays *Met*: it is a rule about a choice, and N1 is that choice. The other eight are right |
+| The difference of one row | Yours is right. I counted wrongly |
+| The innermost entry owns the text; the limit of 60 lines; names that are fields | Accepted |
+| *(you did not ask)* A sentence above a table can name the decision of its rules | **Use it, where the rule names none itself.** There are five: in `authority.md`, *Dropping a capability* (RFC 032) and `LEASE-001` to `LEASE-006` (RFC 033); in `kernel.md`, *DMA* (RFC 036); in `audit.md`, *What must be visible, and where* (RFC 041); in `trust-and-recovery.md`, *Keys*: `KEY-011` to `KEY-014` (RFC-v0.17-001), and for the other keys the list of both RFCs that the sentence names |
+
+One sentence of your request is not so: the column *By* of the semantic tables **is** guarded. I changed it, and the check failed. That is as it should be.
+
+## What I need back
+
+- The cases of the amendment's table, each on the real pages in a scratch copy: the check fails, and names the number, or the page and the line. And one change that has to pass: a *Today:* paragraph of the philosophy page.
+- Criterion 2 again, because every digest is new.
+- A test for each of the six points, and for each one the mutation that makes it fail.
+
+**Next:** the release candidate of 0.57.0. I send the work order when this is accepted.
