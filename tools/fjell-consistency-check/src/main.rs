@@ -58,6 +58,8 @@
 //!   - `process-by-name` — no tracked source finds a process by name or stops one it did not start (RFC-0.57-009 D5/A5); it names the ways it knows and says it cannot prove there is no other
 //!   - `ships-in` — every RFC in `proposed/` and `accepted/` declares `**Ships in:** <milestone>`, a bare milestone and nothing else;
 //!     `rfc promote` selects by it (RFC-0.55-004, E-163)
+//!   - `normative-text` — the words of every statement of what must be true (requirements, invariants, non-goals, design rules, the direction page) are as `docs/normative-snapshot.toml`
+//!     records; each has one status in its own row; a row that says *Held* or *Met* names what exists (RFC-0.57-011). `normative-accept` is the command that writes the file
 //!   - `procedure-exercised` — every numbered step of `release-checklist.md` has a row in its table of what each step has been exercised at
 //!     (`never`, or a release whose own record holds the cited heading), and every locator resolves; derived from the step headings (RFC-0.56-004)
 //!
@@ -91,6 +93,7 @@ mod errata_tracking;
 mod evidence;
 mod handoff_status;
 mod landing_page_gate; // 0.48 small item A (E-130): the subcheck's file-reading half (logic is in the lib)
+mod normative_text_gate; // RFC-0.57-011: the words of what must be true, and the command that records a change of them
 mod object_zero; // RFC-0.41-002 R5: nothing may receive on endpoint object 0
 mod page_stamps_gate; // RFC-0.57-002 D5: every page has a verdict, every claim-bearing page a stamp
 mod procedure_exercised; // RFC-0.56-004: the checklist's table of what each step has been exercised at, and what each row cites resolves
@@ -123,6 +126,10 @@ fn main() -> ExitCode {
 
     if sub == "--all" {
         return run_all();
+    }
+    // RFC-0.57-011: the one way the snapshot is written after the first file. Not a subcheck: it changes a file, and `--all` only reads.
+    if sub == "normative-accept" {
+        return normative_text_gate::accept(&args[1..]);
     }
     // RFC-0.30-002 D2, extended at review: the subcheck names were listed
     // three times — once per `match` arm, once in `ALL_SUBCHECKS`, and once
@@ -222,6 +229,8 @@ const ALL_SUBCHECKS: &[Subcheck] = &[
     ("page-stamps", page_stamps_gate::check),
     // RFC-0.57-001: ROADMAP.md's table has a row for every release record, equal to its changelog heading, and the owner's affirmation is not older than the latest record.
     ("roadmap-currency", roadmap_currency_gate::check),
+    // RFC-0.57-011: the words of every requirement, invariant, non-goal and rule are as recorded; each has one status in its own row, and a row that says Held names what exists.
+    ("normative-text", normative_text_gate::check),
 ];
 
 #[cfg(test)]

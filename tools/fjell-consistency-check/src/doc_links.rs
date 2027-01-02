@@ -37,7 +37,7 @@
 //! unterminated code span likewise stays live, which keeps both
 //! omissions on the reporting side.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -124,10 +124,10 @@ fn dead_on_the_site(file_label: &str, target_link: &str) -> Option<&'static str>
 }
 
 pub fn run_check(files: &[(&Path, &str)], known_broken: &BTreeSet<(String, String)>) -> ExitCode {
-    let (broken, recorded, total_links) = find_broken(files, known_broken);
+    let (broken, recorded, total_links, sections) = find_broken(files, known_broken, &on_disk);
     if broken.is_empty() {
         println!(
-            "doc-links: PASS ({total_links} relative links checked, {recorded} recorded as known-broken)"
+            "doc-links: PASS ({total_links} relative links checked, {recorded} recorded as known-broken; {sections} of them name a section of a page of the book, each found among the anchors that mdBook makes: a heading, or an `id` or `<a name>` written on the page)"
         );
         ExitCode::SUCCESS
     } else {
@@ -139,26 +139,61 @@ pub fn run_check(files: &[(&Path, &str)], known_broken: &BTreeSet<(String, Strin
     }
 }
 
-/// What is wrong, one line each; then how many links the known-broken list excused, and how many were looked at.
+/// What the disk says of a path: `None` when it is not there, `Some(is_dir)` when it is. A parameter of [`find_broken`], so the tests need no tree.
+fn on_disk(p: &Path) -> Option<bool> {
+    p.exists().then(|| p.is_dir())
+}
+
+/// What is wrong, one line each; then how many links the known-broken list excused, how many were looked at, and how many of them named a section.
 fn find_broken(
     files: &[(&Path, &str)],
     known_broken: &BTreeSet<(String, String)>,
-) -> (Vec<String>, usize, usize) {
+    stat: &dyn Fn(&Path) -> Option<bool>,
+) -> (Vec<String>, usize, usize, usize) {
     let mut broken = Vec::new();
     let mut recorded = 0usize;
     let mut total_links = 0usize;
+    let mut sections = 0usize;
     let mut matched: BTreeSet<(String, String)> = BTreeSet::new();
+    // RFC-0.57-011 D5: the text of each page of the book by its label, and the anchors of each as they are asked for.
+    let book: BTreeMap<String, &str> = files
+        .iter()
+        .map(|(p, c)| (normalise_label(p), *c))
+        .filter(|(l, _)| l.starts_with(BOOK_ROOT) && l.ends_with(".md"))
+        .collect();
+    let mut anchor_cache: BTreeMap<String, Result<BTreeSet<String>, String>> = BTreeMap::new();
 
     for (path, content) in files {
         let dir = path.parent().unwrap_or(Path::new("."));
         for link in extract_links(content) {
-            if is_external_or_anchor(&link) {
+            if link.is_empty()
+                || link.starts_with("http://")
+                || link.starts_with("https://")
+                || link.starts_with("mailto:")
+                || link.starts_with("data:")
+            {
+                continue;
+            }
+            let file_label = normalise_label(path);
+            let (target_link, fragment) = match link.split_once('#') {
+                Some((t, f)) => (t, Some(f)),
+                None => (link.as_str(), None),
+            };
+            if target_link.is_empty() {
+                // `(#section)`: a section of this very page. Only a page of the book has anchors that this check derives.
+                if let Some(f) = fragment.filter(|f| !f.is_empty()) {
+                    if file_label.starts_with(BOOK_ROOT) {
+                        sections += 1;
+                        if let Some(why) = missing_section(&book, &mut anchor_cache, &file_label, f)
+                        {
+                            broken.push(format!("{file_label}: link {link:?}: {why}"));
+                        }
+                    }
+                }
                 continue;
             }
             total_links += 1;
-            let target_link = link.split('#').next().unwrap_or(&link);
             let resolved = normalise(&dir.join(target_link));
-            let file_label = normalise_label(path);
             // RFC-0.33-004 (E-052): a page of the published book must not reach
             // outside it by relative path. It resolves on disk — so the existence
             // check below passes — and 404s on the site, where `../../../rfcs/…`
@@ -183,7 +218,23 @@ fn find_broken(
                 broken.push(format!("{file_label}: link {link:?}: {why} (E-208)"));
                 continue;
             }
-            if resolved.exists() {
+            if let Some(is_dir) = stat(&resolved) {
+                // RFC-0.57-011 D5: the page is there; so must the section be. A fragment that is not an anchor sends the reader to the top of the page.
+                if let Some(f) = fragment.filter(|f| !f.is_empty()) {
+                    if file_label.starts_with(BOOK_ROOT) {
+                        let mut target = resolved.to_string_lossy().replace('\\', "/");
+                        if is_dir {
+                            target = format!("{}/README.md", target.trim_end_matches('/'));
+                        }
+                        if book.contains_key(&target) {
+                            sections += 1;
+                            if let Some(why) = missing_section(&book, &mut anchor_cache, &target, f)
+                            {
+                                broken.push(format!("{file_label}: link {link:?}: {why}"));
+                            }
+                        }
+                    }
+                }
                 continue;
             }
             let key = (file_label.clone(), link.clone());
@@ -214,7 +265,43 @@ fn find_broken(
         }
     }
 
-    (broken, recorded, total_links)
+    (broken, recorded, total_links, sections)
+}
+
+/// Why `fragment` is not a section of the book page `target` (a label under `docs/src/`), or `None` when it is. The anchors are derived once for each page.
+fn missing_section(
+    book: &BTreeMap<String, &str>,
+    cache: &mut BTreeMap<String, Result<BTreeSet<String>, String>>,
+    target: &str,
+    fragment: &str,
+) -> Option<String> {
+    let text = book.get(target)?;
+    let anchors = cache
+        .entry(target.to_string())
+        .or_insert_with(|| fjell_consistency_check::book_anchors::anchors(text));
+    match anchors {
+        Err(e) => Some(format!("the anchors of {target} cannot be derived: {e}")),
+        Ok(a) if a.contains(fragment) => None,
+        Ok(a) => Some(format!(
+            "`#{fragment}` is not a section of {target}: the published book has no such anchor, so the link leads to the top of the page{}",
+            near(a, fragment)
+        )),
+    }
+}
+
+/// The anchor that is nearest to a fragment that was not found, when one is plainly meant (same letters and digits, other punctuation or case).
+fn near(anchors: &BTreeSet<String>, fragment: &str) -> String {
+    let key = |s: &str| {
+        s.chars()
+            .filter(|c| c.is_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect::<String>()
+    };
+    let want = key(fragment);
+    match anchors.iter().find(|a| key(a) == want) {
+        Some(a) => format!("; did you mean `#{a}`? (mdBook's rule, not GitHub's)"),
+        None => String::new(),
+    }
 }
 
 /// Strip a leading `./` for a stable, comparable label (`known-broken.txt`
@@ -239,15 +326,6 @@ fn normalise(path: &Path) -> PathBuf {
         }
     }
     out
-}
-
-fn is_external_or_anchor(link: &str) -> bool {
-    link.is_empty()
-        || link.starts_with('#')
-        || link.starts_with("http://")
-        || link.starts_with("https://")
-        || link.starts_with("mailto:")
-        || link.starts_with("data:")
 }
 
 /// Extract every Markdown `[label](url)` link target, dropping an optional
@@ -393,11 +471,16 @@ mod tests {
     }
 
     #[test]
-    fn ignores_external_and_anchor_links() {
-        assert!(is_external_or_anchor("https://example.com"));
-        assert!(is_external_or_anchor("#section"));
-        assert!(is_external_or_anchor("mailto:a@b.com"));
-        assert!(!is_external_or_anchor("../foo.md"));
+    fn external_links_are_not_looked_at() {
+        let files = [(
+            Path::new("Cargo.toml"),
+            "[a](https://example.com) [b](mailto:a@b.com) [c](data:x) [d](http://x)",
+        )];
+        let (broken, _, total, sections) = find_broken(&files, &BTreeSet::new(), &on_disk);
+        assert!(
+            broken.is_empty() && total == 0 && sections == 0,
+            "{broken:?}"
+        );
     }
 
     #[test]
@@ -431,6 +514,113 @@ mod tests {
         // `file.md#section` must resolve `file.md`, not the literal string.
         let files = [(Path::new("Cargo.toml"), "[x](src/main.rs#somewhere)")];
         assert_eq!(run_check(&files, &BTreeSet::new()), ExitCode::SUCCESS);
+    }
+
+    /// A tree that is only the names in `present` (`true`: a directory), for a check that asks the disk nothing.
+    fn tree<'a>(present: &'a [(&'a str, bool)]) -> impl Fn(&Path) -> Option<bool> + 'a {
+        move |p: &Path| {
+            let p = p.to_string_lossy();
+            present.iter().find(|(n, _)| *n == p).map(|(_, d)| *d)
+        }
+    }
+
+    const PRESENT: &[(&str, bool)] = &[
+        ("docs/src/a.md", false),
+        ("docs/src/b.md", false),
+        ("docs/src/dir", true),
+        ("docs/src/dir/README.md", false),
+        ("outside.md", false),
+    ];
+
+    fn judge(files: &[(&str, &str)]) -> (Vec<String>, usize) {
+        let files: Vec<(&Path, &str)> = files.iter().map(|(p, c)| (Path::new(*p), *c)).collect();
+        let (broken, _, _, sections) = find_broken(&files, &BTreeSet::new(), &tree(PRESENT));
+        (broken, sections)
+    }
+
+    /// RFC-0.57-011 D5, criterion 4: a link to a section that is not there fails -- for a heading, for an `id`, and for a link within the page.
+    #[test]
+    fn a_link_to_a_section_that_is_not_there_fails_and_one_to_a_heading_or_an_id_passes() {
+        let b = "# B\n\n## Step 5 — the dash\n\n<a id=\"n21\"></a> text\n";
+        let (ok, n) = judge(&[
+            (
+                "docs/src/a.md",
+                "[h](b.md#step-5--the-dash) [i](b.md#n21) [t](b.md#b) [own](#mine)\n\n## Mine\n",
+            ),
+            ("docs/src/b.md", b),
+        ]);
+        assert!(ok.is_empty() && n == 4, "{ok:?} {n}");
+        let (bad, _) = judge(&[
+            ("docs/src/a.md", "[x](b.md#no-such-section)"),
+            ("docs/src/b.md", b),
+        ]);
+        assert!(
+            bad.len() == 1
+                && bad[0].contains("#no-such-section")
+                && bad[0].contains("docs/src/b.md"),
+            "{bad:?}"
+        );
+        let (bad, _) = judge(&[("docs/src/a.md", "[x](b.md#n22)"), ("docs/src/b.md", b)]);
+        assert!(
+            bad.len() == 1 && bad[0].contains("n22"),
+            "an `id` that is not there: {bad:?}"
+        );
+        let (bad, _) = judge(&[
+            ("docs/src/a.md", "[x](#gone)\n\n## Here\n"),
+            ("docs/src/b.md", b),
+        ]);
+        assert!(
+            bad.len() == 1 && bad[0].contains("#gone") && bad[0].contains("docs/src/a.md"),
+            "a link within the page: {bad:?}"
+        );
+    }
+
+    /// The form GitHub makes of the heading is not an anchor of the book: the message says which one is.
+    #[test]
+    fn the_github_form_of_a_heading_fails_and_the_message_names_the_books_form() {
+        let (bad, _) = judge(&[
+            ("docs/src/a.md", "[x](b.md#step-5-the-dash)"),
+            ("docs/src/b.md", "## Step 5 — the dash\n"),
+        ]);
+        assert!(
+            bad.len() == 1 && bad[0].contains("did you mean `#step-5--the-dash`"),
+            "{bad:?}"
+        );
+    }
+
+    #[test]
+    fn a_link_to_a_folder_reads_its_readme_and_an_empty_fragment_is_the_top() {
+        let (ok, n) = judge(&[
+            ("docs/src/a.md", "[d](dir/#inside) [top](b.md#)"),
+            ("docs/src/b.md", "# B\n"),
+            ("docs/src/dir/README.md", "## Inside\n"),
+        ]);
+        assert!(ok.is_empty() && n == 1, "{ok:?} {n}");
+        let (bad, _) = judge(&[
+            ("docs/src/a.md", "[d](dir/#outside)"),
+            ("docs/src/dir/README.md", "## Inside\n"),
+        ]);
+        assert_eq!(bad.len(), 1, "{bad:?}");
+    }
+
+    /// A page outside the book is read by GitHub, whose anchors are not mdBook's: its fragments are not judged here, and the page says so.
+    #[test]
+    fn a_page_outside_the_book_is_not_judged_by_the_books_anchors() {
+        let (ok, n) = judge(&[
+            ("outside.md", "[x](docs/src/b.md#anything) [y](#whatever)"),
+            ("docs/src/b.md", "# B\n"),
+        ]);
+        assert!(ok.is_empty() && n == 0, "{ok:?} {n}");
+    }
+
+    /// A page whose anchors cannot be derived is refused by name: the rule is never silently wrong about it.
+    #[test]
+    fn a_page_with_a_setext_heading_is_refused_when_a_link_needs_its_anchors() {
+        let (bad, _) = judge(&[
+            ("docs/src/a.md", "[x](b.md#title)"),
+            ("docs/src/b.md", "Title\n=====\n"),
+        ]);
+        assert!(bad.len() == 1 && bad[0].contains("setext"), "{bad:?}");
     }
 
     #[test]
@@ -505,7 +695,7 @@ mod tests {
     #[test]
     fn the_check_says_why_a_readme_link_is_dead() {
         let files = [(Path::new("docs/src/a/page.md"), "[x](../b/README.md#part)")];
-        let (broken, _, looked_at) = find_broken(&files, &BTreeSet::new());
+        let (broken, _, looked_at, _) = find_broken(&files, &BTreeSet::new(), &on_disk);
         assert_eq!((broken.len(), looked_at), (1, 1));
         assert!(
             broken[0].contains("(E-208)") && !broken[0].contains("broken link"),

@@ -23,7 +23,7 @@ How far the system meets each [requirement](./requirements-definition.md) today.
 |---|---|---|---|---|
 | [§2.1](./requirements-definition.md#21-memory-safe-by-design) Memory-Safe by Design | **Met** | The kernel and every service are Rust, apart from the few lines of assembly that enter the kernel and a trap. Each `unsafe` site carries a reason and a category, and a tool fails on one that does not | — | — |
 | [§2.2](./requirements-definition.md#22-verifiable-core) Verifiable Core | **Partly met** | Three things are proved: capability rights, lease revocation, and the boot decision with its interrupted writes | Memory permissions, IPC and the scheduler have tests and no proof. **Process isolation has neither**: no test tries to reach the kernel's memory from a program (T26) | no step yet |
-| [§2.3](./requirements-definition.md#23-microkernel--user-space-services) Microkernel & User-Space Services | **Met** | No driver, file system, network stack, audit or configuration service is in the kernel | — | — |
+| [§2.3](./requirements-definition.md#23-microkernel--user-space-services) Microkernel & User-Space Services | **Met** | No driver, file system, network stack, audit or configuration service is in the kernel: each is a program of its own (`crates/drivers`, `crates/services`), and [Kernel](../design-rules/kernel.md) has the rules for what the kernel leaves to them | — | — |
 | [§2.4](./requirements-definition.md#24-capability-based-security) Capability-Based Security | **Partly met** | There is no root. Each call that reaches a resource names a capability, except two. A capability reaches a task when the task is created, or from the broker while it answers that task's request ([ADR-0.57-001](../adr/ADR-0.57-001-how-authority-is-given-named-and-ended.md)) | Writing to the console and reading the address of the virtio region need no capability (row 54). A piece of stored state has no capability: `storaged` decides by which image is asking | no step yet |
 | [§2.5](./requirements-definition.md#25-minimalist-unix-reinterpretation) Minimalist Unix Reinterpretation | **Partly met** | State, event and intent nodes are typed, checked and delivered to presentations | The event stream does not carry the audit trail or later failures: only the boot writes nodes | step 1, in part |
 | [§2.6](./requirements-definition.md#26-abdd-as-architecture) ABDD as Architecture | **Partly met** | No service draws. Two presentations in user space render the same nodes, one as text and one as braille cells | No speech, no simplified presentation, and no way for a person to answer (row 8) | beside the steps; speech later |
@@ -101,7 +101,7 @@ How far the system meets each [requirement](./requirements-definition.md) today.
 | Requirement | Today | What holds | What is missing | In the plan |
 |---|---|---|---|---|
 | [NFR-SEC-001](./requirements-definition.md#nfr-sec-001-default-deny) Default Deny | **Partly met** | A call without the right capability is refused, and so is a request to the broker that no rule allows | Two calls need no capability (row 54). No configuration is checked | no step yet |
-| [NFR-SEC-002](./requirements-definition.md#nfr-sec-002-minimize-attack-surface) Minimize Attack Surface | **Met** | The kernel has none of the six things listed, and no third-party code | — | — |
+| [NFR-SEC-002](./requirements-definition.md#nfr-sec-002-minimize-attack-surface) Minimize Attack Surface | **Met** | The kernel has none of the six things listed, and no third-party code: `crates/fjell-kernel/Cargo.toml` names only this project's own crates | — | — |
 | [NFR-SEC-003](./requirements-definition.md#nfr-sec-003-tamper-detection) Tamper Detection | **Not met** | The state store detects damage | Nothing detects tampering with the image, the configuration, the audit trail or the store (row 50) | steps 1 and 3 |
 | [NFR-SEC-004](./requirements-definition.md#nfr-sec-004-auditability) Auditability | **Partly met** | Security events can be followed on the console, during one boot | Nothing survives a power cycle (row 37). Several privileged operations leave no record (row 45) | step 1 |
 
@@ -118,18 +118,18 @@ How far the system meets each [requirement](./requirements-definition.md) today.
 
 | Requirement | Today | What holds | What is missing | In the plan |
 |---|---|---|---|---|
-| [NFR-VER-001](./requirements-definition.md#nfr-ver-001-limited-verification-scope) Limited Verification Scope | **Met** | The proofs cover the kernel's authority rules and the boot decision, and stop there | — | — |
-| [NFR-VER-002](./requirements-definition.md#nfr-ver-002-traceability-between-specification-and-implementation) Traceability Between Specification and Implementation | **Met** | Each proof names the shipped code it stands for, its obligations, and the tests that tie the two. A tool refuses a name that no longer exists. The proofs are of a model of the code, not of the code itself | — | — |
-| [NFR-VER-003](./requirements-definition.md#nfr-ver-003-simple-state-transitions) Simple State Transitions | **Met** | Capability, lease, message and boot states are explicit types with few transitions | — | — |
+| [NFR-VER-001](./requirements-definition.md#nfr-ver-001-limited-verification-scope) Limited Verification Scope | **Met** | The proofs cover the kernel's authority rules and the boot decision, and stop there (`verification/verus`; [Proof Policy](../assurance/proofs/proof-gate-policy.md)) | — | — |
+| [NFR-VER-002](./requirements-definition.md#nfr-ver-002-traceability-between-specification-and-implementation) Traceability Between Specification and Implementation | **Met** | Each proof names the shipped code it stands for, its obligations, and the tests that tie the two. A tool (`verus-check`) refuses a name that no longer exists. The proofs are of a model of the code, not of the code itself | — | — |
+| [NFR-VER-003](./requirements-definition.md#nfr-ver-003-simple-state-transitions) Simple State Transitions | **Met** | Capability, lease, message and boot states are explicit types with few transitions (`CapKind`, `LeaseState`, `TaskState`, `BootControlBlock`) | — | — |
 
 ### Maintainability
 
 | Requirement | Today | What holds | What is missing | In the plan |
 |---|---|---|---|---|
-| [NFR-MNT-001](./requirements-definition.md#nfr-mnt-001-small-boundaries) Small Boundaries | **Met** | One responsibility per crate, with the public interface held by a snapshot | — | — |
+| [NFR-MNT-001](./requirements-definition.md#nfr-mnt-001-small-boundaries) Small Boundaries | **Met** | One responsibility per crate, with the public interface held by a snapshot (`abi-snapshot`) | — | — |
 | [NFR-MNT-002](./requirements-definition.md#nfr-mnt-002-declarative-configuration) Declarative Configuration | **Not met** | — | There is no configuration text on a node (row 48) | no step yet |
 | [NFR-MNT-003](./requirements-definition.md#nfr-mnt-003-control-of-dependencies) Control of Dependencies | **Met** | The kernel, `init`, `auditd` and `configd` use no third-party code. No check holds this | — | — |
-| [NFR-MNT-004](./requirements-definition.md#nfr-mnt-004-documentation-first) Documentation First | **Met** | This book, the decision records and the RFCs | — | — |
+| [NFR-MNT-004](./requirements-definition.md#nfr-mnt-004-documentation-first) Documentation First | **Met** | This book, [the decision records](../adr/) and the RFCs (`rfcs/done`) | — | — |
 
 ### Performance
 
@@ -152,16 +152,16 @@ How far the system meets each [requirement](./requirements-definition.md) today.
 | Requirement | Today | What holds | What is missing | In the plan |
 |---|---|---|---|---|
 | [NFR-ACC-001](./requirements-definition.md#nfr-acc-001-do-not-permit-loss-of-meaning) Do Not Permit Loss of Meaning | **Partly met** | Severity, importance, consequences, needed rights and whether an action can be undone travel with the text | Input constraints cannot be expressed. When messages are dropped, the console says so and the presentation does not | no step yet |
-| [NFR-ACC-002](./requirements-definition.md#nfr-acc-002-presentation-method-independence) Presentation-Method Independence | **Met** | There is no GUI to depend on | — | — |
-| [NFR-ACC-003](./requirements-definition.md#nfr-acc-003-extensibility-for-unknown-needs) Extensibility for Unknown Needs | **Met** | The system holds no user category | — | — |
+| [NFR-ACC-002](./requirements-definition.md#nfr-acc-002-presentation-method-independence) Presentation-Method Independence | **Met** | There is no GUI to depend on, and a new presentation changes nothing (PROXY-007) | — | — |
+| [NFR-ACC-003](./requirements-definition.md#nfr-acc-003-extensibility-for-unknown-needs) Extensibility for Unknown Needs | **Met** | The system holds no user category, and a new presentation changes nothing (PROXY-007) | — | — |
 | [NFR-ACC-004](./requirements-definition.md#nfr-acc-004-human-readability) Human Readability | **Partly met** | The console trail is plain text, one JSON object to a line | There is no configuration and no exported state to read (row 51) | no step yet |
 
 ### Compatibility
 
 | Requirement | Today | What holds | What is missing | In the plan |
 |---|---|---|---|---|
-| [NFR-COMP-001](./requirements-definition.md#nfr-comp-001-prioritize-design-integrity-over-compatibility) Prioritize Design Integrity over Compatibility | **Met** | No compatibility layer has shaped the kernel | — | — |
-| [NFR-COMP-002](./requirements-definition.md#nfr-comp-002-absorb-external-integration-at-the-boundary) Absorb External Integration at the Boundary | **Met** | The kernel knows no outside system | — | — |
+| [NFR-COMP-001](./requirements-definition.md#nfr-comp-001-prioritize-design-integrity-over-compatibility) Prioritize Design Integrity over Compatibility | **Met** | No compatibility layer has shaped the kernel: the decision is [N1](../releasing/v1-non-goals.md#n1--posix-compatibility-surface) | — | — |
+| [NFR-COMP-002](./requirements-definition.md#nfr-comp-002-absorb-external-integration-at-the-boundary) Absorb External Integration at the Boundary | **Met** | The kernel knows no outside system: what touches one is a program of its own (`crates/services`) | — | — |
 
 ## What no step of the plan covers
 

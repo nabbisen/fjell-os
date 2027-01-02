@@ -1,0 +1,45 @@
+# The ids that the published book gives the headings and anchors of anchor-cases.md (RFC-0.57-011 criterion 4).
+# Read from the HTML of a real build, not derived: mdBook 0.5.4 (docs/MDBOOK.lock). To record again, after an edit or a new pin:
+#   make a book whose only page is anchor-cases.md (src/SUMMARY.md: "- [A](a.md)"), run `mdbook build`, and write, in the order of the page,
+#   `heading<TAB>id` for each <hN id="…"> of book/a.html and `element<TAB>id` for each other `id` / `<a name>` that the page itself wrote.
+# `cargo test -p fjell-consistency-check` compares the derivation with this file, and with a fresh build when mdbook is installed.
+heading	anchor-cases
+heading	step-5--the-dash
+heading	readwrite-and-a-b
+heading	the-fjell-abi-crate-and-code_word
+heading	über-straße-ünïcode
+heading	tom--jerrys-quote-paren-link-text
+heading	duplicate
+heading	duplicate-1
+heading	duplicate-2
+heading	31-memory-safe-by-design
+heading	wont-for-initial-phase
+heading	a-bold-and-em-and-und-word_with_under
+heading	trailing-punctuation
+heading	ends-with-dot
+heading	日本語-heading
+heading	odd-ab-½-x²
+heading	pipes--and-html--entity
+heading	-dashes-
+heading	a--b
+heading	a--b-1
+heading	a--b-2
+heading	xy-and-pq-and-mn
+heading	one---hyphen
+heading	5-functional-requirements
+heading	fr-krn-001-minimal-microkernel
+heading	n21-n22-n23--what-nobody-has-shown
+heading	tab-tab--double--space
+heading	àé-caps-ça
+heading	escaped-star-and-_under_score
+heading	an-unclosed-and-double-tick-code-and-a-span
+heading	trailing-hashes
+heading	taken-2
+heading	taken
+heading	taken-1
+heading	taken-3
+heading	-correction-in-a-quote
+element	inner
+element	manual
+element	named
+element	divid

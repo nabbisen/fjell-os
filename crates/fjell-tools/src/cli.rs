@@ -122,6 +122,8 @@ pub const SPECS: &[Spec] = &[
     ),
     spec("schema", &[], 2),
     spec("consistency-check", &[flag("--all")], 1),
+    // RFC-0.57-011: the identifiers are the words of what must be true, so the most that one decision can cover is a whole page of them.
+    spec("normative-accept", &[valued("--decision")], 200),
     spec("readiness-check", &[], 1),
     spec(
         "verus-check",
@@ -400,11 +402,16 @@ mod tests {
     fn a_command_that_takes_no_words_refuses_one() {
         for c in dispatched() {
             let spec = SPECS.iter().find(|s| s.name == c).unwrap();
-            let got = admit(&a(&[&c, "w1", "w2", "w3", "w4"]), crate::USAGE);
+            // One word more than the command takes.
+            let words: Vec<String> = (0..=spec.positionals).map(|i| format!("w{i}")).collect();
+            let mut argv = vec![c.as_str()];
+            argv.extend(words.iter().map(String::as_str));
+            let got = admit(&a(&argv), crate::USAGE);
             assert!(
                 matches!(got, Admission::Refuse(_)),
-                "`{c}` takes {} word(s) and was given four",
-                spec.positionals
+                "`{c}` takes {} word(s) and was given {}",
+                spec.positionals,
+                words.len()
             );
         }
     }

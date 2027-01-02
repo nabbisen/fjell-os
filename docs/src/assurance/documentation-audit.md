@@ -38,7 +38,9 @@ Before a page is deleted or merged, go through it line by line and find the new 
 |---|---|
 | Every page is in the sidebar, once. No page is outside the book | `summary-completeness`, `prose-in-the-book`, `no-stub-pages`, `unique-doc-directory-names` |
 | Every page has a kind, and says so on its own first lines | `page-stamps`, `historical-status-lines` |
-| Links between pages lead somewhere, on disk and on the published site | `doc-links` |
+| Links between pages lead somewhere, on disk and on the published site. A link to a section (`page.md#section`, `#section`) leads to a heading or an anchor that the book makes. The ids are derived with the rules of mdBook and tested against a built book | `doc-links` |
+| Every requirement and every design rule, every rule of identity, of non-goals and of interface policy still has its words. One that is gone, new or reworded fails by its number until a decision that names it is recorded (`cargo xtask normative-accept`). A rule that is taken away keeps its number, and the number is not used again | `normative-text` (`docs/normative-snapshot.toml`) |
+| Every requirement and every design rule has one status in its own row, in the words its page defines. A row that says *Held* or *Met* names at least one thing that exists: a test, a file, a function, a check, a test tier or a rule that is itself *Held*. A row that says what is missing says it | `normative-text` |
 | The system calls and errors, the services, the commands and the examples in the SDK pages are those of the code | `syscall-doc`, `service-table`, `xtask-commands`, `sdk-examples` |
 | Every accepted defect has a row in Known Limitations. No page still reports one that is closed | `errata-limitations`, `closed-erratum-prose` |
 | The threats, the standards table and the readiness table agree with what they cite | `threat-model`, `standards-mapping`, `readiness-summary` |
@@ -49,9 +51,22 @@ Before a page is deleted or merged, go through it line by line and find the new 
 
 - **Whether a page is true.** A stamp says when somebody last compared the page with the code. It does not say that they were right, and the page can be wrong the day after.
 - **Whether the kind of a page is the right one.** [Page Verdicts](./page-verdicts.md) is a list of judgements. A page that is wrongly called a record is never compared with the code.
-- Links to a section of a page (`page.md#section`). Paths and names in backticks, numbers in the middle of a sentence, and the number of a step or a section that another page cites.
-- **Whether every requirement and every design rule still has a home**, and whether the test that a rule names still exists. A check for this is decided, and not built yet (RFC-0.57-011).
+- Paths and names in backticks outside a *Held* row, numbers in the middle of a sentence, and the number of a step or a section that another page cites.
+- **Whether a rule is true**, or whether the test that a *Held* row names tests that rule. `normative-text` finds out that the test exists and not what it tests. It also does not judge a status: a row that says *Held* and is wrong is found by reading, and by a test that fails.
+- **Whether a decision that is recorded for a changed rule is the right one.** The check knows that the decision exists and names the number. The first file of the snapshot was written once, from the pages as they were; what it rests on for a rule that names no decision is `founding`, and that says only that the rule is older than the record.
+- Text of a normative page under no number (the supplement and the changes list of the requirements, the prose around the tables). `normative-text` prints how many lines of each page that is.
 - Comments in the code.
+
+## Changing what a normative page says
+
+A page with the verdict *normative* is not changed to match the code. When it has to change, a decision comes first: an RFC or an ADR that names the rule. Then the page, and then the record:
+
+1. Change the words of the rule, in the same commit as the decision or after it.
+2. `cargo run -q -p fjell-consistency-check -- normative-text` fails for that rule, with its old and its new digest. Nothing else should fail. If something else does, somebody else's words moved.
+3. `cargo xtask normative-accept --decision RFC-… <the rule numbers>` writes those entries and no others, and lists what still differs. It refuses a decision that does not exist or does not name the rule. There is no way to accept everything.
+4. A rule that is taken away is accepted the same way: its entry stays as *retired*, and its number is never used for another rule.
+
+White space, line breaks, emphasis and the target of a link are not words. Strike-through is.
 
 ## Adding, changing and removing a page
 

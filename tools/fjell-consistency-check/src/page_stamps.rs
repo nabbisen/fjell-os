@@ -146,6 +146,16 @@ fn parse_rows(list: &str) -> (Vec<Row>, Vec<String>) {
     (rows, problems)
 }
 
+/// The pages (paths under `docs/src`) whose verdict in the list is `normative`: RFC-0.57-011 reads the statements of exactly these.
+pub fn normative_pages(list: &str) -> Vec<String> {
+    parse_rows(list)
+        .0
+        .into_iter()
+        .filter(|(_, verdict, _)| verdict.trim() == NORMATIVE)
+        .map(|(path, _, _)| path)
+        .collect()
+}
+
 /// What the stamps of one page say, or what is wrong with them. `Ok(None)` is a page with no stamp, which is right for a normative page that
 /// states no status and wrong for a claim-bearing one: the caller decides.
 fn judge_stamp(

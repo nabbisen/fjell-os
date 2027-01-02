@@ -53,6 +53,18 @@ pub struct Classified {
 /// verified to still be scope-relevant on every run (a stale entry fails).
 pub const CLASSIFIED: &[Classified] = &[
     Classified {
+        path: "tools/fjell-consistency-check/src/normative_text_gate.rs",
+        reason: "`read_pages` recurses the one fixed folder `docs/src` (the book's pages), to read the pages whose identifiers `docs/normative-snapshot.toml` \
+                 holds the words of (RFC-0.57-011 D2); `FsDecisions` lists the fixed folders `rfcs/proposed`, `rfcs/accepted`, `rfcs/done`, `rfcs/archive` \
+                 and `docs/src/adr` to find a decision by its name. It asks about the documentation and its decisions; the Rust sources it reads, to \
+                 resolve the names a *Held* row gives, come from the shared scope",
+    },
+    Classified {
+        path: "tools/fjell-consistency-check/src/book_anchors.rs",
+        reason: "the walk is in one `#[ignore]` TEST that reads the one fixed folder `docs/src` beside a fresh `docs/book`, to compare the derived heading ids with \
+                 mdBook's on every page (RFC-0.57-011 D5); the derivation itself walks nothing",
+    },
+    Classified {
         path: "tools/fjell-consistency-check/src/xtask_commands_gate.rs",
         reason: "`read_pages` recurses the one fixed folder `docs/src` (the book's pages, outside `history/`) and reads two named READMEs, to \
                  find the `cargo xtask` commands a page shows (RFC-0.57-002 A2); it asks about the documentation, not about the repository's source",

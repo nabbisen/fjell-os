@@ -19,6 +19,7 @@
 pub const UNDERIVED_TEST_PACKAGE: &str = "fjell-proptest";
 
 pub mod authority_funnel; // RFC-0.47-001: no authority check outside the funnel, and no false SAFETY claim about it
+pub mod book_anchors; // RFC-0.57-011 D5: the anchors of a page, as the published book derives them
 pub mod bootstrap_leases; // RFC-0.48-001: every boot grant is bound to a lease, or classified with a reason
 pub mod capability_use; // RFC-0.57-012 D3 (E-203): each right of each grant has a call that needs it, through that slot
 pub mod changelog; // RFC-0.57-004: the one reader of the changelog's sections, the window, and the retirement of a section
@@ -31,6 +32,8 @@ pub mod errata;
 pub mod exit_criteria; // 0.51 small item B: a release record carries one evidenced row per exit criterion
 pub mod fuzz_decoders; // RFC-0.57-012 Part 2 (CHECK-022): every decoder in a library has a fuzz target or a reason; the list of decoders is the code's
 pub mod landing_page; // 0.48 small item A (E-130): the crates.io landing page's errata figures are derived from the register
+pub mod normative_rows; // RFC-0.57-011 D3/D4: each identifier has one status in its own row, and a row that says Held names what exists
+pub mod normative_text; // RFC-0.57-011 D1/D2: the words of what must be true, recorded; what changed is named
 pub mod page_stamps; // RFC-0.57-002 D5: every page has a verdict, every claim-bearing page a stamp (in SUBCHECK_NAMES since round 3)
 pub mod process_by_name; // RFC-0.57-009 D5/A5: no tool finds a process by name or stops one it did not start
 pub mod qemu_records; // E-135: the gated profiles and the recorded ones are compared, as three sets
@@ -106,4 +109,5 @@ pub const SUBCHECK_NAMES: &[&str] = &[
     "sdk-examples",
     "page-stamps",
     "roadmap-currency",
+    "normative-text",
 ];

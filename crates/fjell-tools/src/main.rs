@@ -23,6 +23,7 @@
 //!                                        many times, each on its own disk (RFC-0.41-006 R5)
 //!   release-rehearsal                  — run the release gates; takes minutes, rewrites releases/trust-report.txt (RFC-v0.16-008)
 //!   consistency-check [<subcheck>|--all] — declared vs. actual state
+//!   normative-accept --decision <D> <ID>… — write the entries of docs/normative-snapshot.toml that a decision changed (RFC-0.57-011)
 //!                                        checks  (RFC-v0.22-001, Gate 12)
 //!   host-lib-tests                     — every crate's lib tests, workspace-derived;
 //!                                        the one definition test-all, CI and Gate 1 share
@@ -238,6 +239,27 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
+        Some("normative-accept") => {
+            // RFC-0.57-011: the one way `docs/normative-snapshot.toml` is written. The check reads it; this writes the entries it is given, and no others.
+            let status = std::process::Command::new("cargo")
+                .args([
+                    "run",
+                    "-q",
+                    "-p",
+                    "fjell-consistency-check",
+                    "--",
+                    "normative-accept",
+                ])
+                .args(&args[1..])
+                .status()
+                .map(|s| s.code().unwrap_or(1))
+                .unwrap_or(1);
+            if status == 0 {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::from(status as u8)
+            }
+        }
         Some("disk") => disk_explain::cmd_disk(&args[1..]),
         Some("trust-report") => trust_report::cmd_trust_report(&args[1..]),
         Some("callsite-audit") => callsite_audit::cmd_callsite_audit(),
@@ -311,6 +333,7 @@ Tests, audits and proofs:
   abi-snapshot
   schema <dump|check|show <id>>
   consistency-check [<subcheck>|--all]  declared vs. actual state (RFC-v0.22-001)
+  normative-accept --decision <RFC-… or ADR-…> <identifier>…  record that a decision changed these statements of what must be true, and no others (RFC-0.57-011)
   readiness-check
   verus-check [--candidate] [<target>|--all-pilot|--release-required]  (RFC-v0.17-005; --candidate: RFC-0.43-001 A1, run proofs under a mismatched pin, certifies nothing)
   verus-count                    state the prover's verified counts and the named ids, each with its definition; gates nothing (0.47 item D)

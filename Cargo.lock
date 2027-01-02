@@ -614,6 +614,7 @@ dependencies = [
  "fjell-repo-scope",
  "fjell-rust-scan",
  "fjell-unsafe-audit",
+ "sha2 0.10.9",
 ]
 
 [[package]]

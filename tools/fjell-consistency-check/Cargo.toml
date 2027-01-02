@@ -20,3 +20,5 @@ fjell-repo-scope = { path = "../fjell-repo-scope" }
 fjell-unsafe-audit = { path = "../fjell-unsafe-audit" }
 fjell-mmio-audit   = { path = "../fjell-mmio-audit" }
 fjell-rust-scan = { path = "../fjell-rust-scan" }
+# RFC-0.57-011: the digest of a requirement's words (the same crate `fjell-abi-snapshot` and `fjell-tools` use).
+sha2 = "0.10"

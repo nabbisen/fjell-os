@@ -75,7 +75,7 @@ The first ten rules are checks that `configd` is to make on a configuration befo
 | DEV-007 | A driver that keeps running gives back the device memory that it does not use (RFC-0.50-003) | **Held** | The `transport-order` test tier |
 | DEV-008 | A driver reports only what it has read or done (RFC-0.45-001) | **Held** | The `net` and `net-absent` test tiers |
 | DEV-009 | At each access to a register of a device, the code says which order it relies on, and why (RFC-v0.12-004) | **Held** | `fjell-mmio-audit` fails when the comment `MMIO-ORDER:` is missing. A reviewer reads whether it is right |
-| DEV-INV-002 | An interrupt line belongs to one running driver at a time | **Held** | The kernel's interrupt table has one owner for each line, and only the serial driver holds an interrupt capability. A driver that exits or faults keeps its line until it is destroyed, and nothing destroys a real one (row 56) |
+| DEV-INV-002 | An interrupt line belongs to one running driver at a time | **Held** | The kernel's interrupt table (`IrqTable`) has one owner for each line, and only the serial driver holds an interrupt capability. A driver that exits or faults keeps its line until it is destroyed, and nothing destroys a real one (row 56) |
 | DEV-INV-003 | DMA memory cannot be used after its lease is revoked | **Partly held** | The task cannot use it. The device still can (row 53, **E-201**) |
 
 ## Power
