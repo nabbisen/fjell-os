@@ -195,7 +195,7 @@ fn load(root: &Path) -> Result<World, String> {
     let text = std::fs::read_to_string(root.join(SNAPSHOT))
         .map_err(|e| format!("cannot read {SNAPSHOT}: {e}"))?;
     let (snapshot, snapshot_problems) = normative_text::parse_snapshot(&text);
-    let pop = normative_text::population(&pages, &normative, &snapshot.without);
+    let pop = normative_text::population(&pages, &normative);
     Ok(World {
         pages,
         normative,
@@ -257,12 +257,14 @@ pub fn check_in(root: &Path) -> ExitCode {
                     let kinds: Vec<String> =
                         r.by_kind.iter().map(|(k, n)| format!("{n} {k}")).collect();
                     status_line = format!(
-                        "statuses: {} identifiers carry a word of the page that defines it ({}); {} *Held* or *Met* rows resolved {} references ({}); {} rows that say what is missing have it; {} *Replaced* rows name a decision that exists; {} rows owe nothing",
+                        "statuses: {} identifiers carry a word of the page that defines it ({}); {} *Held* or *Met* rows, {} of them with at least one name that is found, resolved {} references ({}), and {} single words that are found nowhere were not judged by themselves; {} rows that say what is missing have it; {} *Replaced* rows name a decision that exists; {} rows owe nothing",
                         rows.len(),
                         words.join(", "),
                         r.held_rows,
+                        r.found_rows,
                         r.by_kind.values().sum::<usize>(),
                         kinds.join(", "),
+                        r.soft_unresolved,
                         r.lacking_rows,
                         r.replaced_rows,
                         r.nothing_rows
@@ -404,7 +406,6 @@ pub fn accept_in(root: &Path, args: &[String]) -> ExitCode {
 mod tests {
     use super::*;
     use fjell_consistency_check::normative_text::{FOUNDING, Recorded, seal_of};
-    use std::collections::BTreeMap;
 
     const PAGE: &str = "# Page\n\n**Status:** Normative\n\n**Read against the tree at:** 0.57\n\n| Rule | What must be true | Today | Held by, or what is missing |\n|---|---|---|---|\n| AUD-012 | A refusal is *recorded*. | **Held** | `t` |\n| AUD-013 | Every grant has a reason | **Unchecked** | x |\n";
     const VERDICTS: &str = "| Page | Verdict | What it is |\n|---|---|---|\n| `design-rules/p.md` | normative | rules |\n";
@@ -434,8 +435,7 @@ mod tests {
         )
         .unwrap();
         let pages = read_pages(&root).unwrap();
-        let pop = normative_text::population(&pages, &normative_pages(VERDICTS), &BTreeMap::new())
-            .unwrap();
+        let pop = normative_text::population(&pages, &normative_pages(VERDICTS)).unwrap();
         let mut s = Snapshot::default();
         for e in pop.entries {
             s.entries.insert(
@@ -496,6 +496,38 @@ mod tests {
             e.iter().any(|l| l.contains("AUD-012")) && !e.iter().any(|l| l.contains("AUD-013")),
             "{e:?}"
         );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Amendment 1, point 4: the command writes nothing into a file whose seal is not right, even for a change it would have accepted.
+    #[test]
+    fn the_command_writes_nothing_into_a_file_that_was_changed_by_hand() {
+        let root = scratch("seal");
+        let page = root.join("docs/src/design-rules/p.md");
+        std::fs::write(
+            &page,
+            PAGE.replace("Every grant has a reason", "Every grant has a lease"),
+        )
+        .unwrap();
+        // Somebody changes a decision in the file by hand, and leaves the seal as it was.
+        let text = snapshot_text(&root);
+        let by_hand = text.replacen("decision = \"founding\"", "decision = \"RFC-0.58-001\"", 1);
+        assert_ne!(text, by_hand);
+        std::fs::write(root.join(SNAPSHOT), &by_hand).unwrap();
+        assert_ne!(
+            accept_in(&root, &words(&["--decision", "RFC-0.58-001", "AUD-013"])),
+            ExitCode::SUCCESS
+        );
+        assert_eq!(snapshot_text(&root), by_hand, "the command wrote");
+        // The check refuses it as well, for its seal (and for no other reason: the words are as the file has them).
+        let w = load(&root).unwrap();
+        let e = normative_text::judge(
+            w.pop.as_ref().unwrap(),
+            &w.snapshot,
+            &FsDecisions::new(&root),
+        )
+        .unwrap_err();
+        assert!(e.iter().any(|l| l.contains("`seal`")), "{e:?}");
         let _ = std::fs::remove_dir_all(&root);
     }
 

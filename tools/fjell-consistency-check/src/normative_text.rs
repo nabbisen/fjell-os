@@ -11,12 +11,14 @@
 //! * a **heading** that starts with an identifier (`#### FR-KRN-001: …`, `## N3 — …`): its text is the heading and what follows it, up to the next heading of the
 //!   same or a higher level, *less* what belongs to an entry inside it (an identifier cannot be counted in two places);
 //! * a **numbered section** (`### 2.4 …`, `## 5. …`): `§2.4`, `§5`, with its own text in the same sense;
-//! * a **row of a table** whose first cell starts with an identifier (`MM-PHY-001`, `I2`, `S4`, `**N21**`): the cells that are not about *today*;
-//!   a first cell with a range (`X-001 to X-005`) is five entries with one text;
-//! * on a page that says every section is an entry ([`SECTIONED`]: the direction page, because half of what it says has no number), each section
-//!   under its heading, with what the identified rows and the tables' scaffolding do not cover.
+//! * a **row of a table** whose first cell starts with an identifier (`MM-PHY-001`, `I2`, `S4`, `**N21**`): what the first cell says after the number, and
+//!   each cell of a column that is not about *today*, with the title of its column; a first cell with a range (`X-001 to X-005`) is five entries with one text;
+//! * on the direction page ([`DIRECTION_PAGE`], because half of what it says has no number) and on **any page on which nothing is numbered**, each section
+//!   under its heading (`<page> § <heading>`), with what the identified rows and the tables' scaffolding do not cover. *Today* is free there: a paragraph
+//!   that begins with `*Today:*`, and a section whose heading says *today*.
 //!
-//! A page whose verdict is `normative` and in which nothing is found fails, unless the snapshot names it with a reason.
+//! **No page is excused.** A page whose verdict is `normative` and that has neither a number nor a section fails. HTML outside code is refused except
+//! `<a id="…">`, `</a>` and `<br>` (a `<del>` or a comment can hide words).
 //!
 //! ## What is a word (D1)
 //!
@@ -27,8 +29,8 @@
 //! ## The snapshot, and who may write it
 //!
 //! The check only reads `docs/normative-snapshot.toml`. `cargo xtask normative-accept --decision <D> <ID>…` writes the entries it is given and no others
-//! ([`accept`]). The first file was written by another way, which is gone; its entries carry `first = true`, and a seal over them stops a later entry
-//! from claiming to be one. **What a seal cannot do:** someone who edits the seal together with the entry has gone round the command on purpose; the diff
+//! ([`accept`]). The first file was written by another way, which is gone; its entries carry `first = true`, and a seal over every entry with all its fields shows a change
+//! by hand. **What a seal cannot do:** someone who edits the seal together with the entry has gone round the command on purpose; the diff
 //! of the file is what a reviewer reads, and it shows that.
 
 use sha2::{Digest, Sha256};
@@ -38,8 +40,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub const SNAPSHOT: &str = "docs/normative-snapshot.toml";
 /// The decision word the first file may use, and nothing after it.
 pub const FOUNDING: &str = "founding";
-/// D2: on these pages every section is an entry, under its heading. **Named by the RFC, not found**, so the list is the RFC's and has one member.
-pub const SECTIONED: &[&str] = &["identity/v1-direction.md"];
+/// The direction page is read by its sections although it has numbers (its rows), because half of what it says has none. Every other page is read by its
+/// sections when nothing on it is numbered ([`scan`]); there is no list of pages, and no page is excused.
+pub const DIRECTION_PAGE: &str = "identity/v1-direction.md";
 /// A line that says when a page was read against the tree: a stamp is not a word of what must be true.
 const STAMP_PREFIX: &str = "**Read against the tree at:**";
 /// A column whose header has one of these words (in lower case) says how things stand, and changes freely; it is not part of the words of an entry.
@@ -76,7 +79,8 @@ pub enum Kind {
     Heading,
     NumberedSection,
     TableRow,
-    DirectionSection,
+    /// A section of a page that is read by its sections, under its heading.
+    Section,
 }
 
 impl Kind {
@@ -85,7 +89,7 @@ impl Kind {
             Kind::Heading => "heading",
             Kind::NumberedSection => "numbered section",
             Kind::TableRow => "table row",
-            Kind::DirectionSection => "section of the direction page",
+            Kind::Section => "section of a page read by its sections",
         }
     }
 }
@@ -324,18 +328,162 @@ fn headings(lines: &[&str], fenced: &[bool]) -> Vec<Head> {
         .collect()
 }
 
+/// The words of a row: what its first cell says **after the number** (`(withdrawn, optional)`, the older names of the rule), and each guarded cell
+/// **with the title of its column**: a rule whose column *What must be true* is retitled *What would be good* is a rule whose words changed.
+fn row_words(first: &str, header: &[String], cells: &[String]) -> String {
+    let plain = strip_cell(first);
+    let after = id_prefix(&plain).map_or("", |(_, rest)| rest);
+    let mut parts = vec![after.trim().to_string()];
+    for (i, c) in cells.iter().enumerate().skip(1) {
+        let title = header.get(i).map_or("", String::as_str);
+        if is_free_column(title) {
+            continue;
+        }
+        parts.push(format!("{title}: {c}"));
+    }
+    parts.join(" | ")
+}
+
 /// Whether a column of this header says how things stand today, and is not words (see [`FREE_COLUMNS`]).
 fn is_free_column(header: &str) -> bool {
     let h = header.to_lowercase();
     FREE_COLUMNS.iter().any(|w| h.contains(w))
 }
 
-/// Scan one page (`page` is its path under `docs/src`). `sectioned`: every section is an entry too.
-pub fn scan(page: &str, text: &str, sectioned: bool) -> Result<Scanned, Vec<String>> {
+/// Scan one page (`page` is its path under `docs/src`).
+///
+/// A page is read by its **numbers**: the headings, numbered sections and rows that [`id_prefix`] and [`section_id`] find. The direction page is read by its
+/// **sections** too, and so is any page on which nothing is numbered: each section (a heading of level 1 or 2, up to the next one) is an entry, named
+/// `<page> § <heading>`. *Today* is free there, as the *Today* column is in a table: a paragraph that begins with `*Today:*`, and a section whose heading has
+/// the word. **No page is excused**: a page that has neither a number nor a section fails.
+pub fn scan(page: &str, text: &str) -> Result<Scanned, Vec<String>> {
+    let by_numbers = scan_with(page, text, page == DIRECTION_PAGE)?;
+    if !by_numbers.entries.is_empty() || page == DIRECTION_PAGE {
+        return Ok(by_numbers);
+    }
+    let by_sections = scan_with(page, text, true)?;
+    if by_sections.entries.is_empty() {
+        return Err(vec![format!(
+            "{page} has the verdict `normative` and nothing on it is numbered, and it has no section: the check has nothing to hold its words by"
+        )]);
+    }
+    Ok(by_sections)
+}
+
+/// The page name of a section's identifier: the file name, and for a `README` the folder too, so that two pages never give one identifier.
+fn stem_of(page: &str) -> String {
+    let name = page.rsplit('/').next().unwrap_or(page);
+    let stem = name.trim_end_matches(".md");
+    if stem == "README" {
+        page.trim_end_matches(".md").to_string()
+    } else {
+        stem.to_string()
+    }
+}
+
+/// Whether the text of a heading has the word *today*.
+fn heading_says_today(h: &str) -> bool {
+    h.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|w| w == "today")
+}
+
+/// Whether a line begins a paragraph that says how things stand today: `*Today:*`.
+fn begins_today(line: &str) -> bool {
+    line.trim_start()
+        .trim_start_matches(['*', '_'])
+        .starts_with("Today:")
+        && line.trim_start().starts_with(['*', '_'])
+}
+
+/// HTML on a normative page, outside code: **a list of what is allowed**, and not of what is refused. `<a id="…">`, `</a>` and `<br>` are read (the
+/// words are the same with or without them); anything else, and every comment, can hide words and fails, with the page and the line.
+fn html_problems(page: &str, lines: &[&str], fenced: &[bool]) -> Vec<String> {
+    let mut out = Vec::new();
+    for (i, raw) in lines.iter().enumerate() {
+        if fenced[i] {
+            continue;
+        }
+        let line = without_code_spans(raw);
+        let chars: Vec<char> = line.chars().collect();
+        let mut j = 0;
+        while j < chars.len() {
+            let tag_start = chars[j] == '<'
+                && chars
+                    .get(j + 1)
+                    .is_some_and(|c| c.is_ascii_alphabetic() || *c == '/' || *c == '!');
+            if !tag_start {
+                j += 1;
+                continue;
+            }
+            let end = chars[j..].iter().position(|&c| c == '>').map(|p| j + p);
+            let tag: String = chars[j..end.map_or(chars.len(), |e| e + 1)]
+                .iter()
+                .collect();
+            if end.is_none() || !allowed_tag(&tag) {
+                out.push(format!(
+                    "{page}:{}: `{}` is HTML that a normative page does not allow: only `<a id=\"…\">`, `</a>` and `<br>` are read, and anything else (a `<del>`, a comment) can hide words",
+                    i + 1,
+                    tag.chars().take(40).collect::<String>()
+                ));
+            }
+            j = end.map_or(chars.len(), |e| e + 1);
+        }
+    }
+    out
+}
+
+fn allowed_tag(tag: &str) -> bool {
+    if matches!(tag, "</a>" | "<br>" | "<br/>" | "<br />") {
+        return true;
+    }
+    // `<a id="…">`: one attribute, and it is `id`.
+    tag.strip_prefix("<a id=\"")
+        .and_then(|r| r.strip_suffix("\">"))
+        .is_some_and(|v| !v.contains(['"', '<', '>']))
+}
+
+/// A line with its code spans taken out (their content is code, and is read as it is).
+fn without_code_spans(line: &str) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '`' {
+            let run = chars[i..].iter().take_while(|&&c| c == '`').count();
+            let mut j = i + run;
+            let mut close = None;
+            while j < chars.len() {
+                if chars[j] == '`' {
+                    let r = chars[j..].iter().take_while(|&&c| c == '`').count();
+                    if r == run {
+                        close = Some(j + run);
+                        break;
+                    }
+                    j += r;
+                } else {
+                    j += 1;
+                }
+            }
+            match close {
+                Some(c) => i = c,
+                None => {
+                    i += run;
+                }
+            }
+        } else {
+            out.push(chars[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+fn scan_with(page: &str, text: &str, sectioned: bool) -> Result<Scanned, Vec<String>> {
     let lines: Vec<&str> = text.lines().collect();
     let fenced = fenced_lines(&lines);
     let heads = headings(&lines, &fenced);
-    let mut problems = Vec::new();
+    let mut problems = html_problems(page, &lines, &fenced);
 
     struct Pending {
         id: String,
@@ -376,27 +524,37 @@ pub fn scan(page: &str, text: &str, sectioned: bool) -> Result<Scanned, Vec<Stri
         }
     }
 
-    // Sections of a page where every section is an entry: where no other entry has the line.
+    // Sections of a page read by its sections: where no other entry has the line. *Today* is free.
+    let mut free: BTreeSet<usize> = BTreeSet::new();
     if sectioned {
-        let stem = page
-            .rsplit('/')
-            .next()
-            .unwrap_or(page)
-            .trim_end_matches(".md");
+        let stem = stem_of(page);
+        for (i, l) in lines.iter().enumerate() {
+            if !fenced[i] && begins_today(l) {
+                let mut k = i;
+                while k < lines.len() && !lines[k].trim().is_empty() {
+                    free.insert(k);
+                    k += 1;
+                }
+            }
+        }
         for (k, h) in heads.iter().enumerate().filter(|(_, h)| h.level <= 2) {
             let end = heads[k + 1..]
                 .iter()
                 .find(|n| n.level <= 2)
                 .map_or(lines.len(), |n| n.line);
+            if heading_says_today(&h.text) {
+                free.extend(h.line..end);
+                continue;
+            }
             let idx = pending.len();
             pending.push(Pending {
                 id: format!("{stem} § {}", h.text),
-                kind: Kind::DirectionSection,
+                kind: Kind::Section,
                 line: h.line,
                 row_text: None,
             });
-            for o in owner.iter_mut().take(end).skip(h.line) {
-                if o.is_none() {
+            for (l, o) in owner.iter_mut().enumerate().take(end).skip(h.line) {
+                if o.is_none() && !free.contains(&l) {
                     *o = Some(idx);
                 }
             }
@@ -415,14 +573,7 @@ pub fn scan(page: &str, text: &str, sectioned: bool) -> Result<Scanned, Vec<Stri
                 continue;
             }
             any = true;
-            let words: Vec<&str> = cs
-                .iter()
-                .enumerate()
-                .skip(1)
-                .filter(|(i, _)| !t.header.get(*i).is_some_and(|h| is_free_column(h)))
-                .map(|(_, c)| c.as_str())
-                .collect();
-            let row_text = words.join(" | ");
+            let row_text = row_words(first, &t.header, cs);
             for id in &ids {
                 let idx = pending.len();
                 pending.push(Pending {
@@ -498,6 +649,7 @@ pub fn scan(page: &str, text: &str, sectioned: bool) -> Result<Scanned, Vec<Stri
         .filter(|(i, l)| {
             !l.trim().is_empty()
                 && owner[*i].is_none()
+                && !free.contains(i)
                 && !scaffold.contains(i)
                 && !l.trim_start().starts_with("**Status")
                 && !l.trim_start().starts_with(STAMP_PREFIX)
@@ -675,12 +827,11 @@ pub struct Population {
     pub per_page: Vec<(String, usize, BTreeMap<Kind, usize>, usize)>,
 }
 
-/// Scan every page in `normative` (paths under `docs/src`, from the verdict list) that is in `pages`. A normative page with no row in `pages`, or that gives
-/// no identifier and is not in `without`, is an error of its own, and so is an identifier used on two pages.
+/// Scan every page in `normative` (paths under `docs/src`, from the verdict list) that is in `pages`. A normative page with no row in `pages` is an error of its
+/// own, and so is an identifier used on two pages. **No page is excused**: one that gives no entry fails in [`scan`].
 pub fn population(
     pages: &[(String, String)],
     normative: &[String],
-    without: &BTreeMap<String, String>,
 ) -> Result<Population, Vec<String>> {
     let mut pop = Population::default();
     let mut problems = Vec::new();
@@ -692,23 +843,9 @@ pub fn population(
             ));
             continue;
         };
-        let sectioned = SECTIONED.contains(&path.as_str());
-        match scan(path, text, sectioned) {
+        match scan(path, text) {
             Err(e) => problems.extend(e),
             Ok(s) => {
-                if s.entries.is_empty() {
-                    match without.get(path) {
-                        Some(_) => {}
-                        None => problems.push(format!(
-                            "{path} has the verdict `normative` and the check finds no identifier on it: number its statements, or name the page with a reason under `[pages-without-identifiers]` in {SNAPSHOT}"
-                        )),
-                    }
-                } else if without.contains_key(path) {
-                    problems.push(format!(
-                        "{path} is named in {SNAPSHOT} as a page without identifiers, and the check finds {} on it: remove the name, which now excuses nothing",
-                        s.entries.len()
-                    ));
-                }
                 let mut kinds: BTreeMap<Kind, usize> = BTreeMap::new();
                 for e in &s.entries {
                     *kinds.entry(e.kind).or_default() += 1;
@@ -724,13 +861,6 @@ pub fn population(
                 pop.entries.extend(s.entries);
                 pop.rows.extend(s.rows);
             }
-        }
-    }
-    for path in without.keys() {
-        if !normative.contains(path) {
-            problems.push(format!(
-                "{SNAPSHOT} names `{path}` as a page without identifiers, and it is not a page of the verdict `normative`: remove the name"
-            ));
         }
     }
     if problems.is_empty() {
@@ -758,21 +888,26 @@ pub struct Recorded {
 /// The snapshot file, read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Snapshot {
-    /// SHA-256 of the identifiers that say `first = true`, sorted, one to a line.
+    /// SHA-256 over every entry with all its fields ([`seal_of`]).
     pub seal: Option<String>,
     pub entries: BTreeMap<String, Recorded>,
-    /// Page → why nothing on it is numbered.
-    pub without: BTreeMap<String, String>,
 }
 
-/// The seal over the identifiers that are from the first file.
+/// The seal: SHA-256 over **every entry with all its fields**, the retired ones too, one to a line in the order of the identifiers. A digest, a decision,
+/// `first` and `retired` that are changed by hand, an entry that is added and one that is taken out, each make another seal. **What it is:** it shows that
+/// the file was changed by a hand that is not the command's. Whoever wants to get round it can, by writing the seal too, and the seal is then the line of the
+/// diff that says so.
 pub fn seal_of(entries: &BTreeMap<String, Recorded>) -> String {
-    let ids: Vec<&str> = entries
+    let lines: Vec<String> = entries
         .iter()
-        .filter(|(_, r)| r.first)
-        .map(|(k, _)| k.as_str())
+        .map(|(id, r)| {
+            format!(
+                "{id}\t{}\t{}\t{}\t{}",
+                r.digest, r.decision, r.first, r.retired
+            )
+        })
         .collect();
-    digest(&ids.join("\n"))
+    digest(&lines.join("\n"))
 }
 
 fn unquote(key: &str) -> Option<String> {
@@ -799,7 +934,6 @@ pub fn parse_snapshot(text: &str) -> (Snapshot, Vec<String>) {
         if let Some(h) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
             section = match h {
                 "entries" => "entries",
-                "pages-without-identifiers" => "without",
                 other => {
                     problems.push(format!(
                         "{SNAPSHOT}:{n}: a section `[{other}]` that this file does not have"
@@ -810,7 +944,7 @@ pub fn parse_snapshot(text: &str) -> (Snapshot, Vec<String>) {
             continue;
         }
         if section.is_empty() {
-            if let Some(v) = line.strip_prefix("first-file-seal") {
+            if let Some(v) = line.strip_prefix("seal") {
                 match v
                     .trim()
                     .strip_prefix('=')
@@ -822,7 +956,7 @@ pub fn parse_snapshot(text: &str) -> (Snapshot, Vec<String>) {
                         snap.seal = Some(s.to_string())
                     }
                     _ => problems.push(format!(
-                        "{SNAPSHOT}:{n}: `first-file-seal` is not 64 hex digits in quotes"
+                        "{SNAPSHOT}:{n}: `seal` is not 64 hex digits in quotes"
                     )),
                 }
                 continue;
@@ -848,15 +982,6 @@ pub fn parse_snapshot(text: &str) -> (Snapshot, Vec<String>) {
         };
         if let Some(first) = at.insert(format!("{section}:{id}"), n) {
             problems.push(format!("{SNAPSHOT}:{n}: `{id}` occurs twice (lines {first} and {n}): an identifier has one entry"));
-            continue;
-        }
-        if section == "without" {
-            match value.strip_prefix('"').and_then(|v| v.strip_suffix('"')) {
-                Some(reason) if !reason.trim().is_empty() => {
-                    snap.without.insert(id, reason.to_string());
-                }
-                _ => problems.push(format!("{SNAPSHOT}:{n}: `{id}` needs a reason in quotes")),
-            }
             continue;
         }
         match parse_entry(value) {
@@ -957,18 +1082,7 @@ pub fn render(snap: &Snapshot, header: &str) -> String {
     if !out.ends_with('\n') {
         out.push('\n');
     }
-    out.push_str(&format!(
-        "\nfirst-file-seal = \"{}\"\n",
-        seal_of(&snap.entries)
-    ));
-    out.push_str("\n[pages-without-identifiers]\n");
-    for (p, why) in &snap.without {
-        out.push_str(&format!(
-            "{} = \"{}\"\n",
-            quote_key(p),
-            why.replace('"', "'")
-        ));
-    }
+    out.push_str(&format!("\nseal = \"{}\"\n", seal_of(&snap.entries)));
     out.push_str("\n[entries]\n");
     for (id, r) in &snap.entries {
         let mut fields = format!("digest = \"{}\", decision = \"{}\"", r.digest, r.decision);
@@ -1001,9 +1115,11 @@ pub const HEADER: &str = "# The words of what must be true (RFC-0.57-011).\n\
 # and fails, by name, for an identifier that is gone, new or reworded. It does not write it.\n\
 #\n\
 # Only `cargo xtask normative-accept --decision <RFC-… or ADR-…> <identifier>…` changes an entry, and only those it is given. The decision is a\n\
-# file that exists and that names the identifier. There is no way to accept everything. A statement that is taken away stays here as `retired`,\n\
-# and its number is not used again. `first = true` marks what the first file held, which was written before the command existed: its decision\n\
-# may be `founding`. No later entry can say so, and `first-file-seal` says which entries those are.\n\
+# file that exists and that names the identifier (for a section of a page without numbers: the page and the heading). There is no way to accept\n\
+# everything. A statement that is taken away stays here as `retired`, and its number is not used again. `first = true` marks what the first file\n\
+# held, which was written before the command existed: its decision may be `founding`, or a list. No later entry can say so.\n\
+# `seal` covers every entry with all its fields: it shows a change by hand. Whoever writes it by hand too has gone round the command, and the diff says so.\n\
+# The words of a row are what its first cell says after the number, and each cell of a column that is not about *today*, with the title of its column.\n\
 # White space, line breaks, emphasis and the target of a link are not words. Strike-through is.";
 
 // ---------------------------------------------------------------------------------------------------------------------------------------
@@ -1016,9 +1132,32 @@ pub trait Decisions {
     fn text(&self, name: &str) -> Result<String, String>;
 }
 
-/// What a decision has to name: the identifier, or for a section of the direction page its heading.
-pub fn needle(id: &str) -> &str {
-    id.split_once(" § ").map_or(id, |(_, heading)| heading)
+/// What a decision has to name: the identifier; and for a section of a page read by its sections **the page and the heading**, because a heading alone
+/// (*The contract*) can stand in any text.
+pub fn needles(id: &str) -> Vec<&str> {
+    match id.split_once(" § ") {
+        Some((page, heading)) => vec![page, heading],
+        None => vec![id],
+    }
+}
+
+/// What the message says a decision has to name.
+fn needed(id: &str) -> String {
+    needles(id)
+        .iter()
+        .map(|n| format!("`{n}`"))
+        .collect::<Vec<_>>()
+        .join(" and ")
+}
+
+/// Whether `text` names what a decision has to name for `id` ([`needles`]): the identifier; or the page **and** the heading in one paragraph.
+pub fn decision_names(text: &str, id: &str) -> bool {
+    let n = needles(id);
+    if n.len() == 1 {
+        return names(text, n[0]);
+    }
+    text.split("\n\n")
+        .any(|para| n.iter().all(|x| names(para, x)))
 }
 
 /// Whether `text` names `needle` as a word of its own: not inside a longer identifier (`AUD-01` is not `AUD-013`, `I2` is not `I2C`).
@@ -1056,6 +1195,18 @@ pub fn names(text: &str, needle: &str) -> bool {
 // Judging
 // ---------------------------------------------------------------------------------------------------------------------------------------
 
+/// Why the seal of the file is not right, or `None`. The check and the command both ask: a file whose seal is not right was changed by a hand that is not
+/// the command's, and the command writes nothing into it.
+pub fn seal_problem(snap: &Snapshot) -> Option<String> {
+    match &snap.seal {
+        None => Some(format!("{SNAPSHOT}: has no `seal`")),
+        Some(seal) if *seal != seal_of(&snap.entries) => Some(format!(
+            "{SNAPSHOT}: its `seal` is not the seal of its entries: a digest, a decision or a mark of an entry, or an entry, was changed by hand. `normative-accept` writes the entries and the seal together, and nothing else does"
+        )),
+        Some(_) => None,
+    }
+}
+
 /// What a passing check says about the words.
 #[derive(Debug)]
 pub struct Verdict {
@@ -1075,16 +1226,8 @@ pub fn judge(
     decisions: &dyn Decisions,
 ) -> Result<Verdict, Vec<String>> {
     let mut problems = Vec::new();
-    // The seal: the entries that say `first = true` are those the first file had.
-    if let Some(seal) = &snap.seal {
-        if *seal != seal_of(&snap.entries) {
-            let n = snap.entries.values().filter(|r| r.first).count();
-            problems.push(format!(
-                "{SNAPSHOT}: the entries that say `first = true` ({n}) are not the ones `first-file-seal` was made for: an entry cannot join the first file after it was written, and `normative-accept` never sets it"
-            ));
-        }
-    } else {
-        problems.push(format!("{SNAPSHOT}: has no `first-file-seal`"));
+    if let Some(why) = seal_problem(snap) {
+        problems.push(why);
     }
     // Each entry's decision.
     let mut cache: BTreeMap<String, Result<String, String>> = BTreeMap::new();
@@ -1114,10 +1257,10 @@ pub fn judge(
                     "{SNAPSHOT}: `{id}` rests on `{part}`, which is not a decision that exists: {why}"
                 )),
                 Ok(t) => {
-                    if !r.first && !names(t, needle(id)) {
+                    if !r.first && !decision_names(t, id) {
                         problems.push(format!(
-                            "{SNAPSHOT}: `{id}` rests on `{part}`, which does not name `{}`: a decision that says nothing about the statement is no reason for it",
-                            needle(id)
+                            "{SNAPSHOT}: `{id}` rests on `{part}`, which does not name {}: a decision that says nothing about the statement is no reason for it",
+                            needed(id)
                         ));
                     }
                 }
@@ -1201,6 +1344,9 @@ pub fn accept(
     decisions: &dyn Decisions,
 ) -> Result<Accepted, Vec<String>> {
     let mut problems = Vec::new();
+    if let Some(why) = seal_problem(snap) {
+        return Err(vec![why]);
+    }
     if ids.is_empty() {
         return Err(vec![
             "no identifier was given: the command accepts the identifiers it is told and no others, and there is no way to accept everything".to_string(),
@@ -1228,10 +1374,10 @@ pub fn accept(
             continue;
         }
         if let Some(t) = &text {
-            if !names(t, needle(id)) {
+            if !decision_names(t, id) {
                 problems.push(format!(
-                    "`{decision}` does not name `{}`: a decision that says nothing about the statement is no reason for it",
-                    needle(id)
+                    "`{decision}` does not name {}: a decision that says nothing about the statement is no reason for it",
+                    needed(id)
                 ));
                 continue;
             }
@@ -1301,7 +1447,6 @@ pub fn accept(
     let snapshot = Snapshot {
         seal: Some(seal_of(&next)),
         entries: next,
-        without: snap.without.clone(),
     };
     Ok(Accepted {
         snapshot,
@@ -1340,7 +1485,6 @@ mod tests {
         population(
             &[("p.md".to_string(), text.to_string())],
             &["p.md".to_string()],
-            &BTreeMap::new(),
         )
         .expect("a population")
     }
@@ -1468,17 +1612,16 @@ mod tests {
     #[test]
     fn a_line_break_in_a_paragraph_is_not_a_word() {
         let page = "# P\n\n#### FR-KRN-001: Minimal Microkernel\n\nThe kernel shall do the ten duties\nand nothing else.\n";
-        let a = scan("r.md", page, false).unwrap();
+        let a = scan("r.md", page).unwrap();
         let b = scan(
             "r.md",
             &page
                 .replace("duties\nand", "duties and")
                 .replace("\n\nThe", "\n\n\nThe"),
-            false,
         )
         .unwrap();
         assert_eq!(a.entries[0].digest, b.entries[0].digest);
-        let c = scan("r.md", &page.replace("shall", "should"), false).unwrap();
+        let c = scan("r.md", &page.replace("shall", "should")).unwrap();
         assert_ne!(a.entries[0].digest, c.entries[0].digest);
     }
 
@@ -1511,7 +1654,7 @@ mod tests {
         snap.seal = Some(seal_of(&snap.entries));
         let m = fails_naming(PAGE, &snap, "AUD-013");
         assert!(m.contains("only the first file may say"), "{m}");
-        // Claiming `first = true` without the seal's knowing.
+        // Adding an entry that says `first = true`, without the seal's knowing.
         let mut forged = first_file(PAGE);
         forged.entries.insert(
             "AUD-099".into(),
@@ -1523,12 +1666,12 @@ mod tests {
             },
         );
         let e = judge(&pop(PAGE), &forged, &decided()).expect_err("forged");
-        assert!(e.iter().any(|l| l.contains("first-file-seal")), "{e:?}");
+        assert!(e.iter().any(|l| l.contains("`seal`")), "{e:?}");
     }
 
     #[test]
     fn an_entry_without_an_identifier_and_an_identifier_twice_are_refused() {
-        let good = "first-file-seal = \"0000000000000000000000000000000000000000000000000000000000000000\"\n[entries]\n";
+        let good = "seal = \"0000000000000000000000000000000000000000000000000000000000000000\"\n[entries]\n";
         let d = digest("x");
         let (_, p) = parse_snapshot(&format!(
             "{good}\"\" = {{ digest = \"{d}\", decision = \"founding\" }}\n"
@@ -1556,12 +1699,7 @@ mod tests {
         let twice = format!(
             "{PAGE}| AUD-012 | A second statement under the same number | **Held** | `t` |\n"
         );
-        let e = population(
-            &[("p.md".into(), twice)],
-            &["p.md".into()],
-            &BTreeMap::new(),
-        )
-        .unwrap_err();
+        let e = population(&[("p.md".into(), twice)], &["p.md".into()]).unwrap_err();
         assert!(e.iter().any(|l| l.contains("AUD-012")), "{e:?}");
     }
 
@@ -1647,6 +1785,7 @@ mod tests {
         for e in later.entries.values_mut() {
             e.first = false;
         }
+        later.seal = Some(seal_of(&later.entries));
         let e = accept(
             &p,
             &later,
@@ -1703,10 +1842,6 @@ mod tests {
     #[test]
     fn the_file_is_written_one_entry_to_a_line_and_read_back_equal() {
         let mut snap = first_file(PAGE);
-        snap.without.insert(
-            "design-rules/README.md".into(),
-            "an index; its statements are the rules it points to".into(),
-        );
         snap.entries.insert(
             "§2.4".into(),
             Recorded {
@@ -1730,12 +1865,12 @@ mod tests {
     #[test]
     fn a_requirement_heading_and_a_numbered_section_own_their_own_text_and_nothing_twice() {
         let page = "# R\n\n## 5. Functional\n\nintro five\n\n### 5.1 Kernel\n\nkernel intro\n\n#### FR-KRN-001: Micro\n\nthe requirement\n\n#### FR-KRN-002: Isolation\n\nsecond\n\n### 5.2 Boot\n\nboot text\n";
-        let s = scan("r.md", page, false).unwrap();
+        let s = scan("r.md", page).unwrap();
         let ids: Vec<&str> = s.entries.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(ids, ["§5", "§5.1", "FR-KRN-001", "FR-KRN-002", "§5.2"]);
         // Rewording a requirement changes that requirement only, and not the section that holds it.
         let changed = page.replace("the requirement", "the requirement is another");
-        let t = scan("r.md", &changed, false).unwrap();
+        let t = scan("r.md", &changed).unwrap();
         let differing: Vec<&str> = s
             .entries
             .iter()
@@ -1746,8 +1881,8 @@ mod tests {
         assert_eq!(differing, ["FR-KRN-001"]);
         // And the text of an unnumbered heading under a numbered one stays in that one.
         let kept = "# R\n\n### 2.1 A\n\ntext\n\n#### Unnumbered inside\n\nmore text\n";
-        let a = scan("r.md", kept, false).unwrap();
-        let b = scan("r.md", &kept.replace("more text", "other text"), false).unwrap();
+        let a = scan("r.md", kept).unwrap();
+        let b = scan("r.md", &kept.replace("more text", "other text")).unwrap();
         assert_ne!(
             a.entries[0].digest, b.entries[0].digest,
             "a change under an unnumbered heading is a change of §2.1"
@@ -1775,7 +1910,7 @@ mod tests {
     #[test]
     fn the_direction_page_is_read_by_section_and_a_reworded_invariant_is_named_with_its_section() {
         let page = "# Direction\n\n**Status:** Normative\n\n**Read against the tree at:** 0.57\n\nOpening words.\n\n## Who it is for\n\nFour nodes.\n\n| | Node | What it needs |\n|---|---|---|\n| **A1** | Gateway | Years |\n\n## Permanent invariants\n\nThe promise.\n\n| # | Invariant | Held today? |\n|---|-----------|-------------|\n| I1 | Authority is by capability | **Mostly.** two calls |\n| I2 | Every grant has a reason traceable | **No.** tables |\n";
-        let s = scan("identity/v1-direction.md", page, true).unwrap();
+        let s = scan("identity/v1-direction.md", page).unwrap();
         let ids: Vec<&str> = s.entries.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(
             ids,
@@ -1790,7 +1925,7 @@ mod tests {
         );
         // The opening counts as a section, without the stamp; the rows' own columns are not part of any section.
         let reworded = page.replace("Four nodes.", "Five nodes.");
-        let t = scan("identity/v1-direction.md", &reworded, true).unwrap();
+        let t = scan("identity/v1-direction.md", &reworded).unwrap();
         let differing: Vec<&str> = s
             .entries
             .iter()
@@ -1805,7 +1940,7 @@ mod tests {
                 "Read against the tree at:** 0.58",
             )
             .replace("**Mostly.** two calls", "**No.** none");
-        let u = scan("identity/v1-direction.md", &restamped, true).unwrap();
+        let u = scan("identity/v1-direction.md", &restamped).unwrap();
         assert!(
             s.entries
                 .iter()
@@ -1817,7 +1952,7 @@ mod tests {
             "Every grant has a reason traceable",
             "Every grant is traceable",
         );
-        let v = scan("identity/v1-direction.md", &dropped, true).unwrap();
+        let v = scan("identity/v1-direction.md", &dropped).unwrap();
         let differing: Vec<&str> = s
             .entries
             .iter()
@@ -1833,21 +1968,264 @@ mod tests {
     }
 
     #[test]
-    fn the_seal_is_the_same_whatever_the_order_of_insertion() {
-        let mut a = BTreeMap::new();
-        let mut b = BTreeMap::new();
+    fn the_seal_is_the_same_whatever_the_order_of_insertion_and_covers_every_field_of_every_entry()
+    {
         let r = |first| Recorded {
             digest: digest("x"),
             decision: "founding".into(),
             first,
             retired: false,
         };
+        let mut a = BTreeMap::new();
+        let mut b = BTreeMap::new();
         a.insert("B".to_string(), r(true));
         a.insert("A".to_string(), r(true));
         b.insert("A".to_string(), r(true));
         b.insert("B".to_string(), r(true));
-        b.insert("C".to_string(), r(false));
         assert_eq!(seal_of(&a), seal_of(&b));
+        // Each way of changing the file by hand makes another seal: an entry added, taken out, a digest, a decision, and either mark; a retired entry too.
+        let base = seal_of(&a);
+        let mut c = a.clone();
+        c.insert("C".to_string(), r(false));
+        assert_ne!(base, seal_of(&c), "an entry added");
+        let mut c = a.clone();
+        c.remove("A");
+        assert_ne!(base, seal_of(&c), "an entry taken out");
+        let mut c = a.clone();
+        c.get_mut("A").unwrap().digest = digest("y");
+        assert_ne!(base, seal_of(&c), "a digest");
+        let mut c = a.clone();
+        c.get_mut("A").unwrap().decision = "RFC-0.58-001".into();
+        assert_ne!(base, seal_of(&c), "a decision");
+        let mut c = a.clone();
+        c.get_mut("A").unwrap().first = false;
+        assert_ne!(base, seal_of(&c), "the first mark");
+        let mut c = a.clone();
+        c.get_mut("A").unwrap().retired = true;
+        assert_ne!(base, seal_of(&c), "the retired mark");
+        // A retired entry is in the seal: taking its line out is seen.
+        let mut d = a.clone();
+        d.insert(
+            "R".to_string(),
+            Recorded {
+                digest: digest("z"),
+                decision: "RFC-0.58-001".into(),
+                first: false,
+                retired: true,
+            },
+        );
+        let with = seal_of(&d);
+        d.remove("R");
+        assert_ne!(with, seal_of(&d), "a retired entry taken out by hand");
+    }
+
+    // ----- Amendment 1 (2027-01-02) ---------------------------------------------------------------------------------------------
+
+    const PHILOSOPHY: &str = "# Philosophy\n\n**Status:** Normative\n\nSix principles.\n\n## Small core\n\nThe kernel is small and does ten things.\nIt holds nothing else.\n\n*Today:* it holds, with one addition.\nThe addition is the audit ring.\n\n## Explicit boundary\n\nA boundary is a capability.\n\n## What holds today\n\nA table of how far.\n";
+
+    /// Point 1: no page is excused. A page with no number is read by its sections, and a changed word in one of them is a changed statement.
+    #[test]
+    fn a_page_without_numbers_is_read_by_its_sections_and_a_line_taken_out_is_seen() {
+        let a = scan("internals/philosophy.md", PHILOSOPHY).unwrap();
+        let ids: Vec<&str> = a.entries.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "philosophy § Philosophy",
+                "philosophy § Small core",
+                "philosophy § Explicit boundary"
+            ],
+            "the section whose heading says *today* is free"
+        );
+        let digest_of = |text: &str, id: &str| {
+            scan("internals/philosophy.md", text)
+                .unwrap()
+                .entries
+                .into_iter()
+                .find(|e| e.id == id)
+                .map(|e| e.digest)
+        };
+        let base = digest_of(PHILOSOPHY, "philosophy § Small core");
+        // The longest line taken out: the case of the review.
+        let cut = PHILOSOPHY.replace("It holds nothing else.\n", "");
+        assert_ne!(base, digest_of(&cut, "philosophy § Small core"));
+        // The intro of the page is a section too.
+        let cut = PHILOSOPHY.replace("Six principles.", "Five principles.");
+        assert_ne!(
+            digest_of(PHILOSOPHY, "philosophy § Philosophy"),
+            digest_of(&cut, "philosophy § Philosophy")
+        );
+        // The control: a paragraph that begins with *Today:* is free, and so is a section whose heading says *today*.
+        let today = PHILOSOPHY
+            .replace("The addition is the audit ring.", "The addition is gone.")
+            .replace("A table of how far.", "Another table.");
+        assert_eq!(base, digest_of(&today, "philosophy § Small core"));
+        assert_eq!(
+            digest_of(PHILOSOPHY, "philosophy § Explicit boundary"),
+            digest_of(&today, "philosophy § Explicit boundary")
+        );
+    }
+
+    #[test]
+    fn a_normative_page_with_neither_a_number_nor_a_section_fails_and_no_page_is_named_to_excuse_it()
+     {
+        let e = scan("p.md", "no heading at all, and no number\n").unwrap_err();
+        assert!(e.join("\n").contains("nothing on it is numbered"), "{e:?}");
+        // Through the population: the page is named in the error, and there is no list that can excuse it.
+        let e = population(&[("p.md".into(), "text only\n".into())], &["p.md".into()]).unwrap_err();
+        assert!(e.iter().any(|l| l.contains("p.md")), "{e:?}");
+    }
+
+    /// A decision for a section has to name the page and the heading, in one paragraph: a heading alone (*The contract*) can stand in any text.
+    #[test]
+    fn a_decision_for_a_section_names_the_page_and_the_heading() {
+        let id = "ipc-register-layout § The contract";
+        assert!(!decision_names(
+            "Changes The contract of something else.",
+            id
+        ));
+        assert!(!decision_names("It changes ipc-register-layout.", id));
+        assert!(!decision_names(
+            "It changes ipc-register-layout.\n\nElsewhere: The contract.",
+            id
+        ));
+        assert!(decision_names(
+            "It changes ipc-register-layout, section The contract.",
+            id
+        ));
+        assert!(decision_names("AUD-013 is decided here.", "AUD-013"));
+    }
+
+    /// Point 2: the words of a row are what its first cell says after the number, and each guarded cell with the title of its column.
+    #[test]
+    fn a_rule_withdrawn_in_its_first_cell_or_retitled_in_its_column_is_a_changed_rule() {
+        let words = |text: &str| {
+            pop(text)
+                .entries
+                .into_iter()
+                .find(|e| e.id == "AUD-013")
+                .unwrap()
+                .digest
+        };
+        let base = words(PAGE);
+        let withdrawn = PAGE.replace("| AUD-013 |", "| AUD-013 (withdrawn, optional) |");
+        assert_ne!(base, words(&withdrawn), "the first cell after the number");
+        let older_name = PAGE.replace("| AUD-013 |", "| AUD-013 (AUD-INV-009) |");
+        assert_ne!(base, words(&older_name), "an older name of the rule");
+        let retitled = PAGE.replace("What must be true", "What would be good");
+        assert_ne!(base, words(&retitled), "the title of a guarded column");
+        // The controls: a free column may be retitled or changed, and the number itself is not a word.
+        let free = PAGE
+            .replace("Held by, or what is missing", "What holds")
+            .replace("| x |", "| y |");
+        assert_eq!(base, words(&free));
+    }
+
+    /// Point 3: HTML outside code is a list of what is allowed.
+    #[test]
+    fn html_on_a_normative_page_is_refused_except_an_anchor_and_a_line_break() {
+        let page = |cell: &str| {
+            format!(
+                "# P\n\n| Rule | What must be true | Today | Held by |\n|---|---|---|---|\n| AUD-013 | {cell} | **Held** | `t` |\n"
+            )
+        };
+        for bad in [
+            "a <del>rule</del>",
+            "a <!-- hidden -->rule",
+            "a <div>rule</div>",
+            "a <span class=\"x\">rule</span>",
+            "a <a href=\"x\">rule</a>",
+            "an <https://example.org> link",
+        ] {
+            let e = scan("p.md", &page(bad)).unwrap_err().join("\n");
+            assert!(
+                e.contains("p.md:5") && e.contains("does not allow"),
+                "{bad}: {e}"
+            );
+        }
+        // A whole table in a comment is refused at the line of its opening.
+        let e = scan("p.md", "# P\n\n<!--\n| Rule | What must be true | Today | Held by |\n|---|---|---|---|\n| AUD-013 | a | **Held** | `t` |\n-->\n")
+            .unwrap_err()
+            .join("\n");
+        assert!(e.contains("p.md:3"), "{e}");
+        // Allowed, and the words are the same with them or without.
+        let plain = scan("p.md", &page("a rule")).unwrap();
+        for ok in [
+            "a <a id=\"n21\"></a>rule",
+            "a<br>rule",
+            "a <br/> rule",
+            "a <br /> rule",
+            "a rule <a id=\"x\">",
+        ] {
+            let s = scan("p.md", &page(ok)).unwrap_or_else(|e| panic!("{ok}: {e:?}"));
+            if ok != "a rule <a id=\"x\">" {
+                assert_eq!(plain.entries[0].digest, s.entries[0].digest, "{ok}");
+            }
+        }
+        // In code, in a span and in a fence, it is words and not HTML. A bare `<` in a sentence is no tag.
+        scan("p.md", &page("a `<del>` in code and 1 < 2 and a <3")).unwrap();
+        scan("p.md", "# P\n\n```html\n<div>x</div>\n```\n\n| Rule | What must be true | Today | Held by |\n|---|---|---|---|\n| AUD-013 | a | **Held** | `t` |\n").unwrap();
+    }
+
+    /// Point 4: each way of changing the file by hand is refused, and the command refuses to write into a file whose seal is not right.
+    #[test]
+    fn a_file_changed_by_hand_is_refused_by_the_check_and_by_the_command() {
+        let snap = first_file(PAGE);
+        assert!(seal_problem(&snap).is_none());
+        let by_hand: Vec<(&str, Snapshot)> = {
+            let mut v = Vec::new();
+            let mut s = snap.clone();
+            s.entries.get_mut("AUD-013").unwrap().digest = digest("what it was changed to");
+            v.push(("a digest written by hand", s));
+            let mut s = snap.clone();
+            s.entries.get_mut("AUD-013").unwrap().decision = "RFC-0.58-001".into();
+            v.push(("a decision written by hand", s));
+            let mut s = snap.clone();
+            s.entries.remove("AUD-014");
+            v.push(("a line taken out", s));
+            let mut s = snap.clone();
+            s.entries.insert(
+                "AUD-098".into(),
+                Recorded {
+                    digest: digest("x"),
+                    decision: FOUNDING.into(),
+                    first: true,
+                    retired: false,
+                },
+            );
+            v.push(("an entry added as `founding`", s));
+            v
+        };
+        for (what, s) in by_hand {
+            let e = judge(&pop(PAGE), &s, &decided()).unwrap_err().join("\n");
+            assert!(e.contains("`seal`"), "{what}: {e}");
+            // The command: a rule that has changed and a decision that names it, and a file that was changed by hand. Nothing is accepted.
+            let changed = PAGE.replace("Every grant has a reason", "Every grant has a lease");
+            let e = accept(
+                &pop(&changed),
+                &s,
+                &["AUD-013".to_string()],
+                "RFC-0.58-001",
+                &decided(),
+            )
+            .unwrap_err()
+            .join("\n");
+            assert!(e.contains("`seal`"), "{what}: {e}");
+        }
+        // A retired rule taken out by hand.
+        let gone = PAGE.replace("| AUD-014 | Nothing else | **Not built** | |\n", "");
+        let a = accept(
+            &pop(&gone),
+            &snap,
+            &["AUD-014".to_string()],
+            "RFC-0.58-001",
+            &decided(),
+        )
+        .unwrap();
+        assert!(seal_problem(&a.snapshot).is_none());
+        let mut tampered = a.snapshot.clone();
+        tampered.entries.remove("AUD-014");
+        assert!(seal_problem(&tampered).is_some());
     }
 
     #[test]

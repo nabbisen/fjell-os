@@ -4,240 +4,236 @@
 # and fails, by name, for an identifier that is gone, new or reworded. It does not write it.
 #
 # Only `cargo xtask normative-accept --decision <RFC-… or ADR-…> <identifier>…` changes an entry, and only those it is given. The decision is a
-# file that exists and that names the identifier. There is no way to accept everything. A statement that is taken away stays here as `retired`,
-# and its number is not used again. `first = true` marks what the first file held, which was written before the command existed: its decision
-# may be `founding`. No later entry can say so, and `first-file-seal` says which entries those are.
+# file that exists and that names the identifier (for a section of a page without numbers: the page and the heading). There is no way to accept
+# everything. A statement that is taken away stays here as `retired`, and its number is not used again. `first = true` marks what the first file
+# held, which was written before the command existed: its decision may be `founding`, or a list. No later entry can say so.
+# `seal` covers every entry with all its fields: it shows a change by hand. Whoever writes it by hand too has gone round the command, and the diff says so.
+# The words of a row are what its first cell says after the number, and each cell of a column that is not about *today*, with the title of its column.
 # White space, line breaks, emphasis and the target of a link are not words. Strike-through is.
 
-first-file-seal = "48d2ca688028d4a6fe19b1c5f495cf2b03c4c61dfac41624d3f98812862d92a9"
-
-[pages-without-identifiers]
-"abi/ipc-register-layout.md" = "a contract in prose and a table of registers: it has no numbered statements, so the check does not guard its words"
-"assurance/proofs/proof-gate-policy.md" = "a policy in prose under headings without numbers: no numbered statements, so the check does not guard its words"
-"design-rules/README.md" = "the index of the design rules and the definition of their words: the statements it points to are the rules, each with its own number on its own page"
-"internals/design-philosophy.md" = "six principles in prose, under headings without numbers: no numbered statements, so the check does not guard its words"
+seal = "c9837089511bd84d3f530b2a174fcf3918306d2b063c39278193beab85f03e78"
 
 [entries]
-A1 = { digest = "a26525277f417da654e4909e1f6322332d6de1ffc26433cd58827abce8887790", decision = "RFC-061", first = true }
-A2 = { digest = "03a8ac071321b5e3b2697d698de874efb9127d316e7429006faa78ae2eda1ddc", decision = "RFC-061", first = true }
-A3 = { digest = "61014ea28af43d5701ecfb04e00f72dd6c1eb0b470a521a5bf838e39f4c48108", decision = "RFC-061", first = true }
-A4 = { digest = "ee52f9311a91a3d2eed97a2183987e2965930efb4c2e997d544ecd0b6023ea89", decision = "RFC-061", first = true }
-ACTION-001 = { digest = "90d075373b3f09221ed2daef7753db83ecda45cb1df295a71480457d3b755d0e", decision = "founding", first = true }
-ACTION-002 = { digest = "2fda2b9cb26066e7957c767a63cb1efc2eb5531f44e68614a647fce9e3b469f8", decision = "founding", first = true }
-ACTION-003 = { digest = "09d744478ac256d4e308297fb7452377a31ef814d4ee8bbc4d6a8e5163d6600e", decision = "founding", first = true }
-ACTION-004 = { digest = "e2fd1798977e8d66680fd826f8287b6fce97fb0b99ea65b8c5d4837382f249e5", decision = "founding", first = true }
-ACTION-005 = { digest = "61d1102b7706c09f196812f005fa89eef308df88d48d1cc2e9b84830f94411e6", decision = "founding", first = true }
-ACTION-006 = { digest = "9dbd42e8fa3e518cc05d4245402fd752ae66896eb89950eec1e8a8ab5be43a3f", decision = "founding", first = true }
-ATTEST-001 = { digest = "e2b170748b4ee5603b1008759a5942a44d343c80d0bf5533618bd01c518c1b50", decision = "founding", first = true }
-ATTEST-002 = { digest = "e0a6ba99af50349d18adf9006c2a65a3d86b460a9936eee10b8006aef183b471", decision = "founding", first = true }
-ATTEST-003 = { digest = "85c51ea425a10b4dc5eed85133f42d69466e9fc592e9656e33a239aca41715b1", decision = "founding", first = true }
-ATTEST-004 = { digest = "50865cf625c44fa212345061ad44f471005bf85e64544ef15161cf1909f78369", decision = "founding", first = true }
-ATTEST-005 = { digest = "8df1eac5baf8ea97c6254eb9150d4d002e603a4ccb8c2c9d150850bee8b613de", decision = "founding", first = true }
-ATTEST-006 = { digest = "f38e52f7e88540baba062524c823d9a5332edd9f11bea13fe1d8a08279db28b9", decision = "founding", first = true }
-ATTEST-007 = { digest = "3b44f9e528bb3ff4416a454561f485c657804ad97fc75bd2a498153769a0b358", decision = "founding", first = true }
-ATTEST-008 = { digest = "3feed485b9f08bdee4231af9225a6a7f1f4f57e411d7651518a48d28686b55dd", decision = "RFC-0.36-001, RFC-0.41-003", first = true }
-ATTEST-009 = { digest = "8a544653c5215c7dcf73f7e719ee28e81f76a5a3f3d0f98a991d79613f751308", decision = "RFC-0.40-001", first = true }
-ATTEST-010 = { digest = "9694b85c6433a32b97d2d2548c15ea4ed8469e6a5e19c54e92f65175386c860c", decision = "RFC-v0.11-005", first = true }
-AUD-001 = { digest = "1819ff892cbd2f9b5b9c2975e96084ccc49e0fcb5296b0b3d22efa519d6aa6dc", decision = "founding", first = true }
-AUD-002 = { digest = "6f10c991cca823f01e1da2dbad62c53920a9a34579e7597f14ff667e739e3fc0", decision = "founding", first = true }
-AUD-003 = { digest = "cc6a150a9266555ae88b0fbf8528e5a8ff9a7d52d1fb4ee0961f581dad074b8f", decision = "founding", first = true }
-AUD-004 = { digest = "83440b4d396f9d32ac0fcddce680387fdab3f747ada706f0c38295fd55e49b1c", decision = "founding", first = true }
-AUD-005 = { digest = "6ff66210c5309c1840838295bd759280e0de2dce5544fe07c424739b9b6e1a4b", decision = "founding", first = true }
-AUD-006 = { digest = "ecb2e49d5d0e46d80b6f319b03f440125447018e3cc4b9a9ad267ed3c2727df8", decision = "founding", first = true }
-AUD-007 = { digest = "a142bbefa3b9f1632ac1fa2d535dea9b7a8d49f01496affadf69bf1c3aa81101", decision = "founding", first = true }
-AUD-008 = { digest = "8ca9d2f23216c6708f9b3c064f26cca51d39379833fd95714f5fda1cd1e377da", decision = "founding", first = true }
-AUD-009 = { digest = "8ce3a6931a1d1e68a99d2c487961337e64868dd3dd43c9c5fc430191052e54a6", decision = "founding", first = true }
-AUD-010 = { digest = "5e40d74900ca12a87936f3f8d5d5c68d951e32b7dbc2e8af66d170e174414cf1", decision = "founding", first = true }
-AUD-011 = { digest = "298494f611a32998c5cdd137cd519d26be077a1db0e051dca3fdacdea2bc5664", decision = "founding", first = true }
-AUD-012 = { digest = "d579365a7d248c89da221bf08b5e85b80d2914ccc4635dc5575ca8781cae01df", decision = "founding", first = true }
-AUD-013 = { digest = "970f1ed1e553675c062bd50928b15785052a418ea0ad94eba41bef41db699924", decision = "RFC-0.41-001", first = true }
-AUD-014 = { digest = "d7034956e99bdb2224fba142ea386fcf075941c322a892ab1c6c9c462e433c78", decision = "RFC-0.41-001", first = true }
-AUD-015 = { digest = "a413ffa2b44ab234c0e970791ac5174b4ecbe5123cab1628d052a3f6d5e6adf2", decision = "RFC-0.40-002", first = true }
-AUD-016 = { digest = "384b7667e6a9c91d43122ccc67ab32e6020eee20024a2e551b004e2901ba9f53", decision = "founding", first = true }
-AUD-017 = { digest = "87e6da03fedb4659b2820e7970fe207edc389eec5818585855733d8b9b2e7bbd", decision = "founding", first = true }
-AUD-018 = { digest = "782265075e93075c6ff64dbdc57a0d312d4989afdfeb828e91e14b29d84022ba", decision = "founding", first = true }
-AUD-019 = { digest = "b3e56c56f1b601ce744c8b85046bbb27cc464ed1bd66020bf4ffd934bdad07cb", decision = "RFC-054", first = true }
-AUD-020 = { digest = "a672be5ffa5ab2dafec6b980600f6d73587fb64bb7fd351c76414953cc7eef4f", decision = "RFC-053", first = true }
-AUD-021 = { digest = "bd9b26148cea299ebe7e33b8a1e41b14823fbcaa235ee56e42748a8bad9df9ab", decision = "RFC-0.38-004", first = true }
-AUD-022 = { digest = "5cfe2a230aa1a53dfba6774dbc9e1a25c6c3658c1a359dfe61dfc9b277f9273c", decision = "RFC-0.57-012", first = true }
-AUD-M6-001 = { digest = "7ab27f3a5256167e83389e5c679a2605eaae45d8fb4583fbc619284f4f07bb90", decision = "founding", first = true }
-AUD-M6-002 = { digest = "07166cb624665116fe644fd61bffabf854b39014843da91f9da3908c37569601", decision = "founding", first = true }
-AUD-M6-003 = { digest = "ac41946d52eaf0e31f8e65109f0dd3302fa06afae81dad2f5760c3a7b1f304e4", decision = "founding", first = true }
-AUD-M6-004 = { digest = "a8617de471444fabdf63edc9daa663e3c57b816948b045e970c1f9bda379a595", decision = "founding", first = true }
-AUD-M6-005 = { digest = "48a9636ea801270eb450de5ef45e8c27d84a81943e3435c693922c856c25a409", decision = "founding", first = true }
-AUD-M7-001 = { digest = "ae6d6f4108c88084c5439b2fd48f584af7b00caeb58e7b303f2b9e8b160241b2", decision = "founding", first = true }
-AUD-M7-002 = { digest = "17a8588cf01ff207f29522ceeab92f17974d2c99c6412c1eb8a35ca1aa7d448c", decision = "founding", first = true }
-AUD-M7-004 = { digest = "37c1b27afa378f3fc12ca128be168c058e758226d8deef25d5b9d50e5f0c180f", decision = "founding", first = true }
-AUD-M7-005 = { digest = "444a8d5733322fd0213dff46a578ca1188fc992587a9b357abaa3d282ce65e2b", decision = "founding", first = true }
-AUD-M8-001 = { digest = "dd99ad37a570bbd9b10de8497c1494f1cadf2c5a6e4b837e406e4fd377960fa2", decision = "founding", first = true }
-AUD-M8-002 = { digest = "e6838ebbbd8db6515f8d9097e9bdbcd47a54eb83db0e3dd743e851b830f485e8", decision = "founding", first = true }
-AUD-M8-003 = { digest = "07b8b9fad12692ff0debaab97e326d25989cf36693293578b6f7cf0b2424aa0d", decision = "founding", first = true }
-AUD-M8-004 = { digest = "ee419531197fa5cc1b311a857b9fd2e2fcc45af14b7e45d45f30e1278901c33c", decision = "founding", first = true }
-AUD-M8-005 = { digest = "cd13a650d6bd7a44cd15c9026734983a20ea10745f3f106b906b44724d9066cc", decision = "founding", first = true }
-AUD-M8-006 = { digest = "83c138c2f20d874fe3c3349b7d317138032f0a88b539bb11bd23a96a79130184", decision = "founding", first = true }
-AUD-SEM-INV-003 = { digest = "c3b240468c3a07b99f8a063be66abb1dd088173a982573a0ccb18db7e1c1a2ec", decision = "founding", first = true }
-BCB-VERUS-001 = { digest = "a482fc2f1d69df89513cc1c1760178e4dfc9afa5001bfeced68da376d92b54c6", decision = "founding", first = true }
-BCB-VERUS-002 = { digest = "586b1af0c5d5b7beaca781367d46a79218ef15e4580a7320c8fc62f32c9a41e0", decision = "founding", first = true }
-BCB-VERUS-003 = { digest = "e6f4f2bf963cfba10ea720ae2a0f92c084075ea05a14c3bb3f20b822badc1010", decision = "founding", first = true }
-BCB-VERUS-004 = { digest = "a4287ec79e31928cac0cbcda8821e9aed281265478b854b137022e2daa273183", decision = "founding", first = true }
-BCB-VERUS-005 = { digest = "686256b52150971aa9a82ea11a121867b361020664a092b1176b9651e7671a8b", decision = "founding", first = true }
-BLK-001 = { digest = "e7e6e7564a198e9bcd38604448be44d20bc0ab835702d2aba83fc4cdd6363d9a", decision = "founding", first = true }
-BLK-002 = { digest = "ac1520432dffcb79e2aa9b46c60eb243ad4097f673450c21f9157e1b95187fec", decision = "founding", first = true }
-BLK-003 = { digest = "88e056700f9e695afbea072ee16e13ff97cd863e181a6de0734d0d0607e1733f", decision = "founding", first = true }
-BLK-004 = { digest = "06b96cc02646c9621b31a55bb862075c04534e43547b9eba8919a4a18197e25c", decision = "founding", first = true }
-BLK-005 = { digest = "93b9cdb27032067a9ad8aca2b72be05b1ac96caa06305236e578bf243cda3cfa", decision = "founding", first = true }
-BLK-006 = { digest = "e6c107a9a74a110491d768d7e96e1ede59ad2dd9860925bf9c92dd150ecfee0f", decision = "founding", first = true }
-BLK-007 = { digest = "6f6450f6f8714ff252358a278592c621a6c3ff38b7a28b8802e224e43ffd9950", decision = "RFC-0.42-003, RFC-0.54-001", first = true }
-BLK-008 = { digest = "7fe152d9af4f23ce8c087e4a5be8f229b8171e843a65981cc7dceb4a063678b5", decision = "RFC-0.55-003", first = true }
-BLK-009 = { digest = "e29a96d0600377e1c0c7ea7c60eceda0c9e51608c261acaaa55e523d255d6192", decision = "RFC-0.55-003", first = true }
-BOOT-INV-001 = { digest = "b881b7454f512e1a6d0a27b1ee779adaded429dcb2cfc80436e803b9bbd000cf", decision = "founding", first = true }
-BOOT-INV-002 = { digest = "f0ee4c1093d45fbb2fef32b0b4bdb314a55cb7d19d5c8e7c6f5a3eb0071a9353", decision = "founding", first = true }
-BOOT-INV-004 = { digest = "0bfb6725bb63c9a4fd370cf135521f6320570865c79ff064a697aceebf3c1e40", decision = "RFC-0.51-003", first = true }
-BOOT-INV-005 = { digest = "cfaef9a62a09e43ec8aa6a77492710444e2e975111197fdd43ee65ed4b59c36c", decision = "RFC-0.35-001", first = true }
-BOOT-INV-006 = { digest = "509b619b84b9ac666857c09c4850cbfe1a907f07bed8b957aeccc993c2eab670", decision = "RFC-0.35-002", first = true }
-BOOTCTL-001 = { digest = "4af4f5d3760c5e84b59f39a6f4afe8923b14a7db79bb8909d1e673c5f71ef335", decision = "founding", first = true }
-BOOTCTL-002 = { digest = "1f3aecd6d38bae7ddeeb83f158827b6e9a12e0fb491ae35c56677b6097085312", decision = "founding", first = true }
-BOOTCTL-003 = { digest = "333fc8783c493f3238599a4e70cc561fa9206b6205b117553c92906579a088b6", decision = "founding", first = true }
-BOOTCTL-004 = { digest = "d6b497da88eeeb59e42856c35a33a7f1110695aa43ab8c48f329c4f0599895a0", decision = "founding", first = true }
-BOOTCTL-005 = { digest = "9aa5fd977022edcaaad5f9589192ebe4375a6e12758283e212fcad71e9b6ee43", decision = "founding", first = true }
-BOOTCTL-006 = { digest = "a2917dfe19a2ff751735ae501c1e213c43eb0fc8a7f366a3670a09b90fbcae6a", decision = "founding", first = true }
-BOOTCTL-007 = { digest = "1c3c8046f07528260755a542a15aacfea5966b3b5d4907d9d9aaa82ff9793f9e", decision = "RFC-0.57-005", first = true }
-BOOTCTL-008 = { digest = "deaeb60435697283458ce0bfa0c65e3de0e83c3a9b6b617d2533a4da66af780a", decision = "RFC-0.55-001, RFC-0.57-005", first = true }
-BOOTCTL-009 = { digest = "f60bc3274e2346d2545ddfea181eb787cb4f6aa7ffcb8fad6c31e9f901c73fa2", decision = "RFC-0.55-003", first = true }
-BOOTCTL-010 = { digest = "6bb6faadb14e21a950c59a88b49d7be238408b649ce2812a8b96d07030fe7637", decision = "RFC-0.57-005", first = true }
-BOOTCTL-011 = { digest = "06420f4316c5606f0e3229aa2edb12103420a6fdb483fdad0c40d3dabd7f7568", decision = "RFC-0.55-001", first = true }
-BOOTCTL-012 = { digest = "7bb9e6babc4cdb660a29f8465146c966216bce8c1e04e008204b98f1bae666f6", decision = "RFC-0.55-003", first = true }
-BOOTCTL-013 = { digest = "57369ca7337554fa7bdded763cadc582af128baaf38c782ea2cc9d0c5526a1a9", decision = "RFC-002", first = true }
-BOOTCTL-014 = { digest = "a4bfed98bf15cc64286e807d1c44e750217780036df6a03f341d7339e85e3077", decision = "RFC-057", first = true }
-BOOTCTL-M7-001 = { digest = "24a294a76fac687ffb0122d6187694b79ab1f9f56e73d4c49d50bc25ef0d5b2c", decision = "founding", first = true }
-BOOTCTL-M7-002 = { digest = "48ae9ce6d71336522531823dd7c215b61ac04952dd8494ffdee67a64edce2e8b", decision = "founding", first = true }
-BOOTCTL-M7-003 = { digest = "476637630e5944cf79c4eb001c2d70c17221c9d13a70a394bdf0ee1d2360c595", decision = "founding", first = true }
-BOOTCTL-M7-004 = { digest = "0fa3ac0f04de766f943f5a3e5aeb397b6f202e86ddff6d01239f4fa475852428", decision = "founding", first = true }
-BROKER-001 = { digest = "ef84049dec5d90b46eb0155147e71919d346be408f1dedd3faac91533097bbc0", decision = "founding", first = true }
-BROKER-002 = { digest = "8044a600659d974dc42b1adfbc7049defb5e5ecd66d9c97db0cea33ed8320fc4", decision = "founding", first = true }
-BROKER-003 = { digest = "7253dce80d46fef7943263dea66a3adcdc003502230455722e5815267e6d4ee8", decision = "founding", first = true }
-BROKER-004 = { digest = "982172ddd21e2d51fe992915c6a6e8ac397ac1fc804dcc40e7e6c3d7df7ba87d", decision = "founding", first = true }
-BROKER-005 = { digest = "e3ed89277f396d066eb70cf9ecbc74c55a09fce99c01bc15a164023f7f0f058a", decision = "founding", first = true }
-BROKER-006 = { digest = "65dc05001f4ce5d3ee7b2a00ba5786e1708f6b25ddca47f4ff91fbe2c54e2ccc", decision = "founding", first = true }
-BROKER-007 = { digest = "8a434c04299dce41354f1314c7bbf5cc880de2ce536904fd9f4ac8451d8560b5", decision = "founding", first = true }
-BROKER-008 = { digest = "51d1cff563c3c7d97006687cbc2b7132bcfc1085f41acdf96e27ab46a36486a2", decision = "founding", first = true }
-BROKER-009 = { digest = "a2c4e80d23045a16c2e354e48d2fdfce6ee3ef8e61effb89c9b82e9dda54bee5", decision = "RFC-0.45-002", first = true }
-BROKER-010 = { digest = "90c84859b61b6a7b279bbd1f4134f47b5aad3fb947c8243ad43e1d0fbf6d5843", decision = "RFC-0.46-001", first = true }
-BROKER-011 = { digest = "dce18dbe120cdc42c49f24266dd557a14096c9a7a30f296648cefc095e2a47cd", decision = "RFC-0.45-002", first = true }
-BROKER-012 = { digest = "17931d6f01eda791d3c99030c3b0c02938965cb088e2d0c0ad13b69c1e3146fd", decision = "RFC-040", first = true }
-BROKER-013 = { digest = "5cd871f0adc5b64c049a09ccc56614e7423b4bb60dcba362e7279c505b2d5a3f", decision = "RFC-040", first = true }
-CALL-001 = { digest = "5b4c4f721c5c7c37bdd9a0f4afdd7f73953be989ef61e313cbcfc3cf59b05ee4", decision = "founding", first = true }
-CALL-002 = { digest = "62e6f500a34c37b6e7ced6b89797a6d9cc6f9648b5fad3123802689c6d4bee20", decision = "founding", first = true }
-CALL-003 = { digest = "509f0baf86fe210dcf490c9dcc43a3f442da8bddeef11c228fbca9fec5797e7e", decision = "founding", first = true }
-CALL-004 = { digest = "68008cc4638d2c134c58a2eb9550e36ec4897eb125bdadd4d20495b4413e1a2b", decision = "founding", first = true }
-CALL-005 = { digest = "4b8c2178c97b142ca8f4761a46e2f6dff819f1baad144d6853aeeebe50c64d9f", decision = "founding", first = true }
-CALL-006 = { digest = "56eff8af8f52f06fbc859d98063302e2c837b067773133d9006c89816b6a9925", decision = "founding", first = true }
-CALL-007 = { digest = "2c746fb2efe1733c4cd09337df9bbbfbbabf3a776318c8215053f2e03d3b7d43", decision = "RFC-0.38-003", first = true }
-CAP-001 = { digest = "8dd8e889fc6d3a32dcb973994b89c46ec4ab4b57f1b5ff0d9ad20fae5169c6f4", decision = "founding", first = true }
-CAP-002 = { digest = "79cde6d486bcd40f88b620396b6c7196ef20a1d4be3a3ba1275dd85949bf5ed9", decision = "founding", first = true }
-CAP-003 = { digest = "9b932710e0915309ec731b5f5ed508f0656aa9fd5be8b89ca0a07e9993c86ec7", decision = "founding", first = true }
-CAP-004 = { digest = "ffd99cf7d0ffabb5e71bb211ce86104407bf5c841df3bbfbeaf583d4e6a674d6", decision = "founding", first = true }
-CAP-005 = { digest = "a40c263a98fe3fef55c4db234dbcaf2d7b0c200124b317a8f6d124d3414138a4", decision = "founding", first = true }
-CAP-006 = { digest = "12807c79e9fca630ca565348c72a1efdfa481c7bc8ca94bace0b07cecba8d95e", decision = "founding", first = true }
-CAP-007 = { digest = "a4f40fc9e767539a0d03508c9de876e584d9dc74693355da558572980e039d72", decision = "founding", first = true }
-CAP-008 = { digest = "6bbde87237e41437db728c74d1cc000bfde6ccd7680047b46699f32a158aab0e", decision = "founding", first = true }
-CAP-009 = { digest = "70accb0550550402fb81c53f4941125b1696c83f56fc6531f2057caf0a3d6f86", decision = "founding", first = true }
-CAP-010 = { digest = "0723b5449134f9d60344fca5ef4a8dbfb5a96f2cd6af5576070cab96e7bf0e90", decision = "ADR-0.57-001", first = true }
-CAP-011 = { digest = "fd8bc7d5b6b6c34ac24d995a3a8d8bcbc598c9f4be6e14d69ce341791debdcb8", decision = "RFC-0.42-002", first = true }
-CAP-012 = { digest = "b5a1df6f1348c1e6f5edd5bee01ae5311e73c376e0fe20fd227e1e53ae5aa39c", decision = "RFC-v0.7.4-003", first = true }
-CAP-013 = { digest = "2936bea45347e757aef060dee1d03aa2e44c9aacd25e820854bcb052c23a7a5f", decision = "RFC-031", first = true }
-CAP-014 = { digest = "d86f939cf657720b2e7f57f2cfdcb123a05c35a35ff709d8f3c4709f86585f05", decision = "RFC-048, RFC-054", first = true }
-CAP-015 = { digest = "0153eca56929f23e5eb9e9ffe4ad39b05a92cdae301849cf77c8a7a5acd1b0b2", decision = "RFC-004, RFC-057", first = true }
-CAP-016 = { digest = "4fb8dafa9b84d1971fa035a573570880823dfc470d0a27c35e60f7d54f0ac6f7", decision = "RFC-032, RFC-049", first = true }
-CAP-RIGHTS-001 = { digest = "0f6cc99673ab1fa47b77b913dcdf20e170b10f7cf453ba125dc481333d0e66c8", decision = "RFC-v0.17-002", first = true }
-CAP-RIGHTS-002 = { digest = "cdff2c39f4587cf476fcb161bae889ec847dd4f8fc3b2bd61ce6cd85d55cedf3", decision = "founding", first = true }
-CAP-RIGHTS-004 = { digest = "5ec8f999948c1bb58d4db02f83c1193989ee3f5df73c13b807042b9f4716b637", decision = "founding", first = true }
-CAP-RIGHTS-005 = { digest = "c0eaba0f391fedf70c53aebc4d750ba874d1464e76ecddbcfe7a7ecc83a28751", decision = "founding", first = true }
-CFG-001 = { digest = "020d2417dacf46e74f207484740514ae76fcc35c1b948e90884ecfa7c6c377ac", decision = "founding", first = true }
-CFG-002 = { digest = "e426abff228a6dd89a9239cf9b9903e6826e06d3394c084f9c2f8247a36b0cb9", decision = "founding", first = true }
-CFG-003 = { digest = "c2d0c5c0f1c6b080dd7184c4d119df40bb4c46e862993fada3aacd3f132a6287", decision = "founding", first = true }
-CFG-004 = { digest = "f729f537a28d1578e007454325beca70f457788489bdd93ab08b441e69b58da0", decision = "founding", first = true }
-CFG-005 = { digest = "93bc38eaeffebc033e5ce0ba99a210c06440487b93d11baabd813fa451010fee", decision = "founding", first = true }
-CFG-006 = { digest = "d4a317095a3dfbaca7c924e6c4304191d3526b148320aa85a80c1c37c18c2e1d", decision = "founding", first = true }
-CFG-007 = { digest = "b3165135dd36248f6cdd7bbbb07192b23b0530b7b13036478b41732445a2b27b", decision = "founding", first = true }
-CFG-008 = { digest = "2b53b6c958548483a4a7e610da8171d029a02b8726eb7bc98ce29c06a9db8bd2", decision = "founding", first = true }
-CFG-009 = { digest = "946686ae61209738078937e643ed76a446a7544612bc7e97866eb555b36f941c", decision = "founding", first = true }
-CFG-010 = { digest = "93ba508ff77c856993f046e806259c1439eeae3f1e354d1d6ccf0012dc63cf24", decision = "founding", first = true }
-CFG-011 = { digest = "5fc2a08346ff931b1cd8264517a687ec786e7f91554b127d754350e405b800b0", decision = "founding", first = true }
-CHECK-001 = { digest = "854470b10b2905ca11f5a35df79c07a368f2b63dbd372c46e1c4328d4dc7c5d3", decision = "RFC-v0.22-001", first = true }
-CHECK-002 = { digest = "dd9cfb73595bfd2952c0af9a0c91a0ffb365d5ee99802ef1f8404e7b6b869d9e", decision = "RFC-0.47-001", first = true }
-CHECK-003 = { digest = "0b3264e88a155814f45448240bf37e18a5147404f3a2f8b3a7de3992fb693a9e", decision = "founding", first = true }
-CHECK-004 = { digest = "324422bb0a9ed2293dc5cbf9a307395dc19e1c4326b5f39148c15a5e92864eda", decision = "RFC-050", first = true }
-CHECK-005 = { digest = "7c3800662681e0ceb3f90252a07090cea925c3e1f4025e9720a3bd85bcb6eef4", decision = "RFC-0.34-002, RFC-v0.23-002", first = true }
-CHECK-006 = { digest = "5d9e9e12fa1ad9272ec80e219097da9d319b0a551a15e510bc5cbeb047c6ca5a", decision = "founding", first = true }
-CHECK-007 = { digest = "eb872e8ee81dd595ebee3526d8b54c0990ab62976755195db5bd99f02be4de60", decision = "RFC-0.28-005, RFC-0.29-001", first = true }
-CHECK-008 = { digest = "6c7bf5e7f8e0e31e08f6d33564061fbc688062eb6cc4f1d8b7e63e3984bed469", decision = "RFC-0.29-002", first = true }
-CHECK-009 = { digest = "95b5b63d7140f9704856ac93231fb3baebd5281ed957a9fd7454e93ef17e40ca", decision = "RFC-v0.21.3-001", first = true }
-CHECK-010 = { digest = "54b37e426876a840e0174eb3bc34a3864bdcb1eec139778b0a01d05defe819d0", decision = "RFC-0.35-003, RFC-0.57-009", first = true }
-CHECK-011 = { digest = "c4c66076e965657027e9522b41a1ed071de791113d3146ff0a01c7e8634475b9", decision = "RFC-v0.21.3-002", first = true }
-CHECK-012 = { digest = "19108a46d23e8cd75da4aabc1661d8fddafb76c4383357ca40cd6d2b3970f8c2", decision = "RFC-0.30-002", first = true }
-CHECK-013 = { digest = "fb6fe1e4480a417049decd6064ebff3a1b8283990193228e2a901aff239ae50f", decision = "RFC-0.45-003", first = true }
-CHECK-014 = { digest = "41ae35acd577918a4c9b03f4f8d4e4581dc27b9ddf19233c785ecefb0f1aaf43", decision = "RFC-0.45-003", first = true }
-CHECK-015 = { digest = "227e6a08598f70be2f47ec6b8bbd0e3e51d613229114150eb4222c55f469bb88", decision = "founding", first = true }
-CHECK-016 = { digest = "b35306d012c3f039a8e47c1c0ccc0cd47915367bce84d3334c05a3a68aa70314", decision = "RFC-0.45-003, RFC-0.56-006", first = true }
-CHECK-017 = { digest = "b745a1774bcab226bc45a119543f5bd7d789c315d53339f1f4d4083efd0ed401", decision = "RFC-0.27-004", first = true }
-CHECK-018 = { digest = "f018776d7ee82845da222dbb6d7da3b9673f3f6bd23eedd2d2e18f07a9b01e29", decision = "RFC-0.27-004", first = true }
-CHECK-019 = { digest = "2a749e244e73cf47b586168dbdc11a0a994a52a82e3b5ec1196f0ff7082d79a1", decision = "RFC-0.27-004", first = true }
-CHECK-020 = { digest = "9fb647fcc6c00f81610c5e154e054ed5ddfe51ce2902df77943ca1b132c9cbe8", decision = "RFC-0.27-004", first = true }
-CHECK-021 = { digest = "434324e439f0c4ba1b457141693253719072dbde17576f351b79706b8e7c435a", decision = "RFC-042", first = true }
-CHECK-022 = { digest = "2c3e21309cfc178043a4ebc2ee4b4b7ef991fb4ba10be7789b5d4f6fa7f407c2", decision = "RFC-0.32-001, RFC-v0.6-003", first = true }
-CHECK-023 = { digest = "1c95b0f40a9c5bb0ab44fd45006df5bec317cf85392308d22637d8cf4acb65c8", decision = "RFC-v0.12-005, RFC-v0.15-004", first = true }
-CHUNK-001 = { digest = "93ee37fe05f41baa7db08f2e7f9edd0946d1dbfd44087fcb48dee543f1aeb96e", decision = "founding", first = true }
-CHUNK-002 = { digest = "c0efa54421bc706efd5fdf56533af1274f354c8ef2d1840c8852aa47b5c22584", decision = "founding", first = true }
-CHUNK-003 = { digest = "58f1bfa5dec0ca3719e433a147d15e4c1985be05a378e43ddbf3abdbe7703ee4", decision = "founding", first = true }
-CONSOLE-001 = { digest = "cc0b6330fcada6f59a72c28c5cf0cdbe1f14e1b300796878974269a9178c71c3", decision = "RFC-0.57-007", first = true }
-CONSOLE-002 = { digest = "aee5205a96ec5c5acfcbede664c993cadec04a7ae1e21bd4650b3c09776fff78", decision = "RFC-0.34-002", first = true }
-CONSOLE-003 = { digest = "e44a3da27f4b5dd2d0a6d841a787648d420c1fbeccece4e1b5b4d68380a25952", decision = "RFC-0.34-002", first = true }
-CRYPTO-001 = { digest = "19044920ca5f28c3df7d3f2f063ed188c00310659b69dff4ecc38cfa8d913a54", decision = "RFC-v0.7.3-002", first = true }
-CRYPTO-002 = { digest = "1dfc94b1fd0584e9dff30d4fb256e257803d44f3e9b1ed3f86b2b497b43aa88c", decision = "RFC-v0.16-004", first = true }
-CRYPTO-003 = { digest = "e7a14d01e246c812b549ceaf51d659c1f404d0443bc63ad84a672aab601bc733", decision = "ADR-0.57-002", first = true }
-CRYPTO-004 = { digest = "4251e2d018c42a66fe7ff8dde7a57130781680d9e6745e3e66cb76af02543834", decision = "RFC-v0.7-002, RFC-v0.7.2-002", first = true }
-CS-001 = { digest = "03ce42e2ae108e85a0c886dbb963691ffbd674490d30a7aae929131e9c1d1875", decision = "founding", first = true }
-CS-002 = { digest = "a58cb44e3e5f46df3b404faa2398c17b558eced9792ce4b8e18144679ee443ba", decision = "founding", first = true }
-CS-003 = { digest = "30debd1c2c048e3cce871dd10caa06e58118c47742e07964bf179bbe1db16360", decision = "founding", first = true }
-CS-004 = { digest = "0f6d86a992048d9a2acf91298815f710809f0be8b8b8e472ea6c9add571232de", decision = "founding", first = true }
-CS-005 = { digest = "96d032e9ffd33deccaf4969b206bd66c045ec4a163df5dec788dfb2279f236f9", decision = "founding", first = true }
-CS-006 = { digest = "031bf9ac747ca260a4c43ee09bc363da2418b068a240a4d0cfed587daea29e9c", decision = "founding", first = true }
-DEV-001 = { digest = "e95d72d24753a2115a4aebf47eb55b1dcede5d032ae91750eaedf895f31b697e", decision = "founding", first = true }
-DEV-002 = { digest = "6032fc8f9876309e983af710e69e28102506085333ef637dcf19e0a3ea204769", decision = "founding", first = true }
-DEV-003 = { digest = "15885306e696e82e1564c8acd4ac27508f461ef20779d619aec27bc5bfc6485f", decision = "founding", first = true }
-DEV-004 = { digest = "37ccd6d8375c0a3aca20ace1ed2a1333e36665cdd6ad696432b9b1f4d018854d", decision = "founding", first = true }
-DEV-005 = { digest = "6a1fbaccfbf8ee08d8e737b477ea39fa071e7d7bdb65160396d7b540060e2d62", decision = "founding", first = true }
-DEV-006 = { digest = "5287d0406ed0bf9a0f0fa818208397f7086671dc101094c4552b2891a620ff03", decision = "founding", first = true }
-DEV-007 = { digest = "90ca65346505105927ad4ebfeebaa611d33ab17fa06ccdaa598bd92cb1c07c06", decision = "RFC-0.50-003", first = true }
-DEV-008 = { digest = "1f6139cb09ecf5a7c82b19ffef44e8154c6beef693b87bb7204d6397e81d15bd", decision = "RFC-0.45-001", first = true }
-DEV-009 = { digest = "3388dc0d4dc74baa543dbbcef2dd169d4e2749617d88ae52ed7b5fee0ac932e9", decision = "RFC-v0.12-004", first = true }
-DEV-INV-002 = { digest = "b2b109c1ef4a0ef7a2ca475ac942edbb95fe97eccf0bf354a85a542074478704", decision = "founding", first = true }
-DEV-INV-003 = { digest = "c132fa415da7fb59be08a262661bbacdeaf9ff94f9e9fae051b5325eaea0c933", decision = "founding", first = true }
-DMA-001 = { digest = "3380eea00385de213f5b8b2e032c4aba635fdc8699e1bbb48f975960ddeb4390", decision = "founding", first = true }
-DMA-002 = { digest = "a02b03fd004d8a05e8cb2a892338be2dbcc85411802034bb1b8bc4faf951e90d", decision = "founding", first = true }
-DMA-003 = { digest = "cfbb227f5ab143302287ee59f51aec325cc83ed771110f1a0c2cf74bf59bff0f", decision = "founding", first = true }
-DMA-004 = { digest = "d7ef68a4f6e73d93539bc9bcd1c25dbd9993a6154f72fa7ecfa190ad1042d719", decision = "founding", first = true }
-DMA-005 = { digest = "21cabdf90d282543ad532f12d5fe34f828886ce8d0e1ce93d7934113c6e81079", decision = "RFC-036", first = true }
-EVENT-001 = { digest = "e9646bdb850f5ceefc751357ad839116356d2f34c1504ebf0f0efb711fa6ddbb", decision = "founding", first = true }
-EVENT-002 = { digest = "41a4f5b51089fc3bbb3336a29184e98a6cad0b3b93b231934bb95a25d9021ff9", decision = "founding", first = true }
-EVENT-003 = { digest = "8434c4a5426247869049e56d0a8c1012e9b7147c5f5bd1d3f4479bd14d6da258", decision = "founding", first = true }
-EXPORT-INV-001 = { digest = "fe24df727c1f4193ee9c22c211bb7ddd25e7d3a4264393615b3d713a129b194e", decision = "founding", first = true }
-FLEET-001 = { digest = "c14e62c6fab6c130e2d1d93a78b5a1b98f996259d78004f5fe7f73ae8c8d5c2c", decision = "RFC-v0.13-002", first = true }
-FLEET-002 = { digest = "f46eb33a50571e5f0ce2a30aa44f77fa8f1fd7e9c497f888aabe483fa99b7d1b", decision = "RFC-v0.13-002", first = true }
-FLEET-003 = { digest = "408c77a846d00f1f4de7c6138324da5d130f4ab7cfcdddf67327d9cb00ca2597", decision = "RFC-v0.13-002, RFC-v0.13-005", first = true }
-FLEET-004 = { digest = "9819628f3e47537d74e009e02153d5431e399fbf510e1d966b227fe417ea8728", decision = "RFC-v0.13-004", first = true }
-FLEET-005 = { digest = "f32d5e9d361d6cfba720c1e12b698d7773141757c5a577c3a7788ba34d8e1ea7", decision = "RFC-v0.13-004", first = true }
-FLEET-006 = { digest = "5b6275ff12ab742d125ebc45a5fd9d3a38d757d6e80e3296fea0e9f5275938de", decision = "RFC-v0.13-004", first = true }
-FLEET-007 = { digest = "bcebdc84ce619f51e5af2d2032e4360602e67d31d61ff9ab0d543bbb7149b214", decision = "RFC-v0.13-005", first = true }
-FLEET-008 = { digest = "865f15dc541646fd4c09d188c37ec83b75954dee193ece26b1badb9d52eb43cc", decision = "RFC-v0.7.2-003, RFC-v0.8-001", first = true }
-FLEET-009 = { digest = "aa75c197f3a135ea5c85042e04d16784f81ea611d2e7e30bb559cccd53889be8", decision = "RFC-v0.8-004", first = true }
-FLEET-010 = { digest = "cf84e2df267f11cde68121b4d09f3071d81afb2564bc2d063b26b95bfded46f5", decision = "RFC-v0.8-003", first = true }
-FORMAT-001 = { digest = "2c4037cae0d262e11d4aa867b3245ce34555b0e1f8c8e151329faa501cbc2355", decision = "RFC-0.33-003", first = true }
-FORMAT-002 = { digest = "b82121e2170e5379c8f48bfa9ef56a83fab177778fbce6a6a594be41de956e56", decision = "RFC-0.33-003", first = true }
-FORMAT-003 = { digest = "29b49e2d467c81860eefb3a9e0f8c99fecd0ef4c62e40ee77d8274e8a275743d", decision = "RFC-0.32-002", first = true }
-FORMAT-004 = { digest = "8e2b86ec0416d1438ee82149f91544e4023d64f2f97f73ceabc04e7f78983e34", decision = "RFC-0.32-002, RFC-0.55-001", first = true }
-FORMAT-005 = { digest = "96e222810b14c1310d3096d380c7b56e1064802ba4c2113fa98a6fe475e60776", decision = "RFC-0.32-002", first = true }
+A1 = { digest = "b083b2fd27cd588cffa563d3e19cd80bd98f3140ed38cef57a34c34d38ba8fca", decision = "RFC-061", first = true }
+A2 = { digest = "6fc0a8fb16ebabf9cae97b64e166f30ea8e59822b789babc793a0ed92b56b8c3", decision = "RFC-061", first = true }
+A3 = { digest = "af1b610a2caaeabec8a370a1b777fd6cfb7e58a1e4005bcb7239f33197454c3a", decision = "RFC-061", first = true }
+A4 = { digest = "44b048ccd67fc2a4f6dc1a57d0d603f3e9b8f890ef059a70264aa72866e4c0a2", decision = "RFC-061", first = true }
+ACTION-001 = { digest = "a9049c127fc0788f87a3fe13941f0c30df111d0c3dcb2dd31cb80dd1567d108a", decision = "founding", first = true }
+ACTION-002 = { digest = "78438ace5a99db81b924f89d09ec9ba252ea7089ca1bfbe22905214657688e67", decision = "founding", first = true }
+ACTION-003 = { digest = "d1dd5cb6164d702ba4b37c1df7ccfd60d1dad38115255da7bbb5d60964db0e89", decision = "founding", first = true }
+ACTION-004 = { digest = "a0c8711d026e082efe3950ec97c2da65d8ff3f6cc9159a5ee9d3e3f4f89c2a15", decision = "founding", first = true }
+ACTION-005 = { digest = "1dca6d1c29f80ca1491073e274d379166cf1532d2a18d0951818ac597bb14316", decision = "founding", first = true }
+ACTION-006 = { digest = "6be3607d332127a7f1d8b840e3f58e832a86bff9e9854dacec541b1f6457b0f1", decision = "founding", first = true }
+ATTEST-001 = { digest = "c75e3739ddd301c5b6a01332a35fa42f96f2e8c76fcd2309ca8a8f7ef9f71f5b", decision = "founding", first = true }
+ATTEST-002 = { digest = "de883f0617b372d5b6e15fd3b2073f302d54d57937918671e44007453c8d3676", decision = "founding", first = true }
+ATTEST-003 = { digest = "d11df1f40fb9586ba44cbdf4b5bdacb3555df15cda27dbd3919b1cf57cd1f88f", decision = "founding", first = true }
+ATTEST-004 = { digest = "4d82c3dc32c2760c08cdcb5360316e4dd11854d88c48846e1fbf4b21532b1c14", decision = "founding", first = true }
+ATTEST-005 = { digest = "8ce738f53a7693e7cfe39b8349d9ee5a015dd47dbde6b1bfdef24cc3544f262d", decision = "founding", first = true }
+ATTEST-006 = { digest = "ea68b6b97cf068b9cdb50f3f9f8e0b939838e8640a529e00a1fea002c2717170", decision = "founding", first = true }
+ATTEST-007 = { digest = "97b655e3ece280e4abe3385c05e055ec19ba3c28250da6ef9a2c6dfca3488185", decision = "founding", first = true }
+ATTEST-008 = { digest = "b2993fc9e1b90ec509dd3c72740ebc1cf896cdbdf248afecf34235c93985a279", decision = "RFC-0.36-001, RFC-0.41-003", first = true }
+ATTEST-009 = { digest = "b4435c15c24c2271cda4b74379c6c85d3c7cbe59b3bb581a9c0c60b77ce23702", decision = "RFC-0.40-001", first = true }
+ATTEST-010 = { digest = "2d1097b18af043f9250b9a8c295952f26e5444eaf986e0b1298717c1ca51cc1e", decision = "RFC-v0.11-005", first = true }
+AUD-001 = { digest = "da29452dd661545858fb87eadd4d244171986b32676d4d4f6172fc7ecf170685", decision = "founding", first = true }
+AUD-002 = { digest = "88529029a62c465521704af2d3339bb725242b7aa96f9141e460fe58cff145ce", decision = "founding", first = true }
+AUD-003 = { digest = "0f260587edc0a3103b853bb8d1475036710f72059081f8a988e66bdbf495e7da", decision = "founding", first = true }
+AUD-004 = { digest = "ffedff42dcc191e9ee2a55c47b27aa5196575f75dfcba3e355cd8b6c426678dd", decision = "founding", first = true }
+AUD-005 = { digest = "e8f161cf7ed1c04daf661e238ea97ce2115c720f32ff34c89801aea75bde2fb3", decision = "founding", first = true }
+AUD-006 = { digest = "6f607c0428b723330e35bbf87619c057b7d0b1fde1066e95434e62ed64e5581e", decision = "founding", first = true }
+AUD-007 = { digest = "d788a99d449e023a2da9a3ce9a798e94f1eb84ef90aa70f776850f7c13bb47e8", decision = "founding", first = true }
+AUD-008 = { digest = "566c60378f134515da0a955620c13f88b7bd1e587f6869038da5102dac95ef01", decision = "founding", first = true }
+AUD-009 = { digest = "aef0e1037170da570f02232396f5d2b0d0d6cf6a4f7cbdaaf9a0aa875a080bf6", decision = "founding", first = true }
+AUD-010 = { digest = "d054076c99fbd56e8c53ce1f993a9ec08fd0f6d5de99dcacfbaf7e39087de448", decision = "founding", first = true }
+AUD-011 = { digest = "26f2d875de50524ccde8253a3183706267e9dbe09667c859c39ab6968b91805d", decision = "founding", first = true }
+AUD-012 = { digest = "89da7b8071a277d73372ca329213814aec52bee262a712a60208bcd1d839a96e", decision = "founding", first = true }
+AUD-013 = { digest = "18e87af144ffd30bda167cafe22695471cdfe0150ba769803c6aa283fbb9cfa5", decision = "RFC-0.41-001", first = true }
+AUD-014 = { digest = "135665c90911810937c1a32246913dc04a52464d16cbbe473312a969ab2c1473", decision = "RFC-0.41-001", first = true }
+AUD-015 = { digest = "bac4708ae9bd281fea96ef40fd90c99a3859e3ddbef9913c7512882acb723fb2", decision = "RFC-0.40-002", first = true }
+AUD-016 = { digest = "a58e5ba4dde358af80b368c5528824ece6c6e97094365c0aa367e18f445058ac", decision = "RFC-041", first = true }
+AUD-017 = { digest = "1ecbb781bda9694a1393e0ba84261771aeda34004e4123dd12bf1ecad77a4e89", decision = "RFC-041", first = true }
+AUD-018 = { digest = "2306bde89fe14a2ca52855d4d0307b975e45af923b72448f0bdfec8f77d4d2aa", decision = "RFC-041", first = true }
+AUD-019 = { digest = "d52b0e3dfe1c76bcc516d1531c67a571f40625462a2074f3849f50071936bf44", decision = "RFC-054", first = true }
+AUD-020 = { digest = "b3e57fb0d9d79a9a06d3c45b622820e5864d70ba6fea715717eecb4d5871a8e7", decision = "RFC-053", first = true }
+AUD-021 = { digest = "f3b2162de6edfc3aeb850c1f8b354e3381fb177dcf56afecd4d2aad909fee0c3", decision = "RFC-0.38-004", first = true }
+AUD-022 = { digest = "edfea7559ec8d43dda371a725e6775a350a5b1134db7cb880f0585e7fddafed4", decision = "RFC-0.57-012", first = true }
+AUD-M6-001 = { digest = "bad5b1d59e92e4f244723c183d779b563e7511245cf68bd6968dbf0b3d466ff8", decision = "founding", first = true }
+AUD-M6-002 = { digest = "1e3962432c3f72654f02300a1479adc9d9b24a55a96f25fecb6409ff4810ebd3", decision = "founding", first = true }
+AUD-M6-003 = { digest = "31e09911842b60dbd0c8d1b4524ccd6e705b821e4b15b8e2b9378dfdda53d55a", decision = "founding", first = true }
+AUD-M6-004 = { digest = "1e8e250cbd8269c01a537ee7f4b21b4b5a6eba2d43ed327fcc1dda8e19b87078", decision = "founding", first = true }
+AUD-M6-005 = { digest = "d4c882ffd83cda7218323ba8934ac7c52fae759cececf709ecb51b1e99eb50bb", decision = "founding", first = true }
+AUD-M7-001 = { digest = "bc9a188373924b1d0a2261151868fae2720ad64cda5ac95715dde3ca5bbd56d1", decision = "founding", first = true }
+AUD-M7-002 = { digest = "b40601df54fc70ef60f6af6360a63152dc0d609f0d706cf350c4b2c271e6193d", decision = "founding", first = true }
+AUD-M7-004 = { digest = "ca77766daf5cb559e5cf4958da2c299a60d820df0c012ad02c04613e1a7ad010", decision = "founding", first = true }
+AUD-M7-005 = { digest = "fd85ca397d36092f78d7f36416ebbfe15aee39b5e766dc8f17d15ae0f13ea3b3", decision = "founding", first = true }
+AUD-M8-001 = { digest = "11e28e2ba4d4d6c91d37ad71c4baf5f5951bb5595dd8176755e90711d9f4ee37", decision = "founding", first = true }
+AUD-M8-002 = { digest = "16e9b601c7c4ca3b91e45f60dd193c768f3bf5d53cbd9d9c8418edfab18ab0eb", decision = "founding", first = true }
+AUD-M8-003 = { digest = "d36f1bc196f838bc2f4fe74c6810eb2e5b8a9156362036d63d02661ffc72c553", decision = "founding", first = true }
+AUD-M8-004 = { digest = "c7406332d7c0c076d27fd545baff323072a19611e59ba645cded2106bd1a240f", decision = "founding", first = true }
+AUD-M8-005 = { digest = "c71bf0c0d15182e179582164027c3f0b06d26aebe52840c58d6632b0d5ae973e", decision = "founding", first = true }
+AUD-M8-006 = { digest = "5399096dea8c59a45ba63f194460b928a2c43097394d28ec0484424a0cd4168a", decision = "founding", first = true }
+AUD-SEM-INV-003 = { digest = "6a592946ea4884504f08dddb820dad259ea11169441819c50de82466aba81ac7", decision = "founding", first = true }
+BCB-VERUS-001 = { digest = "76bc2e3eb84b97087f1c51e2a315aeaf03b188bfb8c04e2323c8c3a26ad32bf9", decision = "founding", first = true }
+BCB-VERUS-002 = { digest = "78fa47c632ed58ca2031bf0314b225619cadd2a04a724382b5f42353f3b1c849", decision = "founding", first = true }
+BCB-VERUS-003 = { digest = "10f9e13c98d72e9ddbfc46f6d83a504734f38b2955c31640ccec5cf5f424d911", decision = "founding", first = true }
+BCB-VERUS-004 = { digest = "e64519efc4e03bdbe1b8dc87aeeca7d858cce727a909b7357348b89a8cfc7151", decision = "founding", first = true }
+BCB-VERUS-005 = { digest = "e8f996eefa5cee836114d76499248869cc6cf0147a917df125e088cd6742ae3b", decision = "founding", first = true }
+BLK-001 = { digest = "b192d54495b5e9d33796d7e6ea25aee7145ade1f901c8266c190edc406ec6941", decision = "founding", first = true }
+BLK-002 = { digest = "2c72a2c8966709f9b4577df271962929f0acc1e16bddcd564a150758516ae760", decision = "founding", first = true }
+BLK-003 = { digest = "e4416d462f20cc2bd1faa4e289fb5dc2ca733d425fff711a48560cea7139f93b", decision = "founding", first = true }
+BLK-004 = { digest = "44924e6763843e6d9e824de58a927af5d4336d072ef0fc7d27a55c34e5ed8b9e", decision = "founding", first = true }
+BLK-005 = { digest = "f3ffc6b455d9596e5e182dcba4089e469ecc41348a4ff023bf7d900da0db471d", decision = "founding", first = true }
+BLK-006 = { digest = "2c9b18bfb3df74e526a69e2014a92b955c071e5dd761b941550c4da1d9e75877", decision = "founding", first = true }
+BLK-007 = { digest = "b919ab9bff67398e1dec48d0891877b7ae210da5835061816279c5fbda76aaeb", decision = "RFC-0.42-003, RFC-0.54-001", first = true }
+BLK-008 = { digest = "01180911e9e240d972e5be17418766363b95bfc66c1adfabf286383b43469ae1", decision = "RFC-0.55-003", first = true }
+BLK-009 = { digest = "0c20a0639cf8554e2b9b0daa183557e7692445981109ef3a52b0f4f3477b94c5", decision = "RFC-0.55-003", first = true }
+BOOT-INV-001 = { digest = "5e5b3d25b62ae9b671b91e51c17640906a0f4b7368109120b3062bfbeaf9a484", decision = "founding", first = true }
+BOOT-INV-002 = { digest = "f92abc07146b84dc8c69a097a5f008a30b13af9b0139a8a9ec334a7f79eb2123", decision = "founding", first = true }
+BOOT-INV-004 = { digest = "e67cd4375dda8f45422cd6c22dce330ba2c0e94b3cacfda9a5ac4581b72c86b0", decision = "RFC-0.51-003", first = true }
+BOOT-INV-005 = { digest = "2440d4f57c808c9c7763412deea088912b4387c3d2a2133f4de007f756547a80", decision = "RFC-0.35-001", first = true }
+BOOT-INV-006 = { digest = "5fff6e8f0d9e03cf1ea8bded967e024ae7753d926b524108b23630e9a00139f8", decision = "RFC-0.35-002", first = true }
+BOOTCTL-001 = { digest = "5e96fa4a38bfcc20a5a0fa49044a3f6e36fde1f1c4bf7ec90582e84502bb978a", decision = "founding", first = true }
+BOOTCTL-002 = { digest = "3d5082b774b90f0066b2b3dd0e0464a728f851ca65473a0af0c7a7236c798c07", decision = "founding", first = true }
+BOOTCTL-003 = { digest = "4598b7202793495f1539c375215cc33b68c9ceb38472c855ee1c65bbec932bd4", decision = "founding", first = true }
+BOOTCTL-004 = { digest = "07c3c065a41019a9bcef59fc0abbd3c0303a73e1865f9a7d60c8cf37ac71334d", decision = "founding", first = true }
+BOOTCTL-005 = { digest = "27d2b9096020233c1d08e094dbc7690e88390cec7543b60f613052c4b2927051", decision = "founding", first = true }
+BOOTCTL-006 = { digest = "e50445ac34092927b13e3998a9057bf4eb4a0bdd47c897b862b5d9fd54dfff1b", decision = "founding", first = true }
+BOOTCTL-007 = { digest = "ae567cd6701d0d99f11b16198b098fdde1520a49041c673a517ff6eb09f36990", decision = "RFC-0.57-005", first = true }
+BOOTCTL-008 = { digest = "d034f6d89227f80f0cad1e04a69bbccbe52b9da81599862c6c7edb8f1591773b", decision = "RFC-0.55-001, RFC-0.57-005", first = true }
+BOOTCTL-009 = { digest = "54c5cd999f60a934661223ef9d8553855e0a0682eda5dc563b223483c43a2eae", decision = "RFC-0.55-003", first = true }
+BOOTCTL-010 = { digest = "851ec0bda0124fac58cf9561538dcbf9964743563d563bd2c142a5ad5c152640", decision = "RFC-0.57-005", first = true }
+BOOTCTL-011 = { digest = "3ef65646746db9c49e2544d9e551229649f1c3956943fd3d706574390cff0213", decision = "RFC-0.55-001", first = true }
+BOOTCTL-012 = { digest = "c6a11b23146c156b26c1ae238f904d0e5096b4defea1c51e76d4df9bf9e61896", decision = "RFC-0.55-003", first = true }
+BOOTCTL-013 = { digest = "4899204a058fd1bbb946f771622b5b5e2032e83644373d28efcb41838d284193", decision = "RFC-002", first = true }
+BOOTCTL-014 = { digest = "5425808de2ab1b7ebf548df6f166efae9fe0a2709e0dfb74779f1651f900b564", decision = "RFC-057", first = true }
+BOOTCTL-M7-001 = { digest = "a1d7160fce3cf765cd1460bd9d435f3a3e332889ffc4a84cce112e0a632f5c31", decision = "founding", first = true }
+BOOTCTL-M7-002 = { digest = "edf9413d3edf82f5f2f607f3b86f21976f1812445f060581765976f8ed0a0841", decision = "founding", first = true }
+BOOTCTL-M7-003 = { digest = "0ad3cbcfce0001294372222316015ca69307090193c5c4ffe8fec497b441f95d", decision = "founding", first = true }
+BOOTCTL-M7-004 = { digest = "2493882c1bc2751f7c42c646df8710ccaa5c7d33ef0d3f293513b8b6e07e43f1", decision = "founding", first = true }
+BROKER-001 = { digest = "9d6659dcc117dd114d296d65c039386fdd4c10d545b5ad686feb387ac7be6b01", decision = "founding", first = true }
+BROKER-002 = { digest = "1d62eaaadd68a19ea169f78aca8236cf4645f8d10c514f7fcde875108006ea21", decision = "founding", first = true }
+BROKER-003 = { digest = "dcf3fe928cfb286de56c82349ef06adc09d8c84f40c2510afda05737f37ad999", decision = "founding", first = true }
+BROKER-004 = { digest = "26e9ea5e6dbbb4fa5d86e256bc50e1dbe00b6b2d01e3d169619a7fdd93623f9d", decision = "founding", first = true }
+BROKER-005 = { digest = "2c736b768960acee159cefd19758c16554ef14114568766b5f682b6578e54d75", decision = "founding", first = true }
+BROKER-006 = { digest = "2699e5c4f97b8ea69f2d0d39395e6a41dccff526f721d0a9e9f5b1eeddd2c7a0", decision = "founding", first = true }
+BROKER-007 = { digest = "eeea51fbc398eeeb0fb2decf8a989a6e88bac1e5db31706da6ab35277e7e5287", decision = "founding", first = true }
+BROKER-008 = { digest = "b6d6a12682dd57eeded0ce3904eb6b22a221f576c4639f514091f2fc87f8d113", decision = "founding", first = true }
+BROKER-009 = { digest = "816760a5af7bf11dbeffb6728ad9755e225b53d4e2c9ec116803c1848e8be8f4", decision = "RFC-0.45-002", first = true }
+BROKER-010 = { digest = "8755300656ca8a6d5e1c1b401a3850f608977dcf2925faab0c5b6b60e67812ba", decision = "RFC-0.46-001", first = true }
+BROKER-011 = { digest = "21be5281660c9d66211e7f0537c3dbf63ce754db78c69ec5b8f9aa2ab3338897", decision = "RFC-0.45-002", first = true }
+BROKER-012 = { digest = "4010ad23ed771bc0b4be7bbb9ae71be94d8b65b2fc654caaffedd457a028d5fc", decision = "RFC-040", first = true }
+BROKER-013 = { digest = "062db8dd43e9ace9030d4bbfbd08efbc5f8c136e76958fb9d763ac18c8f3d907", decision = "RFC-040", first = true }
+CALL-001 = { digest = "1053511f8428303e8dd2f2a135c67936452c5043ec3dc823a60a53dd1e666200", decision = "founding", first = true }
+CALL-002 = { digest = "1e983abf06524146150480979275e7cbbf0f3430a5fcd6e0f221cd99cdd00612", decision = "founding", first = true }
+CALL-003 = { digest = "cf3b257939f9ec785392afcca3fd89d09ebf2470aeaf8d409c23e327f6064d40", decision = "founding", first = true }
+CALL-004 = { digest = "82ff49c62e7ff028620d617abc72e98183c258b7a1cbdd5f9f2b8b00c414c003", decision = "founding", first = true }
+CALL-005 = { digest = "f791dbe421ce5629e16f4c63380ddd9f4216e66bcc19caa84dc69de43c096787", decision = "founding", first = true }
+CALL-006 = { digest = "11b28cbcf6c791da057a11e923b5f47b1ca077cd4791567260a6bcbbe67e5c7d", decision = "founding", first = true }
+CALL-007 = { digest = "5dd1735831f296f90a8467141320c6709a7151b8335d99bb331f5b4401558005", decision = "RFC-0.38-003", first = true }
+CAP-001 = { digest = "e6e32a1290ee01ef67ab86faa4b3c39500b53bf428ff37a1ea03f16aa22bfeae", decision = "founding", first = true }
+CAP-002 = { digest = "2ef822baf4812965d85500695d85acc58d039996230c8a9d3e309d4dc2c2fa53", decision = "founding", first = true }
+CAP-003 = { digest = "3196cefad46b20097edf5dda526492295c471aab7484eb2bc5d8810f8a7f0c3c", decision = "founding", first = true }
+CAP-004 = { digest = "328d913ba0a9c3224c522b178e3fb4bd4a84d4480aa7760bee68eb2c507305c3", decision = "founding", first = true }
+CAP-005 = { digest = "25dc60af092a051c67edc9c899442f4506d45bd895f69834399fa9c548a2996d", decision = "founding", first = true }
+CAP-006 = { digest = "77d9b97abed73bfc6546458b0a164e32cabd8af2ba07b461288c6f34b5a7e6de", decision = "founding", first = true }
+CAP-007 = { digest = "ab6bd4d5a8ed4b4bf646d05ff60c2ef2df5c127570969f7230ba0873d54975d7", decision = "founding", first = true }
+CAP-008 = { digest = "36c264813768074c53a4f0144162f7f6c3affdff145b579c56ee8ae5dbcafe9b", decision = "founding", first = true }
+CAP-009 = { digest = "6375d5c23a50141c5c571f6deb279f4a037bd356a26da24870c16084b355d5ef", decision = "founding", first = true }
+CAP-010 = { digest = "674ebea698251cf422fcf06427fd72c3dbcdb9b3e11c600096eab59e853ed365", decision = "ADR-0.57-001", first = true }
+CAP-011 = { digest = "8a7c46e2ff1155c5a13f860afd6eee9e0c4f893fc4b68e9322682fa3b3912d96", decision = "RFC-0.42-002", first = true }
+CAP-012 = { digest = "9a8bf6feac149b525920b9d94dc406fd18a7d1e6e3b3e063ac555bf454bc6db9", decision = "RFC-v0.7.4-003", first = true }
+CAP-013 = { digest = "5d5e2148dda137b0935a2e270af2c69c8ccb24a80e8be5367c8f5bfa73a9a896", decision = "RFC-031", first = true }
+CAP-014 = { digest = "3686529fe30b01f10c7a69883fd2efba340faa1ef49460bc33899476b7bfff2a", decision = "RFC-048, RFC-054", first = true }
+CAP-015 = { digest = "51731c7e0ee3693bd3843aa37b0f5a80518f3e5a42820911a8e5731de1c86306", decision = "RFC-004, RFC-057", first = true }
+CAP-016 = { digest = "39489b9ccf623133f861d7674b67a3ea70473a7fbcef1d7a2ed59d23fbb6ec55", decision = "RFC-032, RFC-049", first = true }
+CAP-RIGHTS-001 = { digest = "755037a4cf495caeef85ba3f8e560fbb5ae0638c48ec381c8899565b368ba002", decision = "RFC-v0.17-002", first = true }
+CAP-RIGHTS-002 = { digest = "10d71837bf9eca9eee17ce9ebf816ffbdeaa1ec0f41d565401a46eb485e3cd6d", decision = "founding", first = true }
+CAP-RIGHTS-004 = { digest = "723b92e43e00fbd484e7aefdb5fc799fc37b328a5cde97f39774bcf7252d976b", decision = "founding", first = true }
+CAP-RIGHTS-005 = { digest = "d4f351476ffd4f1203215c63ebb587d9c3c8c7da1f1f6fede71e1b7f7a6ac5dc", decision = "founding", first = true }
+CFG-001 = { digest = "7bc86ce523933daedea36d7a210079b7a1eeab72d71720f81cdf60cace3d3037", decision = "founding", first = true }
+CFG-002 = { digest = "3a481330aeda5ffa19ca3fe61f29421910f45f48129eb5786ee4abb9b3f79d5a", decision = "founding", first = true }
+CFG-003 = { digest = "e803e144bd21e314909925601adaf4a453a2db7fc04d415a26def88ce2c238d0", decision = "founding", first = true }
+CFG-004 = { digest = "bdb425f0e4a12bf050e0062ee22ef980be0023a12c10f5c9f42ae5fb05bba550", decision = "founding", first = true }
+CFG-005 = { digest = "5d814b560c4ebf0ac75a56e7c339a3f488315a8367fb572c604168046c58a8a4", decision = "founding", first = true }
+CFG-006 = { digest = "ab98ef9a11765b3de44ef564c1b359009dc53be0369cefd3f860679fbc120411", decision = "founding", first = true }
+CFG-007 = { digest = "4e1fc24197173eb58920e06f6257436e8e08d1a07301c4ef0d0b035ee0c3d255", decision = "founding", first = true }
+CFG-008 = { digest = "69481d324bffec8e05b470b48ccd467fbaa2b6f36fe675143202a8dfaa5cd693", decision = "founding", first = true }
+CFG-009 = { digest = "6dbb0c5b3fd9d00ad63f5eb9b3b8329dd15971336623ac4bb3f37dd6e2f24b79", decision = "founding", first = true }
+CFG-010 = { digest = "672246d01504b35b6eb88a26e46e44c1bf2b4c0f54dc05dd6b260181af4104cf", decision = "founding", first = true }
+CFG-011 = { digest = "5dd8ebe6010ada5271c22565cb783ddc06ae3c40ff81e8b88434d81f4828ec62", decision = "founding", first = true }
+CHECK-001 = { digest = "9ae07bb1e145124020fbb0e5ff8c52d0a961f84049fc24dc54904d5d234ed0a7", decision = "RFC-v0.22-001", first = true }
+CHECK-002 = { digest = "0587fea4763e863dfb0b91a473b3275c95e4328ee9cf05f206382f7e2953e789", decision = "RFC-0.47-001", first = true }
+CHECK-003 = { digest = "d2f4d15ecafef528aed9992d91aa1afc106c67378bc07036cda7265f694e69e3", decision = "founding", first = true }
+CHECK-004 = { digest = "61555febf280d530d4b9eb34381d0049dfbd46b527820e73938c8d8e8b49f5e2", decision = "RFC-050", first = true }
+CHECK-005 = { digest = "4f34973bd477afda821e5386619c1f699ce82f24b22fd8bfb63900064deaa695", decision = "RFC-0.34-002, RFC-v0.23-002", first = true }
+CHECK-006 = { digest = "6ad9a16f561e5f40bcb99e4882bf9d3c8f3ba46ecc53cb56909a0be3e203857b", decision = "founding", first = true }
+CHECK-007 = { digest = "05bb66f38e080fd4e969afeb624f172ea8b964c5df1a659e8443c6ce0f7896ec", decision = "RFC-0.28-005, RFC-0.29-001", first = true }
+CHECK-008 = { digest = "df75fe148666df47540b230df0686f9809c84d7a5931f85c9afc77568c6c4e26", decision = "RFC-0.29-002", first = true }
+CHECK-009 = { digest = "357d8e65437da4862e04c0b263bad6873c26b6c290cbd6d38cca7660783c6165", decision = "RFC-v0.21.3-001", first = true }
+CHECK-010 = { digest = "1a8a82e25ab517dfc94211da2cbfa96fd0267d88070080b924c5f1ee18c75cae", decision = "RFC-0.35-003, RFC-0.57-009", first = true }
+CHECK-011 = { digest = "e0472fb1b36c604b670b238afc5008458bde93900a985817a1ff377dfd232baf", decision = "RFC-v0.21.3-002", first = true }
+CHECK-012 = { digest = "5c3756a1caf0c11b5b7a3c801d56934ee315838e2deaaa22fae1830736142592", decision = "RFC-0.30-002", first = true }
+CHECK-013 = { digest = "5cb5094206857dd1f594bf6a75f7da4619007bb29eb9ae4c8e0da18a65235afe", decision = "RFC-0.45-003", first = true }
+CHECK-014 = { digest = "f8757694a3d2c8472a14c799be3627886e92b4e0c3287e748d843c1eacb2737f", decision = "RFC-0.45-003", first = true }
+CHECK-015 = { digest = "0ec291adb50de91e12a751549d17e8cef5a04a8bbc61c556e407b6292e9f696a", decision = "founding", first = true }
+CHECK-016 = { digest = "624a502ebe6e19cd4487b6faf7cd91febcd02c7d74439788d220d9b710d5288d", decision = "RFC-0.45-003, RFC-0.56-006", first = true }
+CHECK-017 = { digest = "90db28c712e873d4ce8c840e375febf9abbfee72edcb54d2827f56fe19e3d52f", decision = "RFC-0.27-004", first = true }
+CHECK-018 = { digest = "71fb8dfcdb322a52245e25996d9ffde852769ba1a75f9aca94ffb7ce49c83536", decision = "RFC-0.27-004", first = true }
+CHECK-019 = { digest = "2a55da88fb02de345e86988a06279223e6e72d2965ee959f9f98c01a11683c77", decision = "RFC-0.27-004", first = true }
+CHECK-020 = { digest = "33f7e8a7bd8ec83ffdf7915bad003084b0359c87ac0f28dedf33e313d961e9a7", decision = "RFC-0.27-004", first = true }
+CHECK-021 = { digest = "c0d633642e45cb8cbed40342cbc5bdadc2ee119c3f0837e8b2afc513226c3046", decision = "RFC-042", first = true }
+CHECK-022 = { digest = "3d8f49a2500a78d0edc548d6c08d9bde15f8b0eee5f8e0e85ddb1ee85e1cdfea", decision = "RFC-0.32-001, RFC-v0.6-003", first = true }
+CHECK-023 = { digest = "c7738096266b966f1639c74a382999d42d847ee84fb476252dfb9751f2a4904e", decision = "RFC-v0.12-005, RFC-v0.15-004", first = true }
+CHUNK-001 = { digest = "47a03bc4a056868234a679d1a9c085ab01989b9476b54ca39d8dd7080d1bfe08", decision = "founding", first = true }
+CHUNK-002 = { digest = "3497abc40164fc064d3df678fcd74c139b682cf6912e85d871c517292b8ede70", decision = "founding", first = true }
+CHUNK-003 = { digest = "5aa68ccb8a1c0287a522aeb232b58c7a8f21a2d5cfed597e93d87cb85a0a55af", decision = "founding", first = true }
+CONSOLE-001 = { digest = "c9b5cb5152b8d1c3c038478e934f52b673aafba183efe849ae2ea555f8c48a30", decision = "RFC-0.57-007", first = true }
+CONSOLE-002 = { digest = "bc043a22e9a386f1be5ed24aeabda9d99259d7e99aabd0fa3ab48577430c0120", decision = "RFC-0.34-002", first = true }
+CONSOLE-003 = { digest = "2e495c6b4c1bfb737e3006e7e3d4b0ec822ee7c19c867052c7b60bcbde9cd9ae", decision = "RFC-0.34-002", first = true }
+CRYPTO-001 = { digest = "52ac1010bfa2f0b1b53de87fde24ed40854e6e0c878fec5677462dbc8a5b600f", decision = "RFC-v0.7.3-002", first = true }
+CRYPTO-002 = { digest = "5af37597b6724a27f47de9fa6c96094c15bcf5722e232ce720943f0e6f14e6a5", decision = "RFC-v0.16-004", first = true }
+CRYPTO-003 = { digest = "46fe7678ef122b532729ea47cdb649bc32bce3c3d9211a30f4319e2c2283a839", decision = "ADR-0.57-002", first = true }
+CRYPTO-004 = { digest = "51fe9c33c89658bb4e151c63934b3ddb2ed37eed622aa1c809007c9e3ece343c", decision = "RFC-v0.7-002, RFC-v0.7.2-002", first = true }
+CS-001 = { digest = "d3c18c63d1998353a9306c64b35f2808e27b3d5a04f90413cf574e2b4ed3c02c", decision = "RFC-032", first = true }
+CS-002 = { digest = "c4716cb9e22d17227de58ce5f66ff0a954b0edd44893572c6f00491bced87456", decision = "RFC-032", first = true }
+CS-003 = { digest = "01d2e5c95d653515729aa463787936347fa24928baac6610ea01cf73a7852ccb", decision = "RFC-032", first = true }
+CS-004 = { digest = "1f969c208a93e7693a9a8fcbf90dc8924d0b29f2eda5b9b6f22056c3c69a3b61", decision = "RFC-032", first = true }
+CS-005 = { digest = "e9b05b75b099f1821f5b6ffefa4b8a3865b2dcb88cdcf53dd4074f6f380fba0d", decision = "RFC-032", first = true }
+CS-006 = { digest = "7ddd6503a7056058c44e744a8af3fb5a5a75087dd222bc30a4a03d32c207dd2b", decision = "RFC-032", first = true }
+DEV-001 = { digest = "d76607f987183d8b6d3eecad3fa6eae0754b8ecd8ce71c96144b78cfbbba50a0", decision = "founding", first = true }
+DEV-002 = { digest = "d48e3ca3797960a7e458135f7e483808497e2d9755e8d5ad7213f00fd780a59f", decision = "founding", first = true }
+DEV-003 = { digest = "d55a3a71ca6b02160938f0f6c2b231c842f4234407c4c161415801169728d70a", decision = "founding", first = true }
+DEV-004 = { digest = "ee587fb4507ac3898d4c2c04c42d2b35f2760c9b81df561531cd4da53d2183d8", decision = "founding", first = true }
+DEV-005 = { digest = "6007668b1841230057c9915d043c34a7da92187e1078b0dd6642da643e22639c", decision = "founding", first = true }
+DEV-006 = { digest = "33570bea57ff6b24a6522913e89d0fcad05e1b6135698643d36845494998e8e3", decision = "founding", first = true }
+DEV-007 = { digest = "d16dd995bea3b15b4f16f25c068e600b7a1d286f0b51e8fbef3cc871c3947aae", decision = "RFC-0.50-003", first = true }
+DEV-008 = { digest = "72592abb96d49a71a20df1274940e569b84a34cd6b099c04de0361723fdbab4d", decision = "RFC-0.45-001", first = true }
+DEV-009 = { digest = "08085a87322eb717bc84d498799c92e90f39ce9b54c1b5f2de1e45a88b094c91", decision = "RFC-v0.12-004", first = true }
+DEV-INV-002 = { digest = "e91f6e89ab2ed447e5b7179b230aff6eac7b67e072128acb21d57c5f2b4df1ba", decision = "founding", first = true }
+DEV-INV-003 = { digest = "8c669698e2ce5a641e9e0842d6195ae99feeab11a0d592a4b28305c3f687ace6", decision = "founding", first = true }
+DMA-001 = { digest = "c881b6ba34f8fb7d251c5bd399f0a9098201173627b05bfb94b968e54e8c45a1", decision = "RFC-036", first = true }
+DMA-002 = { digest = "8eed10fd5df1d44bdd966e4098939c20a0423920348d52da05eb9b6e6dbce936", decision = "RFC-036", first = true }
+DMA-003 = { digest = "f362ad13c2df2119fdfe48a7d3a3325accb172da3ba8f56b96d8c7f7f9b19636", decision = "RFC-036", first = true }
+DMA-004 = { digest = "4da8d5d55deede8a7ffaacbda3b875577d22b200c36399543e1aa4a772bcf7a6", decision = "RFC-036", first = true }
+DMA-005 = { digest = "7a5631fe1d248293616d8b64d93ccf1e35a67e434eb4adbdecb69e5d6e47b5cc", decision = "RFC-036", first = true }
+EVENT-001 = { digest = "b9641f3fcc7f5a08eeb43d365b694edf85e4a94253450abe5f949dd85f07b3b3", decision = "founding", first = true }
+EVENT-002 = { digest = "0d737a465f65eec8a6cf78db1b69c179c443c09d8121a798009c80e1983ea714", decision = "founding", first = true }
+EVENT-003 = { digest = "7f0e11f528c572dfadb13c05ca0c060b78ad312d8566ade9e2767bc097979935", decision = "founding", first = true }
+EXPORT-INV-001 = { digest = "d734b105e084c9808f4bab0eb7289a47bfa9df10994815de55edc8d356b927ae", decision = "founding", first = true }
+FLEET-001 = { digest = "bf9d59b07541e7596d7c90bba97ca3d6882a61e768066cc4eed2542e79b99ef2", decision = "RFC-v0.13-002", first = true }
+FLEET-002 = { digest = "7b3e536679cce61c2b1d954acbadb7df29626fae48fcb7d821108f35179921a7", decision = "RFC-v0.13-002", first = true }
+FLEET-003 = { digest = "3e29def70686d9abd6ae0cf0dd612734200688e2a436bb8cb7f30073e26ca3b8", decision = "RFC-v0.13-002, RFC-v0.13-005", first = true }
+FLEET-004 = { digest = "274295983af20705a625c3afce47da1b13cba877d28820e1be9d5f361f3cc7a3", decision = "RFC-v0.13-004", first = true }
+FLEET-005 = { digest = "edfda63d1f5b0e9634a7b5c6cd35b575f7445b92c24317a84a717c51d3c6ed95", decision = "RFC-v0.13-004", first = true }
+FLEET-006 = { digest = "f8e8cb0478c15b8535826df301404d4dce0254758f606e93188110e0ab1e4165", decision = "RFC-v0.13-004", first = true }
+FLEET-007 = { digest = "3d21f4db0c708b0857b20c363172346bbb058d7ed2a756171de1ad69e5e0cd83", decision = "RFC-v0.13-005", first = true }
+FLEET-008 = { digest = "5ceedf537e1c5bebcdefc6b3cfcbc54048e72b661be1ffad2b39d279080f2739", decision = "RFC-v0.7.2-003, RFC-v0.8-001", first = true }
+FLEET-009 = { digest = "226484c01befcbdc1401e312f8b067542f44e8fad99fb2a7d8cac2f8dd08530f", decision = "RFC-v0.8-004", first = true }
+FLEET-010 = { digest = "b2446168f69d43e88522fe0ec6b014a174b3742a0563b29adf3c4fa29b4a3b0a", decision = "RFC-v0.8-003", first = true }
+FORMAT-001 = { digest = "a17f429210ff0b6bb31a5bb379ee7dcf14e25877aedce202b07a385350312197", decision = "RFC-0.33-003", first = true }
+FORMAT-002 = { digest = "9ebc3fcf2971adc361b629f17f9011ad4a04f7f1c0c23e4c04240a698de38b87", decision = "RFC-0.33-003", first = true }
+FORMAT-003 = { digest = "ee85a62e23af2b4da164557d1667202c97dba235807e4e07fd028bfe0829a50d", decision = "RFC-0.32-002", first = true }
+FORMAT-004 = { digest = "ab34cae9121328f1857bdcee56740088c48e06a4792d848e38ce779c747c6ba4", decision = "RFC-0.32-002, RFC-0.55-001", first = true }
+FORMAT-005 = { digest = "47ef30db00ba7622d0586287f592ebdb11be1ac05b16fc5a1fccc4485a13c390", decision = "RFC-0.32-002", first = true }
 FR-AUD-001 = { digest = "474d304ee55f213df9e159113a551657a949c3a0a171ce81763d1a1d82023839", decision = "founding", first = true }
 FR-AUD-002 = { digest = "b50e8963c8901fbcdee9fd5554cb04a295edc5f2f1e8f46130c2e14f07cfc782", decision = "founding", first = true }
 FR-AUD-003 = { digest = "77aaa386c2118b30f0d822f6fa261bc8a2847b995a4ec5457d9d8f211c251ec3", decision = "founding", first = true }
@@ -271,125 +267,125 @@ FR-SVC-003 = { digest = "eab31883baf440794bd00d9570b1ebbfdfacfde5127c5c7add02403
 FR-SVC-004 = { digest = "d799812d75343ddca73471dd717cb2159cf4abeaf9c1fb0e9b2ff972cec98930", decision = "founding", first = true }
 FR-SVC-005 = { digest = "5c3fd55a9cb475f139aea74fd0423e6266e58d20c85f85aae3ea27dbde6fe292", decision = "founding", first = true }
 FR-SVC-006 = { digest = "3d04b6535907b6015cd3e6255f6185a77d2699736d3b3f46b980a5a3bd72db57", decision = "founding", first = true }
-FRESH-001 = { digest = "6ea897d0e4cfdedac593f7b1ebaebef281efcc0cf5a4bedb5ea434dfaf8fbd50", decision = "founding", first = true }
-FRESH-002 = { digest = "2a006ee83219f47a456c2f59d26784344386aeeecb30ae01ae9ea93e48b8c488", decision = "founding", first = true }
-FRESH-004 = { digest = "2c62372fc0fda757e384b34c332a233d6faba9b038bc54ebae03a05f4c65d595", decision = "founding", first = true }
-FRESH-005 = { digest = "15595b5b2692899696c35fa5255c4e9d1a7228f0d813d0d4613fa3fa6fbe8fa1", decision = "founding", first = true }
-FRESH-006 = { digest = "d6bc28304f67b0f225027ebd677cd894c2bbe134fe79fcbf28e2870335f18a1b", decision = "founding", first = true }
-HEALTH-001 = { digest = "10b12ff6041a7f90fa307862b7f2de983aa393e221b16b3af1b00eb0fbafcb18", decision = "founding", first = true }
-HEALTH-002 = { digest = "ee6dab9ba0749c0344c8c8ba966c21da3e770e44350dac5eebfbdd74049b7703", decision = "founding", first = true }
-HEALTH-003 = { digest = "ea49420370cf9d4d0efb976f632ac191580659c7726fd6e5210cb3287c3e5aec", decision = "founding", first = true }
-HEALTH-004 = { digest = "9ff7ccace7bf6af9f02b77a4d397142c181bc1d2f9574f27a6cce739377905ea", decision = "founding", first = true }
-HEALTH-005 = { digest = "b4fe14c49bac1436f378dbb103df149d6708d233b3764446eae0a14bb61be456", decision = "founding", first = true }
-HEALTH-006 = { digest = "7ec34b0f32aa176c5d1c821ecefe53dd4219749da6325c55661cf0341d63426a", decision = "RFC-0.51-001", first = true }
-I1 = { digest = "e0508ffd667fa84d1c71e90871a399085439404d4718fc8776ec2d247c3103d7", decision = "RFC-061", first = true }
-I2 = { digest = "d672a72ea0ff8b3b71fe99510074b4d607236f6444a8b3cd2ec2586f16dbe3e7", decision = "RFC-061", first = true }
-I3 = { digest = "80ac49de270f632c671da477f06844367a63e119dcf0fdaf12f7828767930f58", decision = "RFC-061", first = true }
-I4 = { digest = "a7e9b421307421b875498f51b2e560b5097c1eb098658464281474ed512a0b60", decision = "RFC-061", first = true }
-I5 = { digest = "440367338a5d13c4b3ed30e1813abdb3040a1d76dbb3bdb795d187aab6a21b22", decision = "RFC-061", first = true }
-I6 = { digest = "64671b593b34ebe00d8179add94151dfbd76ed18074690f969584e1659dd9346", decision = "RFC-061", first = true }
-I7 = { digest = "f0fd8ed11557b059d420e6376023300fdf8cfc7ee7718ea4a76d6465d724e46b", decision = "RFC-061", first = true }
-I8 = { digest = "915cba52581043699142160e77519c962abfa7df9ef9a168efdd5ebc00126904", decision = "RFC-061", first = true }
-INTENT-001 = { digest = "2b1c2ef65259ffc257414d308a0055dcee30430c4d970fe9794d3988ee52dbd7", decision = "founding", first = true }
-INTENT-002 = { digest = "86b8f98e237bda1de2388d26d1d24a714a6541ffd8731419e14400aa4616b050", decision = "founding", first = true }
-INTENT-003 = { digest = "72bdb91e00ac7f1216269665f99f32b767968bb0c5560ce7f63e684c7e0fdf39", decision = "founding", first = true }
-INTENT-004 = { digest = "8682bef395a78b07edf6989be68be47897b075cc6ed0ab4c534571894bc7c09e", decision = "founding", first = true }
-INTENT-005 = { digest = "0a50bfe8825b362f6b01160aa993a06a5c4294b8a59a45249b187eebc821b63d", decision = "founding", first = true }
-INTERFACE-001 = { digest = "a43d862a89e1d4c921c0d6a259c92074513a9e3488b45afeda763a31b00201a5", decision = "RFC-0.49-002", first = true }
-INTERFACE-002 = { digest = "e59a5db320064b85283de3b66cd908dbbcba926dfe0c60efe509f517c42a6878", decision = "RFC-0.28-002", first = true }
-INTERFACE-003 = { digest = "65646ca210134bf2c7fcd7bd221144c17abd84b12b0f4ddc3731f9840ac07c86", decision = "RFC-0.35-001", first = true }
-INTERFACE-004 = { digest = "26fe3f207ccc35e5594c52a6a5080ed2bc60875dc7ae01206dad067118735d29", decision = "RFC-0.36-001, RFC-0.37-001", first = true }
-INTERFACE-005 = { digest = "894c8ec21085a0519aeff9115cd01f5089891641f885b6b3d08d5277095e43aa", decision = "RFC-0.34-002, RFC-0.46-001", first = true }
-INTERFACE-006 = { digest = "7fe3b78b7e87d3188baf78627fc41e94a2ae2eca92843cd3051fba879ad98d88", decision = "RFC-0.57-008", first = true }
-INTERFACE-007 = { digest = "6a7003d3c6f171eeea6dffb20101f18b0c5784ae2c9f61c542b25794cfdfacac", decision = "RFC-0.27-002", first = true }
-INTERFACE-008 = { digest = "7e2ce81bd45984a707f11880895a82c2ff351eb94ec41c824e27dd9f13e93b56", decision = "RFC-0.49-002, RFC-v0.7.1-003", first = true }
-IPC-INV-005 = { digest = "6ce6063d94892a12fd7395c74e6fd79829f618d422def0288e16a1f90b386678", decision = "founding", first = true }
-IPC-INV-006 = { digest = "0ab9f7f32d3e9111a8ea8541cca6ddfd97a3398d94dc3fbc9dab1759a9545103", decision = "RFC-0.26-004", first = true }
-IPC-INV-007 = { digest = "89384b760aacf7d5af89d6b7ad670b1bec50435b399b10ca881d672652637013", decision = "RFC-0.34-004, RFC-055", first = true }
-IPC-INV-008 = { digest = "5bfc77a712598a4393cabd89d9b5db94b444621941191b34e3762e5739b4adf1", decision = "RFC-0.57-008", first = true }
-IPC-INV-009 = { digest = "77547b1d5e795cf721447d14b0f0b3060eb3eb2dc71d5e4a574818dc4eca4adf", decision = "RFC-0.57-008", first = true }
-IPC-INV-010 = { digest = "69a6aa29eaa962e48b448a26fa4f8d31627cd4f6da21f1b445b252e5d8c80122", decision = "RFC-0.27-002", first = true }
-IPC-INV-011 = { digest = "77cb10710e7e4d1caf25fadc715934ff8c983f8595c4cacafb8496129918f226", decision = "RFC-0.41-002", first = true }
-K-M8-001 = { digest = "ebd6e6d6423ff6dcafa2f2c1e965ac7aae82294342ceaeeaa9fb2235b3bef16b", decision = "founding", first = true }
-K-M8-002 = { digest = "e37d1bc9a22d2abcfa53e6cd2ca94305dcf0d9a41ddf5c7c6f6c9c7121843fe2", decision = "founding", first = true }
-K-M8-003 = { digest = "2db1759dd88fb60113d5ef3571c96cfdba3cbb51ef75474336c2b723cd2a76f8", decision = "founding", first = true }
-K-M8-004 = { digest = "d09c65e66a3f5f9cf60c2be63420b24edec1e4a0ff36e40c6dfb60ac1539722a", decision = "founding", first = true }
-K-M8-005 = { digest = "6c2f0326a3afefe27b91e8b8699797fa2d476347bd96e331c627fd886ef9119a", decision = "founding", first = true }
-KBOOT-001 = { digest = "6c9dd423b8133b5c953ad575ccb06e70cdde984407ac5a13e23ae9ab6c13eb80", decision = "founding", first = true }
-KBOOT-002 = { digest = "ea67861b418e7c3f9aa4a215b55b5715f5164fc4f9eadfc7407f820b67d5799c", decision = "founding", first = true }
-KBOOT-003 = { digest = "dff64e1c73e4fba9d5d74401ca1dbef1058fe5a31a0303dcb8a0cb732e94653f", decision = "founding", first = true }
-KBOOT-004 = { digest = "562a3c593b331c0971c1e3c013a412b7d55b4d8d78cf63509044664afbd75ec1", decision = "founding", first = true }
-KBOOT-005 = { digest = "06d322e7d6f2460f1a052bed0584b9b0fb304237a372a6ac6354db93ad42e61c", decision = "RFC-0.25-001", first = true }
-KBOOT-006 = { digest = "575d8bfdb7ddf748c48aea2ec65b9b3ad931f9c571d6d68cba8ed6e2cc2c9ce4", decision = "RFC-0.25-001", first = true }
-KBOOT-007 = { digest = "269416e15e2f2dd29325c519f1d83e7d9e0190b94d50fd4d9a55000a11b4913e", decision = "RFC-v0.12-003", first = true }
-KEY-001 = { digest = "28f0f74e545318afa045bb6143d53b060bef9460f2aa42473242d8899c26ef91", decision = "founding", first = true }
-KEY-002 = { digest = "7c9ebfae03b06c022da6a9dfb20e28e789d99fcacd8718b325f64f1dc595e6bc", decision = "founding", first = true }
-KEY-003 = { digest = "9edc6d67b668d25801d843bfa76d7d2014044ebf58ddbc7937f2f82d9a0eddd1", decision = "founding", first = true }
-KEY-004 = { digest = "1e317cc3e31b7f51f6d261abf97597aa1567400908bed39528a6c054ba63e5d6", decision = "founding", first = true }
-KEY-005 = { digest = "a25f25208478b0a3856605295d0a670846f149cc277f70b2e5d4ca75979c83c4", decision = "founding", first = true }
-KEY-006 = { digest = "67e28e787f86a7ea602d22b42ad93b100d83fc407c4e7c2baf7d7c8edc0707cc", decision = "founding", first = true }
-KEY-007 = { digest = "57b094788855aa321b4527cf1036090015597d33d16cdf3cc387dc0f8c69d829", decision = "founding", first = true }
-KEY-008 = { digest = "6b93505e9b5daedb675517ed9754001d81683094a8dfba02239bf5c8cb8cb6ba", decision = "founding", first = true }
-KEY-009 = { digest = "a0f1822d2410d2d6efe6b06aa8234aab69c82a7d80042fbcc8bfaa1f5764c3d9", decision = "founding", first = true }
-KEY-010 = { digest = "91414c9aad9cb6eeb4b11795d0f0ac9390d504f126964b6aaa28b6d35b1a7288", decision = "founding", first = true }
-KEY-011 = { digest = "d383fb4675b51e96eeb64be1ebc9df361e99565a450bb2848f6e93c026617fb5", decision = "founding", first = true }
-KEY-012 = { digest = "079ae0062725cfba7c20f852169edfbe0426aa159c1851b8f51735816cb7f108", decision = "founding", first = true }
-KEY-013 = { digest = "e68191ad4b16951ed0841a6dcdddab78eaa18bb1ca2936147a47cc1b34a23b4a", decision = "founding", first = true }
-KEY-014 = { digest = "a341558384030b87a5d83be462e29a7befbebc45c19dc3e921638f1209bd7c3a", decision = "founding", first = true }
-KEY-015 = { digest = "aab90b47fc8d0eac9e64baa767798a757c25099446a443963a6463451110fe3f", decision = "founding", first = true }
-KEY-016 = { digest = "c70705fd1679d6d93ecf8ba6d58799f42bede51fd1c223ba7eb49d3a358b0fbe", decision = "RFC-v0.11-003, RFC-v0.16-006", first = true }
-KEY-017 = { digest = "3e3adf67e9f096ade99d3507e9ce0cf5a169b48063802a7b91a960d1e4524db3", decision = "RFC-v0.11-004", first = true }
-KEY-018 = { digest = "1e944029bf515afaab83fb4adbd10caec4d68b2f68e4a97bbcea0b2dce249687", decision = "RFC-v0.13-003, RFC-v0.13-005", first = true }
-LEASE-001 = { digest = "7f350e4aac0eb31133a05b2a8fbf9fb73f01d158b1e43de7bff2d4bcb5539c34", decision = "founding", first = true }
-LEASE-002 = { digest = "0a861ea4961fb49449dde7fd20a42c8d8b6d469246f71650578327424b101b52", decision = "founding", first = true }
-LEASE-003 = { digest = "845b0c1195ce03a93b48e400ab4675a0ef5bde883ef13532c64a1b1bfd497cf1", decision = "founding", first = true }
-LEASE-004 = { digest = "32b0df45910a51ffeded1eb544fc064854a24d6be9e54ee9e02eb969c00deebe", decision = "founding", first = true }
-LEASE-005 = { digest = "00664e02a527068fc8bec7c880d2e6372d788bf444367c65c2fbc9ac0da859f7", decision = "founding", first = true }
-LEASE-006 = { digest = "b415adb044e69f831bfb32d5ebea4cf775f7abe8a3e9299faad9df6e024cfc33", decision = "founding", first = true }
-LEASE-007 = { digest = "e0a42fef4a7bc1ff7d7b27704945761bbb2560005fb83032f55b4150d8447ee9", decision = "founding", first = true }
-LEASE-008 = { digest = "7d34ae3c3635b28005740a538eb20ce540fc4a204c3505e7904a9bcc95e8af09", decision = "founding", first = true }
-LEASE-009 = { digest = "04fe12d01675e927b62ee1b34ae941c0db09abf2f68a2b877ea47395689eb293", decision = "founding", first = true }
-LEASE-010 = { digest = "6595b635447f4e3b16b0e54939ab4a03d8bf7710eded80520024990efa052afc", decision = "founding", first = true }
-LEASE-011 = { digest = "90313e860d77110601fb44f27eb5d4094f01c006a202483dbd8c6fba312a0525", decision = "RFC-0.38-002, RFC-0.42-001", first = true }
-LEASE-012 = { digest = "1d88bb4cc3785b6c2b9bac34d71ea3a57e03442ad6d4a8a49c86fbd3f7c1bbba", decision = "RFC-0.46-003", first = true }
-LEASE-013 = { digest = "d2585fb675524252e850891260a28fbef5c6d845c5a9a77778aa27ce1b198906", decision = "RFC-0.46-001", first = true }
-LEASE-014 = { digest = "5e0cb8199f119b5b9fed57f78b890cbc403d9c1b28cba34162e948bbe159a9c5", decision = "RFC-0.48-001", first = true }
-LEASE-VERUS-001 = { digest = "05aa04c9be49b23e2d8f0d34029d9aa0f20e11e9d94c5c530e9669180b1bb169", decision = "RFC-v0.17-003", first = true }
-LEASE-VERUS-002 = { digest = "05aa04c9be49b23e2d8f0d34029d9aa0f20e11e9d94c5c530e9669180b1bb169", decision = "RFC-v0.17-003", first = true }
-LEASE-VERUS-003 = { digest = "05aa04c9be49b23e2d8f0d34029d9aa0f20e11e9d94c5c530e9669180b1bb169", decision = "RFC-v0.17-003", first = true }
-LEASE-VERUS-004 = { digest = "05aa04c9be49b23e2d8f0d34029d9aa0f20e11e9d94c5c530e9669180b1bb169", decision = "RFC-v0.17-003", first = true }
-LEASE-VERUS-005 = { digest = "c312133eff23e98189ac00fbf6304390b42bfb112d0acb7d71986720f8691e0f", decision = "founding", first = true }
-MEASURE-001 = { digest = "ec7ce6a4b7292def2f929ecfdb886d130e7595e88773f66248fb4ba03c8818bc", decision = "founding", first = true }
-MEASURE-002 = { digest = "2f8815e25ebfd93750184440dad6011bb0c246c151d23563291db0d39fe15ec9", decision = "founding", first = true }
-MEASURE-003 = { digest = "4d3b441f22638366733e3edc3d704e66a2c089cd949379b13e4f1643360bdfe5", decision = "founding", first = true }
-MEASURE-004 = { digest = "6ac6b2be4d6ba0ab52223fa5a6fb20f557395d4e80a1a57fc81355531eb77c4d", decision = "founding", first = true }
-MEASURE-005 = { digest = "68cc51852171397d8c72bef6b7a616c67da0e8655813740ebede3e5877d8457d", decision = "founding", first = true }
-MEASURE-007 = { digest = "04ec561c36fce45fa71334941fa9b7eb5be48a7608af3bafef9f9575269083f0", decision = "founding", first = true }
-MEASURE-008 = { digest = "298a7f61125d09a78f38a8d4386446f33b457378894da1a46bb183b23bdb7066", decision = "RFC-0.39-001", first = true }
-MEASURE-009 = { digest = "bbccfd90c4089cc1d54dcc7233fd476abc422ccf2cd16fed6361dceaf7f97e7e", decision = "RFC-0.39-002", first = true }
-MM-PHY-001 = { digest = "5186d3c781bed562b9646af58dbeba381f6de9bca2261988e0618b3d255642dc", decision = "founding", first = true }
-MM-PHY-002 = { digest = "b1850ddf9d5354b1530b9fecb7205170ccea5a2ca2b04c6b8cbf3428facbf105", decision = "founding", first = true }
-MM-PHY-003 = { digest = "6e7580555bb5b13c7c740b6f76dc52df8e64958d6bcff4654b0c631b3740e7aa", decision = "founding", first = true }
-MM-PHY-004 = { digest = "e40c7a4a863d574b3af159177369adac324a4765904789ce6c167f085e68f08c", decision = "founding", first = true }
-MM-PHY-005 = { digest = "bced6e8bc14dacb6ae5d8a0ecdf721dfef941617e7040d995b59918250a262fa", decision = "founding", first = true }
-MM-PHY-006 = { digest = "88e0514007f6a571f82282448c6195001cb97cf18fe72dbe76ea00142540cc41", decision = "RFC-0.39-003", first = true }
-MM-PHY-007 = { digest = "7ee2d62578ae39a3e8da81f2b160c644ad888076ea3c951500e0ea947ea1044f", decision = "RFC-0.39-003", first = true }
-MM-PHY-008 = { digest = "03db606a41f8b3e90d9289fbfd7e88c2c8e38bb5ff5d7a3715aa67066e5cd003", decision = "RFC-0.39-004", first = true }
-MM-PHY-009 = { digest = "20514ac0cbcc89265554377f452e3555122274fecae6df8cda48300e35889b0f", decision = "RFC-0.51-001", first = true }
-MM-PHY-010 = { digest = "304a187b5dfe33da015f218d52b5c2a5278a36334aeaaec597d49e49f6eb8769", decision = "RFC-0.41-004", first = true }
-MM-VM-001 = { digest = "a1b3ec60cb550b3cc8076bada849337022e65d70f65f01774693ee749dd51b8d", decision = "founding", first = true }
-MM-VM-002 = { digest = "1b2c539b016bf2c11e6bcd68ac5d50740bdd0403d42acddf7ce5b876ddc9ef07", decision = "founding", first = true }
-MM-VM-003 = { digest = "87dbf7d511be1605813685772bcf72c1c47b229333a7e797a636e9332c88613c", decision = "founding", first = true }
-MM-VM-004 = { digest = "99bdd4eecd3b4e7dc4012daea8430ce08165cdb765f13ddd2aebe8da322ecb91", decision = "founding", first = true }
-MM-VM-005 = { digest = "8ccb46bb9ed63c5162d7df1cfa78045bacde7f2ae6b0bb2f4f4a83155bcc76d0", decision = "founding", first = true }
-MM-VM-006 = { digest = "1bf4732c7c02ebb782bcf1b5a805890543ded75e0bd253da62f71730e8667d20", decision = "founding", first = true }
-MM-VM-007 = { digest = "1beb47e6ec319f6155daf12955c552d0fd3751e791efc914613054bc6a1e3959", decision = "founding", first = true }
-MM-VM-008 = { digest = "c882d331a41896e5e961c34b3ffa048f2b08d198b3e42dca7aa36db7d3c4b261", decision = "RFC-0.51-002", first = true }
-MM-VM-009 = { digest = "dee36b9ac1073625cc38c6530583fa636c86c6311bee5518b73af1151e04b7d1", decision = "RFC-0.49-002", first = true }
-MM-VM-010 = { digest = "93afcf0e38c4f069d1b72e5d76d0a6cb698c971977a87df95cc6fec37888f65f", decision = "RFC-039", first = true }
-MM-VM-011 = { digest = "b905e9b0396fc2f6ad77053966e2fdcdcaf9f2fd012920ad4c9ad410e00b8b95", decision = "RFC-v0.7.4-002", first = true }
-MM-VM-012 = { digest = "a8342f2d0ae57daecd7640fe2077d3dfbcb7a996df28ec755960baf486301695", decision = "RFC-009, RFC-018, RFC-035", first = true }
-MM-VM-013 = { digest = "230a8521e3067bc45fe471e3a88a19dde50e4a6fd704fc0729e46b281e817440", decision = "RFC-005, RFC-035", first = true }
+FRESH-001 = { digest = "d4d0225283f9679c2db96ded2b7d769bb800ebaa9a2606a11da08cc2c4fce38d", decision = "founding", first = true }
+FRESH-002 = { digest = "313fa4a73292c663c449a8d37d7fde9034833100170443ff53eb9ee1b709d971", decision = "founding", first = true }
+FRESH-004 = { digest = "a5374577ca64fe9821a1fb3cfd4169af5b37d328d11dc23bcb16cb27da620f1f", decision = "founding", first = true }
+FRESH-005 = { digest = "c6d9d1667db3d4d9784bc871264ff76e9f08f7626d08df976085d667fdba2262", decision = "founding", first = true }
+FRESH-006 = { digest = "8856394ec0fce9222b3798dffaea465a888d1aeeac4581552302bf2607ad1ecc", decision = "founding", first = true }
+HEALTH-001 = { digest = "4b7003cb8e79e74fa0a9b3e3062f7b40a845d60e68338b61b80308c1bd365550", decision = "founding", first = true }
+HEALTH-002 = { digest = "1f66e14f2b6e2587978ce54d46eefcae55112f7795e1b79f18b0b3eb62653aaf", decision = "founding", first = true }
+HEALTH-003 = { digest = "3e88e0e205a792963d3846d457f43fccb90e126a3eb09fbc5dbcf51a9ff29c91", decision = "founding", first = true }
+HEALTH-004 = { digest = "64637ea34bfac1b0e76fa88b02c06a4f639878c3c086bf14952b257bed280f4d", decision = "founding", first = true }
+HEALTH-005 = { digest = "1bd57b2176aa365027e85e5780496fb17f50e3cc560bedda96d21c5158ec98d3", decision = "founding", first = true }
+HEALTH-006 = { digest = "eae1274730a90dda060fc2944c4403f87fa8c4e257db66d899f9bc730f4a0296", decision = "RFC-0.51-001", first = true }
+I1 = { digest = "0d82724836b637366f6e592f984faf010d7ebbdd140d912a6d131b7cee4c821d", decision = "RFC-061", first = true }
+I2 = { digest = "0bc6f1d9593597856a05be2bb5ab437808c48c0159d3df627f79eb420c9efd4d", decision = "RFC-061", first = true }
+I3 = { digest = "a73ab42f86e7b3a9a856339eb200f901e1deb85943cb0549fed387e38f066c35", decision = "RFC-061", first = true }
+I4 = { digest = "cc4f55cd1f811ad07a5b32a7575e08cde8e13ea049cbb1bcd045afb843357b4b", decision = "RFC-061", first = true }
+I5 = { digest = "3f32b23b410c84acbb8d4e8617cf2d4dddf36ae48ae51bc72c58f2c3397584b0", decision = "RFC-061", first = true }
+I6 = { digest = "a0926707e6f6ab17d23ffa50e7b83e9b8b0115ba14cb5f7424529a2fb0811b7a", decision = "RFC-061", first = true }
+I7 = { digest = "7f727c650c263bbd6f21dfac923ba3b53aed37fc56f8b0499f36faffbfcb15c5", decision = "RFC-061", first = true }
+I8 = { digest = "7bc3737725903017a3776216a977f6088bf76c1e59e4a49e84b2daeca21f859f", decision = "RFC-061", first = true }
+INTENT-001 = { digest = "830d8931c36fa64baa235832c700901fee0a6f57e4e60632c5f86c9915b389bb", decision = "founding", first = true }
+INTENT-002 = { digest = "1a3cc0440657a55dc624a24cac5ba056a979a094878d27ca27805fd63aca972f", decision = "founding", first = true }
+INTENT-003 = { digest = "ba23c1fc104a8d4736b61164947644079adfa51dd08a5fff782304184cc4561c", decision = "founding", first = true }
+INTENT-004 = { digest = "2686bf89a8f1b180ee48a35ce2a7983495544f7d9d6658bad162b6ae02650ba6", decision = "founding", first = true }
+INTENT-005 = { digest = "d6698fa1eb35c729d2f00bca6248b8564a196d4b43a4f89fa453aae62434fc7c", decision = "founding", first = true }
+INTERFACE-001 = { digest = "404ae952fd83fbd83c30bb50c90876061eec6c835a7bac3a35d1ad2a0033a77d", decision = "RFC-0.49-002", first = true }
+INTERFACE-002 = { digest = "7178676628760ed026b3d8f426fd1f960b25a219ab47e465bcca55995fc56e53", decision = "RFC-0.28-002", first = true }
+INTERFACE-003 = { digest = "4381fba18f8f49f6005f8b35a4d8b687f7bcfb335aba9c172596319dbbe519db", decision = "RFC-0.35-001", first = true }
+INTERFACE-004 = { digest = "773beda4951ccabeef3117e3dc6bdcf3bef0996a780b46feaff8031c635853b8", decision = "RFC-0.36-001, RFC-0.37-001", first = true }
+INTERFACE-005 = { digest = "3b3a04b8d8c188e72e8cb5a98b8018c8e4f3a46e144eed10449e61151077627a", decision = "RFC-0.34-002, RFC-0.46-001", first = true }
+INTERFACE-006 = { digest = "8f0061d566fc8ebf3d22d8ab8be5199ad0e9b0cc7c1150e3eb95b325c71a8b5e", decision = "RFC-0.57-008", first = true }
+INTERFACE-007 = { digest = "03b43cf8918330fb25ed92a98b483ce6cdf6c1d14dc4c4e3a78173df01bc1b4b", decision = "RFC-0.27-002", first = true }
+INTERFACE-008 = { digest = "197e19294417ec7ced4148482ac98f45cfbc1d2a766a7e38e64e5cab0dc1059e", decision = "RFC-0.49-002, RFC-v0.7.1-003", first = true }
+IPC-INV-005 = { digest = "806fab87b02882452da19656b7356eb3de5216f600ecf27013c3d83d00cc3860", decision = "founding", first = true }
+IPC-INV-006 = { digest = "1a2e536a5943c5d1a6524c26f0b5295cf9a901ad80aa436163ef0d4b0997b6a5", decision = "RFC-0.26-004", first = true }
+IPC-INV-007 = { digest = "aaf778b7af415484a4aec74b05fa47dc3287a5fe31a8350dd200653eab5c8b10", decision = "RFC-0.34-004, RFC-055", first = true }
+IPC-INV-008 = { digest = "7698d2f1b435bdd1e2d402941f996320aac28bb0043e8418c8a969f83aea59de", decision = "RFC-0.57-008", first = true }
+IPC-INV-009 = { digest = "c5803db712dc6c67f32ecc6fdccc37ba3dcdb122b1e3de0a6d9b8f337a0361a5", decision = "RFC-0.57-008", first = true }
+IPC-INV-010 = { digest = "1f8c922b6e1d88c663f40a9eabd972a419ed80345114b3e9b58c0797b6aa7186", decision = "RFC-0.27-002", first = true }
+IPC-INV-011 = { digest = "3f203f58283c1a8b6b6f499b4233b4bd197b248186a37ea4dd04426f912c5136", decision = "RFC-0.41-002", first = true }
+K-M8-001 = { digest = "7908fd70dc6a2b459a88e9283917ca06f4bd04475adfec79b085519c22ced1c0", decision = "founding", first = true }
+K-M8-002 = { digest = "2467cf18ec2032ddb1e378a2a4d959c742eab2d4c509330c7abf498a524ae540", decision = "founding", first = true }
+K-M8-003 = { digest = "de753286ecc3f430643e0565eb391a566b497fadc06cba6000b2ddaf5383cb69", decision = "founding", first = true }
+K-M8-004 = { digest = "37c28454f0cd7635121249256ed1b1a995e55b829f840593f21bcc4315ac9343", decision = "founding", first = true }
+K-M8-005 = { digest = "a91b8d9c8ef376c818e07df6b83dfa88310443edde450694977610d8f714e6ec", decision = "founding", first = true }
+KBOOT-001 = { digest = "8f2b3d64eedaa92b6d2b75dc866538ac4de8e8f410b29797fd16c80658ab5168", decision = "founding", first = true }
+KBOOT-002 = { digest = "953fb5415670497cd3f145eb5648917564623bf15e8f2614f546567dc8521220", decision = "founding", first = true }
+KBOOT-003 = { digest = "51976afe8db323224ef3033028f96411945ad46584eddc44e64a2d6c13d72fea", decision = "founding", first = true }
+KBOOT-004 = { digest = "5b99195e8f1df77a654e824fab90612086fd9f012e578158839098830d493589", decision = "founding", first = true }
+KBOOT-005 = { digest = "cc0fdce4c7093420c05d2a32eb2aaea75c62431d2706e9e0a9438515b825e2bd", decision = "RFC-0.25-001", first = true }
+KBOOT-006 = { digest = "f7a75cbffa33fd8d06a13b7d823561bee2f65a1c66599e5b25541c64cd78acc2", decision = "RFC-0.25-001", first = true }
+KBOOT-007 = { digest = "4597c6347e99e0b4ba31742dabb13f5ad89582f042d25a2a552cc98fa68e414b", decision = "RFC-v0.12-003", first = true }
+KEY-001 = { digest = "29878df49d789a3789fd356dd4e021e8e60cca08936e9f0e51f08534612c86ae", decision = "RFC-v0.3-002, RFC-v0.11-004", first = true }
+KEY-002 = { digest = "e35f21c249f219a9fc641abc9c2179b92cc43455e764d8b87b2201c7272ff52e", decision = "RFC-v0.3-002, RFC-v0.11-004", first = true }
+KEY-003 = { digest = "e3024728f1f1ceee65dcf1e69127c16220bee8852db645e19b106e6fe62ae2db", decision = "RFC-v0.3-002, RFC-v0.11-004", first = true }
+KEY-004 = { digest = "ba8d3c04c3c816c8d6f9e52eedfd0b3e224f66cac3ae17a1717ecda2d9c0eb85", decision = "RFC-v0.3-002, RFC-v0.11-004", first = true }
+KEY-005 = { digest = "cf217dbe5f7e92911f43939316ac7298b3cc5f1ebb4037a816970be7e6633c2e", decision = "RFC-v0.3-002, RFC-v0.11-004", first = true }
+KEY-006 = { digest = "6198357c7b4937d6f008eb18db9a3ee4d29aa1f826aaf7c54e87a0cafd5cb1de", decision = "RFC-v0.3-002, RFC-v0.11-004", first = true }
+KEY-007 = { digest = "72b5cfcd4794db55bf2da03e7f26e3d92e19ad30d5b418d701ca050253609182", decision = "RFC-v0.3-002, RFC-v0.11-004", first = true }
+KEY-008 = { digest = "eda35071f1f84143a5ac9080dc8427f2c0b0b23e1e662012b44af5a6b17bd630", decision = "RFC-v0.3-002, RFC-v0.11-004", first = true }
+KEY-009 = { digest = "b32dbdc31a5a37f10f90a7130ae65ad81e2783eb7a309456c69a18ab6040f4e0", decision = "RFC-v0.3-002, RFC-v0.11-004", first = true }
+KEY-010 = { digest = "e7d190f6bae88037a2b60ed2c0c514f174fc14b8eb12b2c608dbb3b3fa7aa0a3", decision = "RFC-v0.3-002, RFC-v0.11-004", first = true }
+KEY-011 = { digest = "97792e6001d9816a416579a8ccfe6d62afbcff0c4e0b406d7074abcb096fced1", decision = "RFC-v0.17-001", first = true }
+KEY-012 = { digest = "e259ef284f8e51102efcb8396bad9a8bf094c9f3d110ced054315cb105412f7c", decision = "RFC-v0.17-001", first = true }
+KEY-013 = { digest = "5444506ae39812eaf1b2ba053a8cbf4cba87d57a81d4910c764f1a57f87b38b1", decision = "RFC-v0.17-001", first = true }
+KEY-014 = { digest = "6af9191afe9c9ace82800aca5bdf4d1b0fcb15a17d27988d5f1e4e6ff1aa1d56", decision = "RFC-v0.17-001", first = true }
+KEY-015 = { digest = "ea52ce7402e5a34922f70b28a8261337fabe86ed8ec6ecb908282440bf701e98", decision = "RFC-v0.3-002, RFC-v0.11-004", first = true }
+KEY-016 = { digest = "4b0cc9b4d09e0ae2bf1bf60b1415a5e3d417ae103224beb50b41887fc1dcb52c", decision = "RFC-v0.11-003, RFC-v0.16-006", first = true }
+KEY-017 = { digest = "c220ce94ef6001edd914ff9543971f1fb3f9d00ef13a54bfedbc1c4c6d4f4ecd", decision = "RFC-v0.11-004", first = true }
+KEY-018 = { digest = "90d3134ad2eb66b724ca0113f8f4d03442dc0c5504c2b68180790f6eedee6900", decision = "RFC-v0.13-003, RFC-v0.13-005", first = true }
+LEASE-001 = { digest = "b8878482a9d4b1128db2e964c0af0bd23f232e7c5744a7d9b33c71e517c542a5", decision = "RFC-033", first = true }
+LEASE-002 = { digest = "8c09602b9b7556708a717088962d096f175f6f50a1a992005a89a7aac231a854", decision = "RFC-033", first = true }
+LEASE-003 = { digest = "bb5c745cee26255320f2d0de68e81e4692855a7d8e32726693b41c1b0d713c07", decision = "RFC-033", first = true }
+LEASE-004 = { digest = "724e82519f33ffa1380b0c1b42d991851a72e7433372542c86e23bde954695ed", decision = "RFC-033", first = true }
+LEASE-005 = { digest = "b1336751b7df242090c3a146f5f5c3dfddef340e8f7743860a68cf6106d95567", decision = "RFC-033", first = true }
+LEASE-006 = { digest = "182df3e24216c7272968569776af3e1f108481d92c06d7a49ac9594f49440615", decision = "RFC-033", first = true }
+LEASE-007 = { digest = "ff329bc704534a744eaa06106abf797476656792e8a4aee93203c7fc1223bfa1", decision = "founding", first = true }
+LEASE-008 = { digest = "26b677f6d20b17aaaea64d714b6c2a5522495773949b7f9d5a08e159727a63a9", decision = "founding", first = true }
+LEASE-009 = { digest = "e2f35c370ea56c965f5d48c57f33817b16d3ea6df5877e78c0d3bd66058758d8", decision = "founding", first = true }
+LEASE-010 = { digest = "74019f8df588069bf6aa99bcc14f2e9c437971b333b92d1b4bb7797121c180b2", decision = "founding", first = true }
+LEASE-011 = { digest = "4d5f1cb4a7930d944a670a89383a5fa79fb35c52b7a047320deb678de8675864", decision = "RFC-0.38-002, RFC-0.42-001", first = true }
+LEASE-012 = { digest = "5da14fed95601107911e33006d000f8259683ca426eaa7315b6adf045464616f", decision = "RFC-0.46-003", first = true }
+LEASE-013 = { digest = "18833ee8e6146b4d369613f5c47178bad138249f8537aa1fd285a3721a6a6d0c", decision = "RFC-0.46-001", first = true }
+LEASE-014 = { digest = "0dd49f0d24f4da06cb38e023c40ebe996cfc720421f952b2602352addbfb3504", decision = "RFC-0.48-001", first = true }
+LEASE-VERUS-001 = { digest = "1dad29e6ec6fe0e83dd9176ec207dd9b9867049f2740f27b95a5570f01958880", decision = "RFC-v0.17-003", first = true }
+LEASE-VERUS-002 = { digest = "1dad29e6ec6fe0e83dd9176ec207dd9b9867049f2740f27b95a5570f01958880", decision = "RFC-v0.17-003", first = true }
+LEASE-VERUS-003 = { digest = "1dad29e6ec6fe0e83dd9176ec207dd9b9867049f2740f27b95a5570f01958880", decision = "RFC-v0.17-003", first = true }
+LEASE-VERUS-004 = { digest = "1dad29e6ec6fe0e83dd9176ec207dd9b9867049f2740f27b95a5570f01958880", decision = "RFC-v0.17-003", first = true }
+LEASE-VERUS-005 = { digest = "07590c75ea6f924d7c1ad256ff0fdcd3fbca640485234aaaf7b838e92d19086c", decision = "founding", first = true }
+MEASURE-001 = { digest = "79c6ec2bacbe790da43e7e1e3a92c3b1a18fa4daad561411afbd5aacf8894126", decision = "founding", first = true }
+MEASURE-002 = { digest = "3af860ba1cd3f7b85e843b1f7cdeeb9760bb79aae691ad9ea5fe844987dda414", decision = "founding", first = true }
+MEASURE-003 = { digest = "f241e1d80aabb3683217a5b99722fbffd4e7e5e403c8088701aeeb83ef8e30c7", decision = "founding", first = true }
+MEASURE-004 = { digest = "e3e507610e1c37f469af66302102874f263146a31cc5f6b61b38b002b91e8c73", decision = "founding", first = true }
+MEASURE-005 = { digest = "8c104d528dd71e86f32f49e57132bbe273153a3a19aea4f78a0a4953ff49afe6", decision = "founding", first = true }
+MEASURE-007 = { digest = "424e24059ae78c410a8d86f12d7694086cca61c06689ce72cdcbeac8c5d4d7b5", decision = "founding", first = true }
+MEASURE-008 = { digest = "8a2aae099bbd7163acebfc1789cb0a2d3aa688d61cfbb0d045e2a3483d25e748", decision = "RFC-0.39-001", first = true }
+MEASURE-009 = { digest = "6e6a67f1f6797573428c9dbc411d7da78c5ff65c5e9b86f94822d4e240950438", decision = "RFC-0.39-002", first = true }
+MM-PHY-001 = { digest = "ce0457d88d763a11d0ac41c04dab1c226a4e3dc1d2d3924ccd8ff5f8ca4ffa24", decision = "founding", first = true }
+MM-PHY-002 = { digest = "313ab176a0bb5c507b79a10177cdb26858265602a541b787ad7820ccb0e8f7bd", decision = "founding", first = true }
+MM-PHY-003 = { digest = "1ee6054fa2ff11ca2240ae8fbf333e5695e06c42123f269c73cb291a12df8017", decision = "founding", first = true }
+MM-PHY-004 = { digest = "679877ee4536933a099cbd262b1512d1105b0324f0b51f0b411a7ea6f3649bcf", decision = "founding", first = true }
+MM-PHY-005 = { digest = "07f17eeb6fd5507d565a01a2014c60f18cb41f21c8e1bc5236e0b70b04841b98", decision = "founding", first = true }
+MM-PHY-006 = { digest = "7a1d69833d9b1a8a73c18451ed70dfc2f1fc70a6f507111927f6e90930da51f3", decision = "RFC-0.39-003", first = true }
+MM-PHY-007 = { digest = "3325eb94db654451769de3ddbaa93d26b051fdab7d540a776b9739c2070c2b54", decision = "RFC-0.39-003", first = true }
+MM-PHY-008 = { digest = "9fc292bf4ed4ab32ab63b776a59f1d2a652166648d3167165e02a6ff77332aec", decision = "RFC-0.39-004", first = true }
+MM-PHY-009 = { digest = "70c725a5aaf87f2738b949957f923d0289414e041603e7652b420ef950a0d3da", decision = "RFC-0.51-001", first = true }
+MM-PHY-010 = { digest = "1613e2b63aea414aaf1329d877b21220eb8990e65bf22a6e52550a272c69cf3d", decision = "RFC-0.41-004", first = true }
+MM-VM-001 = { digest = "f265f4fbdf0180f967a5c30afe3930fc158b948a663252351a9a5c6a8a3ecc4c", decision = "founding", first = true }
+MM-VM-002 = { digest = "054faee2ccf304ac31c1878c06c0311112fde59122175924e0deff2f18f4dffc", decision = "founding", first = true }
+MM-VM-003 = { digest = "d383d27ded5df8b01963ed90765c350ffc0ee76c46971262f3c6280edef1a789", decision = "founding", first = true }
+MM-VM-004 = { digest = "ea8dfa8ac4b310284387909c9b4e6ee44a7b68fcc363b8e6536784e6abdffc5e", decision = "founding", first = true }
+MM-VM-005 = { digest = "1eb622ace874f35821080694c02c222f7ff078e9ae5931a5298c31918da6fc34", decision = "founding", first = true }
+MM-VM-006 = { digest = "c389a7c00e0f5c689d7ae93a9d4af7fb28d49bed65b72e3cdae26a267700ada2", decision = "founding", first = true }
+MM-VM-007 = { digest = "d201307385a67e994e39cc54f4a72924eadab528af991febc5172f63994bb1c5", decision = "founding", first = true }
+MM-VM-008 = { digest = "ab44f3ea86e947d62f28346e3dec859c298d54a902e6703c7962eb817a65bf0f", decision = "RFC-0.51-002", first = true }
+MM-VM-009 = { digest = "05e33f9db18d52fe410ffa99e827a26ecf72c1cb95c9d89abcb1b24cb497eb6a", decision = "RFC-0.49-002", first = true }
+MM-VM-010 = { digest = "88f4575c51eff5c8ddf9ad34b24f3f316d1e7375a4a7a12d68485ffaf994678b", decision = "RFC-039", first = true }
+MM-VM-011 = { digest = "6ffe497ab4a900b9f23062dc941da5a787b05f21a8e283e79706b03a1c7e6c78", decision = "RFC-v0.7.4-002", first = true }
+MM-VM-012 = { digest = "670235af1f4089b91e96c23f0e52c0a5c48d2bf52243b5cfd4cd000a0e9fe856", decision = "RFC-009, RFC-018, RFC-035", first = true }
+MM-VM-013 = { digest = "8d0b0b7dacda68470631cf298587458c5a26f459d237a4fdd2ac7a0e6b4c2206", decision = "RFC-005, RFC-035", first = true }
 N1 = { digest = "b1911cb5531f5ae66aac895fe63cad6bd7d7b6a7b16b343d08f88c17ad2f1672", decision = "RFC-v0.15-005", first = true }
 N10 = { digest = "ab1c42382371b0594e31b97c1b026eacfc9757080acafc5e34a60c01d3cfe672", decision = "RFC-v0.15-005", first = true }
 N11 = { digest = "d2895657271382b139d80c239c4479ca7273dffdd63cb67c567dec0617481fd9", decision = "RFC-v0.15-005", first = true }
@@ -403,9 +399,9 @@ N18 = { digest = "f66d2fe75b70eb5a7eddb333b6684af323d0f611491d0af4a82f62a2b77d96
 N19 = { digest = "921e2851a89f94950d2d499da992a580a4f319369db7c6c300015361d661f945", decision = "RFC-061", first = true }
 N2 = { digest = "44c53525700fb5dab698370a116834bf4b98f600733db0b951f4b3a647519cee", decision = "RFC-v0.15-005", first = true }
 N20 = { digest = "ed447f4abe2c628dfe25cffecf072bb69fc3ad7d2a2e913c766d4ebe2b2f475d", decision = "RFC-v0.15-005", first = true }
-N21 = { digest = "2c06c144867e261c181fce33ed0bd608199c461ce79ff4b5a1617b7b058ac84f", decision = "RFC-v0.16-005", first = true }
-N22 = { digest = "44784803b955828752bc239bfcff4ada9497738b172298f6624cad274e246961", decision = "RFC-v0.16-005", first = true }
-N23 = { digest = "6ebef98127c4adb7a3d5cce739542d37b95392186666279a2197a2c9dd79eb12", decision = "RFC-v0.16-005", first = true }
+N21 = { digest = "6ee3248cca346ced1623aa74b8eb98fee0d545be4bb337e9cf9c6d4f2aed9da9", decision = "RFC-v0.16-005", first = true }
+N22 = { digest = "6f9765291155153d5346909c0ae5ad50bd932b1c6ae8694156576be398f3fb9c", decision = "RFC-v0.16-005", first = true }
+N23 = { digest = "602354eda29d27ffd04a59a70e4873feb887b3c6a5f74d7fc9a7d4c39769cc7b", decision = "RFC-v0.16-005", first = true }
 N24 = { digest = "ae931c901e980dbb316e179e5304d22a7c0fe59921b1606b5ba66f5273559914", decision = "RFC-v0.15-005", first = true }
 N25 = { digest = "bcfd252785a49629c4525d7873f5cde97923de04a0e8a820e2141d6531c23a6f", decision = "RFC-v0.15-005", first = true }
 N3 = { digest = "061ee9e9a69d13e773be6519176e7180240f33b1fd8ab5c58454b8f73aa07e54", decision = "RFC-0.33-002", first = true }
@@ -442,196 +438,220 @@ NFR-SEC-004 = { digest = "b5b0faf0ee8ad02f194573802872e2343446860f896badfcf770ee
 NFR-VER-001 = { digest = "c3fe0119a98070ee139287eeb33a4213cb53fc4a449cb7f0f0b4e44c82928b3c", decision = "founding", first = true }
 NFR-VER-002 = { digest = "86a83ce0dcb267fdc3e29b53a4c667a30734041020aa3b29864a1bc121cbaee4", decision = "founding", first = true }
 NFR-VER-003 = { digest = "26ffe03f94325eddf3d33ad3d3393e5724297441260123dc8b42c0db3c8b9bb6", decision = "founding", first = true }
-P1 = { digest = "7f8ded1041482492871a190ba2f2b99ca92fbb83248dabb13f9ffcb1b83e95a6", decision = "RFC-061", first = true }
-P2 = { digest = "c9446aa639cf6ae86ee0f39212e5ea8271e83abcae1ceacc5b3ccbfcd5370099", decision = "RFC-061", first = true }
-P3 = { digest = "076b6d3f96135722691df3f79e7cf3acf5890af41fa4bb5f2a5765f7e95cc89c", decision = "RFC-061", first = true }
-P4 = { digest = "149dd674b4c9d4fd07e2e616d21761e7ad0699c037986663049c529bef01e0f2", decision = "RFC-061", first = true }
-POL-M6-002 = { digest = "5ca76c3a5bd9cb8a48ec25c4791537e0559716495316c50ce186084d4ce4a36b", decision = "founding", first = true }
-POL-M6-003 = { digest = "f8244203cf15db20866c2f16a632fca7012f250ffb320fdc30ad05abe42aa63d", decision = "founding", first = true }
-POL-M6-004 = { digest = "4460bd472a72c00947495752a985e78b68321823bde2f196057428dbf5b7f6cf", decision = "founding", first = true }
-POL-M6-005 = { digest = "7c38b892f72ace795353846adbd3d4445f3e37ed39b0e5cc29d5f6ef30c887a2", decision = "founding", first = true }
-POL-M6-006 = { digest = "1c1e5931f3f32493ae38532d5dba929cf3b7cf19106e19b53fb014fef3960451", decision = "founding", first = true }
-POL-M7-001 = { digest = "c4b724ca261bcd9391aa2df80cb40f63d69c02213496ac69d13280b3247b5197", decision = "founding", first = true }
-POL-M7-002 = { digest = "be8b9cbd329115e2ced0e25fbde2817a07c52e0e55bc8b75eba8af5e2e1ec18d", decision = "founding", first = true }
-POL-M7-003 = { digest = "93e66fbcf2069b77aadb1b69f91bf2e5aada9dfb9d47e1edbca9d1fd7dd7ad76", decision = "founding", first = true }
-POL-M8-002 = { digest = "cf1ee45683fd04a3271cc1cf99c814651dc9accba86a1c9ec99bbb9f4ab04900", decision = "founding", first = true }
-POL-M8-003 = { digest = "d7d11758e17f5de3c211d85881352f3e954c551a778af03e38af8210b5715465", decision = "founding", first = true }
-POL-M8-006 = { digest = "037f67ce53e08c1782615e4afa24308466871f274fdd0df244f29f212ec31f0d", decision = "founding", first = true }
-POLICY-M5-001 = { digest = "32a7c383fd65d1b6e300e7dd476a931c1902620f3ec1f897d4ecffed4aff87e2", decision = "founding", first = true }
-POLICY-M5-003 = { digest = "9c230b75130c494c1557c9f4cd95610dad11df4a54b2c80f56aa8e49c55a7dab", decision = "founding", first = true }
-POLICY-M5-004 = { digest = "0fe000825590a47396567b72c2917195dc71a4ed2b9d04a58251c702b547bbf6", decision = "founding", first = true }
-POLICY-M5-005 = { digest = "6cf035b75153f25c147dba79e336cbad54ba0d9b50991bda38a6a4c6f06936c3", decision = "founding", first = true }
-POLICY-M7-001 = { digest = "901b2ed000b3754cebd108deb9ebdcd2c617d17724a2c8e12240a9636cc4fd88", decision = "RFC-040", first = true }
-POLICY-M7-003 = { digest = "b37c806845101d7b758585ff60340c709ce2a15ff743a2914781fbed27e57804", decision = "founding", first = true }
-POLICY-M7-004 = { digest = "e514b7cdbd8361cbe407c6c2d0f260210a188cb1173b436a55e837c2ac89d3ad", decision = "founding", first = true }
-POLICY-M7-005 = { digest = "b49a3fee4816ded10f28b3acca9f846fc7a18ad75c192cd711f8add8b8e22946", decision = "founding", first = true }
-PROV-001 = { digest = "34dd44ca04a3046bc4f53f7d6280dec47ad5edf6cbcfbf0243813431b20c4101", decision = "founding", first = true }
-PROV-002 = { digest = "e8cb833816037721b16ca92bb49ce3744f5df596ad4944e1525249b8d2e93be5", decision = "founding", first = true }
-PROV-003 = { digest = "d0006ecf8c09cf6d92bb378e6dc2ca4424e8d48ffaffff5c825c4fb0f87e3373", decision = "founding", first = true }
-PROV-004 = { digest = "2d25b893e4b672956c2e50f05034b563dc13f59b3e851c2cb57c6d8de32ee6d3", decision = "founding", first = true }
-PROXY-001 = { digest = "c357034afcc211c429c621dfadfb21a7b87e1716c86570ab02c15f7b25084242", decision = "founding", first = true }
-PROXY-002 = { digest = "a1d28d2cd50559190d7e07fbdebf6c2292ba30f47e7547eee5aaf62da84ae9e9", decision = "founding", first = true }
-PROXY-003 = { digest = "a587929b7371cf547d83f145c9c00583906908faac2cd876c5ea77bae11db048", decision = "founding", first = true }
-PROXY-004 = { digest = "7ec7017b529d801dbd7036a9820d409a7c67a94ebb06438410f6e1234aaa70f8", decision = "founding", first = true }
-PROXY-005 = { digest = "fe4951f379c09911e67876df868a91281c27212118e4607af1d5e91da2d23595", decision = "founding", first = true }
-PROXY-006 = { digest = "2212ccff0976f34acf1f7ac727a602e46dbc516429fbf8b654aa02e648589fdb", decision = "ADR-v0.5-005", first = true }
-PROXY-007 = { digest = "ba10d57b8ab8d8a8e89fe6e3c045ef2c55c6cc0d092da57d0bc6379b6bc02bf1", decision = "RFC-0.34-001", first = true }
-PWR-001 = { digest = "573a0385af405d2f3448064d674b9d514b92d3779732fc0d8b6840868b6bd92b", decision = "founding", first = true }
-PWR-002 = { digest = "e3153913143a32142df3415c7fa6c0c92e7665193876295da3216c55f4febba0", decision = "founding", first = true }
-PWR-003 = { digest = "7af98b9d86c11e634db4f7c9f85130b382538dfb8bbd18ee8fac94e475892ac2", decision = "founding", first = true }
-PWR-INV-002 = { digest = "6e9701de77c995058634189777eff806d7c326977d8370339cc9fa3988e79137", decision = "founding", first = true }
-REC-001 = { digest = "30857eed242303d023a8ec2d275db9663cd9c327bd9e95fc88768578c3fc3123", decision = "founding", first = true }
-REC-002 = { digest = "be30702d7c02006cd0f56ea2cbea39e0432e8ca9bf6546ed15555be88e6a4d09", decision = "founding", first = true }
-REC-003 = { digest = "3635a88f1ab58422db4a70dc0f9fd36755c262e2eaadc0c4d80f0a5c575b87a7", decision = "founding", first = true }
-REC-004 = { digest = "9cc6aaa5a01780db1f6f3cc72bb2343a2e94cd5c6c6cfc8222c1104f165f9caa", decision = "founding", first = true }
-REC-005 = { digest = "06f27872845bdd6219cf148f72e5601face333c2791bd4dd41eb2c5c474cc838", decision = "founding", first = true }
-REC-006 = { digest = "1f837e2f8962309fcea3acdf4e0e0a868e0a43d7eccb916c77c408f969e23048", decision = "founding", first = true }
-REC-007 = { digest = "83cb200594804fdd3cc20578f2da7af6d62c0c37cd87c8a8092b8522cf97a7d2", decision = "founding", first = true }
-REC-008 = { digest = "7ab8aa9df78747b07a4237cafbf1b7c724705732458d1a038a5b97d5aef065f7", decision = "founding", first = true }
-REC-009 = { digest = "6e423b31129bd22a826f953c89839d0f6df85481ac8f0a4216a6d41083fd1d6a", decision = "RFC-v0.13-001", first = true }
-REC-010 = { digest = "6bcec18ca7906feb5fc5ae742fd8bd0e4a6b92d4fcbd317447e1423f896de632", decision = "RFC-v0.13-001", first = true }
-REC-011 = { digest = "36a388cd79cb5264936d614d41b5b2b9403b202e3924b22bf956bf1db1e8e9fb", decision = "RFC-v0.13-001", first = true }
-REL-001 = { digest = "12c169ded5af88d1a7dccfd2fb42aaa47fb6bbd2ba2e09d066bf6338a7b13654", decision = "founding", first = true }
-REL-002 = { digest = "c2607bf9d397bf4c3629e854e4bad25de557d1645b4b56df9367ef9afee0d987", decision = "founding", first = true }
-REL-003 = { digest = "f0d2738c8859f2aa065b4b7e65f7a1e896028fe645b8ce3eb51dabdfe072c741", decision = "founding", first = true }
-REL-004 = { digest = "18c8cfe83219e5323a127bf2d043b4caa968bcfebeeba70403b0dc0a842c45ae", decision = "founding", first = true }
-REL-005 = { digest = "d8db03b8168d85ac288ee74111c01ba5cbd4dc4c9e57cd7d5afb6fe06b44bd9a", decision = "founding", first = true }
-REL-006 = { digest = "c1e0c66a32baa4719a7c94968ed304f41476792388beaef9813f607c77c5d369", decision = "founding", first = true }
-REL-007 = { digest = "01d69cb74419bc9945483d7041942fe6731dd515f7e03ee8fd8500590cdb132b", decision = "RFC-0.57-010", first = true }
-REL-008 = { digest = "ba40f17e5ed32d5504338aa84782eceb9040ec17bd0c891dd53fb7d563ed9d03", decision = "RFC-v0.15-003", first = true }
-REL-009 = { digest = "566226e12cb6d2bd1e831f8900ef6e5c29e9c6ef0b8bdc96e7a1536115974aaa", decision = "RFC-v0.9-004", first = true }
-REMOTE-001 = { digest = "e177596f789abe630201a39a7c415b560ce992f771d6cbc01a3d636e2bdae37b", decision = "RFC-061", first = true }
-REMOTE-002 = { digest = "c8ee017be111d789daab2fe4dcf0f54abd79cd01f5627c18230f333a9136f7b7", decision = "RFC-061, RFC-v0.4-002", first = true }
-REMOTE-003 = { digest = "d0a55ced21eb2032820219e90c9506b8c4b15849f210254a524da6f0ad02a9a3", decision = "RFC-v0.14-004, RFC-v0.8-004", first = true }
-REMOTE-004 = { digest = "d233b9a9fefdc8b225885a8cfcabe327577de170d05947f3812bcc7036b41a1e", decision = "RFC-061, RFC-v0.7-002, RFC-v0.7-003", first = true }
-REMOTE-005 = { digest = "84fa67cb699366403ef98709e7c124c73a24486902ec9cf9519adff49290a952", decision = "RFC-v0.7-002, RFC-v0.8-005", first = true }
-REMOTE-006 = { digest = "736e5bec3dbd81c5a6b8ae7b6711d4f96068da8bc28617356369acfce7143c7e", decision = "RFC-v0.8-004", first = true }
-REMOTE-007 = { digest = "e0747acfb79c974432b2a663b0c1550a37bcbf1ebfd7bb96300980a437e3bcec", decision = "ADR-v0.4-005", first = true }
-REMOTE-008 = { digest = "2ad701d62687fb34d0586ca3b1aba471413bc681877533f5e8d78b9b7a750c20", decision = "ADR-v0.4-004, ADR-v0.4-005", first = true }
-REMOTE-009 = { digest = "11b0f34496073926e0618c568db7287a2d5fc1af80f067703b03374b9bd2dd3c", decision = "RFC-v0.7-001, RFC-v0.7.2-001", first = true }
-REMOTE-010 = { digest = "f5554db68deab54cdb0bc9ae05e3e8ab80e85f035203f05270e6282aa5ef1ddc", decision = "RFC-v0.4-003", first = true }
-ROOTFS-001 = { digest = "891a1e52a5c46732ff2f0d4f53b93d54571a0ef8b7da7315f7ed1312d0b870e4", decision = "founding", first = true }
-ROOTFS-002 = { digest = "6d83a7c47fd1c2fcdb715cc4288923f7df03d8af77a39b5309b3b5f424c76d18", decision = "founding", first = true }
-ROOTFS-003 = { digest = "d549fc4dd0bb0f6a6b1faed07b12f8e6e7a032d638c3e88421a907af1eeff646", decision = "founding", first = true }
-ROOTFS-004 = { digest = "5f981ac314d56855b7f504f8eb323ab53ff3bc73c3919851903339b749b50fa0", decision = "founding", first = true }
-ROOTFS-005 = { digest = "ef195c7d6ab5e83a4c88264ecab998ecdc8a42e68547383843003162734b2422", decision = "founding", first = true }
-S1 = { digest = "418ea2171fc5514de2ccabde822ab2483e10d75d396ef32f57d21e15ab0bfa90", decision = "RFC-v0.10-002", first = true }
-S2 = { digest = "2dc1c4ec0c617a2fabe0bcfa029a0b9578f0390238f1a23c2cd0b7893eb5a445", decision = "RFC-v0.10-002", first = true }
-S3 = { digest = "810bc6e578d956c811e56deb3fb50aac0c3f1a20d535ea59bb2ea7d7bc122393", decision = "RFC-v0.10-002", first = true }
-S4 = { digest = "73825f4cca868900e6f3ffe152cc33cc8fa6ba3b279d6516334d2d175f778d9a", decision = "RFC-v0.10-002", first = true }
-S5 = { digest = "5e679fc47cfa3b4a44c0855afe73ea6f6f00ef923fdc16ffe7dfe19d2b2ce620", decision = "RFC-v0.10-002", first = true }
-S6 = { digest = "0742fb6242fee5d9126076daa7e145ed55c9326bcb37f4ab0e3bda40ad741ab0", decision = "RFC-v0.10-002", first = true }
-S7 = { digest = "a71c3a8c50a2f40de007c559848e019b10d2092d401ef913dc960d62107c9170", decision = "RFC-v0.10-002", first = true }
-S8 = { digest = "eae659ed187811e0f7ee02950b7888104666a2d6a3db645f1bd05d0e7d510e52", decision = "RFC-v0.10-002", first = true }
-S9 = { digest = "1d5b0cbaddbcf9f45ef2c6f330b57c0fccd8f56f682e89fc1e74b00df7017b0c", decision = "RFC-v0.10-002", first = true }
-SCHED-001 = { digest = "302d45f92b6888ca96aab2465c5df299003a158391900bd5a31c3b40ffca73cc", decision = "founding", first = true }
-SCHED-002 = { digest = "1a8f38b4951f8f7c80c34485660a3d8831590fed5018a36daad69513be2cb2c5", decision = "founding", first = true }
-SCHED-003 = { digest = "4e1e5dc7242dc815e099f8d0db7693a963b4bd730da48af7d7093ccd229790ef", decision = "founding", first = true }
-SCHED-004 = { digest = "94bfa257896850aeea89004bf546ebd68c83bcf50dd016deca224b17de49f975", decision = "founding", first = true }
-SCHED-005 = { digest = "85a701280901d536897b4b1ff68bfa8c59a61a777139d135d5d4acb96ef921d4", decision = "founding", first = true }
-SCHED-006 = { digest = "02975cbe98dbb01708cb3936fa187a11b367913f73bd10221a83b459120be7ce", decision = "RFC-037", first = true }
-SCHED-IPC-001 = { digest = "ae1cc26b737329758c05c4ae06936f9bb378c34a516023aed60695b4dd634b39", decision = "founding", first = true }
-SCHED-IPC-002 = { digest = "43f89aa9243d970828229c84c5fee1222790f1799450eb8af204567a34a2d630", decision = "founding", first = true }
-SCHED-IPC-003 = { digest = "373e9a7006b3ef57ab905dd5df9bfab90acbdc547acb12d94caa73620dd68738", decision = "founding", first = true }
-SCHED-IPC-004 = { digest = "95399d8cb2b8f724db14640b41c2e8f7bcf4f3214f061237a0e5283348fbb6fa", decision = "founding", first = true }
-SEM-001 = { digest = "7577fd0a98af4b172647beac9f68c4fcd3cb4bda12c63c95e38949cb55e9ae70", decision = "founding", first = true }
-SEM-002 = { digest = "d518d4a3f7292d85244bd6969483cbd00c0e18b3dc702f9388e87c1f2efdd7e9", decision = "founding", first = true }
-SEM-003 = { digest = "d6abf4e75516a404f6ebe9d0e2719e6bf35f70b728cb0047f43910f6bed3a80e", decision = "founding", first = true }
-SEM-004 = { digest = "e473831b6019cf9ba6a3ccaca945ee0da845892d201a96d1a9d8664347fcfc18", decision = "founding", first = true }
-SEM-005 = { digest = "4bb24d6ba708c12f6560daba9908110205fbd01cad92d9367a373be2a4b56214", decision = "founding", first = true }
-SEM-006 = { digest = "a18f25c986ed6168e1b961041c31eae43340ede8d4a6dbdf9c96bb6ac3860e30", decision = "founding", first = true }
-SEM-007 = { digest = "59fd1edc8ac263dc5a4d2990b13a764ad5b4f1ebff50a9d9c0f5ef35843a3c80", decision = "founding", first = true }
-SEM-008 = { digest = "5c3807d59a6910e384695fa2b01fc03149698d55ff8b756ddaaf1e05567bce4f", decision = "founding", first = true }
-SEM-009 = { digest = "539d7c0d1e6232e820b8c788ce23c3b9f168c64a0f541a697960300d391b5052", decision = "founding", first = true }
-SEM-010 = { digest = "cbccb0a9ac8f0d88a36e90b845179b3274d699fc199f2c6388c0b48dcc3f4040", decision = "founding", first = true }
-SEM-011 = { digest = "7cba088f4de15b74fba2c9d25387496f0a8d38c935f356e891302b4d32d32033", decision = "founding", first = true }
-SEM-012 = { digest = "db6e8f11708f1cdab5b0e07cc85a55a214755b39bab248f02e0256f4099cddb2", decision = "founding", first = true }
-SEM-013 = { digest = "cf1c3f96654b137b959dfde19c5fc3f3e3d18a916e067a6a528aa8ec8c096d6f", decision = "founding", first = true }
-SEM-014 = { digest = "5214db6a01f70aec81dbbaabd22649f7019f24f735ba37195d77bc68942c33bd", decision = "founding", first = true }
-SEM-015 = { digest = "300ac8f7252c26c60880e57f15b5777329e09d8e951d760fa78311cfd2265386", decision = "founding", first = true }
-SEM-016 = { digest = "c7134c5f5ba3b6085f36e752418854f56258a674b93a828fd663879bffa71c25", decision = "founding", first = true }
-SEM-017 = { digest = "76fdd4ff813000610bcf2b95eeecbdbd6ec82ea0acee56c384d44d29338e7fb7", decision = "founding", first = true }
-SNAP-001 = { digest = "10267f52a4bbd6f20487e57f3fa75c6b5649aeab7f57053854290bac2e7ca37c", decision = "founding", first = true }
-SNAP-002 = { digest = "73e171e6abe8aed6365f92929b79e9b55dfb00a505264e67652e3fadfbe576d2", decision = "founding", first = true }
-SNAP-003 = { digest = "e8576840d88819ed122c45877be5d74a6251423925dcff5c212ab72ac2a3ab79", decision = "founding", first = true }
-SNAP-005 = { digest = "c225414376cc3089ff0c1ecf3db38858280ad759af85f2c39d0341956d2d9e5e", decision = "founding", first = true }
-SNAP-007 = { digest = "91204d73ec1683723cf7fe0556979a4beb50f9aa89cd588b6ea56547af0e9920", decision = "founding", first = true }
-SNAP-008 = { digest = "7685c8ca24eadecf60290dfa299c2bbb70fc0ff59e25f4ca8b38636dfedc9e17", decision = "founding", first = true }
-SNAP-009 = { digest = "41cfcf7fc63280d252650bbea1e0a1cb777d87d1d8e8d347f81ecd9f120088af", decision = "founding", first = true }
-SNAP-010 = { digest = "038c70215ab7ee183f1ffa922371d1114c46471b5738fa79d27c49b7f2b9bc28", decision = "RFC-v0.7-002", first = true }
-STATE-001 = { digest = "58c99044e1d28386675e0b9c1f4f77c2dbcf35429e100a7399c04c23669da084", decision = "founding", first = true }
-STATE-002 = { digest = "55855b02aac068eeb1e76f489f381ed00506042828270ec92c160efaa97ee8ff", decision = "founding", first = true }
-STATE-003 = { digest = "eae41047e8dadb04822fac558855b2162df23402b21db0562cfb93e5a8670e6c", decision = "founding", first = true }
-STATE-004 = { digest = "a7b03c3373f7f344bae739f56f698ed9ea54afc6acb8bd373e4c47acde3ca1ea", decision = "founding", first = true }
-STORE-001 = { digest = "57fc8ba8d5c4437bdf44bb12d3b47f7aad2416680cf547639b6e04d18efcdd47", decision = "founding", first = true }
-STORE-002 = { digest = "a1194d18fcc572a0e11ca592ce63e5a48ce0d810647d937c72e0ed846550bf6f", decision = "founding", first = true }
-STORE-003 = { digest = "51f314ed208c8871c9ef8f780b44a5b0e3c5647fcafaa2950a7eaa325a04c29f", decision = "founding", first = true }
-STORE-004 = { digest = "4268cd06fd05073da756ab3cb6343f6703dc787facfda7ff8562fa921c981d5e", decision = "founding", first = true }
-STORE-005 = { digest = "a7d2a4daff1628ef779d90694441d68830c24d9b580d95b332f4bc572e01714c", decision = "founding", first = true }
-STORE-006 = { digest = "ef93c01fa201983d11c4f1336ab2548e97fc3cb8e6e7ecd4b4b4a78d32f48b5b", decision = "founding", first = true }
-STORE-007 = { digest = "640065890ce7bc306813b04264c3790736439ddce5f2226ca8ce86ea0409f76f", decision = "founding", first = true }
-STORE-008 = { digest = "5f1cd6b67322db96b0785158e82e66a20d7935edcd52857951ecdc0ffee2bc36", decision = "RFC-0.54-001", first = true }
-STORE-009 = { digest = "acd27c837256f9d67d124f71ea942a40e2cb01efa96b72f507eb783cbe56f963", decision = "ADR-0.55-001", first = true }
-STORE-M8-001 = { digest = "869f2d6247aab4784e56cbc551e3e7e889b29743cb94bb16f50c8d7d0aa2f8ba", decision = "founding", first = true }
-STORE-M8-002 = { digest = "37736424b722b54cb27ea321ef4ed050e4466a97cd4c7220b151430ebb6f7737", decision = "founding", first = true }
-STORE-M8-003 = { digest = "00a248dcf28ccab6c3eac1df519124e1812ecb3f37a26f50597639beddc984a5", decision = "founding", first = true }
-STORE-M8-004 = { digest = "1a78bff2cbe5b9701ee78f823b5804d3ed92c0c60cd81ec8e4dc2f5521cfaf7f", decision = "founding", first = true }
-SVC-001 = { digest = "1958d8e690990a0279bd1253be76abc8b8c03113c415de24101f80cbefe7e8e1", decision = "founding", first = true }
-SVC-002 = { digest = "b3add4aa22944a66cb7f7fcf7f5f6478cd3f638269716d3de6b5d8c10a5d19fb", decision = "founding", first = true }
-SVC-003 = { digest = "f5634adfe93a214d88c79c954b4ef1f32ac269935f1c02ae7f30562abd3b326d", decision = "founding", first = true }
-SVC-004 = { digest = "a1fa35e826bf7df8248c2713544f4d7ae50963f0146e4e47510ecffd260fdde1", decision = "founding", first = true }
-SVC-005 = { digest = "be80e0145a2deb6673ab09fd14137a7d7c0ce1f2ffad9dbe73cd8af6051ad738", decision = "founding", first = true }
-SVC-006 = { digest = "34d46f6f99165b4ec4f907125b8703e26574fdddba25976ad6ad5bb2666da464", decision = "founding", first = true }
-SVC-007 = { digest = "db793189dfb365b144adb7b0195f5834beff2ba83699421247866962fa8457f1", decision = "founding", first = true }
-SVC-008 = { digest = "f74ca9751f9d1d6bbb78150780e9d7867553d75195c8439575eb24c3d5734713", decision = "founding", first = true }
-SVC-009 = { digest = "64675b6c06a6e7069bd4d0ef02e27e952ae83a491a69d96f211aa1e552a42cab", decision = "RFC-0.51-001", first = true }
-SVC-010 = { digest = "8b3bf31c257d57242f761ff222d46f22abb66673f009b5b346449cf57757f219", decision = "RFC-0.51-001", first = true }
-SVC-011 = { digest = "ed1de7fb1cea69ba9c768cb608276ac75c04ff6d19a3059ec46ad549c8418b3f", decision = "RFC-0.35-002, RFC-0.57-008", first = true }
-SYNC-EXT-001 = { digest = "d43d921ccf22aaf4087eecb397de6af82ac9e95e22fb707bf591aaea97733511", decision = "founding", first = true }
-SYNC-EXT-002 = { digest = "4f54511432e67970809d2f60921bd0037c9a0914374084abda4252d22a04009d", decision = "founding", first = true }
-SYNC-EXT-003 = { digest = "3abc3ed3a1d3f96afd1712209906200a9fb688417fef5c5ff59573327b73a3e0", decision = "founding", first = true }
-SYNC-EXT-004 = { digest = "01f9f399e1b307e35c25c350d1ec9aa5e7b0f27804e78878d2a5f5ebf2d888cc", decision = "RFC-v0.7-004, RFC-v0.7.2-002", first = true }
-TASK-001 = { digest = "f648f8cca19b620e6eb5bb533ea644db0fc7255c3b4ce86b9e3d52eb0872f537", decision = "founding", first = true }
-TASK-002 = { digest = "f25a81a01699574d75d1a13a37e19c4416f689748759337280dcf7745dff2e60", decision = "founding", first = true }
-TASK-003 = { digest = "f1ebb1d4c006706f7fd323a07575bde400e8aae477ec8c461b93ca1e46b7bc4b", decision = "founding", first = true }
-TASK-004 = { digest = "ea24d03c6702feaf7734d32c079664f4f09ad35a26874ecfd8833e37c2bd746b", decision = "founding", first = true }
-TASK-005 = { digest = "d01ca65cbaca80c1b09e5b22b504cd2714402e9c7575f3b8722d64dbf32b1a17", decision = "founding", first = true }
-TASK-006 = { digest = "81b6f83af8fb50bd78828cfe009b87ae36b3653096494290fdd73fc7fadab350", decision = "founding", first = true }
-TASK-007 = { digest = "060272f14e556cb193d1ce54a0646a8991b73c274a3f565f697c551193218eb2", decision = "founding", first = true }
-TASK-008 = { digest = "af1693429e55a92e491da06cdaa8771554071d599da223c99394ea5be5eeb5cf", decision = "RFC-0.49-001", first = true }
-TASK-009 = { digest = "aa638d1983598c695504eef4493c0835f102f14b850fac87a8ee4a96971c252b", decision = "RFC-0.49-001", first = true }
-TASK-010 = { digest = "c4ff616636799dc4c892e9bf8c676a1e289dec0d16fc1041c5303e5f365e0d68", decision = "RFC-0.51-001", first = true }
-TRAP-001 = { digest = "d86611b6a78e83e56a7a7e10d7baea10aea0f321a6847babf2df114ebe5e2aa7", decision = "founding", first = true }
-TRAP-002 = { digest = "a170b7c8fd923af5fafc5b9580cd1c42659ba0d676c02b5f3c82a347f0c21e5a", decision = "founding", first = true }
-TRAP-003 = { digest = "8d6a403ddd3e07f3bf83bd9709091d055fe6f8b09b5ff03475087c50f637b4ae", decision = "founding", first = true }
-TRAP-004 = { digest = "7145f79508c64cadb8789f0af75cdbca45db9cdfd4a52cf724f2f90228b84152", decision = "founding", first = true }
-TRAP-005 = { digest = "b45ddca735b78eba1c170479d7b3ab665b50064ab2774cfcc36b844c3654ff27", decision = "founding", first = true }
-TRAP-006 = { digest = "be2d3dee843498bd34d62bd3b7fb4533ef67710e64989ff347e524173b732122", decision = "founding", first = true }
-TRAP-007 = { digest = "f7412e48cce027f76090cae650d4994a8ae9311d6a2d5a1ce1f28997717614a2", decision = "founding", first = true }
-TRAP-008 = { digest = "938aa7c8a87ff95175ac5e2971cb2bbbeed636789943baa765858f1a4c33404c", decision = "RFC-0.25-001", first = true }
-UPG-001 = { digest = "eb9d85bd7ba877ba5cd5fff592e52ffba204dfca3aa9ca6e9497211b203e16b9", decision = "founding", first = true }
-UPG-002 = { digest = "5171fe5093cecad8daac15e4198b4e6eb2d14d439e715d8a8722ccaa333f4304", decision = "founding", first = true }
-UPG-003 = { digest = "325a8ebe7912b6645dbe0db5b60cab6624d81bc19feaeebe29d13310cca4d98a", decision = "founding", first = true }
-UPG-004 = { digest = "792476e184aadef4c275b1ff6a0de940d7e54ddfcd21884e6996d8c804f32fdf", decision = "founding", first = true }
-UPG-005 = { digest = "78ae81bffd3804263477f6ce7a5a8b7928ec68a4f0a8b2282e6e8258b58763cc", decision = "founding", first = true }
-UPG-006 = { digest = "ade28fbdaede53f33cc96ee6a3eb2e1d502605a7f98ad6b47e0103e277ec1b41", decision = "founding", first = true }
-UPG-007 = { digest = "fc2dfc320e1943f9968f25fa0a5765fff1d5858e52ca24dce195b555c17d07c2", decision = "founding", first = true }
-UPG-M7-001 = { digest = "47f9c4a568996c7b598641dd6b40b1468e464c2c748a4e698b3b93a81261a0d5", decision = "founding", first = true }
-UPG-M7-002 = { digest = "327027dd67954a7ee5a5b9e89c6fb74cf7a97149e9909b49234eb859e3bd3d4d", decision = "founding", first = true }
-UPG-M7-003 = { digest = "c2c2f3e8c1d4984acfab90d1bb0119c8b4e50f976396c5c6bbaf60809d48091d", decision = "founding", first = true }
-UPG-M7-005 = { digest = "0266b163ce9a4e9354910aa8c64193f8f941e83c74bfedb58db73cd3f0ad49ea", decision = "founding", first = true }
-UPG-M7-007 = { digest = "2f16775cb9f265d43d70533949ec9f86157260d2c1b82278ade58b72296e8c4f", decision = "founding", first = true }
-VERIFY-001 = { digest = "c1c28adef24b65665f637d9cf8c676d16dccb1fcc3895fa53e3f9b3660e8ba14", decision = "founding", first = true }
-VERIFY-002 = { digest = "5f1203d4c12ff4f6f1db4696bbdfedfbf5fbbc491cb98ca47718bfd1f69d9143", decision = "founding", first = true }
-VERIFY-003 = { digest = "e7fd964879a78e9401b6a4e7d4e65c7322fe27be005dbe68eb84237f307dbdc4", decision = "founding", first = true }
-VERIFY-004 = { digest = "97c310e4bec09e588d38dfecb0f8ab8dfb83dddace8c885ce5659bcf28a5f309", decision = "founding", first = true }
-VERIFY-005 = { digest = "ec30813844d9569ab79d664937b844561ab2d424729cb0951830cf9e97dd4584", decision = "founding", first = true }
-VERIFY-006 = { digest = "edd4444e605c36133a09f08f774a8e2d38d25013ab0acb521291b2c168edc78d", decision = "founding", first = true }
-VERIFYD-001 = { digest = "7846bcc6625c985296cb43c979f6f9e4245a5cfc4b453b3fbb8c2822a6ec5a7c", decision = "founding", first = true }
-VERIFYD-002 = { digest = "d09ae0ea91cb6fcc8967f9f35f85c4492902f5fc166a0b7e1f70600a06e9fd47", decision = "founding", first = true }
-VERIFYD-003 = { digest = "253e7a9fa8ffe02c0e11da3bdb0377a9fb878e647d8080f45f3fdbbb4cc94ce6", decision = "founding", first = true }
-VERIFYD-004 = { digest = "d05d5b7d24bb75ba6d7fea14ed0742fd00d10c39e14d3cd5d344e1812e9959d8", decision = "founding", first = true }
-VERIFYD-005 = { digest = "48a20bf9bade2d4fdf94c14a030faecad9ea52f0b5bc5042ebe340800013160e", decision = "founding", first = true }
+P1 = { digest = "619bc2849b3904c7ef2cc809337fb70d1daf826f03d1a58a43410d2b14ab8e80", decision = "RFC-061", first = true }
+P2 = { digest = "d0bc7159b49e934da2552ebb89dae6b25021fe83364d26ba5d5489f32dff62c6", decision = "RFC-061", first = true }
+P3 = { digest = "d294739ff46987d44f344c9ed94689ce8f521725dbb9d6b9ef17139854b60729", decision = "RFC-061", first = true }
+P4 = { digest = "d6026771bbca21b44a18d2b3d05f406cf182bdb0e9db4780fb735592f88ba090", decision = "RFC-061", first = true }
+POL-M6-002 = { digest = "a3e80c281d8c9e42d473b067d4dd69f87ee9b94ad7d22411e23fabe59e6af275", decision = "founding", first = true }
+POL-M6-003 = { digest = "77a1db122237e5ffc7d42c2472a78aeefce28c2060bdffe3e21c7fff695e657b", decision = "founding", first = true }
+POL-M6-004 = { digest = "1d6bfcdcd23afd9dbb156cb4cdddf064275a24d268993e15bd0c73d4b865cf72", decision = "founding", first = true }
+POL-M6-005 = { digest = "2568b8c79af6cbf48581f509eddfdd3d9cd227d9d9669c38578ec466ed242e97", decision = "founding", first = true }
+POL-M6-006 = { digest = "4140368e51c0ce59716dc58cfbfea9de64c06be3a8493b1f81bc60da7185acdc", decision = "founding", first = true }
+POL-M7-001 = { digest = "f1cf489c6f0da982199637dff5367802afa2dafcd640fcd12e39cba339fa3ed1", decision = "founding", first = true }
+POL-M7-002 = { digest = "98e66f629293e1e81c34840567cbab006ac02c1ff3505cf0ef7a3895c122534d", decision = "founding", first = true }
+POL-M7-003 = { digest = "d70952590d8df81e31c1e592999b080fd0272b501b304ba4e4b7e68355829303", decision = "founding", first = true }
+POL-M8-002 = { digest = "aac4b6908e9899ce3000213e5e734cae005557a2de34decb5910c7ac5635c44a", decision = "founding", first = true }
+POL-M8-003 = { digest = "6d04fdefcb66734ca3ec85bec1dd21ba651c51cc900c0ff6b102345f2ed87dad", decision = "founding", first = true }
+POL-M8-006 = { digest = "0f9f22df38dda09ee4ab10737f985b4bd0dae31e326bcc66d520c1c0166decad", decision = "founding", first = true }
+POLICY-M5-001 = { digest = "ca7b563143a11c027c0d9bba7dc6c621d0bd889b0ea8941029439c1db665bd2b", decision = "founding", first = true }
+POLICY-M5-003 = { digest = "0c29ef9bc80bf78c8062afde2f86eeee0e416a19ef67a4435544df201566423e", decision = "founding", first = true }
+POLICY-M5-004 = { digest = "9ff32c42d28675700dacbb51cbdb1e2450dc68df5a837d385b2672548320af1a", decision = "founding", first = true }
+POLICY-M5-005 = { digest = "6979f2f0988dbd43e819791db8f5572b6539400a24cd85221d324019ad8b09b5", decision = "founding", first = true }
+POLICY-M7-001 = { digest = "19884e763302b5d6e2cc73b5eed4d3d6e75873fd2a972dbfb570de844ae2b794", decision = "RFC-040", first = true }
+POLICY-M7-003 = { digest = "90136f868c0fa7de056ebcc0c623744da88787128147ede4c544aeb4c2e01488", decision = "founding", first = true }
+POLICY-M7-004 = { digest = "14c584d21c00e8348a7f17e06e51ceee4e7582170c04845347433a5d9b39f462", decision = "founding", first = true }
+POLICY-M7-005 = { digest = "afa8ed48730e41e51658dbeff8f44862f12f46e61a176e9cdcbdaebc2310e79d", decision = "founding", first = true }
+PROV-001 = { digest = "3f9c3dba533abc5f669acc1f07df5e042f696ff26a272fe21f44ca914aa27ea2", decision = "founding", first = true }
+PROV-002 = { digest = "544f76f746747040d3ff3333428d442875d2796e4687394bac57030e99d5e720", decision = "founding", first = true }
+PROV-003 = { digest = "e2c3f113eec8f8292af60097b0dd6ce6ab57aed381ecfd2628570a99a66804dc", decision = "founding", first = true }
+PROV-004 = { digest = "fd574257aa4da4cd80b53db7136079b6002e7dae37a01d9774192dc99cbf2476", decision = "founding", first = true }
+PROXY-001 = { digest = "49788a8313be75b689fbcb8c5b2ad1af9a36ecefb0d25422a19b2faa7c55c0f9", decision = "founding", first = true }
+PROXY-002 = { digest = "c0baecbd18694e735189c161a8fdb12e1fd6456daf95ba3ff94783a8dc8d694d", decision = "founding", first = true }
+PROXY-003 = { digest = "9babcde9193ec561267401a2781fcb98f92ee45615eba0efcb36ddead275382e", decision = "founding", first = true }
+PROXY-004 = { digest = "825cb5ef7d167ce8700902a552bf9d3848a61f04975f505d560ab2dc4478784c", decision = "founding", first = true }
+PROXY-005 = { digest = "624b4508a84d80b0a3800437dc9378f8a553b5597f6bf1bd5f92081a52d89c56", decision = "founding", first = true }
+PROXY-006 = { digest = "bdc854d1060b20c30863d3510bc351b6385ed25db40a071de3d74eca7a785e07", decision = "ADR-v0.5-005", first = true }
+PROXY-007 = { digest = "b7b97798d5dca7deb1e3890cfd04ad09d23ddd6b1f5ab155ab9931fdf7e18ab6", decision = "RFC-0.34-001", first = true }
+PWR-001 = { digest = "8a27acc24927822f47b447ea75a602618fd938b51aee1e9efc871c859b6a3a51", decision = "founding", first = true }
+PWR-002 = { digest = "baf29f9f64d426c426fe4b1e3f18250cbabc5d4732a8956c82234e3521da4b8a", decision = "founding", first = true }
+PWR-003 = { digest = "86ccdb4a2087ef45ff897d17dd09df1a02a4bd0e4e785f8ef9a0c4b5fd05abb5", decision = "founding", first = true }
+PWR-INV-002 = { digest = "f85d30e8a1979aba77573c9e8c1aa24758ed0551bf0e59b7a3888196c2a8f0a6", decision = "founding", first = true }
+REC-001 = { digest = "b21ccb67efc9ab146fb09afdbbb432f119536ba620a3b2ff0f65d01d2694c688", decision = "founding", first = true }
+REC-002 = { digest = "0b1022b2e55ad202b0a0f09514f6db2a2e45ab39ee160be6678200d4e9ad988e", decision = "founding", first = true }
+REC-003 = { digest = "a4f77e08b682a6dce96b7b135538bd101c9b0eecb3a1f06d538c1327b39b7a1a", decision = "founding", first = true }
+REC-004 = { digest = "2dd629915830991626138dbe608a45fc2906ce66cc6a5f0eaed1b38701ce8b9d", decision = "founding", first = true }
+REC-005 = { digest = "4f8e5ec635bd06e616404e58db10acafbf1cb5fbf008b71aa9023f4fd342e1da", decision = "founding", first = true }
+REC-006 = { digest = "290cc50f0f0cd8cf964eb5e6efe1d43b02fc6b7efd9312aeaa8e3762f2e0c939", decision = "founding", first = true }
+REC-007 = { digest = "ebd016a4505d1056a65d0d784f78d53a2fc9fd16ecf27017b32dd7a835f8e78a", decision = "founding", first = true }
+REC-008 = { digest = "a8505266170b5cfe7292dc97c39fc16160f062b1f648200ddec36cff3d4e6bf6", decision = "founding", first = true }
+REC-009 = { digest = "ef6c3050277abda6a5e88637153933779ddcb198aad73f24910aa3debd55a083", decision = "RFC-v0.13-001", first = true }
+REC-010 = { digest = "ac3d256fe2d9ac8cebf7d6d43b6736845cd3dd659f0348cc82a3b5f5be2f74f1", decision = "RFC-v0.13-001", first = true }
+REC-011 = { digest = "b350e3c181b1bb4d3a414313a2e833b84cbeb44a557cfcdc5c2608a2620d17a2", decision = "RFC-v0.13-001", first = true }
+REL-001 = { digest = "059311d205f50e3549db7131b0f56dd70874cd35f165c283af51aff33d7ab020", decision = "founding", first = true }
+REL-002 = { digest = "77be2efee46980655117689cbe4a95ccefdcbc8ce12a39fe910c3f4e26746aaf", decision = "founding", first = true }
+REL-003 = { digest = "d22667455e4079a2fa9870518caed9b3ae56f207ea0556bc66c8c35b85463fff", decision = "founding", first = true }
+REL-004 = { digest = "78dd85d34d3e207d24c0d4381c2a4005e99eba81f9bc909d122271b6e4809bc2", decision = "founding", first = true }
+REL-005 = { digest = "7e3d0a675290859e6b515682dd717da3c327482668d492b7b0d3ae7a4012be44", decision = "founding", first = true }
+REL-006 = { digest = "f8c1d668fc6cb27c9d9225c6e4a44e94b1b00627d47169971f169bc8928401b4", decision = "founding", first = true }
+REL-007 = { digest = "04e598763d5c62843a3856fcea48a447407ccd1498ecce384f11ef2dd4ba41d5", decision = "RFC-0.57-010", first = true }
+REL-008 = { digest = "8122d33c6176533ac513eb2c9f9ca4274b8ff029df77f59626c42ea0e72e94b4", decision = "RFC-v0.15-003", first = true }
+REL-009 = { digest = "abc94d0c533db189915ba6c6cea3b8e7d1e6ffc39095925923bea5d6d7ab9aea", decision = "RFC-v0.9-004", first = true }
+REMOTE-001 = { digest = "8286c71e46264571ddbf21a4601e6ffaf7ba0d03b7aa2d5ddeee676211602f44", decision = "RFC-061", first = true }
+REMOTE-002 = { digest = "085a9fd4d65dd9e4734d9fe10179805e9efd0782ae91c1b567bde1c061feddb4", decision = "RFC-061, RFC-v0.4-002", first = true }
+REMOTE-003 = { digest = "d41d963b01a62760a302e776dba185e8194db2e5269ce6bc02648f7e61850d3f", decision = "RFC-v0.14-004, RFC-v0.8-004", first = true }
+REMOTE-004 = { digest = "2ae1661f3cf1f7d9a46a556d686ef75548f97f3b6aca63f350cbe56ffefbdd5e", decision = "RFC-061, RFC-v0.7-002, RFC-v0.7-003", first = true }
+REMOTE-005 = { digest = "15ba30040ee6ae89738c54ac53be7e4e4f7d5d0fe85f5270a75c86dfdfdfc7de", decision = "RFC-v0.7-002, RFC-v0.8-005", first = true }
+REMOTE-006 = { digest = "80a881fbd8c3ce5f9d564fc23010255184cccffff882617d779b9c2d1cc3c9e8", decision = "RFC-v0.8-004", first = true }
+REMOTE-007 = { digest = "041f9de21d0d7d92cb2ccb3fae87c1db7361410c3b5fa8aab237c73ca416b327", decision = "ADR-v0.4-005", first = true }
+REMOTE-008 = { digest = "059fd1f188f96ff96b033c9410937ab52c0b443a473036dba392c2c30d98ecf1", decision = "ADR-v0.4-004, ADR-v0.4-005", first = true }
+REMOTE-009 = { digest = "8f83d5e284528ab37ebcd9481a1be65dc66637b25993521dbfac832158771dab", decision = "RFC-v0.7-001, RFC-v0.7.2-001", first = true }
+REMOTE-010 = { digest = "d41d803df5579e25c50431268b102f5d7e3c42f95d1cc8f1cb3ad32c484524a0", decision = "RFC-v0.4-003", first = true }
+ROOTFS-001 = { digest = "de471922d090bb75ac398c25757846b832c8c7d503698e828aabf6afaffc720f", decision = "founding", first = true }
+ROOTFS-002 = { digest = "56aa451a375b1a3bcb5ee993d521d2c85dfbb0c91001168ddf98ea50561d66e6", decision = "founding", first = true }
+ROOTFS-003 = { digest = "0cdee7cf4afb238eafd401b849aca94cdba8c30a9ab2992b0888d699012e3087", decision = "founding", first = true }
+ROOTFS-004 = { digest = "deb714505fc5864870294aa5320592d47cdee972d2f2051c09b23a5afb9895fc", decision = "founding", first = true }
+ROOTFS-005 = { digest = "54f1613bc4d562ddf8d7d2b525a5e380b5830ec096316a0a1992d51b7752d8b7", decision = "founding", first = true }
+S1 = { digest = "d694302963e4e0ce37d01045fc63966cc37318f404d3e6638b219b8aecaa1b96", decision = "RFC-v0.10-002", first = true }
+S2 = { digest = "85acb0e761f18bb3a20e34b50507b4f493a229279d997b32e3268fefabb61fda", decision = "RFC-v0.10-002", first = true }
+S3 = { digest = "31ce8e2446b0d543e8dc146fd9483391cacf70a28a8703a26c4d6c0468182740", decision = "RFC-v0.10-002", first = true }
+S4 = { digest = "2947696196548fc2386688e5737245b566fcaeb7593800eb1b9bb50fa0a6601e", decision = "RFC-v0.10-002", first = true }
+S5 = { digest = "e4d351b499278862290d945374925a50157752292400f06e9e69612d237a0697", decision = "RFC-v0.10-002", first = true }
+S6 = { digest = "abbc21a06aea6a0491959601358252c13cd988fc0b40edcbb864c2dff9e9488d", decision = "RFC-v0.10-002", first = true }
+S7 = { digest = "9f0a100d950b5538a7722d4aa489a5eb0f1d4af938fa883a22e82b49a4d6c56f", decision = "RFC-v0.10-002", first = true }
+S8 = { digest = "4c491433afe697ec64b23178830d3bb38d3b17d6fcd42f87c482d5fee6d6f822", decision = "RFC-v0.10-002", first = true }
+S9 = { digest = "a898212a60f93779433df48e4db49f9887631f7335abf4cde214110161c78b24", decision = "RFC-v0.10-002", first = true }
+SCHED-001 = { digest = "b6ed590af3f52dbe570af4be88351737d51a936e9e9d87fa100bd9e23eb890d3", decision = "founding", first = true }
+SCHED-002 = { digest = "fe689e694799935dc1ed99a35311a2e276e0b686ac51733e352116211181846f", decision = "founding", first = true }
+SCHED-003 = { digest = "6badbf968e9e7b63ecb51c58443e35524df27179e8dd83cbe52791385a8cf0f0", decision = "founding", first = true }
+SCHED-004 = { digest = "dca0d781febad7fb0d8164f2b3d7d0e4999af4fecf59cdc4a165bfb11716d813", decision = "founding", first = true }
+SCHED-005 = { digest = "56a16839bbbcd8aceba843d79b67e8eda2b3a49a05737895234d311f94d9c0a0", decision = "founding", first = true }
+SCHED-006 = { digest = "dc944e9cd349c178aa9020b6d63acd4dd3ce5684d0e34c057efccc105dfd4f7b", decision = "RFC-037", first = true }
+SCHED-IPC-001 = { digest = "dd0a01e4a8bcb2297ce82b71a7bbfd1d0eb34ab7a4a7901aa5496bb42600a395", decision = "founding", first = true }
+SCHED-IPC-002 = { digest = "e6ed3828807a9e75a5fec5f33f323e0bcc0eca8d287042240d9a4b75b1f2b5d2", decision = "founding", first = true }
+SCHED-IPC-003 = { digest = "bbb96c60396bef2eacd889e67751e3a1607291ff1ed1486c6278de7235ce8088", decision = "founding", first = true }
+SCHED-IPC-004 = { digest = "a70bb3f01d4f154ac57aaa65ee2288733a23dfddb552b67acd8f706e3e3fa233", decision = "founding", first = true }
+SEM-001 = { digest = "57d9fd6e1f88317d2220cb0e4c26e14da36be47604d8c5a2119b3ac04684adb2", decision = "founding", first = true }
+SEM-002 = { digest = "0f42f87f9b589cb98dddf608d204fcb1ecc55767cca248c4a9b44aa960011a47", decision = "founding", first = true }
+SEM-003 = { digest = "06839c3db0eaa3ab66b5c1c8f959400c025c194cdc69be4eac92d3ddcb4debe6", decision = "founding", first = true }
+SEM-004 = { digest = "d891e576c264d93b1fdf6f259d3cdcc91e5a69dac235e60a9092864a44884d55", decision = "founding", first = true }
+SEM-005 = { digest = "8460d25c7a06aa0496963f3d4ada0970aa0f20fa1693a8fe0d7cc5ac424f99ca", decision = "founding", first = true }
+SEM-006 = { digest = "6ae6d138baea3eb4389efbef50b2d07a193138fc16b671495f056e7b5585ad6b", decision = "founding", first = true }
+SEM-007 = { digest = "e02e72727245406bfc9eea447123ea944fd4d4d7d64f39c1e071cf9c6369f2b6", decision = "founding", first = true }
+SEM-008 = { digest = "603d05bacc2a47e4edd024b985d9be7684a6df7d71c40c9d617908cbee28cc8e", decision = "founding", first = true }
+SEM-009 = { digest = "1bfc38a1e904c695db20f828578cda523dd2fb05ec92bbe7043ca94b8b40d3c4", decision = "founding", first = true }
+SEM-010 = { digest = "6a77da90722d2edb18217dea4f538deccc7b9c6e040ebbe5da5ee469b48fd7c5", decision = "founding", first = true }
+SEM-011 = { digest = "241dd00f170c63166efb2eaf5e9b26c098bb2b5f559c37e410fd79d16c4f9cdd", decision = "founding", first = true }
+SEM-012 = { digest = "dcdd4603f2da470e206900a68c94fa37fe7133d974a20ecd43fae114fcabda92", decision = "founding", first = true }
+SEM-013 = { digest = "2635487defea6cca0250caa364de03ba74ebc14718f95eef97b50812304937e3", decision = "founding", first = true }
+SEM-014 = { digest = "84f7559b4ee456d90211363212b255a25a921826ff6a25e02d73eb1ea5c62813", decision = "founding", first = true }
+SEM-015 = { digest = "9691cc0889a1d816bff926e156365a621eef21df3702494425e7c45358011e41", decision = "founding", first = true }
+SEM-016 = { digest = "482c0d8ac387fda7396bad82a91127de0e9ed5b6cc596d481c7b231d4a36183d", decision = "founding", first = true }
+SEM-017 = { digest = "770c79bb04d282b0f8c0ba54eac0920c93d8cc8c29c13988aafa769bfc4710ef", decision = "founding", first = true }
+SNAP-001 = { digest = "64a5009151cf77f45bc646f51cb41d3b993b6238c92ef97bdb3d00e256860225", decision = "founding", first = true }
+SNAP-002 = { digest = "f4df38d4752a6a9c9abdccaec56c8dee17706afc105985727551e4885f2142a8", decision = "founding", first = true }
+SNAP-003 = { digest = "4547438f420e41d9e9ab68effc0d90df4bf74b953543b6ecd2d0f6a1e103a125", decision = "founding", first = true }
+SNAP-005 = { digest = "52cd58985c8f2bbd94990ca8ceb5f7a2aa6cc83a4b24464d07a347c3a4ca16a3", decision = "founding", first = true }
+SNAP-007 = { digest = "28163eef51a44d7538fd4783af836fd6e12466b3943000edb77d48a80874cfe1", decision = "founding", first = true }
+SNAP-008 = { digest = "f70a6b05bd1e230ef794613befde0d10029fe49f889bd669525f579ebb5dd2a4", decision = "founding", first = true }
+SNAP-009 = { digest = "c8b08bc5b7abaf1227de7692a7c90e28635d04608a17ed1926f4247b9f55b12c", decision = "founding", first = true }
+SNAP-010 = { digest = "855ffe9328bd1e754f3f87dc255a08591d10e8eb6844527612b238ef921f86fa", decision = "RFC-v0.7-002", first = true }
+STATE-001 = { digest = "b37c13bfa9486f6db1ede88064b3c35f23e71d404b38f9a8237d199bae86482b", decision = "founding", first = true }
+STATE-002 = { digest = "f97b1fb3bd19719c67bab2e0d2d029b1a9264ea4c13e6b1e0275cef203337532", decision = "founding", first = true }
+STATE-003 = { digest = "aa6e28334cf74bfbf518aa20b9f6296b49a51bcfffc20cfbd5d432991e24bcad", decision = "founding", first = true }
+STATE-004 = { digest = "ecd2c5b18f892cbd985f33ff6aa98bae77489295649ad06f5ba2ade90181c4b0", decision = "founding", first = true }
+STORE-001 = { digest = "d4b91fda4e207110cc86150638b75a513b47e4db16df58f719cdc9c513e58fc7", decision = "founding", first = true }
+STORE-002 = { digest = "f81c0f5186d3fcb4fbde1d5c96b969fc7446942c32f3a95dd24fe28644e80647", decision = "founding", first = true }
+STORE-003 = { digest = "c6c0fc42449cd00745f585644a5b929390003cd603486b0b54dfb69c8fced021", decision = "founding", first = true }
+STORE-004 = { digest = "32167a6a9fd1d6ae03f760f909afe7ab610e75cf3f0c67747ae1680d823026cf", decision = "founding", first = true }
+STORE-005 = { digest = "2829a748b6123f0a1cfa872fdc5a6bdf7803080c1c98e7b462918b0ed9df5de5", decision = "founding", first = true }
+STORE-006 = { digest = "c4cfd63685fdb754b6bde7b61b8fc83946582003da3aa638fa4e5b0f418d68b8", decision = "founding", first = true }
+STORE-007 = { digest = "0649072cbf8e6432e86e694879d82541543546da1db560702bf58116238087e7", decision = "founding", first = true }
+STORE-008 = { digest = "19e02ae0e4682a3aa58b8004ce38318827a6648bc5b87fdeddb90ac6c97e388b", decision = "RFC-0.54-001", first = true }
+STORE-009 = { digest = "9765b5e4cfb19d56d6c3143b55e3a03a94339521336817356c39daa3f8af0054", decision = "ADR-0.55-001", first = true }
+STORE-M8-001 = { digest = "a031aca14c82745d66685d395657eb19126661810c16707dcb097aeff16fff91", decision = "founding", first = true }
+STORE-M8-002 = { digest = "d302bf8e506cf7470a4efc635b8b9286d25d45ad37934b6e26073509c0425914", decision = "founding", first = true }
+STORE-M8-003 = { digest = "da4fb8645a367a65041a32aa45c49435fcf5eea2cb13f00ebcba1d60badf74e7", decision = "founding", first = true }
+STORE-M8-004 = { digest = "c950e8370f3cadd0bff4876adf189c886e29eef58489bbe164d232ff128331c6", decision = "founding", first = true }
+SVC-001 = { digest = "8a0ccf9712ea031c7fa330b8481dfe9a7d41f0b9ed7b333358c491463c7c7ce2", decision = "founding", first = true }
+SVC-002 = { digest = "eed73085b4794b56e6f975acff32dc7baba291e5606f859a7abf92033f0876be", decision = "founding", first = true }
+SVC-003 = { digest = "9335f47ad699b66a0afee0f91a83d0233874124dc37b30e270047fa3037ac998", decision = "founding", first = true }
+SVC-004 = { digest = "8e79f136c9981a0df3d98e8bf8e810897c40047137a3e51c6af2d0626903c0fa", decision = "founding", first = true }
+SVC-005 = { digest = "816bd4e65bfb6c5282284d36edaa04a3213b29b965e0886ccb9bb94b7127434f", decision = "founding", first = true }
+SVC-006 = { digest = "5d8d84a26e8dcb4f278da0581f84c7a951ca34e4fc218fb2d6a154955b790fb4", decision = "founding", first = true }
+SVC-007 = { digest = "44f16ee7863fb338ba868b897706cf6003af1d3f536ff29da1422cdbe3c3e1ae", decision = "founding", first = true }
+SVC-008 = { digest = "3c06be748469092ec442d9efbb1cc363f3afdeca7c4eb7a8a32cf7c17527457c", decision = "founding", first = true }
+SVC-009 = { digest = "e7fba88720828ad40c38c625ca7df00f650190c1c87210a2ee97387ed2c57569", decision = "RFC-0.51-001", first = true }
+SVC-010 = { digest = "85ac22840e1f634555c860096b877e4ee51584dfd54fbfda1e027569b96e402b", decision = "RFC-0.51-001", first = true }
+SVC-011 = { digest = "654e2ecb1ee022315c8780c6269321c8a88ed97e9f922867cd6fc14e6c1efe8e", decision = "RFC-0.35-002, RFC-0.57-008", first = true }
+SYNC-EXT-001 = { digest = "05591af5a1ae1476bc342807dde4c676bdd3f88002560fe841122cf3c7f3a8e7", decision = "founding", first = true }
+SYNC-EXT-002 = { digest = "75ca034ac8190ab70efef01ce74e2217f36c965b0becdfca30fa9e5948530f66", decision = "founding", first = true }
+SYNC-EXT-003 = { digest = "4e3d7611c3fa53e8ec2b018b1d220bbfa3d0c7956aa89c4d63c8571c3b376235", decision = "founding", first = true }
+SYNC-EXT-004 = { digest = "89ed762b35aa9762f0e33079d28f7e09ab487bfd921fc412d51b4ed9b5a7df75", decision = "RFC-v0.7-004, RFC-v0.7.2-002", first = true }
+TASK-001 = { digest = "d8a9000d0b8020d972a2c014f50caf8efb2715bb9694a87716543ff710e1973d", decision = "founding", first = true }
+TASK-002 = { digest = "ba4dcb53a5088f91d48385699d3b4ea1519c61c8946a8e78fccac7ff243698de", decision = "founding", first = true }
+TASK-003 = { digest = "7405edd73e097dcb4b03ada25c98136420100b8fa90176dd261bc8524074176e", decision = "founding", first = true }
+TASK-004 = { digest = "01eeb519f9e6e4021b33673d329687353a709997d78589e04d787918fc039597", decision = "founding", first = true }
+TASK-005 = { digest = "b7d787e7d5e6701e095976db2b091a2d217b0ef0ae7ea9a0a54d5870caaae594", decision = "founding", first = true }
+TASK-006 = { digest = "dd787d1b32524ef62fe9a177b43eca1b2b98f3b18d40e025812d07b65d29f8fa", decision = "founding", first = true }
+TASK-007 = { digest = "da7df20b0517718395f0c1db98a335490047aebfe1dc65841f38847c62bbefcd", decision = "founding", first = true }
+TASK-008 = { digest = "849acc93ab95ef805ecdd5420c71b7d87d785a1ca472915444293237ba0de7d1", decision = "RFC-0.49-001", first = true }
+TASK-009 = { digest = "b1c00ea021e751f57078350ca06e1fff7af6a09291c887754be2ea9f293a746f", decision = "RFC-0.49-001", first = true }
+TASK-010 = { digest = "2ea64f4cdfcca74702d14303d97b7ded4072688b3ef99fb82c1691863ecde9fb", decision = "RFC-0.51-001", first = true }
+TRAP-001 = { digest = "b0e0921820e34aec673bbe209ee56c10d4f2b5d1fee5b9b751ea3a2c66e7c04a", decision = "founding", first = true }
+TRAP-002 = { digest = "4ad1f648f888e7ae1e89c873d1fff0fa72e3fc9d8f8701619d2672835ae31833", decision = "founding", first = true }
+TRAP-003 = { digest = "ce86290f73b8d690e45127ab78981271152069073c21b0fb9eeefe5adfeaac6c", decision = "founding", first = true }
+TRAP-004 = { digest = "0952e64ba1a055526cbbb1e66f18d75d1c78466b6c671cf29fb21bc45d6d67f7", decision = "founding", first = true }
+TRAP-005 = { digest = "2d22267a410885a1e332e97a5b49bc8e9ab6c7c8c2032eb4a922a91ba86cbdad", decision = "founding", first = true }
+TRAP-006 = { digest = "bb94380b2e489c2a4bdfa440cf7163f4e173f09384470f5970459285e44a2a2e", decision = "founding", first = true }
+TRAP-007 = { digest = "f776d0979a61cd0e8fa1ca3950d2f60e493d89f6f8e91a99620a40ca533b258e", decision = "founding", first = true }
+TRAP-008 = { digest = "44b90af7915212e21ca8abf6eae53c678febbf43119e743d8ea484851e6ba32a", decision = "RFC-0.25-001", first = true }
+UPG-001 = { digest = "8c3e560355df400fe17f50eb7918acd03ddba1509894606c854f5aa725a7e48f", decision = "founding", first = true }
+UPG-002 = { digest = "c6cb043069dc75a5725ba9be6f0bd5040104bd132705d442b33e0257c4cd6675", decision = "founding", first = true }
+UPG-003 = { digest = "0bb1643e0817183cd9af165a8d9d1a64c3bb27dc7356beefe9514a628d4fca10", decision = "founding", first = true }
+UPG-004 = { digest = "46eb92bc3892d4c69418e2a5a4bb1cc6f4c49032db61a8bc6c14ab9340a37d7a", decision = "founding", first = true }
+UPG-005 = { digest = "ee6344f5a2f0b1f5473aa3d02a3010107d7c0ba161fb5cf6bbd3641e3da29ecc", decision = "founding", first = true }
+UPG-006 = { digest = "bb7931d0f72a44e65da59cdfc09db9e749433f5048ee32a46d82ee91d9cfd3bd", decision = "founding", first = true }
+UPG-007 = { digest = "3cdb7e341a2988a238a675686d7981f052b3deeb5bf971d4c3196cf50ac44098", decision = "founding", first = true }
+UPG-M7-001 = { digest = "240e740ccd63c72cf589b4649e04193bcf2721e62d9caf0e96c6dcd948399222", decision = "founding", first = true }
+UPG-M7-002 = { digest = "f90d1d50a023c03157382198a021d64cf522df5656fee1e1116ca78eed1d73cc", decision = "founding", first = true }
+UPG-M7-003 = { digest = "31971aaa7ca54becf4c3b98f8f72eb79fe9060ab899f8f2b0a11ea3d066521ef", decision = "founding", first = true }
+UPG-M7-005 = { digest = "8b709df4fed0b55f7c07204a5c3099ef693049981cd57519b86f942040ffcc52", decision = "founding", first = true }
+UPG-M7-007 = { digest = "3addb713b34f9be90b261dd5bfdb9affd5b433faf8d689aee9f28e26530d2787", decision = "founding", first = true }
+VERIFY-001 = { digest = "c62455ea6422f99ce976087d78858164f14c762b67539b365f1b3d551c4cc53a", decision = "founding", first = true }
+VERIFY-002 = { digest = "3a93490afb676d9eac07724fd9d1e1c6d35077c9c0e423b75b11c8f4e986130e", decision = "founding", first = true }
+VERIFY-003 = { digest = "09a31acf4adc79f20de70c8fdebf408d83e4c7731627c01d4ae80bb1d6ea3500", decision = "founding", first = true }
+VERIFY-004 = { digest = "26d0d2a58fdbacd76f9f71d92bdec0909e69d316dba16ac5445604d255b792d2", decision = "founding", first = true }
+VERIFY-005 = { digest = "09418c6a536f66325c605325fa46cdf07a4abc45a0a4d36df5d211e92b78641e", decision = "founding", first = true }
+VERIFY-006 = { digest = "3b6f1541a3570c8d724f050081fca2c5a63a6d26a8ac1795da31c8c20b9ed2fe", decision = "founding", first = true }
+VERIFYD-001 = { digest = "fb7d42199d7f72d36516a56d95bee5ca71d455caa8d05d1bfa5c84a5836df658", decision = "founding", first = true }
+VERIFYD-002 = { digest = "04f5f8741a3abc8e5bbf9515812a20d25f4f19cde5f88741f1a41098503e2f5e", decision = "founding", first = true }
+VERIFYD-003 = { digest = "8e5adff73b1755feac479ad88d02d770487820ba92b3d32cb1d57c7ae4512a55", decision = "founding", first = true }
+VERIFYD-004 = { digest = "bd37bce2c29529fb2ba01cdaebfc983c28d32ef691ff8bb8d34ed747c9c428b4", decision = "founding", first = true }
+VERIFYD-005 = { digest = "ad4a49eba92c52c7078d42ca2b832a09b95532c12d6cf95b483aa0e4641cd2d7", decision = "founding", first = true }
+"design-philosophy § Design Philosophy" = { digest = "4c4c2a05e721225580e2c7eb6c11b4bdd6c19a9c3b55280f34c302f9132fb96e", decision = "founding", first = true }
+"design-philosophy § Explicit boundary" = { digest = "06dfcaa6eab2bc2c0fc74b56f08d3eae2c2f1c03a5066581faf3512f9c77afd3", decision = "founding", first = true }
+"design-philosophy § No ambient authority" = { digest = "adbf4a4a56a67d1dfa0d7d0be872b10682d1c888405ba435aa9f4d3306745ba7", decision = "founding", first = true }
+"design-philosophy § Readable state" = { digest = "1c8083ff0662de1e910fa65680c88601388d184c335b91b6ba5c9fe4131b4268", decision = "founding", first = true }
+"design-philosophy § Recoverable system" = { digest = "3c60e5f286ad351bf5bb4fe97148594c706ac10fa76ddce3e0691964a438f3de", decision = "founding", first = true }
+"design-philosophy § Semantic interface (ABDD)" = { digest = "eb662171be0a03af5a593118ffe4358bc65f239b9cd21fa2e73a30af6c0c06a6", decision = "founding", first = true }
+"design-philosophy § Small core" = { digest = "797f4591e3e12e50d71e7a857b2798238fc5e779268cf523eb852c9885b73d7f", decision = "founding", first = true }
+"design-philosophy § What Fjell OS deliberately is not" = { digest = "c951372579132aad035be4b312fbd52f8f1b19fd22deb2dd94270bb0ad6dccf0", decision = "founding", first = true }
+"design-rules/README § Design Rules" = { digest = "d50e97ee2ad6c99ce7cebb7f1f8a72c2c68093017801c53a6bf55ae5defaedaf", decision = "founding", first = true }
+"design-rules/README § The pages" = { digest = "20a09ad23a535b71393ce1b8388bdae26b49040bbe148468a9fdcc9ea0a513a1", decision = "founding", first = true }
+"design-rules/README § Where the rules come from" = { digest = "f54686ca8ca12f55e092f85d923b2b1f8d0791c582e166d53c09b6f38789b603", decision = "founding", first = true }
+"ipc-register-layout § How stable it is" = { digest = "0d98f52e611a8ad2541d88736965161c906af19aaacb25ce31b1dc54d8621efb", decision = "founding", first = true }
+"ipc-register-layout § IPC Register Layout" = { digest = "1397a40a828f1c248a5bfb379bca591beb42e09ea56b148a994afead8f443f9d", decision = "founding", first = true }
+"ipc-register-layout § The calls" = { digest = "eb15a7099f0bb7999e7776c24de17bceef45bf843c2b7a74eb77c6cf52b2b918", decision = "founding", first = true }
+"ipc-register-layout § The contract" = { digest = "b8c6c54a593512348e249c053b2829c6a1b551a5d812e6f0852c7c4ec39b8090", decision = "founding", first = true }
+"ipc-register-layout § When a lease is revoked" = { digest = "f5126de1fe7ea10562a487cc4790d11dc75b6e46cf807d0cd340a9defb41b3d2", decision = "founding", first = true }
+"proof-gate-policy § Before a target becomes release-required" = { digest = "f7c51161299f65f7c9abd76d86c41a75fe4d177a4f3bd79808449e22ceb12876", decision = "RFC-v0.17-005", first = true }
+"proof-gate-policy § Demoting a target" = { digest = "6772834fcd9bb9d0bef897794c8b0bc52d5476c61850ee74b4a49276d1830e23", decision = "RFC-v0.17-005", first = true }
+"proof-gate-policy § Proof Policy" = { digest = "62a92e42c92eed31f0c5abd5dcc76292034413a4bf2035b2d63032ff6da06838", decision = "RFC-v0.17-005", first = true }
+"proof-gate-policy § The principles" = { digest = "f14395549ff6f68b3f25206f14f46a559e41d7e6c8b49100ff152d363c77cfbd", decision = "RFC-v0.17-005", first = true }
+"proof-gate-policy § What Verus is not used for" = { digest = "e0de0555fd69f238ca3165634ac8ae4abf6711520e0c5ff5f298329c55f03578", decision = "RFC-v0.17-005", first = true }
+"proof-gate-policy § What a missing proof blocks" = { digest = "b0d7c618889b875826f1eb986c3346204341e907605ec14e65f051b858aaad2f", decision = "RFC-v0.17-005", first = true }
+"proof-gate-policy § What stands beside the proofs" = { digest = "d3d18641cc87910a520bff78b889e5616232ab096bb283e4b4c27031e681698c", decision = "RFC-v0.17-005", first = true }
+"proof-gate-policy § When each target was promoted" = { digest = "93e709714177087cf0fd070a91a986513813912f499539aea60f95f4d42dda86", decision = "RFC-v0.17-005", first = true }
 "v1-direction § Chosen for now" = { digest = "67d5f5359fc82384b8f09c738a649a45b96b1c3bf9f51e1c358b183a83519879", decision = "RFC-061", first = true }
 "v1-direction § Direction and Identity" = { digest = "020804513e98d249989bad8734fc3ec53dd45fe1fa4b024f50a20af532af62f7", decision = "RFC-061", first = true }
 "v1-direction § Permanent invariants" = { digest = "3bf4219b58dc584f849c0187983c87391161011426c2609fc04727719476f4f5", decision = "RFC-061", first = true }

@@ -134,6 +134,11 @@ fn requirement_of_cell(cell: &str) -> Option<String> {
     ids_of_cell(label).into_iter().next()
 }
 
+/// Whether an identifier is of the long kind (`AUD-013`, `FR-KRN-001`, `K-M8-001`): a rule or a requirement. `N21`, `I2` and `§2.4` are not.
+fn is_long_id(id: &str) -> bool {
+    id.contains('-') && !id.starts_with('§')
+}
+
 /// D3: the status of each identifier that has one, from its own row. Every line of the result is one thing wrong.
 pub fn statuses(
     pop: &Population,
@@ -159,6 +164,23 @@ pub fn statuses(
     for w in rule_words.iter().chain(req_words.iter()) {
         if class_of(w).is_none() {
             problems.push(format!("the word `{w}` is defined by the book, and `normative-rows` has no class for it: say what a row that uses it owes (RFC-0.57-011 D4) before the word is used"));
+        }
+    }
+
+    // A number of the long kind (`X-001`) is a rule, and a rule stands in a table of rules: its first title is `Rule` and it has a column `Today`. In any
+    // other table it would have no status, and the check would say nothing about it.
+    for row in pop
+        .rows
+        .iter()
+        .filter(|r| r.header.first().map(String::as_str) != Some("Rule"))
+    {
+        for id in row.ids.iter().filter(|id| is_long_id(id)) {
+            problems.push(format!(
+                "{}:{}: `{id}` has the number of a rule and stands in a table whose first title is `{}`, not `Rule`: a table of rules begins with `Rule` and has a column `Today`, and this row would have no status",
+                row.page,
+                row.line,
+                row.header.first().map(String::as_str).unwrap_or("")
+            ));
         }
     }
 
@@ -651,6 +673,8 @@ pub struct Resolved {
     /// Single words that named no test, function, item, crate, profile, subcheck or command: not judged (they may be a variant, a field, or a word of the sentence).
     pub soft_unresolved: usize,
     pub held_rows: usize,
+    /// Of those, the rows with at least one name that is found (Amendment 1, point 5). A passing run has all of them.
+    pub found_rows: usize,
     pub lacking_rows: usize,
     pub replaced_rows: usize,
     pub nothing_rows: usize,
@@ -701,6 +725,8 @@ pub fn resolve(
                 let page = r.page.as_str();
                 let refs = references(&r.evidence, page, &rule_ids);
                 let mut resolved_here = 0;
+                let mut unfound: Vec<&str> = Vec::new();
+                let problems_before = problems.len();
                 for x in &refs {
                     if let Reference::Soft(w) = x {
                         match resolve_one(&Reference::Name(w.clone()), tree, &held, &r.id) {
@@ -708,7 +734,10 @@ pub fn resolve(
                                 resolved_here += 1;
                                 *done.by_kind.entry(kind).or_default() += 1;
                             }
-                            Err(_) => done.soft_unresolved += 1,
+                            Err(_) => {
+                                done.soft_unresolved += 1;
+                                unfound.push(w);
+                            }
                         }
                         continue;
                     }
@@ -727,7 +756,19 @@ pub fn resolve(
                         r.id, r.word
                     ));
                 }
-                let _ = resolved_here;
+                // A single word that is not found is not judged by itself (it may be a word of the sentence); but a row **has something that holds it only
+                // when at least one of its names is found**. `TRAP-002` was *Held*, and its one word in code font named nothing.
+                if resolved_here > 0 {
+                    done.found_rows += 1;
+                }
+                if !refs.is_empty() && resolved_here == 0 && problems.len() == problems_before {
+                    problems.push(format!(
+                        "{at}: `{}` is `{}` and none of its names is found ({}): no test, file, function, subcheck, test tier, marker or other rule that is itself *Held*",
+                        r.id,
+                        r.word,
+                        unfound.iter().map(|w| format!("`{w}`")).collect::<Vec<_>>().join(", ")
+                    ));
+                }
             }
         }
     }
@@ -885,7 +926,7 @@ mod tests {
             (RULE_WORDS_PAGE.to_string(), RULES_README.to_string()),
             (REQUIREMENTS_STATUS.to_string(), STATUS.to_string()),
         ];
-        let pop = population(&pages, &["p.md".to_string()], &BTreeMap::new()).unwrap();
+        let pop = population(&pages, &["p.md".to_string()]).unwrap();
         let (st, _) = statuses(&pop, &pages)?;
         resolve(&st, &tree(), &None_)
     }
@@ -922,7 +963,7 @@ mod tests {
             (RULE_WORDS_PAGE.to_string(), RULES_README.to_string()),
             (REQUIREMENTS_STATUS.to_string(), STATUS.to_string()),
         ];
-        let pop = population(&pages, &["p.md".to_string()], &BTreeMap::new()).unwrap();
+        let pop = population(&pages, &["p.md".to_string()]).unwrap();
         let e = statuses(&pop, &pages).unwrap_err().join("\n");
         assert!(
             e.contains("X-001") && e.contains("no column `Today`"),
@@ -951,6 +992,51 @@ mod tests {
             .unwrap_err()
             .join("\n");
         assert!(e.contains("nothing-called-this"), "{e}");
+    }
+
+    /// RFC-0.57-011, Amendment 1, point 5: a row says what holds it when **at least one** of its names is found. `TRAP-002` was *Held* and its one
+    /// word in code font named nothing.
+    #[test]
+    fn a_held_row_none_of_whose_names_is_found_fails_and_one_found_name_is_enough() {
+        let e = judge_rows("| X-001 | a | **Held** | `nowhere` |\n")
+            .unwrap_err()
+            .join("\n");
+        assert!(
+            e.contains("X-001")
+                && e.contains("none of its names is found")
+                && e.contains("nowhere"),
+            "{e}"
+        );
+        // The control: the same row with a name that is found passes, and the unfound word is still not judged by itself.
+        let r = judge_rows("| X-001 | a | **Held** | `nowhere`, `a_function` |\n").expect("passes");
+        assert_eq!(r.held_rows, 1);
+        assert_eq!(r.soft_unresolved, 1);
+    }
+
+    /// Point 6: a number of the long kind stands in a table of rules.
+    #[test]
+    fn a_rule_number_in_a_table_that_is_not_a_table_of_rules_fails() {
+        let text = "# P\n\n| Item | What must be true | Today | Held by |\n|---|---|---|---|\n| X-001 | a | **Held** | `a_function` |\n";
+        let pages = vec![
+            ("p.md".to_string(), text.to_string()),
+            (RULE_WORDS_PAGE.to_string(), RULES_README.to_string()),
+            (REQUIREMENTS_STATUS.to_string(), STATUS.to_string()),
+        ];
+        let pop = population(&pages, &["p.md".to_string()]).unwrap();
+        let e = statuses(&pop, &pages).unwrap_err().join("\n");
+        assert!(
+            e.contains("X-001") && e.contains("first title is `Item`"),
+            "{e}"
+        );
+        // A short number (`N21`, `I2`) is no rule number and stands in any table.
+        let text = "# P\n\n| # | Statement |\n|---|---|\n| I2 | a |\n";
+        let pages = vec![
+            ("p.md".to_string(), text.to_string()),
+            (RULE_WORDS_PAGE.to_string(), RULES_README.to_string()),
+            (REQUIREMENTS_STATUS.to_string(), STATUS.to_string()),
+        ];
+        let pop = population(&pages, &["p.md".to_string()]).unwrap();
+        statuses(&pop, &pages).expect("a short number needs no status");
     }
 
     #[test]
@@ -1027,7 +1113,7 @@ mod tests {
             (RULE_WORDS_PAGE.to_string(), readme),
             (REQUIREMENTS_STATUS.to_string(), STATUS.to_string()),
         ];
-        let pop = population(&pages, &["p.md".to_string()], &BTreeMap::new()).unwrap();
+        let pop = population(&pages, &["p.md".to_string()]).unwrap();
         let e = statuses(&pop, &pages).unwrap_err().join("\n");
         assert!(e.contains("Mostly") && e.contains("has no class"), "{e}");
     }
@@ -1043,7 +1129,7 @@ mod tests {
             (RULE_WORDS_PAGE.to_string(), RULES_README.to_string()),
             (REQUIREMENTS_STATUS.to_string(), status.clone()),
         ];
-        let pop = population(&pages, &["d.md".to_string()], &BTreeMap::new()).unwrap();
+        let pop = population(&pages, &["d.md".to_string()]).unwrap();
         let (st, count) = statuses(&pop, &pages).expect("each has a row");
         assert_eq!(st.len(), 3, "{st:?}");
         assert_eq!(count.get("Met"), Some(&1));
